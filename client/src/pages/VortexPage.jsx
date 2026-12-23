@@ -184,7 +184,7 @@ export default function VortexPage() {
         {/* Hero */}
         <header className="mb-8">
           <div className="flex items-center gap-3 mb-2">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center text-white text-2xl font-bold shadow-lg">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center text-fg-white text-2xl font-bold shadow-lg">
               V
             </div>
             <div>
@@ -227,7 +227,7 @@ export default function VortexPage() {
                   key={`${b.business_id}-${b.role}`}
                   type="button"
                   onClick={() => openWorkspace(b)}
-                  className="group text-left rounded-2xl border border-[color:var(--border-color)] bg-[color:var(--card-bg)] p-4 hover:border-orange-400 hover:shadow-md transition-all"
+                  className="group text-left rounded-2xl border border-[color:var(--border-color)] bg-[color:var(--card-bg)] p-4 hover:border-line-orange-400 hover:shadow-md transition-all"
                   disabled={b.status === 'pending'}
                   aria-disabled={b.status === 'pending'} data-track="ui.8277289111.1"
                 >
@@ -343,7 +343,7 @@ export default function VortexPage() {
           </p>
 
           {waitingBusiness ? (
-            <div className="mb-4 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/60 dark:bg-amber-900/20 p-4">
+            <div className="mb-4 rounded-xl border border-line-amber-200 dark:border-amber-800 bg-amber-50/60 dark:bg-amber-900/20 p-4">
               <h3 className="text-base font-semibold text-[color:var(--app-text)]">
                 {t('vortex.pendingWaitingTitle')}
               </h3>
@@ -359,7 +359,7 @@ export default function VortexPage() {
               value={code}
               onChange={(e) => { setCode(e.target.value.toUpperCase()); setPreview(null); setError(null); }}
               placeholder={t('vortex.codePlaceholder', { defaultValue: 'VRTX-XXXXX-XXXXX' })}
-              className="flex-1 px-4 py-3 rounded-xl border border-[color:var(--border-color)] bg-[color:var(--app-bg)] text-[color:var(--app-text)] font-mono tracking-wider uppercase placeholder:normal-case placeholder:tracking-normal placeholder:text-[color:var(--muted-text)] focus:outline-none focus:ring-2 focus:ring-orange-500"
+              className="flex-1 px-4 py-3 rounded-xl border border-[color:var(--border-color)] bg-[color:var(--app-bg)] text-[color:var(--app-text)] font-mono tracking-wider uppercase placeholder:normal-case placeholder:tracking-normal placeholder:text-[color:var(--muted-text)] focus:outline-none focus:ring-2 focus:ring-line-orange-500"
               aria-label={t('vortex.codeAriaLabel', { defaultValue: 'Access code' })}
               maxLength={32}
               autoComplete="off"
@@ -368,7 +368,7 @@ export default function VortexPage() {
             <button
               type="submit"
               disabled={previewing || !code.trim()}
-              className="px-5 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors" data-track="ui.8277289111.3"
+              className="px-5 py-3 rounded-xl bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold disabled:opacity-85 disabled:cursor-not-allowed transition-colors" data-track="ui.8277289111.3"
             >
               {previewing
                 ? t('vortex.checking', { defaultValue: 'Checking...' })
@@ -381,7 +381,7 @@ export default function VortexPage() {
           ) : null}
 
           {preview ? (
-            <div className="mt-4 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-900/20 p-4">
+            <div className="mt-4 rounded-xl border border-line-emerald-200 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-900/20 p-4">
               <div className="text-sm text-[color:var(--muted-text)] mb-1">
                 {t('vortex.previewLabel', { defaultValue: 'You\'re about to join' })}
               </div>
@@ -404,7 +404,7 @@ export default function VortexPage() {
                 type="button"
                 onClick={handleRedeem}
                 disabled={redeeming}
-                className="mt-3 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold disabled:opacity-50 transition-colors" data-track="ui.8277289111.4"
+                className="mt-3 px-4 py-2 rounded-lg bg-solid-emerald hover:bg-solid-emerald-hover text-on-solid font-semibold disabled:opacity-85 transition-colors" data-track="ui.8277289111.4"
               >
                 {redeeming
                   ? t('vortex.joining', { defaultValue: 'Joining...' })
@@ -445,7 +445,7 @@ export default function VortexPage() {
                 <button
                   type="button"
                   onClick={() => openWorkspace(owned[0])}
-                  className="px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium transition-colors" data-track="ui.8277289111.7"
+                  className="px-4 py-2 rounded-lg bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-medium transition-colors" data-track="ui.8277289111.7"
                 >
                   {t('vortex.openOwnerWorkspace', {
                     defaultValue: 'Open {{name}}',

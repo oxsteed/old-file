@@ -20,7 +20,7 @@ export default function RecentlyViewedStrip({ kind, className = '', excludeIds =
   if (variant === 'chips') {
     return (
       <div className={`flex flex-wrap items-center gap-2 ${className}`} aria-label={label || t('recentlyViewed.title')}>
-        <span className="text-sm text-gray-500 dark:text-gray-400">{label || t('recentlyViewed.title')}</span>
+        <span className="text-sm text-fg-gray-muted dark:text-gray-400">{label || t('recentlyViewed.title')}</span>
         {items.map((item) => (
           <Link
             key={item.id}
@@ -53,7 +53,7 @@ export default function RecentlyViewedStrip({ kind, className = '', excludeIds =
               {item.image ? (
                 <img src={item.image} alt="" className="w-full h-full object-cover" loading="lazy" />
               ) : (
-                <span className="text-xl font-semibold text-fg-gray-muted dark:text-gray-500">
+                <span className="text-xl font-semibold text-fg-gray-muted dark:text-gray-400">
                   {(item.title || '?').trim().charAt(0).toUpperCase()}
                 </span>
               )}
@@ -63,7 +63,7 @@ export default function RecentlyViewedStrip({ kind, className = '', excludeIds =
                 {item.title}
               </p>
               {item.subtitle ? (
-                <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate" title={item.subtitle}>
+                <p className="text-[11px] text-fg-gray-muted dark:text-gray-400 truncate" title={item.subtitle}>
                   {item.subtitle}
                 </p>
               ) : null}

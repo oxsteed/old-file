@@ -54,12 +54,14 @@ describeDb('business quote terms and scoped pricing templates',()=>{
   const created=await client.post(`/api/businesses/${businessId}/quotes`).set('x-business-user',owner).send({client_name:'Customer',title:'Repair quote',line_items:template().line_items,tax_rate:5,valid_until:'2030-12-31',standard_terms:'Reviewed custom terms'}).expect(201);
   const quote=created.body;expect(quote.total_cents).toBe(15750);expect(quote.standard_terms).toBe('Reviewed custom terms');
   await client.get(`/api/businesses/quotes/view/${quote.token}`).expect(404);
-  await client.post(`/api/businesses/${businessId}/quotes/${quote.id}/send`).set('x-business-user',owner).send({}).expect(200);
-  const shared=await client.get(`/api/businesses/quotes/view/${quote.token}`).expect(200);expect(shared.body.standard_terms).toBe('Reviewed custom terms');expect(shared.headers['cache-control']).toBe('no-store');expect(shared.body).not.toHaveProperty('client_email');
+  const sent=await client.post(`/api/businesses/${businessId}/quotes/${quote.id}/send`).set('x-business-user',owner).send({}).expect(200);
+  // D-2822: send rotates the link; the draft token shown at create is dead.
+  await client.get(`/api/businesses/quotes/view/${quote.token}`).expect(404);
+  const shared=await client.get(`/api/businesses/quotes/view/${sent.body.token}`).expect(200);expect(shared.body.standard_terms).toBe('Reviewed custom terms');expect(shared.headers['cache-control']).toBe('no-store');expect(shared.body).not.toHaveProperty('client_email');
   await client.put(`/api/businesses/${businessId}/quotes/${quote.id}`).set('x-business-user',owner).send({standard_terms:'Secret replacement'}).expect(409);
   // Slice B (BO-17, D-1177): a public quote response requires the responder's typed name.
-  const accepted=await client.post(`/api/businesses/quotes/view/${quote.token}/respond`).send({response:'approved', responderName:'Customer'}).expect(200);expect(accepted.body.standard_terms).toBe('Reviewed custom terms');
-  await client.post(`/api/businesses/quotes/view/${quote.token}/respond`).send({response:'declined', responderName:'Customer'}).expect(404);
+  const accepted=await client.post(`/api/businesses/quotes/view/${sent.body.token}/respond`).send({response:'approved', responderName:'Customer'}).expect(200);expect(accepted.body.standard_terms).toBe('Reviewed custom terms');
+  await client.post(`/api/businesses/quotes/view/${sent.body.token}/respond`).send({response:'declined', responderName:'Customer'}).expect(404);
  });
  test('invalid terms and price templates cannot be persisted',async()=>{
   await expect(standards.save(businessId,{terms:'x'.repeat(4001),expectedVersion:3})).rejects.toMatchObject({statusCode:400});

@@ -43,7 +43,7 @@ const MobileProfileBar: React.FC<MobileProfileBarProps> = ({
     >
       <div className="px-4 pt-2.5 flex items-center justify-between gap-3 text-sm">
         <span className="font-semibold text-gray-900 dark:text-white truncate">{priceMain}</span>
-        <span className="flex items-center gap-1 text-gray-500 dark:text-gray-400 whitespace-nowrap">
+        <span className="flex items-center gap-1 text-fg-gray-muted dark:text-gray-400 whitespace-nowrap">
           <Star className="h-3.5 w-3.5 fill-amber-400 text-fg-amber-muted" aria-hidden />
           {ratingText}
         </span>
@@ -53,7 +53,7 @@ const MobileProfileBar: React.FC<MobileProfileBarProps> = ({
           <>
             <button
               onClick={onBookNow}
-              className="flex-1 py-3 min-h-[44px] rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold text-sm transition-colors shadow-lg shadow-brand-500/20 active:bg-brand-700"
+              className="flex-1 py-3 min-h-[44px] rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-semibold text-sm transition-colors shadow-lg shadow-brand-500/20 active:bg-solid-brand-hover"
               aria-label={t('businessProfile.bookBusinessAria')} data-track="ui.b394ca37e7.1"
             >
               {primaryCtaLabel}
@@ -69,7 +69,7 @@ const MobileProfileBar: React.FC<MobileProfileBarProps> = ({
         ) : (
           <button
             onClick={onMessageHelper}
-            className="flex-1 py-3 min-h-[44px] rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold text-sm transition-colors shadow-lg shadow-brand-500/20 active:bg-brand-700"
+            className="flex-1 py-3 min-h-[44px] rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-semibold text-sm transition-colors shadow-lg shadow-brand-500/20 active:bg-solid-brand-hover"
             aria-label={t('helperProfile.cta.messageHelperAria')} data-track="ui.b394ca37e7.3"
           >
             {t('helperProfile.header.message')}

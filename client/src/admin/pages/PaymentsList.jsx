@@ -79,9 +79,9 @@ export default function PaymentsList() {
       <div className="p-6 lg:p-8">
         <div className="flex items-center gap-3 mb-6">
           <CreditCard size={22} className="text-fg-orange-muted" />
-          <h1 className="text-2xl font-bold text-white">{t('adminPaymentsList.title')}</h1>
+          <h1 className="text-2xl font-bold text-fg-white">{t('adminPaymentsList.title')}</h1>
         </div>
-        <div className="bg-yellow-900/30 border border-yellow-700/40 rounded-xl p-6 text-center">
+        <div className="bg-yellow-500/12 border border-yellow-700/40 rounded-xl p-6 text-center">
           <p className="text-fg-yellow text-sm">
             {t('adminPaymentsList.permissionRequired')}
           </p>
@@ -96,12 +96,12 @@ export default function PaymentsList() {
       <div className="flex items-center justify-between gap-3 mb-6">
         <CreditCard size={22} className="text-fg-orange-muted" />
         <div className="flex-1">
-          <h1 className="text-2xl font-bold text-white">{t('adminPaymentsList.title')}</h1>
+          <h1 className="text-2xl font-bold text-fg-white">{t('adminPaymentsList.title')}</h1>
           <p className="text-fg-gray-muted text-sm mt-0.5">{t('adminPaymentsList.count', { count: total })}</p>
         </div>
         <div className="flex items-center gap-3">
           {lastUpdated && !loading && (
-            <span className="hidden sm:inline text-xs text-gray-500">
+            <span className="hidden sm:inline text-xs text-fg-gray-muted">
               {t('common.updated')} {lastUpdated.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
             </span>
           )}
@@ -109,7 +109,7 @@ export default function PaymentsList() {
             type="button"
             onClick={fetchPayments}
             disabled={loading}
-            className="inline-flex items-center gap-2 rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-fg-gray-strong transition-colors hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-lg border border-line-gray-700 bg-surf-gray-800 px-3 py-2 text-sm text-fg-gray-strong transition-colors hover:bg-surf-gray-700 disabled:cursor-not-allowed disabled:opacity-85"
           >
             <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
             {loading ? t('common.loading') : t('common.refresh')}
@@ -118,9 +118,9 @@ export default function PaymentsList() {
       </div>
 
       {errorMessage && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red-strong" role="alert">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-red-500/65 bg-red-500/10 px-4 py-3 text-sm text-fg-red-strong" role="alert">
           <span>{errorMessage}</span>
-          <button type="button" onClick={fetchPayments} className="font-semibold text-fg-red-strong underline underline-offset-2 hover:text-white">
+          <button type="button" onClick={fetchPayments} className="font-semibold text-fg-red-strong underline underline-offset-2 hover:text-fg-white">
             {t('common.retry')}
           </button>
         </div>
@@ -131,8 +131,8 @@ export default function PaymentsList() {
         <select
           value={filters.status}
           onChange={e => updateFilter('status', e.target.value)}
-          className="bg-gray-800 border border-gray-700 rounded-lg text-white text-sm px-3 py-2
-                     focus:border-orange-500 focus:outline-none"
+          className="bg-surf-gray-800 border border-line-gray-700 rounded-lg text-fg-white text-sm px-3 py-2
+                     focus:border-line-orange-500 focus:outline-none"
         >
           <option value="">{t('adminPaymentsList.allStatuses')}</option>
           {PAYMENT_STATUSES.filter(Boolean).map(s => (
@@ -147,8 +147,8 @@ export default function PaymentsList() {
             type="date"
             value={filters.date_from}
             onChange={e => updateFilter('date_from', e.target.value)}
-            className="bg-gray-800 border border-gray-700 rounded-lg text-white text-sm px-3 py-2
-                       focus:border-orange-500 focus:outline-none"
+            className="bg-surf-gray-800 border border-line-gray-700 rounded-lg text-fg-white text-sm px-3 py-2
+                       focus:border-line-orange-500 focus:outline-none"
           />
         </div>
         <div className="flex items-center gap-2">
@@ -157,18 +157,18 @@ export default function PaymentsList() {
             type="date"
             value={filters.date_to}
             onChange={e => updateFilter('date_to', e.target.value)}
-            className="bg-gray-800 border border-gray-700 rounded-lg text-white text-sm px-3 py-2
-                       focus:border-orange-500 focus:outline-none"
+            className="bg-surf-gray-800 border border-line-gray-700 rounded-lg text-fg-white text-sm px-3 py-2
+                       focus:border-line-orange-500 focus:outline-none"
           />
         </div>
       </div>
 
       {/* Table */}
-      <div className="bg-gray-800 border border-gray-700 rounded-xl overflow-hidden">
+      <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm min-w-[1100px]">
             <thead>
-              <tr className="border-b border-gray-700">
+              <tr className="border-b border-line-gray-700">
                 <th className="text-left text-fg-gray-muted font-medium px-4 py-3">{t('adminPaymentsList.columns.payer')}</th>
                 <th className="text-left text-fg-gray-muted font-medium px-4 py-3">{t('adminPaymentsList.columns.payee')}</th>
                 <th className="text-left text-fg-gray-muted font-medium px-4 py-3">{t('adminPaymentsList.columns.job')}</th>
@@ -189,14 +189,14 @@ export default function PaymentsList() {
                   <td colSpan={8} className="text-center text-fg-gray-muted py-12">{t('adminPaymentsList.empty')}</td>
                 </tr>
               ) : payments.map(p => (
-                <tr key={p.id} className="border-b border-gray-700/50 hover:bg-gray-700/30 transition-colors">
+                <tr key={p.id} className="border-b border-line-gray-700/80 hover:bg-surf-gray-700/30 transition-colors">
                   <td className={col}>
-                    <p className="text-white text-sm">{p.payer_name || '-'}</p>
-                    <p className="text-gray-500 text-xs">{p.payer_email || '-'}</p>
+                    <p className="text-fg-white text-sm">{p.payer_name || '-'}</p>
+                    <p className="text-fg-gray-muted text-xs">{p.payer_email || '-'}</p>
                   </td>
                   <td className={col}>
-                    <p className="text-white text-sm">{p.payee_name || '-'}</p>
-                    <p className="text-gray-500 text-xs">{p.payee_email || '-'}</p>
+                    <p className="text-fg-white text-sm">{p.payee_name || '-'}</p>
+                    <p className="text-fg-gray-muted text-xs">{p.payee_email || '-'}</p>
                   </td>
                   <td className={`${col} max-w-[160px]`}>
                     {p.job_id ? (
@@ -207,10 +207,10 @@ export default function PaymentsList() {
                         {p.job_title || `Job #${p.job_id}`}
                       </Link>
                     ) : (
-                      <span className="text-gray-500 text-xs italic">{t('adminPaymentsList.noJob')}</span>
+                      <span className="text-fg-gray-muted text-xs italic">{t('adminPaymentsList.noJob')}</span>
                     )}
                   </td>
-                  <td className={`${col} text-white font-medium`}>{fmt(p.amount)}</td>
+                  <td className={`${col} text-fg-white font-medium`}>{fmt(p.amount)}</td>
                   <td className={`${col} text-fg-gray-muted`}>{fmt(p.platform_fee)}</td>
                   <td className={`${col} text-fg-gray-muted`}>{fmt(p.helper_payout)}</td>
                   <td className={col}>
@@ -236,16 +236,16 @@ export default function PaymentsList() {
             <button
               onClick={() => setFilters(p => ({ ...p, page: Math.max(1, p.page - 1) }))}
               disabled={filters.page <= 1}
-              className="px-3 py-1 bg-gray-800 border border-gray-700 rounded-lg
-                         disabled:opacity-40 hover:bg-gray-700 transition-colors"
+              className="px-3 py-1 bg-surf-gray-800 border border-line-gray-700 rounded-lg
+                         disabled:opacity-85 hover:bg-surf-gray-700 transition-colors"
             >
               {t('adminPaymentsList.prev')}
             </button>
             <button
               onClick={() => setFilters(p => ({ ...p, page: p.page + 1 }))}
               disabled={payments.length < 25}
-              className="px-3 py-1 bg-gray-800 border border-gray-700 rounded-lg
-                         disabled:opacity-40 hover:bg-gray-700 transition-colors"
+              className="px-3 py-1 bg-surf-gray-800 border border-line-gray-700 rounded-lg
+                         disabled:opacity-85 hover:bg-surf-gray-700 transition-colors"
             >
               {t('adminPaymentsList.next')}
             </button>

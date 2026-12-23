@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 
-const inputClass = 'w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white';
+const inputClass = 'w-full rounded-lg border border-line-gray-700 bg-surf-gray-950 px-3 py-2 text-sm text-fg-white';
 const labelClass = 'block text-sm font-medium text-fg-gray-strong';
 
 // INV-04 (2026-12-15 sector audit): an invited person who already has
@@ -175,8 +175,8 @@ export default function InvestorInvitePage() {
   }
 
   return (
-    <main className="min-h-screen bg-gray-950 px-4 py-16 text-white">
-      <div className="mx-auto w-full max-w-lg rounded-2xl border border-gray-800 bg-gray-900 p-6 shadow-2xl">
+    <main className="min-h-screen bg-surf-gray-950 px-4 py-16 text-fg-white">
+      <div className="mx-auto w-full max-w-lg rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-6 shadow-2xl">
         <Link to="/" className="inline-flex items-center gap-2" aria-label={t('investorInvite.homeLabel')}>
           <img src="/icons/icon.svg" alt="" width="36" height="36" className="rounded-lg" />
           <span className="text-lg font-extrabold tracking-tight">OxSteed</span>
@@ -215,7 +215,7 @@ export default function InvestorInvitePage() {
                 onChange={(e) => setInviteCode(e.target.value)}
               />
             </div>
-            <button type="submit" className="w-full rounded-lg bg-orange-500 px-4 py-2 font-semibold text-gray-950 disabled:opacity-50" disabled={busy}>
+            <button type="submit" className="w-full rounded-lg bg-orange-500 px-4 py-2 font-semibold text-gray-950 disabled:opacity-85" disabled={busy}>
               {busy ? t('investorInvite.checking') : t('investorInvite.continue')}
             </button>
           </form>
@@ -243,7 +243,7 @@ export default function InvestorInvitePage() {
             </div>
 
             {signedInAsOther && (
-              <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-fg-amber-strong" role="note">
+              <p className="rounded-lg border border-line-amber-500/75 bg-amber-500/10 p-3 text-sm text-fg-amber-strong" role="note">
                 {t('investorInvite.signedInAsOther', { email: signedInEmail, invitedEmail })}
               </p>
             )}
@@ -251,7 +251,7 @@ export default function InvestorInvitePage() {
             {existingMode ? (
               <>
                 {signedInAsInvited ? (
-                  <button type="submit" className="w-full rounded-lg bg-orange-500 px-4 py-2 font-semibold text-gray-950 disabled:opacity-50" disabled={busy}>
+                  <button type="submit" className="w-full rounded-lg bg-orange-500 px-4 py-2 font-semibold text-gray-950 disabled:opacity-85" disabled={busy}>
                     {busy ? t('investorInvite.finishing') : t('investorInvite.finishExisting')}
                   </button>
                 ) : (
@@ -333,7 +333,7 @@ export default function InvestorInvitePage() {
                   />
                   <label htmlFor="investor-invite-terms">{t('investorInvite.termsConfirm')}</label>
                 </div>
-                <button type="submit" className="w-full rounded-lg bg-orange-500 px-4 py-2 font-semibold text-gray-950 disabled:opacity-50" disabled={busy}>
+                <button type="submit" className="w-full rounded-lg bg-orange-500 px-4 py-2 font-semibold text-gray-950 disabled:opacity-85" disabled={busy}>
                   {busy ? t('investorInvite.creating') : t('investorInvite.createAccount')}
                 </button>
                 <button
@@ -354,7 +354,7 @@ export default function InvestorInvitePage() {
               {created ? t('investorInvite.doneCreated') : t('investorInvite.doneExisting')}
             </p>
             <Link
-              className="inline-block rounded-lg border border-orange-500 px-4 py-2 text-fg-orange"
+              className="inline-block rounded-lg border border-line-orange-500 px-4 py-2 text-fg-orange"
               to={created ? '/login' : '/investments'}
             >
               {created ? t('investorInvite.signIn') : t('investorInvite.openWorkspace')}
@@ -372,7 +372,7 @@ export default function InvestorInvitePage() {
             )}
           </div>
         )}
-        <p className="mt-6 text-xs text-gray-500">
+        <p className="mt-6 text-xs text-fg-gray-muted">
           {t('investorInvite.noInvitation')}{' '}
           <Link className="text-fg-orange" to="/join">{t('investorInvite.createCustomerAccount')}</Link>
         </p>

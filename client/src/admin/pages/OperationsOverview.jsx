@@ -44,10 +44,10 @@ function statusLabel(t, status) {
   });
 }
 
-function Metric({ label, value, tone = 'text-white' }) {
+function Metric({ label, value, tone = 'text-fg-white' }) {
   return (
-    <div className="rounded-lg border border-gray-700/70 bg-white/40 dark:bg-gray-900/40 px-3 py-2">
-      <div className="text-[11px] uppercase tracking-wide text-gray-500">{label}</div>
+    <div className="rounded-lg border border-line-gray-700/90 bg-white/40 dark:bg-gray-900/40 px-3 py-2">
+      <div className="text-[11px] uppercase tracking-wide text-fg-gray-muted">{label}</div>
       <div className={`mt-1 text-xl font-semibold ${tone}`}>{value ?? '—'}</div>
     </div>
   );
@@ -74,7 +74,7 @@ function SectionCard({ section, title, description, t, canLink }) {
           </span>
           <div>
             <h2 className="font-semibold text-gray-900 dark:text-white">{title}</h2>
-            <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{description}</p>
+            <p className="mt-1 text-sm text-fg-gray dark:text-gray-400">{description}</p>
           </div>
         </div>
         {section.available ? (
@@ -85,7 +85,7 @@ function SectionCard({ section, title, description, t, canLink }) {
       </div>
 
       {!section.available ? (
-        <div className="mt-5 rounded-xl border border-amber-700/40 bg-amber-900/15 px-4 py-3 text-sm text-fg-amber-strong">
+        <div className="mt-5 rounded-xl border border-amber-700/40 bg-amber-500/10 px-4 py-3 text-sm text-fg-amber-strong">
           {unavailableReason}
           {section.correlation_id && (
             <div className="mt-2 text-xs text-fg-amber/80">
@@ -120,17 +120,17 @@ function SectionCard({ section, title, description, t, canLink }) {
             </div>
           )}
           {section.key === 'support' && section.queue?.available && (
-            <p className="mt-3 text-xs text-gray-600 dark:text-gray-400">
+            <p className="mt-3 text-xs text-fg-gray dark:text-gray-400">
               {t('adminOperations.supportQueue', { count: count(section.queue) })}
             </p>
           )}
           {section.key === 'credit' && section.disputes?.available && (
-            <p className="mt-3 text-xs text-gray-600 dark:text-gray-400">
+            <p className="mt-3 text-xs text-fg-gray dark:text-gray-400">
               {t('adminOperations.creditDisputes', { count: count(section.disputes) })}
             </p>
           )}
-          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-gray-500">
-            <span>{t('adminOperations.source')}: <code className="font-mono text-gray-600 dark:text-gray-400">{section.source || 'unknown'}</code></span>
+          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-fg-gray-muted">
+            <span>{t('adminOperations.source')}: <code className="font-mono text-fg-gray dark:text-gray-400">{section.source || 'unknown'}</code></span>
             {section.correlation_id && (
               <span>{t('adminOperations.correlationId', { id: section.correlation_id })}</span>
             )}
@@ -139,7 +139,7 @@ function SectionCard({ section, title, description, t, canLink }) {
             section.route.startsWith('/admin/') ? (
               <Link
                 to={section.route}
-                className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-fg-orange hover:text-fg-orange-strong focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950 rounded"
+                className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-fg-orange hover:text-fg-orange-strong focus:outline-none focus:ring-2 focus:ring-line-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950 rounded"
               >
                 {t('adminOperations.openModule')}
                 <ExternalLink size={14} aria-hidden="true" />
@@ -147,7 +147,7 @@ function SectionCard({ section, title, description, t, canLink }) {
             ) : (
               <a
                 href={section.route}
-                className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-fg-orange hover:text-fg-orange-strong focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950 rounded"
+                className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-fg-orange hover:text-fg-orange-strong focus:outline-none focus:ring-2 focus:ring-line-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950 rounded"
               >
                 {t('adminOperations.openModule')}
                 <ExternalLink size={14} aria-hidden="true" />
@@ -157,7 +157,7 @@ function SectionCard({ section, title, description, t, canLink }) {
           {section.key === 'risk' && (
             <Link
               to={adminRoute('incidents').path}
-              className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-fg-orange hover:text-fg-orange-strong focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950 rounded"
+              className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-fg-orange hover:text-fg-orange-strong focus:outline-none focus:ring-2 focus:ring-line-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950 rounded"
             >
               {t('adminOperations.manageIncidents')}
               <ExternalLink size={14} aria-hidden="true" />
@@ -167,14 +167,14 @@ function SectionCard({ section, title, description, t, canLink }) {
             <>
               <Link
                 to={adminRoute('providerHealth').path}
-                className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-fg-orange hover:text-fg-orange-strong focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950 rounded"
+                className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-fg-orange hover:text-fg-orange-strong focus:outline-none focus:ring-2 focus:ring-line-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950 rounded"
               >
                 {t('adminProviderHealth.title')}
                 <ExternalLink size={14} aria-hidden="true" />
               </Link>
               <Link
                 to={adminRoute('opsIntegrations').path}
-                className="mt-3 ml-4 inline-flex items-center gap-2 text-sm font-medium text-fg-orange hover:text-fg-orange-strong focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950 rounded"
+                className="mt-3 ml-4 inline-flex items-center gap-2 text-sm font-medium text-fg-orange hover:text-fg-orange-strong focus:outline-none focus:ring-2 focus:ring-line-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950 rounded"
               >
                 {t('adminOperations.viewOpsIntegrations')}
                 <ExternalLink size={14} aria-hidden="true" />
@@ -199,16 +199,16 @@ function FleetWorkerHeartbeatsCard({ heartbeats, t }) {
         </span>
         <div>
           <h2 className="font-semibold text-gray-900 dark:text-white">{t('adminOperations.fleetWorkersTitle')}</h2>
-          <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{t('adminOperations.fleetWorkersDescription')}</p>
+          <p className="mt-1 text-sm text-fg-gray dark:text-gray-400">{t('adminOperations.fleetWorkersDescription')}</p>
         </div>
       </div>
       {heartbeats.length === 0 ? (
-        <p className="mt-5 text-sm text-gray-600 dark:text-gray-400">{t('adminOperations.fleetWorkersEmpty')}</p>
+        <p className="mt-5 text-sm text-fg-gray dark:text-gray-400">{t('adminOperations.fleetWorkersEmpty')}</p>
       ) : (
         <div className="mt-5 overflow-x-auto">
           <table className="w-full text-left text-sm text-gray-700 dark:text-gray-300">
             <thead>
-              <tr className="text-xs uppercase tracking-wide text-gray-500">
+              <tr className="text-xs uppercase tracking-wide text-fg-gray-muted">
                 <th scope="col" className="py-2 pr-3">{t('adminOperations.fleetWorkersWorker')}</th>
                 <th scope="col" className="py-2 pr-3">{t('adminOperations.fleetWorkersLastRun')}</th>
                 <th scope="col" className="py-2 pr-3">{t('adminOperations.fleetWorkersLastSuccess')}</th>
@@ -232,7 +232,7 @@ function FleetWorkerHeartbeatsCard({ heartbeats, t }) {
           </table>
         </div>
       )}
-      <p className="mt-4 text-xs text-gray-500">{t('adminOperations.fleetWorkersNote')}</p>
+      <p className="mt-4 text-xs text-fg-gray-muted">{t('adminOperations.fleetWorkersNote')}</p>
     </article>
   );
 }
@@ -322,28 +322,28 @@ export default function OperationsOverview() {
             <h1 id="operations-title" className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
               {t('adminOperations.title')}
             </h1>
-            <p className="mt-2 max-w-3xl text-sm text-gray-600 dark:text-gray-400">{t('adminOperations.subtitle')}</p>
+            <p className="mt-2 max-w-3xl text-sm text-fg-gray dark:text-gray-400">{t('adminOperations.subtitle')}</p>
           </div>
           <button
             type="button"
             onClick={reload}
             disabled={loading}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-orange-400 disabled:cursor-wait disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-line-orange-400 disabled:cursor-wait disabled:opacity-85"
           >
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
             {t('adminOperations.refresh')}
           </button>
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-500" aria-live="polite">
+        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-fg-gray-muted" aria-live="polite">
           <span>{t('adminOperations.authoritativeNote')}</span>
           {lastUpdated && <span>{t('adminOperations.updated', { time: lastUpdated.toLocaleTimeString() })}</span>}
         </div>
 
         {error && (
-          <div role="alert" className="mt-6 flex items-center justify-between gap-3 rounded-xl border border-red-700/50 bg-red-950/30 px-4 py-3 text-sm text-fg-red-strong">
+          <div role="alert" className="mt-6 flex items-center justify-between gap-3 rounded-xl border border-line-red-700/85 bg-red-500/12 px-4 py-3 text-sm text-fg-red-strong">
             <span>{error.message}</span>
-            <button type="button" onClick={reload} className="rounded px-2 py-1 font-medium underline focus:outline-none focus:ring-2 focus:ring-red-300">
+            <button type="button" onClick={reload} className="rounded px-2 py-1 font-medium underline focus:outline-none focus:ring-2 focus:ring-line-red-300">
               {t('adminOperations.retry')}
             </button>
           </div>
@@ -353,7 +353,7 @@ export default function OperationsOverview() {
           <GovernedKpiPanel
             metrics={['open_disputes', 'dispute_rate_pct', 'refund_rate_pct', 'payout_failure_count', 'job_completion_rate_pct', 'cancel_rate_pct', 'sla_first_response_compliance_pct', 'support_nps_index']}
           />
-          <p className="text-xs text-gray-500">{t('adminOperations.sectionsNotGoverned')}</p>
+          <p className="text-xs text-fg-gray-muted">{t('adminOperations.sectionsNotGoverned')}</p>
         </div>
 
         {loading && !data ? (
@@ -385,7 +385,7 @@ export default function OperationsOverview() {
         <div className="mt-8">
           <FleetWorkerHeartbeatsCard heartbeats={data?.heartbeats || []} t={t} />
         </div>
-        <p className="mt-8 text-xs text-gray-500">{t('adminOperations.sourceDisclaimer')}</p>
+        <p className="mt-8 text-xs text-fg-gray-muted">{t('adminOperations.sourceDisclaimer')}</p>
       </div>
     </section>
   );

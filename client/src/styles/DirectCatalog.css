@@ -121,19 +121,6 @@ html:not(.dark) .direct-catalog-content .direct-catalog-card {
   background: #ffffff !important;
 }
 
-html:not(.dark) .direct-catalog-content .bg-slate-950\/80,
-html:not(.dark) .direct-catalog-content .bg-slate-950\/60 {
-  background: #f8fafc !important;
-}
-
-html:not(.dark) .direct-catalog-content .bg-white\/5 {
-  background: rgba(15, 23, 42, .04) !important;
-}
-
-html:not(.dark) .direct-catalog-content .text-white { color: #0f172a !important; }
-html:not(.dark) .direct-catalog-content .bg-orange-500.text-white { color: #ffffff !important; }
-html:not(.dark) .direct-catalog-content .text-slate-500 { color: #64748b !important; }
-
 html:not(.dark) .direct-catalog-content .direct-catalog-scroll-region::after {
   background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, .96));
 }

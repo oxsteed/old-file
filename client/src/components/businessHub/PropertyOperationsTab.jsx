@@ -78,9 +78,9 @@ function parseCommaList(value) {
 
 function MetricCard({ label, value, hint }) {
   return (
-    <div className="rounded-3xl border border-gray-800 bg-gray-950/70 p-4">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{label}</p>
-      <p className="mt-2 text-3xl font-semibold text-white">{value}</p>
+    <div className="rounded-3xl border border-line-gray-800 bg-surf-gray-950/70 p-4">
+      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{label}</p>
+      <p className="mt-2 text-3xl font-semibold text-fg-white">{value}</p>
       {hint ? <p className="mt-1 text-sm text-fg-gray-muted">{hint}</p> : null}
     </div>
   );
@@ -88,10 +88,10 @@ function MetricCard({ label, value, hint }) {
 
 function Section({ title, subtitle, actions, children }) {
   return (
-    <section className="rounded-3xl border border-gray-800 bg-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
+    <section className="rounded-3xl border border-line-gray-800 bg-surf-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <h3 className="text-lg font-semibold text-white">{title}</h3>
+          <h3 className="text-lg font-semibold text-fg-white">{title}</h3>
           {subtitle ? <p className="mt-1 text-sm leading-6 text-fg-gray-muted">{subtitle}</p> : null}
         </div>
         {actions}
@@ -111,15 +111,15 @@ function Input({ label, children, wide = false }) {
 }
 
 function TextInput(props) {
-  return <input {...props} className={`w-full rounded-2xl border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-white outline-none placeholder:text-gray-500 ${props.className || ''}`} />;
+  return <input {...props} className={`w-full rounded-2xl border border-line-gray-700 bg-surf-gray-950 px-3 py-2.5 text-sm text-fg-white outline-none placeholder:text-fg-gray-muted ${props.className || ''}`} />;
 }
 
 function TextArea(props) {
-  return <textarea {...props} className={`w-full rounded-2xl border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-white outline-none placeholder:text-gray-500 ${props.className || ''}`} />;
+  return <textarea {...props} className={`w-full rounded-2xl border border-line-gray-700 bg-surf-gray-950 px-3 py-2.5 text-sm text-fg-white outline-none placeholder:text-fg-gray-muted ${props.className || ''}`} />;
 }
 
 function Select(props) {
-  return <select {...props} className={`w-full rounded-2xl border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-white outline-none ${props.className || ''}`} />;
+  return <select {...props} className={`w-full rounded-2xl border border-line-gray-700 bg-surf-gray-950 px-3 py-2.5 text-sm text-fg-white outline-none ${props.className || ''}`} />;
 }
 
 export default function PropertyOperationsTab({ businessId, workspace, currency = 'USD', onRefresh, onJumpTab }) {
@@ -272,13 +272,13 @@ export default function PropertyOperationsTab({ businessId, workspace, currency 
 
   return (
     <div className="space-y-6">
-      <section className="rounded-[32px] border border-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(245,158,11,0.12),_transparent_36%),linear-gradient(135deg,rgba(17,24,39,0.98),rgba(15,23,42,0.96))] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.24)] sm:p-8">
+      <section className="rounded-[32px] border border-line-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(245,158,11,0.12),_transparent_36%),linear-gradient(135deg,var(--surf-gray-900),var(--surf-slate-900))] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.24)] sm:p-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
-            <span className="inline-flex rounded-full border border-amber-400/25 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-amber-strong">
+            <span className="inline-flex rounded-full border border-line-amber-400/60 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-amber-strong">
               {t('businessHub.propertyOps.badge')}
             </span>
-            <h2 className="mt-4 text-3xl font-semibold text-white">{t('businessHub.propertyOps.title')}</h2>
+            <h2 className="mt-4 text-3xl font-semibold text-fg-white">{t('businessHub.propertyOps.title')}</h2>
             <p className="mt-3 text-sm leading-7 text-fg-gray">{t('businessHub.propertyOps.description')}</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:min-w-[360px]">
@@ -302,16 +302,16 @@ export default function PropertyOperationsTab({ businessId, workspace, currency 
           actions={<button type="button" className="bh-btn" onClick={() => onRefresh?.()} data-track="ui.4e4f008510.1">{t('businessHub.propertyOps.common.refresh')}</button>}
         >
           {followUps.length === 0 ? (
-            <div className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4 text-sm text-fg-gray-muted">
+            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-4 text-sm text-fg-gray-muted">
               {t('businessHub.propertyOps.followUpQueue.empty')}
             </div>
           ) : (
             <div className="space-y-3">
               {followUps.map((item) => (
-                <div key={item.id} className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3">
+                <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-sm font-semibold text-white">{item.title}</p>
+                      <p className="text-sm font-semibold text-fg-white">{item.title}</p>
                       <p className="mt-1 text-sm leading-6 text-fg-gray-muted">{item.detail}</p>
                     </div>
                     <span className="rounded-full bg-amber-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-amber-strong">
@@ -335,17 +335,17 @@ export default function PropertyOperationsTab({ businessId, workspace, currency 
         >
           <div className="space-y-3">
             {recentRequests.length === 0 ? (
-              <div className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4 text-sm text-fg-gray-muted">
+              <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-4 text-sm text-fg-gray-muted">
                 {t('businessHub.propertyOps.recentWorkflow.empty')}
               </div>
             ) : recentRequests.map((request) => (
-              <div key={request.id} className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3">
+              <div key={request.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-full bg-blue-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-blue-strong">{request.workflow_stage}</span>
-                  <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{request.status}</span>
+                  <span className="rounded-full bg-surf-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{request.status}</span>
                   <span className="rounded-full bg-rose-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-rose-strong">{request.urgency}</span>
                 </div>
-                <p className="mt-2 text-sm font-semibold text-white">{request.title}</p>
+                <p className="mt-2 text-sm font-semibold text-fg-white">{request.title}</p>
                 <p className="mt-1 text-sm text-fg-gray-muted">
                   {(request.property_label || t('businessHub.propertyOps.recentWorkflow.propertyFallback'))}{request.unit_label ? ` · ${request.unit_label}` : ''}{request.vendor_name ? ` · ${request.vendor_name}` : ''}
                 </p>
@@ -435,10 +435,10 @@ export default function PropertyOperationsTab({ businessId, workspace, currency 
           </form>
           <div className="mt-5 space-y-3">
             {units.map((unit) => (
-              <div key={unit.id} className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3">
+              <div key={unit.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
-                    <p className="text-sm font-semibold text-white">{unit.property_name || unit.property_label}{unit.unit_label ? ` · ${unit.unit_label}` : ''}</p>
+                    <p className="text-sm font-semibold text-fg-white">{unit.property_name || unit.property_label}{unit.unit_label ? ` · ${unit.unit_label}` : ''}</p>
                     <p className="mt-1 text-sm text-fg-gray-muted">{unit.property_type} · {unit.occupancy_status} · {unit.priority_tier}</p>
                     {[unit.contact_name, unit.contact_phone, unit.contact_email].filter(Boolean).length > 0 ? (
                       <p className="mt-1 text-sm text-fg-gray-muted">{[unit.contact_name, unit.contact_phone, unit.contact_email].filter(Boolean).join(' · ')}</p>
@@ -472,12 +472,12 @@ export default function PropertyOperationsTab({ businessId, workspace, currency 
           </form>
           <div className="mt-5 space-y-3">
             {packages.map((item) => (
-              <div key={item.id} className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3">
+              <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-semibold text-white">{item.name}</p>
-                      <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{item.pricing_model}</span>
+                      <p className="text-sm font-semibold text-fg-white">{item.name}</p>
+                      <span className="rounded-full bg-surf-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{item.pricing_model}</span>
                       <span className="rounded-full bg-amber-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-amber-strong">{item.bill_to_party}</span>
                     </div>
                     <p className="mt-1 text-sm text-fg-gray-muted">{formatMoney((item.base_price_cents || 0) / 100, { currency })} {t('businessHub.propertyOps.packages.baseSuffix')}{item.after_hours_surcharge_cents ? ` · ${formatMoney((item.after_hours_surcharge_cents || 0) / 100, { currency })} ${t('businessHub.propertyOps.packages.afterHoursSuffix')}` : ''}</p>
@@ -511,12 +511,12 @@ export default function PropertyOperationsTab({ businessId, workspace, currency 
         </form>
         <div className="mt-5 space-y-3">
           {compliance.map((record) => (
-            <div key={record.id} className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3">
+            <div key={record.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-semibold text-white">{record.title}</p>
-                    <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{record.record_type}</span>
+                    <p className="text-sm font-semibold text-fg-white">{record.title}</p>
+                    <span className="rounded-full bg-surf-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{record.record_type}</span>
                     <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${record.status === 'overdue' ? 'bg-rose-400/10 text-fg-rose-strong' : record.status === 'complete' ? 'bg-emerald-400/10 text-fg-emerald-strong' : 'bg-amber-400/10 text-fg-amber-strong'}`}>{record.status}</span>
                   </div>
                   <p className="mt-1 text-sm text-fg-gray-muted">{record.unit_property_label || t('businessHub.propertyOps.compliance.generalRecord')}{record.due_date ? ` · ${t('businessHub.propertyOps.compliance.duePrefix')} ${new Date(record.due_date).toLocaleDateString(locale)}` : ''}</p>

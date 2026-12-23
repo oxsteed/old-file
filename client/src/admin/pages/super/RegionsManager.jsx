@@ -134,21 +134,21 @@ function boundaryHighlights(def, t) {
 function MetricCard({ icon: Icon, label, value, hint, tone }) {
   return (
     <div
-      className="rounded-3xl border border-white/10 bg-slate-950/80 p-5 shadow-[0_22px_60px_rgba(2,6,23,0.28)]"
+      className="rounded-3xl border border-veil/10 bg-surf-slate-950/80 p-5 shadow-[0_22px_60px_rgba(2,6,23,0.28)]"
       style={{ boxShadow: '0 22px 60px rgba(2, 6, 23, 0.28)' }}
     >
       <div className="mb-4 flex items-center justify-between gap-3">
         <div
-          className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-veil/10"
           style={{ background: tone }}
         >
-          <Icon size={18} className="text-white" />
+          <Icon size={18} className="text-fg-white" />
         </div>
         <div className="text-[0.72rem] font-semibold uppercase tracking-[0.18em] text-fg-slate-muted">
           {label}
         </div>
       </div>
-      <div className="text-3xl font-semibold text-white">{value}</div>
+      <div className="text-3xl font-semibold text-fg-white">{value}</div>
       <div className="mt-2 text-sm leading-6 text-fg-slate-muted">{hint}</div>
     </div>
   );
@@ -167,7 +167,7 @@ function RegionCard({ region, onEdit, onDelete, deleting }) {
   const chips = boundaryHighlights(region.boundary_definition, t);
 
   return (
-    <article className="rounded-[28px] border border-white/10 bg-slate-950/80 p-5 shadow-[0_22px_60px_rgba(2,6,23,0.28)]">
+    <article className="rounded-[28px] border border-veil/10 bg-surf-slate-950/80 p-5 shadow-[0_22px_60px_rgba(2,6,23,0.28)]">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
           <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -177,11 +177,11 @@ function RegionCard({ region, onEdit, onDelete, deleting }) {
             >
               {typeLabel}
             </span>
-            <span className="inline-flex items-center rounded-full bg-white/5 px-3 py-1 text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-fg-slate">
+            <span className="inline-flex items-center rounded-full bg-veil/5 px-3 py-1 text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-fg-slate">
               {t('adminRegionsActiveGrants', { count: region.active_grants_count || 0 })}
             </span>
           </div>
-          <h2 className="truncate text-xl font-semibold text-white">{region.name}</h2>
+          <h2 className="truncate text-xl font-semibold text-fg-white">{region.name}</h2>
           <p className="mt-2 text-sm leading-6 text-fg-slate-muted">
             {region.description || typeDescription}
           </p>
@@ -190,7 +190,7 @@ function RegionCard({ region, onEdit, onDelete, deleting }) {
         <div className="flex items-center gap-2">
           <button
             onClick={() => onEdit(region)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-fg-slate transition hover:border-orange-400/40 hover:bg-orange-500/10 hover:text-fg-orange-strong"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-veil/10 bg-veil/5 text-fg-slate transition hover:border-line-orange-400/75 hover:bg-orange-500/10 hover:text-fg-orange-strong"
             title={t('adminRegionsEditRegion')}
           >
             <Edit2 size={15} />
@@ -198,7 +198,7 @@ function RegionCard({ region, onEdit, onDelete, deleting }) {
           <button
             onClick={() => onDelete(region)}
             disabled={deleting}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-fg-slate transition hover:border-red-400/40 hover:bg-red-500/10 hover:text-fg-red-strong disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-veil/10 bg-veil/5 text-fg-slate transition hover:border-line-red-400/75 hover:bg-red-500/10 hover:text-fg-red-strong disabled:cursor-not-allowed disabled:opacity-85"
             title={t('adminRegionsDeleteRegion')}
           >
             {deleting ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />}
@@ -207,24 +207,24 @@ function RegionCard({ region, onEdit, onDelete, deleting }) {
       </div>
 
       <div className="mt-5 grid gap-3 md:grid-cols-3">
-        <div className="rounded-2xl border border-white/8 bg-slate-900/70 p-4">
-          <div className="text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-slate-500">
+        <div className="rounded-2xl border border-veil/8 bg-surf-slate-900/70 p-4">
+          <div className="text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-fg-slate-muted">
             {t('adminRegionsCoverage')}
           </div>
           <div className="mt-2 text-sm font-medium text-fg-slate-strong">
             {summarizeBoundary(region.boundary_definition, t)}
           </div>
         </div>
-        <div className="rounded-2xl border border-white/8 bg-slate-900/70 p-4">
-          <div className="text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-slate-500">
+        <div className="rounded-2xl border border-veil/8 bg-surf-slate-900/70 p-4">
+          <div className="text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-fg-slate-muted">
             {t('adminRegionsBoundaryUnits')}
           </div>
           <div className="mt-2 text-sm font-medium text-fg-slate-strong">
             {boundaryCount(region.boundary_definition)}
           </div>
         </div>
-        <div className="rounded-2xl border border-white/8 bg-slate-900/70 p-4">
-          <div className="text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-slate-500">
+        <div className="rounded-2xl border border-veil/8 bg-surf-slate-900/70 p-4">
+          <div className="text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-fg-slate-muted">
             {t('adminRegionsOwnerLoad')}
           </div>
           <div className="mt-2 text-sm font-medium text-fg-slate-strong">
@@ -238,7 +238,7 @@ function RegionCard({ region, onEdit, onDelete, deleting }) {
           {chips.map((chip) => (
             <span
               key={chip}
-              className="inline-flex items-center rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-fg-slate"
+              className="inline-flex items-center rounded-full border border-veil/10 bg-veil/5 px-3 py-1 text-xs text-fg-slate"
             >
               {chip}
             </span>
@@ -246,7 +246,7 @@ function RegionCard({ region, onEdit, onDelete, deleting }) {
         </div>
       )}
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/8 pt-4 text-xs text-slate-500">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-veil/8 pt-4 text-xs text-fg-slate-muted">
         <span>{t('adminRegionsCreatedBy', { name: region.created_by_name || t('adminRegionsUnknownAdmin') })}</span>
         <span>{t('adminRegionsUpdated', { date: new Date(region.updated_at || region.created_at).toLocaleDateString() })}</span>
       </div>
@@ -345,16 +345,16 @@ export default function RegionsManager() {
   };
 
   return (
-    <div className="min-h-full bg-[linear-gradient(180deg,#020617_0%,#0f172a_44%,#111827_100%)] px-4 py-6 text-fg-slate-strong">
+    <div className="min-h-full bg-[linear-gradient(180deg,var(--surf-slate-950)_0%,var(--surf-slate-900)_44%,var(--surf-gray-900)_100%)] px-4 py-6 text-fg-slate-strong">
       <div className="mx-auto flex max-w-7xl flex-col gap-6">
-        <section className="rounded-[32px] border border-white/10 bg-slate-950/80 p-6 shadow-[0_28px_90px_rgba(2,6,23,0.34)]">
+        <section className="rounded-[32px] border border-veil/10 bg-surf-slate-950/80 p-6 shadow-[0_28px_90px_rgba(2,6,23,0.34)]">
           <div className="flex flex-wrap items-start justify-between gap-5">
             <div className="max-w-3xl">
-              <div className="inline-flex items-center gap-2 rounded-full border border-orange-400/20 bg-orange-500/10 px-3 py-1 text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-fg-orange-strong">
+              <div className="inline-flex items-center gap-2 rounded-full border border-line-orange-400/55 bg-orange-500/10 px-3 py-1 text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-fg-orange-strong">
                 <MapPinned size={14} />
                 {t('adminRegionsEyebrow')}
               </div>
-              <h1 className="mt-4 text-3xl font-semibold tracking-tight text-white md:text-4xl">
+              <h1 className="mt-4 text-3xl font-semibold tracking-tight text-fg-white md:text-4xl">
                 {t('adminRegionsTitle')}
               </h1>
               <p className="mt-3 max-w-2xl text-sm leading-7 text-fg-slate-muted md:text-base">
@@ -365,14 +365,14 @@ export default function RegionsManager() {
             <div className="flex flex-wrap gap-3">
               <button
                 onClick={load}
-                className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-medium text-fg-slate-strong transition hover:bg-white/10"
+                className="inline-flex items-center gap-2 rounded-2xl border border-veil/10 bg-veil/5 px-4 py-3 text-sm font-medium text-fg-slate-strong transition hover:bg-veil/10"
               >
                 <RefreshCcw size={15} />
                 {t('common.refresh')}
               </button>
               <button
                 onClick={() => setEditing('new')}
-                className="inline-flex items-center gap-2 rounded-2xl bg-orange-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-orange-500"
+                className="inline-flex items-center gap-2 rounded-2xl bg-solid-orange px-4 py-3 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover"
               >
                 <Plus size={15} />
                 {t('adminRegionsNewRegion')}
@@ -412,7 +412,7 @@ export default function RegionsManager() {
           </div>
         </section>
 
-        <section className="rounded-[28px] border border-white/10 bg-slate-950/80 p-5 shadow-[0_22px_60px_rgba(2,6,23,0.28)]">
+        <section className="rounded-[28px] border border-veil/10 bg-surf-slate-950/80 p-5 shadow-[0_22px_60px_rgba(2,6,23,0.28)]">
           <div className="flex flex-wrap items-center gap-3">
             <SuggestDropdown
               id="regions-manager-search"
@@ -429,7 +429,7 @@ export default function RegionsManager() {
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="rounded-2xl border border-white/10 bg-slate-900/80 px-4 py-3 text-sm text-white focus:border-orange-500 focus:outline-none"
+              className="rounded-2xl border border-veil/10 bg-surf-slate-900/80 px-4 py-3 text-sm text-fg-white focus:border-line-orange-500 focus:outline-none"
             >
               <option value="">{t('adminRegionsAllBoundaryTypes')}</option>
               {Object.entries(TYPE_META).map(([value]) => (
@@ -445,7 +445,7 @@ export default function RegionsManager() {
                   setSearch('');
                   setTypeFilter('');
                 }}
-                className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-medium text-fg-slate transition hover:bg-white/10"
+                className="rounded-2xl border border-veil/10 bg-veil/5 px-4 py-3 text-sm font-medium text-fg-slate transition hover:bg-veil/10"
               >
                 {t('adminRegionsClearFilters')}
               </button>
@@ -454,23 +454,23 @@ export default function RegionsManager() {
         </section>
 
         {loadError && (
-          <div className="flex items-start gap-3 rounded-2xl border border-red-500/30 bg-red-950/40 p-4 text-sm text-fg-red-strong">
+          <div className="flex items-start gap-3 rounded-2xl border border-line-red-500/65 bg-red-500/14 p-4 text-sm text-fg-red-strong">
             <AlertCircle size={16} className="mt-0.5 flex-shrink-0" />
             <span>{loadError}</span>
           </div>
         )}
 
         {loading ? (
-          <div className="flex items-center justify-center rounded-[28px] border border-white/10 bg-slate-950/70 py-20 text-fg-slate-muted">
+          <div className="flex items-center justify-center rounded-[28px] border border-veil/10 bg-surf-slate-950/70 py-20 text-fg-slate-muted">
             <Loader2 size={20} className="mr-2 animate-spin" />
             {t('adminRegionsLoading')}
           </div>
         ) : filteredRegions.length === 0 ? (
-          <div className="rounded-[28px] border border-dashed border-white/10 bg-slate-950/60 px-6 py-20 text-center">
-            <div className="mx-auto mb-4 inline-flex h-14 w-14 items-center justify-center rounded-3xl bg-white/5 text-fg-slate">
+          <div className="rounded-[28px] border border-dashed border-veil/10 bg-surf-slate-950/60 px-6 py-20 text-center">
+            <div className="mx-auto mb-4 inline-flex h-14 w-14 items-center justify-center rounded-3xl bg-veil/5 text-fg-slate">
               <Compass size={22} />
             </div>
-            <h2 className="text-xl font-semibold text-white">
+            <h2 className="text-xl font-semibold text-fg-white">
               {regions.length === 0 ? t('adminRegionsEmptyTitle') : t('adminRegionsNoMatchTitle')}
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-fg-slate-muted">
@@ -481,7 +481,7 @@ export default function RegionsManager() {
             {regions.length === 0 && (
               <button
                 onClick={() => setEditing('new')}
-                className="mt-6 inline-flex items-center gap-2 rounded-2xl bg-orange-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-orange-500"
+                className="mt-6 inline-flex items-center gap-2 rounded-2xl bg-solid-orange px-4 py-3 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover"
               >
                 <Plus size={15} />
                 {t('adminRegionsCreateFirst')}
@@ -505,10 +505,10 @@ export default function RegionsManager() {
 
       {editing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-3xl overflow-hidden rounded-[28px] border border-white/10 bg-slate-950 shadow-[0_32px_100px_rgba(0,0,0,0.5)]">
-            <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+          <div className="w-full max-w-3xl overflow-hidden rounded-[28px] border border-veil/10 bg-surf-slate-950 shadow-[0_32px_100px_rgba(0,0,0,0.5)]">
+            <div className="flex items-center justify-between border-b border-veil/10 px-6 py-4">
               <div>
-                <h2 className="text-lg font-semibold text-white">
+                <h2 className="text-lg font-semibold text-fg-white">
                   {editing === 'new' ? t('adminRegionsCreateTitle') : t('adminRegionsEditTitle', { name: editing.name })}
                 </h2>
                 <p className="mt-1 text-sm text-fg-slate-muted">
@@ -518,7 +518,7 @@ export default function RegionsManager() {
               <button
                 onClick={() => setEditing(null)}
                 aria-label={t('common.close')}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-fg-slate transition hover:bg-white/10"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-veil/10 bg-veil/5 text-fg-slate transition hover:bg-veil/10"
               >
                 <X size={16} />
               </button>

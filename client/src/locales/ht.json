@@ -29176,6 +29176,8 @@
     "toastCreated": "Quote kreye",
     "toastSaveFailed": "Nou pa t ka sove quote la",
     "toastSent": "Quote voye",
+    "toastSentLinkCopied": "Quote voye. Lyen an kopye.",
+    "toastLinkRotated": "Nouvo lyen an kopye. Ansyen lyen an pa mache ankò.",
     "toastSendFailed": "Nou pa t ka voye quote la",
     "toastConverted": "Quote konvèti, ap ale nan bòdwo",
     "toastConvertFailed": "Nou pa t ka konvèti quote la",
@@ -29223,7 +29225,8 @@
       "edit": "Modifye",
       "send": "Voye",
       "delete": "Efase",
-      "convertToInvoice": "Konvèti nan bòdwo"
+      "convertToInvoice": "Konvèti nan bòdwo",
+      "copyLink": "Kopye yon nouvo lyen piblik"
     }
   },
   "invest": {
@@ -49014,6 +49017,7 @@
   "wsReliability.encryption.sweepFailed": "Wotasyon an echwe; tcheke jounal sèvè a.",
   "wsReliability.encryption.remainderTitle": "Faz chifreman ki rete yo",
   "wsReliability.encryption.bearerTokensRemaining": "Token pòtè an tèks klè ki rete",
+  "wsReliability.encryption.bearerSurfacesRemaining": "Tèks klè ki rete pa sifas",
   "wsReliability.encryption.contactBlindIndexesRemaining": "Kontak an atant ki manke endèks avèg",
   "wsReliability.encryption.remainderNote": "Dèt tèks klè pa faz, soti nan rejis klasifikasyon done a. Se kantite sèlman.",
   "wsReliability.encryption.remainderDebt": "Kolòn dèt tèks klè",

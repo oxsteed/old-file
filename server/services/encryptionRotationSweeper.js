@@ -597,6 +597,13 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
   }
 
   if (!dryRun) {
+    // Remaining-plaintext proof is generated from the same surface list
+    // the sweep converts (D-2820): a new surface cannot be swept but
+    // silently omitted from the zero-plaintext count.
+    const bearerTokenRemainingSql = '(' + BEARER_TOKEN_SURFACES.map((surface) =>
+      `(SELECT COUNT(*)::int FROM ${qualifiedTable(surface.table)}
+         WHERE ${quoteIdent(surface.column)} IS NOT NULL AND ${quoteIdent(surface.column)} <> ''
+           AND ${quoteIdent(surface.column)} NOT LIKE 'v1.%')`).join(' + ') + ')';
     const counts = await db.query(
       `SELECT
          (SELECT COUNT(*)::int FROM ccpa_data_exports
@@ -621,22 +628,7 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
                 OR (decider_signature_data IS NOT NULL AND decider_signature_data <> ''))) AS signatures,
          (SELECT COUNT(*)::int FROM verify_identities
            WHERE birth_year IS NOT NULL) AS birth_year,
-         ((SELECT COUNT(*)::int FROM pending_registrations
-             WHERE token IS NOT NULL AND token <> '' AND token NOT LIKE 'v1.%')
-          + (SELECT COUNT(*)::int FROM users
-             WHERE email_verify_token IS NOT NULL AND email_verify_token <> ''
-               AND email_verify_token NOT LIKE 'v1.%')
-          + (SELECT COUNT(*)::int FROM business_invite_tokens
-             WHERE token IS NOT NULL AND token <> '' AND token NOT LIKE 'v1.%')
-          + (SELECT COUNT(*)::int FROM email_unsubscribe_tokens
-             WHERE token IS NOT NULL AND token <> '' AND token NOT LIKE 'v1.%')
-          + (SELECT COUNT(*)::int FROM newsletter_subscribers
-             WHERE unsubscribe_token IS NOT NULL AND unsubscribe_token <> ''
-               AND unsubscribe_token NOT LIKE 'v1.%')
-          + (SELECT COUNT(*)::int FROM learner_portfolio_links
-             WHERE token IS NOT NULL AND token <> '' AND token NOT LIKE 'v1.%')
-          + (SELECT COUNT(*)::int FROM learner_application_result_links
-             WHERE token IS NOT NULL AND token <> '' AND token NOT LIKE 'v1.%')) AS bearer_tokens,
+         ${bearerTokenRemainingSql} AS bearer_tokens,
          (SELECT COUNT(*)::int FROM pending_registrations
            WHERE email_blind_index IS NULL OR phone_blind_index IS NULL) AS contact_blind_indexes`,
       [V1_SQL_PATTERN]);

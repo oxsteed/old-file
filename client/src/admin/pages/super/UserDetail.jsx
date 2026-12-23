@@ -68,27 +68,27 @@ function StatusBadge({ value, label }) {
   const display = label || (i18nKey ? t(`adminUserDetail.${i18nKey}`) : humanize(value));
   const key = statusKey;
   const colorMap = {
-    active:       'bg-emerald-500/15 text-fg-emerald-muted ring-1 ring-emerald-500/30',
-    suspended:    'bg-yellow-500/15 text-fg-yellow ring-1 ring-yellow-500/30',
-    restricted:   'bg-orange-500/15 text-fg-orange ring-1 ring-orange-500/30',
-    banned:       'bg-red-500/15 text-fg-red-muted ring-1 ring-red-500/30',
-    passed:       'bg-emerald-500/15 text-fg-emerald-muted ring-1 ring-emerald-500/30',
-    failed:       'bg-red-500/15 text-fg-red-muted ring-1 ring-red-500/30',
-    not_submitted:'bg-gray-500/15 text-gray-600 dark:text-gray-400 ring-1 ring-gray-500/30',
-    pending:      'bg-blue-500/15 text-fg-blue-muted ring-1 ring-blue-500/30',
-    verified:     'bg-blue-500/15 text-fg-blue ring-1 ring-blue-500/30',
-    skipped:      'bg-gray-500/15 text-gray-600 dark:text-gray-400 ring-1 ring-gray-500/30',
-    none:         'bg-gray-500/15 text-gray-500 ring-1 ring-gray-500/20',
-    open:         'bg-blue-500/15 text-fg-blue ring-1 ring-blue-500/30',
-    in_progress:  'bg-orange-500/15 text-fg-orange ring-1 ring-orange-500/30',
-    resolved:     'bg-emerald-500/15 text-fg-emerald-muted ring-1 ring-emerald-500/30',
-    closed:       'bg-gray-500/15 text-gray-600 dark:text-gray-400 ring-1 ring-gray-500/30',
-    high:         'bg-red-500/15 text-fg-red-muted ring-1 ring-red-500/30',
-    medium:       'bg-yellow-500/15 text-fg-yellow ring-1 ring-yellow-500/30',
-    low:          'bg-gray-500/15 text-gray-600 dark:text-gray-400 ring-1 ring-gray-500/30',
+    active:       'bg-emerald-500/15 text-fg-emerald-muted ring-1 ring-line-emerald-500/65',
+    suspended:    'bg-yellow-500/15 text-fg-yellow ring-1 ring-line-yellow-500/65',
+    restricted:   'bg-orange-500/15 text-fg-orange ring-1 ring-line-orange-500/65',
+    banned:       'bg-red-500/15 text-fg-red-muted ring-1 ring-line-red-500/65',
+    passed:       'bg-emerald-500/15 text-fg-emerald-muted ring-1 ring-line-emerald-500/65',
+    failed:       'bg-red-500/15 text-fg-red-muted ring-1 ring-line-red-500/65',
+    not_submitted:'bg-gray-500/15 text-fg-gray dark:text-gray-400 ring-1 ring-gray-500/30',
+    pending:      'bg-blue-500/15 text-fg-blue-muted ring-1 ring-line-blue-500/65',
+    verified:     'bg-blue-500/15 text-fg-blue ring-1 ring-line-blue-500/65',
+    skipped:      'bg-gray-500/15 text-fg-gray dark:text-gray-400 ring-1 ring-gray-500/30',
+    none:         'bg-gray-500/15 text-fg-gray-muted ring-1 ring-gray-500/20',
+    open:         'bg-blue-500/15 text-fg-blue ring-1 ring-line-blue-500/65',
+    in_progress:  'bg-orange-500/15 text-fg-orange ring-1 ring-line-orange-500/65',
+    resolved:     'bg-emerald-500/15 text-fg-emerald-muted ring-1 ring-line-emerald-500/65',
+    closed:       'bg-gray-500/15 text-fg-gray dark:text-gray-400 ring-1 ring-gray-500/30',
+    high:         'bg-red-500/15 text-fg-red-muted ring-1 ring-line-red-500/65',
+    medium:       'bg-yellow-500/15 text-fg-yellow ring-1 ring-line-yellow-500/65',
+    low:          'bg-gray-500/15 text-fg-gray dark:text-gray-400 ring-1 ring-gray-500/30',
     critical:     'bg-red-600/20 text-fg-red ring-1 ring-red-600/40',
   };
-  const color = colorMap[key] || 'bg-gray-500/15 text-gray-600 dark:text-gray-400 ring-1 ring-gray-500/30';
+  const color = colorMap[key] || 'bg-gray-500/15 text-fg-gray dark:text-gray-400 ring-1 ring-gray-500/30';
   return (
     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${color}`}>
       {display}
@@ -115,11 +115,11 @@ const ROLE_I18N_KEYS = {
   admin: 'role.admin',
 };
 function roleRingColor(role) {
-  if (!role) return 'ring-gray-600';
-  if (role === 'helper' || role === 'helper_pro' || role === 'broker') return 'ring-orange-500';
-  if (role === 'customer') return 'ring-blue-500';
-  if (role === 'admin' || role === 'super_admin') return 'ring-purple-500';
-  return 'ring-gray-600';
+  if (!role) return 'ring-line-gray-600';
+  if (role === 'helper' || role === 'helper_pro' || role === 'broker') return 'ring-line-orange-500';
+  if (role === 'customer') return 'ring-line-blue-500';
+  if (role === 'admin' || role === 'super_admin') return 'ring-line-purple-500';
+  return 'ring-line-gray-600';
 }
 
 // Compact section card with consistent header style
@@ -133,21 +133,21 @@ function SectionCard({ icon: Icon, title, subtitle, children, collapsible = fals
           className="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-white/[0.02] transition-colors"
         >
           <div className="flex items-center gap-3">
-            {Icon && <Icon size={16} className="text-gray-600 dark:text-gray-400 shrink-0" />}
+            {Icon && <Icon size={16} className="text-fg-gray dark:text-gray-400 shrink-0" />}
             <div>
               <span className="text-sm font-semibold text-gray-900 dark:text-white">{title}</span>
-              {subtitle && <span className="text-xs text-gray-500 ml-2">{subtitle}</span>}
+              {subtitle && <span className="text-xs text-fg-gray-muted ml-2">{subtitle}</span>}
             </div>
           </div>
-          <ChevronDown size={15} className={`text-gray-500 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+          <ChevronDown size={15} className={`text-fg-gray-muted transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
         </button>
       ) : (
         <div className="px-5 py-4 border-b border-gray-200 dark:border-gray-800">
           <div className="flex items-center gap-3">
-            {Icon && <Icon size={16} className="text-gray-600 dark:text-gray-400 shrink-0" />}
+            {Icon && <Icon size={16} className="text-fg-gray dark:text-gray-400 shrink-0" />}
             <div>
               <span className="text-sm font-semibold text-gray-900 dark:text-white">{title}</span>
-              {subtitle && <span className="text-xs text-gray-500 ml-2">{subtitle}</span>}
+              {subtitle && <span className="text-xs text-fg-gray-muted ml-2">{subtitle}</span>}
             </div>
           </div>
         </div>
@@ -180,13 +180,13 @@ function ActionsDropdown({ children, disabled }) {
       <button
         onClick={() => setOpen(v => !v)}
         disabled={disabled}
-        className="flex items-center gap-1.5 px-3 py-2 bg-gray-200 dark:bg-gray-700 hover:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-lg text-xs font-semibold transition disabled:opacity-50 border border-gray-300 dark:border-gray-600"
+        className="flex items-center gap-1.5 px-3 py-2 bg-gray-200 dark:bg-gray-700 hover:bg-surf-gray-600 text-gray-700 dark:text-gray-200 rounded-lg text-xs font-semibold transition disabled:opacity-85 border border-gray-300 dark:border-gray-600"
       >
         <MoreVertical size={13} />{t('adminUserDetail.actions.title')}
         <ChevronDown size={11} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div className="absolute right-0 top-full mt-1.5 w-44 bg-[#1a1d24] border border-gray-300 dark:border-gray-700 rounded-xl shadow-2xl z-50 overflow-hidden py-1">
+        <div className="absolute right-0 top-full mt-1.5 w-44 bg-surf-hex-1a1d24 border border-gray-300 dark:border-gray-700 rounded-xl shadow-2xl z-50 overflow-hidden py-1">
           {children}
         </div>
       )}
@@ -199,10 +199,10 @@ function DropdownItem({ icon: Icon, label, onClick, danger = false, disabled = f
     <button
       onClick={onClick}
       disabled={disabled}
-      className={`w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium transition disabled:opacity-40 disabled:cursor-not-allowed
+      className={`w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium transition disabled:opacity-85 disabled:cursor-not-allowed
         ${danger
           ? 'text-fg-red-muted hover:bg-red-500/10'
-          : 'text-gray-700 dark:text-gray-300 hover:bg-white/5'
+          : 'text-gray-700 dark:text-gray-300 hover:bg-veil/5'
         }`}
     >
       {Icon && <Icon size={13} className="shrink-0" />}
@@ -212,7 +212,7 @@ function DropdownItem({ icon: Icon, label, onClick, danger = false, disabled = f
 }
 
 function DropdownDivider() {
-  return <div className="my-1 border-t border-gray-700/60" />;
+  return <div className="my-1 border-t border-line-gray-700/86" />;
 }
 
 // ─── main component ──────────────────────────────────────────────────────────
@@ -252,7 +252,7 @@ function TotpStepUpDialog({ open, verifying, error, onSubmit, onCancel, title, b
           <form onSubmit={(e) => { e.preventDefault(); if (code.trim() && !verifying) onSubmit(code.trim()); }}>
             <div className="px-6 py-5">
               <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{title ?? t('adminUserDetail.impersonate.stepupTitle')}</h3>
-              <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{body ?? t('adminUserDetail.impersonate.stepupBody')}</p>
+              <p className="mt-2 text-sm text-fg-gray dark:text-gray-400">{body ?? t('adminUserDetail.impersonate.stepupBody')}</p>
               <label className="mt-4 block">
                 <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">{codeLabel ?? t('adminUserDetail.impersonate.stepupCode')}</span>
                 <input
@@ -262,14 +262,14 @@ function TotpStepUpDialog({ open, verifying, error, onSubmit, onCancel, title, b
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   disabled={verifying}
-                  className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2.5 font-mono text-sm text-gray-900 dark:text-white outline-none focus:border-orange-400"
+                  className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2.5 font-mono text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400"
                 />
               </label>
               {error && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
             </div>
             <div className="flex justify-end gap-3 px-6 py-4 bg-gray-50 dark:bg-gray-900">
-              <button type="button" onClick={onCancel} disabled={verifying} className="rounded-lg border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50">{cancelLabel ?? t('adminUserDetail.impersonate.stepupCancel')}</button>
-              <button type="submit" disabled={verifying || !code.trim()} className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-500 disabled:opacity-50">{verifyLabel ?? t('adminUserDetail.impersonate.stepupVerify')}</button>
+              <button type="button" onClick={onCancel} disabled={verifying} className="rounded-lg border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85">{cancelLabel ?? t('adminUserDetail.impersonate.stepupCancel')}</button>
+              <button type="submit" disabled={verifying || !code.trim()} className="rounded-lg bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85">{verifyLabel ?? t('adminUserDetail.impersonate.stepupVerify')}</button>
             </div>
           </form>
         </div>
@@ -871,13 +871,13 @@ export default function UserDetail() {
 
   if (loading) return (
     <div className="p-8 flex items-center justify-center min-h-48">
-      <Loader2 size={20} className="animate-spin text-gray-500" />
+      <Loader2 size={20} className="animate-spin text-fg-gray-muted" />
     </div>
   );
 
   if (error) return (
     <div className="p-6 sm:p-8">
-      <div className="flex items-start gap-3 bg-red-500/10 border border-red-500/30 rounded-xl p-4 text-fg-red max-w-lg">
+      <div className="flex items-start gap-3 bg-red-500/10 border border-line-red-500/65 rounded-xl p-4 text-fg-red max-w-lg">
         <AlertCircle size={18} className="shrink-0 mt-0.5" />
         <div>
           <p className="font-semibold text-sm">{t('adminUserDetail.load.failedTitle')}</p>
@@ -923,7 +923,7 @@ export default function UserDetail() {
       />
 
       {/* Back link */}
-      <Link to="/admin/users" className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition">
+      <Link to="/admin/users" className="inline-flex items-center gap-1 text-xs text-fg-gray-muted hover:text-gray-700 dark:hover:text-gray-300 transition">
         <ChevronLeft size={14} />{t('adminUserDetail.backToUsers')}
       </Link>
 
@@ -953,7 +953,7 @@ export default function UserDetail() {
               {isAdmin && !showNameEdit && (
                 <button
                   onClick={() => { setShowNameEdit(true); setNameForm({ first_name: user.first_name || '', last_name: user.last_name || '' }); }}
-                  className="p-1 rounded text-gray-600 hover:text-gray-600 dark:hover:text-gray-400 transition"
+                  className="p-1 rounded text-fg-gray hover:text-fg-gray dark:hover:text-gray-400 transition"
                   title={t('adminUserDetail.name.editTitle')}
                 >
                   <Pencil size={14} />
@@ -969,53 +969,53 @@ export default function UserDetail() {
                   onChange={e => setNameForm(f => ({ ...f, first_name: e.target.value }))}
                   placeholder={t('adminUserDetail.name.firstNamePlaceholder')}
                   required
-                  className="px-2.5 py-1.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-900 dark:text-white text-sm w-32 focus:outline-none focus:border-orange-500"
+                  className="px-2.5 py-1.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-900 dark:text-white text-sm w-32 focus:outline-none focus:border-line-orange-500"
                 />
                 <input
                   value={nameForm.last_name}
                   onChange={e => setNameForm(f => ({ ...f, last_name: e.target.value }))}
                   placeholder={t('adminUserDetail.name.lastNamePlaceholder')}
                   required
-                  className="px-2.5 py-1.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-900 dark:text-white text-sm w-32 focus:outline-none focus:border-orange-500"
+                  className="px-2.5 py-1.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-900 dark:text-white text-sm w-32 focus:outline-none focus:border-line-orange-500"
                 />
-                <button type="submit" disabled={nameSaving} className="px-3 py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-xs rounded-lg font-semibold transition disabled:opacity-50">
+                <button type="submit" disabled={nameSaving} className="px-3 py-1.5 bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-xs rounded-lg font-semibold transition disabled:opacity-85">
                   {nameSaving ? t('adminUserDetail.common.saving') : t('adminUserDetail.common.save')}
                 </button>
-                <button type="button" onClick={() => setShowNameEdit(false)} className="px-3 py-1.5 bg-gray-200 dark:bg-gray-700 hover:bg-gray-600 text-gray-700 dark:text-gray-300 text-xs rounded-lg transition">
+                <button type="button" onClick={() => setShowNameEdit(false)} className="px-3 py-1.5 bg-gray-200 dark:bg-gray-700 hover:bg-surf-gray-600 text-gray-700 dark:text-gray-300 text-xs rounded-lg transition">
                   {t('adminUserDetail.common.cancel')}
                 </button>
               </form>
             )}
 
-            <p className="text-gray-600 dark:text-gray-400 text-sm">{user.email}</p>
+            <p className="text-fg-gray dark:text-gray-400 text-sm">{user.email}</p>
 
             {/* A8 (D-1007): identifiers are masked by default for delegated
                 admins; full identifiers need an active investigation grant. */}
             {data?.piiMasked && (
-              <p className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+              <p className="mt-2 rounded-lg border border-line-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
                 {t('adminUserDetail.piiMaskedNotice')}
               </p>
             )}
 
             {/* Contact + metadata row */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-3 text-xs text-gray-500">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-3 text-xs text-fg-gray-muted">
               {user.phone && (
                 <span className="flex items-center gap-1.5">
-                  <Phone size={12} className="text-gray-600" />{user.phone}
+                  <Phone size={12} className="text-fg-gray" />{user.phone}
                 </span>
               )}
               {(user.city || user.state) && (
                 <span className="flex items-center gap-1.5">
-                  <MapPin size={12} className="text-gray-600" />{[user.city, user.state, user.country].filter(Boolean).join(', ')}
+                  <MapPin size={12} className="text-fg-gray" />{[user.city, user.state, user.country].filter(Boolean).join(', ')}
                 </span>
               )}
               <span className="flex items-center gap-1.5">
-                <Calendar size={12} className="text-gray-600" />{t('adminUserDetail.meta.joined', { date: formatDateShort(user.created_at) })}
+                <Calendar size={12} className="text-fg-gray" />{t('adminUserDetail.meta.joined', { date: formatDateShort(user.created_at) })}
               </span>
               {user.last_login_at && (
                 <span className="flex items-center gap-1.5">
-                  <Wifi size={12} className="text-gray-600" />{t('adminUserDetail.meta.lastLogin', { date: formatDate(user.last_login_at) })}
-                  {user.last_login_ip && <span className="text-gray-600">· {String(user.last_login_ip)}</span>}
+                  <Wifi size={12} className="text-fg-gray" />{t('adminUserDetail.meta.lastLogin', { date: formatDate(user.last_login_at) })}
+                  {user.last_login_ip && <span className="text-fg-gray">· {String(user.last_login_ip)}</span>}
                 </span>
               )}
             </div>
@@ -1023,7 +1023,7 @@ export default function UserDetail() {
             {/* Profile completion progress bar */}
             <div className="mt-4 max-w-xs">
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-xs text-gray-500 flex items-center gap-1"><Eye size={11} />{t('adminUserDetail.profile.completion')}</span>
+                <span className="text-xs text-fg-gray-muted flex items-center gap-1"><Eye size={11} />{t('adminUserDetail.profile.completion')}</span>
                 <span className={`text-xs font-semibold ${profilePct < 60 ? 'text-fg-yellow-muted' : 'text-fg-emerald-muted'}`}>{profilePct}%</span>
               </div>
               <div className="h-1.5 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
@@ -1038,18 +1038,18 @@ export default function UserDetail() {
             <div className="flex flex-wrap items-center gap-2 mt-4">
               <StatusBadge value={user.role} />
               {user.plan_slug && (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-500/15 text-fg-orange ring-1 ring-orange-500/30 capitalize">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-500/15 text-fg-orange ring-1 ring-line-orange-500/65 capitalize">
                   {user.plan_slug}
                 </span>
               )}
               <StatusBadge value={accountStatus} />
               {user.id_verified && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-500/15 text-fg-blue ring-1 ring-blue-500/30">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-500/15 text-fg-blue ring-1 ring-line-blue-500/65">
                   <CheckCircle size={10} />{t('adminUserDetail.badges.idVerified')}
                 </span>
               )}
               {user.background_check_status === 'passed' && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/15 text-fg-emerald-muted ring-1 ring-emerald-500/30">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/15 text-fg-emerald-muted ring-1 ring-line-emerald-500/65">
                   <CheckCircle size={10} />{t('adminUserDetail.badges.backgroundCheck')}
                 </span>
               )}
@@ -1058,17 +1058,17 @@ export default function UserDetail() {
                 label={t('adminUserDetail.didit.label', { status: diditStatusLabel })}
               />
               {user.didit_enforcement_required && (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-fg-amber ring-1 ring-amber-500/30">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-fg-amber ring-1 ring-line-amber-500/65">
                   {t('admin.diditEnforcementOn')}
                 </span>
               )}
               {user.is_restricted && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-500/15 text-fg-orange ring-1 ring-orange-500/30">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-500/15 text-fg-orange ring-1 ring-line-orange-500/65">
                   <AlertTriangle size={10} />{t('adminUserDetail.badges.restricted')}
                 </span>
               )}
               {(user.warning_count > 0) && (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-500/15 text-fg-yellow ring-1 ring-yellow-500/30">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-500/15 text-fg-yellow ring-1 ring-line-yellow-500/65">
                   {t('adminUserDetail.badges.warnings', { count: user.warning_count })}
                 </span>
               )}
@@ -1076,13 +1076,13 @@ export default function UserDetail() {
 
             {/* Suspension / restriction notices */}
             {user.is_suspended && (
-              <p className="text-xs text-fg-yellow-muted mt-2 bg-yellow-500/10 border border-yellow-500/20 rounded-lg px-3 py-2 inline-block">
+              <p className="text-xs text-fg-yellow-muted mt-2 bg-yellow-500/10 border border-line-yellow-500/55 rounded-lg px-3 py-2 inline-block">
                 {t('adminUserDetail.suspension.until', { value: user.suspended_until ? formatDate(user.suspended_until) : t('adminUserDetail.suspension.indefinite') })}
                 {user.suspension_reason && ` - ${user.suspension_reason}`}
               </p>
             )}
             {user.is_restricted && user.restriction_reason && (
-              <p className="text-xs text-fg-orange-muted mt-2 bg-orange-500/10 border border-orange-500/20 rounded-lg px-3 py-2 inline-block">
+              <p className="text-xs text-fg-orange-muted mt-2 bg-orange-500/10 border border-line-orange-500/55 rounded-lg px-3 py-2 inline-block">
                 {t('adminUserDetail.restriction.label', { reason: user.restriction_reason })}
               </p>
             )}
@@ -1096,7 +1096,7 @@ export default function UserDetail() {
               <button
                 onClick={startImpersonation}
                 disabled={impersonating || working}
-                className="flex items-center gap-1.5 px-4 py-2 bg-orange-600 hover:bg-orange-500 text-white rounded-lg text-xs font-semibold transition disabled:opacity-50 shadow-md shadow-orange-900/30"
+                className="flex items-center gap-1.5 px-4 py-2 bg-solid-orange hover:bg-solid-orange-hover text-on-solid rounded-lg text-xs font-semibold transition disabled:opacity-85 shadow-md shadow-orange-900/30"
                 title={t('adminUserDetail.actions.loginAsUserTitle')}
               >
                 {impersonating ? <Loader2 size={13} className="animate-spin" /> : <LogIn size={13} />}
@@ -1109,7 +1109,7 @@ export default function UserDetail() {
               <button
                 onClick={() => setShowMsgModal(true)}
                 disabled={['admin', 'super_admin'].includes(user.role)}
-                className="flex items-center gap-1.5 px-4 py-2 bg-transparent border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400 hover:text-gray-900 dark:hover:text-white rounded-lg text-xs font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed"
+                className="flex items-center gap-1.5 px-4 py-2 bg-transparent border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:border-gray-400 hover:text-gray-900 dark:hover:text-white rounded-lg text-xs font-semibold transition disabled:opacity-85 disabled:cursor-not-allowed"
               >
                 <MessageSquare size={13} />{t('adminUserDetail.actions.message')}
               </button>
@@ -1118,7 +1118,7 @@ export default function UserDetail() {
             {/* Customer 360 view */}
             <Link
               to={`/admin/customers/${userId}/360`}
-              className="flex items-center gap-1.5 px-4 py-2 bg-transparent border border-sky-700/60 text-fg-sky hover:border-sky-500 hover:text-fg-sky-strong rounded-lg text-xs font-semibold transition"
+              className="flex items-center gap-1.5 px-4 py-2 bg-transparent border border-sky-700/60 text-fg-sky hover:border-line-sky-500 hover:text-fg-sky-strong rounded-lg text-xs font-semibold transition"
             >
               <Eye size={13} />{t('adminCustomer360.open360')}
             </Link>
@@ -1127,7 +1127,7 @@ export default function UserDetail() {
               <button
                 onClick={triggerPhoneVerification}
                 disabled={phoneVerificationSaving || !user.phone || ['admin', 'super_admin'].includes(user.role)}
-                className="flex items-center gap-1.5 px-4 py-2 bg-transparent border border-emerald-700/60 text-fg-emerald hover:border-emerald-500 hover:text-fg-emerald-strong rounded-lg text-xs font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed"
+                className="flex items-center gap-1.5 px-4 py-2 bg-transparent border border-emerald-700/60 text-fg-emerald hover:border-line-emerald-500 hover:text-fg-emerald-strong rounded-lg text-xs font-semibold transition disabled:opacity-85 disabled:cursor-not-allowed"
                 title={!user.phone ? t('adminUserDetail.phone.addFirstTitle') : t('adminUserDetail.phone.sendCodeTitle')}
               >
                 {phoneVerificationSaving ? <Loader2 size={13} className="animate-spin" /> : <Phone size={13} />}
@@ -1202,7 +1202,7 @@ export default function UserDetail() {
                 onChange={e => e.target.value && changeRole(e.target.value)}
                 defaultValue=""
                 disabled={working}
-                className="px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-xs rounded-lg focus:outline-none focus:border-orange-500"
+                className="px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-xs rounded-lg focus:outline-none focus:border-line-orange-500"
               >
                 <option value="">{t('adminUserDetail.role.changeRole')}</option>
                 {['customer', 'helper', 'helper_pro', 'broker', 'admin'].map(r => (
@@ -1224,8 +1224,8 @@ export default function UserDetail() {
               return (
                 <div className={`rounded-xl border p-4 flex flex-wrap items-start gap-4 ${
                   expired
-                    ? 'bg-red-500/10 border-red-500/30'
-                    : 'bg-orange-500/10 border-orange-500/30'
+                    ? 'bg-red-500/10 border-line-red-500/65'
+                    : 'bg-orange-500/10 border-line-orange-500/65'
                 }`}>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
@@ -1234,17 +1234,17 @@ export default function UserDetail() {
                         {expired ? t('adminUserDetail.delete.overdue') : t('adminUserDetail.delete.scheduledFor', { count: daysLeft })}
                       </span>
                     </div>
-                    <p className="text-xs text-gray-600 dark:text-gray-400 ml-6">
+                    <p className="text-xs text-fg-gray dark:text-gray-400 ml-6">
                       {expired
                         ? t('adminUserDetail.delete.overdueDetail', { date: formatDate(user.deletion_scheduled_at) })
                         : t('adminUserDetail.delete.scheduledDetail', { lockedDate: formatDate(user.deleted_at), deleteDate: formatDate(user.deletion_scheduled_at) })
                       }
                     </p>
                     {user.deletion_reason && (
-                      <p className="text-xs text-gray-500 mt-1 ml-6">{t('adminUserDetail.delete.reasonLabel', { reason: user.deletion_reason })}</p>
+                      <p className="text-xs text-fg-gray-muted mt-1 ml-6">{t('adminUserDetail.delete.reasonLabel', { reason: user.deletion_reason })}</p>
                     )}
                     {user.deletion_type && (
-                      <p className="text-xs text-gray-500 mt-0.5 ml-6">
+                      <p className="text-xs text-fg-gray-muted mt-0.5 ml-6">
                         {t('adminUserDetail.delete.typeLabel')}{' '}<span className="capitalize">{user.deletion_type}</span>
                         {user.was_banned_at_deletion && t('adminUserDetail.delete.bannedAtDeletion')}
                       </p>
@@ -1254,14 +1254,14 @@ export default function UserDetail() {
                     <button
                       onClick={restoreUserAccount}
                       disabled={working}
-                      className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition disabled:opacity-50"
+                      className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 bg-solid-emerald hover:bg-solid-emerald-hover text-on-solid text-xs font-semibold rounded-lg transition disabled:opacity-85"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       {t('adminUserDetail.restore.action')}
                     </button>
                   )}
                   {user.deletion_type === 'self' && (
-                    <span className="shrink-0 text-xs text-gray-500 italic">
+                    <span className="shrink-0 text-xs text-fg-gray-muted italic">
                       {t('adminUserDetail.delete.selfDeleted')}
                     </span>
                   )}
@@ -1275,7 +1275,7 @@ export default function UserDetail() {
         {isAdmin && !['admin', 'super_admin'].includes(user.role) && (
           <div className="mt-5 pt-5 border-t border-gray-200 dark:border-gray-800 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="text-xs text-gray-500">{t('adminUserDetail.didit.enforcementTitle')}</span>
+              <span className="text-xs text-fg-gray-muted">{t('adminUserDetail.didit.enforcementTitle')}</span>
               <StatusBadge
                 value={user.didit_enforcement_required ? 'active' : 'none'}
                 label={t(user.didit_enforcement_required ? 'adminUserDetail.enforcement.required' : 'adminUserDetail.enforcement.optional')}
@@ -1286,7 +1286,7 @@ export default function UserDetail() {
                 type="button"
                 disabled={diditSaving || user.didit_enforcement_required}
                 onClick={() => setDiditEnforcement(true)}
-                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-500/10 text-fg-amber hover:bg-amber-500/20 border border-amber-500/30 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-500/10 text-fg-amber hover:bg-amber-500/20 border border-line-amber-500/65 disabled:opacity-85 disabled:cursor-not-allowed transition"
               >
                 {t('adminUserDetail.didit.makeRequired')}
               </button>
@@ -1294,7 +1294,7 @@ export default function UserDetail() {
                 type="button"
                 disabled={diditSaving || !user.didit_enforcement_required}
                 onClick={() => setDiditEnforcement(false)}
-                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-gray-200/50 dark:bg-gray-700/50 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 border border-gray-300 dark:border-gray-600 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-gray-200/50 dark:bg-gray-700/50 text-fg-gray dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 border border-gray-300 dark:border-gray-600 disabled:opacity-85 disabled:cursor-not-allowed transition"
               >
                 {t('adminUserDetail.didit.makeOptional')}
               </button>
@@ -1307,8 +1307,8 @@ export default function UserDetail() {
       {message && (
         <div className={`rounded-xl px-4 py-3 text-sm ${
           message.type === 'success'
-            ? 'bg-emerald-500/10 border border-emerald-500/30 text-fg-emerald'
-            : 'bg-red-500/10 border border-red-500/30 text-fg-red'
+            ? 'bg-emerald-500/10 border border-line-emerald-500/65 text-fg-emerald'
+            : 'bg-red-500/10 border border-line-red-500/65 text-fg-red'
         }`}>
           <p className="font-semibold">{message.title || message.text}</p>
           {message.detail && (
@@ -1336,11 +1336,11 @@ export default function UserDetail() {
           { label: t('adminUserDetail.stats.backgroundCheck'), value: null, badge: user.background_check_status || 'not_submitted' },
         ].map(({ label, value, badge }) => (
           <div key={label} className="bg-white dark:bg-[#111318] border border-gray-200 dark:border-gray-800 rounded-xl p-4">
-            <p className="text-xs text-gray-500 uppercase tracking-wider mb-2">{label}</p>
+            <p className="text-xs text-fg-gray-muted uppercase tracking-wider mb-2">{label}</p>
             {badge ? (
               <StatusBadge value={badge} />
             ) : (
-              <p className={`font-bold text-gray-900 dark:text-white ${value === null || value === '—' ? 'text-sm text-gray-500' : 'text-xl sm:text-2xl'}`}>
+              <p className={`font-bold text-gray-900 dark:text-white ${value === null || value === '—' ? 'text-sm text-fg-gray-muted' : 'text-xl sm:text-2xl'}`}>
                 {value ?? '—'}
               </p>
             )}
@@ -1353,15 +1353,15 @@ export default function UserDetail() {
         <div className="bg-white dark:bg-[#111318] border border-gray-200 dark:border-gray-800 rounded-2xl">
           <div className="flex items-center justify-between px-5 py-3.5">
             <div className="flex items-center gap-2.5">
-              <KeyRound size={15} className="text-gray-600 dark:text-gray-400" />
+              <KeyRound size={15} className="text-fg-gray dark:text-gray-400" />
               <span className="text-sm font-semibold text-gray-900 dark:text-white">{t('admin.setPasswordSectionTitle')}</span>
-              <span className="text-xs text-gray-500 hidden sm:inline">{t('admin.setPasswordSectionHint')}</span>
+              <span className="text-xs text-fg-gray-muted hidden sm:inline">{t('admin.setPasswordSectionHint')}</span>
             </div>
             {!showPwReset && (
               <button
                 type="button"
                 onClick={() => { setShowPwReset(true); setNewPw(''); setConfirmPw(''); setPwReason(''); setMessage(null); }}
-                className="px-3 py-1.5 bg-amber-500/10 text-fg-amber hover:bg-amber-500/20 border border-amber-500/30 rounded-lg text-xs font-semibold transition"
+                className="px-3 py-1.5 bg-amber-500/10 text-fg-amber hover:bg-amber-500/20 border border-line-amber-500/65 rounded-lg text-xs font-semibold transition"
               >
                 {t('admin.setPasswordOpen')}
               </button>
@@ -1378,7 +1378,7 @@ export default function UserDetail() {
                   placeholder={t('admin.setPasswordNew')}
                   required
                   minLength={8}
-                  className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm focus:outline-none focus:border-orange-500"
+                  className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm focus:outline-none focus:border-line-orange-500"
                 />
                 <input
                   type="password"
@@ -1388,7 +1388,7 @@ export default function UserDetail() {
                   placeholder={t('admin.setPasswordRepeat')}
                   required
                   minLength={8}
-                  className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm focus:outline-none focus:border-orange-500"
+                  className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm focus:outline-none focus:border-line-orange-500"
                 />
                 {['admin', 'super_admin'].includes(data?.user?.role) && (
                   <textarea
@@ -1398,21 +1398,21 @@ export default function UserDetail() {
                     required
                     rows={2}
                     maxLength={500}
-                    className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm focus:outline-none focus:border-orange-500"
+                    className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm focus:outline-none focus:border-line-orange-500"
                   />
                 )}
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="submit"
                     disabled={pwSaving}
-                    className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-sm font-semibold transition disabled:opacity-50"
+                    className="px-4 py-2 bg-solid-orange hover:bg-solid-orange-hover text-on-solid rounded-lg text-sm font-semibold transition disabled:opacity-85"
                   >
                     {pwSaving ? t('admin.setPasswordSaving') : t('admin.setPasswordSubmit')}
                   </button>
                   <button
                     type="button"
                     onClick={() => { setShowPwReset(false); setNewPw(''); setConfirmPw(''); setPwReason(''); }}
-                    className="px-4 py-2 bg-gray-200 dark:bg-gray-700 hover:bg-gray-600 text-gray-700 dark:text-gray-300 rounded-lg text-sm transition"
+                    className="px-4 py-2 bg-gray-200 dark:bg-gray-700 hover:bg-surf-gray-600 text-gray-700 dark:text-gray-300 rounded-lg text-sm transition"
                   >
                     {t('admin.setPasswordCancel')}
                   </button>
@@ -1431,19 +1431,19 @@ export default function UserDetail() {
               { type: 'license',   label: t('adminUserDetail.credentials.license'), claimed: user.is_licensed, cls: 'text-fg-sky-muted'   },
               { type: 'insurance', label: t('adminUserDetail.credentials.insurance'), claimed: user.is_insured,  cls: 'text-fg-amber-muted' },
             ].map(({ type, label, claimed, cls }) => (
-              <div key={type} className="flex items-center justify-between p-3 bg-gray-200/20 dark:bg-gray-700/20 rounded-xl border border-gray-700/60">
+              <div key={type} className="flex items-center justify-between p-3 bg-gray-200/20 dark:bg-gray-700/20 rounded-xl border border-line-gray-700/86">
                 <div className="flex items-center gap-3">
-                  <FileCheck size={15} className={claimed ? cls : 'text-gray-600'} />
+                  <FileCheck size={15} className={claimed ? cls : 'text-fg-gray'} />
                   <div>
                     <p className="text-sm text-gray-900 dark:text-white font-medium">{label}</p>
-                    <p className={`text-xs mt-0.5 ${claimed ? cls : 'text-gray-500'}`}>{claimed ? t('adminUserDetail.credentials.claimed') : t('adminUserDetail.credentials.notClaimed')}</p>
+                    <p className={`text-xs mt-0.5 ${claimed ? cls : 'text-fg-gray-muted'}`}>{claimed ? t('adminUserDetail.credentials.claimed') : t('adminUserDetail.credentials.notClaimed')}</p>
                   </div>
                 </div>
                 {claimed && isSuper && (
                   <button
                     onClick={() => setCredentialModal({ type })}
                     disabled={credentialSaving}
-                    className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-500/10 text-fg-red-muted hover:bg-red-500/20 border border-red-500/30 transition disabled:opacity-50 flex items-center gap-1.5"
+                    className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-500/10 text-fg-red-muted hover:bg-red-500/20 border border-line-red-500/65 transition disabled:opacity-85 flex items-center gap-1.5"
                   >
                     <Trash2 size={12} />{t('adminUserDetail.credentials.remove')}
                   </button>
@@ -1466,36 +1466,36 @@ export default function UserDetail() {
               { field: 'country', label: t('adminUserDetail.profile.fieldCountry'), type: 'text'  },
             ].map(({ field, label, type }) => (
               <div key={field}>
-                <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">{label}</label>
+                <label className="block text-xs text-fg-gray dark:text-gray-400 mb-1">{label}</label>
                 <input
                   type={type}
                   value={profileForm[field]}
                   onChange={e => setProfileForm(f => ({ ...f, [field]: e.target.value }))}
-                  className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm focus:outline-none focus:border-orange-500"
+                  className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm focus:outline-none focus:border-line-orange-500"
                 />
               </div>
             ))}
             <div className="sm:col-span-2">
-              <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">{t('adminUserDetail.profile.bio')}</label>
+              <label className="block text-xs text-fg-gray dark:text-gray-400 mb-1">{t('adminUserDetail.profile.bio')}</label>
               <textarea
                 rows={3}
                 value={profileForm.bio}
                 onChange={e => setProfileForm(f => ({ ...f, bio: e.target.value }))}
-                className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm focus:outline-none focus:border-orange-500 resize-none"
+                className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm focus:outline-none focus:border-line-orange-500 resize-none"
               />
             </div>
             <div className="sm:col-span-2 flex gap-2">
               <button
                 type="submit"
                 disabled={profileSaving}
-                className="flex items-center gap-2 px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-sm font-semibold transition disabled:opacity-50"
+                className="flex items-center gap-2 px-4 py-2 bg-solid-orange hover:bg-solid-orange-hover text-on-solid rounded-lg text-sm font-semibold transition disabled:opacity-85"
               >
                 {profileSaving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}{t('adminUserDetail.profile.save')}
               </button>
               <button
                 type="button"
                 onClick={() => setShowProfileEdit(false)}
-                className="px-4 py-2 bg-gray-200 dark:bg-gray-700 hover:bg-gray-600 text-gray-700 dark:text-gray-300 rounded-lg text-sm transition"
+                className="px-4 py-2 bg-gray-200 dark:bg-gray-700 hover:bg-surf-gray-600 text-gray-700 dark:text-gray-300 rounded-lg text-sm transition"
               >
                 {t('adminUserDetail.common.cancel')}
               </button>
@@ -1525,18 +1525,18 @@ export default function UserDetail() {
               );
             }
             if (!ticketsLoaded) {
-              return <div className="flex items-center gap-2 text-gray-500 text-sm py-2"><Loader2 size={14} className="animate-spin" />{t('adminUserDetail.tickets.loading')}</div>;
+              return <div className="flex items-center gap-2 text-fg-gray-muted text-sm py-2"><Loader2 size={14} className="animate-spin" />{t('adminUserDetail.tickets.loading')}</div>;
             }
             if (tickets.length === 0) {
-              return <p className="text-gray-500 text-sm py-2">{t('adminUserDetail.tickets.empty')}</p>;
+              return <p className="text-fg-gray-muted text-sm py-2">{t('adminUserDetail.tickets.empty')}</p>;
             }
             return (
               <div className="space-y-2">
                 {tickets.map(ticket => (
-                  <div key={ticket.id} className="flex items-center justify-between gap-3 p-3 bg-gray-200/20 dark:bg-gray-700/20 rounded-xl border border-gray-700/60">
+                  <div key={ticket.id} className="flex items-center justify-between gap-3 p-3 bg-gray-200/20 dark:bg-gray-700/20 rounded-xl border border-line-gray-700/86">
                     <div className="min-w-0">
                       <p className="text-sm text-gray-900 dark:text-white truncate font-medium">{ticket.title || t('adminUserDetail.tickets.fallbackTitle', { number: ticket.ticket_number })}</p>
-                      <p className="text-xs text-gray-500 mt-0.5">{formatDateShort(ticket.created_at)}</p>
+                      <p className="text-xs text-fg-gray-muted mt-0.5">{formatDateShort(ticket.created_at)}</p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <StatusBadge value={ticket.status} />
@@ -1564,14 +1564,14 @@ export default function UserDetail() {
                 onChange={e => setNewNote(e.target.value)}
                 placeholder={t('adminUserDetail.notes.addPlaceholder')}
                 maxLength={4000}
-                className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm focus:outline-none focus:border-orange-500 resize-none"
+                className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm focus:outline-none focus:border-line-orange-500 resize-none"
               />
               <div className="flex items-center justify-between">
-                <span className="text-xs text-gray-600">{newNote.length}/4000</span>
+                <span className="text-xs text-fg-gray">{newNote.length}/4000</span>
                 <button
                   type="submit"
                   disabled={noteSaving || !newNote.trim()}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold rounded-lg transition disabled:opacity-40"
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-xs font-semibold rounded-lg transition disabled:opacity-85"
                 >
                   {noteSaving ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />}{t('adminUserDetail.notes.add')}
                 </button>
@@ -1580,11 +1580,11 @@ export default function UserDetail() {
             {!notesLoaded ? (
               <button onClick={loadNotes} className="text-xs text-fg-indigo-muted hover:text-fg-indigo transition">{t('adminUserDetail.notes.load')}</button>
             ) : notes.length === 0 ? (
-              <p className="text-gray-500 text-sm">{t('adminUserDetail.notes.empty')}</p>
+              <p className="text-fg-gray-muted text-sm">{t('adminUserDetail.notes.empty')}</p>
             ) : (
               <div className="space-y-3">
                 {notes.map(note => (
-                  <div key={note.id} className="p-3 bg-gray-200/20 dark:bg-gray-700/20 rounded-xl border border-gray-700/60">
+                  <div key={note.id} className="p-3 bg-gray-200/20 dark:bg-gray-700/20 rounded-xl border border-line-gray-700/86">
                     {editNote?.id === note.id ? (
                       <form onSubmit={saveEditNote} className="flex flex-col gap-2">
                         <textarea
@@ -1592,22 +1592,22 @@ export default function UserDetail() {
                           value={editNote.text}
                           onChange={e => setEditNote(n => ({ ...n, text: e.target.value }))}
                           maxLength={4000}
-                          className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm focus:outline-none focus:border-orange-500 resize-none"
+                          className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm focus:outline-none focus:border-line-orange-500 resize-none"
                         />
                         <div className="flex gap-2">
-                          <button type="submit" className="px-3 py-1 bg-orange-600 hover:bg-orange-700 text-white text-xs rounded-lg font-semibold transition">{t('adminUserDetail.common.save')}</button>
-                          <button type="button" onClick={() => setEditNote(null)} className="px-3 py-1 bg-gray-200 dark:bg-gray-700 hover:bg-gray-600 text-gray-700 dark:text-gray-300 text-xs rounded-lg transition">{t('adminUserDetail.common.cancel')}</button>
+                          <button type="submit" className="px-3 py-1 bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-xs rounded-lg font-semibold transition">{t('adminUserDetail.common.save')}</button>
+                          <button type="button" onClick={() => setEditNote(null)} className="px-3 py-1 bg-gray-200 dark:bg-gray-700 hover:bg-surf-gray-600 text-gray-700 dark:text-gray-300 text-xs rounded-lg transition">{t('adminUserDetail.common.cancel')}</button>
                         </div>
                       </form>
                     ) : (
                       <>
                         <p className="text-sm text-gray-700 dark:text-gray-200 whitespace-pre-wrap mb-2">{note.note_text}</p>
                         <div className="flex items-center justify-between gap-2">
-                          <p className="text-xs text-gray-500">{note.author_name || note.author_email} · {formatDate(note.created_at)}{note.updated_at !== note.created_at ? t('adminUserDetail.notes.edited') : ''}</p>
+                          <p className="text-xs text-fg-gray-muted">{note.author_name || note.author_email} · {formatDate(note.created_at)}{note.updated_at !== note.created_at ? t('adminUserDetail.notes.edited') : ''}</p>
                           <div className="flex gap-1.5">
                             {(isSuper || note.author_email === me?.email) && (
                               <>
-                                <button onClick={() => setEditNote({ id: note.id, text: note.note_text })} className="text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 px-2 py-0.5 bg-gray-200/60 dark:bg-gray-700/60 rounded transition">{t('adminUserDetail.notes.edit')}</button>
+                                <button onClick={() => setEditNote({ id: note.id, text: note.note_text })} className="text-xs text-fg-gray-muted hover:text-gray-700 dark:hover:text-gray-300 px-2 py-0.5 bg-gray-200/60 dark:bg-gray-700/60 rounded transition">{t('adminUserDetail.notes.edit')}</button>
                                 <button onClick={() => deleteNote(note.id)} className="text-xs text-fg-red-muted hover:text-fg-red-muted px-2 py-0.5 bg-gray-200/60 dark:bg-gray-700/60 rounded transition">{t('adminUserDetail.notes.delete')}</button>
                               </>
                             )}
@@ -1640,27 +1640,27 @@ export default function UserDetail() {
               {t('adminUserDetail.activity.load')}
             </button>
           ) : activity.length === 0 ? (
-            <p className="text-gray-500 text-sm py-2">{t('adminUserDetail.activity.empty')}</p>
+            <p className="text-fg-gray-muted text-sm py-2">{t('adminUserDetail.activity.empty')}</p>
           ) : (
             <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
               {activity.map((evt, i) => {
                 const meta = SOURCE_META[evt.source] || { i18nKey: null, color: 'text-fg-gray-muted' };
                 return (
-                  <div key={evt.id || i} className="flex items-start gap-3 p-3 bg-gray-200/20 dark:bg-gray-700/20 rounded-xl border border-gray-700/50">
+                  <div key={evt.id || i} className="flex items-start gap-3 p-3 bg-gray-200/20 dark:bg-gray-700/20 rounded-xl border border-line-gray-700/80">
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2 mb-0.5">
                         <span className={`text-xs font-semibold uppercase tracking-wide ${meta.color}`}>{meta.i18nKey ? t(`adminUserDetail.${meta.i18nKey}`) : evt.source}</span>
                         <span className="text-xs text-gray-700 dark:text-gray-300 font-medium">{humanize(evt.event_type)}</span>
-                        {evt.field_name && <span className="text-xs text-gray-500">{t('adminUserDetail.activity.field')} <code className="text-gray-600 dark:text-gray-400">{evt.field_name}</code></span>}
+                        {evt.field_name && <span className="text-xs text-fg-gray-muted">{t('adminUserDetail.activity.field')} <code className="text-fg-gray dark:text-gray-400">{evt.field_name}</code></span>}
                       </div>
                       {(evt.old_value || evt.new_value) && (
-                        <p className="text-xs text-gray-500 mb-0.5">
-                          {evt.old_value && <span>{t('adminUserDetail.activity.from')} <em className="text-gray-600 dark:text-gray-400">{evt.old_value}</em> </span>}
+                        <p className="text-xs text-fg-gray-muted mb-0.5">
+                          {evt.old_value && <span>{t('adminUserDetail.activity.from')} <em className="text-fg-gray dark:text-gray-400">{evt.old_value}</em> </span>}
                           {evt.new_value && <span>{t('adminUserDetail.activity.to')} <em className="text-gray-700 dark:text-gray-300">{evt.new_value}</em></span>}
                         </p>
                       )}
-                      {evt.notes && <p className="text-xs text-gray-500 italic">{evt.notes}</p>}
-                      <div className="flex flex-wrap items-center gap-x-3 mt-1 text-xs text-gray-600">
+                      {evt.notes && <p className="text-xs text-fg-gray-muted italic">{evt.notes}</p>}
+                      <div className="flex flex-wrap items-center gap-x-3 mt-1 text-xs text-fg-gray">
                         {evt.actor_name && <span>{evt.actor_name} ({evt.actor_role})</span>}
                         {evt.ip_address && <span>{t('adminUserDetail.activity.ip', { ip: evt.ip_address })}</span>}
                         <span>{formatDate(evt.created_at)}</span>
@@ -1679,17 +1679,17 @@ export default function UserDetail() {
 
         <SectionCard title={t('adminUserDetail.jobs.title')}>
           {recentJobs.length === 0 ? (
-            <p className="text-gray-500 text-sm text-center py-4">{t('adminUserDetail.jobs.empty')}</p>
+            <p className="text-fg-gray-muted text-sm text-center py-4">{t('adminUserDetail.jobs.empty')}</p>
           ) : (
             <div className="space-y-3">
               {recentJobs.map(job => (
                 <div key={job.id} className="flex items-center justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <p className="text-sm text-gray-900 dark:text-white truncate">{job.title}</p>
-                    <p className="text-xs text-gray-500 mt-0.5">{formatDateShort(job.created_at)}</p>
+                    <p className="text-xs text-fg-gray-muted mt-0.5">{formatDateShort(job.created_at)}</p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    {job.final_price && <span className="text-xs text-gray-600 dark:text-gray-400">${parseFloat(job.final_price).toFixed(2)}</span>}
+                    {job.final_price && <span className="text-xs text-fg-gray dark:text-gray-400">${parseFloat(job.final_price).toFixed(2)}</span>}
                     <StatusBadge value={job.status} />
                   </div>
                 </div>
@@ -1704,20 +1704,20 @@ export default function UserDetail() {
 
         <SectionCard title={t('adminUserDetail.billing.title')}>
           {billing.length === 0 ? (
-            <p className="text-gray-500 text-sm text-center py-4">{t('adminUserDetail.billing.empty')}</p>
+            <p className="text-fg-gray-muted text-sm text-center py-4">{t('adminUserDetail.billing.empty')}</p>
           ) : (
             <div className="space-y-3">
               {billing.map((item, i) => (
                 <div key={i} className="flex items-center justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <p className="text-sm text-gray-900 dark:text-white capitalize">{humanize((item.event_type || '').replace('invoice.', ''))}</p>
-                    <p className="text-xs text-gray-500 mt-0.5">{item.period_start ? adminDate(item.period_start, { month: 'short', day: 'numeric' }) : '—'}</p>
+                    <p className="text-xs text-fg-gray-muted mt-0.5">{item.period_start ? adminDate(item.period_start, { month: 'short', day: 'numeric' }) : '—'}</p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="text-sm font-semibold text-gray-900 dark:text-white">${((item.amount_cents || 0) / 100).toFixed(2)}</span>
                     <StatusBadge value={item.status} />
                     {item.invoice_url && (
-                      <a href={item.invoice_url} target="_blank" rel="noopener noreferrer" className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition">
+                      <a href={item.invoice_url} target="_blank" rel="noopener noreferrer" className="text-fg-gray-muted hover:text-gray-700 dark:hover:text-gray-300 transition">
                         <ExternalLink size={12} />
                       </a>
                     )}
@@ -1735,7 +1735,7 @@ export default function UserDetail() {
                 <div key={i} className="flex items-center justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <p className="text-sm text-gray-900 dark:text-white truncate">{p.job_title}</p>
-                    <p className="text-xs text-gray-500 mt-0.5">{p.completed_at ? formatDateShort(p.completed_at) : t('adminUserDetail.payouts.pending')}</p>
+                    <p className="text-xs text-fg-gray-muted mt-0.5">{p.completed_at ? formatDateShort(p.completed_at) : t('adminUserDetail.payouts.pending')}</p>
                   </div>
                   <span className="text-sm font-bold text-fg-emerald-muted shrink-0">+${(p.net_to_helper_cents / 100).toFixed(2)}</span>
                 </div>
@@ -1755,8 +1755,8 @@ export default function UserDetail() {
                 { label: t('adminUserDetail.stripe.subscriptionId'), value: user.stripe_subscription_id || '—' },
                 { label: t('adminUserDetail.stripe.subStatus'),      value: humanize(user.sub_status || user.subscription_status || 'none') },
               ].map(({ label, value }) => (
-                <div key={label} className="flex items-center justify-between border-b border-gray-700/40 pb-2.5 last:border-0 last:pb-0">
-                  <span className="text-gray-600 dark:text-gray-400 shrink-0">{label}</span>
+                <div key={label} className="flex items-center justify-between border-b border-line-gray-700/70 pb-2.5 last:border-0 last:pb-0">
+                  <span className="text-fg-gray dark:text-gray-400 shrink-0">{label}</span>
                   <span className="text-gray-900 dark:text-white font-mono text-xs truncate max-w-[9rem] sm:max-w-40 text-right ml-2">{value}</span>
                 </div>
               ))}
@@ -1770,10 +1770,10 @@ export default function UserDetail() {
       {/* Message modal */}
       {showMsgModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="w-full max-w-md bg-[#1a1d24] border border-gray-300 dark:border-gray-700 rounded-2xl shadow-2xl overflow-hidden">
+          <div className="w-full max-w-md bg-surf-hex-1a1d24 border border-gray-300 dark:border-gray-700 rounded-2xl shadow-2xl overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-800">
               <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2 text-sm"><MessageSquare size={15} className="text-fg-indigo-muted" />{t('adminUserDetail.message.title', { name: user.first_name })}</h2>
-              <button onClick={() => { setShowMsgModal(false); setMsgText(''); }} className="text-gray-500 hover:text-gray-900 dark:hover:text-white transition p-1 rounded"><X size={15} /></button>
+              <button onClick={() => { setShowMsgModal(false); setMsgText(''); }} className="text-fg-gray-muted hover:text-gray-900 dark:hover:text-white transition p-1 rounded"><X size={15} /></button>
             </div>
             <form onSubmit={async (e) => {
               e.preventDefault(); if (!msgText.trim()) return;
@@ -1785,19 +1785,19 @@ export default function UserDetail() {
               } catch (err) { flash('error', err.response?.data?.error || t('adminUserDetail.message.sendFailed')); }
               finally { setMsgSending(false); }
             }} className="p-5">
-              <p className="text-xs text-gray-600 dark:text-gray-400 mb-3">{t('adminUserDetail.message.hint', { name: user.first_name })}</p>
+              <p className="text-xs text-fg-gray dark:text-gray-400 mb-3">{t('adminUserDetail.message.hint', { name: user.first_name })}</p>
               <textarea
                 autoFocus required rows={5} maxLength={4000} value={msgText}
                 onChange={e => setMsgText(e.target.value)}
                 placeholder={t('adminUserDetail.message.placeholder', { name: user.first_name })}
-                className="w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 resize-none"
+                className="w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-indigo-500 resize-none"
               />
               <div className="flex items-center justify-between mt-1 mb-4">
-                <span className="text-xs text-gray-600">{msgText.length}/4000</span>
+                <span className="text-xs text-fg-gray">{msgText.length}/4000</span>
               </div>
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => { setShowMsgModal(false); setMsgText(''); }} className="px-4 py-2 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 text-sm rounded-lg transition">{t('adminUserDetail.common.cancel')}</button>
-                <button type="submit" disabled={msgSending || !msgText.trim()} className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg transition disabled:opacity-40">
+                <button type="submit" disabled={msgSending || !msgText.trim()} className="flex items-center gap-2 px-4 py-2 bg-solid-indigo hover:bg-solid-indigo-hover text-on-solid text-sm font-semibold rounded-lg transition disabled:opacity-85">
                   {msgSending ? <Loader2 size={13} className="animate-spin" /> : <MessageSquare size={13} />}{t('adminUserDetail.message.send')}
                 </button>
               </div>
@@ -1809,15 +1809,15 @@ export default function UserDetail() {
       {/* Credential removal modal */}
       {credentialModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-[#1a1d24] border border-gray-300 dark:border-gray-700 rounded-2xl p-6 w-full max-w-md shadow-2xl">
+          <div className="bg-surf-hex-1a1d24 border border-gray-300 dark:border-gray-700 rounded-2xl p-6 w-full max-w-md shadow-2xl">
             <div className="flex items-center gap-3 mb-4">
               <AlertTriangle className="text-fg-red-muted shrink-0" size={20} />
               <h2 className="text-gray-900 dark:text-white font-semibold text-base">{t('adminUserDetail.credentials.modalTitle', { type: t(credentialModal.type === 'license' ? 'adminUserDetail.credentials.license' : 'adminUserDetail.credentials.insurance') })}</h2>
             </div>
             <form onSubmit={removeCredential}>
-              <label className="block text-sm text-gray-600 dark:text-gray-400 mb-2">{t('adminUserDetail.credentials.reasonLabel')} <span className="text-fg-red-muted">*</span></label>
+              <label className="block text-sm text-fg-gray dark:text-gray-400 mb-2">{t('adminUserDetail.credentials.reasonLabel')} <span className="text-fg-red-muted">*</span></label>
               <select value={credentialReason} onChange={e => setCredentialReason(e.target.value)} required
-                className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 mb-4 text-sm focus:border-orange-500 focus:outline-none">
+                className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 mb-4 text-sm focus:border-line-orange-500 focus:outline-none">
                 <option value="">{t('adminUserDetail.credentials.selectReason')}</option>
                 <option value="unverified">{t('adminUserDetail.credentials.reason.unverified')}</option>
                 <option value="expired">{t('adminUserDetail.credentials.reason.expired')}</option>
@@ -1825,17 +1825,17 @@ export default function UserDetail() {
                 <option value="user_report">{t('adminUserDetail.credentials.reason.selfReported')}</option>
                 <option value="other">{t('adminUserDetail.credentials.reason.other')}</option>
               </select>
-              <label className="block text-sm text-gray-600 dark:text-gray-400 mb-2">{t('adminUserDetail.credentials.notesLabel')} <span className="text-gray-600">{t('adminUserDetail.common.optional')}</span></label>
+              <label className="block text-sm text-fg-gray dark:text-gray-400 mb-2">{t('adminUserDetail.credentials.notesLabel')} <span className="text-fg-gray">{t('adminUserDetail.common.optional')}</span></label>
               <textarea value={credentialNotes} onChange={e => setCredentialNotes(e.target.value)} rows={2} maxLength={255}
-                className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 mb-1 text-sm focus:border-orange-500 focus:outline-none resize-none" />
-              <p className="text-xs text-gray-600 mb-4">{credentialNotes.length}/255</p>
+                className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 mb-1 text-sm focus:border-line-orange-500 focus:outline-none resize-none" />
+              <p className="text-xs text-fg-gray mb-4">{credentialNotes.length}/255</p>
               <div className="flex gap-3">
                 <button type="submit" disabled={credentialSaving || !credentialReason}
-                  className="flex-1 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white py-2 rounded-lg text-sm font-semibold transition">
+                  className="flex-1 bg-solid-red hover:bg-solid-red-hover disabled:opacity-85 text-on-solid py-2 rounded-lg text-sm font-semibold transition">
                   {credentialSaving ? t('adminUserDetail.credentials.removing') : t('adminUserDetail.credentials.removeCredential')}
                 </button>
                 <button type="button" onClick={() => { setCredentialModal(null); setCredentialReason(''); setCredentialNotes(''); }}
-                  className="flex-1 bg-gray-200 dark:bg-gray-700 hover:bg-gray-600 text-gray-900 dark:text-white py-2 rounded-lg text-sm font-medium transition">
+                  className="flex-1 bg-gray-200 dark:bg-gray-700 hover:bg-surf-gray-600 text-gray-900 dark:text-white py-2 rounded-lg text-sm font-medium transition">
                   {t('adminUserDetail.common.cancel')}
                 </button>
               </div>
@@ -1847,12 +1847,12 @@ export default function UserDetail() {
       {/* Status action modal (Suspend / Restrict / Warn / Reactivate) */}
       {statusModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-[#1a1d24] border border-gray-300 dark:border-gray-700 rounded-2xl p-6 w-full max-w-md shadow-2xl">
+          <div className="bg-surf-hex-1a1d24 border border-gray-300 dark:border-gray-700 rounded-2xl p-6 w-full max-w-md shadow-2xl">
             <div className="flex items-center gap-3 mb-3">
               {{ suspend: <Clock className="text-fg-yellow-muted" size={20} />, restrict: <Lock className="text-fg-orange-muted" size={20} />, warn: <AlertTriangle className="text-fg-amber-muted" size={20} />, reactivate: <RotateCcw className="text-fg-emerald-muted" size={20} /> }[statusModal.action]}
               <h2 className="text-gray-900 dark:text-white font-semibold text-base capitalize">{t('adminUserDetail.statusModal.title', { action: t(`adminUserDetail.statusAction.${statusModal.action}`) })}</h2>
             </div>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+            <p className="text-sm text-fg-gray dark:text-gray-400 mb-4">
               {{
                 suspend: t('adminUserDetail.statusModal.desc.suspend'),
                 restrict: t('adminUserDetail.statusModal.desc.restrict'),
@@ -1863,14 +1863,14 @@ export default function UserDetail() {
             <form onSubmit={submitStatusAction}>
               {statusModal.action === 'suspend' && (
                 <div className="mb-3">
-                  <label className="block text-sm text-gray-600 dark:text-gray-400 mb-1">{t('adminUserDetail.statusModal.duration')}</label>
+                  <label className="block text-sm text-fg-gray dark:text-gray-400 mb-1">{t('adminUserDetail.statusModal.duration')}</label>
                   <select value={suspendDays} onChange={e => setSuspendDays(Number(e.target.value))} className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 text-sm focus:outline-none">
                     {[1, 3, 7, 14, 30].map(d => <option key={d} value={d}>{t('adminUserDetail.statusModal.days', { count: d })}</option>)}
                     <option value={0}>{t('adminUserDetail.statusModal.indefinite')}</option>
                   </select>
                 </div>
               )}
-              <label className="block text-sm text-gray-600 dark:text-gray-400 mb-2">
+              <label className="block text-sm text-fg-gray dark:text-gray-400 mb-2">
                 {statusModal.action === 'reactivate' ? t('adminUserDetail.statusModal.notesOptional') : <>{t('adminUserDetail.statusModal.reasonRequired')} <span className="text-fg-red-muted">*</span></>}
               </label>
               <textarea
@@ -1880,19 +1880,19 @@ export default function UserDetail() {
                 maxLength={500}
                 required={statusModal.action !== 'reactivate'}
                 placeholder={statusModal.action === 'reactivate' ? t('adminUserDetail.statusModal.reactivatePlaceholder') : t('adminUserDetail.statusModal.reasonPlaceholder', { action: t(`adminUserDetail.statusAction.${statusModal.action}`) })}
-                className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 mb-1 text-sm focus:border-orange-500 focus:outline-none resize-none"
+                className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 mb-1 text-sm focus:border-line-orange-500 focus:outline-none resize-none"
               />
-              <p className="text-xs text-gray-600 mb-4">{statusReason.length}/500</p>
+              <p className="text-xs text-fg-gray mb-4">{statusReason.length}/500</p>
               <div className="flex gap-3">
                 <button
                   type="submit"
                   disabled={statusSaving || (statusModal.action !== 'reactivate' && !statusReason.trim())}
-                  className={`flex-1 py-2 rounded-lg text-sm font-semibold transition disabled:opacity-50 text-gray-900 dark:text-white ${{ suspend: 'bg-yellow-700 hover:bg-yellow-600', restrict: 'bg-orange-700 hover:bg-orange-600', warn: 'bg-amber-700 hover:bg-amber-600', reactivate: 'bg-emerald-700 hover:bg-emerald-600' }[statusModal.action]}`}
+                  className={`flex-1 py-2 rounded-lg text-sm font-semibold transition disabled:opacity-85 text-on-solid ${{ suspend: 'bg-solid-yellow hover:bg-solid-yellow-hover', restrict: 'bg-solid-orange hover:bg-solid-orange-hover', warn: 'bg-solid-amber hover:bg-solid-amber-hover', reactivate: 'bg-solid-emerald hover:bg-solid-emerald-hover' }[statusModal.action]}`}
                 >
                   {statusSaving ? t('adminUserDetail.statusModal.processing') : t('adminUserDetail.statusModal.confirm', { action: t(`adminUserDetail.statusAction.${statusModal.action}`) })}
                 </button>
                 <button type="button" onClick={() => { setStatusModal(null); setStatusReason(''); }}
-                  className="flex-1 bg-gray-200 dark:bg-gray-700 hover:bg-gray-600 text-gray-900 dark:text-white py-2 rounded-lg text-sm font-medium transition">
+                  className="flex-1 bg-gray-200 dark:bg-gray-700 hover:bg-surf-gray-600 text-gray-900 dark:text-white py-2 rounded-lg text-sm font-medium transition">
                   {t('adminUserDetail.common.cancel')}
                 </button>
               </div>

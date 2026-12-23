@@ -22,7 +22,7 @@ export default function TemplatePreviewPage() {
             {t('adminTemplates.sampleBanner')}
           </p>
           <h1 className="text-lg font-bold text-gray-900 dark:text-white">{displayName}</h1>
-          <p className="text-xs text-gray-500 font-mono">{slug}</p>
+          <p className="text-xs text-fg-gray-muted font-mono">{slug}</p>
         </div>
         <Link
           to="/admin/templates"

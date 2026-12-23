@@ -31,7 +31,7 @@ export default function AdminOperationalNotices() {
           <div
             key={notice.id}
             role="status"
-            className="flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
+            className="flex items-start gap-3 rounded-lg border border-line-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
           >
             <div className="flex-1 min-w-0 text-start">
               <p className="font-semibold">{t(notice.title_key, params)}</p>
@@ -45,7 +45,7 @@ export default function AdminOperationalNotices() {
               type="button"
               data-track="admin_operational_notice_dismiss"
               onClick={() => dismiss(notice.id)}
-              className="shrink-0 rounded-md border border-amber-400 px-3 py-1 font-medium hover:bg-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:hover:bg-amber-900" data-track-private
+              className="shrink-0 rounded-md border border-line-amber-400 px-3 py-1 font-medium hover:bg-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-line-amber-500 dark:hover:bg-amber-900" data-track-private
             >
               {t('adminOperationalNotices.dismiss')}
             </button>

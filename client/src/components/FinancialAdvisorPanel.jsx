@@ -64,18 +64,18 @@ export default function FinancialAdvisorPanel({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed bottom-0 end-4 sm:end-6 z-50 w-full max-w-sm flex flex-col shadow-2xl rounded-t-2xl overflow-hidden bg-gray-900 border border-gray-700">
+    <div className="fixed bottom-0 end-4 sm:end-6 z-50 w-full max-w-sm flex flex-col shadow-2xl rounded-t-2xl overflow-hidden bg-surf-gray-900 border border-line-gray-700">
       {/* Header */}
-      <div className="flex items-center gap-2 px-4 py-3 bg-emerald-900/60 border-b border-emerald-800/60 flex-shrink-0">
+      <div className="flex items-center gap-2 px-4 py-3 bg-emerald-500/16 border-b border-emerald-800/60 flex-shrink-0">
         <DollarSign className="w-4 h-4 text-fg-emerald-muted flex-shrink-0" aria-hidden="true" />
-        <span className="text-sm font-semibold text-white flex-1">
+        <span className="text-sm font-semibold text-fg-white flex-1">
           {t('financialAdvisor.title')}
         </span>
         {/* Window selector */}
         <select
           value={window_}
           onChange={e => setWindow_(e.target.value)}
-          className="text-xs bg-gray-800 border border-gray-600 rounded px-1.5 py-1 text-fg-gray focus:outline-none"
+          className="text-xs bg-surf-gray-800 border border-line-gray-600 rounded px-1.5 py-1 text-fg-gray focus:outline-none"
           aria-label={t('financialAdvisor.windowLabel')}
         >
           <option value="1m">{t('financialAdvisor.windows.oneMonth')}</option>
@@ -85,7 +85,7 @@ export default function FinancialAdvisorPanel({ isOpen, onClose }) {
         </select>
         <button
           onClick={onClose}
-          className="p-1 rounded text-fg-gray-muted hover:text-white hover:bg-gray-700 transition"
+          className="p-1 rounded text-fg-gray-muted hover:text-fg-white hover:bg-surf-gray-700 transition"
           aria-label={t('common.close')} data-track="ui.b1654d4001.1"
         >
           <X className="w-4 h-4" />
@@ -96,7 +96,7 @@ export default function FinancialAdvisorPanel({ isOpen, onClose }) {
       <div className="flex-shrink-0">
         <button
           onClick={() => setDisclaimerOpen(v => !v)}
-          className="w-full flex items-center gap-2 px-4 py-2 bg-amber-900/30 border-b border-amber-800/30 hover:bg-amber-900/40 transition text-start"
+          className="w-full flex items-center gap-2 px-4 py-2 bg-amber-500/12 border-b border-amber-800/30 hover:bg-amber-500/14 transition text-start"
           aria-expanded={disclaimerOpen} data-track="ui.b1654d4001.2"
         >
           <AlertTriangle className="w-3.5 h-3.5 text-fg-amber-muted flex-shrink-0" aria-hidden="true" />
@@ -108,7 +108,7 @@ export default function FinancialAdvisorPanel({ isOpen, onClose }) {
             : <ChevronDown className="w-3.5 h-3.5 text-fg-amber-muted" />}
         </button>
         {disclaimerOpen && (
-          <div className="px-4 py-3 bg-amber-950/20 border-b border-amber-800/20 text-xs text-fg-amber-strong/80 leading-relaxed">
+          <div className="px-4 py-3 bg-amber-500/11 border-b border-amber-800/20 text-xs text-fg-amber-strong/80 leading-relaxed">
             <p>
               {t('financialAdvisor.disclaimerBody')}
             </p>
@@ -119,23 +119,23 @@ export default function FinancialAdvisorPanel({ isOpen, onClose }) {
       {/* Message thread */}
       <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3 max-h-80 min-h-[160px]">
         {messages.length === 0 && (
-          <p className="text-xs text-gray-500 text-center mt-4">
+          <p className="text-xs text-fg-gray-muted text-center mt-4">
             {t('financialAdvisor.emptyPrompt')}
           </p>
         )}
         {messages.map((msg, i) => (
           <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             {msg.role === 'error' ? (
-              <div className="max-w-[85%] px-3 py-2 rounded-2xl bg-red-900/40 border border-red-800/50 text-xs text-fg-red leading-relaxed">
+              <div className="max-w-[85%] px-3 py-2 rounded-2xl bg-red-500/14 border border-line-red-800/85 text-xs text-fg-red leading-relaxed">
                 {msg.content}
               </div>
             ) : msg.role === 'user' ? (
-              <div className="max-w-[85%] px-3.5 py-2 rounded-2xl rounded-br-sm bg-emerald-700 text-white text-sm leading-relaxed">
+              <div className="max-w-[85%] px-3.5 py-2 rounded-2xl rounded-br-sm bg-solid-emerald text-on-solid text-sm leading-relaxed">
                 {msg.content}
               </div>
             ) : (
               <div className="max-w-[85%] flex flex-col gap-1">
-                <div className="px-3.5 py-2.5 rounded-2xl rounded-tl-sm bg-gray-800 border border-gray-700 text-sm text-fg-gray-strong leading-relaxed whitespace-pre-wrap">
+                <div className="px-3.5 py-2.5 rounded-2xl rounded-tl-sm bg-surf-gray-800 border border-line-gray-700 text-sm text-fg-gray-strong leading-relaxed whitespace-pre-wrap">
                   {msg.content}
                 </div>
                 <p className="text-[10px] text-fg-amber-muted/70 px-1">
@@ -147,7 +147,7 @@ export default function FinancialAdvisorPanel({ isOpen, onClose }) {
         ))}
         {sending && (
           <div className="flex justify-start">
-            <div className="px-3.5 py-2.5 rounded-2xl rounded-tl-sm bg-gray-800 border border-gray-700 flex items-center gap-1">
+            <div className="px-3.5 py-2.5 rounded-2xl rounded-tl-sm bg-surf-gray-800 border border-line-gray-700 flex items-center gap-1">
               <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-bounce [animation-delay:0ms]" />
               <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-bounce [animation-delay:150ms]" />
               <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-bounce [animation-delay:300ms]" />
@@ -158,7 +158,7 @@ export default function FinancialAdvisorPanel({ isOpen, onClose }) {
       </div>
 
       {/* Input */}
-      <form onSubmit={handleSend} className="flex gap-2 px-3 py-3 border-t border-gray-800 flex-shrink-0" data-track="ui.b1654d4001.3">
+      <form onSubmit={handleSend} className="flex gap-2 px-3 py-3 border-t border-line-gray-800 flex-shrink-0" data-track="ui.b1654d4001.3">
         <input
           ref={inputRef}
           type="text"
@@ -167,12 +167,12 @@ export default function FinancialAdvisorPanel({ isOpen, onClose }) {
           placeholder={t('financialAdvisor.inputPlaceholder')}
           maxLength={800}
           disabled={sending}
-          className="flex-1 rounded-xl bg-gray-800 border border-gray-700 text-white placeholder-gray-500 text-sm px-3 py-2 focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 transition disabled:opacity-50"
+          className="flex-1 rounded-xl bg-surf-gray-800 border border-line-gray-700 text-fg-white placeholder:text-fg-gray-muted text-sm px-3 py-2 focus:outline-none focus:ring-1 focus:ring-line-emerald-500 focus:border-line-emerald-500 transition disabled:opacity-85"
         />
         <button
           type="submit"
           disabled={!input.trim() || sending}
-          className="w-9 h-9 flex-shrink-0 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-gray-700 disabled:text-gray-500 text-white flex items-center justify-center transition"
+          className="w-9 h-9 flex-shrink-0 rounded-xl bg-solid-emerald hover:bg-solid-emerald-hover disabled:bg-surf-gray-700 disabled:text-fg-gray-muted text-on-solid flex items-center justify-center transition"
           aria-label={t('messages.sendMessage')} data-track="ui.b1654d4001.4"
         >
           <Send className="w-4 h-4" />

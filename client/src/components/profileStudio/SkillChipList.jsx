@@ -21,14 +21,14 @@ export default function SkillChipList({ skills = [], onRemove }) {
         <span
           key={s.id}
           title={s.category_name || undefined}
-          className="inline-flex items-center gap-1.5 rounded-full border border-gray-700 bg-gray-800 px-3 py-1.5 text-sm font-semibold text-fg-gray-strong"
+          className="inline-flex items-center gap-1.5 rounded-full border border-line-gray-700 bg-surf-gray-800 px-3 py-1.5 text-sm font-semibold text-fg-gray-strong"
         >
           {formatSkillChipLabel(s, yearsUnit)}
           <button
             type="button"
             onClick={() => onRemove?.(s.id)}
             aria-label={t('helperDashboard.delete')}
-            className="ml-1 text-gray-500 hover:text-fg-red-muted text-base leading-none" data-track="ui.500dbb0b94.1"
+            className="ml-1 text-fg-gray-muted hover:text-fg-red-muted text-base leading-none" data-track="ui.500dbb0b94.1"
           >
             ×
           </button>

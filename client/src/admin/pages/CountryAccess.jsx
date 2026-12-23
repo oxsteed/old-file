@@ -9,10 +9,10 @@ import ConfirmDialog from '../lib/ConfirmDialog';
 
 const K = 'adminCountryAccess';
 const panel = 'rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-[#111318]';
-const input = 'w-full rounded-lg border border-gray-300 bg-gray-100 px-3 py-2 text-sm text-gray-900 placeholder-gray-500 focus:border-orange-500 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white';
-const btnOpen = 'rounded-lg border border-green-600/60 px-2.5 py-1.5 text-xs font-semibold text-green-800 hover:bg-green-500/10 disabled:cursor-not-allowed disabled:opacity-40 dark:text-green-300';
-const btnClose = 'rounded-lg border border-red-600/50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40 dark:text-red-300';
-const muted = 'text-gray-600 dark:text-gray-400';
+const input = 'w-full rounded-lg border border-gray-300 bg-gray-100 px-3 py-2 text-sm text-gray-900 placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white';
+const btnOpen = 'rounded-lg border border-green-600/60 px-2.5 py-1.5 text-xs font-semibold text-green-800 hover:bg-green-500/10 disabled:cursor-not-allowed disabled:opacity-85 dark:text-green-300';
+const btnClose = 'rounded-lg border border-red-600/50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-85 dark:text-red-300';
+const muted = 'text-fg-gray dark:text-gray-400';
 
 export default function CountryAccess() {
   const { t, i18n } = useTranslation();
@@ -91,7 +91,7 @@ export default function CountryAccess() {
         </p>
       </header>
 
-      <section className="rounded-xl border border-yellow-500/50 bg-yellow-500/10 p-4 text-sm text-yellow-900 dark:text-yellow-200">
+      <section className="rounded-xl border border-line-yellow-500/85 bg-yellow-500/10 p-4 text-sm text-yellow-900 dark:text-yellow-200">
         <div className="flex items-center gap-2 font-bold">
           <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
           {t(`${K}.warningsTitle`)}
@@ -110,7 +110,7 @@ export default function CountryAccess() {
         <>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <label className="relative flex-1">
-              <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" aria-hidden="true" />
+              <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-gray-muted" aria-hidden="true" />
               <input
                 type="search"
                 value={query}
@@ -128,7 +128,7 @@ export default function CountryAccess() {
                   onClick={() => setFilter(value)}
                   aria-pressed={filter === value}
                   className={`rounded-lg border px-3 py-2 text-xs font-semibold ${filter === value
-                    ? 'border-orange-600 bg-orange-600 text-white'
+                    ? 'border-orange-600 bg-solid-orange text-on-solid'
                     : 'border-gray-300 text-gray-700 hover:bg-gray-500/10 dark:border-gray-700 dark:text-gray-300'}`}
                 >
                   {t(`${K}.filter.${value}`)}

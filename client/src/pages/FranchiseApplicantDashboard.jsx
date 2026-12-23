@@ -188,7 +188,7 @@ export default function FranchiseApplicantDashboard() {
     return (
       <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg)' }}>
         <main className="flex-1 flex items-center justify-center">
-          <div className="w-8 h-8 border-2 border-orange-500/20 border-t-orange-500 rounded-full animate-spin" />
+          <div className="w-8 h-8 border-2 border-line-orange-500/55 border-t-orange-500 rounded-full animate-spin" />
         </main>
         <PoweredByOxSteed />
       </div>
@@ -214,10 +214,10 @@ export default function FranchiseApplicantDashboard() {
               </p>
             </TenantIdentity>
             <div className="flex justify-center gap-3 flex-wrap mt-8">
-              <Link to="/franchise/apply" className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition">
+              <Link to="/franchise/apply" className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold transition">
                 {t('dashboards.franchise.startApp', { defaultValue: 'Start franchise intake' })} <ArrowRight size={16} />
               </Link>
-              <Link to="/consulting" className="inline-flex items-center gap-2 px-5 py-3 rounded-full border text-sm font-semibold transition hover:bg-white/5" style={{ borderColor: 'var(--color-border)' }}>
+              <Link to="/consulting" className="inline-flex items-center gap-2 px-5 py-3 rounded-full border text-sm font-semibold transition hover:bg-veil/5" style={{ borderColor: 'var(--color-border)' }}>
                 {t('dashboards.franchise.bookCall', { defaultValue: 'Book a strategy call' })}
               </Link>
             </div>
@@ -259,14 +259,14 @@ export default function FranchiseApplicantDashboard() {
                     stays hidden while the assignment offer is unanswered or
                     declined — the operator surface unlocks only after accept. */}
                 {(primary.status === 'launched' || primary.status === 'approved') && showTerritoryOps && !['offered', 'declined'].includes(primary.acceptance_status) && (
-                  <Link to="/franchise/territory" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition">
+                  <Link to="/franchise/territory" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-solid-emerald hover:bg-solid-emerald-hover text-on-solid text-sm font-semibold transition">
                     {copy('territoryOps')} <ArrowRight size={15} />
                   </Link>
                 )}
-                <Link to="/franchise/apply" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition">
+                <Link to="/franchise/apply" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold transition">
                   {copy('submitAnotherTerritory')} <ArrowRight size={15} />
                 </Link>
-                <Link to="/support/escalation" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border text-sm font-semibold transition hover:bg-white/5" style={{ borderColor: 'var(--color-border)' }}>
+                <Link to="/support/escalation" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border text-sm font-semibold transition hover:bg-veil/5" style={{ borderColor: 'var(--color-border)' }}>
                   {copy('contactSupport')}
                 </Link>
               </div>
@@ -371,7 +371,7 @@ export default function FranchiseApplicantDashboard() {
                     ) : (
                       <button
                         type="button"
-                        className="px-4 py-2 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition"
+                        className="px-4 py-2 rounded-full bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold transition"
                         onClick={async () => {
                           try {
                             await api.post(`/franchise/my-applications/${handoff.application_id}/handoffs/${handoff.id}/accept`);

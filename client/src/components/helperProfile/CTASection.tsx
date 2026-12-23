@@ -61,18 +61,18 @@ const CTASection: React.FC<CTASectionProps> = ({
 
   return (
     <aside
-      className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden flex flex-col"
+      className="bg-surf-gray-900 border border-line-gray-800 rounded-2xl overflow-hidden flex flex-col"
       aria-label={t('helperProfile.cta.bookNowAria')}
     >
       {/* Collapsible Header */}
       <button
         onClick={() => setIsExpanded(!isExpanded)}
-        className="w-full px-5 py-3 flex items-center justify-between border-b border-gray-800 hover:bg-gray-800/50 transition-colors"
+        className="w-full px-5 py-3 flex items-center justify-between border-b border-line-gray-800 hover:bg-surf-gray-800/50 transition-colors"
         aria-expanded={isExpanded}
         aria-label={isExpanded ? t('helperProfile.cta.hideDetails') : t('helperProfile.cta.showDetails')} data-track="ui.0afefb5172.1"
       >
         <div className="flex items-baseline gap-1 text-start">
-          <span className="text-2xl font-bold text-white">{priceLabel}</span>
+          <span className="text-2xl font-bold text-fg-white">{priceLabel}</span>
           {priceUnitLabel && <span className="text-fg-gray-muted text-sm">{priceUnitLabel}</span>}
         </div>
         {isExpanded ? (
@@ -84,27 +84,27 @@ const CTASection: React.FC<CTASectionProps> = ({
 
       {/* Expanded Content: Price Details & Rating */}
       {isExpanded && (
-        <div className="px-5 py-4 border-b border-gray-800 space-y-3">
+        <div className="px-5 py-4 border-b border-line-gray-800 space-y-3">
           <div>
-            <p className="text-xs text-gray-500 uppercase tracking-wider font-medium mb-2">
+            <p className="text-xs text-fg-gray-muted uppercase tracking-wider font-medium mb-2">
               {t('helperProfile.cta.startingFrom')}
             </p>
             <div className="flex items-baseline gap-1">
-              <span className="text-3xl font-bold text-white">{priceLabel}</span>
+              <span className="text-3xl font-bold text-fg-white">{priceLabel}</span>
               {priceUnitLabel && <span className="text-fg-gray-muted text-sm">{priceUnitLabel}</span>}
             </div>
             {startingService?.name && (
-              <p className="mt-1 text-xs text-gray-500">{startingService.name}</p>
+              <p className="mt-1 text-xs text-fg-gray-muted">{startingService.name}</p>
             )}
           </div>
           {helper.reviewCount > 0 ? (
             <div className="flex items-center gap-2">
               <StarRating rating={helper.rating} size="sm" />
-              <span className="text-sm font-semibold text-white">{helper.rating.toFixed(1)}</span>
-              <span className="text-gray-500 text-sm">({helper.reviewCount})</span>
+              <span className="text-sm font-semibold text-fg-white">{helper.rating.toFixed(1)}</span>
+              <span className="text-fg-gray-muted text-sm">({helper.reviewCount})</span>
             </div>
           ) : (
-            <p className="text-sm text-gray-500">{t('helperProfile.cta.noReviews')}</p>
+            <p className="text-sm text-fg-gray-muted">{t('helperProfile.cta.noReviews')}</p>
           )}
         </div>
       )}
@@ -113,7 +113,7 @@ const CTASection: React.FC<CTASectionProps> = ({
       <div className="px-5 py-4">
         <button
           onClick={primaryAction}
-          className="w-full flex items-center justify-center gap-2 py-3 px-5 rounded-xl bg-brand-500 hover:bg-brand-600 shadow-lg shadow-brand-500/20 text-white font-semibold text-sm transition-colors active:scale-[0.98]"
+          className="w-full flex items-center justify-center gap-2 py-3 px-5 rounded-xl bg-solid-brand hover:bg-solid-brand-hover shadow-lg shadow-brand-500/20 text-on-solid font-semibold text-sm transition-colors active:scale-[0.98]"
           aria-label={primaryEnabled ? t('helperProfile.cta.bookNowAria') : t('helperProfile.cta.messageHelperAria')} data-track="ui.0afefb5172.2"
         >
           {primaryEnabled ? (
@@ -131,8 +131,8 @@ const CTASection: React.FC<CTASectionProps> = ({
           <TrustSignals helper={helper} />
 
           {/* Fine print */}
-          <div className="px-5 pb-4 border-t border-gray-800 pt-3">
-            <p className="text-xs text-gray-600 leading-relaxed text-center">
+          <div className="px-5 pb-4 border-t border-line-gray-800 pt-3">
+            <p className="text-xs text-fg-gray leading-relaxed text-center">
               {t('helperProfile.cta.securePayments')}
             </p>
           </div>

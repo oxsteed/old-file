@@ -83,14 +83,14 @@ export default function RestaurantAnalytics() {
 
   return (
     <div className="p-6">
-      <h1 className="mb-1 text-xl font-bold text-white">{t('adminRestaurantAnalytics.title')}</h1>
+      <h1 className="mb-1 text-xl font-bold text-fg-white">{t('adminRestaurantAnalytics.title')}</h1>
       <p className="mb-4 text-sm text-fg-gray-muted">{t('adminRestaurantAnalytics.subtitle')}</p>
 
       <form onSubmit={load} className="mb-4 flex flex-wrap gap-2">
-        <input value={idsInput} onChange={(event) => setIdsInput(event.target.value)} placeholder={t('adminRestaurantAnalytics.idsPlaceholder')} className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white" />
-        <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white" />
-        <input type="date" value={to} onChange={(event) => setTo(event.target.value)} className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white" />
-        <button type="submit" disabled={loading} className="rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
+        <input value={idsInput} onChange={(event) => setIdsInput(event.target.value)} placeholder={t('adminRestaurantAnalytics.idsPlaceholder')} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" />
+        <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" />
+        <input type="date" value={to} onChange={(event) => setTo(event.target.value)} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" />
+        <button type="submit" disabled={loading} className="rounded-lg bg-solid-orange px-3 py-2 text-sm font-semibold text-on-solid disabled:opacity-85">
           {t('adminRestaurantAnalytics.compare')}
         </button>
       </form>
@@ -99,9 +99,9 @@ export default function RestaurantAnalytics() {
       {loadError && !loading && <AdminErrorState message={loadError} onRetry={load} />}
       {capNotice && !loading && <p role="status" className="mb-4 text-sm text-fg-amber">{capNotice}</p>}
       {!loading && rows.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-slate-800">
+        <div className="overflow-x-auto rounded-xl border border-line-slate-800">
           <table className="min-w-[720px] w-full text-left text-sm">
-            <thead className="bg-slate-900 text-fg-gray-muted">
+            <thead className="bg-surf-slate-900 text-fg-gray-muted">
               <tr>
                 <th className="px-3 py-2">{t('adminRestaurantAnalytics.restaurant')}</th>
                 <th className="px-3 py-2">{t('adminRestaurantAnalytics.orders')}</th>
@@ -111,7 +111,7 @@ export default function RestaurantAnalytics() {
                 <th className="px-3 py-2">{t('adminRestaurantAnalytics.detail')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800 text-fg-gray-strong">
+            <tbody className="divide-y divide-line-slate-800 text-fg-gray-strong">
               {rows.map((row) => (
                 <tr key={row.id}>
                   <td className="px-3 py-2">{row.id}</td>
@@ -137,11 +137,11 @@ export default function RestaurantAnalytics() {
         </div>
       )}
       {detailError && (
-        <div className="mt-4 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{detailError}</div>
+        <div className="mt-4 rounded border border-line-red-500/65 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{detailError}</div>
       )}
       {selected && (
-        <section className="mt-6 rounded-xl border border-slate-800 bg-slate-900 p-4">
-          <h2 className="mb-3 font-semibold text-white">{t('adminRestaurantAnalytics.detailTitle', { id: selected.id })}</h2>
+        <section className="mt-6 rounded-xl border border-line-slate-800 bg-surf-slate-900 p-4">
+          <h2 className="mb-3 font-semibold text-fg-white">{t('adminRestaurantAnalytics.detailTitle', { id: selected.id })}</h2>
           <p className="text-sm text-fg-gray">
             {t('adminRestaurantAnalytics.inventoryCounts', {
               low: selected.inventory?.low_stock_count ?? 0,
@@ -165,7 +165,7 @@ export default function RestaurantAnalytics() {
             })}
           </p>
           {selected.loyalty && (
-            <pre className="mt-3 overflow-x-auto rounded bg-slate-800 p-2 text-xs text-fg-gray">
+            <pre className="mt-3 overflow-x-auto rounded bg-surf-slate-800 p-2 text-xs text-fg-gray">
               {JSON.stringify(selected.loyalty, null, 2)}
             </pre>
           )}

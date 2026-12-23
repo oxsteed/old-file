@@ -30,7 +30,7 @@ function SectionShell({ title, subtitle, count, children }) {
           </span>
         )}
       </h2>
-      <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">{subtitle}</p>
+      <p className="mt-0.5 text-sm text-fg-gray dark:text-gray-400">{subtitle}</p>
       {children}
     </section>
   );
@@ -38,8 +38,8 @@ function SectionShell({ title, subtitle, count, children }) {
 
 function QueueState({ loading, error, empty, emptyText, loadingText, onRetry }) {
   if (error) return <div className="mt-3"><AdminErrorState onRetry={onRetry} /></div>;
-  if (loading) return <p className="mt-3 text-sm text-gray-600 dark:text-gray-400" role="status">{loadingText}</p>;
-  if (empty) return <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">{emptyText}</p>;
+  if (loading) return <p className="mt-3 text-sm text-fg-gray dark:text-gray-400" role="status">{loadingText}</p>;
+  if (empty) return <p className="mt-3 text-sm text-fg-gray dark:text-gray-400">{emptyText}</p>;
   return null;
 }
 
@@ -49,7 +49,7 @@ function DecisionButtons({ onApprove, onReject, approveLabel, rejectLabel }) {
       <button
         type="button"
         onClick={onApprove}
-        className="rounded-md bg-green-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-500"
+        className="rounded-md bg-solid-green px-3 py-1.5 text-sm font-medium text-on-solid hover:bg-solid-green-hover"
         data-track-private
       >
         {approveLabel}
@@ -57,7 +57,7 @@ function DecisionButtons({ onApprove, onReject, approveLabel, rejectLabel }) {
       <button
         type="button"
         onClick={onReject}
-        className="rounded-md border border-red-400 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-500/10 dark:border-red-500 dark:text-red-400"
+        className="rounded-md border border-line-red-400 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-500/10 dark:border-red-500 dark:text-red-400"
         data-track-private
       >
         {rejectLabel}
@@ -115,7 +115,7 @@ function ListingClaimsSection() {
                     listing: claim.listing_name, business: claim.business_name,
                   })}
                 </p>
-                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-gray-600 dark:text-gray-400">
+                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-fg-gray dark:text-gray-400">
                   <span>{t('adminBusinessReviews.claims.claimant', { name: claimant, email: claim.claimant_email })}</span>
                   <span>
                     {RELATIONSHIPS.includes(claim.relationship)
@@ -212,7 +212,7 @@ function OwnershipTransfersSection() {
           {transfers.map((transfer) => (
             <li key={transfer.id} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 p-4">
               <p className="font-medium text-gray-900 dark:text-white">{transfer.business_name}</p>
-              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-gray-600 dark:text-gray-400">
+              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-fg-gray dark:text-gray-400">
                 <span>{t('adminBusinessReviews.transfers.fromTo', { from: transfer.from_email, to: transfer.to_email })}</span>
                 {transfer.responded_at && (
                   <span>{t('adminBusinessReviews.transfers.acceptedAt', { date: adminDateTime(transfer.responded_at) })}</span>
@@ -270,7 +270,7 @@ export default function BusinessReviews() {
       <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
         {t('adminBusinessReviews.title')}
       </h1>
-      <p className="mt-1 mb-6 text-sm text-gray-600 dark:text-gray-400">
+      <p className="mt-1 mb-6 text-sm text-fg-gray dark:text-gray-400">
         {t('adminBusinessReviews.subtitle')}
       </p>
       <ListingClaimsSection />

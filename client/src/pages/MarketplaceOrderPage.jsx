@@ -354,7 +354,7 @@ export default function MarketplaceOrderPage() {
                   {confirmError && (
                     <p className="text-sm text-fg-red-muted">{confirmError}</p>
                   )}
-                  <button onClick={confirmDelivery} disabled={confirming} className="text-sm font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600">
+                  <button onClick={confirmDelivery} disabled={confirming} className="text-sm font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-fg-gray">
                     {t('lifePages.order.confirmDelivery')}
                   </button>
                 </div>
@@ -481,7 +481,7 @@ export default function MarketplaceOrderPage() {
                                         type="button"
                                         onClick={() => shipBackReturn(receipt.id)}
                                         disabled={shipBackSaving}
-                                        className="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold disabled:opacity-50"
+                                        className="px-4 py-2 rounded-xl bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold disabled:opacity-85"
                                       >
                                         {t('lifePages.order.returnShipBackSubmit')}
                                       </button>
@@ -504,7 +504,7 @@ export default function MarketplaceOrderPage() {
                     <button
                       type="button"
                       onClick={() => setShowReturnForm(true)}
-                      className="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold"
+                      className="px-4 py-2 rounded-xl bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold"
                     >
                       {t('lifePages.order.requestReturn')}
                     </button>
@@ -561,7 +561,7 @@ export default function MarketplaceOrderPage() {
                           type="button"
                           onClick={submitReturn}
                           disabled={returnSaving}
-                          className="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold disabled:opacity-50"
+                          className="px-4 py-2 rounded-xl bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold disabled:opacity-85"
                         >
                           {t('lifePages.order.submitReturn')}
                         </button>

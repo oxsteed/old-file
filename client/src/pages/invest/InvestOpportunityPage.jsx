@@ -98,7 +98,7 @@ export default function InvestOpportunityPage() {
               <Link to="/invest" className="text-sm text-fg-orange-muted hover:text-fg-orange">
                 {t('invest.detail.backToDirectory')}
               </Link>
-              <h1 className="mt-2 text-2xl font-bold text-white">{opportunity.title}</h1>
+              <h1 className="mt-2 text-2xl font-bold text-fg-white">{opportunity.title}</h1>
               <p className="mt-1 text-sm text-fg-gray">
                 {opportunity.entityName || t('invest.directory.entityUnknown')}
                 {opportunity.entityActivity ? ` (${opportunity.entityActivity})` : ''}
@@ -106,21 +106,21 @@ export default function InvestOpportunityPage() {
               </p>
               <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{opportunity.purpose}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-gray-800 px-3 py-1 text-xs font-semibold text-fg-gray-strong">
+                <span className="rounded-full bg-surf-gray-800 px-3 py-1 text-xs font-semibold text-fg-gray-strong">
                   {opportunityStatusLabel(opportunity.status, t)}
                 </span>
-                <span className="rounded-full bg-gray-800 px-3 py-1 text-xs font-semibold text-fg-gray-strong">
+                <span className="rounded-full bg-surf-gray-800 px-3 py-1 text-xs font-semibold text-fg-gray-strong">
                   {t('invest.common.structure.revenueShare')}
                 </span>
-                <span className="rounded-full bg-gray-800 px-3 py-1 text-xs font-semibold text-fg-gray-strong">
+                <span className="rounded-full bg-surf-gray-800 px-3 py-1 text-xs font-semibold text-fg-gray-strong">
                   {t('invest.common.country.usOnly')}
                 </span>
               </div>
             </div>
 
             {verification ? (
-              <div className={`rounded-2xl border p-4 ${verification.status === 'verified_items' ? 'border-emerald-500/40 bg-emerald-500/10' : 'border-amber-500/40 bg-amber-500/10'}`}>
-                <p className="text-sm font-semibold text-white">
+              <div className={`rounded-2xl border p-4 ${verification.status === 'verified_items' ? 'border-line-emerald-500/75 bg-emerald-500/10' : 'border-line-amber-500/75 bg-amber-500/10'}`}>
+                <p className="text-sm font-semibold text-fg-white">
                   {verification.status === 'verified_items'
                     ? t('invest.detail.verification.verifiedTitle')
                     : t('invest.detail.verification.notVerifiedTitle')}
@@ -141,22 +141,22 @@ export default function InvestOpportunityPage() {
                 <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
                   <div>
                     <dt className="text-fg-gray-muted">{t('invest.directory.card.target')}</dt>
-                    <dd className="mt-1 font-semibold text-white">{formatInvestCents(progress.targetCents, 'USD', i18n.language)}</dd>
+                    <dd className="mt-1 font-semibold text-fg-white">{formatInvestCents(progress.targetCents, 'USD', i18n.language)}</dd>
                   </div>
                   <div>
                     <dt className="text-fg-gray-muted">{t('invest.detail.funding.reserved')}</dt>
-                    <dd className="mt-1 font-semibold text-white">{formatInvestCents(progress.reservedCents, 'USD', i18n.language)}</dd>
+                    <dd className="mt-1 font-semibold text-fg-white">{formatInvestCents(progress.reservedCents, 'USD', i18n.language)}</dd>
                   </div>
                   <div>
                     <dt className="text-fg-gray-muted">{t('invest.detail.funding.completed')}</dt>
-                    <dd className="mt-1 font-semibold text-white">{formatInvestCents(progress.completedCents, 'USD', i18n.language)}</dd>
+                    <dd className="mt-1 font-semibold text-fg-white">{formatInvestCents(progress.completedCents, 'USD', i18n.language)}</dd>
                   </div>
                   <div>
                     <dt className="text-fg-gray-muted">{t('invest.directory.card.deadline')}</dt>
-                    <dd className="mt-1 font-semibold text-white">{formatInvestDate(opportunity.deadlineAt, i18n.language) || t('invest.common.notSet')}</dd>
+                    <dd className="mt-1 font-semibold text-fg-white">{formatInvestDate(opportunity.deadlineAt, i18n.language) || t('invest.common.notSet')}</dd>
                   </div>
                 </dl>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-gray-800" aria-hidden="true">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-surf-gray-800" aria-hidden="true">
                   <div className="h-2 rounded-full bg-orange-500" style={{ width: `${progress.percent}%` }} />
                 </div>
                 <p className="text-xs text-fg-gray-muted">{t('invest.detail.funding.pendingNote')}</p>
@@ -180,8 +180,8 @@ export default function InvestOpportunityPage() {
               ) : (
                 <ul className="flex flex-col gap-2">
                   {detail.documents.map((doc) => (
-                    <li key={doc.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-800 bg-gray-800/50 px-4 py-3">
-                      <span className="text-sm font-medium text-white">{doc.title}</span>
+                    <li key={doc.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line-gray-800 bg-surf-gray-800/50 px-4 py-3">
+                      <span className="text-sm font-medium text-fg-white">{doc.title}</span>
                       <span className="flex items-center gap-2 text-xs text-fg-gray-muted">
                         {doc.confidential ? <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-fg-amber">{t('invest.detail.documents.confidential')}</span> : null}
                         <span>{documentVisibilityLabel(doc.visibility, t)}</span>
@@ -200,12 +200,12 @@ export default function InvestOpportunityPage() {
               ) : (
                 <ul className="flex flex-col gap-3">
                   {questions.map((q) => (
-                    <li key={q.id} className="rounded-xl border border-gray-800 bg-gray-800/50 p-4">
-                      <p className="text-sm font-medium text-white">{q.question}</p>
+                    <li key={q.id} className="rounded-xl border border-line-gray-800 bg-surf-gray-800/50 p-4">
+                      <p className="text-sm font-medium text-fg-white">{q.question}</p>
                       {q.answer ? (
                         <p className="mt-2 text-sm text-fg-gray leading-relaxed">{q.answer}</p>
                       ) : (
-                        <p className="mt-2 text-sm text-gray-500">{t('invest.detail.qa.unanswered')}</p>
+                        <p className="mt-2 text-sm text-fg-gray-muted">{t('invest.detail.qa.unanswered')}</p>
                       )}
                     </li>
                   ))}
@@ -232,7 +232,7 @@ export default function InvestOpportunityPage() {
 
             <div className="flex flex-wrap gap-3">
               {access.investEnabled && myApplication?.status === 'approved' ? (
-                <Link to={`/invest/opportunities/${opportunity.id}/commit`} className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600">
+                <Link to={`/invest/opportunities/${opportunity.id}/commit`} className="rounded-lg bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover">
                   {t('invest.detail.actions.commit')}
                 </Link>
               ) : null}

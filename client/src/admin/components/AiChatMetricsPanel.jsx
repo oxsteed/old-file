@@ -36,7 +36,7 @@ export default function AiChatMetricsPanel() {
   };
 
   return (
-    <section className="rounded-[28px] border border-gray-200 dark:border-gray-800 bg-gray-950/60 p-4" aria-labelledby="ai-chat-metrics-title">
+    <section className="rounded-[28px] border border-gray-200 dark:border-gray-800 bg-surf-gray-950/60 p-4" aria-labelledby="ai-chat-metrics-title">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="ai-chat-metrics-title" className="text-sm font-semibold text-gray-900 dark:text-white">{t('adminSupportTickets.aiMetrics.title')}</h2>
         <div className="flex items-center gap-2">
@@ -45,12 +45,12 @@ export default function AiChatMetricsPanel() {
               value={days}
               onChange={(e) => { const v = Number(e.target.value); setDays(v); load(v); }}
               aria-label={t('adminSupportTickets.aiMetrics.range')}
-              className="rounded-lg border border-gray-700 bg-gray-900 px-2 py-1 text-xs text-fg-gray-strong"
+              className="rounded-lg border border-line-gray-700 bg-surf-gray-900 px-2 py-1 text-xs text-fg-gray-strong"
             >
               {[7, 30, 90].map((d) => <option key={d} value={d}>{t('adminSupportTickets.aiMetrics.days', { count: d })}</option>)}
             </select>
           )}
-          <button type="button" onClick={toggle} aria-expanded={open} className="rounded-lg border border-gray-700 px-2.5 py-1 text-xs text-fg-gray-strong hover:bg-gray-800">
+          <button type="button" onClick={toggle} aria-expanded={open} className="rounded-lg border border-line-gray-700 px-2.5 py-1 text-xs text-fg-gray-strong hover:bg-surf-gray-800">
             {open ? t('adminSupportTickets.aiMetrics.hide') : t('adminSupportTickets.aiMetrics.show')}
           </button>
         </div>
@@ -68,18 +68,18 @@ export default function AiChatMetricsPanel() {
                   ['suggestedRate', pct(data.totals.handoff_suggested_rate)],
                   ['thumbsDownRate', pct(data.totals.thumbs_down_rate)],
                 ].map(([k, v]) => (
-                  <div key={k} className="rounded-xl border border-gray-800 p-2">
-                    <dt className="text-gray-500">{t(`adminSupportTickets.aiMetrics.${k}`)}</dt>
-                    <dd className="mt-1 text-base font-semibold text-white" dir="ltr">{v}</dd>
+                  <div key={k} className="rounded-xl border border-line-gray-800 p-2">
+                    <dt className="text-fg-gray-muted">{t(`adminSupportTickets.aiMetrics.${k}`)}</dt>
+                    <dd className="mt-1 text-base font-semibold text-fg-white" dir="ltr">{v}</dd>
                   </div>
                 ))}
               </dl>
               {data.rows.length === 0 ? (
-                <p className="mt-3 text-xs text-gray-500">{t('adminSupportTickets.aiMetrics.empty')}</p>
+                <p className="mt-3 text-xs text-fg-gray-muted">{t('adminSupportTickets.aiMetrics.empty')}</p>
               ) : (
                 <div className="mt-3 overflow-x-auto">
                   <table className="w-full text-start text-xs text-fg-gray">
-                    <thead className="text-gray-500">
+                    <thead className="text-fg-gray-muted">
                       <tr>
                         {['page', 'locale', 'replies', 'deflection', 'handoffRate', 'thumbsDownRate'].map((k) => (
                           <th key={k} scope="col" className="px-2 py-1 text-start font-medium">{t(`adminSupportTickets.aiMetrics.${k}`)}</th>
@@ -88,7 +88,7 @@ export default function AiChatMetricsPanel() {
                     </thead>
                     <tbody>
                       {data.rows.map((r) => (
-                        <tr key={`${r.page}|${r.locale}`} className="border-t border-gray-800">
+                        <tr key={`${r.page}|${r.locale}`} className="border-t border-line-gray-800">
                           <td className="px-2 py-1" dir="ltr">{r.page}</td>
                           <td className="px-2 py-1">{r.locale}</td>
                           <td className="px-2 py-1" dir="ltr">{r.replies}</td>

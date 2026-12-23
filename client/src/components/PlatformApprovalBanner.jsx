@@ -73,7 +73,7 @@ export default function PlatformApprovalBanner({ mode }) {
         <button
           type="button"
           onClick={() => setModalOpen(true)}
-          className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md ${isPending ? 'border border-gray-600 hover:bg-white/5 text-fg-gray' : 'bg-orange-500 hover:bg-orange-600 text-white'}`} data-track="ui.b778c88832.1"
+          className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md ${isPending ? 'border border-line-gray-600 hover:bg-veil/5 text-fg-gray' : 'bg-solid-orange hover:bg-solid-orange-hover text-on-solid'}`} data-track="ui.b778c88832.1"
         >
           {isPending
             ? t('platformApproval.banner.viewStatus', { defaultValue: 'View status' })

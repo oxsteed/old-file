@@ -48,7 +48,7 @@ function DoNotSellForm() {
 
   if (success) {
     return (
-      <div className="rounded-lg border border-green-500/40 bg-green-500/10 p-5" role="status">
+      <div className="rounded-lg border border-line-green-500/75 bg-green-500/10 p-5" role="status">
         <h3 className="text-base font-bold text-green-600 dark:text-green-400 mb-2">
           {t('doNotSellPage.successTitle')}
         </h3>
@@ -95,7 +95,7 @@ function DoNotSellForm() {
       <button
         type="submit"
         disabled={submitting}
-        className="rounded-md bg-orange-500 px-4 py-2 font-semibold text-white hover:bg-orange-600 disabled:opacity-60" data-track="ui.2b5995935a.2"
+        className="rounded-md bg-solid-orange px-4 py-2 font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85" data-track="ui.2b5995935a.2"
       >
         {submitting ? t('doNotSellPage.submittingButton') : t('doNotSellPage.submitButton')}
       </button>

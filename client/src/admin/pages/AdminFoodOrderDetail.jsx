@@ -59,17 +59,17 @@ function statusTone(status) {
     case 'ready':
     case 'paid':
     case 'refunded':
-      return 'border-emerald-500/30 bg-emerald-500/10 text-fg-emerald';
+      return 'border-line-emerald-500/65 bg-emerald-500/10 text-fg-emerald';
     case 'confirmed':
     case 'accepted':
     case 'preparing':
     case 'partially_refunded':
-      return 'border-amber-500/30 bg-amber-500/10 text-fg-amber';
+      return 'border-line-amber-500/65 bg-amber-500/10 text-fg-amber';
     case 'cancelled':
     case 'failed':
-      return 'border-rose-500/30 bg-rose-500/10 text-fg-rose';
+      return 'border-line-rose-500/65 bg-rose-500/10 text-fg-rose';
     default:
-      return 'border-sky-500/30 bg-sky-500/10 text-fg-sky';
+      return 'border-line-sky-500/65 bg-sky-500/10 text-fg-sky';
   }
 }
 
@@ -83,29 +83,29 @@ function StatusBadge({ children, status }) {
 
 function DetailRow({ icon: Icon, label, value, valueClass = 'text-gray-700 dark:text-gray-200' }) {
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-gray-800/80 bg-gray-50/35 dark:bg-gray-950/35 px-3 py-3">
-      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-gray-600" />
+    <div className="flex items-start gap-3 rounded-xl border border-line-gray-800/90 bg-gray-50/35 dark:bg-gray-950/35 px-3 py-3">
+      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-fg-gray" />
       <div className="min-w-0">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-gray-600">{label}</p>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-fg-gray">{label}</p>
         <p className={`mt-1 break-words text-sm ${valueClass}`}>{value || '—'}</p>
       </div>
     </div>
   );
 }
 
-function MetricCard({ icon: Icon, label, value, detail, tone = 'text-white' }) {
+function MetricCard({ icon: Icon, label, value, detail, tone = 'text-fg-white' }) {
   return (
     <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-gray-500">{label}</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-fg-gray-muted">{label}</p>
           <p className={`mt-2 truncate text-xl font-semibold sm:text-2xl ${tone}`}>{value}</p>
         </div>
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gray-200 dark:border-gray-800 bg-white/80 dark:bg-gray-900/80">
-          <Icon className="h-4 w-4 text-gray-600 dark:text-gray-400" />
+          <Icon className="h-4 w-4 text-fg-gray dark:text-gray-400" />
         </span>
       </div>
-      <p className="mt-2 truncate text-xs text-gray-600">{detail}</p>
+      <p className="mt-2 truncate text-xs text-fg-gray">{detail}</p>
     </div>
   );
 }
@@ -115,14 +115,14 @@ function SectionCard({ eyebrow, title, detail, icon: Icon, children, className =
     <section className={`rounded-3xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-5 sm:p-6 ${className}`}>
       <div className="flex items-start gap-3">
         {Icon && (
-          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-orange-500/20 bg-orange-500/10 text-fg-orange">
+          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line-orange-500/55 bg-orange-500/10 text-fg-orange">
             <Icon className="h-4 w-4" />
           </span>
         )}
         <div className="min-w-0">
           {eyebrow && <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-fg-orange">{eyebrow}</p>}
           <h2 className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{title}</h2>
-          {detail && <p className="mt-1 text-sm leading-6 text-gray-500">{detail}</p>}
+          {detail && <p className="mt-1 text-sm leading-6 text-fg-gray-muted">{detail}</p>}
         </div>
       </div>
       <div className="mt-5">{children}</div>
@@ -224,14 +224,14 @@ export default function AdminFoodOrderDetail() {
   if (!order) {
     return (
       <div className="mx-auto w-full max-w-[900px] space-y-5 p-4 pb-10 sm:p-6 lg:p-8">
-        <Link to="/admin/food-orders" className="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white">
+        <Link to="/admin/food-orders" className="inline-flex items-center gap-2 text-sm font-semibold text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white">
           <ArrowLeft className="h-4 w-4" /> Back to food orders
         </Link>
-        <div role="alert" className="rounded-3xl border border-rose-500/30 bg-rose-950/20 p-8 text-center">
+        <div role="alert" className="rounded-3xl border border-line-rose-500/65 bg-rose-500/11 p-8 text-center">
           <XCircle className="mx-auto h-9 w-9 text-fg-rose-muted" />
           <h1 className="mt-4 text-xl font-semibold text-gray-900 dark:text-white">{ta('notFound')}</h1>
-          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{error || 'This order may have been removed or you may not have access to it.'}</p>
-          <button type="button" onClick={load} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white hover:bg-orange-400">
+          <p className="mt-2 text-sm text-fg-gray dark:text-gray-400">{error || 'This order may have been removed or you may not have access to it.'}</p>
+          <button type="button" onClick={load} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-solid-orange px-4 py-3 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover">
             <RefreshCw className="h-4 w-4" /> Try again
           </button>
         </div>
@@ -251,39 +251,39 @@ export default function AdminFoodOrderDetail() {
     <div className="min-h-full bg-gray-50 dark:bg-gray-950 text-fg-gray-strong">
       <div className="mx-auto w-full max-w-[1450px] space-y-6 p-4 pb-10 sm:p-6 lg:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link to="/admin/food-orders" className="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 dark:text-gray-400 transition hover:text-gray-900 dark:hover:text-white">
+          <Link to="/admin/food-orders" className="inline-flex items-center gap-2 text-sm font-semibold text-fg-gray dark:text-gray-400 transition hover:text-gray-900 dark:hover:text-white">
             <ArrowLeft className="h-4 w-4" /> Back to food orders
           </Link>
-          <button type="button" onClick={load} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white/70 dark:bg-gray-900/70 px-3 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300 transition hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50">
+          <button type="button" onClick={load} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white/70 dark:bg-gray-900/70 px-3 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300 transition hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85">
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
           </button>
         </div>
 
-        <header className="rounded-3xl border border-gray-200 dark:border-gray-800 bg-gradient-to-br from-[#17131d] via-[#111318] to-[#101923] p-5 sm:p-7">
+        <header className="rounded-3xl border border-gray-200 dark:border-gray-800 bg-gradient-to-br from-surf-hex-17131d via-surf-hex-111318 to-surf-hex-101923 p-5 sm:p-7">
           <div className="flex flex-wrap items-start justify-between gap-5">
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-fg-orange-muted">{ta('kicker')}</p>
               <h1 className="mt-2 text-2xl font-semibold tracking-tight text-gray-900 dark:text-white sm:text-3xl">Order #{order.id}</h1>
-              <p className="mt-2 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400"><Utensils className="h-4 w-4 text-fg-orange" /> {order.restaurant_name || ta('restaurantFallback')}</p>
+              <p className="mt-2 flex items-center gap-2 text-sm text-fg-gray dark:text-gray-400"><Utensils className="h-4 w-4 text-fg-orange" /> {order.restaurant_name || ta('restaurantFallback')}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <StatusBadge status={order.status}>{humanize(order.status, ta('notProvided'))}</StatusBadge>
               <StatusBadge status={order.payment_status}>{humanize(order.payment_status, ta('notProvided'))}</StatusBadge>
             </div>
           </div>
-          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/10 pt-4 text-xs text-gray-500">
+          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-veil/10 pt-4 text-xs text-fg-gray-muted">
             <span className="inline-flex items-center gap-2"><CalendarClock className="h-3.5 w-3.5" /> Created {formatDate(order.created_at)}</span>
             {order.updated_at && <span className="inline-flex items-center gap-2"><RefreshCw className="h-3.5 w-3.5" /> Updated {formatDate(order.updated_at)}</span>}
           </div>
         </header>
 
         {error && (
-          <div role="alert" aria-live="assertive" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-500/30 bg-rose-950/25 px-4 py-3 text-sm text-fg-rose">
+          <div role="alert" aria-live="assertive" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line-rose-500/65 bg-rose-500/12 px-4 py-3 text-sm text-fg-rose">
             <span className="inline-flex items-center gap-2"><AlertTriangle className="h-4 w-4 shrink-0" /> {error}</span>
-            <button type="button" onClick={load} disabled={loading} className="rounded-lg border border-rose-400/30 px-3 py-2 text-xs font-semibold text-fg-rose-strong hover:bg-rose-500/10 disabled:opacity-50">{ta('retry')}</button>
+            <button type="button" onClick={load} disabled={loading} className="rounded-lg border border-line-rose-400/65 px-3 py-2 text-xs font-semibold text-fg-rose-strong hover:bg-rose-500/10 disabled:opacity-85">{ta('retry')}</button>
           </div>
         )}
-        {notice && <div role="status" aria-live="polite" className="flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-950/25 px-4 py-3 text-sm text-fg-emerald"><CheckCircle2 className="h-4 w-4 shrink-0" /> {notice}</div>}
+        {notice && <div role="status" aria-live="polite" className="flex items-center gap-2 rounded-2xl border border-line-emerald-500/65 bg-emerald-500/12 px-4 py-3 text-sm text-fg-emerald"><CheckCircle2 className="h-4 w-4 shrink-0" /> {notice}</div>}
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <MetricCard icon={CircleDollarSign} label="Order total" value={formatMoney(order.total_cents, currency)} detail={currency} />
@@ -297,21 +297,21 @@ export default function AdminFoodOrderDetail() {
             <SectionCard eyebrow="Order contents" title="Items in this order" detail="Review quantities and recorded prices before taking an administrative action." icon={Package}>
               {items.length ? (
                 <div className="overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800">
-                  <div className="hidden grid-cols-[minmax(0,1fr)_80px_130px] gap-4 border-b border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-950/60 px-4 py-3 text-[10px] font-bold uppercase tracking-[0.16em] text-gray-500 sm:grid">
+                  <div className="hidden grid-cols-[minmax(0,1fr)_80px_130px] gap-4 border-b border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-950/60 px-4 py-3 text-[10px] font-bold uppercase tracking-[0.16em] text-fg-gray-muted sm:grid">
                     <span>{ta('itemHeader')}</span><span>{ta('qtyHeader')}</span><span className="text-right">{ta('priceHeader')}</span>
                   </div>
                   <div className="divide-y divide-gray-200 dark:divide-gray-800">
                     {items.map((item) => (
                       <div key={item.id} className="grid gap-2 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_80px_130px] sm:items-center sm:gap-4">
-                        <div className="min-w-0"><p className="truncate text-sm font-semibold text-fg-gray-strong">{item.name || ta('unnamedItem')}</p>{item.description && <p className="mt-1 truncate text-xs text-gray-500">{item.description}</p>}</div>
-                        <p className="text-xs text-gray-500"><span className="sm:hidden">Qty </span>{item.quantity || 0}</p>
+                        <div className="min-w-0"><p className="truncate text-sm font-semibold text-fg-gray-strong">{item.name || ta('unnamedItem')}</p>{item.description && <p className="mt-1 truncate text-xs text-fg-gray-muted">{item.description}</p>}</div>
+                        <p className="text-xs text-fg-gray-muted"><span className="sm:hidden">Qty </span>{item.quantity || 0}</p>
                         <p className="text-sm font-semibold text-gray-700 dark:text-gray-200 sm:text-right">{formatMoney(item.price_cents, currency)}</p>
                       </div>
                     ))}
                   </div>
-                  <div className="flex items-center justify-between border-t border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-950/60 px-4 py-4"><span className="text-sm font-semibold text-gray-600 dark:text-gray-400">{ta('orderTotal')}</span><span className="text-lg font-semibold text-gray-900 dark:text-white">{formatMoney(order.total_cents, currency)}</span></div>
+                  <div className="flex items-center justify-between border-t border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-950/60 px-4 py-4"><span className="text-sm font-semibold text-fg-gray dark:text-gray-400">{ta('orderTotal')}</span><span className="text-lg font-semibold text-gray-900 dark:text-white">{formatMoney(order.total_cents, currency)}</span></div>
                 </div>
-              ) : <p className="rounded-2xl border border-dashed border-gray-200 dark:border-gray-800 px-4 py-8 text-center text-sm text-gray-500">No line items were recorded for this order.</p>}
+              ) : <p className="rounded-2xl border border-dashed border-gray-200 dark:border-gray-800 px-4 py-8 text-center text-sm text-fg-gray-muted">No line items were recorded for this order.</p>}
             </SectionCard>
 
             <SectionCard eyebrow="Customer and fulfillment" title="Order context" detail="The operational details associated with this order." icon={UserRound}>
@@ -335,28 +335,28 @@ export default function AdminFoodOrderDetail() {
             </SectionCard>
 
             {canRefund ? (
-              <section className="rounded-3xl border border-amber-500/25 bg-gradient-to-br from-amber-950/25 to-[#111318] p-5 sm:p-6">
+              <section className="rounded-3xl border border-line-amber-500/60 bg-gradient-to-br from-amber-500/13 to-surf-hex-111318 p-5 sm:p-6">
                 <div className="flex items-start gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-500/25 bg-amber-500/10 text-fg-amber"><RotateCcw className="h-4 w-4" /></span>
-                  <div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-fg-amber">{ta('financialAction')}</p><h2 className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{ta('refundTitle')}</h2><p className="mt-1 text-sm leading-6 text-gray-600 dark:text-gray-400">{ta('refundWarning')}</p></div>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line-amber-500/60 bg-amber-500/10 text-fg-amber"><RotateCcw className="h-4 w-4" /></span>
+                  <div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-fg-amber">{ta('financialAction')}</p><h2 className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{ta('refundTitle')}</h2><p className="mt-1 text-sm leading-6 text-fg-gray dark:text-gray-400">{ta('refundWarning')}</p></div>
                 </div>
                 <div className="mt-5 space-y-4">
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Partial refund amount <span className="font-normal text-gray-500">(cents, optional)</span><input type="number" min="1" max={order.total_cents} step="1" inputMode="numeric" value={refundAmount} onChange={(event) => setRefundAmount(event.target.value)} placeholder={`Leave blank for full refund (${order.total_cents} cents)`} className="mt-2 w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white placeholder:text-gray-600 outline-none focus:border-amber-400" /></label>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Reason <span className="text-fg-amber">*</span><textarea value={refundReason} onChange={(event) => setRefundReason(event.target.value)} rows={4} maxLength={500} placeholder="Explain why this refund is being issued" className="mt-2 w-full resize-y rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white placeholder:text-gray-600 outline-none focus:border-amber-400" /></label>
-                  <button type="button" onClick={handleRefund} disabled={refunding} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-3 text-sm font-semibold text-gray-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50">{refunding ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}{refunding ? ta('processingRefund') : ta('issueRefund')}</button>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Partial refund amount <span className="font-normal text-fg-gray-muted">(cents, optional)</span><input type="number" min="1" max={order.total_cents} step="1" inputMode="numeric" value={refundAmount} onChange={(event) => setRefundAmount(event.target.value)} placeholder={`Leave blank for full refund (${order.total_cents} cents)`} className="mt-2 w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white placeholder:text-fg-gray outline-none focus:border-line-amber-400" /></label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Reason <span className="text-fg-amber">*</span><textarea value={refundReason} onChange={(event) => setRefundReason(event.target.value)} rows={4} maxLength={500} placeholder="Explain why this refund is being issued" className="mt-2 w-full resize-y rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white placeholder:text-fg-gray outline-none focus:border-line-amber-400" /></label>
+                  <button type="button" onClick={handleRefund} disabled={refunding} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-3 text-sm font-semibold text-gray-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-85">{refunding ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}{refunding ? ta('processingRefund') : ta('issueRefund')}</button>
                 </div>
               </section>
             ) : (
               <section className="rounded-3xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-5 sm:p-6">
-                <div className="flex items-start gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-gray-500"><CheckCircle2 className="h-4 w-4" /></span><div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-500">{ta('financialAction')}</p><h2 className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{ta('refundUnavailable')}</h2><p className="mt-1 text-sm leading-6 text-gray-500">{ta('refundUnavailableHint')}</p></div></div>
+                <div className="flex items-start gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-fg-gray-muted"><CheckCircle2 className="h-4 w-4" /></span><div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-fg-gray-muted">{ta('financialAction')}</p><h2 className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{ta('refundUnavailable')}</h2><p className="mt-1 text-sm leading-6 text-fg-gray-muted">{ta('refundUnavailableHint')}</p></div></div>
               </section>
             )}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-900 pt-2 text-xs text-gray-600">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-gray-900 pt-2 text-xs text-fg-gray">
           <span>Administrative order detail · access is recorded in the audit log.</span>
-          <button type="button" onClick={() => navigate('/admin/food-orders')} className="inline-flex items-center gap-1 text-gray-500 hover:text-gray-900 dark:hover:text-white">Return to all orders <ArrowLeft className="h-3.5 w-3.5 rotate-180" /></button>
+          <button type="button" onClick={() => navigate('/admin/food-orders')} className="inline-flex items-center gap-1 text-fg-gray-muted hover:text-gray-900 dark:hover:text-white">Return to all orders <ArrowLeft className="h-3.5 w-3.5 rotate-180" /></button>
         </div>
       </div>
     </div>

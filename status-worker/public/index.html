@@ -39,6 +39,11 @@
     <div id="components" class="grid"></div>
     <p class="muted small" id="formula"></p>
   </section>
+  <section aria-labelledby="vantages-h">
+    <h2 id="vantages-h" data-i18n="vantages">Probe locations</h2>
+    <div id="vantages" class="grid"></div>
+    <p class="muted small" id="soak"></p>
+  </section>
   <section aria-labelledby="incidents-h">
     <h2 id="incidents-h" data-i18n="incidents">Incident history</h2>
     <div id="incidents"></div>
@@ -67,7 +72,17 @@
   <form id="subscribe-form" method="dialog">
     <h2 data-i18n="subscribeTitle">Get status updates</h2>
     <p class="muted" data-i18n="subscribeBody">Incident and maintenance email only. No marketing. Double opt-in.</p>
-    <label><span data-i18n="email">Email</span><input id="subscribe-email" type="email" required autocomplete="email"></label>
+    <label><span data-i18n="channel">Channel</span>
+      <select id="subscribe-channel">
+        <option value="email" data-i18n="email">Email</option>
+        <option value="sms" id="subscribe-channel-sms" data-i18n="sms">Text message</option>
+      </select></label>
+    <label id="subscribe-email-row"><span data-i18n="email">Email</span><input id="subscribe-email" type="email" autocomplete="email"></label>
+    <label id="subscribe-phone-row" hidden><span data-i18n="phone">Phone (international, +...)</span><input id="subscribe-phone" type="tel" autocomplete="tel" placeholder="+509..."></label>
+    <label id="subscribe-code-row" hidden><span data-i18n="code">6-digit code</span><input id="subscribe-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>
+    <fieldset><legend data-i18n="onlyComponents">Only these components (none = all)</legend>
+      <div id="subscribe-components"></div></fieldset>
+    <label><input id="subscribe-maintenance" type="checkbox" checked> <span data-i18n="maintenanceToo">Maintenance notices too</span></label>
     <p id="subscribe-result" role="status"></p>
     <div class="row"><button type="button" id="subscribe-cancel" data-i18n="cancel">Cancel</button>
     <button class="primary" type="submit" data-i18n="subscribe">Subscribe</button></div>

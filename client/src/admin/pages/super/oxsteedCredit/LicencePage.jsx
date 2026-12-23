@@ -31,9 +31,9 @@ export default function OxsteedCreditLicencePage() {
   return (
     <main className="mx-auto w-full max-w-[1500px] space-y-6 pb-10">
       <CreditSubNav />
-      <header className="rounded-3xl border border-gray-800 bg-gradient-to-br from-[#17131d] via-[#111318] to-[#101923] p-5 sm:p-7">
+      <header className="rounded-3xl border border-line-gray-800 bg-gradient-to-br from-surf-hex-17131d via-surf-hex-111318 to-surf-hex-101923 p-5 sm:p-7">
         <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-fg-orange-muted">{t('adminSuperAdmin')}</p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">{t('adminLicence.title')}</h1>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-fg-white sm:text-3xl">{t('adminLicence.title')}</h1>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-fg-gray-muted">{t('adminLicence.intro')}</p>
       </header>
       <div role="tablist" aria-label={t('adminLicence.title')} className="flex gap-2 overflow-x-auto pb-1">
@@ -46,7 +46,7 @@ export default function OxsteedCreditLicencePage() {
             aria-selected={tab === x.id}
             aria-controls={`licence-panel-${x.id}`}
             onClick={() => setTab(x.id)}
-            className={`whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-semibold ${tab === x.id ? 'border-orange-500/60 bg-orange-500/15 text-fg-orange-strong' : 'border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300'}`}
+            className={`whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-semibold ${tab === x.id ? 'border-line-orange-500/85 bg-orange-500/15 text-fg-orange-strong' : 'border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300'}`}
           >
             {t(`adminLicence.tabs.${x.id}`)}
           </button>

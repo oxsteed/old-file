@@ -38,10 +38,10 @@ export default function InvestorLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md rounded-2xl border border-gray-800 bg-gray-900 p-6 shadow-2xl">
+    <div className="min-h-screen bg-surf-gray-950 text-fg-white flex items-center justify-center px-4 py-12">
+      <div className="w-full max-w-md rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-6 shadow-2xl">
         <div className="flex items-center gap-3 mb-5">
-          <div className="h-10 w-10 rounded-lg bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center">
+          <div className="h-10 w-10 rounded-lg bg-emerald-500/20 border border-line-emerald-500/75 flex items-center justify-center">
             <TrendingUp size={18} className="text-fg-emerald" />
           </div>
           <div>
@@ -58,7 +58,7 @@ export default function InvestorLoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-line-gray-700 bg-surf-gray-950 px-3 py-2 text-sm"
             />
           </div>
           <div>
@@ -68,7 +68,7 @@ export default function InvestorLoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              className="w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-line-gray-700 bg-surf-gray-950 px-3 py-2 text-sm"
             />
           </div>
           <div>
@@ -78,7 +78,7 @@ export default function InvestorLoginPage() {
               value={agreementName}
               onChange={(e) => setAgreementName(e.target.value)}
               required
-              className="w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-line-gray-700 bg-surf-gray-950 px-3 py-2 text-sm"
             />
           </div>
           <label className="flex items-start gap-2 text-xs text-fg-gray">
@@ -89,15 +89,15 @@ export default function InvestorLoginPage() {
           <button
             type="submit"
             disabled={!canSubmit || loading}
-            className="w-full rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 px-3 py-2 text-sm font-semibold"
+            className="w-full rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-85 px-3 py-2 text-sm font-semibold"
           >
             {loading ? t('investorLogin.actions.signingIn') : t('investorLogin.actions.enterDashboard')}
           </button>
         </form>
 
         <div className="mt-4 text-xs text-fg-gray-muted flex justify-between">
-          <Link to="/join" className="hover:text-white">{t('investorLogin.actions.standardLogin')}</Link>
-          <Link to="/login" className="hover:text-white">{t('investorLogin.actions.standardLogin')}</Link>
+          <Link to="/join" className="hover:text-fg-white">{t('investorLogin.actions.standardLogin')}</Link>
+          <Link to="/login" className="hover:text-fg-white">{t('investorLogin.actions.standardLogin')}</Link>
         </div>
       </div>
     </div>

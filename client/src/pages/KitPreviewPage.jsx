@@ -94,22 +94,22 @@ export default function KitPreviewPage() {
       <PageMeta title={preview ? preview.name : t('kitPreview.pageTitle')} noIndex />
       <main className="mx-auto max-w-3xl px-4 py-8">
         {loading ? (
-          <p className="text-gray-500 text-sm py-8">{t('kitPreview.loading')}</p>
+          <p className="text-fg-gray-muted text-sm py-8">{t('kitPreview.loading')}</p>
         ) : notFound || !preview ? (
-          <div className="bg-gray-900 rounded-2xl p-6 space-y-3">
-            <h1 className="text-xl font-bold text-white">{t('kitPreview.notFoundTitle')}</h1>
+          <div className="bg-surf-gray-900 rounded-2xl p-6 space-y-3">
+            <h1 className="text-xl font-bold text-fg-white">{t('kitPreview.notFoundTitle')}</h1>
             <p className="text-sm text-fg-gray-muted">{t('kitPreview.notFoundBody')}</p>
             <Link to="/products" className="inline-block text-sm font-semibold text-fg-orange-muted hover:text-fg-orange">
               {t('kitPreview.browseProducts')}
             </Link>
           </div>
         ) : (
-          <div className="bg-gray-900 rounded-2xl p-6 space-y-5">
+          <div className="bg-surf-gray-900 rounded-2xl p-6 space-y-5">
             {loadError && (
               <p className="text-sm text-fg-red-muted">{loadError}</p>
             )}
             <div>
-              <h1 className="text-2xl font-bold text-white">{preview.name}</h1>
+              <h1 className="text-2xl font-bold text-fg-white">{preview.name}</h1>
               {preview.skillName && (
                 <p className="text-xs text-fg-gray-muted mt-1">{preview.skillName}</p>
               )}
@@ -121,7 +121,7 @@ export default function KitPreviewPage() {
               <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${preview.paused ? 'bg-yellow-500/15 text-fg-yellow-muted' : preview.availability === 'full' ? 'bg-emerald-500/15 text-fg-emerald-muted' : preview.availability === 'partial' ? 'bg-yellow-500/15 text-fg-yellow-muted' : 'bg-red-500/15 text-fg-red-muted'}`}>
                 {availabilityLabel}
               </span>
-              <span className="font-semibold text-white">
+              <span className="font-semibold text-fg-white">
                 {t('kitPreview.estimatedTotal', { total: formatCents(preview.estimatedTotalCents || 0) })}
               </span>
             </div>
@@ -133,12 +133,12 @@ export default function KitPreviewPage() {
               </p>
             )}
             {preview.items.length === 0 ? (
-              <p className="text-sm text-gray-500">{t('kitPreview.noItems')}</p>
+              <p className="text-sm text-fg-gray-muted">{t('kitPreview.noItems')}</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="text-gray-500 uppercase tracking-wide text-[11px]">
+                    <tr className="text-fg-gray-muted uppercase tracking-wide text-[11px]">
                       <th className="text-left py-2 pr-4">{t('kitPreview.table.product')}</th>
                       <th className="text-left py-2 pr-4">{t('kitPreview.table.quantity')}</th>
                       <th className="text-left py-2 pr-4">{t('kitPreview.table.unitPrice')}</th>
@@ -146,13 +146,13 @@ export default function KitPreviewPage() {
                       <th className="text-left py-2">{t('kitPreview.table.status')}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-800">
+                  <tbody className="divide-y divide-line-gray-800">
                     {preview.items.map((line) => (
                       <tr key={line.productId}>
                         <td className="py-2.5 pr-4 text-fg-gray-strong">
                           {line.name || t('kitPreview.unknownProduct')}
                           {line.substitution && (
-                            <span className="block text-xs text-gray-500 mt-0.5">
+                            <span className="block text-xs text-fg-gray-muted mt-0.5">
                               {t('kitPreview.substitutedWith', {
                                 name: line.substitution.name || t('kitPreview.unknownProduct'),
                                 reason: line.substitution.reason,
@@ -161,7 +161,7 @@ export default function KitPreviewPage() {
                           )}
                           {/* Slice 7a (D-875): the lead time rides the line; an unset lead time shows nothing. */}
                           {line.leadTimeDays != null && (
-                            <span className="block text-xs text-gray-500 mt-0.5">
+                            <span className="block text-xs text-fg-gray-muted mt-0.5">
                               {t('kitPreview.leadTimeDays', { count: line.leadTimeDays })}
                             </span>
                           )}
@@ -170,7 +170,7 @@ export default function KitPreviewPage() {
                         <td className="py-2.5 pr-4 text-fg-gray">
                           {line.effectiveUnitPriceCents == null ? '—' : formatCents(line.effectiveUnitPriceCents, { currency: line.effectiveCurrency || line.currency })}
                         </td>
-                        <td className="py-2.5 pr-4 font-semibold text-white">
+                        <td className="py-2.5 pr-4 font-semibold text-fg-white">
                           {line.effectiveLineTotalCents == null ? '—' : formatCents(line.effectiveLineTotalCents, { currency: line.effectiveCurrency || line.currency })}
                         </td>
                         <td className="py-2.5 text-fg-gray">
@@ -203,14 +203,14 @@ export default function KitPreviewPage() {
                   type="button"
                   onClick={buyKit}
                   disabled={!canBuy || buyBusy}
-                  className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-500 disabled:opacity-50"
+                  className="rounded-xl bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85"
                 >
                   {buyBusy ? t('kitPreview.addingKit') : t('kitPreview.buyKit')}
                 </button>
               ) : (
                 <Link
                   to={`/login?next=${encodeURIComponent(`/kits/${kitId}`)}`}
-                  className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-500"
+                  className="rounded-xl bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover"
                 >
                   {t('kitPreview.signInToBuy')}
                 </Link>

@@ -58,9 +58,9 @@ function parseCommaList(value) {
 
 function Card({ label, value, hint }) {
   return (
-    <div className="rounded-3xl border border-gray-800 bg-gray-950/70 p-4">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{label}</p>
-      <p className="mt-2 text-3xl font-semibold text-white">{value}</p>
+    <div className="rounded-3xl border border-line-gray-800 bg-surf-gray-950/70 p-4">
+      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{label}</p>
+      <p className="mt-2 text-3xl font-semibold text-fg-white">{value}</p>
       {hint ? <p className="mt-1 text-sm text-fg-gray-muted">{hint}</p> : null}
     </div>
   );
@@ -68,10 +68,10 @@ function Card({ label, value, hint }) {
 
 function Section({ title, subtitle, actions, children }) {
   return (
-    <section className="rounded-3xl border border-gray-800 bg-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
+    <section className="rounded-3xl border border-line-gray-800 bg-surf-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <h3 className="text-lg font-semibold text-white">{title}</h3>
+          <h3 className="text-lg font-semibold text-fg-white">{title}</h3>
           {subtitle ? <p className="mt-1 text-sm leading-6 text-fg-gray-muted">{subtitle}</p> : null}
         </div>
         {actions}
@@ -91,15 +91,15 @@ function Input({ label, wide = false, children }) {
 }
 
 function TextInput(props) {
-  return <input {...props} className={`w-full rounded-2xl border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-white outline-none placeholder:text-gray-500 ${props.className || ''}`} />;
+  return <input {...props} className={`w-full rounded-2xl border border-line-gray-700 bg-surf-gray-950 px-3 py-2.5 text-sm text-fg-white outline-none placeholder:text-fg-gray-muted ${props.className || ''}`} />;
 }
 
 function TextArea(props) {
-  return <textarea {...props} className={`w-full rounded-2xl border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-white outline-none placeholder:text-gray-500 ${props.className || ''}`} />;
+  return <textarea {...props} className={`w-full rounded-2xl border border-line-gray-700 bg-surf-gray-950 px-3 py-2.5 text-sm text-fg-white outline-none placeholder:text-fg-gray-muted ${props.className || ''}`} />;
 }
 
 function Select(props) {
-  return <select {...props} className={`w-full rounded-2xl border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-white outline-none ${props.className || ''}`} />;
+  return <select {...props} className={`w-full rounded-2xl border border-line-gray-700 bg-surf-gray-950 px-3 py-2.5 text-sm text-fg-white outline-none ${props.className || ''}`} />;
 }
 
 export default function ContinuityOperationsTab({ businessId, workspace, currency = 'USD', onRefresh, onJumpTab }) {
@@ -205,13 +205,13 @@ export default function ContinuityOperationsTab({ businessId, workspace, currenc
 
   return (
     <div className="space-y-6">
-      <section className="rounded-[32px] border border-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(16,185,129,0.16),_transparent_36%),linear-gradient(135deg,rgba(24,24,27,0.98),rgba(15,23,42,0.96))] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.24)] sm:p-8">
+      <section className="rounded-[32px] border border-line-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(16,185,129,0.16),_transparent_36%),linear-gradient(135deg,var(--surf-zinc-900),var(--surf-slate-900))] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.24)] sm:p-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
-            <span className="inline-flex rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-emerald-strong">
+            <span className="inline-flex rounded-full border border-line-emerald-400/60 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-emerald-strong">
               {copy('label')}
             </span>
-            <h2 className="mt-4 text-3xl font-semibold text-white">{copy('title')}</h2>
+            <h2 className="mt-4 text-3xl font-semibold text-fg-white">{copy('title')}</h2>
             <p className="mt-3 text-sm leading-7 text-fg-gray">
               {copy('description')}
             </p>
@@ -238,15 +238,15 @@ export default function ContinuityOperationsTab({ businessId, workspace, currenc
         >
           <div className="space-y-4">
             {intakeRequests.slice(0, 12).map((item) => (
-              <div key={item.id} className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3">
+              <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{item.template_slug}</span>
+                      <span className="rounded-full bg-surf-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{item.template_slug}</span>
                       <span className="rounded-full bg-emerald-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-emerald-strong">{item.workflow_stage}</span>
                       <span className="rounded-full bg-sky-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-sky-strong">{item.relationship_type}</span>
                     </div>
-                    <p className="mt-2 text-sm font-semibold text-white">{item.primary_goal}</p>
+                    <p className="mt-2 text-sm font-semibold text-fg-white">{item.primary_goal}</p>
                     <p className="mt-1 text-sm text-fg-gray-muted">
                       {item.progress_target || copy('noProgressTarget')}{item.age_or_level ? ` · ${item.age_or_level}` : ''}{item.contact_name ? ` · ${item.contact_name}` : ''}
                     </p>
@@ -264,20 +264,20 @@ export default function ContinuityOperationsTab({ businessId, workspace, currenc
 
         <Section title={copy('queueSnapshot')} subtitle={copy('queueSnapshotSubtitle')}>
           <div className="space-y-4">
-            <div className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{copy('newQualified')}</p>
+            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{copy('newQualified')}</p>
               <p className="mt-2 text-sm text-fg-gray">{copy('newQualifiedHint', { count: groupedRequests.intake.length })}</p>
             </div>
-            <div className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{copy('activeSupport')}</p>
+            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{copy('activeSupport')}</p>
               <p className="mt-2 text-sm text-fg-gray">{copy('activeSupportHint', { count: groupedRequests.active.length })}</p>
             </div>
-            <div className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{copy('retentionRhythm')}</p>
+            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{copy('retentionRhythm')}</p>
               <p className="mt-2 text-sm text-fg-gray">{copy('retentionRhythmHint', { count: groupedRequests.retention.length })}</p>
             </div>
-            <div className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{copy('upcomingTitle')}</p>
+            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{copy('upcomingTitle')}</p>
               <div className="mt-2 space-y-2">
                 {upcomingAppointments.length === 0 ? <p className="text-sm text-fg-gray-muted">{copy('noLinkedAppointments')}</p> : upcomingAppointments.slice(0, 4).map((item) => (
                   <p key={item.id} className="text-sm text-fg-gray">{item.service_name || copy('session')} · {new Date(item.start_time).toLocaleString()}</p>
@@ -329,15 +329,15 @@ export default function ContinuityOperationsTab({ businessId, workspace, currenc
           </form>
           <div className="mt-5 space-y-3">
             {plans.map((item) => (
-              <div key={item.id} className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3">
+              <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-semibold text-white">{item.plan_name}</p>
+                      <p className="text-sm font-semibold text-fg-white">{item.plan_name}</p>
                       <span className="rounded-full bg-emerald-400/10 px-2 py-0.5 text-[11px] font-semibold text-fg-emerald-strong">{copy(`planTypes.${item.plan_type}`)}</span>
                     </div>
                     <p className="mt-2 text-sm text-fg-gray-muted">{item.description || copy('noDescription')}</p>
-                    <p className="mt-2 text-xs text-gray-500">{formatMoney((item.price_cents || 0) / 100, { currency })}{item.cadence_label ? ` · ${item.cadence_label}` : ''}</p>
+                    <p className="mt-2 text-xs text-fg-gray-muted">{formatMoney((item.price_cents || 0) / 100, { currency })}{item.cadence_label ? ` · ${item.cadence_label}` : ''}</p>
                   </div>
                   <div className="flex gap-2">
                     <button className="bh-btn sm" type="button" onClick={() => {
@@ -387,11 +387,11 @@ export default function ContinuityOperationsTab({ businessId, workspace, currenc
           </form>
           <div className="mt-5 space-y-3">
             {trustRecords.map((item) => (
-              <div key={item.id} className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3">
+              <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-semibold text-white">{item.title}</p>
+                      <p className="text-sm font-semibold text-fg-white">{item.title}</p>
                       <span className="rounded-full bg-sky-400/10 px-2 py-0.5 text-[11px] font-semibold text-fg-sky-strong">{copy(`statuses.${item.status}`)}</span>
                     </div>
                     <p className="mt-2 text-sm text-fg-gray-muted">{item.record_type}{item.issuer ? ` · ${item.issuer}` : ''}{item.expires_on ? ` · ${copy('expiresOnText', { date: item.expires_on })}` : ''}</p>

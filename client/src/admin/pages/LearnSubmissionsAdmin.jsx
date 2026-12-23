@@ -85,7 +85,7 @@ function VideoPublishCountdown({ createdAt }) {
   const urgent = remaining < 2 * 3600000;
   return (
     <span className={`inline-flex items-center gap-1 text-xs font-700 ${
-      urgent ? 'text-amber-600 dark:text-amber-400' : 'text-gray-500 dark:text-gray-400'
+      urgent ? 'text-amber-600 dark:text-amber-400' : 'text-fg-gray-muted dark:text-gray-400'
     }`}>
       <Clock size={11} />
       {t('adminLearnSubmissions.videoGoesLiveIn', { time })}
@@ -145,19 +145,19 @@ function ExpandedSubmission({ sub, onReview }) {
       {/* Meta row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
         <div>
-          <p className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-0.5">{t('adminLearnSubmissions.labelCategory')}</p>
+          <p className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400 mb-0.5">{t('adminLearnSubmissions.labelCategory')}</p>
           <p className="font-600 text-gray-800 dark:text-gray-200">{CATEGORY_LABELS[sub.category] ?? sub.category}</p>
         </div>
         <div>
-          <p className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-0.5">{t('adminLearnSubmissions.labelDifficulty')}</p>
+          <p className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400 mb-0.5">{t('adminLearnSubmissions.labelDifficulty')}</p>
           <p className={`font-700 ${DIFFICULTY_COLORS[sub.difficulty] ?? ''}`}>{difficultyLabels[sub.difficulty] ?? sub.difficulty}</p>
         </div>
         <div>
-          <p className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-0.5">{t('adminLearnSubmissions.labelEstTime')}</p>
+          <p className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400 mb-0.5">{t('adminLearnSubmissions.labelEstTime')}</p>
           <p className="font-600 text-gray-800 dark:text-gray-200">{t('adminLearnSubmissions.estMinutes', { minutes: sub.estimated_minutes })}</p>
         </div>
         <div>
-          <p className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-0.5">{t('adminLearnSubmissions.labelSubmitted')}</p>
+          <p className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400 mb-0.5">{t('adminLearnSubmissions.labelSubmitted')}</p>
           <p className="font-600 text-gray-800 dark:text-gray-200">
             {new Date(sub.submitted_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
           </p>
@@ -166,13 +166,13 @@ function ExpandedSubmission({ sub, onReview }) {
 
       {/* Intro */}
       <div>
-        <p className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">{t('adminLearnSubmissions.labelIntro')}</p>
+        <p className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400 mb-1">{t('adminLearnSubmissions.labelIntro')}</p>
         <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{sub.intro}</p>
       </div>
 
       {/* Steps */}
       <div>
-        <p className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2">
+        <p className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400 mb-2">
           {t('adminLearnSubmissions.stepsCount', { count: steps.length })}
         </p>
         <ol className="space-y-1.5">
@@ -189,7 +189,7 @@ function ExpandedSubmission({ sub, onReview }) {
 
       {/* Skills */}
       <div>
-        <p className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2">{t('adminLearnSubmissions.labelSkills')}</p>
+        <p className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400 mb-2">{t('adminLearnSubmissions.labelSkills')}</p>
         <div className="flex flex-wrap gap-1.5">
           {skills.map((sk, i) => (
             <span key={i} className="px-2 py-0.5 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-xs font-600">
@@ -202,7 +202,7 @@ function ExpandedSubmission({ sub, onReview }) {
       {/* Tools (if any) */}
       {tools.length > 0 && (
         <div>
-          <p className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-2">{t('adminLearnSubmissions.labelTools')}</p>
+          <p className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400 mb-2">{t('adminLearnSubmissions.labelTools')}</p>
           <div className="space-y-1">
             {tools.map((t, i) => (
               <div key={i} className="flex items-center gap-2 text-sm">
@@ -228,7 +228,7 @@ function ExpandedSubmission({ sub, onReview }) {
       {/* Video */}
       {sub.video_url && (
         <div>
-          <p className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">{t('adminLearnSubmissions.labelVideo')}</p>
+          <p className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400 mb-1">{t('adminLearnSubmissions.labelVideo')}</p>
           <a href={sub.video_url} target="_blank" rel="noopener noreferrer"
             className="inline-flex items-center gap-1 text-sm text-blue-600 dark:text-blue-400 hover:underline">
             {sub.video_url.slice(0, 60)}{sub.video_url.length > 60 ? '…' : ''}
@@ -240,8 +240,8 @@ function ExpandedSubmission({ sub, onReview }) {
       {/* License note */}
       {sub.license_note && (
         <div>
-          <p className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">{t('adminLearnSubmissions.labelLicenseNote')}</p>
-          <p className="text-sm text-yellow-800 dark:text-yellow-300 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-700 rounded-lg px-3 py-2">
+          <p className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400 mb-1">{t('adminLearnSubmissions.labelLicenseNote')}</p>
+          <p className="text-sm text-yellow-800 dark:text-yellow-300 bg-yellow-50 dark:bg-yellow-900/20 border border-line-yellow-200 dark:border-yellow-700 rounded-lg px-3 py-2">
             {sub.license_note}
           </p>
         </div>
@@ -250,15 +250,15 @@ function ExpandedSubmission({ sub, onReview }) {
       {/* Existing reviewer note */}
       {sub.reviewer_note && (
         <div>
-          <p className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">{t('adminLearnSubmissions.labelPriorReviewerNote')}</p>
-          <p className="text-sm text-gray-600 dark:text-gray-400 italic">{sub.reviewer_note}</p>
+          <p className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400 mb-1">{t('adminLearnSubmissions.labelPriorReviewerNote')}</p>
+          <p className="text-sm text-fg-gray dark:text-gray-400 italic">{sub.reviewer_note}</p>
         </div>
       )}
 
       {/* Review actions (only when pending) */}
       {sub.status === 'pending' && (
         <div className="border-t border-gray-200 dark:border-gray-700 pt-4 space-y-3">
-          <p className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400 flex items-center gap-1">
+          <p className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400 flex items-center gap-1">
             <MessageSquare size={12} /> {t('adminLearnSubmissions.labelReviewNote')}
           </p>
           <textarea
@@ -268,7 +268,7 @@ function ExpandedSubmission({ sub, onReview }) {
             placeholder={t('adminLearnSubmissions.reviewNotePlaceholder')}
             className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600
               bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200
-              text-sm resize-none focus:outline-none focus:border-orange-500"
+              text-sm resize-none focus:outline-none focus:border-line-orange-500"
           />
           {localErr && (
             <p className="text-sm text-red-600 dark:text-red-400 font-600">{localErr}</p>
@@ -278,7 +278,7 @@ function ExpandedSubmission({ sub, onReview }) {
               disabled={loading}
               onClick={() => submit('approve')}
               className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-green-600
-                hover:bg-green-700 text-white text-sm font-700 transition-colors disabled:opacity-50">
+                hover:bg-surf-green-700 text-fg-white text-sm font-700 transition-colors disabled:opacity-85">
               <CheckCircle size={14} />
               {loading ? t('adminLearnSubmissions.saving') : t('adminLearnSubmissions.approve')}
             </button>
@@ -286,7 +286,7 @@ function ExpandedSubmission({ sub, onReview }) {
               disabled={loading}
               onClick={() => submit('reject')}
               className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-red-600
-                hover:bg-red-700 text-white text-sm font-700 transition-colors disabled:opacity-50">
+                hover:bg-surf-red-700 text-fg-white text-sm font-700 transition-colors disabled:opacity-85">
               <XCircle size={14} />
               {loading ? t('adminLearnSubmissions.saving') : t('adminLearnSubmissions.reject')}
             </button>
@@ -303,12 +303,12 @@ function QueuePagination({ page, onPrevious, onNext, hasNext, loading }) {
   const { t } = useTranslation();
   return <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 px-5 py-3 dark:border-gray-700">
     <button type="button" onClick={onPrevious} disabled={!page || loading}
-      className="min-h-11 rounded-lg px-3 text-sm disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">
+      className="min-h-11 rounded-lg px-3 text-sm disabled:opacity-85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-line-orange-500">
       {t('reviewW11Learn.previousPage')}
     </button>
     <span aria-live="polite" className="text-sm">{t('reviewW11Learn.pageNumber', { page: page + 1 })}</span>
     <button type="button" onClick={onNext} disabled={!hasNext || loading}
-      className="min-h-11 rounded-lg px-3 text-sm disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">
+      className="min-h-11 rounded-lg px-3 text-sm disabled:opacity-85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-line-orange-500">
       {t('reviewW11Learn.nextPage')}
     </button>
   </div>;
@@ -517,7 +517,7 @@ export default function LearnSubmissionsAdmin() {
             <BookOpen size={22} className="text-fg-orange-muted" />
             {t('adminLearnSubmissions.title')}
           </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+          <p className="text-sm text-fg-gray-muted dark:text-gray-400 mt-0.5">
             {t('adminLearnSubmissions.description')}
           </p>
         </div>
@@ -526,8 +526,8 @@ export default function LearnSubmissionsAdmin() {
           onClick={load}
           disabled={loading}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300
-            dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-400
-            text-sm font-600 hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors disabled:opacity-50">
+            dark:border-gray-600 bg-white dark:bg-gray-800 text-fg-gray dark:text-gray-400
+            text-sm font-600 hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors disabled:opacity-85">
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           {t('common.refresh')}
         </button>
@@ -541,7 +541,7 @@ export default function LearnSubmissionsAdmin() {
               <h2 className="text-base font-800 text-gray-900 dark:text-white">
                 {t('adminLearnSubmissions.videoSectionTitle')}
               </h2>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              <p className="text-xs text-fg-gray-muted dark:text-gray-400 mt-0.5">
                 {t('adminLearnSubmissions.videoSectionDesc')}
               </p>
             </div>
@@ -552,8 +552,8 @@ export default function LearnSubmissionsAdmin() {
                   onClick={() => { setVideoStatus(s); setVideoPage(0); setVideoCursors([null]); }}
                   className={`px-2.5 py-1 rounded-full text-xs font-700 capitalize transition-colors ${
                     videoStatus === s
-                      ? 'bg-orange-500 text-white'
-                      : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                      ? 'bg-solid-orange text-on-solid'
+                      : 'bg-gray-100 dark:bg-gray-800 text-fg-gray dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
                   }`}>
                   {videoStatusLabels[s] ?? s}
                 </button>
@@ -607,7 +607,7 @@ export default function LearnSubmissionsAdmin() {
                     <button
                       onClick={() => handleVideoDecision(v.id, 'approve')}
                       disabled={videoDecisionBusy}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-green-600 text-white text-xs font-700 hover:bg-green-700"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-solid-green text-on-solid text-xs font-700 hover:bg-solid-green-hover"
                     >
                       <CheckCircle size={13} />
                       {t('adminLearnSubmissions.videoApprove')}
@@ -615,14 +615,14 @@ export default function LearnSubmissionsAdmin() {
                     <button
                       onClick={() => handleVideoDecision(v.id, 'block')}
                       disabled={videoDecisionBusy}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-700 hover:bg-red-700"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-solid-red text-on-solid text-xs font-700 hover:bg-solid-red-hover"
                     >
                       <XCircle size={13} />
                       {t('adminLearnSubmissions.videoBlock')}
                     </button>
                   </div>
                 ) : (
-                  <span className="text-xs font-700 capitalize text-gray-500 dark:text-gray-400">
+                  <span className="text-xs font-700 capitalize text-fg-gray-muted dark:text-gray-400">
                     {videoStatusLabels[videoStatus] ?? videoStatus}
                   </span>
                 )}
@@ -644,7 +644,7 @@ export default function LearnSubmissionsAdmin() {
               <h2 className="text-base font-800 text-gray-900 dark:text-white">
                 {t('adminLearnSubmissions.flagSectionTitle')}
               </h2>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              <p className="text-xs text-fg-gray-muted dark:text-gray-400 mt-0.5">
                 {t('adminLearnSubmissions.flagSectionDesc')}
               </p>
             </div>
@@ -655,8 +655,8 @@ export default function LearnSubmissionsAdmin() {
                   onClick={() => { setFlagStatus(s); setFlagPage(0); setFlagCursors([null]); }}
                   className={`px-2.5 py-1 rounded-full text-xs font-700 capitalize transition-colors ${
                     flagStatus === s
-                      ? 'bg-orange-500 text-white'
-                      : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                      ? 'bg-solid-orange text-on-solid'
+                      : 'bg-gray-100 dark:bg-gray-800 text-fg-gray dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
                   }`}>
                   {flagStatusLabels[s] ?? s}
                 </button>
@@ -689,7 +689,7 @@ export default function LearnSubmissionsAdmin() {
                       </span>
                     )}
                   </p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  <p className="text-xs text-fg-gray-muted dark:text-gray-400 mt-0.5">
                     {f.guide_title || f.guide_id}
                   </p>
                   <a
@@ -702,7 +702,7 @@ export default function LearnSubmissionsAdmin() {
                     {f.video_url.length > 70 ? `${f.video_url.slice(0, 70)}…` : f.video_url}
                   </a>
                   {f.note && (
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 italic">
+                    <p className="text-xs text-fg-gray-muted dark:text-gray-400 mt-0.5 italic">
                       {f.note}
                     </p>
                   )}
@@ -734,20 +734,20 @@ export default function LearnSubmissionsAdmin() {
                     <button
                       onClick={() => moveTarget[f.id] && handleFlagDecision(f.id, 'move', { guide_id: moveTarget[f.id] })}
                       disabled={!moveTarget[f.id]}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-700 hover:bg-blue-700 disabled:opacity-50"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-solid-blue text-on-solid text-xs font-700 hover:bg-solid-blue-hover disabled:opacity-85"
                     >
                       {t('adminLearnSubmissions.flagMove')}
                     </button>
                     <button
                       onClick={() => handleFlagDecision(f.id, 'delete')}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-700 hover:bg-red-700"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-solid-red text-on-solid text-xs font-700 hover:bg-solid-red-hover"
                     >
                       <XCircle size={13} />
                       {t('adminLearnSubmissions.flagDelete')}
                     </button>
                   </div>
                 ) : (
-                  <span className="text-xs font-700 capitalize text-gray-500 dark:text-gray-400">
+                  <span className="text-xs font-700 capitalize text-fg-gray-muted dark:text-gray-400">
                     {flagStatusLabels[flagStatus] ?? flagStatus}
                     {f.decided_by_email ? ` · ${f.decided_by_email}` : ''}
                   </span>
@@ -771,8 +771,8 @@ export default function LearnSubmissionsAdmin() {
             onClick={() => { setStatus(s); setPage(0); setExpanded(null); }}
             className={`px-3 py-1 rounded-full text-xs font-700 capitalize transition-colors ${
               status === s
-                ? 'bg-orange-500 text-white'
-                : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                ? 'bg-solid-orange text-on-solid'
+                : 'bg-gray-100 dark:bg-gray-800 text-fg-gray dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
             }`}>
             {statusLabels[s] ?? s}
             {s === 'pending' && total > 0 && status !== 'pending' && (
@@ -809,7 +809,7 @@ export default function LearnSubmissionsAdmin() {
           {/* Table header */}
           <div className="grid grid-cols-[2fr_1fr_1fr_1fr_auto] gap-x-4 px-5 py-2.5
             bg-gray-50 dark:bg-gray-800/50 border-b border-gray-200 dark:border-gray-700
-            text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400">
             <span>{t('adminLearnSubmissions.colTitleSubmitter')}</span>
             <span>{t('adminLearnSubmissions.colCategory')}</span>
             <span>{t('adminLearnSubmissions.colDifficulty')}</span>
@@ -833,7 +833,7 @@ export default function LearnSubmissionsAdmin() {
                   {/* Title + submitter */}
                   <div className="min-w-0">
                     <p className="text-sm font-700 text-gray-900 dark:text-white truncate">{sub.title}</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                    <p className="text-xs text-fg-gray-muted dark:text-gray-400 truncate">
                       {sub.submitter_name ?? t('adminLearnSubmissions.unknownSubmitter')} · {sub.submitter_email ?? ''}
                     </p>
                   </div>
@@ -876,18 +876,18 @@ export default function LearnSubmissionsAdmin() {
             disabled={page === 0}
             onClick={() => setPage((p) => p - 1)}
             className="px-3 py-1 rounded-lg border border-gray-300 dark:border-gray-600
-              text-sm font-600 text-gray-600 dark:text-gray-400 disabled:opacity-40
+              text-sm font-600 text-fg-gray dark:text-gray-400 disabled:opacity-85
               hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
             {t('adminLearnSubmissions.prev')}
           </button>
-          <span className="text-sm text-gray-500 dark:text-gray-400">
+          <span className="text-sm text-fg-gray-muted dark:text-gray-400">
             {t('adminLearnSubmissions.pageOf', { page: page + 1, pages: totalPages })}
           </span>
           <button
             disabled={page >= totalPages - 1}
             onClick={() => setPage((p) => p + 1)}
             className="px-3 py-1 rounded-lg border border-gray-300 dark:border-gray-600
-              text-sm font-600 text-gray-600 dark:text-gray-400 disabled:opacity-40
+              text-sm font-600 text-fg-gray dark:text-gray-400 disabled:opacity-85
               hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
             {t('adminLearnSubmissions.next')}
           </button>
@@ -902,7 +902,7 @@ export default function LearnSubmissionsAdmin() {
               <h2 className="text-base font-800 text-gray-900 dark:text-white">
                 {t('adminLearnSubmissions.attachmentsTitle')}
               </h2>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              <p className="text-xs text-fg-gray-muted dark:text-gray-400 mt-0.5">
                 {t('adminLearnSubmissions.attachmentsDesc')}
               </p>
             </div>
@@ -913,8 +913,8 @@ export default function LearnSubmissionsAdmin() {
                   onClick={() => setAttachmentStatus(s)}
                   className={`px-2.5 py-1 rounded-full text-xs font-700 capitalize transition-colors ${
                     attachmentStatus === s
-                      ? 'bg-orange-500 text-white'
-                      : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                      ? 'bg-solid-orange text-on-solid'
+                      : 'bg-gray-100 dark:bg-gray-800 text-fg-gray dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
                   }`}>
                   {statusLabels[s] ?? s}
                 </button>
@@ -943,7 +943,7 @@ export default function LearnSubmissionsAdmin() {
                     <p className="text-sm font-700 text-gray-900 dark:text-white truncate">
                       {a.attachment?.name || t('adminLearnSubmissions.attachmentsUnnamed')}
                     </p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                    <p className="text-xs text-fg-gray-muted dark:text-gray-400">
                       {a.guideTitle || a.guideId}
                       {' · '}
                       {a.learnerName || a.learnerEmail || ''}
@@ -951,7 +951,7 @@ export default function LearnSubmissionsAdmin() {
                       {a.submittedAt ? new Date(a.submittedAt).toLocaleString() : ''}
                     </p>
                     {a.moderationNote && (
-                      <p className="text-xs text-gray-500 dark:text-gray-400 italic">{a.moderationNote}</p>
+                      <p className="text-xs text-fg-gray-muted dark:text-gray-400 italic">{a.moderationNote}</p>
                     )}
                   </div>
                   <StatusBadge status={a.attachment?.moderationStatus || 'pending'} />
@@ -976,7 +976,7 @@ export default function LearnSubmissionsAdmin() {
                       <button
                         disabled={attachmentBusy === a.id}
                         onClick={() => handleAttachmentReview(a.id, 'approve')}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white text-xs font-700 disabled:opacity-50"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-solid-green hover:bg-solid-green-hover text-on-solid text-xs font-700 disabled:opacity-85"
                       >
                         <CheckCircle size={13} />
                         {t('adminLearnSubmissions.approve')}
@@ -984,7 +984,7 @@ export default function LearnSubmissionsAdmin() {
                       <button
                         disabled={attachmentBusy === a.id || !(attachmentNote[a.id] || '').trim()}
                         onClick={() => handleAttachmentReview(a.id, 'reject')}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-700 disabled:opacity-50"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-solid-red hover:bg-solid-red-hover text-on-solid text-xs font-700 disabled:opacity-85"
                       >
                         <XCircle size={13} />
                         {t('adminLearnSubmissions.reject')}

@@ -45,7 +45,7 @@ export default function LenderDashboardPage() {
   return (
     <PageShell>
       <div className="mx-auto max-w-6xl px-4 py-8">
-        <h1 className="text-2xl font-bold text-white">{t('lender.dashboard.title')}</h1>
+        <h1 className="text-2xl font-bold text-fg-white">{t('lender.dashboard.title')}</h1>
         <p className="mt-2 text-sm text-fg-gray-muted">{t('lender.dashboard.intro')}</p>
 
         {error ? <p className="mt-4 text-sm text-fg-red" role="alert">{error}</p> : null}
@@ -53,18 +53,18 @@ export default function LenderDashboardPage() {
 
         {dashboard ? (
           <div className="mt-6 grid gap-6">
-            <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
-              <h2 className="text-base font-semibold text-white">{t('lender.dashboard.balanceTitle')}</h2>
+            <section className="rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-5">
+              <h2 className="text-base font-semibold text-fg-white">{t('lender.dashboard.balanceTitle')}</h2>
               <p className="mt-2 text-2xl font-bold text-fg-orange-muted">{formatUsdCents(dashboard.activeBalanceCents)}</p>
               <Link className={`${lenderButtonClassName} mt-4 inline-block`} to="/lender/raises">{t('lender.dashboard.viewRaises')}</Link>
             </section>
 
-            <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
-              <h2 className="text-base font-semibold text-white">{t('lender.dashboard.positionsTitle')}</h2>
+            <section className="rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-5">
+              <h2 className="text-base font-semibold text-fg-white">{t('lender.dashboard.positionsTitle')}</h2>
               <ul className="mt-3 space-y-3">
                 {(dashboard.positions || []).map((p) => (
-                  <li key={p.commitment_id} className="rounded-lg border border-gray-800 p-3 text-sm text-fg-gray">
-                    <div className="font-medium text-white">{p.raise_title}</div>
+                  <li key={p.commitment_id} className="rounded-lg border border-line-gray-800 p-3 text-sm text-fg-gray">
+                    <div className="font-medium text-fg-white">{p.raise_title}</div>
                     <div>{formatUsdCents(p.amount_cents)} · {t(`lender.dashboard.status.${p.status}`, { defaultValue: p.status })}</div>
                     <Link className="mt-2 inline-block text-fg-orange" to={`/lender/raises/${p.raise_id}`}>{t('lender.dashboard.openRaise')}</Link>
                   </li>
@@ -73,8 +73,8 @@ export default function LenderDashboardPage() {
             </section>
 
             {dashboard.nextPayout ? (
-              <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
-                <h2 className="text-base font-semibold text-white">{t('lender.dashboard.nextPayoutTitle')}</h2>
+              <section className="rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-5">
+                <h2 className="text-base font-semibold text-fg-white">{t('lender.dashboard.nextPayoutTitle')}</h2>
                 <p className="mt-2 text-sm text-fg-gray">
                   {dashboard.nextPayout.due_date} · {formatUsdCents(dashboard.nextPayout.amount_cents)} · {t(`lender.calculator.kind.${dashboard.nextPayout.kind}`)}
                 </p>
@@ -83,8 +83,8 @@ export default function LenderDashboardPage() {
 
             <LenderSetupPanel positions={dashboard.positions || []} onRefresh={load} />
 
-            <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
-              <h2 className="text-base font-semibold text-white">{t('lender.dashboard.withdrawalsTitle')}</h2>
+            <section className="rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-5">
+              <h2 className="text-base font-semibold text-fg-white">{t('lender.dashboard.withdrawalsTitle')}</h2>
               <ul className="mt-3 space-y-2 text-sm text-fg-gray">
                 {(dashboard.withdrawals || []).map((w) => (
                   <li key={w.id}>
@@ -94,8 +94,8 @@ export default function LenderDashboardPage() {
               </ul>
             </section>
 
-            <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
-              <h2 className="text-base font-semibold text-white">{t('lender.dashboard.taxTitle')}</h2>
+            <section className="rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-5">
+              <h2 className="text-base font-semibold text-fg-white">{t('lender.dashboard.taxTitle')}</h2>
               <button
                 type="button"
                 className={`${lenderButtonClassName} mt-3`}

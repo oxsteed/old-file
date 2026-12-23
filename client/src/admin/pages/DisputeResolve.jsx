@@ -12,26 +12,26 @@ const RESOLUTION_OPTIONS = [
     value: 'refund_customer',
     labelKey: 'fullRefund',
     descriptionKey: 'fullRefundDescription',
-    color: 'border-green-500 bg-green-950'
+    color: 'border-line-green-500 bg-surf-green-950'
   },
   {
     value: 'split_resolution',
     labelKey: 'partialRefund',
     descriptionKey: 'partialRefundDescription',
-    color: 'border-yellow-500 bg-yellow-950',
+    color: 'border-line-yellow-500 bg-surf-yellow-950',
     needsAmount: true
   },
   {
     value: 'helper_wins',
     labelKey: 'releaseToHelper',
     descriptionKey: 'releaseToHelperDescription',
-    color: 'border-blue-500 bg-blue-950'
+    color: 'border-line-blue-500 bg-surf-blue-950'
   },
   {
     value: 'dismissed',
     labelKey: 'dismiss',
     descriptionKey: 'dismissDescription',
-    color: 'border-gray-500 bg-gray-800'
+    color: 'border-gray-500 bg-surf-gray-800'
   }
 ];
 
@@ -135,7 +135,7 @@ export default function DisputeResolve() {
   };
 
   if (loading) return (
-    <div className="p-8 text-center text-gray-500">{t('adminDisputeResolve.loading')}</div>
+    <div className="p-8 text-center text-fg-gray-muted">{t('adminDisputeResolve.loading')}</div>
   );
 
   if (loadError || !data) return (
@@ -148,11 +148,11 @@ export default function DisputeResolve() {
 
   return (
     <div className="p-8 max-w-4xl">
-      <h1 className="text-2xl font-bold text-white mb-2">
+      <h1 className="text-2xl font-bold text-fg-white mb-2">
         {t('adminDisputeResolve.title')}
       </h1>
       <p className="text-fg-gray-muted text-sm mb-8">
-        {t('adminDisputeResolve.job')}: <span className="text-white">{dispute.job_title}</span>
+        {t('adminDisputeResolve.job')}: <span className="text-fg-white">{dispute.job_title}</span>
         {' '}· {t('adminDisputeResolve.amountAtStake')}:{' '}
         <span className="text-fg-orange-muted font-bold">
           ${parseFloat(dispute.job_amount || 0).toFixed(2)}
@@ -162,12 +162,12 @@ export default function DisputeResolve() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
 
         {/* Evidence summary */}
-        <div className="bg-gray-800 border border-gray-700 rounded-2xl p-5">
-          <h2 className="font-semibold text-white mb-4">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-2xl p-5">
+          <h2 className="font-semibold text-fg-white mb-4">
             {t('adminDisputeResolve.evidence', { count: evidence.length })}
           </h2>
           {evidence.length === 0 ? (
-            <p className="text-gray-500 text-sm text-center py-6">
+            <p className="text-fg-gray-muted text-sm text-center py-6">
               {t('adminDisputeResolve.noEvidence')}
             </p>
           ) : (
@@ -176,33 +176,33 @@ export default function DisputeResolve() {
                 <div key={item.id}
                      className={`rounded-xl p-3 text-sm ${
                   item.submitter_role === 'client'
-                    ? 'bg-blue-900/40 border border-blue-800'
+                    ? 'bg-blue-500/14 border border-blue-800'
                     : item.submitter_role === 'admin'
-                    ? 'bg-purple-900/40 border border-purple-800'
-                    : 'bg-green-900/40 border border-green-800'
+                    ? 'bg-purple-500/14 border border-purple-800'
+                    : 'bg-green-500/14 border border-green-800'
                 }`}>
                   <div className="flex items-center gap-2 mb-2">
                     <span className={`text-xs font-semibold capitalize
                                       px-2 py-0.5 rounded-full ${
                       item.submitter_role === 'client'
-                        ? 'bg-blue-900 text-fg-blue'
+                        ? 'bg-surf-blue-900 text-fg-blue'
                         : item.submitter_role === 'admin'
-                        ? 'bg-purple-900 text-fg-purple'
-                        : 'bg-green-900 text-fg-green'
+                        ? 'bg-surf-purple-900 text-fg-purple'
+                        : 'bg-surf-green-900 text-fg-green'
                     }`}>
                       {item.submitter_role}
                     </span>
                     <span className="text-xs text-fg-gray-muted">
                       {item.submitted_by_name}
                     </span>
-                    <span className="text-xs text-gray-600 ml-auto">
+                    <span className="text-xs text-fg-gray ml-auto">
                       {adminDate(item.created_at)}
                     </span>
                     {/* Slice C item 28: per-evidence visibility. */}
                     <span className={`text-xs px-1.5 py-0.5 rounded-full ${
                       item.visibility === 'shared'
-                        ? 'bg-teal-900 text-fg-teal'
-                        : 'bg-gray-700 text-fg-gray'
+                        ? 'bg-surf-teal-900 text-fg-teal'
+                        : 'bg-surf-gray-700 text-fg-gray'
                     }`}>
                       {item.visibility === 'shared'
                         ? t('adminDisputeResolve.evidenceShared')
@@ -212,7 +212,7 @@ export default function DisputeResolve() {
                       type="button"
                       onClick={() => handleToggleVisibility(item)}
                       disabled={togglingVisibility === item.id}
-                      className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:opacity-50"
+                      className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:opacity-85"
                     >
                       {togglingVisibility === item.id
                         ? '...'
@@ -250,7 +250,7 @@ export default function DisputeResolve() {
         <div>
           {/* Slice C item 27: reopen a resolved dispute with a reason. */}
           {dispute.status === 'resolved' && (
-            <div className="bg-amber-950 border border-amber-800 rounded-2xl p-5 mb-4">
+            <div className="bg-surf-amber-950 border border-amber-800 rounded-2xl p-5 mb-4">
               <h2 className="font-semibold text-fg-amber mb-2">
                 {t('adminDisputeResolve.reopenTitle')}
               </h2>
@@ -263,7 +263,7 @@ export default function DisputeResolve() {
                 rows={3}
                 maxLength={2000}
                 placeholder={t('adminDisputeResolve.reopenReasonPh')}
-                className="w-full px-3 py-2.5 bg-gray-700 border border-gray-600 rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:border-amber-500 resize-none mb-2"
+                className="w-full px-3 py-2.5 bg-surf-gray-700 border border-line-gray-600 rounded-lg text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-amber-500 resize-none mb-2"
               />
               {reopenError && (
                 <p className="text-xs text-fg-red-muted mb-2">{reopenError}</p>
@@ -272,14 +272,14 @@ export default function DisputeResolve() {
                 type="button"
                 onClick={handleReopenResolved}
                 disabled={reopening || reopenReason.trim().length < 10}
-                className="px-4 py-2 bg-amber-500 text-white text-sm font-semibold rounded-lg hover:bg-amber-600 disabled:opacity-50 transition"
+                className="px-4 py-2 bg-solid-amber text-on-solid text-sm font-semibold rounded-lg hover:bg-solid-amber-hover disabled:opacity-85 transition"
               >
                 {reopening ? t('adminDisputeResolve.processing') : t('adminDisputeResolve.reopenConfirm')}
               </button>
             </div>
           )}
           <form onSubmit={handleResolve} className="space-y-4">
-            <h2 className="font-semibold text-white mb-4">
+            <h2 className="font-semibold text-fg-white mb-4">
               {t('adminDisputeResolve.selectResolution')}
             </h2>
 
@@ -289,7 +289,7 @@ export default function DisputeResolve() {
                                  transition ${
                 resolution === opt.value
                   ? opt.color
-                  : 'border-gray-700 bg-gray-800 hover:border-gray-500'
+                  : 'border-line-gray-700 bg-surf-gray-800 hover:border-gray-500'
               }`}>
                 <input
                   type="radio"
@@ -299,7 +299,7 @@ export default function DisputeResolve() {
                   onChange={() => setResolution(opt.value)}
                                     className="sr-only"
                 />
-                <p className="font-semibold text-white text-sm">
+                <p className="font-semibold text-fg-white text-sm">
                   {t(`adminDisputeResolve.${opt.labelKey}`)}
                 </p>
                 <p className="text-xs text-fg-gray-muted mt-0.5">
@@ -328,13 +328,13 @@ export default function DisputeResolve() {
                     value={refundAmt}
                     onChange={e => setRefundAmt(e.target.value)}
                     placeholder="0.00"
-                    className="w-full pl-8 pr-4 py-2.5 bg-gray-700
-                               border border-gray-600 rounded-lg text-sm
-                               text-white focus:outline-none
-                               focus:border-orange-500"
+                    className="w-full pl-8 pr-4 py-2.5 bg-surf-gray-700
+                               border border-line-gray-600 rounded-lg text-sm
+                               text-fg-white focus:outline-none
+                               focus:border-line-orange-500"
                   />
                 </div>
-                <p className="text-xs text-gray-500 mt-1">
+                <p className="text-xs text-fg-gray-muted mt-1">
                   {t('adminDisputeResolve.maxRefund', { amount: parseFloat(dispute.job_amount || 0).toFixed(2) })}
                 </p>
               </div>
@@ -353,12 +353,12 @@ export default function DisputeResolve() {
                 rows={4}
                 maxLength={1000}
                 placeholder={t('adminDisputeResolve.notesPlaceholder')}
-                className="w-full px-3 py-2.5 bg-gray-700 border
-                           border-gray-600 rounded-lg text-sm text-white
-                           placeholder-gray-500 focus:outline-none
-                           focus:border-orange-500 resize-none"
+                className="w-full px-3 py-2.5 bg-surf-gray-700 border
+                           border-line-gray-600 rounded-lg text-sm text-fg-white
+                           placeholder:text-fg-gray-muted focus:outline-none
+                           focus:border-line-orange-500 resize-none"
               />
-              <p className="text-xs text-gray-500 text-right mt-1">
+              <p className="text-xs text-fg-gray-muted text-right mt-1">
                 {notes.length}/1000
               </p>
             </div>
@@ -377,21 +377,21 @@ export default function DisputeResolve() {
                 rows={3}
                 maxLength={2000}
                 placeholder={t('adminDisputeResolve.summaryPlaceholder')}
-                className="w-full px-3 py-2.5 bg-gray-700 border
-                           border-gray-600 rounded-lg text-sm text-white
-                           placeholder-gray-500 focus:outline-none
-                           focus:border-orange-500 resize-none"
+                className="w-full px-3 py-2.5 bg-surf-gray-700 border
+                           border-line-gray-600 rounded-lg text-sm text-fg-white
+                           placeholder:text-fg-gray-muted focus:outline-none
+                           focus:border-line-orange-500 resize-none"
               />
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-fg-gray-muted mt-1">
                 {t('adminDisputeResolve.summaryHelp')}
               </p>
-              <p className="text-xs text-gray-500 text-right mt-1">
+              <p className="text-xs text-fg-gray-muted text-right mt-1">
                 {summary.length}/2000
               </p>
             </div>
 
             {formError && (
-              <div className="bg-red-900 border border-red-700
+              <div className="bg-surf-red-900 border border-line-red-700
                               text-fg-red text-sm rounded-xl px-4 py-3">
                 {formError}
               </div>
@@ -400,8 +400,8 @@ export default function DisputeResolve() {
             <button
               type="submit"
               disabled={submitting || !resolution || !notes.trim() || !summary.trim()}
-              className="w-full py-3 bg-orange-500 text-white font-bold
-                         rounded-xl hover:bg-orange-600 disabled:opacity-50
+              className="w-full py-3 bg-orange-500 text-fg-white font-bold
+                         rounded-xl hover:bg-orange-600 disabled:opacity-85
                          disabled:cursor-not-allowed transition text-sm"
             >
               {submitting

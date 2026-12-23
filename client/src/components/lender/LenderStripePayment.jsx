@@ -47,7 +47,7 @@ function ConfirmPayment({ clientSecret, onComplete, onError }) {
       <PaymentElement />
       <button
         type="submit"
-        className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+        className="rounded-lg bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid disabled:opacity-85"
         disabled={busy || !stripe}
       >
         {busy ? t('lender.common.loading') : t('lender.payment.confirm')}

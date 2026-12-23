@@ -26,13 +26,13 @@ import {
 } from '../lib/lenderOversightModel';
 
 const OV = 'lender.admin.ov';
-const btn = 'rounded-lg border border-orange-600/60 px-2.5 py-1.5 text-xs font-semibold text-orange-800 hover:bg-orange-500/10 disabled:cursor-not-allowed disabled:opacity-40 dark:border-orange-500/60 dark:text-orange-200';
-const btnSolid = 'rounded-lg border border-orange-700 bg-orange-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-orange-800 disabled:cursor-not-allowed disabled:opacity-40';
-const btnDanger = 'rounded-lg border border-red-600/50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40 dark:text-red-300';
+const btn = 'rounded-lg border border-orange-600/60 px-2.5 py-1.5 text-xs font-semibold text-orange-800 hover:bg-orange-500/10 disabled:cursor-not-allowed disabled:opacity-85 dark:border-orange-500/60 dark:text-orange-200';
+const btnSolid = 'rounded-lg border border-orange-700 bg-solid-orange px-2.5 py-1.5 text-xs font-semibold text-on-solid hover:bg-solid-orange-hover disabled:cursor-not-allowed disabled:opacity-85';
+const btnDanger = 'rounded-lg border border-red-600/50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-85 dark:text-red-300';
 const panel = 'rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-[#111318]';
-const input = 'w-full rounded-lg border border-gray-300 bg-gray-100 px-3 py-2 text-sm text-gray-900 placeholder-gray-500 focus:border-orange-500 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white';
-const muted = 'text-gray-600 dark:text-gray-400';
-const faint = 'text-gray-500';
+const input = 'w-full rounded-lg border border-gray-300 bg-gray-100 px-3 py-2 text-sm text-gray-900 placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white';
+const muted = 'text-fg-gray dark:text-gray-400';
+const faint = 'text-fg-gray-muted';
 
 const TYPE_STYLE = {
   invite: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
@@ -298,8 +298,8 @@ export default function LenderOversight() {
 
       <section aria-label={t(`${OV}.kpi.label`)} className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
         {kpiCards.map((k) => (
-          <div key={k.label} className={`${panel} flex min-h-[92px] flex-col gap-1 p-4 ${k.warn ? 'border-yellow-500/50 dark:border-yellow-500/40' : ''}`}>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">{k.label}</p>
+          <div key={k.label} className={`${panel} flex min-h-[92px] flex-col gap-1 p-4 ${k.warn ? 'border-line-yellow-500/85 dark:border-yellow-500/40' : ''}`}>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-fg-gray-muted dark:text-gray-400">{k.label}</p>
             <p className="text-2xl font-bold leading-tight">{k.value}</p>
             <p className={`text-[11px] ${faint}`}>{k.sub}</p>
           </div>
@@ -310,8 +310,8 @@ export default function LenderOversight() {
         <section aria-label={t(`${OV}.alert.label`)} className="mt-4 grid gap-2">
           {alerts.map((a) => (
             <p key={a.key} className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs ${a.tone === 'warn'
-              ? 'border-yellow-500/40 bg-yellow-500/10 text-yellow-900 dark:text-yellow-100'
-              : 'border-blue-500/30 bg-blue-500/10 text-blue-900 dark:text-blue-100'}`}>
+              ? 'border-line-yellow-500/75 bg-yellow-500/10 text-yellow-900 dark:text-yellow-100'
+              : 'border-line-blue-500/65 bg-blue-500/10 text-blue-900 dark:text-blue-100'}`}>
               <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${a.tone === 'warn' ? 'bg-amber-500' : 'bg-blue-500'}`} />
               <span>{a.text}</span>
             </p>
@@ -329,7 +329,7 @@ export default function LenderOversight() {
                 const n = id === 'all' ? items.length : items.filter((i) => i.type === id).length;
                 return (
                   <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-                    className={`whitespace-nowrap border-b-2 px-2.5 py-2 text-xs font-semibold ${tab === id ? 'border-orange-500 text-gray-900 dark:text-white' : `border-transparent ${muted}`}`}>
+                    className={`whitespace-nowrap border-b-2 px-2.5 py-2 text-xs font-semibold ${tab === id ? 'border-line-orange-500 text-gray-900 dark:text-white' : `border-transparent ${muted}`}`}>
                     {id === 'all' ? t(`${OV}.tabAll`) : t(`${OV}.tab.${id}`)}
                     <span className="ms-1 rounded-full bg-gray-100 px-1.5 text-[10px] dark:bg-gray-800">{n}</span>
                   </button>
@@ -342,7 +342,7 @@ export default function LenderOversight() {
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="border-b border-gray-200 text-[10px] uppercase tracking-wider text-gray-500 dark:border-gray-800">
+                    <tr className="border-b border-gray-200 text-[10px] uppercase tracking-wider text-fg-gray-muted dark:border-gray-800">
                       {['colType', 'colItem', 'colAmount', 'colChecker', 'colAction'].map((c) => <th key={c} scope="col" className="px-2.5 py-2 text-start font-semibold">{t(`${OV}.${c}`)}</th>)}
                     </tr>
                   </thead>
@@ -397,14 +397,14 @@ export default function LenderOversight() {
 
                 {selected.steps && (
                   <ol className="space-y-2" aria-label={t(`${OV}.detail.approvals`)}>
-                    <li className={`flex gap-2 rounded-lg border p-2.5 ${selected.steps[0].done ? 'border-emerald-500/40' : 'border-yellow-500/40 bg-yellow-500/10'}`}>
+                    <li className={`flex gap-2 rounded-lg border p-2.5 ${selected.steps[0].done ? 'border-line-emerald-500/75' : 'border-line-yellow-500/75 bg-yellow-500/10'}`}>
                       <span className="font-bold">1</span>
                       <span>
                         <span className="block font-semibold">{t('lender.admin.firstApproval')}</span>
                         <span className={faint}>{selected.steps[0].done ? t(`${OV}.firstBy`, { name: selected.steps[0].who || '—' }) : t(`${OV}.firstNeeded`)}</span>
                       </span>
                     </li>
-                    <li className={`flex gap-2 rounded-lg border p-2.5 ${selected.steps[0].done ? 'border-yellow-500/40 bg-yellow-500/10' : 'border-gray-200 dark:border-gray-800'}`}>
+                    <li className={`flex gap-2 rounded-lg border p-2.5 ${selected.steps[0].done ? 'border-line-yellow-500/75 bg-yellow-500/10' : 'border-gray-200 dark:border-gray-800'}`}>
                       <span className="font-bold">2</span>
                       <span>
                         <span className="block font-semibold">{t('lender.admin.secondApproval')}</span>
@@ -475,7 +475,7 @@ export default function LenderOversight() {
           <div className={`${panel} overflow-x-auto`}>
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-gray-200 text-[10px] uppercase tracking-wider text-gray-500 dark:border-gray-800">
+                <tr className="border-b border-gray-200 text-[10px] uppercase tracking-wider text-fg-gray-muted dark:border-gray-800">
                   {['colStatus', 'colGoal', 'colFunded', 'colReserved'].map((c) => <th key={c} scope="col" className="px-2.5 py-2 text-start font-semibold">{t(`${OV}.${c}`)}</th>)}
                 </tr>
               </thead>
@@ -492,7 +492,7 @@ export default function LenderOversight() {
                         <svg className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800" viewBox="0 0 100 6" preserveAspectRatio="none" role="img"
                           aria-label={t(`${OV}.progressLabel`, { funded: fundedPct, reserved: reservedPct })}>
                           <rect x="0" y="0" height="6" width={fundedPct} className="fill-orange-500" />
-                          <rect x={fundedPct} y="0" height="6" width={reservedPct} className="fill-orange-300 dark:fill-orange-700" />
+                          <rect x={fundedPct} y="0" height="6" width={reservedPct} className="fill-fg-orange dark:fill-orange-700" />
                         </svg>
                       </td>
                       <td className="px-2.5 py-2.5">{cents(r.goal_cents)}</td>
@@ -512,7 +512,7 @@ export default function LenderOversight() {
             <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 p-2.5 dark:border-gray-800">
               {['all', 'active', 'pending_activation', 'suspended'].map((s) => (
                 <button key={s} type="button" aria-pressed={lenderStatus === s} onClick={() => setLenderStatus(s)}
-                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${lenderStatus === s ? 'border-orange-500 bg-orange-500/10' : `border-gray-300 dark:border-gray-700 ${muted}`}`}>
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${lenderStatus === s ? 'border-line-orange-500 bg-orange-500/10' : `border-gray-300 dark:border-gray-700 ${muted}`}`}>
                   {t(`${OV}.lenderFilter.${s}`)}
                 </button>
               ))}
@@ -525,7 +525,7 @@ export default function LenderOversight() {
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="border-b border-gray-200 text-[10px] uppercase tracking-wider text-gray-500 dark:border-gray-800">
+                    <tr className="border-b border-gray-200 text-[10px] uppercase tracking-wider text-fg-gray-muted dark:border-gray-800">
                       {['colLender', 'colStatus', 'colBank', 'colDidit', 'colBook'].map((c) => <th key={c} scope="col" className="px-2.5 py-2 text-start font-semibold">{t(`${OV}.${c}`)}</th>)}
                     </tr>
                   </thead>

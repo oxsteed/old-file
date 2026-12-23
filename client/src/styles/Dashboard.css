@@ -91,17 +91,8 @@ html:not(.dark) .customer-launch-dashboard .customer-dashboard-panel {
   box-shadow: var(--shadow-sm);
 }
 
-html:not(.dark) .customer-launch-dashboard .customer-dashboard-panel h3,
-html:not(.dark) .customer-launch-dashboard .customer-dashboard-panel .text-white {
+html:not(.dark) .customer-launch-dashboard .customer-dashboard-panel h3 {
   color: #0f172a !important;
-}
-
-html:not(.dark) .customer-launch-dashboard .customer-dashboard-panel .text-gray-500 {
-  color: #64748b !important;
-}
-
-html:not(.dark) .customer-launch-dashboard .customer-dashboard-panel .text-gray-600 {
-  color: #94a3b8 !important;
 }
 
 html:not(.dark) .customer-launch-dashboard .customer-dashboard-item {

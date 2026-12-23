@@ -65,12 +65,12 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
   const profileTypeKey = isBusiness ? 'profileTypeBusiness' : 'profileTypeHelper';
   return (
     <article
-      className={`group bg-gray-900 border rounded-2xl overflow-hidden transition-all hover:shadow-xl hover:shadow-black/30 flex flex-col ${
+      className={`group bg-surf-gray-900 border rounded-2xl overflow-hidden transition-all hover:shadow-xl hover:shadow-black/30 flex flex-col ${
         isBusiness
-          ? 'border-indigo-800/60 hover:border-indigo-500'
+          ? 'border-indigo-800/60 hover:border-line-indigo-500'
           : isExactMatch
           ? 'border-brand-700/70 hover:border-brand-500'
-          : 'border-gray-800 hover:border-gray-600'
+          : 'border-line-gray-800 hover:border-line-gray-600'
       }`}
       aria-label={t('helpersDir.profileCardAria', {
         name: helper.businessName,
@@ -78,7 +78,7 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
       })}
     >
       {/* ── Top colour band + avatar ─────────────────────── */}
-      <div className={`relative h-20 overflow-hidden flex-shrink-0 ${isBusiness ? 'bg-gradient-to-r from-indigo-950 to-gray-900' : 'bg-gradient-to-r from-gray-800 to-gray-750'}`}>
+      <div className={`relative h-20 overflow-hidden flex-shrink-0 ${isBusiness ? 'bg-gradient-to-r from-surf-indigo-950 to-surf-gray-900' : 'bg-gradient-to-r from-surf-gray-800 to-gray-750'}`}>
         {/* Subtle geometric bg */}
         <svg className="absolute inset-0 w-full h-full opacity-10" aria-hidden="true">
           <defs>
@@ -96,7 +96,7 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
 
         {/* Business badge */}
         {isBusiness && (
-          <span className="absolute top-2.5 start-3 inline-flex items-center gap-1 px-2 py-0.5 bg-indigo-900/70 text-fg-indigo border border-indigo-700 rounded-full text-xs font-medium backdrop-blur-sm">
+          <span className="absolute top-2.5 start-3 inline-flex items-center gap-1 px-2 py-0.5 bg-surf-indigo-900/70 text-fg-indigo border border-indigo-700 rounded-full text-xs font-medium backdrop-blur-sm">
             <Briefcase className="w-2.5 h-2.5" aria-hidden="true" />
             {t('helpersDir.businessBadge')}
           </span>
@@ -104,7 +104,7 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
 
         {/* Exact match badge */}
         {!isBusiness && isExactMatch && (
-          <span className="absolute top-2.5 start-3 inline-flex items-center gap-1 px-2 py-0.5 bg-brand-900/70 text-fg-brand border border-brand-700 rounded-full text-xs font-medium backdrop-blur-sm">
+          <span className="absolute top-2.5 start-3 inline-flex items-center gap-1 px-2 py-0.5 bg-surf-brand-900/70 text-fg-brand border border-brand-700 rounded-full text-xs font-medium backdrop-blur-sm">
             <Zap className="w-2.5 h-2.5" aria-hidden="true" />
             {t('helpersDir.exactMatch')}
           </span>
@@ -112,7 +112,7 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
 
         {/* Available today badge */}
         {helper.availableToday && (
-          <span className="absolute top-2.5 end-3 inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-900/70 text-fg-emerald-muted border border-emerald-800 rounded-full text-xs font-medium backdrop-blur-sm">
+          <span className="absolute top-2.5 end-3 inline-flex items-center gap-1 px-2 py-0.5 bg-surf-emerald-900/70 text-fg-emerald-muted border border-emerald-800 rounded-full text-xs font-medium backdrop-blur-sm">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
             {t('helpersDir.availableTodayBadge')}
           </span>
@@ -122,7 +122,7 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
       {/* Avatar - overlaps band */}
       <div className="px-4 -mt-8 flex items-end justify-between mb-3 flex-shrink-0">
         <div className="relative">
-          <div className="w-16 h-16 rounded-2xl border-4 border-gray-900 overflow-hidden bg-gray-800 shadow-lg">
+          <div className="w-16 h-16 rounded-2xl border-4 border-line-gray-900 overflow-hidden bg-surf-gray-800 shadow-lg">
             <img
               src={helper.avatar}
               alt={helper.ownerName}
@@ -132,19 +132,19 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
           </div>
           {helper.verified && (
             <span
-              className="absolute -bottom-1 -end-1 w-5 h-5 bg-emerald-500 rounded-full flex items-center justify-center border-2 border-gray-900"
+              className="absolute -bottom-1 -end-1 w-5 h-5 bg-emerald-500 rounded-full flex items-center justify-center border-2 border-line-gray-900"
               title={t('helpersDir.verifiedIdentityTitle')}
               aria-label={t('helpersDir.verifiedIdentityAria')}
             >
-              <CheckCircle2 className="w-3 h-3 text-white" />
+              <CheckCircle2 className="w-3 h-3 text-fg-white" />
             </span>
           )}
         </div>
 
         {/* Right - starting price */}
         <div className="text-end pb-1">
-          <p className="text-xs text-gray-500 leading-none">{t('helpersDir.startingFrom')}</p>
-          <p className="text-lg font-bold text-white leading-tight">
+          <p className="text-xs text-fg-gray-muted leading-none">{t('helpersDir.startingFrom')}</p>
+          <p className="text-lg font-bold text-fg-white leading-tight">
             {formatPrice(helper.startingPrice, helper.startingPriceUnit)}
           </p>
         </div>
@@ -156,11 +156,11 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
         <div>
           <Link
             to={profileLink}
-            className={`font-semibold text-white text-base transition-colors line-clamp-1 ${isBusiness ? 'hover:text-fg-indigo-muted' : 'hover:text-fg-brand-muted'}`}
+            className={`font-semibold text-fg-white text-base transition-colors line-clamp-1 ${isBusiness ? 'hover:text-fg-indigo-muted' : 'hover:text-fg-brand-muted'}`}
           >
             {helper.businessName}
           </Link>
-          <p className="text-gray-500 text-xs mt-0.5">
+          <p className="text-fg-gray-muted text-xs mt-0.5">
             {isBusiness
               ? t('helpersDir.ownerPrefix', { name: helper.ownerName })
               : `${helper.ownerName}${helper.memberSince ? t('helpersDir.memberSince', { year: memberYear(helper.memberSince) }) : ''}`
@@ -172,12 +172,12 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
         <div className="flex items-center gap-3 text-sm">
           <span className="flex items-center gap-1">
             <StarRating rating={helper.rating} size="sm" />
-            <span className="font-semibold text-white ms-1">
+            <span className="font-semibold text-fg-white ms-1">
               {(Number.isFinite(helper.rating) ? helper.rating : 0).toFixed(1)}
             </span>
-            <span className="text-gray-500 text-xs">({helper.reviewCount})</span>
+            <span className="text-fg-gray-muted text-xs">({helper.reviewCount})</span>
           </span>
-          <span className="text-gray-600">·</span>
+          <span className="text-fg-gray">·</span>
           <span className="flex items-center gap-1 text-xs text-fg-gray-muted">
             <Briefcase className="w-3 h-3" aria-hidden="true" />
             {t('helpersDir.jobsCount', { count: helper.jobsCompleted })}
@@ -194,13 +194,13 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
               <span
                 key={badge.category}
                 title={`OxSteed Learn certified: ${badge.category}`}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-900/30 text-fg-amber-muted border border-amber-700/40"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/12 text-fg-amber-muted border border-amber-700/40"
               >
                 🎓 {badge.category}
               </span>
             ))}
             {helper.skillBadges.length > 3 && (
-              <span className="px-2 py-0.5 rounded-full text-xs text-gray-500 border border-gray-700">
+              <span className="px-2 py-0.5 rounded-full text-xs text-fg-gray-muted border border-line-gray-700">
                 +{helper.skillBadges.length - 3} more
               </span>
             )}
@@ -214,8 +214,8 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
               key={cat}
               className={`px-2 py-0.5 rounded-full text-xs border font-medium ${
                 highlightCategory && cat === highlightCategory
-                  ? 'bg-brand-900/50 text-fg-brand border-brand-700/70'
-                  : 'bg-gray-800 text-fg-gray border-gray-700'
+                  ? 'bg-brand-500/28 text-fg-brand border-brand-700/70'
+                  : 'bg-surf-gray-800 text-fg-gray border-line-gray-700'
               }`}
             >
               {translateJobCategory(t, cat)}
@@ -224,13 +224,13 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
           {helper.skills.slice(0, 2).map((sk) => (
             <span
               key={sk}
-              className="px-2 py-0.5 bg-brand-900/30 text-fg-brand-muted rounded-full text-xs border border-brand-800/50"
+              className="px-2 py-0.5 bg-brand-500/21 text-fg-brand-muted rounded-full text-xs border border-brand-800/50"
             >
               {translateJobSkill(t, sk)}
             </span>
           ))}
           {helper.skills.length > 2 && (
-            <span className="px-2 py-0.5 bg-gray-800 text-gray-500 rounded-full text-xs border border-gray-700">
+            <span className="px-2 py-0.5 bg-surf-gray-800 text-fg-gray-muted rounded-full text-xs border border-line-gray-700">
               {t('helpersDir.moreSkills', { count: helper.skills.length - 2 })}
             </span>
           )}
@@ -249,7 +249,7 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
             return (
               <li key={`${name}-${idx}`} className="flex items-center justify-between text-xs">
                 <span className="text-fg-gray-muted truncate pe-2">{name}</span>
-                <span className="font-medium text-white whitespace-nowrap flex-shrink-0">
+                <span className="font-medium text-fg-white whitespace-nowrap flex-shrink-0">
                   {formatPrice(price, priceUnit)}
                 </span>
               </li>
@@ -258,7 +258,7 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
         </ul>
 
         {/* Trust row */}
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-500">
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-fg-gray-muted">
           {helper.backgroundChecked && (
             <span className="flex items-center gap-1 text-fg-emerald-muted">
               <ShieldCheck className="w-3 h-3" aria-hidden="true" />
@@ -280,12 +280,12 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
         </div>
 
         {/* Location + response */}
-        <div className="flex items-center gap-4 text-xs text-gray-500">
+        <div className="flex items-center gap-4 text-xs text-fg-gray-muted">
           <span className="flex items-center gap-1">
             <MapPin className="w-3 h-3" aria-hidden="true" />
             {helper.city}, {helper.state}
             {helper.distanceMiles !== undefined && (
-              <span className="text-gray-600 ms-1">· {t('helpersDir.milesAway', { miles: helper.distanceMiles.toFixed(0) })}</span>
+              <span className="text-fg-gray ms-1">· {t('helpersDir.milesAway', { miles: helper.distanceMiles.toFixed(0) })}</span>
             )}
           </span>
           <span className="flex items-center gap-1">
@@ -300,7 +300,7 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
             {helper.licenses.map((lic) => (
               <span
                 key={lic}
-                className="inline-flex items-center gap-1 px-2 py-0.5 bg-violet-900/30 text-fg-violet-muted border border-violet-800/50 rounded-full text-xs"
+                className="inline-flex items-center gap-1 px-2 py-0.5 bg-violet-500/12 text-fg-violet-muted border border-violet-800/50 rounded-full text-xs"
               >
                 <Award className="w-2.5 h-2.5" aria-hidden="true" />
                 {translateJobLicense(t, lic)}
@@ -315,14 +315,14 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
             {helper.insurance.slice(0, 3).map((ins) => (
               <span
                 key={ins}
-                className="inline-flex items-center gap-1 px-2 py-0.5 bg-sky-900/20 text-fg-sky-muted border border-sky-800/40 rounded-full text-xs"
+                className="inline-flex items-center gap-1 px-2 py-0.5 bg-sky-500/11 text-fg-sky-muted border border-sky-800/40 rounded-full text-xs"
               >
                 <ShieldCheck className="w-2.5 h-2.5" aria-hidden="true" />
                 {translateJobInsurance(t, ins)}
               </span>
             ))}
             {helper.insurance.length > 3 && (
-              <span className="px-2 py-0.5 bg-gray-800 text-gray-500 rounded-full text-xs border border-gray-700">
+              <span className="px-2 py-0.5 bg-surf-gray-800 text-fg-gray-muted rounded-full text-xs border border-line-gray-700">
                 {t('helpersDir.moreInsurance', { count: helper.insurance.length - 3 })}
               </span>
             )}
@@ -333,7 +333,7 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
         <div className="flex gap-2 pt-1 mt-auto">
           <button
             onClick={() => onMessage?.(helper.id)}
-            className="flex items-center justify-center gap-1.5 flex-1 py-2 rounded-xl border border-gray-700 text-fg-gray text-xs font-medium hover:bg-gray-800 hover:text-white transition-colors"
+            className="flex items-center justify-center gap-1.5 flex-1 py-2 rounded-xl border border-line-gray-700 text-fg-gray text-xs font-medium hover:bg-surf-gray-800 hover:text-fg-white transition-colors"
             aria-label={t('helpersDir.messageHelperAria', { name: helper.businessName })} data-track="ui.4f6ace4fb4.1"
           >
             <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
@@ -341,8 +341,8 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
           </button>
           <Link
             to={profileLink}
-            className={`flex items-center justify-center gap-1.5 flex-[2] py-2 rounded-xl text-white text-xs font-semibold transition-colors ${
-              isBusiness ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-brand-500 hover:bg-brand-600'
+            className={`flex items-center justify-center gap-1.5 flex-[2] py-2 rounded-xl text-on-solid text-xs font-semibold transition-colors ${
+              isBusiness ? 'bg-solid-indigo hover:bg-solid-indigo-hover' : 'bg-solid-brand hover:bg-solid-brand-hover'
             }`}
             aria-label={t('helpersDir.viewProfileAria', { name: helper.businessName })}
           >
@@ -361,8 +361,8 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
               aria-pressed={!!saved}
               className={`flex items-center justify-center gap-1.5 flex-1 py-2 rounded-xl border text-xs font-medium transition-colors ${
                 saved
-                  ? 'border-rose-500 bg-rose-950/50 text-fg-rose'
-                  : 'border-gray-700 text-fg-gray hover:bg-gray-800 hover:text-white'
+                  ? 'border-line-rose-500 bg-rose-500/15 text-fg-rose'
+                  : 'border-line-gray-700 text-fg-gray hover:bg-surf-gray-800 hover:text-fg-white'
               }`} data-track="ui.4f6ace4fb4.2"
             >
               <Heart className="w-3.5 h-3.5" aria-hidden="true" fill={saved ? 'currentColor' : 'none'} />
@@ -376,8 +376,8 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
               aria-pressed={!!comparing}
               className={`flex items-center justify-center gap-1.5 flex-1 py-2 rounded-xl border text-xs font-medium transition-colors ${
                 comparing
-                  ? 'border-brand-500 bg-brand-950/50 text-fg-brand'
-                  : 'border-gray-700 text-fg-gray hover:bg-gray-800 hover:text-white'
+                  ? 'border-brand-500 bg-brand-500/28 text-fg-brand'
+                  : 'border-line-gray-700 text-fg-gray hover:bg-surf-gray-800 hover:text-fg-white'
               }`} data-track="ui.4f6ace4fb4.3"
             >
               <GitCompare className="w-3.5 h-3.5" aria-hidden="true" />

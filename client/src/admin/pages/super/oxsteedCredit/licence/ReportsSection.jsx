@@ -102,7 +102,7 @@ export default function ReportsSection() {
         {anchor && (
           <section aria-label={t('adminLicence.anchorDetailTitle', { date: anchor.anchor_date })} data-anchor={anchor.anchor_date} className="space-y-2">
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('adminLicence.anchorDetailTitle', { date: anchor.anchor_date })}</h3>
-            <p className="text-xs text-gray-500">{t('adminLicence.anchorDetailHelp')}</p>
+            <p className="text-xs text-fg-gray-muted">{t('adminLicence.anchorDetailHelp')}</p>
             <p className="text-xs"><span className="font-semibold">{t('adminLicence.col.sha')}</span> <code dir="ltr" className="break-all">{anchor.payload_sha256}</code></p>
             <pre dir="ltr" className="max-h-96 overflow-auto rounded-lg bg-gray-50 dark:bg-gray-950 p-3 text-start text-xs">{JSON.stringify(anchor.payload, null, 2)}</pre>
           </section>

@@ -24,25 +24,25 @@ const CATEGORY_META = {
   direct_revenue: {
     titleKey: 'superMoney.catDirectTitle',
     descriptionKey: 'superMoney.catDirectDesc',
-    tone: 'border-emerald-500/30 bg-emerald-500/8',
+    tone: 'border-line-emerald-500/65 bg-emerald-500/8',
     icon: DollarSign,
   },
   volume_signal: {
     titleKey: 'superMoney.catVolumeTitle',
     descriptionKey: 'superMoney.catVolumeDesc',
-    tone: 'border-sky-500/30 bg-sky-500/8',
+    tone: 'border-line-sky-500/65 bg-sky-500/8',
     icon: TrendingUp,
   },
   partner_flow: {
     titleKey: 'superMoney.catPartnerTitle',
     descriptionKey: 'superMoney.catPartnerDesc',
-    tone: 'border-amber-500/30 bg-amber-500/8',
+    tone: 'border-line-amber-500/65 bg-amber-500/8',
     icon: Briefcase,
   },
   configured_program: {
     titleKey: 'superMoney.catConfiguredTitle',
     descriptionKey: 'superMoney.catConfiguredDesc',
-    tone: 'border-fuchsia-500/30 bg-fuchsia-500/8',
+    tone: 'border-line-fuchsia-500/65 bg-fuchsia-500/8',
     icon: Building2,
   },
 };
@@ -50,19 +50,19 @@ const CATEGORY_META = {
 const STATUS_META = {
   live_revenue: {
     labelKey: 'superMoney.statusLive',
-    className: 'border-emerald-500/30 bg-emerald-500/12 text-fg-emerald',
+    className: 'border-line-emerald-500/65 bg-emerald-500/12 text-fg-emerald',
   },
   volume_only: {
     labelKey: 'superMoney.statusVolume',
-    className: 'border-sky-500/30 bg-sky-500/12 text-fg-sky',
+    className: 'border-line-sky-500/65 bg-sky-500/12 text-fg-sky',
   },
   partner_payout_flow: {
     labelKey: 'superMoney.statusPartner',
-    className: 'border-amber-500/30 bg-amber-500/12 text-fg-amber',
+    className: 'border-line-amber-500/65 bg-amber-500/12 text-fg-amber',
   },
   configured_program_economics: {
     labelKey: 'superMoney.statusConfigured',
-    className: 'border-fuchsia-500/30 bg-fuchsia-500/12 text-fg-fuchsia',
+    className: 'border-line-fuchsia-500/65 bg-fuchsia-500/12 text-fg-fuchsia',
   },
 };
 
@@ -86,12 +86,12 @@ function formatPercent(value) {
   return `${safe >= 0 ? '+' : '-'}${Math.abs(safe).toFixed(1)}%`;
 }
 
-function SummaryCard({ icon: Icon, label, value, hint, tone = 'text-white', trend = null }) {
+function SummaryCard({ icon: Icon, label, value, hint, tone = 'text-fg-white', trend = null }) {
   return (
     <div className="rounded-[26px] border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-5">
       <div className="mb-4 flex items-start justify-between gap-4">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gray-500">{label}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-fg-gray-muted">{label}</p>
           <p className={`mt-3 text-3xl font-semibold ${tone}`}>{value}</p>
         </div>
         <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/75 dark:bg-gray-900/75">
@@ -99,12 +99,12 @@ function SummaryCard({ icon: Icon, label, value, hint, tone = 'text-white', tren
         </div>
       </div>
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm leading-6 text-gray-600 dark:text-gray-400">{hint}</p>
+        <p className="text-sm leading-6 text-fg-gray dark:text-gray-400">{hint}</p>
         {trend ? (
           <div className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold ${
             trend >= 0
-              ? 'border-emerald-500/30 bg-emerald-500/10 text-fg-emerald'
-              : 'border-red-500/30 bg-red-500/10 text-fg-red'
+              ? 'border-line-emerald-500/65 bg-emerald-500/10 text-fg-emerald'
+              : 'border-line-red-500/65 bg-red-500/10 text-fg-red'
           }`}>
             {trend >= 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
             {formatPercent(trend)}
@@ -128,31 +128,31 @@ function ChannelCard({ channel }) {
               {t(statusMeta.labelKey)}
             </span>
             {!!channel.count && (
-              <span className="rounded-full border border-gray-300 dark:border-gray-700 bg-white/70 dark:bg-gray-900/70 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-600 dark:text-gray-400">
+              <span className="rounded-full border border-gray-300 dark:border-gray-700 bg-white/70 dark:bg-gray-900/70 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-gray dark:text-gray-400">
                 {t('superMoney.trackedCount', { count: formatCompactNumber(channel.count) })}
               </span>
             )}
           </div>
           <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{channel.label}</h3>
-          <p className="mt-2 text-sm leading-6 text-gray-600 dark:text-gray-400">{channel.note}</p>
+          <p className="mt-2 text-sm leading-6 text-fg-gray dark:text-gray-400">{channel.note}</p>
         </div>
         <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/75 dark:bg-gray-900/75 px-3 py-2 text-right">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">{t('superMoney.colPeriod')}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('superMoney.colPeriod')}</p>
           <p className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{formatMoneyFromCents(channel.periodCents)}</p>
         </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/55 dark:bg-gray-900/55 p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">{t('superMoney.colLifetime')}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('superMoney.colLifetime')}</p>
           <p className="mt-2 text-lg font-semibold text-gray-900 dark:text-white">{formatMoneyFromCents(channel.lifetimeCents)}</p>
         </div>
         <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/55 dark:bg-gray-900/55 p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">{t('superMoney.colPipeline')}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('superMoney.colPipeline')}</p>
           <p className="mt-2 text-lg font-semibold text-fg-amber">{formatMoneyFromCents(channel.pendingCents)}</p>
         </div>
         <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/55 dark:bg-gray-900/55 p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">{t('superMoney.colRefunds')}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('superMoney.colRefunds')}</p>
           <p className="mt-2 text-lg font-semibold text-fg-red">{formatMoneyFromCents(channel.refundsCents)}</p>
         </div>
       </div>
@@ -161,7 +161,7 @@ function ChannelCard({ channel }) {
         {(channel.sources || []).map((source) => (
           <span
             key={source}
-            className="rounded-full border border-gray-300 dark:border-gray-700 bg-black/20 px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-gray-600 dark:text-gray-400"
+            className="rounded-full border border-gray-300 dark:border-gray-700 bg-black/20 px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-fg-gray dark:text-gray-400"
           >
             {source.replace(/_/g, ' ')}
           </span>
@@ -177,11 +177,11 @@ function ControlCard({ title, value, hint, icon: Icon }) {
       <div className="mb-3 flex items-center justify-between gap-3">
         <p className="text-sm font-semibold text-gray-900 dark:text-white">{title}</p>
         <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 dark:border-gray-800 bg-white/75 dark:bg-gray-900/75">
-          <Icon className="h-4 w-4 text-gray-600 dark:text-gray-400" />
+          <Icon className="h-4 w-4 text-fg-gray dark:text-gray-400" />
         </div>
       </div>
       <p className="text-2xl font-semibold text-gray-900 dark:text-white">{value}</p>
-      <p className="mt-2 text-xs leading-5 text-gray-500">{hint}</p>
+      <p className="mt-2 text-xs leading-5 text-fg-gray-muted">{hint}</p>
     </div>
   );
 }
@@ -247,12 +247,12 @@ export default function MoneyPage() {
   const summary = payload?.summary || {};
 
   return (
-    <div className="min-h-full bg-[#07090d] px-4 py-6 text-fg-gray-strong sm:px-6 lg:px-8">
+    <div className="min-h-full bg-surf-hex-07090d px-4 py-6 text-fg-gray-strong sm:px-6 lg:px-8">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
-        <section className="overflow-hidden rounded-[34px] border border-gray-200 dark:border-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(249,115,22,0.22),_transparent_32%),radial-gradient(circle_at_top_right,_rgba(16,185,129,0.16),_transparent_28%),#0d1016] p-6 lg:p-8">
+        <section className="overflow-hidden rounded-[34px] border border-gray-200 dark:border-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(249,115,22,0.22),_transparent_32%),radial-gradient(circle_at_top_right,_rgba(16,185,129,0.16),_transparent_28%),var(--surf-hex-0d1016)] p-6 lg:p-8">
           <div className="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
             <div className="max-w-3xl">
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-orange-500/25 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-fg-orange-strong">
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-line-orange-500/60 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-fg-orange-strong">
                 <Sparkles className="h-3.5 w-3.5" />
                 {t('superMoney.badge')}
               </div>
@@ -271,7 +271,7 @@ export default function MoneyPage() {
                   onClick={() => setPeriod(option)}
                   className={`rounded-full px-3.5 py-2 text-sm font-semibold transition ${
                     period === option
-                      ? 'bg-orange-500 text-white'
+                      ? 'bg-solid-orange text-on-solid'
                       : 'border border-gray-300 dark:border-gray-700 bg-white/70 dark:bg-gray-900/70 text-gray-700 dark:text-gray-300 hover:border-gray-500 hover:text-gray-900 dark:hover:text-white'
                   }`}
                 >
@@ -290,7 +290,7 @@ export default function MoneyPage() {
         </section>
 
         {error ? (
-          <div className="rounded-[26px] border border-red-500/30 bg-red-500/10 px-5 py-4 text-sm text-fg-red-strong">
+          <div className="rounded-[26px] border border-line-red-500/65 bg-red-500/10 px-5 py-4 text-sm text-fg-red-strong">
             {error}
           </div>
         ) : null}
@@ -300,14 +300,14 @@ export default function MoneyPage() {
           period={period}
         />
 
-        <p className="text-xs text-gray-500 dark:text-gray-400">{t('superMoney.operationalEstimateNote')}</p>
+        <p className="text-xs text-fg-gray-muted dark:text-gray-400">{t('superMoney.operationalEstimateNote')}</p>
         <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <SummaryCard
             icon={DollarSign}
             label={t('superMoney.summaryTracked')}
             value={loading ? '...' : formatMoneyFromCents(summary.trackedRevenuePeriodCents)}
             hint={t('superMoney.summaryTrackedHint')}
-            tone="text-white"
+            tone="text-fg-white"
             trend={summary.trackedGrowth}
           />
           <SummaryCard
@@ -334,15 +334,15 @@ export default function MoneyPage() {
         </section>
 
         <section className="grid gap-4 xl:grid-cols-[1.8fr_1fr]">
-          <div className="rounded-[30px] border border-gray-200 dark:border-gray-800 bg-[#0d1016] p-5 lg:p-6">
+          <div className="rounded-[30px] border border-gray-200 dark:border-gray-800 bg-surf-hex-0d1016 p-5 lg:p-6">
             <div className="mb-6 flex items-center justify-between gap-4">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gray-500">{t('superMoney.revenueArchitecture')}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-fg-gray-muted">{t('superMoney.revenueArchitecture')}</p>
                 <h2 className="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">{t('superMoney.howMakesMoney')}</h2>
-                <p className="mt-1 text-xs text-gray-500">{t('superMoney.channelsNotGoverned')}</p>
+                <p className="mt-1 text-xs text-fg-gray-muted">{t('superMoney.channelsNotGoverned')}</p>
               </div>
               <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/75 dark:bg-gray-900/75 px-4 py-3 text-right">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">{t('superMoney.lifetimeTracked')}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('superMoney.lifetimeTracked')}</p>
                 <p className="mt-1 text-xl font-semibold text-gray-900 dark:text-white">
                   {loading ? '...' : formatMoneyFromCents(summary.trackedRevenueLifetimeCents)}
                 </p>
@@ -357,7 +357,7 @@ export default function MoneyPage() {
                 return (
                   <div key={key} className={`rounded-[26px] border p-4 lg:p-5 ${meta.tone}`}>
                     <div className="mb-4 flex items-start gap-3">
-                      <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-black/20">
+                      <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-veil/10 bg-black/20">
                         <Icon className="h-5 w-5 text-gray-900 dark:text-white" />
                       </div>
                       <div>
@@ -371,7 +371,7 @@ export default function MoneyPage() {
                         {items.map((channel) => <ChannelCard key={channel.key} channel={channel} />)}
                       </div>
                     ) : (
-                      <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 bg-black/15 px-4 py-5 text-sm text-gray-600 dark:text-gray-400">
+                      <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 bg-black/15 px-4 py-5 text-sm text-fg-gray dark:text-gray-400">
                         {t('superMoney.noChannelData')}
                       </div>
                     )}
@@ -382,13 +382,13 @@ export default function MoneyPage() {
           </div>
 
           <div className="space-y-4">
-            <section className="rounded-[30px] border border-gray-200 dark:border-gray-800 bg-[#0d1016] p-5">
+            <section className="rounded-[30px] border border-gray-200 dark:border-gray-800 bg-surf-hex-0d1016 p-5">
               <div className="mb-5 flex items-center gap-3">
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/80 dark:bg-gray-900/80">
                   <Globe className="h-5 w-5 text-gray-700 dark:text-gray-300" />
                 </div>
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gray-500">{t('superMoney.controlLevers')}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-fg-gray-muted">{t('superMoney.controlLevers')}</p>
                   <h2 className="text-xl font-semibold text-gray-900 dark:text-white">{t('superMoney.pricingTakeRate')}</h2>
                 </div>
               </div>
@@ -417,14 +417,14 @@ export default function MoneyPage() {
               <div className="mt-5 rounded-[24px] border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4">
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('superMoney.feeSettingsTitle')}</h3>
-                  <span className="rounded-full border border-gray-300 dark:border-gray-700 bg-white/80 dark:bg-gray-900/80 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-600 dark:text-gray-400">
+                  <span className="rounded-full border border-gray-300 dark:border-gray-700 bg-white/80 dark:bg-gray-900/80 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-fg-gray dark:text-gray-400">
                     {t('superMoney.liveKeys', { count: feeSettingRows.length })}
                   </span>
                 </div>
                 <div className="space-y-2">
                   {feeSettingRows.map(([id, labelKey, value]) => (
                     <div key={id} className="flex items-center justify-between gap-4 rounded-2xl border border-gray-200 dark:border-gray-800 bg-black/15 px-3 py-2.5 text-sm">
-                      <span className="text-gray-600 dark:text-gray-400">{t(labelKey)}</span>
+                      <span className="text-fg-gray dark:text-gray-400">{t(labelKey)}</span>
                       <span className="font-semibold text-gray-900 dark:text-white">{String(value)}</span>
                     </div>
                   ))}
@@ -432,13 +432,13 @@ export default function MoneyPage() {
               </div>
             </section>
 
-            <section className="rounded-[30px] border border-gray-200 dark:border-gray-800 bg-[#0d1016] p-5">
+            <section className="rounded-[30px] border border-gray-200 dark:border-gray-800 bg-surf-hex-0d1016 p-5">
               <div className="mb-5 flex items-center gap-3">
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/80 dark:bg-gray-900/80">
                   <CheckCircle2 className="h-5 w-5 text-gray-700 dark:text-gray-300" />
                 </div>
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gray-500">{t('superMoney.diagnostics')}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-fg-gray-muted">{t('superMoney.diagnostics')}</p>
                   <h2 className="text-xl font-semibold text-gray-900 dark:text-white">{t('superMoney.operationalChecks')}</h2>
                 </div>
               </div>
@@ -451,7 +451,7 @@ export default function MoneyPage() {
                   ['franchise', 'superMoney.diagFranchiseStores', payload?.diagnostics?.launchedFranchiseStores || 0],
                 ].map(([id, labelKey, value]) => (
                   <div key={id} className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] px-4 py-3">
-                    <p className="text-xs uppercase tracking-[0.18em] text-gray-500">{t(labelKey)}</p>
+                    <p className="text-xs uppercase tracking-[0.18em] text-fg-gray-muted">{t(labelKey)}</p>
                     <p className="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">{loading ? '...' : formatCompactNumber(value)}</p>
                   </div>
                 ))}
@@ -460,10 +460,10 @@ export default function MoneyPage() {
           </div>
         </section>
 
-        <section className="rounded-[30px] border border-gray-200 dark:border-gray-800 bg-[#0d1016] p-5 lg:p-6">
+        <section className="rounded-[30px] border border-gray-200 dark:border-gray-800 bg-surf-hex-0d1016 p-5 lg:p-6">
           <div className="mb-5 flex items-center justify-between gap-4">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gray-500">{t('superMoney.recentMovement')}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-fg-gray-muted">{t('superMoney.recentMovement')}</p>
               <h2 className="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">{t('superMoney.latestSignals')}</h2>
             </div>
             <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/80 dark:bg-gray-900/80 px-3 py-2 text-sm text-gray-700 dark:text-gray-300">
@@ -473,7 +473,7 @@ export default function MoneyPage() {
 
           <div className="grid gap-3">
             {loading ? (
-              <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-4 py-8 text-center text-sm text-gray-600 dark:text-gray-400">
+              <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-4 py-8 text-center text-sm text-fg-gray dark:text-gray-400">
                 {t('superMoney.loadingActivity')}
               </div>
             ) : recentMovements.length ? (
@@ -484,7 +484,7 @@ export default function MoneyPage() {
                     <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                       <div className="min-w-0">
                         <div className="mb-2 flex flex-wrap items-center gap-2">
-                          <span className="rounded-full border border-gray-300 dark:border-gray-700 bg-white/80 dark:bg-gray-900/80 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-600 dark:text-gray-400">
+                          <span className="rounded-full border border-gray-300 dark:border-gray-700 bg-white/80 dark:bg-gray-900/80 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-fg-gray dark:text-gray-400">
                             {item.source}
                           </span>
                           <span className="rounded-full border border-gray-300 dark:border-gray-700 bg-black/20 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-700 dark:text-gray-300">
@@ -494,7 +494,7 @@ export default function MoneyPage() {
                         <p className="text-sm text-gray-700 dark:text-gray-300">
                           {item.description || t('superMoney.movementFallback')}
                         </p>
-                        <p className="mt-2 text-xs text-gray-500">
+                        <p className="mt-2 text-xs text-fg-gray-muted">
                           {new Date(item.created_at).toLocaleString()}
                         </p>
                       </div>
@@ -508,7 +508,7 @@ export default function MoneyPage() {
                 );
               })
             ) : (
-              <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-4 py-8 text-center text-sm text-gray-600 dark:text-gray-400">
+              <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-4 py-8 text-center text-sm text-fg-gray dark:text-gray-400">
                 {t('superMoney.noMovement')}
               </div>
             )}

@@ -89,14 +89,14 @@ function EngagementChanges({ sessionId, deliverables, sessionStatus, onChanged }
   const paused = sessionStatus === 'paused';
 
   return (
-    <div className="mt-3 space-y-3 rounded-xl border border-gray-800 bg-gray-900/50 p-3">
+    <div className="mt-3 space-y-3 rounded-xl border border-line-gray-800 bg-surf-gray-900/50 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold text-white">{tx('consultantChange.title', 'Changes')}</h4>
+        <h4 className="text-sm font-semibold text-fg-white">{tx('consultantChange.title', 'Changes')}</h4>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => setShowForm((prev) => !prev)}
-            className="rounded-xl border border-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray-strong hover:bg-white/5" data-track="ui.d91e4e0189.13"
+            className="rounded-xl border border-line-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray-strong hover:bg-veil/5" data-track="ui.d91e4e0189.13"
           >
             {tx('consultantChange.requestChange', 'Request a change')}
           </button>
@@ -105,7 +105,7 @@ function EngagementChanges({ sessionId, deliverables, sessionStatus, onChanged }
               type="button"
               onClick={() => runAction('resume', () => changesApi.resumeContractorEngagement(sessionId), 'consultantChange.resumed')}
               disabled={busy === 'resume'}
-              className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+              className="rounded-xl bg-solid-emerald px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-emerald-hover disabled:opacity-85"
               data-track="ui.d91e4e0189.12"
             >
               {tx('consultantChange.resume', 'Resume engagement')}
@@ -118,13 +118,13 @@ function EngagementChanges({ sessionId, deliverables, sessionStatus, onChanged }
                 onChange={(event) => setPauseReason(event.target.value)}
                 placeholder={tx('consultantChange.pauseReasonPlaceholder', 'Why pause? (at least 10 characters)')}
                 aria-label={tx('consultantChange.pauseReasonPlaceholder', 'Why pause? (at least 10 characters)')}
-                className="w-[220px] rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-white outline-none focus:border-orange-500"
+                className="w-[220px] rounded-xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2 text-xs text-fg-white outline-none focus:border-line-orange-500"
               />
               <button
                 type="button"
                 onClick={() => runAction('pause', () => changesApi.pauseContractorEngagement(sessionId, pauseReason.trim()), 'consultantChange.paused')}
                 disabled={busy === 'pause' || pauseReason.trim().length < 10}
-                className="rounded-xl border border-amber-600 px-3 py-2 text-xs font-semibold text-fg-amber hover:bg-amber-600/10 disabled:opacity-60"
+                className="rounded-xl border border-amber-600 px-3 py-2 text-xs font-semibold text-fg-amber hover:bg-amber-600/10 disabled:opacity-85"
                 data-track="ui.d91e4e0189.11"
               >
                 {tx('consultantChange.pause', 'Pause engagement')}
@@ -139,11 +139,11 @@ function EngagementChanges({ sessionId, deliverables, sessionStatus, onChanged }
         </p>
       )}
       {showForm && (
-        <div className="space-y-2 rounded-xl border border-gray-800 p-3">
+        <div className="space-y-2 rounded-xl border border-line-gray-800 p-3">
           <select
             value={formType}
             onChange={(event) => setFormType(event.target.value)}
-            className="w-full rounded-lg border border-gray-700 bg-gray-900 px-2 py-2 text-xs text-fg-gray-strong"
+            className="w-full rounded-lg border border-line-gray-700 bg-surf-gray-900 px-2 py-2 text-xs text-fg-gray-strong"
             aria-label={tx('consultantChange.requestType', 'Change type')}
           >
             <option value="scope_revision">{tx('consultantChange.types.scope_revision', 'Scope revision')}</option>
@@ -155,7 +155,7 @@ function EngagementChanges({ sessionId, deliverables, sessionStatus, onChanged }
             <select
               value={formDeliverable}
               onChange={(event) => setFormDeliverable(event.target.value)}
-              className="w-full rounded-lg border border-gray-700 bg-gray-900 px-2 py-2 text-xs text-fg-gray-strong"
+              className="w-full rounded-lg border border-line-gray-700 bg-surf-gray-900 px-2 py-2 text-xs text-fg-gray-strong"
               aria-label={tx('consultantChange.milestone', 'Milestone')}
             >
               <option value="">{tx('consultantChange.wholeEngagement', 'Whole engagement')}</option>
@@ -171,14 +171,14 @@ function EngagementChanges({ sessionId, deliverables, sessionStatus, onChanged }
                 value={formTitle}
                 onChange={(event) => setFormTitle(event.target.value)}
                 placeholder={tx('consultantChange.newTitlePlaceholder', 'New milestone title (optional)')}
-                className="w-full rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-white outline-none focus:border-orange-500"
+                className="w-full rounded-xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2 text-xs text-fg-white outline-none focus:border-line-orange-500"
               />
               <textarea
                 value={formDescription}
                 onChange={(event) => setFormDescription(event.target.value)}
                 placeholder={tx('consultantChange.newDescriptionPlaceholder', 'New scope or description')}
                 rows={2}
-                className="w-full rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-white outline-none focus:border-orange-500"
+                className="w-full rounded-xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2 text-xs text-fg-white outline-none focus:border-line-orange-500"
               />
             </>
           )}
@@ -187,7 +187,7 @@ function EngagementChanges({ sessionId, deliverables, sessionStatus, onChanged }
               type="date"
               value={formDueDate}
               onChange={(event) => setFormDueDate(event.target.value)}
-              className="w-full rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-white outline-none focus:border-orange-500"
+              className="w-full rounded-xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2 text-xs text-fg-white outline-none focus:border-line-orange-500"
               aria-label={tx('consultantChange.newDueDate', 'New due date')}
             />
           )}
@@ -199,7 +199,7 @@ function EngagementChanges({ sessionId, deliverables, sessionStatus, onChanged }
               value={formAmount}
               onChange={(event) => setFormAmount(event.target.value)}
               placeholder={t('consultantChange.amountPlaceholderCurrency', { currency: feeCurrency || '' })}
-              className="w-full rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-white outline-none focus:border-orange-500"
+              className="w-full rounded-xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2 text-xs text-fg-white outline-none focus:border-line-orange-500"
             />
           )}
           <textarea
@@ -207,14 +207,14 @@ function EngagementChanges({ sessionId, deliverables, sessionStatus, onChanged }
             onChange={(event) => setFormReason(event.target.value)}
             placeholder={tx('consultantChange.reasonPlaceholder', 'Why is this change needed? (at least 10 characters)')}
             rows={2}
-            className="w-full rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-white outline-none focus:border-orange-500"
+            className="w-full rounded-xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2 text-xs text-fg-white outline-none focus:border-line-orange-500"
           />
           <button
             type="button"
             onClick={submitRequest}
             disabled={busy === 'submit-request' || formReason.trim().length < 10
               || (formType === 'additional_fee' && feeAmountMinor(formAmount, feeCurrency) == null)}
-            className="rounded-xl bg-orange-500 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-600 disabled:opacity-60"
+            className="rounded-xl bg-solid-orange px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85"
             data-track="ui.d91e4e0189.7"
           >
             {tx('consultantChange.submitRequest', 'Send change request')}
@@ -225,8 +225,8 @@ function EngagementChanges({ sessionId, deliverables, sessionStatus, onChanged }
         <p className="text-xs text-fg-gray-muted">{tx('consultantChange.empty', 'No changes yet.')}</p>
       )}
       {requests.map((request) => (
-        <div key={request.id} className="rounded-xl border border-gray-800 p-3">
-          <p className="text-sm font-semibold text-white">
+        <div key={request.id} className="rounded-xl border border-line-gray-800 p-3">
+          <p className="text-sm font-semibold text-fg-white">
             {tx(`consultantChange.types.${request.requestType}`, request.requestType.replace(/_/g, ' '))}
             {request.deliverableName ? ` • ${request.deliverableName}` : ''}
           </p>
@@ -254,7 +254,7 @@ function EngagementChanges({ sessionId, deliverables, sessionStatus, onChanged }
                 type="button"
                 onClick={() => runAction(`approve-${request.id}`, () => changesApi.approveContractorChangeRequest(sessionId, request.id), 'consultantChange.approved')}
                 disabled={busy === `approve-${request.id}`}
-                className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                className="rounded-xl bg-solid-emerald px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-emerald-hover disabled:opacity-85"
                 data-track="ui.d91e4e0189.8"
               >
                 {tx('consultantChange.approve', 'Approve')}
@@ -264,13 +264,13 @@ function EngagementChanges({ sessionId, deliverables, sessionStatus, onChanged }
                 value={rejectReasons[request.id] || ''}
                 onChange={(event) => setRejectReasons((prev) => ({ ...prev, [request.id]: event.target.value }))}
                 placeholder={tx('consultantChange.rejectReasonPlaceholder', 'Reason for declining (required)')}
-                className="min-w-[200px] flex-1 rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-white outline-none focus:border-orange-500"
+                className="min-w-[200px] flex-1 rounded-xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2 text-xs text-fg-white outline-none focus:border-line-orange-500"
               />
               <button
                 type="button"
                 onClick={() => runAction(`reject-${request.id}`, () => changesApi.rejectContractorChangeRequest(sessionId, request.id, (rejectReasons[request.id] || '').trim()), 'consultantChange.rejected')}
                 disabled={busy === `reject-${request.id}` || (rejectReasons[request.id] || '').trim().length < 10}
-                className="rounded-xl border border-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray-strong hover:bg-white/5 disabled:opacity-60"
+                className="rounded-xl border border-line-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray-strong hover:bg-veil/5 disabled:opacity-85"
                 data-track="ui.d91e4e0189.9"
               >
                 {tx('consultantChange.reject', 'Decline')}
@@ -282,7 +282,7 @@ function EngagementChanges({ sessionId, deliverables, sessionStatus, onChanged }
               type="button"
               onClick={() => runAction(`withdraw-${request.id}`, () => changesApi.withdrawContractorChangeRequest(sessionId, request.id), 'consultantChange.withdrawn')}
               disabled={busy === `withdraw-${request.id}`}
-              className="mt-2 rounded-xl border border-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray-strong hover:bg-white/5 disabled:opacity-60"
+              className="mt-2 rounded-xl border border-line-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray-strong hover:bg-veil/5 disabled:opacity-85"
               data-track="ui.d91e4e0189.10"
             >
               {tx('consultantChange.withdraw', 'Withdraw request')}
@@ -423,14 +423,14 @@ function EngagementConfidentiality({ sessionId, deliverables, onChanged }) {
   };
 
   return (
-    <div className="mt-3 space-y-3 rounded-xl border border-gray-800 bg-gray-900/50 p-3">
+    <div className="mt-3 space-y-3 rounded-xl border border-line-gray-800 bg-surf-gray-900/50 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold text-white">{tx('consultantConfidentiality.title', 'Confidentiality')}</h4>
+        <h4 className="text-sm font-semibold text-fg-white">{tx('consultantConfidentiality.title', 'Confidentiality')}</h4>
         <button
           type="button"
           onClick={exportRecord}
           disabled={busy === 'export'}
-          className="rounded-xl border border-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray-strong hover:bg-white/5 disabled:opacity-60" data-track="ui.d91e4e0189.14"
+          className="rounded-xl border border-line-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray-strong hover:bg-veil/5 disabled:opacity-85" data-track="ui.d91e4e0189.14"
         >
           {tx('consultantConfidentiality.export', 'Export engagement record')}
         </button>
@@ -451,7 +451,7 @@ function EngagementConfidentiality({ sessionId, deliverables, onChanged }) {
                   type="button"
                   onClick={() => removeParticipant(party.id)}
                   disabled={busy === `remove-${party.id}`}
-                  className="font-semibold text-fg-gray-muted hover:text-fg-red disabled:opacity-60" data-track="ui.d91e4e0189.15"
+                  className="font-semibold text-fg-gray-muted hover:text-fg-red disabled:opacity-85" data-track="ui.d91e4e0189.15"
                 >
                   {tx('consultantConfidentiality.remove', 'Remove')}
                 </button>
@@ -469,12 +469,12 @@ function EngagementConfidentiality({ sessionId, deliverables, onChanged }) {
             onChange={(event) => setEmail(event.target.value)}
             placeholder={tx('consultantConfidentiality.participantEmailPlaceholder', 'Participant email')}
             aria-label={tx('consultantConfidentiality.participantEmailPlaceholder', 'Participant email')}
-            className="min-w-[200px] flex-1 rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-white outline-none focus:border-orange-500"
+            className="min-w-[200px] flex-1 rounded-xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2 text-xs text-fg-white outline-none focus:border-line-orange-500"
           />
           <select
             value={role}
             onChange={(event) => setRole(event.target.value)}
-            className="rounded-lg border border-gray-700 bg-gray-900 px-2 py-2 text-xs text-fg-gray-strong"
+            className="rounded-lg border border-line-gray-700 bg-surf-gray-900 px-2 py-2 text-xs text-fg-gray-strong"
             aria-label={tx('consultantConfidentiality.participantRole', 'Role')}
           >
             <option value="site_contact">{tx('consultantConfidentiality.roles.site_contact', 'Site contact')}</option>
@@ -484,7 +484,7 @@ function EngagementConfidentiality({ sessionId, deliverables, onChanged }) {
             type="button"
             onClick={addParticipant}
             disabled={busy === 'add-participant' || !email.trim()}
-            className="rounded-xl bg-orange-500 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-600 disabled:opacity-60" data-track="ui.d91e4e0189.16"
+            className="rounded-xl bg-solid-orange px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85" data-track="ui.d91e4e0189.16"
           >
             {tx('consultantConfidentiality.addParticipant', 'Add participant')}
           </button>
@@ -507,7 +507,7 @@ function EngagementConfidentiality({ sessionId, deliverables, onChanged }) {
               type="button"
               onClick={acknowledge}
               disabled={busy === 'acknowledge'}
-              className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60" data-track="ui.d91e4e0189.17"
+              className="rounded-xl bg-solid-emerald px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-emerald-hover disabled:opacity-85" data-track="ui.d91e4e0189.17"
             >
               {tx('consultantConfidentiality.acknowledge', 'Acknowledge confidentiality')}
             </button>
@@ -526,8 +526,8 @@ function EngagementConfidentiality({ sessionId, deliverables, onChanged }) {
               const visibility = visibilityDrafts[doc.id] || doc.visibility;
               const expiry = expiryDrafts[doc.id] ?? (doc.expired ? '' : (doc.expiresAt ? String(doc.expiresAt).slice(0, 10) : ''));
               return (
-                <li key={doc.id} className="rounded-xl border border-gray-800 p-3">
-                  <p className="text-xs font-semibold text-white">{doc.originalName}</p>
+                <li key={doc.id} className="rounded-xl border border-line-gray-800 p-3">
+                  <p className="text-xs font-semibold text-fg-white">{doc.originalName}</p>
                   <p className="mt-0.5 text-xs text-fg-gray-muted">
                     {tx(`consultantConfidentiality.visibility${visibility === 'shared' ? 'Shared' : visibility === 'client_only' ? 'ClientOnly' : visibility === 'consultant_only' ? 'ConsultantOnly' : visibility === 'limited' ? 'Limited' : 'Internal'}`, visibility.replace(/_/g, ' '))}
                     {doc.expired ? (
@@ -542,7 +542,7 @@ function EngagementConfidentiality({ sessionId, deliverables, onChanged }) {
                     <select
                       value={visibility}
                       onChange={(event) => setVisibilityDrafts((prev) => ({ ...prev, [doc.id]: event.target.value }))}
-                      className="rounded-lg border border-gray-700 bg-gray-900 px-2 py-1 text-xs text-fg-gray-strong"
+                      className="rounded-lg border border-line-gray-700 bg-surf-gray-900 px-2 py-1 text-xs text-fg-gray-strong"
                       aria-label={tx('consultantConfidentiality.visibility', 'Who can see this')}
                     >
                       <option value="shared">{tx('consultantConfidentiality.visibilityShared', 'Shared with client')}</option>
@@ -556,7 +556,7 @@ function EngagementConfidentiality({ sessionId, deliverables, onChanged }) {
                         setExpiryDrafts((prev) => ({ ...prev, [doc.id]: event.target.value }));
                         setClearedExpiry((prev) => ({ ...prev, [doc.id]: false }));
                       }}
-                      className="rounded-lg border border-gray-700 bg-gray-900 px-2 py-1 text-xs text-fg-gray-strong"
+                      className="rounded-lg border border-line-gray-700 bg-surf-gray-900 px-2 py-1 text-xs text-fg-gray-strong"
                       aria-label={tx('consultantConfidentiality.setExpiry', 'Set expiry')}
                     />
                     <button
@@ -565,7 +565,7 @@ function EngagementConfidentiality({ sessionId, deliverables, onChanged }) {
                         setExpiryDrafts((prev) => ({ ...prev, [doc.id]: '' }));
                         setClearedExpiry((prev) => ({ ...prev, [doc.id]: true }));
                       }}
-                      className="rounded-lg border border-gray-700 px-2 py-1 text-xs text-fg-gray hover:bg-white/5" data-track="ui.d91e4e0189.18"
+                      className="rounded-lg border border-line-gray-700 px-2 py-1 text-xs text-fg-gray hover:bg-veil/5" data-track="ui.d91e4e0189.18"
                     >
                       {tx('consultantConfidentiality.clearExpiry', 'Clear expiry')}
                     </button>
@@ -573,7 +573,7 @@ function EngagementConfidentiality({ sessionId, deliverables, onChanged }) {
                       type="button"
                       onClick={() => saveSharing(doc)}
                       disabled={busy === `sharing-${doc.id}`}
-                      className="rounded-xl bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-600 disabled:opacity-60" data-track="ui.d91e4e0189.19"
+                      className="rounded-xl bg-solid-orange px-3 py-1.5 text-xs font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85" data-track="ui.d91e4e0189.19"
                     >
                       {tx('consultantConfidentiality.saveSharing', 'Save sharing')}
                     </button>
@@ -678,11 +678,11 @@ function EngagementCloseout({ sessionId, sessionStatus, onChanged }) {
   ).then(() => { setFollowUpDue(''); setFollowUpNote(''); });
 
   return (
-    <div className="mt-3 space-y-3 rounded-xl border border-gray-800 bg-gray-900/50 p-3">
+    <div className="mt-3 space-y-3 rounded-xl border border-line-gray-800 bg-surf-gray-900/50 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-sm font-semibold text-white">{t('consultantCloseout.title')}</h4>
+        <h4 className="text-sm font-semibold text-fg-white">{t('consultantCloseout.title')}</h4>
         {archived && (
-          <span className="rounded-xl bg-gray-700/40 px-3 py-2 text-xs font-semibold text-fg-gray">
+          <span className="rounded-xl bg-surf-gray-700/40 px-3 py-2 text-xs font-semibold text-fg-gray">
             {t('consultantCloseout.archived')}
           </span>
         )}
@@ -728,13 +728,13 @@ function EngagementCloseout({ sessionId, sessionStatus, onChanged }) {
             placeholder={t('consultantCloseout.confirmNotePlaceholder')}
             aria-label={t('consultantCloseout.confirmNotePlaceholder')}
             disabled={!canConfirm}
-            className="min-w-[200px] flex-1 rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-white outline-none focus:border-orange-500 disabled:opacity-60"
+            className="min-w-[200px] flex-1 rounded-xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2 text-xs text-fg-white outline-none focus:border-line-orange-500 disabled:opacity-85"
           />
           <button
             type="button"
             onClick={() => runAction('confirm', () => closeoutApi.confirmContractorCloseout(sessionId, { note: confirmNote.trim() || null }), 'consultantCloseout.confirmedToast')}
             disabled={!canConfirm || busy === 'confirm'}
-            className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60" data-track="ui.d91e4e0189.21"
+            className="rounded-xl bg-solid-emerald px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-emerald-hover disabled:opacity-85" data-track="ui.d91e4e0189.21"
           >
             {t('consultantCloseout.confirm')}
           </button>
@@ -758,7 +758,7 @@ function EngagementCloseout({ sessionId, sessionStatus, onChanged }) {
             type="button"
             onClick={() => runAction('request-feedback', () => closeoutApi.requestContractorFeedback(sessionId, {}), 'consultantCloseout.feedbackRequested')}
             disabled={!completed || archived || busy === 'request-feedback'}
-            className="mt-1 rounded-xl border border-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray-strong hover:bg-white/5 disabled:opacity-60" data-track="ui.d91e4e0189.22"
+            className="mt-1 rounded-xl border border-line-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray-strong hover:bg-veil/5 disabled:opacity-85" data-track="ui.d91e4e0189.22"
           >
             {t('consultantCloseout.requestFeedback')}
           </button>
@@ -784,7 +784,7 @@ function EngagementCloseout({ sessionId, sessionStatus, onChanged }) {
                   type="button"
                   onClick={() => runAction(`follow-up-done-${item.id}`, () => closeoutApi.updateContractorFollowUp(sessionId, item.id, { status: 'done' }), 'consultantCloseout.followUpDone')}
                   disabled={archived || busy === `follow-up-done-${item.id}`}
-                  className="font-semibold text-fg-emerald hover:text-fg-emerald-strong disabled:opacity-60" data-track="ui.d91e4e0189.23"
+                  className="font-semibold text-fg-emerald hover:text-fg-emerald-strong disabled:opacity-85" data-track="ui.d91e4e0189.23"
                 >
                   {t('consultantCloseout.markDone')}
                 </button>
@@ -792,7 +792,7 @@ function EngagementCloseout({ sessionId, sessionStatus, onChanged }) {
                   type="button"
                   onClick={() => runAction(`follow-up-cancel-${item.id}`, () => closeoutApi.updateContractorFollowUp(sessionId, item.id, { status: 'cancelled' }), 'consultantCloseout.followUpCancelled')}
                   disabled={archived || busy === `follow-up-cancel-${item.id}`}
-                  className="font-semibold text-fg-gray-muted hover:text-fg-red disabled:opacity-60" data-track="ui.d91e4e0189.24"
+                  className="font-semibold text-fg-gray-muted hover:text-fg-red disabled:opacity-85" data-track="ui.d91e4e0189.24"
                 >
                   {t('consultantCloseout.cancel')}
                 </button>
@@ -807,13 +807,13 @@ function EngagementCloseout({ sessionId, sessionStatus, onChanged }) {
               value={followUpDue}
               onChange={(event) => setFollowUpDue(event.target.value)}
               aria-label={t('consultantCloseout.dueLabel', { date: '' })}
-              className="rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-white outline-none focus:border-orange-500"
+              className="rounded-xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2 text-xs text-fg-white outline-none focus:border-line-orange-500"
             />
             <select
               value={followUpKind}
               onChange={(event) => setFollowUpKind(event.target.value)}
               aria-label={t('consultantCloseout.followUpTitle')}
-              className="rounded-lg border border-gray-700 bg-gray-900 px-2 py-2 text-xs text-fg-gray-strong"
+              className="rounded-lg border border-line-gray-700 bg-surf-gray-900 px-2 py-2 text-xs text-fg-gray-strong"
             >
               <option value="check_in">{t('consultantCloseout.followUpKindCheckIn')}</option>
               <option value="review">{t('consultantCloseout.followUpKindReview')}</option>
@@ -826,13 +826,13 @@ function EngagementCloseout({ sessionId, sessionStatus, onChanged }) {
               onChange={(event) => setFollowUpNote(event.target.value)}
               placeholder={t('consultantCloseout.followUpTitle')}
               aria-label={t('consultantCloseout.followUpTitle')}
-              className="min-w-[160px] flex-1 rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-white outline-none focus:border-orange-500"
+              className="min-w-[160px] flex-1 rounded-xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2 text-xs text-fg-white outline-none focus:border-line-orange-500"
             />
             <button
               type="button"
               onClick={scheduleFollowUp}
               disabled={!followUpDue || busy === 'schedule-follow-up'}
-              className="rounded-xl bg-orange-500 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-600 disabled:opacity-60" data-track="ui.d91e4e0189.25"
+              className="rounded-xl bg-solid-orange px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85" data-track="ui.d91e4e0189.25"
             >
               {t('consultantCloseout.scheduleFollowUp')}
             </button>
@@ -846,7 +846,7 @@ function EngagementCloseout({ sessionId, sessionStatus, onChanged }) {
             type="button"
             onClick={() => runAction('unarchive', () => closeoutApi.unarchiveContractorEngagement(sessionId), 'consultantCloseout.unarchivedToast')}
             disabled={busy === 'unarchive'}
-            className="rounded-xl border border-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray-strong hover:bg-white/5 disabled:opacity-60" data-track="ui.d91e4e0189.26"
+            className="rounded-xl border border-line-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray-strong hover:bg-veil/5 disabled:opacity-85" data-track="ui.d91e4e0189.26"
           >
             {t('consultantCloseout.unarchive')}
           </button>
@@ -856,7 +856,7 @@ function EngagementCloseout({ sessionId, sessionStatus, onChanged }) {
               type="button"
               onClick={() => runAction('archive', () => closeoutApi.archiveContractorEngagement(sessionId), 'consultantCloseout.archivedToast')}
               disabled={!closeout?.checklist?.archiveEligible || busy === 'archive'}
-              className="rounded-xl bg-orange-500 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-600 disabled:opacity-60" data-track="ui.d91e4e0189.27"
+              className="rounded-xl bg-solid-orange px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85" data-track="ui.d91e4e0189.27"
             >
               {t('consultantCloseout.archive')}
             </button>
@@ -917,7 +917,7 @@ function AddMilestoneForm({ sessionId, sessionStatus, onAdded }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="rounded-xl border border-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray-strong hover:bg-white/5"
+        className="rounded-xl border border-line-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray-strong hover:bg-veil/5"
         data-track="ui.d91e4e0189.30"
       >
         {t('consultantDeliverable.addMilestone.title')}
@@ -926,7 +926,7 @@ function AddMilestoneForm({ sessionId, sessionStatus, onAdded }) {
   }
 
   return (
-    <div className="space-y-2 rounded-xl border border-gray-800 bg-gray-900/50 p-3">
+    <div className="space-y-2 rounded-xl border border-line-gray-800 bg-surf-gray-900/50 p-3">
       <input
         type="text"
         value={name}
@@ -934,13 +934,13 @@ function AddMilestoneForm({ sessionId, sessionStatus, onAdded }) {
         placeholder={t('consultantDeliverable.addMilestone.namePlaceholder')}
         aria-label={t('consultantDeliverable.addMilestone.namePlaceholder')}
         maxLength={255}
-        className="w-full rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-white outline-none focus:border-orange-500"
+        className="w-full rounded-xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2 text-xs text-fg-white outline-none focus:border-line-orange-500"
       />
       <div className="flex flex-wrap gap-2">
         <select
           value={deliverableType}
           onChange={(event) => setDeliverableType(event.target.value)}
-          className="rounded-lg border border-gray-700 bg-gray-900 px-2 py-1 text-xs text-fg-gray-strong"
+          className="rounded-lg border border-line-gray-700 bg-surf-gray-900 px-2 py-1 text-xs text-fg-gray-strong"
           aria-label={t('consultantDeliverable.addMilestone.type')}
         >
           {DELIVERABLE_TYPE_OPTIONS.map((option) => (
@@ -952,7 +952,7 @@ function AddMilestoneForm({ sessionId, sessionStatus, onAdded }) {
           value={dueDate}
           onChange={(event) => setDueDate(event.target.value)}
           aria-label={t('consultantDeliverable.addMilestone.dueDate')}
-          className="rounded-lg border border-gray-700 bg-gray-900 px-2 py-1 text-xs text-fg-gray-strong"
+          className="rounded-lg border border-line-gray-700 bg-surf-gray-900 px-2 py-1 text-xs text-fg-gray-strong"
         />
       </div>
       <textarea
@@ -962,14 +962,14 @@ function AddMilestoneForm({ sessionId, sessionStatus, onAdded }) {
         aria-label={t('consultantDeliverable.addMilestone.descriptionPlaceholder')}
         rows={2}
         maxLength={5000}
-        className="w-full rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-white outline-none focus:border-orange-500"
+        className="w-full rounded-xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2 text-xs text-fg-white outline-none focus:border-line-orange-500"
       />
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
           onClick={submit}
           disabled={busy}
-          className="rounded-xl bg-orange-500 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-600 disabled:opacity-60"
+          className="rounded-xl bg-solid-orange px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85"
           data-track="ui.d91e4e0189.31"
         >
           {t('consultantDeliverable.addMilestone.submit')}
@@ -978,7 +978,7 @@ function AddMilestoneForm({ sessionId, sessionStatus, onAdded }) {
           type="button"
           onClick={() => setOpen(false)}
           disabled={busy}
-          className="rounded-xl border border-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray-strong hover:bg-white/5 disabled:opacity-60"
+          className="rounded-xl border border-line-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray-strong hover:bg-veil/5 disabled:opacity-85"
           data-track="ui.d91e4e0189.32"
         >
           {t('common.cancel')}
@@ -1143,14 +1143,14 @@ export default function ConsultantEngagementsSection() {
         <button
           type="button"
           onClick={() => setShowArchived((prev) => !prev)}
-          className="rounded-xl border border-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray-strong hover:bg-white/5" data-track="ui.d91e4e0189.28"
+          className="rounded-xl border border-line-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray-strong hover:bg-veil/5" data-track="ui.d91e4e0189.28"
         >
           {showArchived ? t('consultantCloseout.hideArchived') : t('consultantCloseout.showArchived')}
         </button>
       </div>
       {dueFollowUps.length > 0 && (
-        <div className="rounded-2xl border border-gray-800 bg-[#111318] p-4">
-          <h4 className="text-sm font-semibold text-white">{t('consultantCloseout.dueSoonTitle')}</h4>
+        <div className="rounded-2xl border border-line-gray-800 bg-surf-hex-111318 p-4">
+          <h4 className="text-sm font-semibold text-fg-white">{t('consultantCloseout.dueSoonTitle')}</h4>
           <ul className="mt-2 space-y-1">
             {dueFollowUps.map((item) => (
               <li key={item.id} className="flex items-center justify-between gap-2 text-xs text-fg-gray">
@@ -1164,7 +1164,7 @@ export default function ConsultantEngagementsSection() {
                   type="button"
                   onClick={() => markDueFollowUpDone(item)}
                   disabled={busy === `due-done-${item.id}`}
-                  className="font-semibold text-fg-emerald hover:text-fg-emerald-strong disabled:opacity-60" data-track="ui.d91e4e0189.29"
+                  className="font-semibold text-fg-emerald hover:text-fg-emerald-strong disabled:opacity-85" data-track="ui.d91e4e0189.29"
                 >
                   {t('consultantCloseout.markDone')}
                 </button>
@@ -1178,7 +1178,7 @@ export default function ConsultantEngagementsSection() {
         const board = boards[sessionId] || [];
         const expanded = expandedId === sessionId;
         return (
-          <div key={sessionId} className="rounded-2xl border border-gray-800 bg-[#111318] p-4">
+          <div key={sessionId} className="rounded-2xl border border-line-gray-800 bg-surf-hex-111318 p-4">
             <button
               type="button"
               onClick={() => toggleExpand(sessionId)}
@@ -1187,7 +1187,7 @@ export default function ConsultantEngagementsSection() {
               data-track="ui.d91e4e0189.1"
             >
               <span>
-                <span className="block text-sm font-semibold text-white">{fmtTitle(engagement)}</span>
+                <span className="block text-sm font-semibold text-fg-white">{fmtTitle(engagement)}</span>
                 <span className="mt-0.5 block text-xs text-fg-gray-muted">
                   {tx(`consultantDeliverable.sessionStatus.${engagement.status}`, engagement.status)}
                   {' • '}
@@ -1203,15 +1203,15 @@ export default function ConsultantEngagementsSection() {
               <span className="text-xs font-semibold text-fg-orange-muted">{expanded ? '−' : '+'}</span>
             </button>
             {expanded && (
-              <div className="mt-3 space-y-3 border-t border-gray-800 pt-3">
+              <div className="mt-3 space-y-3 border-t border-line-gray-800 pt-3">
                 {board.length === 0 && (
                   <p className="text-sm text-fg-gray-muted">{tx('consultantDeliverable.noMilestones', 'No milestones on this engagement yet.')}</p>
                 )}
                 {board.map((item) => (
-                  <div key={item.id} className="rounded-xl border border-gray-800 bg-gray-900/50 p-3">
+                  <div key={item.id} className="rounded-xl border border-line-gray-800 bg-surf-gray-900/50 p-3">
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <p className="text-sm font-semibold text-white">{item.name}</p>
+                        <p className="text-sm font-semibold text-fg-white">{item.name}</p>
                         <p className="mt-0.5 text-xs text-fg-gray-muted">
                           {tx(`consultantProposal.deliverableTypes.${item.deliverable_type}`, (item.deliverable_type || 'other').replace(/_/g, ' '))}
                           {' • '}
@@ -1237,7 +1237,7 @@ export default function ConsultantEngagementsSection() {
                       <ul className="mt-2 space-y-1">
                         {item.documents.map((doc) => (
                           <li key={doc.id} className="flex items-center gap-2 text-xs text-fg-gray">
-                            <FileText className="h-3.5 w-3.5 shrink-0 text-gray-500" />
+                            <FileText className="h-3.5 w-3.5 shrink-0 text-fg-gray-muted" />
                             <span className="min-w-0 flex-1 truncate">{doc.originalName}</span>
                             <button
                               type="button"
@@ -1266,7 +1266,7 @@ export default function ConsultantEngagementsSection() {
                       <select
                         value={uploadVisibility[item.id] || 'shared'}
                         onChange={(event) => setUploadVisibility((prev) => ({ ...prev, [item.id]: event.target.value }))}
-                        className="rounded-lg border border-gray-700 bg-gray-900 px-2 py-1 text-xs text-fg-gray-strong"
+                        className="rounded-lg border border-line-gray-700 bg-surf-gray-900 px-2 py-1 text-xs text-fg-gray-strong"
                         aria-label={tx('consultantDeliverable.visibility', 'Who can see the document')}
                       >
                         <option value="shared">{tx('consultantDeliverable.visibilityShared', 'Shared with client')}</option>
@@ -1279,7 +1279,7 @@ export default function ConsultantEngagementsSection() {
                           type="button"
                           onClick={() => moveStatus(sessionId, item.id, 'in_progress')}
                           disabled={busy === `status-${item.id}`}
-                          className="rounded-xl bg-orange-500 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-600 disabled:opacity-60"
+                          className="rounded-xl bg-solid-orange px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85"
                           data-track="ui.d91e4e0189.2"
                         >
                           {tx('consultantDeliverable.startWork', 'Start work')}
@@ -1293,13 +1293,13 @@ export default function ConsultantEngagementsSection() {
                             onChange={(event) => setDraftNotes((prev) => ({ ...prev, [item.id]: event.target.value }))}
                             placeholder={tx('consultantDeliverable.draftNotePlaceholder', 'Draft note for the client…')}
                             aria-label={tx('consultantDeliverable.draftNotePlaceholder', 'Draft note for the client…')}
-                            className="min-w-[200px] flex-1 rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs text-white outline-none focus:border-orange-500"
+                            className="min-w-[200px] flex-1 rounded-xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2 text-xs text-fg-white outline-none focus:border-line-orange-500"
                           />
                           <button
                             type="button"
                             onClick={() => deliverDraft(sessionId, item)}
                             disabled={busy === `draft-${item.id}`}
-                            className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                            className="rounded-xl bg-solid-emerald px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-emerald-hover disabled:opacity-85"
                             data-track="ui.d91e4e0189.3"
                           >
                             {tx('consultantDeliverable.deliverDraft', 'Deliver draft')}
@@ -1308,7 +1308,7 @@ export default function ConsultantEngagementsSection() {
                             type="button"
                             onClick={() => moveStatus(sessionId, item.id, 'completed')}
                             disabled={busy === `status-${item.id}`}
-                            className="rounded-xl border border-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray-strong hover:bg-white/5 disabled:opacity-60"
+                            className="rounded-xl border border-line-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray-strong hover:bg-veil/5 disabled:opacity-85"
                             data-track="ui.d91e4e0189.4"
                           >
                             {tx('consultantDeliverable.markComplete', 'Mark complete')}
@@ -1321,7 +1321,7 @@ export default function ConsultantEngagementsSection() {
                             type="button"
                             onClick={() => moveStatus(sessionId, item.id, 'completed')}
                             disabled={busy === `status-${item.id}`}
-                            className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                            className="rounded-xl bg-solid-emerald px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-emerald-hover disabled:opacity-85"
                             data-track="ui.d91e4e0189.4"
                           >
                             {tx('consultantDeliverable.markComplete', 'Mark complete')}
@@ -1330,7 +1330,7 @@ export default function ConsultantEngagementsSection() {
                             type="button"
                             onClick={() => moveStatus(sessionId, item.id, 'in_progress')}
                             disabled={busy === `status-${item.id}`}
-                            className="rounded-xl border border-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray-strong hover:bg-white/5 disabled:opacity-60"
+                            className="rounded-xl border border-line-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray-strong hover:bg-veil/5 disabled:opacity-85"
                             data-track="ui.d91e4e0189.5"
                           >
                             {tx('consultantDeliverable.revise', 'Back to in progress')}

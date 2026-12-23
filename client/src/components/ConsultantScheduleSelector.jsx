@@ -406,7 +406,7 @@ export default function ConsultantScheduleSelector({
               ))}
             </select>
             {meetingType === 'in_person' && (
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="mt-1 text-xs text-fg-gray-muted">
                 {t('scheduling.inPersonHint')}
               </p>
             )}

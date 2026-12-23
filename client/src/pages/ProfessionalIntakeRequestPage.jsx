@@ -176,7 +176,7 @@ export default function ProfessionalIntakeRequestPage() {
               <label>{t('professionalIntakePage.form.budget.label')}</label>
               <input value={form.budget_notes} onChange={(e) => updateField('budget_notes', e.target.value)} placeholder={t('professionalIntakePage.form.budget.placeholder')} />
             </div>
-            <div className="mt-4 rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-4 text-sm text-fg-gray">
+            <div className="mt-4 rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-4 text-sm text-fg-gray">
               <p><strong>{t('professionalIntakePage.form.documentChecklist.title')}:</strong> {(workspace?.settings?.document_checklist || []).join(', ') || t('professionalIntakePage.form.documentChecklist.fallback')}</p>
               <p className="mt-3"><strong>{t('professionalIntakePage.form.obligationChecklist.title')}:</strong> {(workspace?.settings?.obligation_types || []).join(', ') || t('professionalIntakePage.form.obligationChecklist.fallback')}</p>
             </div>

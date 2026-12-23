@@ -152,7 +152,7 @@ export default function StarterSetTab({ t, data, sectorName, sectorSub, onSaved 
                 {navSectors.map((s) => <span key={s.key} className="whitespace-nowrap">{t(`accessControl.sectorNav.${s.key}`)}</span>)}
               </div>
               <div className="p-3">
-                <p className="text-[11px] font-extrabold uppercase tracking-wide text-gray-600 dark:text-gray-400">{t('accessControl.home.navHome')}</p>
+                <p className="text-[11px] font-extrabold uppercase tracking-wide text-fg-gray dark:text-gray-400">{t('accessControl.home.navHome')}</p>
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   {navSectors.map((s) => (
                     <div key={s.key} className="flex items-start gap-2 rounded-xl border border-gray-200 bg-white p-2.5 dark:border-gray-800 dark:bg-[#111318]">
@@ -164,7 +164,7 @@ export default function StarterSetTab({ t, data, sectorName, sectorSub, onSaved 
                     </div>
                   ))}
                   <div className="col-span-2 flex items-center gap-2 rounded-xl border border-dashed border-gray-300 bg-white/60 p-2.5 dark:border-gray-700 dark:bg-transparent">
-                    <span className="grid h-7 w-7 place-items-center rounded-lg bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-slate-300"><Sparkles className="h-3.5 w-3.5" aria-hidden="true" /></span>
+                    <span className="grid h-7 w-7 place-items-center rounded-lg bg-slate-100 text-fg-slate dark:bg-white/5 dark:text-slate-300"><Sparkles className="h-3.5 w-3.5" aria-hidden="true" /></span>
                     <span>
                       <b className="block text-xs text-gray-900 dark:text-white">{t('accessControl.home.moreTitle')}</b>
                       <span className={`text-[11px] ${muted}`}>{t('accessControl.home.moreBody')}</span>
@@ -181,7 +181,7 @@ export default function StarterSetTab({ t, data, sectorName, sectorSub, onSaved 
       </div>
 
       {asking ? (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/45 p-4" role="dialog" aria-modal="true" aria-labelledby="starter-save-title">
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-surf-slate-900/45 p-4" role="dialog" aria-modal="true" aria-labelledby="starter-save-title">
           <div className={`${panel} w-full max-w-md p-5 shadow-xl`}>
             <h2 id="starter-save-title" className="text-lg font-bold text-gray-900 dark:text-white">{t(`${K}.starter.saveTitle`)}</h2>
             <p className={`mt-1 text-sm ${muted}`}>{t(`${K}.starter.saveBody`, { count: keys.length, days })}</p>

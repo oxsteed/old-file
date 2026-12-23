@@ -25,25 +25,25 @@ function normalizeCase(responseData) {
 
 function tone(status) {
   const map = {
-    new: 'bg-emerald-500/15 text-fg-emerald border-emerald-500/20',
-    awaiting_restaurant: 'bg-blue-500/15 text-fg-blue border-blue-500/20',
-    awaiting_customer: 'bg-yellow-500/15 text-fg-yellow border-yellow-500/20',
-    awaiting_oxsteed: 'bg-violet-500/15 text-fg-violet border-violet-500/20',
-    awaiting_runner: 'bg-sky-500/15 text-fg-sky border-sky-500/20',
-    investigating: 'bg-orange-500/15 text-fg-orange border-orange-500/20',
-    resolution_offered: 'bg-amber-500/15 text-fg-amber border-amber-500/20',
-    resolved: 'bg-emerald-500/15 text-fg-emerald border-emerald-500/20',
+    new: 'bg-emerald-500/15 text-fg-emerald border-line-emerald-500/55',
+    awaiting_restaurant: 'bg-blue-500/15 text-fg-blue border-line-blue-500/55',
+    awaiting_customer: 'bg-yellow-500/15 text-fg-yellow border-line-yellow-500/55',
+    awaiting_oxsteed: 'bg-violet-500/15 text-fg-violet border-line-violet-500/55',
+    awaiting_runner: 'bg-sky-500/15 text-fg-sky border-line-sky-500/55',
+    investigating: 'bg-orange-500/15 text-fg-orange border-line-orange-500/55',
+    resolution_offered: 'bg-amber-500/15 text-fg-amber border-line-amber-500/55',
+    resolved: 'bg-emerald-500/15 text-fg-emerald border-line-emerald-500/55',
     closed: 'bg-slate-500/15 text-fg-slate border-slate-500/20',
-    reopened: 'bg-rose-500/15 text-fg-rose border-rose-500/20',
-    escalated: 'bg-fuchsia-500/15 text-fg-fuchsia border-fuchsia-500/20',
+    reopened: 'bg-rose-500/15 text-fg-rose border-line-rose-500/55',
+    escalated: 'bg-fuchsia-500/15 text-fg-fuchsia border-line-fuchsia-500/55',
   };
-  return map[status] || 'bg-white/5 text-fg-slate border-white/10';
+  return map[status] || 'bg-veil/5 text-fg-slate border-veil/10';
 }
 
 function Section({ title, icon: Icon, children }) {
   return (
-    <section className="rounded-3xl border border-white/10 bg-slate-950/75 p-5 shadow-sm">
-      <div className="mb-4 flex items-center gap-2 text-white">
+    <section className="rounded-3xl border border-veil/10 bg-surf-slate-950/75 p-5 shadow-sm">
+      <div className="mb-4 flex items-center gap-2 text-fg-white">
         {Icon && <Icon size={18} className="text-fg-orange" />}
         <h2 className="text-lg font-semibold">{title}</h2>
       </div>
@@ -164,11 +164,11 @@ export default function RestaurantSupportCasePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-950 text-white">
+      <div className="min-h-screen bg-surf-slate-950 text-fg-white">
         <div className="mx-auto flex min-h-screen max-w-4xl items-center justify-center px-4">
-          <div className="animate-pulse rounded-3xl border border-white/10 bg-white/5 p-8 text-center">
-            <div className="mx-auto mb-4 h-12 w-12 rounded-2xl bg-white/10" />
-            <div className="h-5 w-52 rounded bg-white/10" />
+          <div className="animate-pulse rounded-3xl border border-veil/10 bg-veil/5 p-8 text-center">
+            <div className="mx-auto mb-4 h-12 w-12 rounded-2xl bg-veil/10" />
+            <div className="h-5 w-52 rounded bg-veil/10" />
           </div>
         </div>
       </div>
@@ -177,20 +177,20 @@ export default function RestaurantSupportCasePage() {
 
   if (error || !supportCase) {
     return (
-      <div className="min-h-screen bg-slate-950 text-white">
+      <div className="min-h-screen bg-surf-slate-950 text-fg-white">
         <PageMeta title={t('support.case', { defaultValue: 'Support case' })} noIndex />
         <div className="mx-auto flex min-h-screen max-w-4xl items-center justify-center px-4 py-12">
-          <div className="w-full max-w-xl rounded-3xl border border-white/10 bg-slate-950/80 p-8 text-center shadow-2xl">
+          <div className="w-full max-w-xl rounded-3xl border border-veil/10 bg-surf-slate-950/80 p-8 text-center shadow-2xl">
             <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-rose-500/10 text-fg-rose">
               <ShieldAlert size={28} />
             </div>
-            <h1 className="text-2xl font-semibold text-white">{t('support.caseUnavailable', { defaultValue: 'Support case unavailable' })}</h1>
+            <h1 className="text-2xl font-semibold text-fg-white">{t('support.caseUnavailable', { defaultValue: 'Support case unavailable' })}</h1>
             <p className="mt-3 text-fg-slate">{error || t('support.caseUnavailableBody', { defaultValue: 'We could not load this support case.' })}</p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <button
                 type="button"
                 onClick={loadCase}
-                className="inline-flex items-center gap-2 rounded-full bg-orange-500 px-5 py-3 font-semibold text-white transition hover:bg-orange-600"
+                className="inline-flex items-center gap-2 rounded-full bg-solid-orange px-5 py-3 font-semibold text-on-solid transition hover:bg-solid-orange-hover"
               >
                 <RefreshCw size={16} />
                 {t('common.retry', { defaultValue: 'Retry' })}
@@ -198,7 +198,7 @@ export default function RestaurantSupportCasePage() {
               <button
                 type="button"
                 onClick={() => navigate('/support')}
-                className="inline-flex items-center gap-2 rounded-full bg-white/5 px-5 py-3 font-semibold text-fg-slate-strong transition hover:bg-white/10"
+                className="inline-flex items-center gap-2 rounded-full bg-veil/5 px-5 py-3 font-semibold text-fg-slate-strong transition hover:bg-veil/10"
               >
                 <ArrowLeft size={16} />
                 {t('support.supportCenter', { defaultValue: 'Support' })}
@@ -211,7 +211,7 @@ export default function RestaurantSupportCasePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-950 via-slate-950 to-slate-900 text-white">
+    <div className="min-h-screen bg-gradient-to-b from-surf-slate-950 via-surf-slate-950 to-surf-slate-900 text-fg-white">
       <PageMeta title={caseTitle} noIndex />
 
       <div className="mx-auto max-w-5xl px-4 py-6 sm:py-10">
@@ -219,7 +219,7 @@ export default function RestaurantSupportCasePage() {
           <button
             type="button"
             onClick={() => navigate('/restaurants/support/cases')}
-            className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-fg-slate-strong transition hover:bg-white/10"
+            className="inline-flex items-center gap-2 rounded-full border border-veil/10 bg-veil/5 px-4 py-2 text-sm font-semibold text-fg-slate-strong transition hover:bg-veil/10"
           >
             <ArrowLeft size={16} />
             {t('restaurantSupport.myCases')}
@@ -233,21 +233,21 @@ export default function RestaurantSupportCasePage() {
           <div className="space-y-6">
             <Section title={caseTitle} icon={FileText}>
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+                <div className="rounded-2xl border border-veil/10 bg-veil/5 p-4">
                   <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.caseNumber', { defaultValue: 'Case number' })}</div>
-                  <div className="mt-2 text-lg font-semibold text-white">{supportCase.public_case_number}</div>
+                  <div className="mt-2 text-lg font-semibold text-fg-white">{supportCase.public_case_number}</div>
                 </div>
-                <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+                <div className="rounded-2xl border border-veil/10 bg-veil/5 p-4">
                   <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.restaurant', { defaultValue: 'Restaurant' })}</div>
-                  <div className="mt-2 text-lg font-semibold text-white">{supportCase.restaurant_name || t('common.none', { defaultValue: 'None' })}</div>
+                  <div className="mt-2 text-lg font-semibold text-fg-white">{supportCase.restaurant_name || t('common.none', { defaultValue: 'None' })}</div>
                 </div>
-                <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+                <div className="rounded-2xl border border-veil/10 bg-veil/5 p-4">
                   <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.priority', { defaultValue: 'Priority' })}</div>
-                  <div className="mt-2 text-lg font-semibold text-white">{supportCase.priority || 'normal'}</div>
+                  <div className="mt-2 text-lg font-semibold text-fg-white">{supportCase.priority || 'normal'}</div>
                 </div>
-                <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
+                <div className="rounded-2xl border border-veil/10 bg-veil/5 p-4">
                   <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.due', { defaultValue: 'Due' })}</div>
-                  <div className="mt-2 text-lg font-semibold text-white">{formatDateTime(supportCase.due_at)}</div>
+                  <div className="mt-2 text-lg font-semibold text-fg-white">{formatDateTime(supportCase.due_at)}</div>
                 </div>
               </div>
             </Section>
@@ -259,15 +259,15 @@ export default function RestaurantSupportCasePage() {
                     key={msg.id}
                     className={`rounded-2xl border p-4 ${
                       msg.sender_type === 'restaurant'
-                        ? 'border-blue-500/20 bg-blue-500/10'
+                        ? 'border-line-blue-500/55 bg-blue-500/10'
                         : msg.sender_type === 'customer'
-                          ? 'border-white/10 bg-white/5'
-                          : 'border-violet-500/20 bg-violet-500/10'
+                          ? 'border-veil/10 bg-veil/5'
+                          : 'border-line-violet-500/55 bg-violet-500/10'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <div className="font-semibold text-white">{msg.sender_type || 'system'}</div>
+                        <div className="font-semibold text-fg-white">{msg.sender_type || 'system'}</div>
                         <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">
                           {msg.internal_note ? t('support.internalNote', { defaultValue: 'Internal note' }) : t('support.message', { defaultValue: 'Message' })}
                         </div>
@@ -278,7 +278,7 @@ export default function RestaurantSupportCasePage() {
                   </article>
                 ))}
                 {!messages.length && (
-                  <div className="rounded-2xl border border-white/10 bg-white/5 p-5 text-fg-slate">
+                  <div className="rounded-2xl border border-veil/10 bg-veil/5 p-5 text-fg-slate">
                     {t('support.noMessages', { defaultValue: 'No messages yet.' })}
                   </div>
                 )}
@@ -312,7 +312,7 @@ export default function RestaurantSupportCasePage() {
               <Section title={t('support.relatedOrder', { defaultValue: 'Related order' })} icon={ExternalLink}>
                 <Link
                   to={`/food/orders/${relatedOrderId}`}
-                  className="inline-flex items-center gap-2 rounded-full bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600"
+                  className="inline-flex items-center gap-2 rounded-full bg-solid-orange px-4 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover"
                 >
                   {t('support.viewOrder', { defaultValue: 'View order' })}
                   <ExternalLink size={15} />
@@ -323,7 +323,7 @@ export default function RestaurantSupportCasePage() {
             {(supportCase.status === 'resolution_offered' || ['resolved', 'closed'].includes(supportCase.status)) && (
               <Section title={t('restaurantSupport.caseActions')} icon={ShieldAlert}>
                 <div className="space-y-3">
-                  {actionNotice && <p role="status" className="rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-3 text-sm text-fg-emerald-strong">{actionNotice}</p>}
+                  {actionNotice && <p role="status" className="rounded-2xl border border-line-emerald-400/65 bg-emerald-500/10 p-3 text-sm text-fg-emerald-strong">{actionNotice}</p>}
                   {supportCase.status === 'resolution_offered' && (
                     <>
                       {supportCase.final_resolution && (
@@ -333,7 +333,7 @@ export default function RestaurantSupportCasePage() {
                         type="button"
                         disabled={acting}
                         onClick={() => { if (window.confirm(t('restaurantSupport.confirmAccept'))) runCustomerAction('accept-resolution', 'restaurantSupport.accepted'); }}
-                        className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-60"
+                        className="inline-flex items-center gap-2 rounded-full bg-solid-emerald px-4 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-emerald-hover disabled:opacity-85"
                       >
                         {t('restaurantSupport.acceptResolution')}
                       </button>
@@ -344,7 +344,7 @@ export default function RestaurantSupportCasePage() {
                       type="button"
                       disabled={acting}
                       onClick={() => runCustomerAction('reopen', 'restaurantSupport.reopened')}
-                      className="inline-flex items-center gap-2 rounded-full bg-white/5 px-4 py-2.5 text-sm font-semibold text-fg-slate-strong transition hover:bg-white/10 disabled:opacity-60"
+                      className="inline-flex items-center gap-2 rounded-full bg-veil/5 px-4 py-2.5 text-sm font-semibold text-fg-slate-strong transition hover:bg-veil/10 disabled:opacity-85"
                     >
                       {t('restaurantSupport.reopen')}
                     </button>
@@ -359,10 +359,10 @@ export default function RestaurantSupportCasePage() {
                   value={message}
                   onChange={(e) => { setMessage(e.target.value); if (sendError) { setSendError(''); pendingMessageIdRef.current = null; } }}
                   rows={4}
-                  className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-fg-slate-strong outline-none placeholder:text-slate-500 focus:border-orange-400/60"
+                  className="w-full rounded-2xl border border-veil/10 bg-veil/5 px-4 py-3 text-fg-slate-strong outline-none placeholder:text-fg-slate-muted focus:border-line-orange-400/90"
                   placeholder={t('support.replyPlaceholder', { defaultValue: 'Add a message for the restaurant or OxSteed team…' })}
                 />
-                {sendError && <div role="alert" className="rounded-2xl border border-rose-400/30 bg-rose-500/10 p-3 text-sm text-fg-rose-strong"><div>{sendError}</div><button type="button" onClick={handleSubmit} disabled={sending || (!message.trim() && !attachmentFile)} className="mt-2 inline-flex items-center gap-2 font-semibold text-white underline disabled:opacity-60"><RefreshCw size={14} /> {t('common.retry', { defaultValue: 'Retry' })}</button></div>}
+                {sendError && <div role="alert" className="rounded-2xl border border-line-rose-400/65 bg-rose-500/10 p-3 text-sm text-fg-rose-strong"><div>{sendError}</div><button type="button" onClick={handleSubmit} disabled={sending || (!message.trim() && !attachmentFile)} className="mt-2 inline-flex items-center gap-2 font-semibold text-fg-white underline disabled:opacity-85"><RefreshCw size={14} /> {t('common.retry', { defaultValue: 'Retry' })}</button></div>}
                 <label className="block">
                   <span className="mb-1 block text-sm text-fg-slate">{t('support.uploadProofFile')}</span>
                   <input
@@ -370,11 +370,11 @@ export default function RestaurantSupportCasePage() {
                     type="file"
                     accept="image/*,.pdf"
                     onChange={(e) => setAttachmentFile(e.target.files?.[0] || null)}
-                    className="w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-fg-slate-strong outline-none file:mr-3 file:rounded-full file:border-0 file:bg-orange-500 file:px-4 file:py-1.5 file:text-sm file:font-semibold file:text-white focus:border-orange-400/60"
+                    className="w-full rounded-2xl border border-veil/10 bg-veil/5 px-4 py-3 text-sm text-fg-slate-strong outline-none file:mr-3 file:rounded-full file:border-0 file:bg-orange-500 file:px-4 file:py-1.5 file:text-sm file:font-semibold file:text-fg-white focus:border-line-orange-400/90"
                   />
                 </label>
                 {attachmentFile && (
-                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-2 text-sm text-fg-slate-strong">
+                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-veil/10 bg-veil/5 px-4 py-2 text-sm text-fg-slate-strong">
                     <span className="truncate">{attachmentFile.name}</span>
                     <button
                       type="button"
@@ -389,7 +389,7 @@ export default function RestaurantSupportCasePage() {
                   type="button"
                   onClick={handleSubmit}
                   disabled={sending}
-                  className="inline-flex items-center gap-2 rounded-full bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-full bg-solid-orange px-4 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:opacity-85"
                 >
                   <Send size={15} />
                   {sending ? t('common.sending', { defaultValue: 'Sending…' }) : t('support.saveUpdate', { defaultValue: 'Save update' })}
@@ -400,10 +400,10 @@ export default function RestaurantSupportCasePage() {
             <Section title={t('support.attachments', { defaultValue: 'Attachments' })} icon={Paperclip}>
               <div className="space-y-3">
                 {attachments.map((attachment) => (
-                  <article key={attachment.id} className="rounded-2xl border border-white/10 bg-white/5 p-4">
+                  <article key={attachment.id} className="rounded-2xl border border-veil/10 bg-veil/5 p-4">
                     <div className="flex items-center justify-between gap-3">
                       <div>
-                        <div className="font-semibold text-white">{attachment.file_name || attachment.file_url}</div>
+                        <div className="font-semibold text-fg-white">{attachment.file_name || attachment.file_url}</div>
                         <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{attachment.attachment_type || 'proof'}</div>
                       </div>
                       {attachment.file_url ? (
@@ -415,7 +415,7 @@ export default function RestaurantSupportCasePage() {
                   </article>
                 ))}
                 {!attachments.length && (
-                  <div className="rounded-2xl border border-white/10 bg-white/5 p-5 text-fg-slate">
+                  <div className="rounded-2xl border border-veil/10 bg-veil/5 p-5 text-fg-slate">
                     {t('support.noAttachments', { defaultValue: 'No attachments yet.' })}
                   </div>
                 )}
@@ -426,9 +426,9 @@ export default function RestaurantSupportCasePage() {
               <Section title={t('support.timeline', { defaultValue: 'Timeline' })} icon={Clock3}>
                 <div className="space-y-3">
                   {events.slice(-10).map((event) => (
-                    <div key={event.id} className="rounded-2xl border border-white/10 bg-white/5 p-4">
+                    <div key={event.id} className="rounded-2xl border border-veil/10 bg-veil/5 p-4">
                       <div className="flex items-center justify-between gap-3">
-                        <div className="font-semibold text-white">{String(event.event_type || 'event').replace(/_/g, ' ')}</div>
+                        <div className="font-semibold text-fg-white">{String(event.event_type || 'event').replace(/_/g, ' ')}</div>
                         <div className="text-xs text-fg-slate-muted">{formatDateTime(event.created_at)}</div>
                       </div>
                     </div>

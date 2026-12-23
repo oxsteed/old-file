@@ -63,7 +63,7 @@ export default function SupportHubPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
+    <div className="min-h-screen bg-surf-slate-950 text-fg-white">
       <PageMeta title={t('support.hub.title')} />
       <Navbar />
       <main className="mx-auto w-full max-w-3xl px-4 py-10">
@@ -80,7 +80,7 @@ export default function SupportHubPage() {
                 role="radio"
                 aria-checked={selected === area.id}
                 onClick={() => setSelected(area.id)}
-                className={`rounded-2xl border p-4 text-left ${selected === area.id ? 'border-orange-400 bg-orange-500/10' : 'border-slate-700 bg-slate-900'}`}
+                className={`rounded-2xl border p-4 text-left ${selected === area.id ? 'border-line-orange-400 bg-orange-500/10' : 'border-line-slate-700 bg-surf-slate-900'}`}
                 data-track-private
               >
                 <span className="font-semibold">{t(`support.hub.areas.${area.id}`)}</span>
@@ -95,7 +95,7 @@ export default function SupportHubPage() {
         </div>
 
         {truth && (
-          <div className="mt-4 rounded-2xl border border-slate-700 bg-slate-900 p-4 text-sm text-fg-slate-strong" aria-live="polite">
+          <div className="mt-4 rounded-2xl border border-line-slate-700 bg-surf-slate-900 p-4 text-sm text-fg-slate-strong" aria-live="polite">
             <p>{truth.staffed ? t('support.hub.staffed') : truth.fallbackStaffed ? t('support.hub.generalFallback') : t('support.hub.noStaff')}</p>
             <p className="mt-1">{t('support.hub.queueAhead', { count: truth.openQueue })}</p>
             {truth.medianWaitMinutes != null && (
@@ -106,33 +106,33 @@ export default function SupportHubPage() {
         )}
 
         {sentNumber ? (
-          <p className="mt-6 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4">
+          <p className="mt-6 rounded-2xl border border-line-emerald-500/65 bg-emerald-500/10 p-4">
             {t('support.hub.sent', { number: sentNumber })}
           </p>
         ) : (
           <form onSubmit={submit} className="mt-6 space-y-3" data-track-private>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-sm">{t('support.hub.name')}
-                <input required value={form.name} onChange={set('name')} className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2" />
+                <input required value={form.name} onChange={set('name')} className="mt-1 w-full rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-2" />
               </label>
               <label className="block text-sm">{t('support.hub.email')}
-                <input required type="email" value={form.email} onChange={set('email')} className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2" />
+                <input required type="email" value={form.email} onChange={set('email')} className="mt-1 w-full rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-2" />
               </label>
             </div>
             <label className="block text-sm">{t('support.hub.subject')}
-              <input value={form.subject} onChange={set('subject')} className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2" />
+              <input value={form.subject} onChange={set('subject')} className="mt-1 w-full rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-2" />
             </label>
             <label className="block text-sm">{t('support.hub.message')}
-              <textarea required rows={5} value={form.message} onChange={set('message')} className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2" />
+              <textarea required rows={5} value={form.message} onChange={set('message')} className="mt-1 w-full rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-2" />
             </label>
             <label className="block text-sm">{t('support.hub.priority')}
-              <select value={form.priority} onChange={set('priority')} className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2">
+              <select value={form.priority} onChange={set('priority')} className="mt-1 w-full rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-2">
                 {['low', 'normal', 'high', 'urgent'].map((level) => (
                   <option key={level} value={level}>{t(`support.hub.priorityLevels.${level}`)}</option>
                 ))}
               </select>
             </label>
-            <button type="submit" disabled={busy} className="rounded-xl bg-orange-600 px-5 py-2.5 font-semibold disabled:opacity-50" data-track-private>
+            <button type="submit" disabled={busy} className="rounded-xl bg-orange-600 px-5 py-2.5 font-semibold disabled:opacity-85" data-track-private>
               {busy ? t('support.hub.sending') : t('support.hub.send')}
             </button>
           </form>

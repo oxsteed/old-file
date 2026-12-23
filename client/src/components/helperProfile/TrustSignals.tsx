@@ -139,7 +139,7 @@ const TrustSignals: React.FC<TrustSignalsProps> = ({ helper }) => {
         <li key={idx} className="flex items-start gap-3">
           <div className={`${iconColorMap[signal.variant]} mt-0.5`}>{signal.icon}</div>
           <div className="flex-1 min-w-0">
-            <p className="text-xs text-gray-500 font-medium mb-0.5">
+            <p className="text-xs text-fg-gray-muted font-medium mb-0.5">
               {signal.label}
             </p>
             <p className="text-sm text-fg-gray truncate">

@@ -43,7 +43,7 @@ const routePath = (key) => adminRoute(key).path;
 const GROUP_HOME_AREA = { support: 'support', trust: 'trust', money: 'finance', operations: 'operations' };
 
 function GroupHeading({ group, t, onNavigate }) {
-  const className = 'mt-3 block px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-400 first:mt-0';
+  const className = 'mt-3 block px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-fg-gray dark:text-gray-400 first:mt-0';
   const area = GROUP_HOME_AREA[group];
   if (!area) return <p className={className}>{t(`adminNavGroups.${group}`)}</p>;
   return (
@@ -271,7 +271,7 @@ const navClass = ({ isActive }) =>
   `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium
    transition-all ${
     isActive
-      ? 'bg-orange-700 text-white hover:bg-orange-800'
+      ? 'bg-solid-orange text-on-solid hover:bg-solid-orange-hover'
       : 'text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800'
   }`;
 
@@ -442,7 +442,7 @@ export default function AdminLayout() {
           <div>
             <p className="font-bold text-gray-900 dark:text-white text-sm">OxSteed Admin</p>
             <p className={`text-xs font-medium mt-0.5 ${
-              isSuper ? 'text-orange-700 dark:text-orange-300' : 'text-gray-600 dark:text-gray-400'
+              isSuper ? 'text-orange-700 dark:text-orange-300' : 'text-fg-gray dark:text-gray-400'
             }`}>
               {isSuper ? t('adminNav.roleSuper') : t('adminNav.roleAdmin')}
             </p>
@@ -453,7 +453,7 @@ export default function AdminLayout() {
           type="button"
           onClick={closeSidebar}
           aria-label={t('closeMenu')}
-          className="lg:hidden text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition p-1" data-track-private
+          className="lg:hidden text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition p-1" data-track-private
         >
           <X size={18} />
         </button>
@@ -469,11 +469,11 @@ export default function AdminLayout() {
                 onClick={() => setTabSettingsOpen((open) => !open)}
                 aria-expanded={tabSettingsOpen}
                 aria-controls="admin-tab-settings"
-                className="flex min-w-0 items-center gap-2 text-start text-xs font-semibold text-gray-700 dark:text-gray-200 hover:text-gray-900 dark:hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-gray-900" data-track-private
+                className="flex min-w-0 items-center gap-2 text-start text-xs font-semibold text-gray-700 dark:text-gray-200 hover:text-gray-900 dark:hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-line-orange-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-gray-900" data-track-private
               >
                 <Settings2 size={14} className="shrink-0 text-orange-700 dark:text-orange-300" />
                 <span className="truncate">{t('adminNav.tabSettings')}</span>
-                <span className="rounded-full bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 text-[10px] font-medium text-gray-600 dark:text-gray-400">
+                <span className="rounded-full bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 text-[10px] font-medium text-fg-gray dark:text-gray-400">
                   {simpleMode ? t('adminNav.modeEssential') : t('adminNav.modeAll')}
                 </span>
               </button>
@@ -484,14 +484,14 @@ export default function AdminLayout() {
                 aria-label={simpleMode ? t('adminNav.switchToFullAria') : t('adminNav.switchToSimpleAria')}
                 onClick={toggleSimpleMode}
                 title={simpleMode ? t('adminNav.switchToFullTitle') : t('adminNav.switchToSimpleTitle')}
-                className={`relative h-5 w-9 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-gray-900 ${simpleMode ? 'bg-orange-500' : 'bg-gray-200 dark:bg-gray-700'}`} data-track-private
+                className={`relative h-5 w-9 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-line-orange-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-gray-900 ${simpleMode ? 'bg-orange-500' : 'bg-gray-200 dark:bg-gray-700'}`} data-track-private
               >
                 <span className={`absolute start-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${simpleMode ? 'translate-x-4 rtl:-translate-x-4' : 'translate-x-0'}`} />
               </button>
             </div>
             {tabSettingsOpen && (
               <div id="admin-tab-settings" className="border-t border-gray-200 dark:border-gray-800 px-3 pb-3 pt-2">
-                <p className="mb-2 text-[10px] leading-4 text-gray-600 dark:text-gray-400">
+                <p className="mb-2 text-[10px] leading-4 text-fg-gray dark:text-gray-400">
                   {t('adminNav.tabSettingsHelp')}
                 </p>
                 <div className="grid grid-cols-2 gap-2">
@@ -504,13 +504,13 @@ export default function AdminLayout() {
                       type="button"
                       onClick={() => setAdminNavMode(value)}
                       aria-pressed={simpleMode === value}
-                      className={`rounded-lg border px-2 py-2 text-start transition focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${simpleMode === value ? 'border-orange-700 bg-orange-500/10 text-gray-900 dark:border-orange-400 dark:text-white' : 'border-gray-200 dark:border-gray-800 bg-white/60 dark:bg-gray-900/60 text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-700 hover:text-gray-700 dark:hover:text-gray-200'}`} data-track-private
+                      className={`rounded-lg border px-2 py-2 text-start transition focus:outline-none focus-visible:ring-2 focus-visible:ring-line-orange-500 ${simpleMode === value ? 'border-orange-700 bg-orange-500/10 text-gray-900 dark:border-orange-400 dark:text-white' : 'border-gray-200 dark:border-gray-800 bg-white/60 dark:bg-gray-900/60 text-fg-gray dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-700 hover:text-gray-700 dark:hover:text-gray-200'}`} data-track-private
                     >
                       <span className="flex items-center justify-between gap-1 text-[11px] font-semibold">
                         {t(labelKey)}
                         {simpleMode === value && <Check size={12} className="text-orange-700 dark:text-orange-300" />}
                       </span>
-                      <span className="mt-0.5 block text-[10px] text-gray-600 dark:text-gray-400">{t(detailKey)}</span>
+                      <span className="mt-0.5 block text-[10px] text-fg-gray dark:text-gray-400">{t(detailKey)}</span>
                     </button>
                   ))}
                 </div>
@@ -519,32 +519,32 @@ export default function AdminLayout() {
           </div>
           <label className="relative block">
             <span className="sr-only">{t('adminNav.findTabSr')}</span>
-            <Search size={14} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-gray-600 dark:text-gray-400" />
+            <Search size={14} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-fg-gray dark:text-gray-400" />
             <input
               value={sidebarNavSearch}
               onChange={(event) => setSidebarNavSearch(event.target.value)}
               placeholder={t('adminNav.findTabPlaceholder')}
               aria-label={t('adminNav.findTabSr')}
-              className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 py-2 ps-9 pe-8 text-xs text-gray-900 dark:text-white placeholder-gray-600 dark:placeholder-gray-400 focus:border-orange-700 focus:outline-none"
+              className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 py-2 ps-9 pe-8 text-xs text-gray-900 dark:text-white placeholder:text-fg-gray-muted dark:placeholder-gray-400 focus:border-orange-700 focus:outline-none"
             />
             {sidebarNavSearch && (
               <button
                 type="button"
                 onClick={() => setSidebarNavSearch('')}
                 aria-label={t('adminNav.clearTabSearch')}
-                className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-1 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white" data-track-private
+                className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-1 text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white" data-track-private
               >
                 <X size={13} />
               </button>
             )}
           </label>
           {query && (
-            <p className="mt-1.5 px-1 text-[10px] text-gray-600 dark:text-gray-400">
+            <p className="mt-1.5 px-1 text-[10px] text-fg-gray dark:text-gray-400">
               {t('adminNav.tabsFound', { count: visibleAdminTabs })}
             </p>
           )}
           {!query && (
-            <p className="mt-1.5 px-1 text-[10px] text-gray-600 dark:text-gray-400">
+            <p className="mt-1.5 px-1 text-[10px] text-fg-gray dark:text-gray-400">
               {t('adminNav.showingTabs', { count: totalAdminTabs })}
             </p>
           )}
@@ -570,7 +570,7 @@ export default function AdminLayout() {
                   aria-expanded={expanded}
                   aria-controls={groupPanelId}
                   aria-label={t(expanded ? 'adminNav.collapseGroup' : 'adminNav.expandGroup', { group: t(`adminNavGroups.${group}`) })}
-                  className="me-1 flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:cursor-default disabled:hover:text-gray-600 dark:disabled:hover:text-gray-400" data-track-private
+                  className="me-1 flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:cursor-default disabled:hover:text-fg-gray dark:disabled:hover:text-gray-400" data-track-private
                 >
                   <span>{items.length}</span>
                   <ChevronDown size={12} className={`transition-transform ${expanded ? '' : '-rotate-90 rtl:rotate-90'}`} />
@@ -588,7 +588,7 @@ export default function AdminLayout() {
                     <Icon size={16} />
                     <span className="flex-1 truncate">{t(labelKey)}</span>
                     {isSuperItem && (
-                      <span className="inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-xs font-semibold tracking-wide bg-purple-700 text-white">{t('adminNav.superTag')}</span>
+                      <span className="inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-xs font-semibold tracking-wide bg-solid-purple text-on-solid">{t('adminNav.superTag')}</span>
                     )}
                   </NavLink>
                 )
@@ -598,10 +598,10 @@ export default function AdminLayout() {
           );
         })}
         {!visibleRegularNav.length && !visibleSuperNav.length && (
-          <p className="px-3 py-4 text-xs text-gray-600 dark:text-gray-400">{t('adminNav.noMatch')}</p>
+          <p className="px-3 py-4 text-xs text-fg-gray dark:text-gray-400">{t('adminNav.noMatch')}</p>
         )}
         {simpleMode && !query && (
-          <p className="px-3 pt-4 text-[10px] leading-4 text-gray-600 dark:text-gray-400">
+          <p className="px-3 pt-4 text-[10px] leading-4 text-fg-gray dark:text-gray-400">
             {t('adminNav.simpleHint')}
           </p>
         )}
@@ -614,13 +614,13 @@ export default function AdminLayout() {
           onClick={() => setSupportAvailability(!supportAvailable)}
           disabled={supportAvailabilityBusy || supportAvailable === null}
           title={t('adminNav.liveSupportTitle')}
-          className={`mb-3 flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-start text-sm font-medium transition disabled:opacity-50 ${
+          className={`mb-3 flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-start text-sm font-medium transition disabled:opacity-85 ${
             supportLiveReady
-              ? 'border-green-700 bg-green-50 text-green-800 hover:bg-green-100 dark:border-green-500/50 dark:bg-green-500/10 dark:text-green-300 dark:hover:bg-green-500/15'
-              : 'border-gray-300 dark:border-gray-700 bg-gray-50/40 dark:bg-gray-950/40 text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-white'
+              ? 'border-line-green-700 bg-green-50 text-green-800 hover:bg-green-100 dark:border-green-500/50 dark:bg-green-500/10 dark:text-green-300 dark:hover:bg-green-500/15'
+              : 'border-gray-300 dark:border-gray-700 bg-gray-50/40 dark:bg-gray-950/40 text-fg-gray dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-white'
           }`} data-track-private
         >
-          <span className={`h-2.5 w-2.5 rounded-full ${supportLiveReady ? 'bg-green-400 shadow-[0_0_10px_rgba(74,222,128,0.6)]' : supportAvailable ? 'bg-amber-400' : 'bg-gray-600'}`} />
+          <span className={`h-2.5 w-2.5 rounded-full ${supportLiveReady ? 'bg-green-400 shadow-[0_0_10px_rgba(74,222,128,0.6)]' : supportAvailable ? 'bg-amber-400' : 'bg-surf-gray-600'}`} />
           <span className="min-w-0">
             <span className="block truncate">{t('adminNav.liveSupport')}: {supportLiveReady ? t('adminNav.liveReady') : supportAvailable ? t('adminNav.liveConnecting') : t('adminNav.liveOffline')}</span>
             <span className="block truncate text-[10px] font-normal">
@@ -629,7 +629,7 @@ export default function AdminLayout() {
           </span>
         </button>
         <div className="px-3 py-2 mb-2">
-          <p className="text-xs text-gray-600 dark:text-gray-400 truncate">{user?.email}</p>
+          <p className="text-xs text-fg-gray dark:text-gray-400 truncate">{user?.email}</p>
         </div>
         <button
           type="button"
@@ -685,7 +685,7 @@ export default function AdminLayout() {
             aria-expanded={sidebarOpen}
             aria-controls="admin-sidebar"
             aria-label={t('openMenu')}
-            className="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition lg:hidden" data-track-private
+            className="text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition lg:hidden" data-track-private
           >
             <Menu size={20} />
           </button>
@@ -695,20 +695,20 @@ export default function AdminLayout() {
           </div>
           <form onSubmit={handleSearchSubmit} className="w-full max-w-xl flex-1" data-track-private>
             <div className="relative">
-              <Search size={13} className="absolute start-3 top-1/2 -translate-y-1/2 text-gray-600 dark:text-gray-400 pointer-events-none" />
+              <Search size={13} className="absolute start-3 top-1/2 -translate-y-1/2 text-fg-gray dark:text-gray-400 pointer-events-none" />
               <input
                 value={searchInput}
                 onChange={e => setSearchInput(e.target.value)}
                 placeholder={t(isDesktop ? 'adminNav.searchDesktop' : 'adminNav.searchMobile')}
                 aria-label={t('adminNav.searchDesktop')}
-                className="w-full ps-9 pe-16 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-xs text-gray-900 dark:text-white placeholder-gray-600 dark:placeholder-gray-400 focus:outline-none focus:border-orange-700"
+                className="w-full ps-9 pe-16 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-xs text-gray-900 dark:text-white placeholder:text-fg-gray-muted dark:placeholder-gray-400 focus:outline-none focus:border-orange-700"
               />
               {/* Cmd/Ctrl+K is owned by CommandPalette; this hint only opens it. */}
               <button
                 type="button"
                 onClick={openCommandPalette}
                 aria-label={t('adminNav.openCommandPalette', { shortcut: hotkeyHint })}
-                className="absolute end-2 top-1/2 -translate-y-1/2 rounded border border-gray-300 dark:border-gray-700 px-1.5 py-0.5 text-[10px] text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white" data-track-private
+                className="absolute end-2 top-1/2 -translate-y-1/2 rounded border border-gray-300 dark:border-gray-700 px-1.5 py-0.5 text-[10px] text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white" data-track-private
               >
                 <kbd className="font-sans">{hotkeyHint}</kbd>
               </button>
@@ -719,7 +719,7 @@ export default function AdminLayout() {
             onClick={toggleTheme}
             aria-label={isDark ? t('adminNav.lightMode') : t('adminNav.darkMode')}
             title={isDark ? t('adminNav.lightMode') : t('adminNav.darkMode')}
-            className="ms-auto shrink-0 p-1.5 rounded-lg text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-700 transition-all" data-track-private
+            className="ms-auto shrink-0 p-1.5 rounded-lg text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-700 transition-all" data-track-private
           >
             {isDark ? <Sun size={16} /> : <Moon size={16} />}
           </button>

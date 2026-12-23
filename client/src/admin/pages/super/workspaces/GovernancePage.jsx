@@ -39,23 +39,23 @@ function toLocalDatetimeInput(d) {
 function Field({ label, children }) {
   return (
     <label className="block text-sm">
-      <span className="text-gray-600 dark:text-gray-400">{label}</span>
+      <span className="text-fg-gray dark:text-gray-400">{label}</span>
       <div className="mt-1">{children}</div>
     </label>
   );
 }
 
 const inputCls =
-  'w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:border-blue-500 focus:outline-none';
+  'w-full rounded-lg border border-line-neutral-700 bg-surf-neutral-900 px-3 py-2 text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:border-line-blue-500 focus:outline-none';
 const btnCls =
-  'inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500 disabled:opacity-50';
+  'inline-flex items-center gap-2 rounded-lg bg-solid-blue px-4 py-2 text-sm font-medium text-on-solid hover:bg-solid-blue-hover disabled:opacity-85';
 const dangerBtnCls =
-  'inline-flex items-center gap-2 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-500 disabled:opacity-50';
+  'inline-flex items-center gap-2 rounded-lg bg-solid-red px-3 py-1.5 text-xs font-medium text-on-solid hover:bg-solid-red-hover disabled:opacity-85';
 const ghostBtnCls =
-  'inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-1.5 text-xs font-medium text-fg-gray hover:bg-neutral-700 disabled:opacity-50';
+  'inline-flex items-center gap-2 rounded-lg border border-line-neutral-700 bg-surf-neutral-800 px-3 py-1.5 text-xs font-medium text-fg-gray hover:bg-surf-neutral-700 disabled:opacity-85';
 const tabCls = (active) =>
   `flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium ${
-    active ? 'bg-blue-600 text-white' : 'bg-neutral-800 text-gray-700 dark:text-gray-300 hover:bg-neutral-700'
+    active ? 'bg-solid-blue text-on-solid' : 'bg-surf-neutral-800 text-gray-700 dark:text-gray-300 hover:bg-surf-neutral-700'
   }`;
 
 function useStatusLabel() {
@@ -76,12 +76,12 @@ function useStatusLabel() {
 function StatusBadge({ status }) {
   const statusLabel = useStatusLabel();
   const colors = {
-    draft: 'bg-neutral-700 text-gray-700 dark:text-gray-300',
-    active: 'bg-green-900 text-fg-green',
+    draft: 'bg-surf-neutral-700 text-gray-700 dark:text-gray-300',
+    active: 'bg-surf-green-900 text-fg-green',
     retired: 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300',
-    expired: 'bg-yellow-900 text-fg-yellow',
-    terminated: 'bg-red-900 text-fg-red',
-    pending: 'bg-yellow-900 text-fg-yellow',
+    expired: 'bg-surf-yellow-900 text-fg-yellow',
+    terminated: 'bg-surf-red-900 text-fg-red',
+    pending: 'bg-surf-yellow-900 text-fg-yellow',
   };
   return (
     <span className={`px-2 py-0.5 text-xs rounded-full font-medium ${colors[status] || colors.draft}`}>
@@ -99,7 +99,7 @@ function Modal({ title, icon: Icon, onClose, children }) {
             {Icon && <Icon size={16} className="text-fg-blue-muted" />}
             {title}
           </h2>
-          <button type="button" onClick={onClose} className="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white" aria-label="Close">
+          <button type="button" onClick={onClose} className="text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white" aria-label="Close">
             <X size={18} />
           </button>
         </div>
@@ -161,7 +161,7 @@ function PoliciesTab() {
   return (
     <div className="grid gap-6 lg:grid-cols-5">
       {dialog}
-      <div className="lg:col-span-2 rounded-xl border border-neutral-800 bg-neutral-900/60 p-5 h-fit">
+      <div className="lg:col-span-2 rounded-xl border border-line-neutral-800 bg-surf-neutral-900/60 p-5 h-fit">
         <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t(tKey('newPolicy'), 'New policy')}</h2>
         <form onSubmit={submit} className="mt-4 space-y-3">
           <Field label={t(tKey('code'), 'Code (lowercase slug)')}>
@@ -187,26 +187,26 @@ function PoliciesTab() {
         </form>
       </div>
 
-      <div className="lg:col-span-3 rounded-xl border border-neutral-800 bg-neutral-900/60 p-5">
+      <div className="lg:col-span-3 rounded-xl border border-line-neutral-800 bg-surf-neutral-900/60 p-5">
         <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t(tKey('policiesTitle'), 'Policy registry')}</h2>
-        {loading && <p className="mt-4 text-sm text-gray-600 dark:text-gray-400 flex items-center gap-2"><Loader2 size={16} className="animate-spin" /></p>}
+        {loading && <p className="mt-4 text-sm text-fg-gray dark:text-gray-400 flex items-center gap-2"><Loader2 size={16} className="animate-spin" /></p>}
         {error && <div className="mt-4"><AdminErrorState message={t(tKey('loadFailed'), 'Failed to load the policy registry.')} onRetry={reload} /></div>}
         {!loading && !error && policies.length === 0 && (
-          <p className="mt-4 text-sm text-gray-600 dark:text-gray-400">{t(tKey('noPolicies'), 'No policies recorded yet.')}</p>
+          <p className="mt-4 text-sm text-fg-gray dark:text-gray-400">{t(tKey('noPolicies'), 'No policies recorded yet.')}</p>
         )}
         {!loading && !error && policies.length > 0 && (
           <div className="mt-4 space-y-3">
             {policies.map((p) => (
-              <div key={p.id} className="rounded-lg border border-neutral-800 bg-neutral-900 p-4">
+              <div key={p.id} className="rounded-lg border border-line-neutral-800 bg-surf-neutral-900 p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-mono text-sm text-gray-900 dark:text-white">{p.code}</span>
-                      <span className="text-xs text-gray-600 dark:text-gray-400">v{p.version}</span>
+                      <span className="text-xs text-fg-gray dark:text-gray-400">v{p.version}</span>
                       <StatusBadge status={p.status} />
                     </div>
                     <p className="mt-1 text-sm font-medium text-gray-700 dark:text-gray-200">{p.title}</p>
-                    <p className="text-xs text-gray-500">{p.category}{p.effective_from ? `, effective ${dateOnly(p.effective_from)}` : ''}</p>
+                    <p className="text-xs text-fg-gray-muted">{p.category}{p.effective_from ? `, effective ${dateOnly(p.effective_from)}` : ''}</p>
                   </div>
                   <div className="flex gap-2 shrink-0">
                     <button type="button" className={ghostBtnCls} onClick={() => setEditing(p)}>
@@ -219,8 +219,8 @@ function PoliciesTab() {
                     )}
                   </div>
                 </div>
-                <p className="mt-2 text-sm text-gray-600 dark:text-gray-400 line-clamp-3">{p.body}</p>
-                <p className="mt-2 text-xs text-gray-600">{t(tKey('updatedAt'), 'Updated')}: {ts(p.updated_at)}</p>
+                <p className="mt-2 text-sm text-fg-gray dark:text-gray-400 line-clamp-3">{p.body}</p>
+                <p className="mt-2 text-xs text-fg-gray">{t(tKey('updatedAt'), 'Updated')}: {ts(p.updated_at)}</p>
               </div>
             ))}
           </div>
@@ -294,7 +294,7 @@ function PolicyEditModal({ policy, onClose, onSaved }) {
             <input type="date" className={inputCls} value={form.effective_from} onChange={(e) => setForm({ ...form, effective_from: e.target.value })} />
           </Field>
         </div>
-        <p className="text-xs text-gray-500">{t(tKey('versionNote'), 'Saving creates a new version; the old text stays in the audit trail.')}</p>
+        <p className="text-xs text-fg-gray-muted">{t(tKey('versionNote'), 'Saving creates a new version; the old text stays in the audit trail.')}</p>
         {saveError && <p className="text-sm text-fg-red-muted">{saveError}</p>}
         <div className="flex gap-2">
           <button type="submit" className={btnCls} disabled={saving}>
@@ -374,9 +374,9 @@ function ContractsTab() {
   return (
     <div className="grid gap-6 lg:grid-cols-5">
       {dialog}
-      <div className="lg:col-span-2 rounded-xl border border-neutral-800 bg-neutral-900/60 p-5 h-fit">
+      <div className="lg:col-span-2 rounded-xl border border-line-neutral-800 bg-surf-neutral-900/60 p-5 h-fit">
         <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t(tKey('newContract'), 'Record a contract')}</h2>
-        <p className="mt-1 text-xs text-gray-500">{t(tKey('contractsNote'), 'Records only: legal execution and signatures stay outside this registry.')}</p>
+        <p className="mt-1 text-xs text-fg-gray-muted">{t(tKey('contractsNote'), 'Records only: legal execution and signatures stay outside this registry.')}</p>
         <form onSubmit={submit} className="mt-4 space-y-3">
           <Field label={t(tKey('counterparty'), 'Counterparty')}>
             <input className={inputCls} value={form.counterparty} onChange={(e) => setForm({ ...form, counterparty: e.target.value })} required />
@@ -413,17 +413,17 @@ function ContractsTab() {
         </form>
       </div>
 
-      <div className="lg:col-span-3 rounded-xl border border-neutral-800 bg-neutral-900/60 p-5">
+      <div className="lg:col-span-3 rounded-xl border border-line-neutral-800 bg-surf-neutral-900/60 p-5">
         <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t(tKey('contractsTitle'), 'Contract records')}</h2>
-        {loading && <p className="mt-4 text-sm text-gray-600 dark:text-gray-400 flex items-center gap-2"><Loader2 size={16} className="animate-spin" /></p>}
+        {loading && <p className="mt-4 text-sm text-fg-gray dark:text-gray-400 flex items-center gap-2"><Loader2 size={16} className="animate-spin" /></p>}
         {error && <div className="mt-4"><AdminErrorState message={t(tKey('loadFailed'), 'Failed to load the policy registry.')} onRetry={reload} /></div>}
         {!loading && !error && contracts.length === 0 && (
-          <p className="mt-4 text-sm text-gray-600 dark:text-gray-400">{t(tKey('noContracts'), 'No contracts recorded yet.')}</p>
+          <p className="mt-4 text-sm text-fg-gray dark:text-gray-400">{t(tKey('noContracts'), 'No contracts recorded yet.')}</p>
         )}
         {!loading && !error && contracts.length > 0 && (
           <div className="mt-4 space-y-3">
             {contracts.map((c) => (
-              <div key={c.id} className="rounded-lg border border-neutral-800 bg-neutral-900 p-4">
+              <div key={c.id} className="rounded-lg border border-line-neutral-800 bg-surf-neutral-900 p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
@@ -431,12 +431,12 @@ function ContractsTab() {
                       <StatusBadge status={c.status} />
                     </div>
                     <p className="mt-1 text-sm text-gray-700 dark:text-gray-300">{c.counterparty}</p>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-fg-gray-muted">
                       {contractTypeLabel(c.contract_type)}
                       {c.signed_at ? `, ${t(tKey('signedAt'), 'Signed on')} ${dateOnly(c.signed_at)}` : ''}
                       {c.expires_at ? `, ${t(tKey('expiresAt'), 'Expires on')} ${dateOnly(c.expires_at)}` : ''}
                     </p>
-                    {c.storage_ref && <p className="mt-1 font-mono text-xs text-gray-500 break-all">{c.storage_ref}</p>}
+                    {c.storage_ref && <p className="mt-1 font-mono text-xs text-fg-gray-muted break-all">{c.storage_ref}</p>}
                   </div>
                   <div className="flex gap-2 shrink-0">
                     <button type="button" className={ghostBtnCls} onClick={() => setEditing(c)}>
@@ -449,9 +449,9 @@ function ContractsTab() {
                     )}
                   </div>
                 </div>
-                {c.notes && <p className="mt-2 text-sm text-gray-600 dark:text-gray-400 whitespace-pre-line">{c.notes}</p>}
+                {c.notes && <p className="mt-2 text-sm text-fg-gray dark:text-gray-400 whitespace-pre-line">{c.notes}</p>}
                 {terminatingId === c.id && (
-                  <div className="mt-3 rounded-lg border border-red-900/60 bg-red-950/20 p-3">
+                  <div className="mt-3 rounded-lg border border-red-900/60 bg-red-500/11 p-3">
                     <Field label={t(tKey('terminationReason'), 'Termination reason (optional)')}>
                       <input className={inputCls} value={termReason} onChange={(e) => setTermReason(e.target.value)} placeholder={t(tKey('reasonPlaceholder'), 'Why is this contract ending?')} />
                     </Field>
@@ -575,15 +575,15 @@ function PrivacyTab() {
   const { t } = useTranslation();
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <div className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-5">
+      <div className="rounded-xl border border-line-neutral-800 bg-surf-neutral-900/60 p-5">
         <h2 className="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2">
           <ShieldCheck size={16} className="text-fg-green-muted" />
           {t(tKey('privacyTitle'), 'Privacy requests (CCPA / DSR)')}
         </h2>
-        <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+        <p className="mt-2 text-sm text-fg-gray dark:text-gray-400">
           {t(tKey('privacyDesc'), 'Data subject requests are handled in the dedicated privacy queue: access, deletion, and correction requests with their deadlines and notification status.')}
         </p>
-        <p className="mt-2 text-xs text-gray-500">
+        <p className="mt-2 text-xs text-fg-gray-muted">
           {t(tKey('ccpaNote'), 'The queue lives on its own page; this workspace links out to it rather than duplicating it.')}
         </p>
         <Link
@@ -702,20 +702,20 @@ function AccessTab() {
   };
 
   const grantCard = (g) => (
-    <div key={g.id} className="rounded-lg border border-neutral-800 bg-neutral-900 p-4">
+    <div key={g.id} className="rounded-lg border border-line-neutral-800 bg-surf-neutral-900 p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-mono text-sm text-gray-900 dark:text-white">#{g.id}</span>
             <StatusBadge status={g.status} />
-            {g.investigation_ref && <span className="text-xs text-gray-500">{g.investigation_ref}</span>}
+            {g.investigation_ref && <span className="text-xs text-fg-gray-muted">{g.investigation_ref}</span>}
           </div>
           <p className="mt-1 text-sm text-gray-700 dark:text-gray-300">{g.purpose}</p>
-          <p className="mt-1 text-xs text-gray-500">
+          <p className="mt-1 text-xs text-fg-gray-muted">
             {t(tKey('requester'), 'Requester')}: {adminName[g.requester_admin_id] || String(g.requester_admin_id).slice(0, 8)}
             {' | '}{t(tKey('approverCol'), 'Approver')}: {adminName[g.approver_admin_id] || String(g.approver_admin_id).slice(0, 8)}
           </p>
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-fg-gray-muted">
             {t(tKey('scope'), 'Scope')}: {(g.scope_user_ids || []).length} {t(tKey('users'), 'users')}
             {' | '}{t(tKey('expiresCol'), 'Expires')}: {ts(g.expires_at)}
           </p>
@@ -737,7 +737,7 @@ function AccessTab() {
         </div>
       </div>
       {revokingId === g.id && (
-        <div className="mt-3 rounded-lg border border-red-900/60 bg-red-950/20 p-3">
+        <div className="mt-3 rounded-lg border border-red-900/60 bg-red-500/11 p-3">
           <Field label={t(tKey('revokeReason'), 'Revocation reason (optional)')}>
             <input className={inputCls} value={revokeReason} onChange={(e) => setRevokeReason(e.target.value)} placeholder={t(tKey('reasonPlaceholder'), 'Why is this contract ending?')} />
           </Field>
@@ -758,12 +758,12 @@ function AccessTab() {
     <div className="space-y-6">
       {dialog}
       <div className="grid gap-6 lg:grid-cols-5">
-        <div className="lg:col-span-2 rounded-xl border border-neutral-800 bg-neutral-900/60 p-5 h-fit">
+        <div className="lg:col-span-2 rounded-xl border border-line-neutral-800 bg-surf-neutral-900/60 p-5 h-fit">
           <h2 className="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2">
             <KeyRound size={16} className="text-fg-amber-muted" />
             {t(tKey('requestAccess'), 'Request investigation access')}
           </h2>
-          <p className="mt-1 text-xs text-gray-500">
+          <p className="mt-1 text-xs text-fg-gray-muted">
             {t(tKey('accessFormNote'), 'Purpose-limited, approver-tied, max 72 hours, max 25 users in scope. Self-approval is rejected.')}
           </p>
           <form onSubmit={submitRequest} className="mt-4 space-y-3">
@@ -799,10 +799,10 @@ function AccessTab() {
           </form>
         </div>
 
-        <div className="lg:col-span-3 rounded-xl border border-neutral-800 bg-neutral-900/60 p-5">
+        <div className="lg:col-span-3 rounded-xl border border-line-neutral-800 bg-surf-neutral-900/60 p-5">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t(tKey('grantsTitle'), 'Access grants')}</h2>
-            <select className="rounded-lg border border-neutral-700 bg-neutral-900 px-2 py-1 text-xs text-gray-900 dark:text-white" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <select className="rounded-lg border border-line-neutral-700 bg-surf-neutral-900 px-2 py-1 text-xs text-gray-900 dark:text-white" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="all">{t(tKey('filterAll'), 'All')}</option>
               <option value="pending">{t(tKey('statusPending'), 'Pending')}</option>
               <option value="active">{t(tKey('statusActive'), 'Active')}</option>
@@ -810,7 +810,7 @@ function AccessTab() {
               <option value="expired">{t(tKey('statusExpired'), 'Expired')}</option>
             </select>
           </div>
-          {grantsLoading && <p className="mt-4 text-sm text-gray-600 dark:text-gray-400 flex items-center gap-2"><Loader2 size={16} className="animate-spin" /></p>}
+          {grantsLoading && <p className="mt-4 text-sm text-fg-gray dark:text-gray-400 flex items-center gap-2"><Loader2 size={16} className="animate-spin" /></p>}
           {grantsError && <div className="mt-4"><AdminErrorState message={t(tKey('loadFailed'), 'Failed to load the policy registry.')} onRetry={reloadGrants} /></div>}
           {!grantsLoading && !grantsError && (
             <div className="mt-4 space-y-4">
@@ -828,33 +828,33 @@ function AccessTab() {
               )}
               {history.length > 0 && (
                 <div>
-                  <h3 className="text-sm font-medium text-gray-600 dark:text-gray-400">{t(tKey('grantHistory'), 'History')}</h3>
+                  <h3 className="text-sm font-medium text-fg-gray dark:text-gray-400">{t(tKey('grantHistory'), 'History')}</h3>
                   <div className="mt-2 space-y-3">{history.map(grantCard)}</div>
                 </div>
               )}
               {grants.length === 0 && (
-                <p className="text-sm text-gray-600 dark:text-gray-400">{t(tKey('noGrants'), 'No grants match this filter.')}</p>
+                <p className="text-sm text-fg-gray dark:text-gray-400">{t(tKey('noGrants'), 'No grants match this filter.')}</p>
               )}
             </div>
           )}
         </div>
       </div>
 
-      <div className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-5">
+      <div className="rounded-xl border border-line-neutral-800 bg-surf-neutral-900/60 p-5">
         <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t(tKey('readsAudit'), 'Reads audit (investigation_read)')}</h2>
-        <p className="mt-1 text-xs text-gray-500">
+        <p className="mt-1 text-xs text-fg-gray-muted">
           {t(tKey('readsAuditNote'), 'Every elevated investigation read is written to the admin audit log with purpose and approver.')}
         </p>
-        {readsLoading && <p className="mt-4 text-sm text-gray-600 dark:text-gray-400 flex items-center gap-2"><Loader2 size={16} className="animate-spin" /></p>}
+        {readsLoading && <p className="mt-4 text-sm text-fg-gray dark:text-gray-400 flex items-center gap-2"><Loader2 size={16} className="animate-spin" /></p>}
         {readsError && <div className="mt-4"><AdminErrorState message={t(tKey('loadFailed'), 'Failed to load the policy registry.')} onRetry={reloadReads} /></div>}
         {!readsLoading && !readsError && reads.length === 0 && (
-          <p className="mt-4 text-sm text-gray-600 dark:text-gray-400">{t(tKey('noReads'), 'No investigation reads recorded yet.')}</p>
+          <p className="mt-4 text-sm text-fg-gray dark:text-gray-400">{t(tKey('noReads'), 'No investigation reads recorded yet.')}</p>
         )}
         {!readsLoading && !readsError && reads.length > 0 && (
           <div className="mt-4 overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs uppercase text-gray-500 border-b border-neutral-800">
+                <tr className="text-left text-xs uppercase text-fg-gray-muted border-b border-line-neutral-800">
                   <th className="py-2 pr-4">{t(tKey('readTime'), 'Time')}</th>
                   <th className="py-2 pr-4">{t(tKey('readBy'), 'Read by')}</th>
                   <th className="py-2 pr-4">{t(tKey('readTarget'), 'Target')}</th>
@@ -863,11 +863,11 @@ function AccessTab() {
               </thead>
               <tbody>
                 {reads.map((r) => (
-                  <tr key={r.id} className="border-b border-neutral-800/60 text-gray-700 dark:text-gray-300">
+                  <tr key={r.id} className="border-b border-line-neutral-800/90 text-gray-700 dark:text-gray-300">
                     <td className="py-2 pr-4 whitespace-nowrap text-xs">{ts(r.created_at)}</td>
                     <td className="py-2 pr-4 whitespace-nowrap">{r.admin_name || r.admin_email || String(r.admin_id).slice(0, 8)}</td>
                     <td className="py-2 pr-4 font-mono text-xs">{r.target_key || (r.target_id ? String(r.target_id).slice(0, 8) : '-')}</td>
-                    <td className="py-2 text-xs text-gray-600 dark:text-gray-400 max-w-md truncate" title={r.description}>{r.description}</td>
+                    <td className="py-2 text-xs text-fg-gray dark:text-gray-400 max-w-md truncate" title={r.description}>{r.description}</td>
                   </tr>
                 ))}
               </tbody>
@@ -896,7 +896,7 @@ export default function GovernancePage() {
     <div className="p-8">
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t(tKey('title'), 'Market Governance')}</h1>
-        <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+        <p className="mt-1 text-sm text-fg-gray dark:text-gray-400">
           {t(tKey('subtitle'), 'Policy registry, contract records, privacy queue, and controlled investigation access.')}
         </p>
       </div>

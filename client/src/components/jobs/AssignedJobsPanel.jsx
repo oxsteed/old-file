@@ -39,8 +39,8 @@ export default function AssignedJobsPanel({ onCount }) {
       {state.jobs.length === 0 && <p className="text-fg-gray-muted">{t('myJobs.assignedEmpty')}</p>}
       <ul className="space-y-3">
         {state.jobs.map((job) => (
-          <li key={job.id} className="rounded-2xl border border-gray-700/40 bg-gray-900/50 p-4">
-            <Link to={`/jobs/${job.id}`} className="font-semibold text-white hover:text-fg-orange-muted">
+          <li key={job.id} className="rounded-2xl border border-line-gray-700/70 bg-surf-gray-900/50 p-4">
+            <Link to={`/jobs/${job.id}`} className="font-semibold text-fg-white hover:text-fg-orange-muted">
               {job.title || t('myBids.untitledJob')}
             </Link>
             <p className="mt-1 text-xs text-fg-gray-muted">

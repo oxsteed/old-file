@@ -48,12 +48,12 @@ export default function ReviewModal({ businessId, leadId, onClose, onSuccess }) 
 
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-      <div className="bg-gray-900 border border-gray-800 rounded-2xl max-w-md w-full">
-        <div className="px-6 py-4 border-b border-gray-800 flex items-center justify-between">
-          <h3 className="text-lg font-bold text-white">{t('reviews.submitReview')}</h3>
+      <div className="bg-surf-gray-900 border border-line-gray-800 rounded-2xl max-w-md w-full">
+        <div className="px-6 py-4 border-b border-line-gray-800 flex items-center justify-between">
+          <h3 className="text-lg font-bold text-fg-white">{t('reviews.submitReview')}</h3>
           <button
             onClick={onClose}
-            className="text-fg-gray-muted hover:text-white text-2xl leading-none"
+            className="text-fg-gray-muted hover:text-fg-white text-2xl leading-none"
           >
             ×
           </button>
@@ -73,8 +73,8 @@ export default function ReviewModal({ businessId, leadId, onClose, onSuccess }) 
                   onClick={() => setRating(star)}
                   className={`w-10 h-10 rounded-lg font-bold transition-colors ${
                     rating >= star
-                      ? 'bg-yellow-500 text-white'
-                      : 'bg-gray-800 text-fg-gray-muted hover:bg-gray-700'
+                      ? 'bg-solid-yellow text-on-solid'
+                      : 'bg-surf-gray-800 text-fg-gray-muted hover:bg-surf-gray-700'
                   }`}
                 >
                   {star}
@@ -94,7 +94,7 @@ export default function ReviewModal({ businessId, leadId, onClose, onSuccess }) 
               placeholder={t('reviews.placeholderTestimonial')}
               rows={4}
               maxLength={500}
-              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-brand-500"
+              className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-lg px-3 py-2 text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
             <div className="text-xs text-fg-gray-muted mt-1">
               {testimonial.length}/500 {t('reviews.characters')}
@@ -103,7 +103,7 @@ export default function ReviewModal({ businessId, leadId, onClose, onSuccess }) 
 
           {/* Error */}
           {error && (
-            <div className="p-3 bg-red-900/20 border border-red-800 rounded-lg text-sm text-fg-red-muted">
+            <div className="p-3 bg-red-500/11 border border-line-red-800 rounded-lg text-sm text-fg-red-muted">
               {error}
             </div>
           )}
@@ -113,14 +113,14 @@ export default function ReviewModal({ businessId, leadId, onClose, onSuccess }) 
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-4 py-2 bg-gray-800 hover:bg-gray-700 text-white rounded-lg font-medium transition-colors"
+              className="flex-1 px-4 py-2 bg-surf-gray-800 hover:bg-surf-gray-700 text-fg-white rounded-lg font-medium transition-colors"
             >
               {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="flex-1 px-4 py-2 bg-brand-500 hover:bg-brand-600 disabled:bg-gray-700 disabled:cursor-not-allowed text-white rounded-lg font-medium transition-colors"
+              className="flex-1 px-4 py-2 bg-solid-brand hover:bg-solid-brand-hover disabled:bg-surf-gray-700 disabled:cursor-not-allowed text-on-solid rounded-lg font-medium transition-colors"
             >
               {loading ? t('reviews.submitting') : t('reviews.submit')}
             </button>

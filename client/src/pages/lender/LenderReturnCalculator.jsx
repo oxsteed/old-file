@@ -94,8 +94,8 @@ export default function LenderReturnCalculator({
 
       {result?.ok ? (
         <div className="grid gap-4 lg:grid-cols-2">
-          <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
-            <h3 className="text-base font-semibold text-white">{t('lender.calculator.summaryTitle')}</h3>
+          <section className="rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-5">
+            <h3 className="text-base font-semibold text-fg-white">{t('lender.calculator.summaryTitle')}</h3>
             <dl className="mt-3 space-y-2 text-sm text-fg-gray">
               <div className="flex justify-between gap-3"><dt>{t('lender.calculator.paymentPerPayout')}</dt><dd>{formatUsdCents(result.schedule.paymentPerFullPeriodCents)}</dd></div>
               <div className="flex justify-between gap-3"><dt>{t('lender.calculator.payoutCount')}</dt><dd>{result.schedule.interestPayoutCount}</dd></div>
@@ -105,11 +105,11 @@ export default function LenderReturnCalculator({
               <div className="flex justify-between gap-3"><dt>{t('lender.calculator.maturityDate')}</dt><dd>{result.schedule.maturityDate}</dd></div>
             </dl>
           </section>
-          <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
-            <h3 className="text-base font-semibold text-white">{t('lender.calculator.scheduleTitle')}</h3>
+          <section className="rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-5">
+            <h3 className="text-base font-semibold text-fg-white">{t('lender.calculator.scheduleTitle')}</h3>
             <div className="mt-3 max-h-80 overflow-auto">
               <table className="w-full text-left text-sm text-fg-gray">
-                <thead className="sticky top-0 bg-gray-900 text-xs uppercase text-fg-gray-muted">
+                <thead className="sticky top-0 bg-surf-gray-900 text-xs uppercase text-fg-gray-muted">
                   <tr>
                     <th className="py-2 pr-2">{t('lender.calculator.table.date')}</th>
                     <th className="py-2 pr-2">{t('lender.calculator.table.kind')}</th>
@@ -118,7 +118,7 @@ export default function LenderReturnCalculator({
                 </thead>
                 <tbody>
                   {result.schedule.payouts.map((row) => (
-                    <tr key={`${row.sequence}-${row.kind}`} className="border-t border-gray-800">
+                    <tr key={`${row.sequence}-${row.kind}`} className="border-t border-line-gray-800">
                       <td className="py-2 pr-2">{row.paymentDate}</td>
                       <td className="py-2 pr-2">{t(`lender.calculator.kind.${row.kind}`)}</td>
                       <td className="py-2 text-right">{formatUsdCents(row.amountCents)}</td>

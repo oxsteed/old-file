@@ -128,7 +128,7 @@ export default function PaymentDisputes() {
 
   return (
     <div className="p-6">
-      <h1 className="text-white text-xl font-bold mb-1">
+      <h1 className="text-fg-white text-xl font-bold mb-1">
         {t('adminMoneyDisputes.title')}
       </h1>
       <p className="text-fg-gray-muted text-sm mb-4">
@@ -141,7 +141,7 @@ export default function PaymentDisputes() {
             key={key}
             type="button"
             onClick={() => { setStatus(key); setSelected(null); }}
-            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${status === key ? 'bg-orange-500 text-white' : 'bg-slate-800 text-fg-gray hover:bg-slate-700'}`}
+            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${status === key ? 'bg-solid-orange text-on-solid' : 'bg-surf-slate-800 text-fg-gray hover:bg-surf-slate-700'}`}
           >
             {t(`adminMoneyDisputes.status.${key}`)}
           </button>
@@ -153,17 +153,17 @@ export default function PaymentDisputes() {
         <AdminErrorState message={serverErrorMessage(loadError, t('adminMoneyDisputes.loadFailed'))} onRetry={reload} />
       )}
       {actionError && (
-        <div className="mb-4 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">
+        <div className="mb-4 rounded border border-line-red-500/65 bg-red-500/10 px-4 py-3 text-sm text-fg-red">
           {actionError}
         </div>
       )}
       {notice && (
-        <div className="mb-4 rounded border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-fg-amber">
+        <div className="mb-4 rounded border border-line-amber-500/65 bg-amber-500/10 px-4 py-3 text-sm text-fg-amber">
           {notice}
         </div>
       )}
       {!loading && !loadError && disputes.length === 0 && (
-        <p className="text-gray-500">{t('adminMoneyDisputes.empty')}</p>
+        <p className="text-fg-gray-muted">{t('adminMoneyDisputes.empty')}</p>
       )}
 
       {!loading && !loadError && disputes.length > 0 && (
@@ -174,10 +174,10 @@ export default function PaymentDisputes() {
             const lastDecision = decisions[decisions.length - 1];
             const isSelected = selected?.id === dispute.id;
             return (
-              <div key={dispute.id} className="bg-slate-900 border border-slate-700 rounded-xl p-4">
+              <div key={dispute.id} className="bg-surf-slate-900 border border-line-slate-700 rounded-xl p-4">
                 <div className="flex items-start justify-between gap-4 flex-wrap">
                   <div>
-                    <p className="text-white font-semibold">
+                    <p className="text-fg-white font-semibold">
                       {t('adminMoneyDisputes.dispute', { id: dispute.id })}
                       {' · '}
                       {t(`adminMoneyDisputes.status.${dispute.status}`)}
@@ -215,7 +215,7 @@ export default function PaymentDisputes() {
                     <button
                       type="button"
                       onClick={() => (isSelected ? setSelected(null) : startDecide(dispute))}
-                      className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-orange-500 text-white shrink-0"
+                      className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-solid-orange text-on-solid shrink-0"
                     >
                       {isSelected ? t('adminMoneyDisputes.cancelDecision') : t('adminMoneyDisputes.decide')}
                     </button>
@@ -223,14 +223,14 @@ export default function PaymentDisputes() {
                 </div>
 
                 {isSelected && (
-                  <div className="mt-4 border-t border-slate-700 pt-4 space-y-3">
-                    <h2 className="text-white font-semibold text-sm">{t('adminMoneyDisputes.decideTitle')}</h2>
+                  <div className="mt-4 border-t border-line-slate-700 pt-4 space-y-3">
+                    <h2 className="text-fg-white font-semibold text-sm">{t('adminMoneyDisputes.decideTitle')}</h2>
                     <label className="block text-sm text-fg-gray">
                       {t('adminMoneyDisputes.statusLabel')}
                       <select
                         value={decisionStatus}
                         onChange={(event) => setDecisionStatus(event.target.value)}
-                        className="mt-1 block w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-white"
+                        className="mt-1 block w-full rounded-lg bg-surf-slate-800 border border-line-slate-700 px-3 py-2 text-fg-white"
                       >
                         {allowed.map((next) => (
                           <option key={next} value={next}>{t(`adminMoneyDisputes.status.${next}`)}</option>
@@ -244,7 +244,7 @@ export default function PaymentDisputes() {
                         onChange={(event) => setNote(event.target.value)}
                         placeholder={t('adminMoneyDisputes.notePlaceholder')}
                         rows={3}
-                        className="mt-1 block w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-white"
+                        className="mt-1 block w-full rounded-lg bg-surf-slate-800 border border-line-slate-700 px-3 py-2 text-fg-white"
                       />
                     </label>
                     <label className="block text-sm text-fg-gray">
@@ -254,7 +254,7 @@ export default function PaymentDisputes() {
                         value={refundReference}
                         onChange={(event) => setRefundReference(event.target.value)}
                         placeholder={t('adminMoneyDisputes.refundReferencePlaceholder')}
-                        className="mt-1 block w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-white"
+                        className="mt-1 block w-full rounded-lg bg-surf-slate-800 border border-line-slate-700 px-3 py-2 text-fg-white"
                       />
                     </label>
                     <label className="block text-sm text-fg-gray">
@@ -264,7 +264,7 @@ export default function PaymentDisputes() {
                         value={noRefundReason}
                         onChange={(event) => setNoRefundReason(event.target.value)}
                         placeholder={t('adminMoneyDisputes.noRefundReasonPlaceholder')}
-                        className="mt-1 block w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-white"
+                        className="mt-1 block w-full rounded-lg bg-surf-slate-800 border border-line-slate-700 px-3 py-2 text-fg-white"
                       />
                     </label>
                     {closingNeedsRefundOrReason && (
@@ -274,7 +274,7 @@ export default function PaymentDisputes() {
                       type="button"
                       disabled={!decisionStatus || !note.trim() || busyId === dispute.id}
                       onClick={openConfirm}
-                      className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-orange-500 text-white disabled:opacity-50"
+                      className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-solid-orange text-on-solid disabled:opacity-85"
                     >
                       {busyId === dispute.id ? t('adminMoneyDisputes.deciding') : t('adminMoneyDisputes.reviewDecision')}
                     </button>
@@ -292,7 +292,7 @@ export default function PaymentDisputes() {
             type="button"
             onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
             disabled={offset === 0}
-            className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-800 text-fg-gray disabled:opacity-50"
+            className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-surf-slate-800 text-fg-gray disabled:opacity-85"
           >
             {t('adminMoneyDisputes.prev')}
           </button>
@@ -301,7 +301,7 @@ export default function PaymentDisputes() {
             type="button"
             onClick={() => setOffset(offset + PAGE_SIZE)}
             disabled={!hasMore}
-            className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-800 text-fg-gray disabled:opacity-50"
+            className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-surf-slate-800 text-fg-gray disabled:opacity-85"
           >
             {t('adminMoneyDisputes.next')}
           </button>

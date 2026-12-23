@@ -25,12 +25,12 @@ function normalizeBid(responseData) {
 
 function statusTone(status) {
   const map = {
-    pending: 'bg-yellow-500/15 text-fg-yellow border-yellow-500/20',
-    accepted: 'bg-emerald-500/15 text-fg-emerald border-emerald-500/20',
-    rejected: 'bg-rose-500/15 text-fg-rose border-rose-500/20',
+    pending: 'bg-yellow-500/15 text-fg-yellow border-line-yellow-500/55',
+    accepted: 'bg-emerald-500/15 text-fg-emerald border-line-emerald-500/55',
+    rejected: 'bg-rose-500/15 text-fg-rose border-line-rose-500/55',
     withdrawn: 'bg-slate-500/15 text-fg-slate border-slate-500/20',
   };
-  return map[status] || 'bg-white/5 text-fg-slate border-white/10';
+  return map[status] || 'bg-veil/5 text-fg-slate border-veil/10';
 }
 
 function Section({ title, icon: Icon, children, className = '' }) {
@@ -129,7 +129,7 @@ export default function BidDetailPage() {
               <button
                 type="button"
                 onClick={loadBid}
-                className="inline-flex items-center gap-2 rounded-full bg-orange-500 px-5 py-3 font-semibold text-white transition hover:bg-orange-600" data-track="ui.c97643727d.1"
+                className="inline-flex items-center gap-2 rounded-full bg-solid-orange px-5 py-3 font-semibold text-on-solid transition hover:bg-solid-orange-hover" data-track="ui.c97643727d.1"
               >
                 <RefreshCw size={16} />
                 {t('common.retry', { defaultValue: 'Retry' })}
@@ -185,7 +185,7 @@ export default function BidDetailPage() {
                   </span>
                 )}
                 {bid.job_category && (
-                  <span className="rounded-full border border-orange-500/20 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-primary)]">
+                  <span className="rounded-full border border-line-orange-500/55 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-[var(--color-primary)]">
                     {bid.job_category}
                   </span>
                 )}
@@ -261,7 +261,7 @@ export default function BidDetailPage() {
               <div className="mt-5 flex flex-wrap gap-3">
                 <Link
                   to={jobLink}
-                  className="inline-flex items-center gap-2 rounded-full bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600"
+                  className="inline-flex items-center gap-2 rounded-full bg-solid-orange px-4 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover"
                 >
                   {t('activity.viewJob', { defaultValue: 'View Job' })}
                   <ExternalLink size={15} />
@@ -271,7 +271,7 @@ export default function BidDetailPage() {
                     type="button"
                     onClick={handleWithdraw}
                     disabled={withdrawing}
-                    className="inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-2)] px-4 py-2.5 text-sm font-semibold text-[var(--color-text)] transition hover:bg-[var(--color-surface-3)] disabled:cursor-not-allowed disabled:opacity-60" data-track="ui.c97643727d.4"
+                    className="inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-2)] px-4 py-2.5 text-sm font-semibold text-[var(--color-text)] transition hover:bg-[var(--color-surface-3)] disabled:cursor-not-allowed disabled:opacity-85" data-track="ui.c97643727d.4"
                   >
                     {withdrawing ? <RefreshCw size={15} className="animate-spin" /> : null}
                     {withdrawing

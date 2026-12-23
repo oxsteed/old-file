@@ -162,7 +162,7 @@ export default function InvestEntityRaisePage() {
   return (
     <PageShell>
       <div className="mx-auto max-w-5xl px-4 py-8">
-        <h1 className="text-2xl font-bold text-white">{t('invest.entity.raise.title')}</h1>
+        <h1 className="text-2xl font-bold text-fg-white">{t('invest.entity.raise.title')}</h1>
         <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{t('invest.entity.raise.intro')}</p>
 
         {!projection && loading ? <InvestLoading label={t('invest.common.loading')} /> : null}

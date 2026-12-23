@@ -81,16 +81,16 @@ const pct = (n) => n != null ? `${n}%` : '—';
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 function Skeleton({ className = '' }) {
-  return <div className={`animate-pulse rounded-xl bg-gray-800 ${className}`} />;
+  return <div className={`animate-pulse rounded-xl bg-surf-gray-800 ${className}`} />;
 }
 
 function KpiTile({ icon: Icon, label, value, sub, accent = 'emerald', loading }) {
   const colors = {
-    emerald: 'text-fg-emerald-muted border-emerald-500/20 bg-emerald-500/8',
-    orange:  'text-fg-orange-muted  border-orange-500/20  bg-orange-500/8',
-    blue:    'text-fg-blue-muted    border-blue-500/20    bg-blue-500/8',
-    purple:  'text-fg-purple-muted  border-purple-500/20  bg-purple-500/8',
-    rose:    'text-fg-rose-muted    border-rose-500/20    bg-rose-500/8',
+    emerald: 'text-fg-emerald-muted border-line-emerald-500/55 bg-emerald-500/8',
+    orange:  'text-fg-orange-muted  border-line-orange-500/55  bg-orange-500/8',
+    blue:    'text-fg-blue-muted    border-line-blue-500/55    bg-blue-500/8',
+    purple:  'text-fg-purple-muted  border-line-purple-500/55  bg-purple-500/8',
+    rose:    'text-fg-rose-muted    border-line-rose-500/55    bg-rose-500/8',
   };
   return (
     <div className={`rounded-2xl border p-4 flex flex-col gap-1.5 ${colors[accent]}`}>
@@ -98,7 +98,7 @@ function KpiTile({ icon: Icon, label, value, sub, accent = 'emerald', loading })
         <p className="text-xs uppercase tracking-wide opacity-70">{label}</p>
         <Icon size={14} />
       </div>
-      {loading ? <Skeleton className="h-7 w-20" /> : <p className="text-xl font-bold text-white">{value}</p>}
+      {loading ? <Skeleton className="h-7 w-20" /> : <p className="text-xl font-bold text-fg-white">{value}</p>}
       {!loading && sub && <p className="text-xs opacity-60">{sub}</p>}
     </div>
   );
@@ -954,9 +954,9 @@ export default function FranchiseTerritoryOpsPage() {
   if (territoryBlocked) {
     return (
       <PageShell hideNav hideFooter>
-        <div className="min-h-screen bg-gray-950 text-white flex items-center justify-center px-4">
+        <div className="min-h-screen bg-surf-gray-950 text-fg-white flex items-center justify-center px-4">
           <div className="max-w-lg text-center space-y-5">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-orange-500/10 text-fg-orange-muted border border-orange-500/20">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-orange-500/10 text-fg-orange-muted border border-line-orange-500/55">
               <Building2 size={13} />
               {t('franchiseTerritoryPage.noTerritory.badge')}
             </div>
@@ -965,7 +965,7 @@ export default function FranchiseTerritoryOpsPage() {
                 {t('franchiseTerritoryPage.noTerritory.description')}
               </p>
             </TenantIdentity>
-            <Link to="/franchise/status" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition">
+            <Link to="/franchise/status" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold transition">
               {t('franchiseTerritoryPage.noTerritory.viewApplication')} <ArrowRight size={14} />
             </Link>
           </div>
@@ -983,9 +983,9 @@ export default function FranchiseTerritoryOpsPage() {
     const offerPending = stats.acceptance_status === 'offered';
     return (
       <PageShell hideNav hideFooter>
-        <div className="min-h-screen bg-gray-950 text-white flex items-center justify-center px-4">
+        <div className="min-h-screen bg-surf-gray-950 text-fg-white flex items-center justify-center px-4">
           <div className="max-w-lg text-center space-y-5">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-orange-500/10 text-fg-orange-muted border border-orange-500/20">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-orange-500/10 text-fg-orange-muted border border-line-orange-500/55">
               <Building2 size={13} />
               {t('franchiseTerritoryPage.noTerritory.badge')}
             </div>
@@ -997,13 +997,13 @@ export default function FranchiseTerritoryOpsPage() {
               </p>
             </TenantIdentity>
             <div className="flex gap-3 justify-center flex-wrap">
-              <Link to="/franchise/status" className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition">
+              <Link to="/franchise/status" className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold transition">
                 {offerPending
                   ? t('franchiseTerritoryPage.noTerritory.reviewOffer')
                   : t('franchiseTerritoryPage.noTerritory.viewApplication')} <ArrowRight size={14} />
               </Link>
               {!offerPending && (
-                <Link to="/franchise/apply" className="flex items-center gap-2 px-4 py-2.5 rounded-full border border-gray-700 text-sm font-semibold hover:bg-gray-800 transition">
+                <Link to="/franchise/apply" className="flex items-center gap-2 px-4 py-2.5 rounded-full border border-line-gray-700 text-sm font-semibold hover:bg-surf-gray-800 transition">
                   {t('franchiseTerritoryPage.noTerritory.applyNow')}
                 </Link>
               )}
@@ -1016,7 +1016,7 @@ export default function FranchiseTerritoryOpsPage() {
 
   return (
     <PageShell hideNav hideFooter>
-      <div className="min-h-screen bg-gray-950 text-white px-4 py-8 md:px-8">
+      <div className="min-h-screen bg-surf-gray-950 text-fg-white px-4 py-8 md:px-8">
         <div className="max-w-6xl mx-auto space-y-6">
 
           {/* ── Header ─────────────────────────────────────────────── */}
@@ -1034,14 +1034,14 @@ export default function FranchiseTerritoryOpsPage() {
             <div className="flex items-center gap-2">
             <Link
               to="/franchise/my-locations"
-              className="self-start flex items-center gap-2 px-3 py-2 rounded-xl border border-gray-800 bg-gray-900 text-fg-gray-muted hover:text-white text-sm transition"
+              className="self-start flex items-center gap-2 px-3 py-2 rounded-xl border border-line-gray-800 bg-surf-gray-900 text-fg-gray-muted hover:text-fg-white text-sm transition"
             >
               <MapPin size={14} />
               {t('dashboards.franchise.myLocationsTitle')}
             </Link>
             <button
               onClick={load}
-              className="self-start flex items-center gap-2 px-3 py-2 rounded-xl border border-gray-800 bg-gray-900 text-fg-gray-muted hover:text-white text-sm transition" data-track="ui.35001a967e.1"
+              className="self-start flex items-center gap-2 px-3 py-2 rounded-xl border border-line-gray-800 bg-surf-gray-900 text-fg-gray-muted hover:text-fg-white text-sm transition" data-track="ui.35001a967e.1"
             >
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
               {t('franchiseTerritoryPage.actions.refresh')}
@@ -1050,20 +1050,20 @@ export default function FranchiseTerritoryOpsPage() {
           </div>
 
           {error && (
-            <div className="rounded-xl bg-red-500/10 border border-red-500/20 text-fg-red-muted text-sm p-3 flex items-center gap-2">
+            <div className="rounded-xl bg-red-500/10 border border-line-red-500/55 text-fg-red-muted text-sm p-3 flex items-center gap-2">
               <AlertTriangle size={14} /> {error}
             </div>
           )}
 
           {/* ── Status strip ───────────────────────────────────────── */}
           {!loading && app.status && (
-            <div className="rounded-2xl border border-gray-800 bg-gray-900 p-4 flex flex-wrap items-center gap-3">
-              <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${STATUS_COLOR[app.status] ?? 'bg-gray-700 text-fg-gray'}`}>
+            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-4 flex flex-wrap items-center gap-3">
+              <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${STATUS_COLOR[app.status] ?? 'bg-surf-gray-700 text-fg-gray'}`}>
                 {APPLICATION_STATUS_LABEL_KEYS[app.status]
                   ? t(`dashboards.franchise.${APPLICATION_STATUS_LABEL_KEYS[app.status]}`)
                   : app.status}
               </span>
-              <span className="text-xs text-gray-500 ml-auto">
+              <span className="text-xs text-fg-gray-muted ml-auto">
                 {t('franchiseTerritoryPage.status.agreementLabel')}: <span className="text-fg-gray">{app.agreement_status ? t(`franchiseTerritoryPage.status.agreementValues.${app.agreement_status}`) : '—'}</span>
                 {'  ·  '}
                 {t('franchiseTerritoryPage.status.trainingLabel')}: <span className="text-fg-gray">{trainingLabel}</span>
@@ -1082,7 +1082,7 @@ export default function FranchiseTerritoryOpsPage() {
                   id="territory-application"
                   value={selectedApplicationId}
                   onChange={(e) => setSelectedApplicationId(e.target.value)}
-                  className="rounded-xl border border-gray-800 bg-gray-900 px-2.5 py-1.5 text-sm text-white"
+                  className="rounded-xl border border-line-gray-800 bg-surf-gray-900 px-2.5 py-1.5 text-sm text-fg-white"
                 >
                   <option value="">{t('franchiseTerritoryPage.territory.newest')}</option>
                   {operableApplications.map((application) => (
@@ -1103,7 +1103,7 @@ export default function FranchiseTerritoryOpsPage() {
               id="territory-revenue-currency"
               value={currency || revenueCurrencyCode}
               onChange={(e) => setCurrency(e.target.value)}
-              className="rounded-xl border border-gray-800 bg-gray-900 px-2.5 py-1.5 text-sm text-white"
+              className="rounded-xl border border-line-gray-800 bg-surf-gray-900 px-2.5 py-1.5 text-sm text-fg-white"
             >
               {currencyOptions.map((code) => (
                 <option key={code} value={code}>{code}</option>
@@ -1135,7 +1135,7 @@ export default function FranchiseTerritoryOpsPage() {
               cards show what the territory owes and has accrued, and
               which location earned what. */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="rounded-2xl border border-gray-800 bg-gray-900 p-5">
+            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-5">
               <h2 className="text-sm font-semibold text-fg-gray-strong mb-4 flex items-center gap-2">
                 <DollarSign size={14} className="text-fg-purple-muted" /> {t('franchiseTerritoryPage.royalties.title')}
               </h2>
@@ -1149,22 +1149,22 @@ export default function FranchiseTerritoryOpsPage() {
                     <>
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                          <p className="text-xs uppercase tracking-wide text-gray-500">{t('franchiseTerritoryPage.royalties.royalty30d')}</p>
-                          <p className="text-xl font-bold text-white mt-1">{isUnavailable('royalties') ? '—' : fmtCents(royalties.royalty_30d_cents, royaltyCurrencyCode)}</p>
-                          <p className="text-xs text-gray-500 mt-1">{isUnavailable('royalties') ? t('franchiseTerritoryPage.kpis.dataUnavailable') : t('franchiseTerritoryPage.royalties.royaltyTotal', { amount: fmtCents(royalties.royalty_total_cents, royaltyCurrencyCode) })}</p>
+                          <p className="text-xs uppercase tracking-wide text-fg-gray-muted">{t('franchiseTerritoryPage.royalties.royalty30d')}</p>
+                          <p className="text-xl font-bold text-fg-white mt-1">{isUnavailable('royalties') ? '—' : fmtCents(royalties.royalty_30d_cents, royaltyCurrencyCode)}</p>
+                          <p className="text-xs text-fg-gray-muted mt-1">{isUnavailable('royalties') ? t('franchiseTerritoryPage.kpis.dataUnavailable') : t('franchiseTerritoryPage.royalties.royaltyTotal', { amount: fmtCents(royalties.royalty_total_cents, royaltyCurrencyCode) })}</p>
                         </div>
                         <div>
-                          <p className="text-xs uppercase tracking-wide text-gray-500">{t('franchiseTerritoryPage.royalties.marketingFee30d')}</p>
-                          <p className="text-xl font-bold text-white mt-1">{isUnavailable('royalties') ? '—' : fmtCents(royalties.marketing_fee_30d_cents, royaltyCurrencyCode)}</p>
-                          <p className="text-xs text-gray-500 mt-1">{isUnavailable('royalties') ? t('franchiseTerritoryPage.kpis.dataUnavailable') : t('franchiseTerritoryPage.royalties.marketingFeeTotal', { amount: fmtCents(royalties.marketing_fee_total_cents, royaltyCurrencyCode) })}</p>
+                          <p className="text-xs uppercase tracking-wide text-fg-gray-muted">{t('franchiseTerritoryPage.royalties.marketingFee30d')}</p>
+                          <p className="text-xl font-bold text-fg-white mt-1">{isUnavailable('royalties') ? '—' : fmtCents(royalties.marketing_fee_30d_cents, royaltyCurrencyCode)}</p>
+                          <p className="text-xs text-fg-gray-muted mt-1">{isUnavailable('royalties') ? t('franchiseTerritoryPage.kpis.dataUnavailable') : t('franchiseTerritoryPage.royalties.marketingFeeTotal', { amount: fmtCents(royalties.marketing_fee_total_cents, royaltyCurrencyCode) })}</p>
                         </div>
                       </div>
-                      <p className="text-xs text-gray-500 mt-4">{t('franchiseTerritoryPage.royalties.terms', { royaltyRate, marketingRate: marketingFeeRate, currency: royaltyCurrencyCode })}</p>
+                      <p className="text-xs text-fg-gray-muted mt-4">{t('franchiseTerritoryPage.royalties.terms', { royaltyRate, marketingRate: marketingFeeRate, currency: royaltyCurrencyCode })}</p>
                     </>
                   )}
             </div>
 
-            <div className="rounded-2xl border border-gray-800 bg-gray-900 p-5">
+            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-5">
               <h2 className="text-sm font-semibold text-fg-gray-strong mb-4 flex items-center gap-2">
                 <MapPin size={14} className="text-fg-emerald-muted" /> {t('franchiseTerritoryPage.locations.title')}
               </h2>
@@ -1179,7 +1179,7 @@ export default function FranchiseTerritoryOpsPage() {
                         {isUnavailable('jobs') && <p className="text-xs text-fg-amber-muted mb-3">{t('franchiseTerritoryPage.locations.jobsUnavailable')}</p>}
                         <table className="w-full text-xs">
                           <thead>
-                            <tr className="text-left text-gray-500 border-b border-gray-800">
+                            <tr className="text-left text-fg-gray-muted border-b border-line-gray-800">
                               <th className="py-1.5 pr-2 font-medium">{t('franchiseTerritoryPage.locations.location')}</th>
                               <th className="py-1.5 pr-2 font-medium text-right">{t('franchiseTerritoryPage.locations.jobsPosted')}</th>
                               <th className="py-1.5 pr-2 font-medium text-right">{t('franchiseTerritoryPage.locations.completed')}</th>
@@ -1189,8 +1189,8 @@ export default function FranchiseTerritoryOpsPage() {
                           </thead>
                           <tbody>
                             {locations.map((loc) => (
-                              <tr key={loc.location_id} className="border-b border-gray-800/60 last:border-0 text-fg-gray">
-                                <td className="py-2 pr-2 font-medium text-white">{loc.location_name}{loc.city ? ` · ${loc.city}` : ''}</td>
+                              <tr key={loc.location_id} className="border-b border-line-gray-800/80 last:border-0 text-fg-gray">
+                                <td className="py-2 pr-2 font-medium text-fg-white">{loc.location_name}{loc.city ? ` · ${loc.city}` : ''}</td>
                                 <td className="py-2 pr-2 text-right">{isUnavailable('jobs') ? '—' : fmt(loc.jobs_posted_30d)}</td>
                                 <td className="py-2 pr-2 text-right">{isUnavailable('jobs') ? '—' : fmt(loc.jobs_completed_30d)}</td>
                                 <td className="py-2 pr-2 text-right">{isUnavailable('jobs') ? '—' : fmt(loc.jobs_active)}</td>
@@ -1208,7 +1208,7 @@ export default function FranchiseTerritoryOpsPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
 
             {/* Compliance card */}
-            <div className="rounded-2xl border border-gray-800 bg-gray-900 p-5">
+            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-5">
               <h2 className="text-sm font-semibold text-fg-gray-strong mb-4 flex items-center gap-2">
                 <ShieldCheck size={14} className="text-fg-emerald-muted" /> {t('franchiseTerritoryPage.compliance.title')}
               </h2>
@@ -1216,14 +1216,14 @@ export default function FranchiseTerritoryOpsPage() {
                 ? <Skeleton className="h-3 w-full" />
                 : (
                   <>
-                    <div className="flex items-center justify-between text-xs text-gray-500 mb-1.5">
+                    <div className="flex items-center justify-between text-xs text-fg-gray-muted mb-1.5">
                       <span>{t('franchiseTerritoryPage.compliance.stepsComplete', {
                         done: app.checklist_done ?? 0,
                         total: app.checklist_all ?? 0,
                       })}</span>
-                      <span className="font-bold text-white">{pct(app.compliance_pct)}</span>
+                      <span className="font-bold text-fg-white">{pct(app.compliance_pct)}</span>
                     </div>
-                    <div className="h-2 rounded-full bg-gray-800 overflow-hidden">
+                    <div className="h-2 rounded-full bg-surf-gray-800 overflow-hidden">
                       <div
                         className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all"
                         style={{ width: `${app.compliance_pct ?? 0}%` }}
@@ -1251,7 +1251,7 @@ export default function FranchiseTerritoryOpsPage() {
             </div>
 
             {/* Quick actions */}
-            <div className="lg:col-span-2 rounded-2xl border border-gray-800 bg-gray-900 p-5">
+            <div className="lg:col-span-2 rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-5">
               <h2 className="text-sm font-semibold text-fg-gray-strong mb-4 flex items-center gap-2">
                 <TrendingUp size={14} className="text-fg-orange-muted" /> {t('franchiseTerritoryPage.actionsCard.title')}
               </h2>
@@ -1262,13 +1262,13 @@ export default function FranchiseTerritoryOpsPage() {
                   { to: '/learn',            icon: Star,       label: t('franchiseTerritoryPage.actionsCard.training.title'),     sub: t('franchiseTerritoryPage.actionsCard.training.sub'),     color: 'text-fg-blue-muted' },
                   { to: '/jobs',             icon: Hammer,     label: t('franchiseTerritoryPage.actionsCard.jobs.title'),        sub: t('franchiseTerritoryPage.actionsCard.jobs.sub'),        color: 'text-fg-purple-muted' },
                 ].map(({ to, icon: Icon, label, sub, color }) => (
-                  <Link key={to} to={to} className="flex items-center gap-3 p-3 rounded-xl bg-gray-800/50 hover:bg-gray-800 border border-gray-700/50 hover:border-gray-600 transition group">
+                  <Link key={to} to={to} className="flex items-center gap-3 p-3 rounded-xl bg-surf-gray-800/50 hover:bg-surf-gray-800 border border-line-gray-700/80 hover:border-line-gray-600 transition group">
                     <Icon size={16} className={`${color} shrink-0`} />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-white">{label}</p>
-                      <p className="text-xs text-gray-500">{sub}</p>
+                      <p className="text-sm font-semibold text-fg-white">{label}</p>
+                      <p className="text-xs text-fg-gray-muted">{sub}</p>
                     </div>
-                    <ArrowRight size={12} className="text-gray-600 group-hover:text-fg-gray-muted transition" />
+                    <ArrowRight size={12} className="text-fg-gray group-hover:text-fg-gray-muted transition" />
                   </Link>
                 ))}
               </div>
@@ -1595,12 +1595,12 @@ export default function FranchiseTerritoryOpsPage() {
             />
           )}
 
-          <div className="rounded-2xl border border-gray-800 bg-gray-900 p-5">
+          <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-5">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-semibold text-fg-gray-strong flex items-center gap-2">
                 <Users size={14} className="text-fg-blue-muted" /> {t('franchiseTerritoryPage.helpersSection.title')}
               </h2>
-              <span className="text-xs text-gray-500">{t('franchiseTerritoryPage.helpersSection.found', { count: helpers.length })}</span>
+              <span className="text-xs text-fg-gray-muted">{t('franchiseTerritoryPage.helpersSection.found', { count: helpers.length })}</span>
             </div>
             {/* Group 12 Slice 3c (612): the opening-team designation
                 scope — a roster toggle applies to this location launch,
@@ -1614,7 +1614,7 @@ export default function FranchiseTerritoryOpsPage() {
                   id="opening-team-scope"
                   value={openingTeamScope}
                   onChange={(e) => setOpeningTeamScope(e.target.value)}
-                  className="rounded-xl border border-gray-800 bg-gray-900 px-2.5 py-1.5 text-sm text-white"
+                  className="rounded-xl border border-line-gray-800 bg-surf-gray-900 px-2.5 py-1.5 text-sm text-fg-white"
                 >
                   <option value="">{t('dashboards.franchise.openingTeamScopeTerritory')}</option>
                   {(boundaryDetail?.locations || []).map((location) => (
@@ -1630,7 +1630,7 @@ export default function FranchiseTerritoryOpsPage() {
                   id="opening-team-role"
                   value={openingTeamRole}
                   onChange={(e) => setOpeningTeamRole(e.target.value)}
-                  className="rounded-xl border border-gray-800 bg-gray-900 px-2.5 py-1.5 text-sm text-white"
+                  className="rounded-xl border border-line-gray-800 bg-surf-gray-900 px-2.5 py-1.5 text-sm text-fg-white"
                 >
                   <option value="member">{t('dashboards.franchise.openingTeamMember')}</option>
                   <option value="lead">{t('dashboards.franchise.openingTeamLead')}</option>
@@ -1642,15 +1642,15 @@ export default function FranchiseTerritoryOpsPage() {
               : helpers.length === 0
                 ? (
                   <div className="text-center py-8">
-                    <p className="text-sm text-gray-500">{t('franchiseTerritoryPage.helpersSection.emptyTitle')}</p>
-                    <p className="text-xs text-gray-600 mt-1">{t('franchiseTerritoryPage.helpersSection.emptyDescription')}</p>
+                    <p className="text-sm text-fg-gray-muted">{t('franchiseTerritoryPage.helpersSection.emptyTitle')}</p>
+                    <p className="text-xs text-fg-gray mt-1">{t('franchiseTerritoryPage.helpersSection.emptyDescription')}</p>
                   </div>
                 )
                 : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
-                        <tr className="text-xs text-gray-500 border-b border-gray-800">
+                        <tr className="text-xs text-fg-gray-muted border-b border-line-gray-800">
                           <th className="text-left pb-2 font-normal">{t('franchiseTerritoryPage.helpersSection.table.helper')}</th>
                           <th className="text-left pb-2 font-normal">{t('franchiseTerritoryPage.helpersSection.table.location')}</th>
                           <th className="text-right pb-2 font-normal">{t('franchiseTerritoryPage.helpersSection.table.rating')}</th>
@@ -1662,10 +1662,10 @@ export default function FranchiseTerritoryOpsPage() {
                       </thead>
                       <tbody>
                         {helpers.slice(0, 20).map((h) => (
-                          <tr key={h.user_id} className="border-b border-gray-800/50 hover:bg-gray-800/30 transition">
+                          <tr key={h.user_id} className="border-b border-line-gray-800/72 hover:bg-surf-gray-800/30 transition">
                             <td className="py-2 font-medium text-fg-gray-strong">
                               {h.first_name} {h.last_name}
-                              <span className="block text-xs text-gray-500">{h.email}</span>
+                              <span className="block text-xs text-fg-gray-muted">{h.email}</span>
                             </td>
                             <td className="py-2 text-fg-gray-muted text-xs">{[h.city, h.state].filter(Boolean).join(', ') || '—'}</td>
                             <td className="py-2 text-right text-fg-orange-muted">{h.avg_rating ? Number(h.avg_rating).toFixed(2) : '—'}</td>
@@ -1673,18 +1673,18 @@ export default function FranchiseTerritoryOpsPage() {
                             <td className="py-2 text-right">
                               {h.is_identity_verified || h.is_background_checked
                                 ? <CheckCircle2 size={13} className="text-fg-emerald-muted ml-auto" />
-                                : <Clock size={13} className="text-gray-600 ml-auto" />
+                                : <Clock size={13} className="text-fg-gray ml-auto" />
                               }
                             </td>
                             <td className="py-2 text-right">
-                              <span className={`inline-block w-2 h-2 rounded-full ${h.is_available_now ? 'bg-emerald-400' : 'bg-gray-600'}`} />
+                              <span className={`inline-block w-2 h-2 rounded-full ${h.is_available_now ? 'bg-emerald-400' : 'bg-surf-gray-600'}`} />
                             </td>
                             <td className="py-2 text-right">
                               <button
                                 type="button"
                                 disabled={teamBusy}
                                 onClick={() => toggleOpeningTeam(h)}
-                                className={`px-2.5 py-1 rounded-full text-xs font-semibold transition ${h.opening_team ? 'bg-emerald-500/15 text-fg-emerald-muted hover:bg-emerald-500/25' : 'bg-gray-800 text-fg-gray hover:bg-gray-700'}`} data-track="ui.35001a967e.2"
+                                className={`px-2.5 py-1 rounded-full text-xs font-semibold transition ${h.opening_team ? 'bg-emerald-500/15 text-fg-emerald-muted hover:bg-emerald-500/25' : 'bg-surf-gray-800 text-fg-gray hover:bg-surf-gray-700'}`} data-track="ui.35001a967e.2"
                               >
                                 {h.opening_team
                                   ? `${t('dashboards.franchise.openingTeamRemove')}${h.opening_team_role === 'lead' ? ` · ${t('dashboards.franchise.openingTeamLead')}` : ''}`
@@ -1696,7 +1696,7 @@ export default function FranchiseTerritoryOpsPage() {
                       </tbody>
                     </table>
                     {helpers.length > 20 && (
-                      <p className="text-xs text-gray-500 text-center mt-3">{t('franchiseTerritoryPage.helpersSection.showingTop', { count: helpers.length })}</p>
+                      <p className="text-xs text-fg-gray-muted text-center mt-3">{t('franchiseTerritoryPage.helpersSection.showingTop', { count: helpers.length })}</p>
                     )}
                   </div>
                 )

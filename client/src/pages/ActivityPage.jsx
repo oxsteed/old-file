@@ -207,7 +207,7 @@ function ActivityCard({ event, onOpen, onMarkRead }) {
                 <button
                   type="button"
                   onClick={openTarget}
-                  className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-orange-500 px-4 text-sm font-semibold text-white transition hover:bg-orange-600" data-track="ui.4fe3ffa8c8.1"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-full bg-solid-orange px-4 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover" data-track="ui.4fe3ffa8c8.1"
                 >
                   {actionLabel}
                   <ChevronRight size={15} className="rtl:rotate-180" />
@@ -260,7 +260,7 @@ function AuditTimeline({ events, request, t, i18n }) {
         return (
           <li key={event.id} className="relative">
             <span
-              className="absolute -start-[23px] top-1 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-4 ring-emerald-400/10"
+              className="absolute -start-[23px] top-1 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-4 ring-line-emerald-400/45"
               aria-hidden="true"
             />
             <p className="text-sm font-semibold ox-activity-strong">
@@ -395,7 +395,7 @@ function PaymentRequestCard({ request, onConfirm, currentUserId }) {
                 href={proofLink}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 rounded-full ox-activity-chipbg px-3 py-1.5 text-sm font-medium ox-activity-strong transition hover:bg-white/10" data-track="ui.4fe3ffa8c8.2"
+                className="inline-flex items-center gap-1 rounded-full ox-activity-chipbg px-3 py-1.5 text-sm font-medium ox-activity-strong transition hover:bg-veil/10" data-track="ui.4fe3ffa8c8.2"
                 >
                   {t('activity.openProof')} <ExternalLink size={14} />
                 </a>
@@ -414,7 +414,7 @@ function PaymentRequestCard({ request, onConfirm, currentUserId }) {
               type="button"
               onClick={toggleHistory}
               aria-expanded={expanded}
-              className="inline-flex items-center gap-1 rounded-full ox-activity-chipbg px-3 py-1.5 text-sm font-medium ox-activity-strong transition hover:bg-white/10" data-track="ui.4fe3ffa8c8.4"
+              className="inline-flex items-center gap-1 rounded-full ox-activity-chipbg px-3 py-1.5 text-sm font-medium ox-activity-strong transition hover:bg-veil/10" data-track="ui.4fe3ffa8c8.4"
             >
               <ChevronRight size={14} className={`transition-transform ${expanded ? 'rotate-90' : ''}`} />
               {expanded ? t('activity.hideHistory') : t('activity.viewHistory')}
@@ -656,7 +656,7 @@ export default function ActivityPage() {
       <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="ox-activity-hero mb-6 flex flex-col gap-4 rounded-3xl border p-6 shadow-lg lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-orange-500/20 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-orange-600 dark:text-orange-300">
+            <div className="inline-flex items-center gap-2 rounded-full border border-line-orange-500/55 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-orange-600 dark:text-orange-300">
               <Activity size={13} />
               {t('activity.liveHistory')}
             </div>
@@ -673,7 +673,7 @@ export default function ActivityPage() {
               type="button"
               onClick={handleMarkAllRead}
               disabled={unreadCount === 0}
-              className="ox-activity-btn-secondary inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-sm font-medium disabled:opacity-50"
+              className="ox-activity-btn-secondary inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 text-sm font-medium disabled:opacity-85"
               data-track="ui.activity.markall"
             >
               <CheckCircle2 size={15} />
@@ -691,7 +691,7 @@ export default function ActivityPage() {
         </div>
 
         {error && (
-          <div role="alert" className="mb-6 rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-200">
+          <div role="alert" className="mb-6 rounded-2xl border border-line-red-500/55 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-200">
             {error}
           </div>
         )}
@@ -732,7 +732,7 @@ export default function ActivityPage() {
                   onClick={() => setSelectedFilter(filter.key)}
                   className={`min-h-[44px] rounded-full px-4 py-2 text-sm font-medium transition ${
                     active
-                      ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/20'
+                      ? 'bg-solid-orange text-on-solid shadow-lg shadow-orange-500/20'
                       : 'ox-activity-btn-secondary'
                   }`} data-track="ui.4fe3ffa8c8.6"
                 >
@@ -776,7 +776,7 @@ export default function ActivityPage() {
                       type="button"
                       onClick={loadMore}
                       disabled={loadingMore}
-                      className="ox-activity-btn-secondary inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 text-sm font-semibold disabled:opacity-50"
+                      className="ox-activity-btn-secondary inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 text-sm font-semibold disabled:opacity-85"
                       data-track="ui.activity.loadmore"
                     >
                       {loadingMore ? t('activity.loadingMore') : t('activity.loadMore')}

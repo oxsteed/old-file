@@ -74,15 +74,15 @@ export default function ConsultantSessionsSection() {
   return (
     <div>
       {loading ? (
-        <div className="rounded-2xl border border-dashed border-gray-700 bg-[#111318] px-4 py-10 text-center text-sm text-fg-gray-muted">
+        <div className="rounded-2xl border border-dashed border-line-gray-700 bg-surf-hex-111318 px-4 py-10 text-center text-sm text-fg-gray-muted">
           {t('consultantContractorDashboard.sessions.loading')}
         </div>
       ) : visible.length === 0 ? (
-        <div className="rounded-[26px] border border-dashed border-gray-700 bg-[#111318] px-5 py-10 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-3xl border border-gray-800 bg-gray-900/80">
+        <div className="rounded-[26px] border border-dashed border-line-gray-700 bg-surf-hex-111318 px-5 py-10 text-center">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-3xl border border-line-gray-800 bg-surf-gray-900/80">
             <CalendarClock className="h-6 w-6 text-fg-gray-muted" />
           </div>
-          <h3 className="text-lg font-semibold text-white">{t('consultantContractorDashboard.sessions.emptyTitle')}</h3>
+          <h3 className="text-lg font-semibold text-fg-white">{t('consultantContractorDashboard.sessions.emptyTitle')}</h3>
           <p className="mt-2 text-sm leading-6 text-fg-gray-muted">
             {t('consultantContractorDashboard.sessions.emptyDescription')}
           </p>
@@ -96,10 +96,10 @@ export default function ConsultantSessionsSection() {
             const clientConfirmed = attendance.some((a) => a.role === 'client');
             const actionable = row.status === 'confirmed' || row.status === 'pending_confirmation';
             return (
-              <li key={row.scheduled_id} className="rounded-[24px] border border-gray-800 bg-[#111318] p-4">
+              <li key={row.scheduled_id} className="rounded-[24px] border border-line-gray-800 bg-surf-hex-111318 p-4">
                 <div className="flex items-start justify-between gap-3 flex-wrap">
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-white truncate">
+                    <div className="text-sm font-semibold text-fg-white truncate">
                       {row.client_name || row.client_email || t('consultantContractorDashboard.sessions.clientFallback')}
                     </div>
                     <div className="text-xs text-fg-gray-muted mt-0.5">
@@ -108,7 +108,7 @@ export default function ConsultantSessionsSection() {
                       {row.duration_minutes ? ` · ${row.duration_minutes} ${t('scheduling.minutes')}` : ''}
                     </div>
                     {row.meeting_type && (
-                      <div className="text-[11px] text-gray-500 mt-0.5">
+                      <div className="text-[11px] text-fg-gray-muted mt-0.5">
                         {t(`scheduling.meetingTypes.${row.meeting_type === 'google_meet' ? 'googleMeet' : row.meeting_type === 'in_person' ? 'inPerson' : row.meeting_type}`)}
                       </div>
                     )}
@@ -119,7 +119,7 @@ export default function ConsultantSessionsSection() {
                 </div>
 
                 {proposals.length > 0 && (
-                  <div className="mt-3 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-3">
+                  <div className="mt-3 rounded-2xl border border-line-amber-500/65 bg-amber-500/5 p-3">
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-amber-strong mb-2">
                       {t('consultantContractorDashboard.sessions.pendingProposals')}
                     </div>
@@ -127,7 +127,7 @@ export default function ConsultantSessionsSection() {
                       {proposals.map((p) => (
                         <li key={p.id} className="flex items-center justify-between gap-2 flex-wrap">
                           <div className="text-xs text-fg-gray">
-                            <span className="font-semibold text-white">
+                            <span className="font-semibold text-fg-white">
                               {formatSessionDateTime(p.proposed_date, p.proposed_time, row.timezone, dateLocale)}
                             </span>
                             {' · '}
@@ -140,7 +140,7 @@ export default function ConsultantSessionsSection() {
                                 type="button"
                                 disabled={busy === `withdraw-${p.id}`}
                                 onClick={() => runAction(`withdraw-${p.id}`, () => schedulingApi.withdrawReschedule(row.scheduled_id, p.id), 'scheduling.rescheduleWithdrawn')}
-                                className="text-xs font-semibold px-2.5 py-1.5 rounded-md border border-gray-700 text-fg-gray hover:bg-white/5 disabled:opacity-60" data-track="ui.08fbc95ba9.1"
+                                className="text-xs font-semibold px-2.5 py-1.5 rounded-md border border-line-gray-700 text-fg-gray hover:bg-veil/5 disabled:opacity-85" data-track="ui.08fbc95ba9.1"
                               >
                                 {t('scheduling.withdraw')}
                               </button>
@@ -150,7 +150,7 @@ export default function ConsultantSessionsSection() {
                                   type="button"
                                   disabled={busy === `accept-${p.id}`}
                                   onClick={() => runAction(`accept-${p.id}`, () => schedulingApi.acceptReschedule(row.scheduled_id, p.id), 'scheduling.rescheduleAccepted')}
-                                  className="text-xs font-semibold px-2.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-60" data-track="ui.08fbc95ba9.2"
+                                  className="text-xs font-semibold px-2.5 py-1.5 rounded-md bg-solid-emerald hover:bg-solid-emerald-hover text-on-solid disabled:opacity-85" data-track="ui.08fbc95ba9.2"
                                 >
                                   {t('scheduling.accept')}
                                 </button>
@@ -158,7 +158,7 @@ export default function ConsultantSessionsSection() {
                                   type="button"
                                   disabled={busy === `decline-${p.id}`}
                                   onClick={() => runAction(`decline-${p.id}`, () => schedulingApi.declineReschedule(row.scheduled_id, p.id), 'scheduling.rescheduleDeclined')}
-                                  className="text-xs font-semibold px-2.5 py-1.5 rounded-md border border-gray-700 text-fg-gray hover:bg-white/5 disabled:opacity-60" data-track="ui.08fbc95ba9.3"
+                                  className="text-xs font-semibold px-2.5 py-1.5 rounded-md border border-line-gray-700 text-fg-gray hover:bg-veil/5 disabled:opacity-85" data-track="ui.08fbc95ba9.3"
                                 >
                                   {t('scheduling.decline')}
                                 </button>
@@ -176,7 +176,7 @@ export default function ConsultantSessionsSection() {
                     <button
                       type="button"
                       onClick={() => setRescheduleTarget(row)}
-                      className="text-xs font-semibold px-3 py-2 rounded-md bg-orange-500 hover:bg-orange-600 text-white" data-track="ui.08fbc95ba9.4"
+                      className="text-xs font-semibold px-3 py-2 rounded-md bg-solid-orange hover:bg-solid-orange-hover text-on-solid" data-track="ui.08fbc95ba9.4"
                     >
                       {t('scheduling.proposeNewTime')}
                     </button>
@@ -186,7 +186,7 @@ export default function ConsultantSessionsSection() {
                       type="button"
                       disabled={busy === `attend-${row.scheduled_id}`}
                       onClick={() => runAction(`attend-${row.scheduled_id}`, () => schedulingApi.confirmAttendance(row.scheduled_id), 'scheduling.attendanceConfirmed')}
-                      className="text-xs font-semibold px-3 py-2 rounded-md border border-emerald-600 text-fg-emerald hover:bg-emerald-600/10 disabled:opacity-60" data-track="ui.08fbc95ba9.5"
+                      className="text-xs font-semibold px-3 py-2 rounded-md border border-emerald-600 text-fg-emerald hover:bg-emerald-600/10 disabled:opacity-85" data-track="ui.08fbc95ba9.5"
                     >
                       <CheckCircle2 size={12} className="inline mr-1" />
                       {t('scheduling.confirmAttendance')}
@@ -206,7 +206,7 @@ export default function ConsultantSessionsSection() {
                     <button
                       type="button"
                       onClick={() => setCancelTarget(row)}
-                      className="text-xs font-semibold px-3 py-2 rounded-md border border-red-700 text-fg-red hover:bg-red-600/10" data-track="ui.08fbc95ba9.6"
+                      className="text-xs font-semibold px-3 py-2 rounded-md border border-line-red-700 text-fg-red hover:bg-red-600/10" data-track="ui.08fbc95ba9.6"
                     >
                       <XCircle size={12} className="inline mr-1" />
                       {t('scheduling.cancelSession')}

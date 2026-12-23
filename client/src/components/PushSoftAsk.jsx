@@ -93,13 +93,13 @@ export default function PushSoftAsk() {
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold text-gray-900 dark:text-white">{t('push.title')}</p>
-            <p className="mt-0.5 text-xs leading-5 text-gray-500 dark:text-gray-400">{t('push.body')}</p>
+            <p className="mt-0.5 text-xs leading-5 text-fg-gray-muted dark:text-gray-400">{t('push.body')}</p>
             <div className="mt-3 flex gap-2">
               <button
                 type="button"
                 onClick={onEnable}
                 disabled={busy || !ready}
-                className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-bold text-white hover:bg-orange-600 disabled:opacity-60"
+                className="rounded-lg bg-solid-orange px-4 py-2 text-xs font-bold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85"
               >
                 {busy ? t('push.enabling') : t('push.enable')}
               </button>
@@ -107,7 +107,7 @@ export default function PushSoftAsk() {
                 type="button"
                 onClick={onLater}
                 disabled={busy}
-                className="rounded-lg px-3 py-2 text-xs font-semibold text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                className="rounded-lg px-3 py-2 text-xs font-semibold text-fg-gray-muted hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
               >
                 {t('push.later')}
               </button>

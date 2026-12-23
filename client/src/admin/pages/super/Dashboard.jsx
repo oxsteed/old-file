@@ -44,16 +44,16 @@ const EVENT_META = {
 // ─── sub-components ───────────────────────────────────────────────────────────
 
 function SectionHeading({ children }) {
-  return <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-3">{children}</h2>;
+  return <h2 className="text-xs font-semibold uppercase tracking-wider text-fg-gray-muted mb-3">{children}</h2>;
 }
 
 function AlertCard({ icon: Icon, title, detail, to, color = 'red' }) {
   const { t } = useTranslation();
   const colors = {
-    red:    { bg: 'bg-red-500/10',    border: 'border-red-500/25',    icon: 'text-red-600 dark:text-red-400',    link: 'text-red-600 dark:text-red-400 hover:text-fg-red'    },
-    yellow: { bg: 'bg-yellow-500/10', border: 'border-yellow-500/25', icon: 'text-yellow-600 dark:text-yellow-400', link: 'text-yellow-600 dark:text-yellow-400 hover:text-fg-yellow' },
-    indigo: { bg: 'bg-indigo-500/10', border: 'border-indigo-500/25', icon: 'text-indigo-600 dark:text-indigo-400', link: 'text-indigo-600 dark:text-indigo-400 hover:text-fg-indigo' },
-    orange: { bg: 'bg-orange-500/10', border: 'border-orange-500/25', icon: 'text-orange-600 dark:text-orange-400', link: 'text-orange-600 dark:text-orange-400 hover:text-fg-orange' },
+    red:    { bg: 'bg-red-500/10',    border: 'border-line-red-500/60',    icon: 'text-red-600 dark:text-red-400',    link: 'text-red-600 dark:text-red-400 hover:text-fg-red'    },
+    yellow: { bg: 'bg-yellow-500/10', border: 'border-line-yellow-500/60', icon: 'text-yellow-600 dark:text-yellow-400', link: 'text-yellow-600 dark:text-yellow-400 hover:text-fg-yellow' },
+    indigo: { bg: 'bg-indigo-500/10', border: 'border-line-indigo-500/60', icon: 'text-indigo-600 dark:text-indigo-400', link: 'text-indigo-600 dark:text-indigo-400 hover:text-fg-indigo' },
+    orange: { bg: 'bg-orange-500/10', border: 'border-line-orange-500/60', icon: 'text-orange-600 dark:text-orange-400', link: 'text-orange-600 dark:text-orange-400 hover:text-fg-orange' },
   };
   const c = colors[color] || colors.red;
   return (
@@ -78,14 +78,14 @@ function ActivityFeed({ events, loading }) {
   const { t } = useTranslation();
   if (loading) return (
     <div className="flex items-center justify-center py-8">
-      <Loader2 size={18} className="animate-spin text-gray-600" />
+      <Loader2 size={18} className="animate-spin text-fg-gray" />
     </div>
   );
-  if (!events.length) return <p className="text-gray-600 text-sm py-4 text-center">{t('superDashboard.activityEmpty')}</p>;
+  if (!events.length) return <p className="text-fg-gray text-sm py-4 text-center">{t('superDashboard.activityEmpty')}</p>;
   return (
     <div className="space-y-1">
       {events.map((evt, i) => {
-        const meta = EVENT_META[evt.type] || { labelKey: null, color: 'text-gray-600 dark:text-gray-400', icon: Activity };
+        const meta = EVENT_META[evt.type] || { labelKey: null, color: 'text-fg-gray dark:text-gray-400', icon: Activity };
         const Icon = meta.icon;
         return (
           <div key={i} className="flex items-center gap-3 py-2 border-b border-gray-200 dark:border-gray-800/60 last:border-0">
@@ -94,7 +94,7 @@ function ActivityFeed({ events, loading }) {
               <span className="text-xs text-gray-700 dark:text-gray-300 truncate">{evt.label || t('superDashboard.entityRef', { id: evt.entity_id })}</span>
               <span className={`text-xs ${meta.color} ml-1.5`}>{meta.labelKey ? t(meta.labelKey) : evt.type}</span>
             </div>
-            <span className="text-xs text-gray-600 shrink-0">{fmtRelative(evt.occurred_at, t)}</span>
+            <span className="text-xs text-fg-gray shrink-0">{fmtRelative(evt.occurred_at, t)}</span>
           </div>
         );
       })}
@@ -104,8 +104,8 @@ function ActivityFeed({ events, loading }) {
 
 function GeoTable({ rows, loading, label }) {
   const { t } = useTranslation();
-  if (loading) return <div className="flex items-center justify-center py-6"><Loader2 size={16} className="animate-spin text-gray-600" /></div>;
-  if (!rows.length) return <p className="text-gray-600 text-xs py-3 text-center">{t('superDashboard.geoNoData')}</p>;
+  if (loading) return <div className="flex items-center justify-center py-6"><Loader2 size={16} className="animate-spin text-fg-gray" /></div>;
+  if (!rows.length) return <p className="text-fg-gray text-xs py-3 text-center">{t('superDashboard.geoNoData')}</p>;
   const max = parseInt(rows[0]?.count, 10) || 1;
   return (
     <div className="space-y-2">
@@ -117,7 +117,7 @@ function GeoTable({ rows, loading, label }) {
           <div key={i}>
             <div className="flex justify-between text-xs mb-1">
               <span className="text-gray-700 dark:text-gray-300 truncate max-w-[60%]">{loc || t('superDashboard.geoUnknown')}</span>
-              <span className="text-gray-500">{count.toLocaleString()} {label}</span>
+              <span className="text-fg-gray-muted">{count.toLocaleString()} {label}</span>
             </div>
             <div className="h-1 bg-gray-200 dark:bg-gray-800 rounded-full overflow-hidden">
               <div className="h-full bg-orange-500/60 rounded-full" style={{ width: `${pct}%` }} />
@@ -130,7 +130,7 @@ function GeoTable({ rows, loading, label }) {
 }
 
 function HealthDot({ status }) {
-  const colors = { ok: 'bg-emerald-500', warn: 'bg-yellow-500', error: 'bg-red-500', unknown: 'bg-gray-600' };
+  const colors = { ok: 'bg-emerald-500', warn: 'bg-yellow-500', error: 'bg-red-500', unknown: 'bg-surf-gray-600' };
   return <span className={`inline-block w-2 h-2 rounded-full shrink-0 ${colors[status] || colors.unknown}`} />;
 }
 
@@ -259,7 +259,7 @@ export default function SuperDashboard() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('superDashboard.title')}</h1>
-          <p className="text-gray-500 text-sm mt-0.5">
+          <p className="text-fg-gray-muted text-sm mt-0.5">
             {adminDate(new Date(), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
           </p>
         </div>
@@ -272,8 +272,8 @@ export default function SuperDashboard() {
                   onClick={() => handlePeriod(p)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                     period === p
-                      ? 'bg-orange-500 text-white shadow-sm'
-                      : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                      ? 'bg-solid-orange text-on-solid shadow-sm'
+                      : 'text-fg-gray-muted dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                   }`}
                 >
                   {p}
@@ -284,7 +284,7 @@ export default function SuperDashboard() {
           <button
             onClick={refreshAll}
             disabled={busy}
-            className="inline-flex items-center gap-2 rounded-lg bg-white dark:bg-[#111318] border border-gray-200 dark:border-gray-800 px-3 py-2 text-xs font-semibold text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 transition disabled:opacity-40"
+            className="inline-flex items-center gap-2 rounded-lg bg-white dark:bg-[#111318] border border-gray-200 dark:border-gray-800 px-3 py-2 text-xs font-semibold text-fg-gray-muted dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 transition disabled:opacity-85"
             title={t('superDashboard.refresh')}
           >
             <RefreshCw size={14} className={busy ? 'animate-spin' : ''} />
@@ -293,7 +293,7 @@ export default function SuperDashboard() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-fg-gray-muted">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] px-2.5 py-1">
           <span className={`h-1.5 w-1.5 rounded-full ${loading ? 'bg-yellow-400' : error ? 'bg-red-400' : 'bg-emerald-400'}`} />
           {loading ? t('superDashboard.statusLoading') : error ? t('superDashboard.statusAttention') : t('superDashboard.statusCurrent')}
@@ -302,12 +302,12 @@ export default function SuperDashboard() {
       </div>
 
       {error && (
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-red-500/10 border border-red-500/30 rounded-xl p-4 text-red-700 dark:text-red-300 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-red-500/10 border border-line-red-500/65 rounded-xl p-4 text-red-700 dark:text-red-300 text-sm">
           <span>{error}</span>
           {sessionExpired ? (
-            <Link to="/admin/login" className="rounded-lg border border-red-400/30 px-3 py-1.5 text-xs font-semibold hover:bg-red-500/10">{t('superDashboard.signInAgain')}</Link>
+            <Link to="/admin/login" className="rounded-lg border border-line-red-400/65 px-3 py-1.5 text-xs font-semibold hover:bg-red-500/10">{t('superDashboard.signInAgain')}</Link>
           ) : (
-            <button type="button" onClick={refreshAll} disabled={busy} className="rounded-lg border border-red-400/30 px-3 py-1.5 text-xs font-semibold hover:bg-red-500/10 disabled:opacity-50">{t('superDashboard.tryAgain')}</button>
+            <button type="button" onClick={refreshAll} disabled={busy} className="rounded-lg border border-line-red-400/65 px-3 py-1.5 text-xs font-semibold hover:bg-red-500/10 disabled:opacity-85">{t('superDashboard.tryAgain')}</button>
           )}
         </div>
       )}
@@ -460,7 +460,7 @@ export default function SuperDashboard() {
                   <HealthDot status={status} />
                   <div>
                     <p className="text-sm font-medium text-gray-900 dark:text-white">{label}</p>
-                    <p className="text-xs text-gray-500">{note}</p>
+                    <p className="text-xs text-fg-gray-muted">{note}</p>
                   </div>
                 </div>
               ))}
@@ -474,33 +474,33 @@ export default function SuperDashboard() {
         <section>
           <div className="flex items-center justify-between gap-3">
             <SectionHeading>{t('superDashboard.securityIncidents')}</SectionHeading>
-            {incidents.length > 0 && <span className="mb-3 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-xs font-semibold text-fg-red">{t('superDashboard.incidentsOpen', { count: incidents.length })}</span>}
+            {incidents.length > 0 && <span className="mb-3 rounded-full border border-line-red-500/65 bg-red-500/10 px-2.5 py-1 text-xs font-semibold text-fg-red">{t('superDashboard.incidentsOpen', { count: incidents.length })}</span>}
           </div>
           <div className="bg-white dark:bg-[#111318] border border-gray-200 dark:border-gray-800 rounded-2xl p-4 sm:p-5">
-            {incidentLoading && <div className="flex items-center justify-center py-6"><Loader2 size={18} className="animate-spin text-gray-600" /></div>}
+            {incidentLoading && <div className="flex items-center justify-center py-6"><Loader2 size={18} className="animate-spin text-fg-gray" /></div>}
             {!incidentLoading && incidentError && <p className="py-3 text-sm text-red-700 dark:text-red-300">{incidentError}</p>}
-            {!incidentLoading && !incidentError && incidents.length === 0 && <p className="py-3 text-sm text-gray-600">{t('superDashboard.incidentsEmpty')}</p>}
+            {!incidentLoading && !incidentError && incidents.length === 0 && <p className="py-3 text-sm text-fg-gray">{t('superDashboard.incidentsEmpty')}</p>}
             {!incidentLoading && incidents.length > 0 && (
               <div className="space-y-3">
                 {incidents.slice(0, 10).map((incident) => (
-                  <div key={incident.id} className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 sm:p-4">
+                  <div key={incident.id} className="rounded-xl border border-line-red-500/55 bg-red-500/5 p-3 sm:p-4">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="flex min-w-0 items-start gap-3">
                         <AlertTriangle size={17} className="mt-0.5 shrink-0 text-fg-red-muted" />
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-gray-900 dark:text-white">{incident.type}</p>
                           <p className="mt-1 text-sm text-gray-700 dark:text-gray-300">{incident.message}</p>
-                          <p className="mt-1 text-xs text-gray-500">{t('superDashboard.occurrences', { count: incident.occurrenceCount || 1 })} · {t('superDashboard.lastSeen', { relative: fmtRelative(incident.timestamp, t) })}</p>
+                          <p className="mt-1 text-xs text-fg-gray-muted">{t('superDashboard.occurrences', { count: incident.occurrenceCount || 1 })} · {t('superDashboard.lastSeen', { relative: fmtRelative(incident.timestamp, t) })}</p>
                         </div>
                       </div>
                       <div className="flex shrink-0 gap-2 sm:pt-0.5">
-                        {!incident.acknowledgedAt && <button type="button" onClick={() => acknowledgeIncident(incident.id)} disabled={incidentActionId === incident.id} className="rounded-lg border border-yellow-500/30 px-2.5 py-1.5 text-xs font-semibold text-fg-yellow hover:bg-yellow-500/10 disabled:opacity-50">{t('superDashboard.acknowledge')}</button>}
-                        <button type="button" onClick={() => setResolveTarget(incident.id)} disabled={incidentActionId === incident.id} className="rounded-lg border border-emerald-500/30 px-2.5 py-1.5 text-xs font-semibold text-fg-emerald hover:bg-emerald-500/10 disabled:opacity-50">{t('superDashboard.resolve')}</button>
+                        {!incident.acknowledgedAt && <button type="button" onClick={() => acknowledgeIncident(incident.id)} disabled={incidentActionId === incident.id} className="rounded-lg border border-line-yellow-500/65 px-2.5 py-1.5 text-xs font-semibold text-fg-yellow hover:bg-yellow-500/10 disabled:opacity-85">{t('superDashboard.acknowledge')}</button>}
+                        <button type="button" onClick={() => setResolveTarget(incident.id)} disabled={incidentActionId === incident.id} className="rounded-lg border border-line-emerald-500/65 px-2.5 py-1.5 text-xs font-semibold text-fg-emerald hover:bg-emerald-500/10 disabled:opacity-85">{t('superDashboard.resolve')}</button>
                       </div>
                     </div>
                   </div>
                 ))}
-                {incidents.length > 10 && <p className="pt-1 text-xs text-gray-500">{t('superDashboard.incidentsMore')}</p>}
+                {incidents.length > 10 && <p className="pt-1 text-xs text-fg-gray-muted">{t('superDashboard.incidentsMore')}</p>}
               </div>
             )}
           </div>

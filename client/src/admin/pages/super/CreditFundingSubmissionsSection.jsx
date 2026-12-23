@@ -90,7 +90,7 @@ export default function CreditFundingSubmissionsSection() {
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-orange">{t('adminCreditFundingEyebrow')}</p>
           <h2 className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{t('adminCreditFundingTitle')}</h2>
-          <p className="mt-1 text-sm text-gray-500">{t('adminCreditFundingDetail')}</p>
+          <p className="mt-1 text-sm text-fg-gray-muted">{t('adminCreditFundingDetail')}</p>
         </div>
         <button type="button" onClick={() => load()} disabled={loading} className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800">
           {t('common.refresh')}
@@ -98,9 +98,9 @@ export default function CreditFundingSubmissionsSection() {
       </div>
       {error && <p className="mt-3 text-sm text-fg-red-muted" role="alert">{error}</p>}
       {loading ? (
-        <div className="flex justify-center py-12 text-gray-500"><Loader2 className="h-6 w-6 animate-spin text-fg-orange-muted" /></div>
+        <div className="flex justify-center py-12 text-fg-gray-muted"><Loader2 className="h-6 w-6 animate-spin text-fg-orange-muted" /></div>
       ) : !items.length ? (
-        <p className="mt-5 text-sm text-gray-500">{t('adminCreditFundingEmpty')}</p>
+        <p className="mt-5 text-sm text-fg-gray-muted">{t('adminCreditFundingEmpty')}</p>
       ) : (
         <ul className="mt-5 space-y-3">
           {items.map((submission) => (
@@ -110,11 +110,11 @@ export default function CreditFundingSubmissionsSection() {
                   <p className="text-base font-semibold text-gray-900 dark:text-white">
                     {submission.restaurantName || submission.restaurantId}
                   </p>
-                  <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                  <p className="mt-1 text-sm text-fg-gray dark:text-gray-400">
                     {money(submission.amountCents, submission.currencyCode)}
                     {submission.reference ? ` · ${submission.reference}` : ''}
                   </p>
-                  <p className="mt-1 text-xs text-gray-500">
+                  <p className="mt-1 text-xs text-fg-gray-muted">
                     {formatCreditDateTime(submission.createdAt, t('adminRestaurantCreditNoActivity'))}
                   </p>
                 </div>
@@ -123,7 +123,7 @@ export default function CreditFundingSubmissionsSection() {
                     type="button"
                     disabled={busyId === submission.id}
                     onClick={() => rejectSubmission(submission)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 px-3 py-2 text-xs font-semibold text-fg-red hover:bg-red-500/10 disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded-lg border border-line-red-500/65 px-3 py-2 text-xs font-semibold text-fg-red hover:bg-red-500/10 disabled:opacity-85"
                   >
                     <XCircle size={14} /> {t('adminCreditFundingReject')}
                   </button>
@@ -131,7 +131,7 @@ export default function CreditFundingSubmissionsSection() {
                     type="button"
                     disabled={busyId === submission.id}
                     onClick={() => queueApprove(submission)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded-lg bg-solid-emerald px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-emerald-hover disabled:opacity-85"
                   >
                     {busyId === submission.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 size={14} />}
                     {t('adminCreditFundingQueueApprove')}

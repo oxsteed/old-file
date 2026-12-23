@@ -46,21 +46,21 @@ const TABS = [
 ];
 
 const SIGNAL_META = {
-  same_phone: { icon: Phone, color: 'text-fg-red-muted', bg: 'bg-red-400/10 border-red-400/30' },
-  same_ip: { icon: Hash, color: 'text-fg-red-muted', bg: 'bg-red-400/10 border-red-400/30' },
-  same_ip_hash: { icon: Hash, color: 'text-fg-orange-muted', bg: 'bg-orange-400/10 border-orange-400/30' },
-  same_name: { icon: Users, color: 'text-fg-yellow-muted', bg: 'bg-yellow-400/10 border-yellow-400/30' },
-  same_device_terms: { icon: Smartphone, color: 'text-fg-orange-muted', bg: 'bg-orange-400/10 border-orange-400/30' },
-  same_didit_hash: { icon: Fingerprint, color: 'text-fg-red-muted', bg: 'bg-red-500/10 border-red-500/30' },
-  same_referral: { icon: Shield, color: 'text-fg-blue-muted', bg: 'bg-blue-400/10 border-blue-400/30' },
-  close_created: { icon: RefreshCw, color: 'text-fg-yellow-muted', bg: 'bg-yellow-400/10 border-yellow-400/30' },
+  same_phone: { icon: Phone, color: 'text-fg-red-muted', bg: 'bg-red-400/10 border-line-red-400/65' },
+  same_ip: { icon: Hash, color: 'text-fg-red-muted', bg: 'bg-red-400/10 border-line-red-400/65' },
+  same_ip_hash: { icon: Hash, color: 'text-fg-orange-muted', bg: 'bg-orange-400/10 border-line-orange-400/65' },
+  same_name: { icon: Users, color: 'text-fg-yellow-muted', bg: 'bg-yellow-400/10 border-line-yellow-400/65' },
+  same_device_terms: { icon: Smartphone, color: 'text-fg-orange-muted', bg: 'bg-orange-400/10 border-line-orange-400/65' },
+  same_didit_hash: { icon: Fingerprint, color: 'text-fg-red-muted', bg: 'bg-red-500/10 border-line-red-500/65' },
+  same_referral: { icon: Shield, color: 'text-fg-blue-muted', bg: 'bg-blue-400/10 border-line-blue-400/65' },
+  close_created: { icon: RefreshCw, color: 'text-fg-yellow-muted', bg: 'bg-yellow-400/10 border-line-yellow-400/65' },
 };
 
 const SECTION_META = {
   people: {
     labelKey: 'adminOneTruthSectionPeople',
     icon: Users,
-    tone: 'from-sky-500/18 via-sky-500/6 to-transparent border-sky-500/25',
+    tone: 'from-sky-500/18 via-sky-500/6 to-transparent border-line-sky-500/60',
     metrics: [
       { key: 'totalUsers', labelKey: 'adminOneTruthMetricUsers' },
       { key: 'verifiedUsers', labelKey: 'adminOneTruthMetricVerified' },
@@ -71,7 +71,7 @@ const SECTION_META = {
   marketplace: {
     labelKey: 'adminOneTruthSectionMarketplace',
     icon: Briefcase,
-    tone: 'from-amber-500/18 via-amber-500/6 to-transparent border-amber-500/25',
+    tone: 'from-amber-500/18 via-amber-500/6 to-transparent border-line-amber-500/60',
     metrics: [
       { key: 'totalJobs', labelKey: 'adminOneTruthMetricTotalJobs' },
       { key: 'openJobs', labelKey: 'adminOneTruthMetricOpen' },
@@ -82,7 +82,7 @@ const SECTION_META = {
   support: {
     labelKey: 'adminOneTruthSectionSupport',
     icon: LifeBuoy,
-    tone: 'from-indigo-500/18 via-indigo-500/6 to-transparent border-indigo-500/25',
+    tone: 'from-indigo-500/18 via-indigo-500/6 to-transparent border-line-indigo-500/60',
     metrics: [
       { key: 'totalTickets', labelKey: 'adminOneTruthMetricTickets' },
       { key: 'openTickets', labelKey: 'adminOneTruthMetricOpen' },
@@ -92,7 +92,7 @@ const SECTION_META = {
   commerce: {
     labelKey: 'adminOneTruthSectionCommerce',
     icon: ShoppingBag,
-    tone: 'from-emerald-500/18 via-emerald-500/6 to-transparent border-emerald-500/25',
+    tone: 'from-emerald-500/18 via-emerald-500/6 to-transparent border-line-emerald-500/60',
     metrics: [
       { key: 'totalOrders', labelKey: 'adminOneTruthMetricOrders' },
       { key: 'paidOrders', labelKey: 'adminOneTruthMetricPaidProcessing' },
@@ -102,7 +102,7 @@ const SECTION_META = {
   rentals: {
     labelKey: 'adminOneTruthSectionRentals',
     icon: Wrench,
-    tone: 'from-cyan-500/18 via-cyan-500/6 to-transparent border-cyan-500/25',
+    tone: 'from-cyan-500/18 via-cyan-500/6 to-transparent border-line-cyan-500/60',
     metrics: [
       { key: 'totalListings', labelKey: 'adminOneTruthMetricListings' },
       { key: 'availableListings', labelKey: 'adminOneTruthMetricAvailable' },
@@ -112,7 +112,7 @@ const SECTION_META = {
   money: {
     labelKey: 'adminOneTruthSectionMoney',
     icon: CreditCard,
-    tone: 'from-violet-500/18 via-violet-500/6 to-transparent border-violet-500/25',
+    tone: 'from-violet-500/18 via-violet-500/6 to-transparent border-line-violet-500/60',
     metrics: [
       { key: 'totalPayments', labelKey: 'adminOneTruthMetricPayments' },
       { key: 'pendingPayments', labelKey: 'adminOneTruthMetricPendingAuthorized' },
@@ -126,7 +126,7 @@ const SECTION_META = {
   credit: {
     labelKey: 'adminOneTruthSectionCredit',
     icon: CreditCard,
-    tone: 'from-teal-500/18 via-teal-500/6 to-transparent border-teal-500/25',
+    tone: 'from-teal-500/18 via-teal-500/6 to-transparent border-line-teal-500/60',
     metrics: [
       { key: 'totalWallets', labelKey: 'adminOneTruthMetricWallets' },
       { key: 'balanceByCurrency', labelKey: 'adminOneTruthMetricBalance', format: 'centsByCurrency' },
@@ -142,7 +142,7 @@ const SECTION_META = {
   consulting: {
     labelKey: 'adminOneTruthSectionConsulting',
     icon: MessageSquare,
-    tone: 'from-fuchsia-500/18 via-fuchsia-500/6 to-transparent border-fuchsia-500/25',
+    tone: 'from-fuchsia-500/18 via-fuchsia-500/6 to-transparent border-line-fuchsia-500/60',
     metrics: [
       { key: 'totalSessions', labelKey: 'adminOneTruthMetricSessions' },
       { key: 'scheduledSessions', labelKey: 'adminOneTruthMetricScheduled' },
@@ -196,9 +196,9 @@ function scoreColor(score) {
 }
 
 function scoreBg(score) {
-  if (score >= 6) return 'bg-red-400/10 border-red-400/40';
-  if (score >= 4) return 'bg-orange-400/10 border-orange-400/40';
-  return 'bg-yellow-400/10 border-yellow-400/40';
+  if (score >= 6) return 'bg-red-400/10 border-line-red-400/75';
+  if (score >= 4) return 'bg-orange-400/10 border-line-orange-400/75';
+  return 'bg-yellow-400/10 border-line-yellow-400/75';
 }
 
 function riskLabel(score, t) {
@@ -214,17 +214,17 @@ function buildScopeParams({ country, regionId }) {
   };
 }
 
-function StatCard({ icon: Icon, label, value, hint, color = 'text-white' }) {
+function StatCard({ icon: Icon, label, value, hint, color = 'text-fg-white' }) {
   return (
     <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <span className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{label}</span>
+        <span className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{label}</span>
         <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70">
-          <Icon className="h-4 w-4 text-gray-600 dark:text-gray-400" />
+          <Icon className="h-4 w-4 text-fg-gray dark:text-gray-400" />
         </div>
       </div>
       <div className={`text-2xl font-semibold ${color}`}>{value}</div>
-      {hint && <p className="mt-2 text-xs leading-5 text-gray-500">{hint}</p>}
+      {hint && <p className="mt-2 text-xs leading-5 text-fg-gray-muted">{hint}</p>}
     </div>
   );
 }
@@ -237,15 +237,15 @@ function Pagination({ page, totalPages, onPage }) {
       <button
         onClick={() => onPage(page - 1)}
         disabled={page <= 1}
-        className="rounded-lg border border-gray-300 dark:border-gray-700 p-1.5 text-gray-600 dark:text-gray-400 transition hover:text-gray-900 dark:hover:text-white disabled:opacity-30"
+        className="rounded-lg border border-gray-300 dark:border-gray-700 p-1.5 text-fg-gray dark:text-gray-400 transition hover:text-gray-900 dark:hover:text-white disabled:opacity-85"
       >
         <ChevronLeft className="h-4 w-4" />
       </button>
-      <span className="text-sm text-gray-600 dark:text-gray-400">{t('adminOneTruthPageOf', { page, totalPages })}</span>
+      <span className="text-sm text-fg-gray dark:text-gray-400">{t('adminOneTruthPageOf', { page, totalPages })}</span>
       <button
         onClick={() => onPage(page + 1)}
         disabled={page >= totalPages}
-        className="rounded-lg border border-gray-300 dark:border-gray-700 p-1.5 text-gray-600 dark:text-gray-400 transition hover:text-gray-900 dark:hover:text-white disabled:opacity-30"
+        className="rounded-lg border border-gray-300 dark:border-gray-700 p-1.5 text-fg-gray dark:text-gray-400 transition hover:text-gray-900 dark:hover:text-white disabled:opacity-85"
       >
         <ChevronRight className="h-4 w-4" />
       </button>
@@ -256,15 +256,15 @@ function Pagination({ page, totalPages, onPage }) {
 function ScopeBadge({ icon: Icon, label, value }) {
   return (
     <div className="inline-flex items-center gap-2 rounded-full border border-gray-300 dark:border-gray-700 bg-white/70 dark:bg-gray-900/70 px-3 py-1.5 text-xs text-gray-700 dark:text-gray-300">
-      <Icon className="h-3.5 w-3.5 text-gray-500" />
-      <span className="text-gray-500">{label}</span>
+      <Icon className="h-3.5 w-3.5 text-fg-gray-muted" />
+      <span className="text-fg-gray-muted">{label}</span>
       <span className="font-medium text-gray-900 dark:text-white">{value}</span>
     </div>
   );
 }
 
 function SignalBadge({ signal }) {
-  const meta = SIGNAL_META[signal.type] || { icon: AlertTriangle, color: 'text-gray-600 dark:text-gray-400', bg: 'bg-gray-100 dark:bg-gray-800 border-gray-300 dark:border-gray-600' };
+  const meta = SIGNAL_META[signal.type] || { icon: AlertTriangle, color: 'text-fg-gray dark:text-gray-400', bg: 'bg-gray-100 dark:bg-gray-800 border-gray-300 dark:border-gray-600' };
   const Icon = meta.icon;
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${meta.bg} ${meta.color}`}>
@@ -278,10 +278,10 @@ function SignalBadge({ signal }) {
 function OperationChip({ label, value, tone = 'default' }) {
   const tones = {
     default: 'border-gray-300 dark:border-gray-700 bg-white/75 dark:bg-gray-900/75 text-gray-700 dark:text-gray-300',
-    warm: 'border-orange-500/30 bg-orange-500/10 text-fg-orange',
-    cool: 'border-sky-500/30 bg-sky-500/10 text-fg-sky',
-    good: 'border-emerald-500/30 bg-emerald-500/10 text-fg-emerald',
-    violet: 'border-violet-500/30 bg-violet-500/10 text-fg-violet',
+    warm: 'border-line-orange-500/65 bg-orange-500/10 text-fg-orange',
+    cool: 'border-line-sky-500/65 bg-sky-500/10 text-fg-sky',
+    good: 'border-line-emerald-500/65 bg-emerald-500/10 text-fg-emerald',
+    violet: 'border-line-violet-500/65 bg-violet-500/10 text-fg-violet',
   };
 
   return (
@@ -311,9 +311,9 @@ function UserMiniCard({ user, onClick }) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">{name}</p>
-          <p className="truncate text-xs text-gray-600 dark:text-gray-400">{user.email}</p>
+          <p className="truncate text-xs text-fg-gray dark:text-gray-400">{user.email}</p>
           {(user.city || user.state || user.country) && (
-            <p className="mt-1 flex items-center gap-1 text-xs text-gray-500">
+            <p className="mt-1 flex items-center gap-1 text-xs text-fg-gray-muted">
               <MapPin className="h-3 w-3" />
               {[user.city, user.state, user.country].filter(Boolean).join(', ')}
             </p>
@@ -358,7 +358,7 @@ function SuspectPairCard({ pair, onViewUser, onCompare, onReviewSaved }) {
   const reviewBadge = reviewStatus && (
     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
       reviewStatus === 'confirmed' ? 'bg-red-500/15 text-fg-red'
-        : reviewStatus === 'dismissed' ? 'bg-gray-200/60 dark:bg-gray-700/60 text-gray-600 dark:text-gray-400'
+        : reviewStatus === 'dismissed' ? 'bg-gray-200/60 dark:bg-gray-700/60 text-fg-gray dark:text-gray-400'
           : 'bg-sky-500/15 text-fg-sky'
     }`}>
       {reviewStatus === 'reviewed' ? t('adminOneTruthFilterReviewedStatus')
@@ -389,23 +389,23 @@ function SuspectPairCard({ pair, onViewUser, onCompare, onReviewSaved }) {
               {reviewBadge}
               {pendingBadge}
             </p>
-            <p className="text-xs text-gray-600 dark:text-gray-400">{t('adminOneTruthCrossSignals', { count: pair.signals.length })}</p>
+            <p className="text-xs text-fg-gray dark:text-gray-400">{t('adminOneTruthCrossSignals', { count: pair.signals.length })}</p>
           </div>
         </div>
         <div className="hidden text-right sm:block">
           <p className="text-sm text-gray-700 dark:text-gray-200">
             {[pair.userA.first_name, pair.userA.last_name].filter(Boolean).join(' ') || pair.userA.email}
           </p>
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-fg-gray-muted">
             {[pair.userB.first_name, pair.userB.last_name].filter(Boolean).join(' ') || pair.userB.email}
           </p>
         </div>
       </button>
 
       {expanded && (
-        <div className="space-y-4 border-t border-white/5 p-4">
+        <div className="space-y-4 border-t border-veil/5 p-4">
           <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('adminOneTruthSignals')}</p>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('adminOneTruthSignals')}</p>
             <div className="flex flex-wrap gap-2">
               {pair.signals.map((signal, index) => (
                 <SignalBadge key={`${pair.id}-${index}`} signal={signal} />
@@ -421,7 +421,7 @@ function SuspectPairCard({ pair, onViewUser, onCompare, onReviewSaved }) {
           <div className="flex flex-wrap gap-2">
             <button
               onClick={() => onCompare(pair)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-orange-500/30 bg-orange-500/10 px-3 py-2 text-xs font-semibold text-fg-orange transition hover:border-orange-500/50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line-orange-500/65 bg-orange-500/10 px-3 py-2 text-xs font-semibold text-fg-orange transition hover:border-line-orange-500/85"
             >
               <GitCompareArrows className="h-3.5 w-3.5" />
               {t('adminOneTruthCompare')}
@@ -429,11 +429,11 @@ function SuspectPairCard({ pair, onViewUser, onCompare, onReviewSaved }) {
             <button
               onClick={() => saveReview('reviewed')}
               disabled={saving !== ''}
-              className="rounded-xl border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 transition hover:border-gray-500 hover:text-gray-900 dark:hover:text-white disabled:opacity-50"
+              className="rounded-xl border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 transition hover:border-gray-500 hover:text-gray-900 dark:hover:text-white disabled:opacity-85"
             >
               {saving === 'reviewed' ? t('common.saving') : t('adminOneTruthMarkReviewed')}
             </button>
-            <span className="self-center text-xs text-gray-500">
+            <span className="self-center text-xs text-fg-gray-muted">
               {t('adminOneTruthVerdictHint')}
             </span>
             <button
@@ -452,7 +452,7 @@ function SuspectPairCard({ pair, onViewUser, onCompare, onReviewSaved }) {
             </button>
           </div>
 
-          <div className="flex items-start gap-2 text-xs text-gray-500">
+          <div className="flex items-start gap-2 text-xs text-fg-gray-muted">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             {t('adminOneTruthPairHint')}
           </div>
@@ -473,20 +473,20 @@ function MetricSectionCard({ sectionKey, stats }) {
     <div className={`rounded-3xl border bg-gradient-to-br p-5 ${meta.tone}`}>
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t(meta.labelKey)}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t(meta.labelKey)}</p>
           <p className="mt-2 text-sm leading-6 text-gray-700 dark:text-gray-300">
             {t('adminOneTruthMetricSectionDetail')}
           </p>
         </div>
-        <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-black/20">
+        <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-veil/10 bg-black/20">
           <Icon className="h-5 w-5 text-gray-900 dark:text-white" />
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
         {meta.metrics.map((metric) => (
-          <div key={metric.key} className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3">
-            <p className="text-[11px] uppercase tracking-[0.16em] text-gray-500">{t(metric.labelKey)}</p>
+          <div key={metric.key} className="rounded-2xl border border-veil/10 bg-black/20 px-4 py-3">
+            <p className="text-[11px] uppercase tracking-[0.16em] text-fg-gray-muted">{t(metric.labelKey)}</p>
             <div className="mt-2">{renderMetricValue(stats[metric.key], metric.format)}</div>
           </div>
         ))}
@@ -498,7 +498,7 @@ function MetricSectionCard({ sectionKey, stats }) {
             <button
               key={link.to}
               onClick={() => navigate(link.to)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/20 px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 transition hover:border-white/30 hover:text-gray-900 dark:hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded-full border border-veil/15 bg-black/20 px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 transition hover:border-veil/30 hover:text-gray-900 dark:hover:text-white"
             >
               {t(link.labelKey)}
               <ExternalLink className="h-3 w-3" />
@@ -522,9 +522,9 @@ function UserCard({ user, onView }) {
       <div className="mb-4 flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">{name}</p>
-          <p className="truncate text-xs text-gray-600 dark:text-gray-400">{user.email}</p>
+          <p className="truncate text-xs text-fg-gray dark:text-gray-400">{user.email}</p>
           {(user.city || user.state || user.country) && (
-            <p className="mt-1 flex items-center gap-1 text-xs text-gray-500">
+            <p className="mt-1 flex items-center gap-1 text-xs text-fg-gray-muted">
               <MapPin className="h-3.5 w-3.5" />
               {[user.city, user.state, user.country].filter(Boolean).join(', ')}
             </p>
@@ -554,21 +554,21 @@ function UserCard({ user, onView }) {
               key={business.id}
               className={`max-w-[150px] truncate rounded-full border px-2 py-0.5 text-xs ${
                 business.is_active
-                  ? 'border-blue-500/30 bg-blue-500/10 text-fg-blue'
-                  : 'border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-500 line-through'
+                  ? 'border-line-blue-500/65 bg-blue-500/10 text-fg-blue'
+                  : 'border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-fg-gray-muted line-through'
               }`}
               title={business.business_name}
             >
               {business.business_name}
             </span>
           ))}
-          {user.businesses.length > 4 && <span className="text-xs text-gray-600">{t('adminOneTruthMore', { count: user.businesses.length - 4 })}</span>}
+          {user.businesses.length > 4 && <span className="text-xs text-fg-gray">{t('adminOneTruthMore', { count: user.businesses.length - 4 })}</span>}
         </div>
       )}
 
       <button
         onClick={onView}
-        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-gray-300 dark:border-gray-700 py-2 text-xs font-semibold text-gray-600 dark:text-gray-400 transition hover:border-gray-500 hover:text-gray-900 dark:hover:text-white"
+        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-gray-300 dark:border-gray-700 py-2 text-xs font-semibold text-fg-gray dark:text-gray-400 transition hover:border-gray-500 hover:text-gray-900 dark:hover:text-white"
       >
         <Eye className="h-3.5 w-3.5" />
         {t('adminOneTruthViewProfile')}
@@ -602,23 +602,23 @@ function CoverageCard({ coverage }) {
   return (
     <div className="rounded-3xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-5">
       <div className="mb-4">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('adminOneTruthCoverageTitle')}</p>
-        <p className="mt-2 text-sm leading-6 text-gray-600 dark:text-gray-400">{t('adminOneTruthCoverageSubtitle')}</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('adminOneTruthCoverageTitle')}</p>
+        <p className="mt-2 text-sm leading-6 text-fg-gray dark:text-gray-400">{t('adminOneTruthCoverageSubtitle')}</p>
       </div>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {cards.map((card) => (
           <div key={card.labelKey} className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/60 dark:bg-gray-900/60 px-4 py-3">
-            <p className="text-[11px] uppercase tracking-[0.16em] text-gray-500">{t(card.labelKey)}</p>
+            <p className="text-[11px] uppercase tracking-[0.16em] text-fg-gray-muted">{t(card.labelKey)}</p>
             <p className={`mt-2 text-2xl font-semibold ${card.color}`}>{formatValue(card.value)}</p>
           </div>
         ))}
       </div>
       <div className="mt-4 space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('adminOneTruthCoverageSources')}</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('adminOneTruthCoverageSources')}</p>
         {(coverage.sources || []).map((source) => (
           <div key={source.key} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/40 dark:bg-gray-900/40 px-4 py-2.5 text-sm">
             <span className="font-medium text-gray-700 dark:text-gray-200">{sourceLabel(source.key)}</span>
-            <span className="text-xs text-gray-500">
+            <span className="text-xs text-fg-gray-muted">
               {t('adminOneTruthCoverageAsOf')}: {formatAsOf(source.asOf)}
             </span>
           </div>
@@ -640,14 +640,14 @@ function SuspectFilters({ meta, values, onChange, onClear }) {
     { value: 'confirmed', labelKey: 'adminOneTruthFilterConfirmed' },
     { value: 'dismissed', labelKey: 'adminOneTruthFilterDismissed' },
   ];
-  const selectClass = 'rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white outline-none focus:border-orange-500';
-  const inputClass = 'w-24 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white outline-none focus:border-orange-500';
+  const selectClass = 'rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-500';
+  const inputClass = 'w-24 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-500';
 
   return (
     <div className="rounded-3xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4">
       <div className="flex flex-wrap items-end gap-3">
         <label className="block">
-          <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-500">{t('adminOneTruthFilterSignal')}</span>
+          <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.16em] text-fg-gray-muted">{t('adminOneTruthFilterSignal')}</span>
           <select value={values.signal} onChange={set('signal')} className={selectClass}>
             <option value="">{t('adminOneTruthFilterAllSignals')}</option>
             {(meta?.signalTypes || []).map((type) => (
@@ -656,15 +656,15 @@ function SuspectFilters({ meta, values, onChange, onClear }) {
           </select>
         </label>
         <label className="block">
-          <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-500">{t('adminOneTruthFilterMinScore')}</span>
+          <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.16em] text-fg-gray-muted">{t('adminOneTruthFilterMinScore')}</span>
           <input value={values.minScore} onChange={set('minScore')} inputMode="numeric" placeholder="0" className={inputClass} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-500">{t('adminOneTruthFilterMaxScore')}</span>
+          <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.16em] text-fg-gray-muted">{t('adminOneTruthFilterMaxScore')}</span>
           <input value={values.maxScore} onChange={set('maxScore')} inputMode="numeric" placeholder="99" className={inputClass} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-500">{t('adminOneTruthFilterReviewed')}</span>
+          <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.16em] text-fg-gray-muted">{t('adminOneTruthFilterReviewed')}</span>
           <select value={values.reviewed} onChange={set('reviewed')} className={selectClass}>
             {reviewOptions.map((opt) => (
               <option key={opt.value} value={opt.value}>{t(opt.labelKey)}</option>
@@ -672,7 +672,7 @@ function SuspectFilters({ meta, values, onChange, onClear }) {
           </select>
         </label>
         <label className="block">
-          <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-500">{t('adminOneTruthFilterCohort')}</span>
+          <span className="mb-1 block text-[11px] font-semibold uppercase tracking-[0.16em] text-fg-gray-muted">{t('adminOneTruthFilterCohort')}</span>
           <select value={values.cohort} onChange={set('cohort')} className={selectClass}>
             <option value="">{t('adminOneTruthFilterAllCohorts')}</option>
             {(meta?.cohorts || []).map((cohort) => (
@@ -808,7 +808,7 @@ function EvidenceDrawer({ pair, onClose, onReviewSaved }) {
       <div className="relative flex h-full w-full max-w-2xl flex-col overflow-hidden bg-white dark:bg-[#111318] shadow-2xl">
         <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 p-5">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('adminOneTruthEvidenceTitle')}</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('adminOneTruthEvidenceTitle')}</p>
             <p className="mt-1 text-sm text-gray-700 dark:text-gray-300">
               {[pair.userA.first_name, pair.userA.last_name].filter(Boolean).join(' ') || pair.userA.email}
               {'  vs  '}
@@ -822,16 +822,16 @@ function EvidenceDrawer({ pair, onClose, onReviewSaved }) {
 
         <div className="flex-1 overflow-y-auto p-5">
           <div className="overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800">
-            <div className="grid grid-cols-[1fr_1fr_1fr] gap-px bg-gray-100 dark:bg-gray-800 text-xs font-semibold uppercase tracking-[0.14em] text-gray-500">
+            <div className="grid grid-cols-[1fr_1fr_1fr] gap-px bg-gray-100 dark:bg-gray-800 text-xs font-semibold uppercase tracking-[0.14em] text-fg-gray-muted">
               <div className="bg-white dark:bg-[#111318] px-4 py-3">{t('adminOneTruthEvidenceField')}</div>
               <div className="bg-white dark:bg-[#111318] px-4 py-3">{t('adminOneTruthEvidenceSideA')}</div>
               <div className="bg-white dark:bg-[#111318] px-4 py-3">{t('adminOneTruthEvidenceSideB')}</div>
             </div>
             {rows.map((row) => (
               <div key={row.labelKey} className={`grid grid-cols-[1fr_1fr_1fr] gap-px bg-gray-100 dark:bg-gray-800 text-sm ${row.match ? 'bg-emerald-500/5' : ''}`}>
-                <div className="bg-[#14171d] px-4 py-2.5 font-medium text-gray-600 dark:text-gray-400">
+                <div className="bg-surf-hex-14171d px-4 py-2.5 font-medium text-fg-gray dark:text-gray-400">
                   {t(row.labelKey)}
-                  <span className={`ml-2 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${row.match ? 'bg-emerald-500/15 text-fg-emerald' : 'bg-gray-200/60 dark:bg-gray-700/60 text-gray-600 dark:text-gray-400'}`}>
+                  <span className={`ml-2 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${row.match ? 'bg-emerald-500/15 text-fg-emerald' : 'bg-gray-200/60 dark:bg-gray-700/60 text-fg-gray dark:text-gray-400'}`}>
                     {row.match ? t('adminOneTruthEvidenceMatch') : t('adminOneTruthEvidenceDiffers')}
                   </span>
                 </div>
@@ -841,16 +841,16 @@ function EvidenceDrawer({ pair, onClose, onReviewSaved }) {
             ))}
           </div>
 
-          <p className="mt-3 text-xs leading-5 text-gray-500">{t('adminOneTruthEvidenceHint')}</p>
+          <p className="mt-3 text-xs leading-5 text-fg-gray-muted">{t('adminOneTruthEvidenceHint')}</p>
 
           <div className="mt-5">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('adminOneTruthHandoffsTitle')}</p>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('adminOneTruthHandoffsTitle')}</p>
             <div className="flex flex-wrap gap-2">
               {[pair.userA, pair.userB].map((user, index) => (
                 <button
                   key={user.id || index}
                   onClick={() => navigate(`/admin/customers/${user.id}/360`)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1.5 text-xs font-medium text-fg-sky transition hover:border-sky-500/50"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line-sky-500/65 bg-sky-500/10 px-3 py-1.5 text-xs font-medium text-fg-sky transition hover:border-line-sky-500/85"
                 >
                   {t('adminOneTruthHandoffCustomer')} {index === 0 ? 'A' : 'B'}
                   <ExternalLink className="h-3 w-3" />
@@ -860,7 +860,7 @@ function EvidenceDrawer({ pair, onClose, onReviewSaved }) {
                 <button
                   key={`biz-${user.id || index}-${business.id}`}
                   onClick={() => navigate(`/admin/businesses/${business.id}/360`)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-violet-500/30 bg-violet-500/10 px-3 py-1.5 text-xs font-medium text-fg-violet transition hover:border-violet-500/50"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line-violet-500/65 bg-violet-500/10 px-3 py-1.5 text-xs font-medium text-fg-violet transition hover:border-line-violet-500/85"
                 >
                   {t('adminOneTruthHandoffBusiness')} {index === 0 ? 'A' : 'B'}{business.business_name ? ` · ${business.business_name}` : ''}
                   <ExternalLink className="h-3 w-3" />
@@ -887,23 +887,23 @@ function EvidenceDrawer({ pair, onClose, onReviewSaved }) {
             <p className="mb-3 text-sm text-fg-amber">{t('adminOneTruthPendingConfirmation')}</p>
           )}
           <label className="mb-3 block">
-            <span className="mb-1 block text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('adminOneTruthReviewNotesLabel')}</span>
+            <span className="mb-1 block text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('adminOneTruthReviewNotesLabel')}</span>
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={3}
               placeholder={t('adminOneTruthReviewNotesPlaceholder')}
-              className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3 py-2 text-sm text-gray-900 dark:text-white placeholder:text-gray-500"
+              className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-3 py-2 text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted"
             />
           </label>
-          <p className="mb-3 text-xs text-gray-500">{t('adminOneTruthReviewNotesHint')}</p>
+          <p className="mb-3 text-xs text-fg-gray-muted">{t('adminOneTruthReviewNotesHint')}</p>
           <div className="flex flex-wrap gap-2">
             {reviewButtons.map((button) => (
               <button
                 key={button.status}
                 onClick={() => saveReview(button.status)}
                 disabled={saving !== '' || (button.needsNotes && !notesValid)}
-                className="rounded-2xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:opacity-50"
+                className="rounded-2xl bg-solid-orange px-4 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:opacity-85"
               >
                 {saving === button.status ? t('common.saving') : t(button.labelKey)}
               </button>
@@ -950,7 +950,7 @@ function AccessRequestPanel() {
 
   if (sent) {
     return (
-      <div className="mx-auto max-w-xl rounded-3xl border border-emerald-500/25 bg-emerald-500/5 p-8 text-center">
+      <div className="mx-auto max-w-xl rounded-3xl border border-line-emerald-500/60 bg-emerald-500/5 p-8 text-center">
         <CheckCircle className="mx-auto mb-3 h-10 w-10 text-fg-emerald-muted" />
         <p className="text-lg font-semibold text-gray-900 dark:text-white">{t('adminOneTruthAccessRequestTitle')}</p>
         <p className="mt-2 text-sm leading-6 text-gray-700 dark:text-gray-300">{t('adminOneTruthAccessPending')}</p>
@@ -958,40 +958,40 @@ function AccessRequestPanel() {
     );
   }
 
-  const inputClass = 'w-full rounded-2xl border border-gray-700 bg-gray-900 px-3 py-2.5 text-sm text-white outline-none transition focus:border-orange-500';
+  const inputClass = 'w-full rounded-2xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2.5 text-sm text-fg-white outline-none transition focus:border-line-orange-500';
 
   return (
     <div className="mx-auto max-w-xl rounded-3xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-6">
       <div className="mb-5 flex items-center gap-3">
-        <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-orange-500/25 bg-orange-500/10">
+        <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-line-orange-500/60 bg-orange-500/10">
           <KeyRound className="h-5 w-5 text-fg-orange-muted" />
         </div>
         <div>
           <p className="text-lg font-semibold text-gray-900 dark:text-white">{t('adminOneTruthAccessRequiredTitle')}</p>
-          <p className="mt-1 text-sm leading-6 text-gray-600 dark:text-gray-400">{t('adminOneTruthAccessRequiredText')}</p>
+          <p className="mt-1 text-sm leading-6 text-fg-gray dark:text-gray-400">{t('adminOneTruthAccessRequiredText')}</p>
         </div>
       </div>
 
       <form onSubmit={submit} className="space-y-4">
         <label className="block">
-          <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('adminOneTruthAccessApproverEmail')}</span>
+          <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('adminOneTruthAccessApproverEmail')}</span>
           <input value={approverEmail} onChange={(e) => setApproverEmail(e.target.value)} required type="email" className={inputClass} />
         </label>
         <label className="block">
-          <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('adminOneTruthAccessPurpose')}</span>
+          <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('adminOneTruthAccessPurpose')}</span>
           <textarea value={purpose} onChange={(e) => setPurpose(e.target.value)} required rows={3} placeholder={t('adminOneTruthAccessPurposePlaceholder')} className={inputClass} />
         </label>
         <label className="block">
-          <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('adminOneTruthAccessScope')}</span>
+          <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('adminOneTruthAccessScope')}</span>
           <textarea value={scope} onChange={(e) => setScope(e.target.value)} required rows={3} placeholder={t('adminOneTruthAccessScopePlaceholder')} className={inputClass} />
         </label>
         <div className="grid grid-cols-2 gap-4">
           <label className="block">
-            <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('adminOneTruthAccessRef')}</span>
+            <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('adminOneTruthAccessRef')}</span>
             <input value={investigationRef} onChange={(e) => setInvestigationRef(e.target.value)} className={inputClass} />
           </label>
           <label className="block">
-            <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('adminOneTruthAccessExpiry')}</span>
+            <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('adminOneTruthAccessExpiry')}</span>
             <select value={expiryHours} onChange={(e) => setExpiryHours(e.target.value)} className={inputClass}>
               <option value="24">{t('adminOneTruthAccessExpiry24')}</option>
               <option value="48">{t('adminOneTruthAccessExpiry48')}</option>
@@ -1003,7 +1003,7 @@ function AccessRequestPanel() {
         <button
           type="submit"
           disabled={sending}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:opacity-50"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-solid-orange px-4 py-3 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:opacity-85"
         >
           <Send className="h-4 w-4" />
           {t('adminOneTruthAccessSubmit')}
@@ -1246,22 +1246,22 @@ export default function OneTruthPage() {
   // P1 item 11/12.2: no active grant — the page becomes the request flow.
   if (accessDenied) {
     return (
-      <div className="min-h-screen bg-[#0b0d11] px-4 py-12 text-gray-900 dark:text-white sm:px-6">
+      <div className="min-h-screen bg-surf-hex-0b0d11 px-4 py-12 text-gray-900 dark:text-white sm:px-6">
         <AccessRequestPanel />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#0b0d11] px-4 py-6 text-gray-900 dark:text-white sm:px-6">
+    <div className="min-h-screen bg-surf-hex-0b0d11 px-4 py-6 text-gray-900 dark:text-white sm:px-6">
       <div className="mx-auto max-w-7xl space-y-6">
-        <div className="overflow-hidden rounded-[28px] border border-gray-200 dark:border-gray-800 bg-gradient-to-br from-[#12151c] via-[#0e1117] to-[#0b0d11]">
+        <div className="overflow-hidden rounded-[28px] border border-gray-200 dark:border-gray-800 bg-gradient-to-br from-surf-hex-12151c via-surf-hex-0e1117 to-surf-hex-0b0d11">
           <div className="grid gap-6 p-5 lg:grid-cols-[minmax(0,1.3fr)_420px] lg:p-7">
             <div className="space-y-5">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <div className="mb-3 flex items-center gap-3">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-orange-500/25 bg-orange-500/12">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-line-orange-500/60 bg-orange-500/12">
                       <Shield className="h-5 w-5 text-fg-orange-muted" />
                     </div>
                     <div>
@@ -1330,11 +1330,11 @@ export default function OneTruthPage() {
 
               <div className="space-y-4">
                 <label className="block">
-                  <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('adminOneTruthCountry')}</span>
+                  <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('adminOneTruthCountry')}</span>
                   <select
                     value={country}
                     onChange={(event) => setCountry(event.target.value)}
-                    className="w-full rounded-2xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none transition focus:border-orange-500"
+                    className="w-full rounded-2xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none transition focus:border-line-orange-500"
                     disabled={filtersLoading}
                   >
                     <option value="">{t('adminOneTruthAllCountries')}</option>
@@ -1347,11 +1347,11 @@ export default function OneTruthPage() {
                 </label>
 
                 <label className="block">
-                  <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('adminOneTruthRegion')}</span>
+                  <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('adminOneTruthRegion')}</span>
                   <select
                     value={regionId}
                     onChange={(event) => setRegionId(event.target.value)}
-                    className="w-full rounded-2xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none transition focus:border-orange-500"
+                    className="w-full rounded-2xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none transition focus:border-line-orange-500"
                     disabled={filtersLoading}
                   >
                     <option value="">{t('adminOneTruthAllAdminRegions')}</option>
@@ -1364,7 +1364,7 @@ export default function OneTruthPage() {
                 </label>
 
                 {filtersError ? (
-                  <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-fg-red">
+                  <div className="rounded-2xl border border-line-red-500/65 bg-red-500/10 p-3 text-sm text-fg-red">
                     <p>{filtersError}</p>
                     <button
                       type="button"
@@ -1379,12 +1379,12 @@ export default function OneTruthPage() {
                 <button
                   onClick={clearFilters}
                   disabled={!country && !regionId}
-                  className="w-full rounded-2xl border border-gray-300 dark:border-gray-700 px-3 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-300 transition hover:border-gray-500 hover:text-gray-900 dark:hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                  className="w-full rounded-2xl border border-gray-300 dark:border-gray-700 px-3 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-300 transition hover:border-gray-500 hover:text-gray-900 dark:hover:text-white disabled:cursor-not-allowed disabled:opacity-85"
                 >
                   {t('adminOneTruthClearScope')}
                 </button>
 
-                <div className="rounded-2xl border border-orange-500/20 bg-orange-500/6 p-4 text-sm leading-6 text-gray-700 dark:text-gray-300">
+                <div className="rounded-2xl border border-line-orange-500/55 bg-orange-500/6 p-4 text-sm leading-6 text-gray-700 dark:text-gray-300">
                   {t('adminOneTruthScopeHelp')}
                 </div>
               </div>
@@ -1393,13 +1393,13 @@ export default function OneTruthPage() {
         </div>
 
         {statsError && (
-          <div className="rounded-2xl border border-red-400/20 bg-red-400/5 p-4 text-sm text-fg-red">
+          <div className="rounded-2xl border border-line-red-400/55 bg-red-400/5 p-4 text-sm text-fg-red">
             {statsError}
           </div>
         )}
 
         {stats?.warnings?.length > 0 && (
-          <div className="rounded-2xl border border-yellow-500/25 bg-yellow-500/8 p-4 text-sm text-fg-yellow-strong">
+          <div className="rounded-2xl border border-line-yellow-500/60 bg-yellow-500/8 p-4 text-sm text-fg-yellow-strong">
             <div className="mb-2 flex items-center gap-2 font-semibold">
               <AlertTriangle className="h-4 w-4" />
               {t('adminOneTruthScopeNotes')}
@@ -1427,12 +1427,12 @@ export default function OneTruthPage() {
 
         <div className="rounded-3xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-5">
           <div className="mb-4 flex items-start gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-orange-500/25 bg-orange-500/10">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-line-orange-500/60 bg-orange-500/10">
               <Zap className="h-4 w-4 text-fg-orange-muted" />
             </div>
             <div>
               <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('adminOneTruthPolicyTitle')}</p>
-              <p className="mt-1 text-sm leading-6 text-gray-600 dark:text-gray-400">
+              <p className="mt-1 text-sm leading-6 text-fg-gray dark:text-gray-400">
                 {t('adminOneTruthPolicyText')}
               </p>
             </div>
@@ -1446,8 +1446,8 @@ export default function OneTruthPage() {
               onClick={() => setTab(item.id)}
               className={`flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-medium transition ${
                 tab === item.id
-                  ? 'border-orange-500 text-fg-orange-muted'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
+                  ? 'border-line-orange-500 text-fg-orange-muted'
+                  : 'border-transparent text-fg-gray-muted hover:text-gray-700 dark:hover:text-gray-300'
               }`}
             >
               <item.icon className="h-4 w-4" />
@@ -1471,10 +1471,10 @@ export default function OneTruthPage() {
             />
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-gray-600 dark:text-gray-400">
+              <p className="text-sm text-fg-gray dark:text-gray-400">
                 {suspectLoading ? t('adminOneTruthRunningDetection') : t('adminOneTruthSuspectedPairs', { count: suspectTotal })}
               </p>
-              <div className="flex flex-wrap gap-3 text-xs text-gray-500">
+              <div className="flex flex-wrap gap-3 text-xs text-fg-gray-muted">
                 <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full bg-yellow-400" /> {t('adminOneTruthLegendLow')}</span>
                 <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full bg-orange-400" /> {t('adminOneTruthLegendMedium')}</span>
                 <span className="flex items-center gap-1"><span className="inline-block h-2 w-2 rounded-full bg-red-400" /> {t('adminOneTruthLegendHigh')}</span>
@@ -1482,23 +1482,23 @@ export default function OneTruthPage() {
             </div>
 
             {suspectLoading && (
-              <div className="py-14 text-center text-gray-500">
+              <div className="py-14 text-center text-fg-gray-muted">
                 <RefreshCw className="mx-auto mb-3 h-6 w-6 animate-spin" />
                 {t('adminOneTruthRunningDetection')}
               </div>
             )}
 
             {!suspectLoading && suspectError && (
-              <div className="rounded-2xl border border-red-400/20 bg-red-400/5 py-8 text-center text-fg-red-muted">
+              <div className="rounded-2xl border border-line-red-400/55 bg-red-400/5 py-8 text-center text-fg-red-muted">
                 {suspectError}
               </div>
             )}
 
             {!suspectLoading && !suspectError && suspects.length === 0 && (
-              <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 py-12 text-center">
+              <div className="rounded-2xl border border-line-emerald-500/55 bg-emerald-500/5 py-12 text-center">
                 <CheckCircle className="mx-auto mb-3 h-8 w-8 text-fg-emerald-muted" />
                 <p className="font-semibold text-fg-emerald-muted">{t('adminOneTruthNoSuspects')}</p>
-                <p className="mt-1 text-sm text-gray-500">{t('adminOneTruthNoSuspectsHint')}</p>
+                <p className="mt-1 text-sm text-fg-gray-muted">{t('adminOneTruthNoSuspectsHint')}</p>
               </div>
             )}
 
@@ -1533,7 +1533,7 @@ export default function OneTruthPage() {
                 />
                 <button
                   type="submit"
-                  className="rounded-2xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-orange-600"
+                  className="rounded-2xl bg-solid-orange px-4 py-3 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover"
                 >
                   {t('common.search')}
                 </button>
@@ -1547,20 +1547,20 @@ export default function OneTruthPage() {
             </div>
 
             {usersLoading && (
-              <div className="py-12 text-center text-gray-500">
+              <div className="py-12 text-center text-fg-gray-muted">
                 <RefreshCw className="mx-auto mb-2 h-5 w-5 animate-spin" />
                 {t('adminOneTruthLoadingUsers')}
               </div>
             )}
 
             {!usersLoading && usersError && (
-              <div className="rounded-2xl border border-red-400/20 bg-red-400/5 py-8 text-center text-fg-red-muted">
+              <div className="rounded-2xl border border-line-red-400/55 bg-red-400/5 py-8 text-center text-fg-red-muted">
                 {usersError}
               </div>
             )}
 
             {!usersLoading && !usersError && users.length === 0 && (
-              <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] py-12 text-center text-gray-500">
+              <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] py-12 text-center text-fg-gray-muted">
                 {t('adminOneTruthNoUsers')}
               </div>
             )}

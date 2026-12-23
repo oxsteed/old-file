@@ -11,7 +11,7 @@ import { marketplaceCategoryLabel } from '../utils/marketplaceCategories';
 
 export default function SharedCartPage() {
   const { t, i18n } = useTranslation();
-  const { shareToken } = useParams();
+  const { shareToken, sharedCartId } = useParams();
   const [cart, setCart] = useState(null);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -24,7 +24,9 @@ export default function SharedCartPage() {
   useEffect(() => {
     const loadSharedCart = async () => {
       try {
-        const response = await shareApi.viewSharedCart(shareToken);
+        const response = sharedCartId
+          ? await shareApi.viewSharedCartById(sharedCartId)
+          : await shareApi.viewSharedCart(shareToken);
         setCart(response.data);
         setItems(response.data.items || []);
         setError(null);
@@ -38,15 +40,16 @@ export default function SharedCartPage() {
       }
     };
 
-    if (shareToken) {
+    if (shareToken || sharedCartId) {
       loadSharedCart();
     }
-  }, [shareToken, t]);
+  }, [shareToken, sharedCartId, t]);
 
   const handleApproveCart = async () => {
     setIsApproving(true);
     try {
-      await shareApi.approveCart(shareToken, approvalNotes);
+      if (sharedCartId) await shareApi.approveCartById(sharedCartId, approvalNotes);
+      else await shareApi.approveCart(shareToken, approvalNotes);
       setApproved(true);
       toast.success(t('marketplace.cartApproved'));
       setShowApprovalForm(false);

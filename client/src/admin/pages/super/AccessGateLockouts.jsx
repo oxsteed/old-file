@@ -64,7 +64,7 @@ export default function AccessGateLockouts() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">{t('adminAccessGateTitle')}</h1>
-        <p className="text-sm text-gray-500 mt-1">
+        <p className="text-sm text-fg-gray-muted mt-1">
           {t('adminAccessGateSubtitle', { maxFails, lockoutHours })}
         </p>
       </div>
@@ -81,14 +81,14 @@ export default function AccessGateLockouts() {
           </button>
         </div>
         {loading ? (
-          <div className="px-4 py-6 text-sm text-gray-500">{t('common.loading')}</div>
+          <div className="px-4 py-6 text-sm text-fg-gray-muted">{t('common.loading')}</div>
         ) : error ? (
           <div className="p-4"><AdminErrorState onRetry={reload} /></div>
         ) : lockouts.length === 0 ? (
-          <div className="px-4 py-6 text-sm text-gray-500">{t('adminAccessGateNoLockouts')}</div>
+          <div className="px-4 py-6 text-sm text-fg-gray-muted">{t('adminAccessGateNoLockouts')}</div>
         ) : (
           <table className="w-full text-sm min-w-[720px]">
-            <thead className="bg-gray-50 dark:bg-gray-800 text-left text-xs uppercase tracking-wide text-gray-500">
+            <thead className="bg-gray-50 dark:bg-gray-800 text-left text-xs uppercase tracking-wide text-fg-gray-muted">
               <tr>
                 <th className="px-4 py-2">{t('adminAccessGateColIp')}</th>
                 <th className="px-4 py-2">{t('adminAccessGateColName')}</th>
@@ -105,14 +105,14 @@ export default function AccessGateLockouts() {
                   <td className="px-4 py-2 font-mono text-xs">{row.ip}</td>
                   <td className="px-4 py-2">{row.displayName} <span className="text-fg-gray-muted">({row.normalizedName})</span></td>
                   <td className="px-4 py-2">{row.failCount}</td>
-                  <td className="px-4 py-2 text-gray-500">{new Date(row.firstFailAt).toLocaleString()}</td>
-                  <td className="px-4 py-2 text-gray-500">{new Date(row.lockedUntil).toLocaleString()}</td>
+                  <td className="px-4 py-2 text-fg-gray-muted">{new Date(row.firstFailAt).toLocaleString()}</td>
+                  <td className="px-4 py-2 text-fg-gray-muted">{new Date(row.lockedUntil).toLocaleString()}</td>
                   <td className="px-4 py-2 text-orange-600">{relativeTime(row.lockedUntil)}</td>
                   <td className="px-4 py-2 text-right">
                     <button
                       type="button"
                       onClick={() => setLiftTarget(row.id)}
-                      className="px-3 py-1 text-xs bg-orange-600 hover:bg-orange-700 text-white rounded"
+                      className="px-3 py-1 text-xs bg-solid-orange hover:bg-solid-orange-hover text-on-solid rounded"
                     >
                       {t('adminAccessGateLift')}
                     </button>
@@ -127,7 +127,7 @@ export default function AccessGateLockouts() {
       <section className="bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-800 overflow-x-auto">
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-gray-800">
           <h2 className="font-semibold">{t('adminAccessGateRecentAttempts')}</h2>
-          <label className="text-sm text-gray-500 flex items-center gap-2">
+          <label className="text-sm text-fg-gray-muted flex items-center gap-2">
             <input
               type="checkbox"
               checked={showFailedOnly}
@@ -137,14 +137,14 @@ export default function AccessGateLockouts() {
           </label>
         </div>
         {loading ? (
-          <div className="px-4 py-6 text-sm text-gray-500">{t('common.loading')}</div>
+          <div className="px-4 py-6 text-sm text-fg-gray-muted">{t('common.loading')}</div>
         ) : error ? (
           <div className="p-4"><AdminErrorState onRetry={reload} /></div>
         ) : attempts.length === 0 ? (
-          <div className="px-4 py-6 text-sm text-gray-500">{t('adminAccessGateNoAttempts')}</div>
+          <div className="px-4 py-6 text-sm text-fg-gray-muted">{t('adminAccessGateNoAttempts')}</div>
         ) : (
           <table className="w-full text-sm min-w-[640px]">
-            <thead className="bg-gray-50 dark:bg-gray-800 text-left text-xs uppercase tracking-wide text-gray-500">
+            <thead className="bg-gray-50 dark:bg-gray-800 text-left text-xs uppercase tracking-wide text-fg-gray-muted">
               <tr>
                 <th className="px-4 py-2">{t('adminAccessGateColWhen')}</th>
                 <th className="px-4 py-2">{t('adminAccessGateColIp')}</th>
@@ -157,7 +157,7 @@ export default function AccessGateLockouts() {
             <tbody>
               {attempts.map((row) => (
                 <tr key={row.id} className="border-t border-gray-100 dark:border-gray-800">
-                  <td className="px-4 py-2 text-gray-500">{new Date(row.createdAt).toLocaleString()}</td>
+                  <td className="px-4 py-2 text-fg-gray-muted">{new Date(row.createdAt).toLocaleString()}</td>
                   <td className="px-4 py-2 font-mono text-xs">{row.ip}</td>
                   <td className="px-4 py-2">{row.claimedName}</td>
                   <td className="px-4 py-2">{row.scope}</td>
@@ -168,7 +168,7 @@ export default function AccessGateLockouts() {
                       <span className="text-rose-600">{t('adminAccessGateFail')}</span>
                     )}
                   </td>
-                  <td className="px-4 py-2 text-xs text-gray-500">{row.errorCode || ''}</td>
+                  <td className="px-4 py-2 text-xs text-fg-gray-muted">{row.errorCode || ''}</td>
                 </tr>
               ))}
             </tbody>

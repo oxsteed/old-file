@@ -15,11 +15,11 @@ import { placeLabel, radiusLabel } from '../../utils/helperPublicProfile';
 
 const BADGE_STYLES: Record<string, string> = {
   verified:
-    'bg-emerald-500/15 text-emerald-700 border-emerald-500/30 dark:text-emerald-400',
-  top_rated: 'bg-amber-500/15 text-amber-700 border-amber-500/30 dark:text-amber-400',
-  fast_responder: 'bg-sky-500/15 text-sky-700 border-sky-500/30 dark:text-sky-400',
-  trusted: 'bg-violet-500/15 text-violet-700 border-violet-500/30 dark:text-violet-400',
-  new: 'bg-gray-500/15 text-gray-600 border-gray-500/30 dark:text-gray-400',
+    'bg-emerald-500/15 text-emerald-700 border-line-emerald-500/65 dark:text-emerald-400',
+  top_rated: 'bg-amber-500/15 text-amber-700 border-line-amber-500/65 dark:text-amber-400',
+  fast_responder: 'bg-sky-500/15 text-sky-700 border-line-sky-500/65 dark:text-sky-400',
+  trusted: 'bg-violet-500/15 text-violet-700 border-line-violet-500/65 dark:text-violet-400',
+  new: 'bg-gray-500/15 text-fg-gray border-gray-500/30 dark:text-gray-400',
 };
 
 const BADGE_ICONS: Record<string, React.ElementType> = {
@@ -124,7 +124,7 @@ const HelperProfileHero: React.FC<HelperProfileHeroProps> = ({
                 className="h-20 w-20 rounded-full object-cover ring-4 ring-white dark:ring-gray-900"
               />
             ) : (
-              <span className="flex h-20 w-20 items-center justify-center rounded-full bg-brand-500 text-2xl font-bold text-white ring-4 ring-white dark:ring-gray-900">
+              <span className="flex h-20 w-20 items-center justify-center rounded-full bg-solid-brand text-2xl font-bold text-on-solid ring-4 ring-white dark:ring-gray-900">
                 {initials}
               </span>
             )}
@@ -139,13 +139,13 @@ const HelperProfileHero: React.FC<HelperProfileHeroProps> = ({
         </div>
 
         <h1 className="mt-3 text-2xl font-bold text-gray-900 dark:text-white">{displayName}</h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <p className="mt-1 text-sm text-fg-gray-muted dark:text-gray-400">
           {helper.tagline || t('helperProfile.redesign.hero.newHelperTagline')}
         </p>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {isOnline && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-line-emerald-500/65 bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden />
               {t('helperProfile.chat.onlineNow')}
             </span>
@@ -165,14 +165,14 @@ const HelperProfileHero: React.FC<HelperProfileHeroProps> = ({
             );
           })}
           {memberYear && (
-            <span className="inline-flex items-center rounded-full border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-600 dark:border-gray-700 dark:text-gray-300">
+            <span className="inline-flex items-center rounded-full border border-gray-300 px-2.5 py-1 text-xs font-medium text-fg-gray dark:border-gray-700 dark:text-gray-300">
               {t('helperProfile.header.memberSince', { year: memberYear })}
             </span>
           )}
           {(helper.categories || []).map((category) => (
             <span
               key={category}
-              className="inline-flex items-center rounded-full border border-gray-300 px-2.5 py-1 text-xs font-medium text-gray-600 dark:border-gray-700 dark:text-gray-300"
+              className="inline-flex items-center rounded-full border border-gray-300 px-2.5 py-1 text-xs font-medium text-fg-gray dark:border-gray-700 dark:text-gray-300"
             >
               {category}
             </span>
@@ -183,7 +183,7 @@ const HelperProfileHero: React.FC<HelperProfileHeroProps> = ({
           <button
             type="button"
             onClick={onMessageHelper}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-600" data-track="ui.7efcbc921b.1"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-solid-brand px-4 py-2.5 text-sm font-semibold text-on-solid transition-colors hover:bg-solid-brand-hover" data-track="ui.7efcbc921b.1"
           >
             <MessageCircle className="h-4 w-4" aria-hidden />
             {t('helperProfile.header.message')}
@@ -203,7 +203,7 @@ const HelperProfileHero: React.FC<HelperProfileHeroProps> = ({
             onClick={onToggleSaved}
             disabled={savingHelper}
             aria-pressed={isSaved}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800" data-track="ui.7efcbc921b.3"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 disabled:opacity-85 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800" data-track="ui.7efcbc921b.3"
           >
             <Heart className={`h-4 w-4 ${isSaved ? 'fill-red-500 text-fg-red-muted' : ''}`} aria-hidden />
             {isSaved ? t('helperProfile.header.savedHelper') : t('helperProfile.header.saveHelper')}
@@ -217,10 +217,10 @@ const HelperProfileHero: React.FC<HelperProfileHeroProps> = ({
               <dd className="truncate text-base font-bold text-gray-900 sm:text-lg dark:text-white">
                 {stat.value}
               </dd>
-              <dd className="text-[11px] font-medium uppercase tracking-wide text-gray-500 sm:text-xs dark:text-gray-400">
+              <dd className="text-[11px] font-medium uppercase tracking-wide text-fg-gray-muted sm:text-xs dark:text-gray-400">
                 {stat.label}
               </dd>
-              <dd className="mt-0.5 min-h-4 truncate text-[11px] text-fg-gray-muted dark:text-gray-500">
+              <dd className="mt-0.5 min-h-4 truncate text-[11px] text-fg-gray-muted dark:text-gray-400">
                 {stat.sub || ' '}
               </dd>
             </div>

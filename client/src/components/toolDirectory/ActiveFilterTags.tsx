@@ -21,11 +21,11 @@ interface ActiveFilterTagsProps {
 const Tag: React.FC<{ label: string; onRemove: () => void }> = ({ label, onRemove }) => {
   const { t } = useTranslation();
   return (
-    <span className="inline-flex items-center gap-1.5 ps-3 pe-1.5 py-1 bg-brand-900/40 text-fg-brand border border-brand-800/60 rounded-full text-xs font-medium">
+    <span className="inline-flex items-center gap-1.5 ps-3 pe-1.5 py-1 bg-brand-500/28 text-fg-brand border border-brand-800/60 rounded-full text-xs font-medium">
       {label}
       <button
         onClick={onRemove}
-        className="w-4 h-4 rounded-full bg-brand-800/60 hover:bg-brand-700 flex items-center justify-center transition-colors flex-shrink-0"
+        className="w-4 h-4 rounded-full bg-brand-500/28 hover:bg-surf-brand-700 flex items-center justify-center transition-colors flex-shrink-0"
         aria-label={t('toolRentalsDir.removeFilter', { label })} data-track="ui.7c1af35a10.1"
       >
         <X className="w-2.5 h-2.5" aria-hidden="true" />

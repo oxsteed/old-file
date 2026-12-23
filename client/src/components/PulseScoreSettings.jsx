@@ -51,7 +51,7 @@ function Toggle({ on, onChange }) {
       onClick={() => onChange(!on)}
       className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent
         transition-colors duration-200 focus:outline-none
-        ${on ? 'bg-orange-500' : 'bg-gray-700'}`}
+        ${on ? 'bg-orange-500' : 'bg-surf-gray-700'}`}
       aria-pressed={on} data-track="ui.ddf7d225f1.1"
     >
       <span
@@ -119,14 +119,14 @@ export default function PulseScoreSettings({ onClose, onSaved }) {
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       {/* Drawer */}
-      <div className="relative w-full sm:max-w-lg max-h-[90vh] bg-gray-950 border border-gray-700/50
+      <div className="relative w-full sm:max-w-lg max-h-[90vh] bg-surf-gray-950 border border-line-gray-700/80
                       rounded-t-3xl sm:rounded-2xl flex flex-col shadow-2xl overflow-hidden">
 
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-800">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-line-gray-800">
           <div>
-            <p className="text-sm font-semibold text-white">{t('pulseSettings.title')}</p>
-            <p className="text-[11px] text-gray-500 mt-0.5">
+            <p className="text-sm font-semibold text-fg-white">{t('pulseSettings.title')}</p>
+            <p className="text-[11px] text-fg-gray-muted mt-0.5">
               {settings
                 ? t('pulseSettings.sourcesActive', { active: activeCount, total: totalCount })
                 : t('pulseSettings.loading')}
@@ -141,7 +141,7 @@ export default function PulseScoreSettings({ onClose, onSaved }) {
                 {t('pulseSettings.enableAll')}
               </button>
             )}
-            <button onClick={onClose} aria-label={t('common.close')} className="p-2 -me-1 text-gray-500 hover:text-white transition rounded-lg hover:bg-gray-800" data-track="ui.ddf7d225f1.3">
+            <button onClick={onClose} aria-label={t('common.close')} className="p-2 -me-1 text-fg-gray-muted hover:text-fg-white transition rounded-lg hover:bg-surf-gray-800" data-track="ui.ddf7d225f1.3">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
               </svg>
@@ -152,7 +152,7 @@ export default function PulseScoreSettings({ onClose, onSaved }) {
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-6 py-4 space-y-6">
           {error && (
-            <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-xs text-fg-red-muted">
+            <div className="p-3 bg-red-500/10 border border-line-red-500/55 rounded-xl text-xs text-fg-red-muted">
               {error}
             </div>
           )}
@@ -160,7 +160,7 @@ export default function PulseScoreSettings({ onClose, onSaved }) {
           {!settings && !error && (
             <div className="space-y-3">
               {[1, 2, 3, 4].map(i => (
-                <div key={i} className="h-10 bg-gray-800/60 rounded-xl animate-pulse" />
+                <div key={i} className="h-10 bg-surf-gray-800/60 rounded-xl animate-pulse" />
               ))}
             </div>
           )}
@@ -176,15 +176,15 @@ export default function PulseScoreSettings({ onClose, onSaved }) {
                     key={srcKey}
                     className={`flex items-center justify-between gap-4 p-3 rounded-xl border transition
                       ${settings[srcKey]
-                        ? 'bg-gray-900/60 border-gray-700/40'
-                        : 'bg-gray-900/20 border-gray-800/30 opacity-60'
+                        ? 'bg-surf-gray-900/60 border-line-gray-700/70'
+                        : 'bg-surf-gray-900/20 border-line-gray-800/60 opacity-60'
                       }`}
                   >
                     <div className="min-w-0">
-                      <p className={`text-sm font-medium ${settings[srcKey] ? 'text-fg-gray-strong' : 'text-gray-500'}`}>
+                      <p className={`text-sm font-medium ${settings[srcKey] ? 'text-fg-gray-strong' : 'text-fg-gray-muted'}`}>
                         {t(`pulseSettings.sources.${srcKey}.label`)}
                       </p>
-                      <p className="text-[11px] text-gray-600 mt-0.5 leading-tight">
+                      <p className="text-[11px] text-fg-gray mt-0.5 leading-tight">
                         {t(`pulseSettings.sources.${srcKey}.desc`)}
                       </p>
                     </div>
@@ -198,19 +198,19 @@ export default function PulseScoreSettings({ onClose, onSaved }) {
 
         {/* Footer */}
         {settings && (
-          <div className="px-6 py-4 border-t border-gray-800 flex gap-3">
+          <div className="px-6 py-4 border-t border-line-gray-800 flex gap-3">
             <button
               onClick={onClose}
-              className="flex-1 py-2.5 rounded-xl border border-gray-700 text-sm text-fg-gray-muted
-                         hover:text-white hover:border-gray-600 transition" data-track="ui.ddf7d225f1.4"
+              className="flex-1 py-2.5 rounded-xl border border-line-gray-700 text-sm text-fg-gray-muted
+                         hover:text-fg-white hover:border-line-gray-600 transition" data-track="ui.ddf7d225f1.4"
             >
               {t('pulseSettings.cancel')}
             </button>
             <button
               onClick={save}
               disabled={saving}
-              className="flex-1 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 disabled:opacity-50
-                         text-sm font-semibold text-white transition" data-track="ui.ddf7d225f1.5"
+              className="flex-1 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-400 disabled:opacity-85
+                         text-sm font-semibold text-fg-white transition" data-track="ui.ddf7d225f1.5"
             >
               {saving ? t('pulseSettings.saving') : t('pulseSettings.saveRecalculate')}
             </button>

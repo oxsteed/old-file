@@ -49,7 +49,7 @@ function StatusPill({ assignment }) {
   const { t } = useTranslation();
   if (assignment.is_active) {
     return (
-      <span className="px-2 py-0.5 text-xs rounded-full bg-green-900 text-fg-green font-medium">
+      <span className="px-2 py-0.5 text-xs rounded-full bg-surf-green-900 text-fg-green font-medium">
         {t('adminCorporateAssignments.statusActive')}
       </span>
     );
@@ -157,7 +157,7 @@ function AssignModal({ catalog, regions, initial, onClose, onSaved }) {
           <h2 className="text-gray-900 dark:text-white font-semibold text-lg">
             {isEdit ? t('adminCorporateAssignments.modalEditTitle') : t('adminCorporateAssignments.modalCreateTitle')}
           </h2>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
+          <button onClick={onClose} className="text-fg-gray-muted hover:text-gray-700 dark:hover:text-gray-300">
             <X size={18} />
           </button>
         </div>
@@ -165,7 +165,7 @@ function AssignModal({ catalog, regions, initial, onClose, onSaved }) {
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* user */}
           <div>
-            <label className="block text-sm text-gray-600 dark:text-gray-400 mb-1">{t('adminCorporateAssignments.fieldInternalUser')}</label>
+            <label className="block text-sm text-fg-gray dark:text-gray-400 mb-1">{t('adminCorporateAssignments.fieldInternalUser')}</label>
             <select
               value={form.user_id}
               onChange={(e) => setF('user_id', e.target.value)}
@@ -179,14 +179,14 @@ function AssignModal({ catalog, regions, initial, onClose, onSaved }) {
                 </option>
               ))}
             </select>
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-xs text-fg-gray-muted mt-1">
               {t('adminCorporateAssignments.staffHint')}
             </p>
           </div>
 
           {/* department */}
           <div>
-            <label className="block text-sm text-gray-600 dark:text-gray-400 mb-1">{t('adminCorporateAssignments.fieldDepartment')}</label>
+            <label className="block text-sm text-fg-gray dark:text-gray-400 mb-1">{t('adminCorporateAssignments.fieldDepartment')}</label>
             <select
               value={form.department_id}
               onChange={(e) => { setF('department_id', e.target.value); setF('title_id', ''); }}
@@ -202,7 +202,7 @@ function AssignModal({ catalog, regions, initial, onClose, onSaved }) {
 
           {/* title */}
           <div>
-            <label className="block text-sm text-gray-600 dark:text-gray-400 mb-1">{t('adminCorporateAssignments.fieldTitle')}</label>
+            <label className="block text-sm text-fg-gray dark:text-gray-400 mb-1">{t('adminCorporateAssignments.fieldTitle')}</label>
             <select
               value={form.title_id}
               onChange={(e) => setF('title_id', e.target.value)}
@@ -220,7 +220,7 @@ function AssignModal({ catalog, regions, initial, onClose, onSaved }) {
                 </option>
               ))}
             </select>
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-xs text-fg-gray-muted mt-1">
               {t('adminCorporateAssignments.titleHint')}
             </p>
           </div>
@@ -228,7 +228,7 @@ function AssignModal({ catalog, regions, initial, onClose, onSaved }) {
           {/* country + region */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm text-gray-600 dark:text-gray-400 mb-1">{t('adminCorporateAssignments.fieldCountry')}</label>
+              <label className="block text-sm text-fg-gray dark:text-gray-400 mb-1">{t('adminCorporateAssignments.fieldCountry')}</label>
               <CountrySelect
                 value={form.country_code}
                 onChange={handleCountryChange}
@@ -236,10 +236,10 @@ function AssignModal({ catalog, regions, initial, onClose, onSaved }) {
                 includeBlank
                 className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg px-3 py-2 text-gray-900 dark:text-white"
               />
-              <p className="text-xs text-gray-500 mt-1">{t('adminCorporateAssignments.countryHint')}</p>
+              <p className="text-xs text-fg-gray-muted mt-1">{t('adminCorporateAssignments.countryHint')}</p>
             </div>
             <div>
-              <label className="block text-sm text-gray-600 dark:text-gray-400 mb-1">{t('adminCorporateAssignments.fieldRegion')}</label>
+              <label className="block text-sm text-fg-gray dark:text-gray-400 mb-1">{t('adminCorporateAssignments.fieldRegion')}</label>
               <select
                 value={form.region_id}
                 onChange={(e) => setF('region_id', e.target.value)}
@@ -252,13 +252,13 @@ function AssignModal({ catalog, regions, initial, onClose, onSaved }) {
                   </option>
                 ))}
               </select>
-              <p className="text-xs text-gray-500 mt-1">{t('adminCorporateAssignments.regionHint')}</p>
+              <p className="text-xs text-fg-gray-muted mt-1">{t('adminCorporateAssignments.regionHint')}</p>
             </div>
           </div>
 
           {/* reports to */}
           <div>
-            <label className="block text-sm text-gray-600 dark:text-gray-400 mb-1">{t('adminCorporateAssignments.fieldReportsTo')}</label>
+            <label className="block text-sm text-fg-gray dark:text-gray-400 mb-1">{t('adminCorporateAssignments.fieldReportsTo')}</label>
             <select
               value={form.reports_to_user_id}
               onChange={(e) => setF('reports_to_user_id', e.target.value)}
@@ -275,7 +275,7 @@ function AssignModal({ catalog, regions, initial, onClose, onSaved }) {
 
           {/* notes */}
           <div>
-            <label className="block text-sm text-gray-600 dark:text-gray-400 mb-1">{t('adminCorporateAssignments.fieldNotes')}</label>
+            <label className="block text-sm text-fg-gray dark:text-gray-400 mb-1">{t('adminCorporateAssignments.fieldNotes')}</label>
             <textarea
               value={form.notes}
               onChange={(e) => setF('notes', e.target.value)}
@@ -286,7 +286,7 @@ function AssignModal({ catalog, regions, initial, onClose, onSaved }) {
           </div>
 
           {error && (
-            <div className="text-sm text-fg-red bg-red-900/30 border border-red-900 rounded-lg px-3 py-2 flex items-center gap-2">
+            <div className="text-sm text-fg-red bg-red-500/12 border border-red-900 rounded-lg px-3 py-2 flex items-center gap-2">
               <AlertTriangle size={16} />
               {error}
             </div>
@@ -296,14 +296,14 @@ function AssignModal({ catalog, regions, initial, onClose, onSaved }) {
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+              className="px-4 py-2 text-sm text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
             >
               {t('adminCorporateAssignments.cancelButton')}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 text-sm font-medium bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white rounded-lg flex items-center gap-2"
+              className="px-4 py-2 text-sm font-medium bg-solid-orange hover:bg-solid-orange-hover disabled:opacity-85 text-on-solid rounded-lg flex items-center gap-2"
             >
               {saving && <Loader2 size={14} className="animate-spin" />}
               {isEdit ? t('adminCorporateAssignments.saveChangesButton') : t('adminCorporateAssignments.assignTitleButton')}
@@ -377,13 +377,13 @@ export default function CorporateAssignments() {
             <Building2 size={22} />
             {t('adminCorporateAssignments.title')}
           </h1>
-          <p className="text-gray-600 dark:text-gray-400 text-sm mt-1">
+          <p className="text-fg-gray dark:text-gray-400 text-sm mt-1">
             {t('adminCorporateAssignments.subtitle')}
           </p>
         </div>
         <button
           onClick={() => setModalState({})}
-          className="px-4 py-2 text-sm font-medium bg-orange-500 hover:bg-orange-600 text-white rounded-lg flex items-center gap-2"
+          className="px-4 py-2 text-sm font-medium bg-solid-orange hover:bg-solid-orange-hover text-on-solid rounded-lg flex items-center gap-2"
         >
           <Plus size={16} /> {t('adminCorporateAssignments.assignTitleButton')}
         </button>
@@ -429,7 +429,7 @@ export default function CorporateAssignments() {
       </div>
 
       {error && (
-        <div className="bg-red-900/30 border border-red-900 rounded-lg px-4 py-3 mb-4 text-fg-red text-sm flex items-center justify-between gap-3">
+        <div className="bg-red-500/12 border border-red-900 rounded-lg px-4 py-3 mb-4 text-fg-red text-sm flex items-center justify-between gap-3">
           <span>{error}</span>
           <button type="button" onClick={reload} className="font-semibold underline underline-offset-2 hover:text-gray-900 dark:hover:text-white shrink-0">
             {t('adminCorporateAssignments.tryAgainButton')}
@@ -439,16 +439,16 @@ export default function CorporateAssignments() {
 
       <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl overflow-hidden">
         {loading ? (
-          <div className="p-10 text-center text-gray-600 dark:text-gray-400">
+          <div className="p-10 text-center text-fg-gray dark:text-gray-400">
             <Loader2 className="inline animate-spin mr-2" size={18} /> {t('adminCorporateAssignments.loadingText')}
           </div>
         ) : assignments.length === 0 ? (
-          <div className="p-10 text-center text-gray-500">
+          <div className="p-10 text-center text-fg-gray-muted">
             {t('adminCorporateAssignments.emptyState')}
           </div>
         ) : (
           <table className="w-full text-sm">
-            <thead className="bg-gray-50 dark:bg-gray-950 text-gray-600 dark:text-gray-400 text-xs uppercase">
+            <thead className="bg-gray-50 dark:bg-gray-950 text-fg-gray dark:text-gray-400 text-xs uppercase">
               <tr>
                 <th className="text-left px-4 py-3">{t('adminCorporateAssignments.tableUser')}</th>
                 <th className="text-left px-4 py-3">{t('adminCorporateAssignments.tableTitle')}</th>
@@ -464,14 +464,14 @@ export default function CorporateAssignments() {
                 <tr key={row.id} className="border-t border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-950">
                   <td className="px-4 py-3">
                     <div className="text-gray-900 dark:text-white">{userName(row)}</div>
-                    <div className="text-xs text-gray-500">{row.user_email}</div>
+                    <div className="text-xs text-fg-gray-muted">{row.user_email}</div>
                   </td>
                   <td className="px-4 py-3">
                     <div className="text-gray-900 dark:text-white flex items-center gap-2">
                       {row.is_csuite && <Crown size={14} className="text-fg-yellow-muted" />}
                       {row.title_name}
                     </div>
-                    <div className="text-xs text-gray-500">L{row.seniority_level}</div>
+                    <div className="text-xs text-fg-gray-muted">L{row.seniority_level}</div>
                   </td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{row.department_name}</td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300">
@@ -481,12 +481,12 @@ export default function CorporateAssignments() {
                       {row.region_name ? ` / ${row.region_name}` : ''}
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-gray-600 dark:text-gray-400 text-xs">{fmtDate(row.started_at)}</td>
+                  <td className="px-4 py-3 text-fg-gray dark:text-gray-400 text-xs">{fmtDate(row.started_at)}</td>
                   <td className="px-4 py-3"><StatusPill assignment={row} /></td>
                   <td className="px-4 py-3 text-right">
                     <button
                       onClick={() => setModalState({ initial: row })}
-                      className="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white p-1"
+                      className="text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white p-1"
                       title={t('adminCorporateAssignments.editTitleAttr')}
                     >
                       <Edit3 size={15} />
@@ -494,7 +494,7 @@ export default function CorporateAssignments() {
                     {row.is_active && user?.role === 'super_admin' && (
                       <button
                         onClick={() => setEndTarget(row.id)}
-                        className="text-gray-600 dark:text-gray-400 hover:text-fg-red-muted p-1 ml-1"
+                        className="text-fg-gray dark:text-gray-400 hover:text-fg-red-muted p-1 ml-1"
                         title={t('adminCorporateAssignments.endAssignmentTitle')}
                       >
                         <Trash2 size={15} />

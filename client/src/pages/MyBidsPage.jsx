@@ -138,7 +138,7 @@ export default function MyBidsPage() {
           </div>
           <Link
             to="/jobs"
-            className="flex items-center gap-1.5 bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-4 py-2 rounded-xl transition"
+            className="flex items-center gap-1.5 bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold px-4 py-2 rounded-xl transition"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
@@ -177,8 +177,8 @@ export default function MyBidsPage() {
               onClick={() => setFilter(s)}
               className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                 filter === s
-                  ? 'bg-orange-500 text-white'
-                  : 'bg-[var(--color-surface-2)] text-[var(--color-text-faint)] hover:text-white hover:bg-[var(--color-surface-3)]'
+                  ? 'bg-solid-orange text-on-solid'
+                  : 'bg-[var(--color-surface-2)] text-[var(--color-text-faint)] hover:text-fg-white hover:bg-[var(--color-surface-3)]'
               }`} data-track="ui.e0c430728e.1"
             >
               {s === 'all'
@@ -225,7 +225,7 @@ export default function MyBidsPage() {
             {filter === 'all' && (
               <Link
                 to="/jobs"
-                className="inline-flex items-center gap-1.5 bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-4 py-2 rounded-xl transition"
+                className="inline-flex items-center gap-1.5 bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold px-4 py-2 rounded-xl transition"
               >
                 {t('myBids.findJobsToBid', { defaultValue: 'Find Jobs to Bid On' })}
               </Link>
@@ -309,7 +309,7 @@ export default function MyBidsPage() {
                       {isAccepted && (
                         <Link
                           to={`/jobs/${bid.job_id}`}
-                          className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition text-center"
+                          className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-solid-emerald hover:bg-solid-emerald-hover text-on-solid transition text-center"
                         >
                           {t('myBids.viewJob', { defaultValue: 'View Job' })}
                         </Link>
@@ -327,7 +327,7 @@ export default function MyBidsPage() {
                         <button
                           onClick={() => handleWithdraw(bid.id)}
                           disabled={withdrawing === bid.id}
-                          className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--color-error-bg)] hover:bg-[var(--color-error-bg)] text-[var(--color-error)] border border-[var(--color-error)] transition disabled:opacity-50 disabled:cursor-not-allowed text-center" data-track="ui.e0c430728e.4"
+                          className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--color-error-bg)] hover:bg-[var(--color-error-bg)] text-[var(--color-error)] border border-[var(--color-error)] transition disabled:opacity-85 disabled:cursor-not-allowed text-center" data-track="ui.e0c430728e.4"
                         >
                           {withdrawing === bid.id
                             ? t('myBids.withdrawing', { defaultValue: 'Withdrawing…' })

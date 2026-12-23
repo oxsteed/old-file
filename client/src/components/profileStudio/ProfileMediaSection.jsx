@@ -79,8 +79,8 @@ export default function ProfileMediaSection({ userId }) {
     <div className="profile-media-section">
       {/* Slice C: the mockup's "Per-item save" callout, same orange callout
           styling as the other auto-save sections in EditProfileTab. */}
-      <div className="rounded-xl border border-orange-500/30 bg-orange-500/10 p-3 text-sm text-fg-gray mb-4" role="note">
-        <span className="font-bold text-white">{t('profileStudio.perItemSaveLabel')}</span>{' '}
+      <div className="rounded-xl border border-line-orange-500/65 bg-orange-500/10 p-3 text-sm text-fg-gray mb-4" role="note">
+        <span className="font-bold text-fg-white">{t('profileStudio.perItemSaveLabel')}</span>{' '}
         {t(perItemSaveKeyForSection('media'))}
       </div>
       <div className="business-media-composer">

@@ -15,15 +15,15 @@ const FAQItem: React.FC<{ faq: FAQ; isOpen: boolean; onToggle: () => void }> = (
   isOpen,
   onToggle,
 }) => (
-  <div className="border border-gray-700/50 rounded-xl overflow-hidden">
+  <div className="border border-line-gray-700/80 rounded-xl overflow-hidden">
     <button
       id={`faq-btn-${faq.id}`}
       onClick={onToggle}
-      className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-start bg-gray-800/40 hover:bg-gray-800/70 transition-colors"
+      className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-start bg-surf-gray-800/40 hover:bg-surf-gray-800/70 transition-colors"
       aria-expanded={isOpen}
       aria-controls={`faq-body-${faq.id}`} data-track="ui.b781893181.1"
     >
-      <span className="text-sm font-medium text-white">{faq.question}</span>
+      <span className="text-sm font-medium text-fg-white">{faq.question}</span>
       <ChevronDown
         className={`w-4 h-4 text-fg-gray-muted flex-shrink-0 transition-transform duration-300 ${
           isOpen ? 'rotate-180' : ''
@@ -45,7 +45,7 @@ const FAQItem: React.FC<{ faq: FAQ; isOpen: boolean; onToggle: () => void }> = (
       }`}
     >
       <div className="min-h-0 overflow-hidden">
-        <div className="px-4 py-3.5 bg-gray-900/50 border-t border-gray-700/50">
+        <div className="px-4 py-3.5 bg-surf-gray-900/50 border-t border-line-gray-700/80">
           <p className="text-sm text-fg-gray leading-relaxed">{faq.answer}</p>
         </div>
       </div>

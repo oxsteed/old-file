@@ -58,18 +58,18 @@ export default function ServiceAccountCredentials() {
 
   return (
     <div className="p-6">
-      <h1 className="mb-1 text-xl font-bold text-white">{t('adminServiceAccountCredentials.title')}</h1>
+      <h1 className="mb-1 text-xl font-bold text-fg-white">{t('adminServiceAccountCredentials.title')}</h1>
       <p className="mb-4 text-sm text-fg-gray-muted">{t('adminServiceAccountCredentials.subtitle')}</p>
       {notice && <p className="mb-4 text-sm text-fg-emerald" role="status">{notice}</p>}
       {actionError && <p className="mb-4 text-sm text-fg-red" role="alert">{actionError}</p>}
 
       <div className="mb-4 flex flex-wrap gap-2">
-        <select value={status} onChange={(event) => setStatus(event.target.value)} className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white" aria-label={t('adminServiceAccountCredentials.statusFilter')}>
+        <select value={status} onChange={(event) => setStatus(event.target.value)} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" aria-label={t('adminServiceAccountCredentials.statusFilter')}>
           <option value="">{t('adminServiceAccountCredentials.allStatuses')}</option>
           <option value="active">{t('adminServiceAccountCredentials.statusActive')}</option>
           <option value="revoked">{t('adminServiceAccountCredentials.statusRevoked')}</option>
         </select>
-        <select value={credentialType} onChange={(event) => setCredentialType(event.target.value)} className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white" aria-label={t('adminServiceAccountCredentials.typeFilter')}>
+        <select value={credentialType} onChange={(event) => setCredentialType(event.target.value)} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" aria-label={t('adminServiceAccountCredentials.typeFilter')}>
           <option value="">{t('adminServiceAccountCredentials.allTypes')}</option>
           {CREDENTIAL_TYPES.map((value) => (
             <option key={value} value={value}>{t(`adminServiceAccountCredentials.types.${value}`)}</option>
@@ -84,9 +84,9 @@ export default function ServiceAccountCredentials() {
       ) : credentials.length === 0 ? (
         <p className="text-sm text-fg-gray-muted">{t('adminServiceAccountCredentials.empty')}</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-slate-700">
+        <div className="overflow-x-auto rounded-lg border border-line-slate-700">
           <table className="w-full text-left text-sm text-fg-gray-strong">
-            <thead className="bg-slate-800 text-xs uppercase tracking-wide text-fg-gray-muted">
+            <thead className="bg-surf-slate-800 text-xs uppercase tracking-wide text-fg-gray-muted">
               <tr>
                 <th className="px-3 py-2">{t('adminServiceAccountCredentials.fingerprint')}</th>
                 <th className="px-3 py-2">{t('adminServiceAccountCredentials.type')}</th>
@@ -101,7 +101,7 @@ export default function ServiceAccountCredentials() {
             </thead>
             <tbody>
               {credentials.map((credential) => (
-                <tr key={credential.id} className="border-t border-slate-700">
+                <tr key={credential.id} className="border-t border-line-slate-700">
                   <td className="px-3 py-2 font-mono text-xs">{credential.fingerprintPrefix || '—'}{credential.keyLast4 ? ` ••••${credential.keyLast4}` : ''}</td>
                   <td className="px-3 py-2">{t(`adminServiceAccountCredentials.types.${credential.credentialType}`)}</td>
                   <td className="px-3 py-2">{credential.scope}</td>
@@ -116,7 +116,7 @@ export default function ServiceAccountCredentials() {
                         type="button"
                         disabled={busyId === credential.id}
                         onClick={() => setConfirm(credential)}
-                        className="rounded-lg bg-red-900 px-3 py-1 text-xs font-semibold text-fg-red-strong disabled:opacity-50"
+                        className="rounded-lg bg-surf-red-900 px-3 py-1 text-xs font-semibold text-fg-red-strong disabled:opacity-85"
                       >
                         {t('adminServiceAccountCredentials.revoke')}
                       </button>

@@ -28,13 +28,13 @@ export default function AvatarUpload({ onFileSelect }: Props) {
       <button
         type="button"
         onClick={trigger}
-        className="relative w-[72px] h-[72px] rounded-full bg-gray-800 border-2 border-dashed border-gray-600 hover:border-orange-500 flex items-center justify-center overflow-hidden shrink-0 transition-colors group"
+        className="relative w-[72px] h-[72px] rounded-full bg-surf-gray-800 border-2 border-dashed border-line-gray-600 hover:border-line-orange-500 flex items-center justify-center overflow-hidden shrink-0 transition-colors group"
         title={t('register.avatarUploadTitle')}
       >
         {preview ? (
           <img src={preview} alt={t('register.profilePreviewAlt')} className="absolute inset-0 w-full h-full object-cover" />
         ) : (
-          <User size={28} className="text-gray-500 group-hover:text-fg-gray-muted transition-colors" strokeWidth={1.5} />
+          <User size={28} className="text-fg-gray-muted group-hover:text-fg-gray-muted transition-colors" strokeWidth={1.5} />
         )}
         <input
           ref={inputRef}
@@ -48,8 +48,8 @@ export default function AvatarUpload({ onFileSelect }: Props) {
 
       {/* Meta */}
       <div className="flex flex-col gap-0.5">
-        <span className="text-sm font-medium text-white">{t('register.profilePhotoLabel')}</span>
-        <span className="text-xs text-gray-500">{t('register.profilePhotoHint')}</span>
+        <span className="text-sm font-medium text-fg-white">{t('register.profilePhotoLabel')}</span>
+        <span className="text-xs text-fg-gray-muted">{t('register.profilePhotoHint')}</span>
         <button
           type="button"
           onClick={trigger}

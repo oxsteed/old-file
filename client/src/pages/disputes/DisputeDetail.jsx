@@ -184,7 +184,7 @@ export default function DisputeDetail() {
   };
 
   if (loading) return (
-    <div className="min-h-screen bg-gray-950 flex flex-col">
+    <div className="min-h-screen bg-surf-gray-950 flex flex-col">
       <Navbar />
       <div className="flex-1 flex items-center justify-center text-fg-gray-muted">
         {t('disputes.detail.loading')}
@@ -194,7 +194,7 @@ export default function DisputeDetail() {
   );
 
   if (error && !dispute) return (
-    <div className="min-h-screen bg-gray-950 flex flex-col">
+    <div className="min-h-screen bg-surf-gray-950 flex flex-col">
       <Navbar />
       <div className="flex-1 flex items-center justify-center">
         <p className="text-fg-red-muted">{error}</p>
@@ -212,7 +212,7 @@ export default function DisputeDetail() {
   const deadlinePassed = new Date(dispute.evidence_deadline) < new Date();
 
   return (
-    <div className="min-h-screen bg-gray-950 flex flex-col">
+    <div className="min-h-screen bg-surf-gray-950 flex flex-col">
       <Navbar />
       <main className="flex-1">
         <div className="max-w-4xl mx-auto px-4 py-8">
@@ -230,7 +230,7 @@ export default function DisputeDetail() {
               <h1 className="text-xl font-bold text-gray-900">
                 {dispute.job_title}
               </h1>
-              <p className="text-sm text-gray-500 mt-1 capitalize">
+              <p className="text-sm text-fg-gray-muted mt-1 capitalize">
                 {t('disputes.detail.reason', { reason: dispute.reason.replace(/_/g, ' ') })}
               </p>
             </div>
@@ -246,7 +246,7 @@ export default function DisputeDetail() {
 
           {/* Description */}
           <div className="mt-4 bg-gray-50 rounded-xl p-4">
-            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
+            <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-wider mb-1">
               {t('disputes.detail.originalDescription')}
             </p>
             <p className="text-sm text-gray-700 leading-relaxed">
@@ -274,7 +274,7 @@ export default function DisputeDetail() {
                 <div>
                   <p className="text-xs text-fg-gray-muted">{label}</p>
                   <p className="text-sm font-semibold text-gray-800">{name}</p>
-                  <p className="text-xs text-gray-500 capitalize">{role}</p>
+                  <p className="text-xs text-fg-gray-muted capitalize">{role}</p>
                 </div>
               </div>
             ))}
@@ -282,7 +282,7 @@ export default function DisputeDetail() {
 
           {/* Resolution (if resolved) */}
           {dispute.resolution && (
-            <div className="mt-4 bg-green-50 border border-green-200 rounded-xl p-4">
+            <div className="mt-4 bg-green-50 border border-line-green-200 rounded-xl p-4">
               <p className="text-xs font-semibold text-green-700 uppercase tracking-wider mb-1">
                 {t('disputes.detail.resolutionTitle')}
               </p>
@@ -307,7 +307,7 @@ export default function DisputeDetail() {
 
           {/* Slice C item 27: appeal a resolved dispute. */}
           {dispute.status === 'resolved' && !isBusinessReader && (
-            <div className="mt-4 bg-amber-50 border border-amber-200 rounded-xl p-4">
+            <div className="mt-4 bg-amber-50 border border-line-amber-200 rounded-xl p-4">
               <p className="text-xs font-semibold text-amber-700 uppercase tracking-wider mb-1">
                 {t('disputes.detail.appealTitle')}
               </p>
@@ -330,7 +330,7 @@ export default function DisputeDetail() {
                     rows={3}
                     maxLength={2000}
                     placeholder={t('disputes.detail.appealPh')}
-                    className="w-full px-3 py-2.5 border border-amber-200 rounded-lg text-sm focus:ring-2 focus:ring-amber-400 focus:outline-none resize-none mb-2"
+                    className="w-full px-3 py-2.5 border border-line-amber-200 rounded-lg text-sm focus:ring-2 focus:ring-line-amber-400 focus:outline-none resize-none mb-2"
                   />
                   {appealError && (
                     <p className="text-xs text-fg-red-muted mb-2">{appealError}</p>
@@ -338,7 +338,7 @@ export default function DisputeDetail() {
                   <button
                     type="submit"
                     disabled={appealing || appealReason.trim().length < 20}
-                    className="px-4 py-2 bg-amber-500 text-white text-sm font-semibold rounded-lg hover:bg-amber-600 disabled:opacity-50 transition"
+                    className="px-4 py-2 bg-solid-amber text-on-solid text-sm font-semibold rounded-lg hover:bg-solid-amber-hover disabled:opacity-85 transition"
                   >
                     {appealing ? t('disputes.detail.submitting') : t('disputes.detail.submitAppeal')}
                   </button>
@@ -348,7 +348,7 @@ export default function DisputeDetail() {
           )}
 
           {dispute.status === 'appeal_pending' && (
-            <div className="mt-4 bg-amber-50 border border-amber-200 rounded-xl p-4">
+            <div className="mt-4 bg-amber-50 border border-line-amber-200 rounded-xl p-4">
               <p className="text-sm text-amber-800 leading-relaxed">
                 {t('disputes.detail.appealPending')}
               </p>
@@ -374,7 +374,7 @@ export default function DisputeDetail() {
                   <div key={item.id}
                        className={`border rounded-xl p-4 ${
                     item.submitted_by === user?.id
-                      ? 'border-orange-200 bg-orange-50'
+                      ? 'border-line-orange-200 bg-orange-50'
                       : 'border-gray-200 bg-white'
                   }`}>
                     <div className="flex items-center gap-2 mb-2">
@@ -399,7 +399,7 @@ export default function DisputeDetail() {
                       <span className={`text-xs px-1.5 py-0.5 rounded-full ${
                         item.visibility === 'shared'
                           ? 'bg-teal-100 text-teal-700'
-                          : 'bg-gray-200 text-gray-600'
+                          : 'bg-gray-200 text-fg-gray'
                       }`}>
                         {item.visibility === 'shared'
                           ? t('disputes.detail.evidenceShared')
@@ -410,7 +410,7 @@ export default function DisputeDetail() {
                           type="button"
                           onClick={() => handleToggleVisibility(item)}
                           disabled={togglingVisibility === item.id}
-                          className="text-xs font-semibold text-orange-600 hover:text-orange-700 disabled:opacity-50"
+                          className="text-xs font-semibold text-orange-600 hover:text-orange-700 disabled:opacity-85"
                         >
                           {togglingVisibility === item.id
                             ? '...'
@@ -439,7 +439,7 @@ export default function DisputeDetail() {
                             className="w-full max-h-48 object-cover rounded-lg border border-gray-200"
                           />
                         ) : (
-                          <div className="bg-gray-900 text-white text-xs rounded-lg px-3 py-2 flex items-center gap-2">
+                          <div className="bg-surf-gray-900 text-fg-white text-xs rounded-lg px-3 py-2 flex items-center gap-2">
                             🎥 {item.file_name}
                           </div>
                         )}
@@ -477,11 +477,11 @@ export default function DisputeDetail() {
                   rows={3}
                   maxLength={2000}
                   placeholder={t('disputes.detail.evidencePh')}
-                  className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-orange-400 focus:outline-none resize-none mb-3"
+                  className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-line-orange-400 focus:outline-none resize-none mb-3"
                 />
 
                 {/* File upload */}
-                <label className="flex items-center gap-2 text-sm text-gray-500 cursor-pointer mb-3 hover:text-fg-orange-muted transition">
+                <label className="flex items-center gap-2 text-sm text-fg-gray-muted cursor-pointer mb-3 hover:text-fg-orange-muted transition">
                   <Upload size={15} />
                   {t('disputes.detail.attachFiles')}
                   <input
@@ -497,7 +497,7 @@ export default function DisputeDetail() {
                   <div className="flex flex-wrap gap-1.5 mb-3">
                     {evFiles.map((f, i) => (
                       <span key={i}
-                            className="text-xs bg-orange-50 text-orange-600 px-2 py-0.5 rounded-full border border-orange-200">
+                            className="text-xs bg-orange-50 text-orange-600 px-2 py-0.5 rounded-full border border-line-orange-200">
                         {f.name}
                       </span>
                     ))}
@@ -509,7 +509,7 @@ export default function DisputeDetail() {
                 )}
 
                 {/* Slice C item 28: share this evidence with the other party, or keep it admin-only. */}
-                <label className="flex items-center gap-2 text-xs text-gray-600 mb-3 cursor-pointer">
+                <label className="flex items-center gap-2 text-xs text-fg-gray mb-3 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={shareOnSubmit}
@@ -522,7 +522,7 @@ export default function DisputeDetail() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-2.5 bg-orange-500 text-white text-sm font-semibold rounded-lg hover:bg-orange-600 disabled:opacity-50 transition"
+                  className="w-full py-2.5 bg-solid-orange text-on-solid text-sm font-semibold rounded-lg hover:bg-solid-orange-hover disabled:opacity-85 transition"
                 >
                   {submitting ? t('disputes.detail.submitting') : t('disputes.detail.submitEvidence')}
                 </button>
@@ -530,7 +530,7 @@ export default function DisputeDetail() {
             )}
 
             {deadlinePassed && isOpen && (
-              <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 text-center text-sm text-gray-500">
+              <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 text-center text-sm text-fg-gray-muted">
                 {t('disputes.detail.evidenceClosed')}
               </div>
             )}
@@ -570,7 +570,7 @@ export default function DisputeDetail() {
                         </div>
                         <div className={`px-4 py-2.5 rounded-2xl text-sm leading-relaxed ${
                           isMe
-                            ? 'bg-orange-500 text-white rounded-br-sm'
+                            ? 'bg-solid-orange text-on-solid rounded-br-sm'
                             : msg.sender_role === 'admin'
                             ? 'bg-purple-100 text-purple-900 rounded-bl-sm'
                             : 'bg-gray-100 text-gray-800 rounded-bl-sm'
@@ -601,12 +601,12 @@ export default function DisputeDetail() {
                     onChange={e => { setMessage(e.target.value); setMessageSendError(null); }}
                     maxLength={1000}
                     placeholder={t('disputes.detail.typeMessage')}
-                    className="flex-1 px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
+                    className="flex-1 px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-line-orange-400"
                   />
                   <button
                     type="submit"
                     disabled={sending || !message.trim()}
-                    className="p-2.5 bg-orange-500 text-white rounded-xl hover:bg-orange-600 disabled:opacity-50 transition"
+                    className="p-2.5 bg-solid-orange text-on-solid rounded-xl hover:bg-solid-orange-hover disabled:opacity-85 transition"
                   >
                     <Send size={16} />
                   </button>
@@ -621,7 +621,7 @@ export default function DisputeDetail() {
                 </form>
               )}
               {isOpen && isBusinessReader && (
-                <p className="border-t border-gray-100 p-3 text-xs text-gray-500">{t('disputes.detail.businessReaderNote')}</p>
+                <p className="border-t border-gray-100 p-3 text-xs text-fg-gray-muted">{t('disputes.detail.businessReaderNote')}</p>
               )}
             </div>
           </div>
@@ -639,11 +639,11 @@ function DisputeStatusBadge({ status }) {
     under_review: 'bg-blue-100   text-blue-700',
     resolved:     'bg-green-100  text-green-700',
     appeal_pending: 'bg-amber-100 text-amber-700',
-    closed:       'bg-gray-100   text-gray-500'
+    closed:       'bg-gray-100   text-fg-gray-muted'
   };
   return (
     <span className={`inline-flex px-3 py-1 rounded-full text-xs font-semibold capitalize ${
-      map[status] || 'bg-gray-100 text-gray-500'
+      map[status] || 'bg-gray-100 text-fg-gray-muted'
     }`}>
       {status.replace('_', ' ')}
     </span>

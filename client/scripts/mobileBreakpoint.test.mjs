@@ -37,10 +37,10 @@ test('SupportWidget fullscreen chat and both FABs consume the shared hook', asyn
   assert.doesNotMatch(widget, /innerWidth/);
   // FAB colour is hook-driven, not a Tailwind lg: flip: green below 1024px,
   // dark above (Emile's green-on-mobile-only rule).
-  assert.doesNotMatch(widget, /lg:bg-gray-900/);
+  assert.doesNotMatch(widget, /lg:bg-(?:surf-)?gray-900/);
   assert.doesNotMatch(widget, /lg:bg-gray-950/);
   assert.doesNotMatch(widget, /lg:hover:bg-gray-950/);
-  assert.match(widget, /isMobile \? 'bg-green-600 hover:bg-green-700/);
+  assert.match(widget, /isMobile \? 'bg-solid-green hover:bg-solid-green-hover/);
 });
 
 test('the sticky Book bars consume the shared hook instead of lg:hidden', async () => {

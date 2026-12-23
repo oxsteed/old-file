@@ -32,37 +32,37 @@ const EVENT_STYLES: Record<string, EventStyle> = {
   booking_event: {
     icon: CalendarCheck,
     iconColor: 'text-fg-emerald-muted',
-    pillBg: 'bg-emerald-900/30',
+    pillBg: 'bg-emerald-500/12',
     pillText: 'text-fg-emerald',
     pillBorder: 'border-emerald-800',
   },
   order_event: {
     icon: Package,
     iconColor: 'text-fg-sky-muted',
-    pillBg: 'bg-sky-900/30',
+    pillBg: 'bg-sky-500/12',
     pillText: 'text-fg-sky',
     pillBorder: 'border-sky-800',
   },
   job_status: {
     icon: Briefcase,
     iconColor: 'text-fg-violet-muted',
-    pillBg: 'bg-violet-900/30',
+    pillBg: 'bg-violet-500/12',
     pillText: 'text-fg-violet',
     pillBorder: 'border-violet-800',
   },
   handoff: {
     icon: AlertCircle,
     iconColor: 'text-fg-amber-muted',
-    pillBg: 'bg-amber-900/30',
+    pillBg: 'bg-amber-500/12',
     pillText: 'text-fg-amber',
     pillBorder: 'border-amber-800',
   },
   system: {
     icon: Info,
-    iconColor: 'text-gray-500',
-    pillBg: 'bg-gray-800/60',
+    iconColor: 'text-fg-gray-muted',
+    pillBg: 'bg-surf-gray-800/60',
     pillText: 'text-fg-gray-muted',
-    pillBorder: 'border-gray-700',
+    pillBorder: 'border-line-gray-700',
   },
 };
 
@@ -86,7 +86,7 @@ const TimelineEventItem: React.FC<TimelineEventItemProps> = ({ event }) => {
     ? {
         icon: CheckCircle2,
         iconColor: 'text-fg-emerald-muted',
-        pillBg: 'bg-emerald-950/40',
+        pillBg: 'bg-emerald-500/14',
         pillText: 'text-fg-emerald-strong',
         pillBorder: 'border-emerald-700/80',
       }
@@ -100,7 +100,7 @@ const TimelineEventItem: React.FC<TimelineEventItemProps> = ({ event }) => {
       aria-label={t('timelineEvent.ariaLabel', { content: event.content })}
     >
       {/* Left rule */}
-      <div className="flex-1 h-px bg-gray-800" aria-hidden="true" />
+      <div className="flex-1 h-px bg-surf-gray-800" aria-hidden="true" />
 
       {/* Pill */}
       <div
@@ -114,7 +114,7 @@ const TimelineEventItem: React.FC<TimelineEventItemProps> = ({ event }) => {
       </div>
 
       {/* Right rule */}
-      <div className="flex-1 h-px bg-gray-800" aria-hidden="true" />
+      <div className="flex-1 h-px bg-surf-gray-800" aria-hidden="true" />
     </div>
   );
 };

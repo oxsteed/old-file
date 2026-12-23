@@ -83,7 +83,7 @@ export default function PricingOverrides() {
             {t('superPricingOverrides.title')}
           </h1>
         </div>
-        <div className="text-sm text-gray-500">
+        <div className="text-sm text-fg-gray-muted">
           {t('superPricingOverrides.countriesConfigured', { count: overrides.length })}
         </div>
       </div>
@@ -106,19 +106,19 @@ export default function PricingOverrides() {
               </div>
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-gray-600">{t('superPricingOverrides.minPrice')}</span>
+                  <span className="text-fg-gray">{t('superPricingOverrides.minPrice')}</span>
                   <span className="font-mono text-gray-900">
                     {currency} {(stats.min_price / 100).toFixed(2)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-600">{t('superPricingOverrides.maxPrice')}</span>
+                  <span className="text-fg-gray">{t('superPricingOverrides.maxPrice')}</span>
                   <span className="font-mono text-gray-900">
                     {currency} {(stats.max_price / 100).toFixed(2)}
                   </span>
                 </div>
                 <div className="flex justify-between pt-2 border-t">
-                  <span className="text-gray-600">{t('superPricingOverrides.average')}</span>
+                  <span className="text-fg-gray">{t('superPricingOverrides.average')}</span>
                   <span className="font-mono font-semibold text-orange-600">
                     {currency} {(stats.avg_price / 100).toFixed(2)}
                   </span>
@@ -167,7 +167,7 @@ export default function PricingOverrides() {
                           value={editPrice}
                           onChange={(e) => setEditPrice(e.target.value)}
                           step="0.01"
-                          className="w-24 px-2 py-1 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-300"
+                          className="w-24 px-2 py-1 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-line-orange-300"
                         />
                       </td>
                       <td className="px-6 py-4">
@@ -176,7 +176,7 @@ export default function PricingOverrides() {
                           value={editCurrency}
                           onChange={(e) => setEditCurrency(e.target.value.toUpperCase())}
                           maxLength="3"
-                          className="w-16 px-2 py-1 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-300"
+                          className="w-16 px-2 py-1 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-line-orange-300"
                         />
                       </td>
                       <td className="px-6 py-4">
@@ -184,14 +184,14 @@ export default function PricingOverrides() {
                           value={editReason}
                           onChange={(e) => setEditReason(e.target.value)}
                           placeholder={t('superFeeConfig.whyPlaceholder')}
-                          className="w-40 px-2 py-1 border border-gray-300 rounded-lg text-sm resize-none h-8 focus:outline-none focus:ring-2 focus:ring-orange-300"
+                          className="w-40 px-2 py-1 border border-gray-300 rounded-lg text-sm resize-none h-8 focus:outline-none focus:ring-2 focus:ring-line-orange-300"
                         />
                       </td>
                       <td className="px-6 py-4 text-right">
                         <div className="flex gap-2 justify-end">
                           <button
                             onClick={handleSave}
-                            className="flex items-center gap-1 px-3 py-1 bg-green-600 hover:bg-green-700 text-white text-sm rounded-lg disabled:opacity-50"
+                            className="flex items-center gap-1 px-3 py-1 bg-solid-green hover:bg-solid-green-hover text-on-solid text-sm rounded-lg disabled:opacity-85"
                           >
                             <Save className="w-4 h-4" />
                             {t('superPlatformSettings.save')}
@@ -211,7 +211,7 @@ export default function PricingOverrides() {
                       <td className="px-6 py-4 text-sm font-mono text-gray-900">
                         {(override.price_cents / 100).toFixed(2)}
                       </td>
-                      <td className="px-6 py-4 text-sm text-gray-600">
+                      <td className="px-6 py-4 text-sm text-fg-gray">
                         {override.currency_code}
                       </td>
                       <td className="px-6 py-4">
@@ -219,7 +219,7 @@ export default function PricingOverrides() {
                           className={`inline-block px-2 py-1 rounded-full text-xs font-medium ${
                             override.is_active
                               ? 'bg-green-100 text-green-800'
-                              : 'bg-gray-100 text-gray-600'
+                              : 'bg-gray-100 text-fg-gray'
                           }`}
                         >
                           {override.is_active ? t('superPricingOverrides.active') : t('superPricingOverrides.inactive')}
@@ -245,7 +245,7 @@ export default function PricingOverrides() {
       )}
 
       {/* Info Box */}
-      <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+      <div className="bg-blue-50 border border-line-blue-200 rounded-xl p-4">
         <div className="flex gap-3">
           <TrendingDown className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
           <div className="text-sm text-blue-900">

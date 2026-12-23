@@ -141,13 +141,13 @@ export default function LicensesManager() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-xl font-bold text-gray-900 dark:text-white">{t('adminLicenses.title')}</h1>
-          <p className="text-sm text-gray-600 dark:text-gray-400 mt-0.5">
+          <p className="text-sm text-fg-gray dark:text-gray-400 mt-0.5">
             {t('adminLicenses.subtitle', { total })}
           </p>
         </div>
         <button
           onClick={openAdd}
-          className="flex items-center gap-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold rounded-lg transition"
+          className="flex items-center gap-2 px-4 py-2 bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold rounded-lg transition"
         >
           <Plus size={16} /> {t('adminLicenses.actions.add')}
         </button>
@@ -169,7 +169,7 @@ export default function LicensesManager() {
         <select
           value={filters.category}
           onChange={e => setFilters(p => ({ ...p, category: e.target.value, offset: 0 }))}
-          className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-orange-500 focus:outline-none"
+          className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-line-orange-500 focus:outline-none"
         >
           <option value="">{t('adminLicenses.filters.allCategories')}</option>
           {categories.map(c => <option key={c} value={c}>{c}</option>)}
@@ -183,7 +183,7 @@ export default function LicensesManager() {
       <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl overflow-hidden">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-gray-200 dark:border-gray-800 text-xs uppercase tracking-wider text-gray-500">
+            <tr className="border-b border-gray-200 dark:border-gray-800 text-xs uppercase tracking-wider text-fg-gray-muted">
               <th className="text-left px-4 py-3 font-medium">{t('adminLicenses.table.name')}</th>
               <th className="text-left px-4 py-3 font-medium">{t('adminLicenses.table.category')}</th>
               <th className="text-left px-4 py-3 font-medium">{t('adminLicenses.table.status')}</th>
@@ -192,16 +192,16 @@ export default function LicensesManager() {
           </thead>
           <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
             {loading && licenses.length === 0 ? (
-              <tr><td colSpan={4} className="text-center py-10 text-gray-500">{t('adminLicenses.table.loading')}</td></tr>
+              <tr><td colSpan={4} className="text-center py-10 text-fg-gray-muted">{t('adminLicenses.table.loading')}</td></tr>
             ) : !error && licenses.length === 0 ? (
-              <tr><td colSpan={4} className="text-center py-10 text-gray-500">{t('adminLicenses.table.none')}</td></tr>
+              <tr><td colSpan={4} className="text-center py-10 text-fg-gray-muted">{t('adminLicenses.table.none')}</td></tr>
             ) : licenses.map(license => (
               <tr key={license.id} className={`hover:bg-gray-100/50 dark:hover:bg-gray-800/50 transition ${!license.is_active ? 'opacity-50' : ''}`}>
                 <td className="px-4 py-3 text-gray-900 dark:text-white font-medium">{license.name}</td>
-                <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{license.category || <span className="text-gray-600 italic">{t('adminLicenses.table.noneCategory')}</span>}</td>
+                <td className="px-4 py-3 text-fg-gray dark:text-gray-400">{license.category || <span className="text-fg-gray italic">{t('adminLicenses.table.noneCategory')}</span>}</td>
                 <td className="px-4 py-3">
                   <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${
-                    license.is_active ? 'bg-green-500/10 text-fg-green-muted' : 'bg-gray-200 dark:bg-gray-700 text-gray-500'
+                    license.is_active ? 'bg-green-500/10 text-fg-green-muted' : 'bg-gray-200 dark:bg-gray-700 text-fg-gray-muted'
                   }`}>
                     {license.is_active ? t('adminLicenses.status.active') : t('adminLicenses.status.hidden')}
                   </span>
@@ -212,7 +212,7 @@ export default function LicensesManager() {
                       onClick={() => handleToggle(license)}
                       title={license.is_active ? t('adminLicenses.actions.hideFromAutocomplete') : t('adminLicenses.actions.restore')}
                       aria-label={license.is_active ? t('adminLicenses.actions.hideFromAutocomplete') : t('adminLicenses.actions.restore')}
-                      className="p-1.5 text-gray-500 hover:text-fg-orange-muted transition rounded hover:bg-gray-100 dark:hover:bg-gray-800"
+                      className="p-1.5 text-fg-gray-muted hover:text-fg-orange-muted transition rounded hover:bg-gray-100 dark:hover:bg-gray-800"
                     >
                       {license.is_active ? <ToggleRight size={16} /> : <ToggleLeft size={16} />}
                     </button>
@@ -220,7 +220,7 @@ export default function LicensesManager() {
                       onClick={() => openEdit(license)}
                       title={t('adminLicenses.actions.edit')}
                       aria-label={t('adminLicenses.actions.edit')}
-                      className="p-1.5 text-gray-500 hover:text-gray-900 dark:hover:text-white transition rounded hover:bg-gray-100 dark:hover:bg-gray-800"
+                      className="p-1.5 text-fg-gray-muted hover:text-gray-900 dark:hover:text-white transition rounded hover:bg-gray-100 dark:hover:bg-gray-800"
                     >
                       <Pencil size={14} />
                     </button>
@@ -228,7 +228,7 @@ export default function LicensesManager() {
                       onClick={() => setDeleting(license)}
                       title={t('adminLicenses.actions.hardDelete')}
                       aria-label={t('adminLicenses.actions.hardDelete')}
-                      className="p-1.5 text-gray-500 hover:text-fg-red-muted transition rounded hover:bg-gray-100 dark:hover:bg-gray-800"
+                      className="p-1.5 text-fg-gray-muted hover:text-fg-red-muted transition rounded hover:bg-gray-100 dark:hover:bg-gray-800"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -242,7 +242,7 @@ export default function LicensesManager() {
 
       {/* Pagination */}
       {total > filters.limit && (
-        <div className="flex items-center justify-between mt-4 text-sm text-gray-600 dark:text-gray-400">
+        <div className="flex items-center justify-between mt-4 text-sm text-fg-gray dark:text-gray-400">
           <span>
             {t('adminLicenses.pagination.showing', {
               start: filters.offset + 1,
@@ -254,12 +254,12 @@ export default function LicensesManager() {
             <button
               disabled={filters.offset === 0}
               onClick={() => setFilters(p => ({ ...p, offset: Math.max(0, p.offset - p.limit) }))}
-              className="px-3 py-1.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-40 transition"
+              className="px-3 py-1.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-85 transition"
             >{t('adminLicenses.pagination.previous')}</button>
             <button
               disabled={filters.offset + filters.limit >= total}
               onClick={() => setFilters(p => ({ ...p, offset: p.offset + p.limit }))}
-              className="px-3 py-1.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-40 transition"
+              className="px-3 py-1.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-85 transition"
             >{t('adminLicenses.pagination.next')}</button>
           </div>
         </div>
@@ -271,14 +271,14 @@ export default function LicensesManager() {
           <div className="bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-2xl p-6 w-full max-w-sm shadow-2xl">
             <div className="flex items-center justify-between mb-5">
               <h3 className="font-bold text-gray-900 dark:text-white">{editing ? t('adminLicenses.modal.editTitle') : t('adminLicenses.modal.addTitle')}</h3>
-              <button onClick={() => setShowForm(false)} aria-label={t('common.aria.closeButton')} className="text-gray-500 hover:text-gray-900 dark:hover:text-white transition">
+              <button onClick={() => setShowForm(false)} aria-label={t('common.aria.closeButton')} className="text-fg-gray-muted hover:text-gray-900 dark:hover:text-white transition">
                 <X size={18} />
               </button>
             </div>
 
             <form onSubmit={handleSave} className="space-y-4">
               <div>
-                <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500 mb-1.5">
+                <label className="block text-[10px] uppercase tracking-widest font-semibold text-fg-gray-muted mb-1.5">
                   {t('adminLicenses.form.name')} <span className="text-fg-orange-muted">*</span>
                 </label>
                 <input
@@ -286,12 +286,12 @@ export default function LicensesManager() {
                   value={form.name}
                   onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
                   placeholder={t('adminLicenses.form.namePlaceholder')}
-                  className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                  className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none"
                 />
               </div>
 
               <div ref={catRef} className="relative">
-                <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500 mb-1.5">
+                <label className="block text-[10px] uppercase tracking-widest font-semibold text-fg-gray-muted mb-1.5">
                   {t('adminLicenses.form.category')}
                 </label>
                 <input
@@ -301,7 +301,7 @@ export default function LicensesManager() {
                     setForm(p => ({ ...p, category: e.target.value }));
                   }}
                   placeholder={t('adminLicenses.form.categoryPlaceholder')}
-                  className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
+                  className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none"
                 />
                 {catSugs.length > 0 && (
                   <div className="absolute z-10 mt-1 w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg overflow-hidden shadow-lg">
@@ -327,19 +327,19 @@ export default function LicensesManager() {
                   onChange={e => setForm(p => ({ ...p, is_active: e.target.checked }))}
                   className="accent-orange-500"
                 />
-                <span className="text-sm text-gray-600 dark:text-gray-400">{t('adminLicenses.form.activeLabel')}</span>
+                <span className="text-sm text-fg-gray dark:text-gray-400">{t('adminLicenses.form.activeLabel')}</span>
               </label>
 
               <div className="flex gap-3 pt-1">
                 <button
                   type="button"
                   onClick={() => setShowForm(false)}
-                  className="flex-1 py-2.5 border border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white rounded-lg text-sm transition"
+                  className="flex-1 py-2.5 border border-gray-300 dark:border-gray-700 text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white rounded-lg text-sm transition"
                 >{t('adminLicenses.actions.cancel')}</button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-lg text-sm disabled:opacity-50 transition"
+                  className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold rounded-lg text-sm disabled:opacity-85 transition"
                 >
                   <Check size={16} /> {saving ? t('adminLicenses.actions.saving') : (editing ? t('adminLicenses.actions.saveChanges') : t('adminLicenses.actions.add'))}
                 </button>

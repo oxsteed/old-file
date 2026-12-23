@@ -55,7 +55,7 @@ const SearchBar: React.FC<SearchBarProps> = ({
   return (
     <div className="relative flex items-center">
       <Search
-        className="absolute start-3.5 w-4 h-4 text-gray-500 pointer-events-none z-10"
+        className="absolute start-3.5 w-4 h-4 text-fg-gray-muted pointer-events-none z-10"
         aria-hidden="true"
       />
       <div className="w-full">
@@ -74,7 +74,7 @@ const SearchBar: React.FC<SearchBarProps> = ({
       {value && (
         <button
           onClick={() => onChange('')}
-          className="absolute end-3 p-1 rounded-full text-gray-500 hover:text-white transition-colors"
+          className="absolute end-3 p-1 rounded-full text-fg-gray-muted hover:text-fg-white transition-colors"
           aria-label={t('jobsDir.clearSearch')} data-track="ui.7c8951335b.1"
         >
           <X className="w-3.5 h-3.5" aria-hidden="true" />

@@ -95,7 +95,7 @@ export default function W9Form() {
 
   if (status === 'filed') {
     return (
-      <div className="rounded-2xl border border-emerald-800 bg-emerald-950/40 p-5 flex items-start gap-3">
+      <div className="rounded-2xl border border-emerald-800 bg-emerald-500/14 p-5 flex items-start gap-3">
         <ShieldCheck className="w-5 h-5 text-fg-emerald-muted shrink-0 mt-0.5" />
         <div>
           <p className="text-fg-emerald-strong font-semibold text-sm">{t('w9.filedTitle')}</p>
@@ -105,7 +105,7 @@ export default function W9Form() {
     );
   }
 
-  const inputCls = 'w-full px-3 py-2 rounded-lg bg-gray-800 border border-gray-700 text-white text-sm placeholder-gray-500 focus:border-orange-500 focus:outline-none';
+  const inputCls = 'w-full px-3 py-2 rounded-lg bg-surf-gray-800 border border-line-gray-700 text-fg-white text-sm placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none';
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 max-w-xl" data-track="ui.51b6279d52.1" data-track-private>
@@ -136,7 +136,7 @@ export default function W9Form() {
         <label className="block text-sm font-medium text-fg-gray mb-1">{t('w9.tin')} *</label>
         <input className={inputCls} type="password" inputMode="numeric" value={form.tin} onChange={set('tin')}
           required minLength={9} maxLength={11} autoComplete="off" placeholder={t('w9.tinPlaceholder')} />
-        <p className="text-xs text-gray-500 mt-1">{t('w9.tinHelp')}</p>
+        <p className="text-xs text-fg-gray-muted mt-1">{t('w9.tinHelp')}</p>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
@@ -162,7 +162,7 @@ export default function W9Form() {
 
       <div>
         <label className="block text-sm font-medium text-fg-gray mb-1">{t('w9.signature')} *</label>
-        <div className="rounded-lg overflow-hidden border border-gray-700 bg-white">
+        <div className="rounded-lg overflow-hidden border border-line-gray-700 bg-white">
           <SignaturePad onChange={setSignatureData} disabled={submitting} />
         </div>
       </div>
@@ -174,7 +174,7 @@ export default function W9Form() {
       </label>
 
       <button type="submit" disabled={submitting}
-        className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50" data-track="ui.51b6279d52.3">
+        className="inline-flex items-center gap-2 rounded-lg bg-solid-orange px-5 py-2.5 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85" data-track="ui.51b6279d52.3">
         {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
         {submitting ? t('w9.submitting') : t('w9.submit')}
       </button>

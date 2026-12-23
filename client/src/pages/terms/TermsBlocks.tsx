@@ -101,8 +101,8 @@ export function TermsBlocks({
           case 'note': {
             const wrap =
               b.variant === 'red'
-                ? 'text-xs bg-red-900/30 border border-red-700/50 rounded-lg p-3 text-fg-red-muted'
-                : 'text-xs bg-yellow-900/30 border border-yellow-700/50 rounded-lg p-3 text-fg-yellow-muted';
+                ? 'text-xs bg-red-500/12 border border-line-red-700/85 rounded-lg p-3 text-fg-red-muted'
+                : 'text-xs bg-yellow-500/12 border border-yellow-700/50 rounded-lg p-3 text-fg-yellow-muted';
             const body = b.segments?.length ? (
               <>
                 {' '}
@@ -122,9 +122,9 @@ export function TermsBlocks({
             return (
               <div
                 key={i}
-                className="border border-gray-700 rounded-xl p-4"
+                className="border border-line-gray-700 rounded-xl p-4"
               >
-                <h3 className="font-bold text-white mb-1">{b.title}</h3>
+                <h3 className="font-bold text-fg-white mb-1">{b.title}</h3>
                 {b.paragraphs.map((para, j) => {
                   if (typeof para === 'string') {
                     return <p key={j}>{para}</p>;
@@ -142,10 +142,10 @@ export function TermsBlocks({
             return (
               <div
                 key={i}
-                className="bg-gray-800/50 border border-gray-700 rounded-lg p-4 mb-3"
+                className="bg-surf-gray-800/50 border border-line-gray-700 rounded-lg p-4 mb-3"
               >
                 <p className="mb-1">
-                  <strong className="text-white">{b.title}</strong>
+                  <strong className="text-fg-white">{b.title}</strong>
                 </p>
                 {b.lines.map((line, j) => (
                   <p key={j}>{line}</p>
@@ -165,7 +165,7 @@ export function TermsBlocks({
             return (
               <p
                 key={i}
-                className="text-xs bg-yellow-900/30 border border-yellow-700/50 rounded-lg p-3 text-fg-yellow-muted mb-3"
+                className="text-xs bg-yellow-500/12 border border-yellow-700/50 rounded-lg p-3 text-fg-yellow-muted mb-3"
               >
                 <strong>{b.strong}</strong> {b.text}
               </p>

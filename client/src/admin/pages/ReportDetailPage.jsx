@@ -48,12 +48,12 @@ export default function ReportDetailPage() {
       {confirmDialog}
       <Link
         to="/admin/reports"
-        className="inline-flex items-center gap-2 text-sm font-medium text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
+        className="inline-flex items-center gap-2 text-sm font-medium text-fg-gray-muted hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
       >
         ← {t('adminReports.detailBack')}
       </Link>
       {loading ? (
-        <div className="py-16 text-center text-gray-500">{t('adminReports.detailLoading')}</div>
+        <div className="py-16 text-center text-fg-gray-muted">{t('adminReports.detailLoading')}</div>
       ) : error ? (
         <AdminErrorState
           title={t('adminReports.detailLoadFailed')}
@@ -61,17 +61,17 @@ export default function ReportDetailPage() {
           onRetry={reload}
         />
       ) : !report ? (
-        <div className="py-16 text-center text-gray-500">{t('adminReports.detailNotFound')}</div>
+        <div className="py-16 text-center text-fg-gray-muted">{t('adminReports.detailNotFound')}</div>
       ) : (
-        <div className="mt-6 rounded-2xl border border-gray-700 bg-gray-800 p-5">
+        <div className="mt-6 rounded-2xl border border-line-gray-700 bg-surf-gray-800 p-5">
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <span className="rounded bg-gray-700 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-fg-gray">
+            <span className="rounded bg-surf-gray-700 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-fg-gray">
               {report.target_type}
             </span>
             <span className="rounded-full px-2 py-0.5 text-xs font-medium capitalize">
               {report.reason}
             </span>
-            <span className="text-xs text-gray-500">{adminDateTime(report.created_at)}</span>
+            <span className="text-xs text-fg-gray-muted">{adminDateTime(report.created_at)}</span>
             <span className="text-xs capitalize text-fg-gray-muted">{report.status}</span>
           </div>
           <p className="text-sm text-fg-gray">{report.description || t('adminReports.noDescription')}</p>
@@ -85,32 +85,32 @@ export default function ReportDetailPage() {
               {t('adminReports.viewReportedUser')} →
             </Link>
           )}
-          <p className="mt-2 text-xs text-gray-500">
+          <p className="mt-2 text-xs text-fg-gray-muted">
             {t('adminReports.reportedBy')} <span className="text-fg-gray-muted">{report.reporter_name || t('adminReports.anonymous')} - {report.reporter_email || ''}</span>
           </p>
           {report.reviewed_by_name && (
-            <p className="mt-1 text-xs text-gray-500">
+            <p className="mt-1 text-xs text-fg-gray-muted">
               {t('adminReports.reviewedBy')} <span className="text-fg-gray-muted">{report.reviewed_by_name}</span>
             </p>
           )}
           {message && (
-            <div className={`mt-4 rounded-xl px-4 py-3 text-sm ${message.type === 'success' ? 'border border-green-700 bg-green-900 text-fg-green' : 'border border-red-700 bg-red-900 text-fg-red'}`}>
+            <div className={`mt-4 rounded-xl px-4 py-3 text-sm ${message.type === 'success' ? 'border border-line-green-700 bg-surf-green-900 text-fg-green' : 'border border-line-red-700 bg-surf-red-900 text-fg-red'}`}>
               {message.text}
             </div>
           )}
           {String(report.status || '').toLowerCase() === 'pending' && (
             <div className="mt-4 flex flex-wrap gap-2">
               {[
-                { action: 'dismiss', label: t('adminReports.dismiss'), cls: 'bg-gray-700 text-fg-gray hover:bg-gray-600' },
-                { action: 'warn_user', label: t('adminReports.actionShort.warn_user'), cls: 'bg-yellow-900 text-fg-yellow hover:bg-yellow-800' },
-                { action: 'remove_content', label: t('adminReports.actionShort.remove_content'), cls: 'bg-red-900 text-fg-red hover:bg-red-800' },
-                { action: 'escalate', label: t('adminReports.actionShort.escalate'), cls: 'bg-orange-900 text-fg-orange hover:bg-orange-800' },
+                { action: 'dismiss', label: t('adminReports.dismiss'), cls: 'bg-surf-gray-700 text-fg-gray hover:bg-surf-gray-600' },
+                { action: 'warn_user', label: t('adminReports.actionShort.warn_user'), cls: 'bg-surf-yellow-900 text-fg-yellow hover:bg-surf-yellow-800' },
+                { action: 'remove_content', label: t('adminReports.actionShort.remove_content'), cls: 'bg-surf-red-900 text-fg-red hover:bg-surf-red-800' },
+                { action: 'escalate', label: t('adminReports.actionShort.escalate'), cls: 'bg-surf-orange-900 text-fg-orange hover:bg-surf-orange-800' },
               ].map(({ action, label, cls }) => (
                 <button
                   key={action}
                   onClick={() => handleAction(action)}
                   disabled={acting === action}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${cls}`}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:opacity-85 ${cls}`}
                 >
                   {acting === action ? '...' : label}
                 </button>

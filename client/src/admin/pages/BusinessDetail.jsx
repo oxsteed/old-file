@@ -85,11 +85,11 @@ export default function BusinessDetail() {
       <div className="p-6 lg:p-8">
         <button
           onClick={() => navigate('/admin/businesses')}
-          className="flex items-center gap-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white mb-6 transition"
+          className="flex items-center gap-2 text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white mb-6 transition"
         >
           <ArrowLeft size={18} /> {t('adminBusinessDetail.backToBusinesses')}
         </button>
-        <div className="text-center text-gray-600 dark:text-gray-400 py-12">{t('adminBusinessDetail.loading')}</div>
+        <div className="text-center text-fg-gray dark:text-gray-400 py-12">{t('adminBusinessDetail.loading')}</div>
       </div>
     );
   }
@@ -99,14 +99,14 @@ export default function BusinessDetail() {
       <div className="p-6 lg:p-8">
         <button
           onClick={() => navigate('/admin/businesses')}
-          className="flex items-center gap-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white mb-6 transition"
+          className="flex items-center gap-2 text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white mb-6 transition"
         >
           <ArrowLeft size={18} /> {t('adminBusinessDetail.backToBusinesses')}
         </button>
         {error ? (
           <AdminErrorState onRetry={reload} />
         ) : (
-          <div className="text-center text-gray-600 dark:text-gray-400 py-12">{t('adminBusinessDetail.notFound')}</div>
+          <div className="text-center text-fg-gray dark:text-gray-400 py-12">{t('adminBusinessDetail.notFound')}</div>
         )}
       </div>
     );
@@ -117,7 +117,7 @@ export default function BusinessDetail() {
       {/* Back Button */}
       <button
         onClick={() => navigate('/admin/businesses')}
-        className="flex items-center gap-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white mb-6 transition"
+        className="flex items-center gap-2 text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white mb-6 transition"
       >
         <ArrowLeft size={18} /> {t('adminBusinessDetail.backToBusinesses')}
       </button>
@@ -128,8 +128,8 @@ export default function BusinessDetail() {
           <BusinessAvatar business={business} />
           <div>
             <h1 className="text-3xl font-bold text-gray-900 dark:text-white">{business.business_name}</h1>
-            <p className="text-gray-600 dark:text-gray-400 text-sm mt-1">{business.category || t('adminBusinessDetail.uncategorized')}</p>
-            <p className="text-gray-500 text-sm mt-2">
+            <p className="text-fg-gray dark:text-gray-400 text-sm mt-1">{business.category || t('adminBusinessDetail.uncategorized')}</p>
+            <p className="text-fg-gray-muted text-sm mt-2">
               {t('adminBusinessDetail.idLabel')} <code className="bg-white dark:bg-gray-900 px-2 py-1 rounded text-xs">{business.id}</code>
             </p>
             <div className="flex items-center gap-2 mt-3">
@@ -153,13 +153,13 @@ export default function BusinessDetail() {
         <div className="flex gap-2">
           <button
             onClick={() => window.open(`/business/${business.id}`, '_blank', 'noopener,noreferrer')}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition text-sm font-medium"
+            className="flex items-center gap-2 px-4 py-2 bg-solid-blue hover:bg-solid-blue-hover text-on-solid rounded-lg transition text-sm font-medium"
           >
             <ExternalLink size={14} /> {t('adminBusinessDetail.viewPublicProfile')}
           </button>
           <Link
             to={`/admin/businesses/${id}/360`}
-            className="flex items-center gap-2 px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg transition text-sm font-medium"
+            className="flex items-center gap-2 px-4 py-2 bg-solid-sky hover:bg-solid-sky-hover text-on-solid rounded-lg transition text-sm font-medium"
           >
             <ExternalLink size={14} /> {t('adminBusiness360.open360')}
           </Link>
@@ -177,16 +177,16 @@ export default function BusinessDetail() {
             </h2>
             <div className="space-y-4">
               <div>
-                <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.descriptionLabel')}</p>
+                <p className="text-fg-gray dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.descriptionLabel')}</p>
                 <p className="text-gray-700 dark:text-gray-200">{business.description || '-'}</p>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.businessTypeLabel')}</p>
+                  <p className="text-fg-gray dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.businessTypeLabel')}</p>
                   <p className="text-gray-700 dark:text-gray-200 capitalize">{business.business_type || '-'}</p>
                 </div>
                 <div>
-                  <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.websiteLabel')}</p>
+                  <p className="text-fg-gray dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.websiteLabel')}</p>
                   <p className="text-gray-700 dark:text-gray-200">
                     {business.website ? (
                       <a href={business.website} target="_blank" rel="noopener noreferrer" className="text-fg-blue-muted hover:underline">
@@ -206,22 +206,22 @@ export default function BusinessDetail() {
             </h2>
             <div className="space-y-3">
               <div>
-                <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.addressLabel')}</p>
+                <p className="text-fg-gray dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.addressLabel')}</p>
                 <p className="text-gray-700 dark:text-gray-200">
                   {business.address_street || '-'}
                 </p>
               </div>
               <div className="grid grid-cols-3 gap-4">
                 <div>
-                  <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.cityLabel')}</p>
+                  <p className="text-fg-gray dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.cityLabel')}</p>
                   <p className="text-gray-700 dark:text-gray-200">{business.address_city || '-'}</p>
                 </div>
                 <div>
-                  <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.stateLabel')}</p>
+                  <p className="text-fg-gray dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.stateLabel')}</p>
                   <p className="text-gray-700 dark:text-gray-200">{business.address_state || '-'}</p>
                 </div>
                 <div>
-                  <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.zipLabel')}</p>
+                  <p className="text-fg-gray dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.zipLabel')}</p>
                   <p className="text-gray-700 dark:text-gray-200">{business.address_zip || '-'}</p>
                 </div>
               </div>
@@ -237,7 +237,7 @@ export default function BusinessDetail() {
                   <div key={job.id} className="flex items-center justify-between p-3 bg-gray-200/30 dark:bg-gray-700/30 rounded-lg">
                     <div>
                       <p className="text-gray-900 dark:text-white font-medium">{job.title}</p>
-                      <p className="text-gray-600 dark:text-gray-400 text-xs">{new Date(job.created_at).toLocaleDateString()}</p>
+                      <p className="text-fg-gray dark:text-gray-400 text-xs">{new Date(job.created_at).toLocaleDateString()}</p>
                     </div>
                     <a
                       href={`/admin/jobs/${job.id}`}
@@ -250,7 +250,7 @@ export default function BusinessDetail() {
                 ))}
               </div>
             ) : (
-              <p className="text-gray-500 text-sm">{t('adminBusinessDetail.noJobs')}</p>
+              <p className="text-fg-gray-muted text-sm">{t('adminBusinessDetail.noJobs')}</p>
             )}
           </div>
         </div>
@@ -264,17 +264,17 @@ export default function BusinessDetail() {
             </h2>
             <div className="space-y-3">
               <div>
-                <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.nameLabel')}</p>
+                <p className="text-fg-gray dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.nameLabel')}</p>
                 <p className="text-gray-700 dark:text-gray-200">{business.owner_name || '-'}</p>
               </div>
               <div>
-                <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.emailLabel')}</p>
+                <p className="text-fg-gray dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.emailLabel')}</p>
                 <p className="text-fg-blue-muted text-sm">
                   <a href={`mailto:${business.owner_email}`}>{business.owner_email}</a>
                 </p>
               </div>
               <div>
-                <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.phoneLabel')}</p>
+                <p className="text-fg-gray dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.phoneLabel')}</p>
                 <p className="text-gray-700 dark:text-gray-200">{business.owner_phone || '-'}</p>
               </div>
               <Link
@@ -291,15 +291,15 @@ export default function BusinessDetail() {
             <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4">{t('adminBusinessDetail.statsTitle')}</h2>
             <div className="space-y-3">
               <div>
-                <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.membersLabel')}</p>
+                <p className="text-fg-gray dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.membersLabel')}</p>
                 <p className="text-2xl font-bold text-gray-900 dark:text-white">{business.member_count || 0}</p>
               </div>
               <div>
-                <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.earningsLabel')}</p>
+                <p className="text-fg-gray dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.earningsLabel')}</p>
                 <p className="text-2xl font-bold text-fg-green-muted">${(business.total_earnings_cents || 0) / 100}</p>
               </div>
               <div>
-                <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.profileCompleteLabel')}</p>
+                <p className="text-fg-gray dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.profileCompleteLabel')}</p>
                 <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2 mt-2">
                   <div
                     className="bg-blue-500 h-2 rounded-full transition"
@@ -316,11 +316,11 @@ export default function BusinessDetail() {
             <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4">{t('adminBusinessDetail.timelineTitle')}</h2>
             <div className="space-y-3 text-sm">
               <div>
-                <p className="text-gray-600 dark:text-gray-400 mb-1">{t('adminBusinessDetail.createdLabel')}</p>
+                <p className="text-fg-gray dark:text-gray-400 mb-1">{t('adminBusinessDetail.createdLabel')}</p>
                 <p className="text-gray-700 dark:text-gray-300">{new Date(business.created_at).toLocaleString()}</p>
               </div>
               <div>
-                <p className="text-gray-600 dark:text-gray-400 mb-1">{t('adminBusinessDetail.updatedLabel')}</p>
+                <p className="text-fg-gray dark:text-gray-400 mb-1">{t('adminBusinessDetail.updatedLabel')}</p>
                 <p className="text-gray-700 dark:text-gray-300">{new Date(business.updated_at).toLocaleString()}</p>
               </div>
             </div>
@@ -334,8 +334,8 @@ export default function BusinessDetail() {
                 onClick={() => setModal({ type: 'toggle' })}
                 className={`w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition font-medium ${
                   business.is_active
-                    ? 'bg-red-600 hover:bg-red-700 text-white'
-                    : 'bg-green-600 hover:bg-green-700 text-white'
+                    ? 'bg-solid-red hover:bg-solid-red-hover text-on-solid'
+                    : 'bg-solid-green hover:bg-solid-green-hover text-on-solid'
                 }`}
               >
                 {business.is_active ? <ToggleLeft size={16} /> : <ToggleRight size={16} />}
@@ -343,13 +343,13 @@ export default function BusinessDetail() {
               </button>
               <button
                 onClick={() => setModal({ type: 'flag' })}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-yellow-600 hover:bg-yellow-700 text-white rounded-lg transition font-medium"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-solid-yellow hover:bg-solid-yellow-hover text-on-solid rounded-lg transition font-medium"
               >
                 <Flag size={16} /> {t('adminBusinessDetail.flagReview')}
               </button>
               <button
                 onClick={() => setModal({ type: 'delete' })}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition font-medium"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-solid-red hover:bg-solid-red-hover text-on-solid rounded-lg transition font-medium"
               >
                 <Trash2 size={16} /> {t('adminBusinessDetail.delete')}
               </button>
@@ -379,13 +379,13 @@ export default function BusinessDetail() {
               value={adminNotes}
               onChange={e => setAdminNotes(e.target.value)}
               rows={4}
-              className="w-full bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white p-3 text-sm focus:border-orange-500 focus:outline-none resize-none"
+              className="w-full bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white p-3 text-sm focus:border-line-orange-500 focus:outline-none resize-none"
               placeholder={t('adminBusinessDetail.notesPlaceholder')}
             />
             <div className="flex gap-2 mt-3">
               <button
                 onClick={handleSaveNotes}
-                className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition font-medium text-sm"
+                className="px-4 py-2 bg-solid-green hover:bg-solid-green-hover text-on-solid rounded-lg transition font-medium text-sm"
               >
                 {t('adminBusinessDetail.save')}
               </button>
@@ -394,7 +394,7 @@ export default function BusinessDetail() {
                   setAdminNotes(business.admin_notes || '');
                   setEditingNotes(false);
                 }}
-                className="px-4 py-2 bg-gray-200 dark:bg-gray-700 hover:bg-gray-600 text-gray-700 dark:text-gray-200 rounded-lg transition font-medium text-sm"
+                className="px-4 py-2 bg-gray-200 dark:bg-gray-700 hover:bg-surf-gray-600 text-gray-700 dark:text-gray-200 rounded-lg transition font-medium text-sm"
               >
                 {t('adminBusinessDetail.cancel')}
               </button>
@@ -451,7 +451,7 @@ function ActionModal({ business, actionType, onConfirm, onClose, loading }) {
             value={reason}
             onChange={e => { setReason(e.target.value); setError(''); }}
             placeholder={t('adminBusinessDetail.reasonPlaceholder', { verb: t(verbKeys[actionType]) })}
-            className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white p-3 text-sm focus:border-orange-500 focus:outline-none resize-none"
+            className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white p-3 text-sm focus:border-line-orange-500 focus:outline-none resize-none"
           />
           {error && <p className="text-fg-red-muted text-xs mt-1">{error}</p>}
         </div>
@@ -459,15 +459,15 @@ function ActionModal({ business, actionType, onConfirm, onClose, loading }) {
           <button
             onClick={onClose}
             disabled={loading}
-            className="flex-1 px-4 py-2 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg transition disabled:opacity-50"
+            className="flex-1 px-4 py-2 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg transition disabled:opacity-85"
           >
             {t('adminBusinessDetail.cancel')}
           </button>
           <button
             onClick={handle}
             disabled={loading || !reason.trim()}
-            className={`flex-1 px-4 py-2 rounded-lg text-gray-900 dark:text-white font-medium transition disabled:opacity-50 ${
-              actionType === 'delete' ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'
+            className={`flex-1 px-4 py-2 rounded-lg text-on-solid font-medium transition disabled:opacity-85 ${
+              actionType === 'delete' ? 'bg-solid-red hover:bg-solid-red-hover' : 'bg-solid-blue hover:bg-solid-blue-hover'
             }`}
           >
             {loading ? t('adminBusinessDetail.saving') : labels[actionType]}

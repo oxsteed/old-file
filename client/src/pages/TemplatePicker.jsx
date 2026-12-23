@@ -29,7 +29,7 @@ const IcoRefresh  = p => <Ico {...p}><polyline points="23 4 23 10 17 10"/><polyl
 
 // ── Category labels & colors ────────────────────────────────────────────────
 const CATEGORY_META = {
-  general:  { label: 'All',              color: 'bg-gray-700/50 text-fg-gray' },
+  general:  { label: 'All',              color: 'bg-surf-gray-700/50 text-fg-gray' },
   home:     { label: 'Home & Property',  color: 'bg-amber-500/20 text-fg-amber-muted' },
   property: { label: 'Property Management', color: 'bg-orange-500/20 text-fg-orange-muted' },
   creative: { label: 'Creative & Media', color: 'bg-purple-500/20 text-fg-purple-muted' },
@@ -47,48 +47,48 @@ const CATEGORY_META = {
 
 // Template thumbnail – a mini color-coded preview card
 const TEMPLATE_ACCENT = {
-  default:              'from-gray-700 to-gray-800',
-  property_manager:     'from-orange-700 to-slate-950',
-  trades_pro:           'from-blue-800 to-slate-900',
-  handyman:             'from-amber-600 to-orange-700',
-  home_garden:          'from-green-700 to-emerald-900',
-  cleaning_service:     'from-cyan-600 to-teal-800',
-  pest_control:         'from-red-700 to-zinc-900',
-  moving_hauling:       'from-blue-900 to-yellow-700',
-  interior_design:      'from-yellow-700 to-amber-900',
-  creative_studio:      'from-gray-900 to-orange-700',
+  default:              'from-surf-gray-700 to-surf-gray-800',
+  property_manager:     'from-surf-orange-700 to-surf-slate-950',
+  trades_pro:           'from-surf-blue-800 to-surf-slate-900',
+  handyman:             'from-amber-600 to-surf-orange-700',
+  home_garden:          'from-surf-green-700 to-surf-emerald-900',
+  cleaning_service:     'from-cyan-600 to-surf-teal-800',
+  pest_control:         'from-surf-red-700 to-surf-zinc-900',
+  moving_hauling:       'from-surf-blue-900 to-surf-yellow-700',
+  interior_design:      'from-surf-yellow-700 to-surf-amber-900',
+  creative_studio:      'from-surf-gray-900 to-surf-orange-700',
   graphic_design:       'from-gray-100 to-gray-300',
-  music_audio:          'from-purple-900 to-fuchsia-800',
+  music_audio:          'from-surf-purple-900 to-surf-fuchsia-800',
   writing_copy:         'from-amber-100 to-stone-300',
-  fitness_pro:          'from-red-900 to-black',
+  fitness_pro:          'from-surf-red-900 to-surf-black',
   wellness_therapy:     'from-purple-200 to-lavender-300',
   nutrition_diet:       'from-green-200 to-lime-300',
   mental_health:        'from-blue-200 to-sky-300',
   care_trust:           'from-pink-200 to-rose-300',
   pet_services:         'from-orange-400 to-amber-600',
-  tutoring_education:   'from-blue-700 to-navy-900',
+  tutoring_education:   'from-surf-blue-700 to-navy-900',
   child_development:    'from-yellow-400 to-pink-500',
-  events_entertainment: 'from-purple-800 to-yellow-700',
-  catering_food:        'from-amber-700 to-orange-900',
+  events_entertainment: 'from-surf-purple-800 to-surf-yellow-700',
+  catering_food:        'from-surf-amber-700 to-surf-orange-900',
   wedding_services:     'from-rose-200 to-pink-400',
   beauty_style:         'from-pink-400 to-rose-600',
-  barbershop:           'from-gray-900 to-yellow-700',
+  barbershop:           'from-surf-gray-900 to-surf-yellow-700',
   spa_skincare:         'from-green-200 to-teal-400',
-  tech_it:              'from-black to-green-900',
-  web_app_dev:          'from-indigo-900 to-blue-700',
-  consulting_coaching:  'from-blue-900 to-yellow-800',
-  legal_admin:          'from-gray-900 to-yellow-900',
-  electrician:          'from-yellow-700 to-zinc-950',
-  photographer:         'from-slate-950 to-fuchsia-800',
+  tech_it:              'from-surf-black to-surf-green-900',
+  web_app_dev:          'from-surf-indigo-900 to-surf-blue-700',
+  consulting_coaching:  'from-surf-blue-900 to-surf-yellow-800',
+  legal_admin:          'from-surf-gray-900 to-surf-yellow-900',
+  electrician:          'from-surf-yellow-700 to-surf-zinc-950',
+  photographer:         'from-surf-slate-950 to-surf-fuchsia-800',
   massage_therapist:    'from-teal-200 to-emerald-500',
-  auto_mechanic:        'from-red-900 to-zinc-900',
-  dog_walker:           'from-lime-500 to-emerald-800',
-  private_chef:         'from-stone-900 to-amber-700',
-  hair_stylist:         'from-rose-700 to-pink-500',
-  accountant:           'from-slate-900 to-blue-800',
-  math_tutor:           'from-indigo-700 to-cyan-700',
-  party_entertainer:    'from-fuchsia-800 to-orange-600',
-  car_dealership:       'from-red-800 to-zinc-900',
+  auto_mechanic:        'from-surf-red-900 to-surf-zinc-900',
+  dog_walker:           'from-lime-500 to-surf-emerald-800',
+  private_chef:         'from-surf-stone-900 to-surf-amber-700',
+  hair_stylist:         'from-surf-rose-700 to-pink-500',
+  accountant:           'from-surf-slate-900 to-surf-blue-800',
+  math_tutor:           'from-surf-indigo-700 to-surf-cyan-700',
+  party_entertainer:    'from-surf-fuchsia-800 to-orange-600',
+  car_dealership:       'from-surf-red-800 to-surf-zinc-900',
 };
 
 // ── Sample data for live preview (no auth needed) ──────────────────────────
@@ -154,41 +154,41 @@ const PreviewModal = ({ template, slug, isActive, onClose, onActivate, activatin
       aria-labelledby="preview-modal-title"
     >
       <div
-        className="relative flex flex-col md:flex-row w-full h-full max-w-5xl max-h-[92vh] bg-gray-950 rounded-2xl overflow-hidden shadow-2xl border border-gray-700/40"
+        className="relative flex flex-col md:flex-row w-full h-full max-w-5xl max-h-[92vh] bg-surf-gray-950 rounded-2xl overflow-hidden shadow-2xl border border-line-gray-700/70"
         onClick={e => e.stopPropagation()}
       >
         {/* ── Left: live template render ── */}
         <div className="flex-1 overflow-y-auto bg-white min-h-0">
           {/* Sample-data notice banner */}
-          <div className="sticky top-0 z-10 flex items-center justify-center gap-2 px-4 py-2 bg-indigo-600 text-white text-xs font-medium">
-            <IcoEye size={13} cls="text-white" />
+          <div className="sticky top-0 z-10 flex items-center justify-center gap-2 px-4 py-2 bg-solid-indigo text-on-solid text-xs font-medium">
+            <IcoEye size={13} cls="text-fg-white" />
             {t('templatePicker.previewSampleNotice', { defaultValue: 'Preview using sample data, your real content will appear once activated' })}
           </div>
           <ProfileTemplateRenderer slug={slug} profileData={PREVIEW_SAMPLE_DATA} />
         </div>
 
         {/* ── Right: info + action panel ── */}
-        <div className="w-full md:w-72 flex-shrink-0 flex flex-col bg-gray-900 border-t md:border-t-0 md:border-l border-gray-700/50 p-5 overflow-y-auto">
+        <div className="w-full md:w-72 flex-shrink-0 flex flex-col bg-surf-gray-900 border-t md:border-t-0 md:border-l border-line-gray-700/80 p-5 overflow-y-auto">
           {/* Close button */}
           <div className="flex items-start justify-between mb-4">
             <div>
-              <h2 id="preview-modal-title" className="text-lg font-bold text-white leading-tight">{template.name}</h2>
-              <span className={`inline-block mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${CATEGORY_META[template.category]?.color || 'bg-gray-700 text-fg-gray'}`}>
+              <h2 id="preview-modal-title" className="text-lg font-bold text-fg-white leading-tight">{template.name}</h2>
+              <span className={`inline-block mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${CATEGORY_META[template.category]?.color || 'bg-surf-gray-700 text-fg-gray'}`}>
                 {CATEGORY_META[template.category]?.label}
               </span>
             </div>
             <button
               onClick={onClose}
               aria-label={t('templatePicker.closePreview')}
-              className="p-1.5 rounded-full bg-gray-800 hover:bg-gray-700 transition flex-shrink-0 ml-2" data-track="ui.e21e6e6828.1"
+              className="p-1.5 rounded-full bg-surf-gray-800 hover:bg-surf-gray-700 transition flex-shrink-0 ml-2" data-track="ui.e21e6e6828.1"
             >
-              <IcoX size={14} cls="text-white" />
+              <IcoX size={14} cls="text-fg-white" />
             </button>
           </div>
 
           {/* Active badge */}
           {isActive && (
-            <div className="mb-4 px-3 py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/30">
+            <div className="mb-4 px-3 py-2 rounded-lg bg-emerald-500/15 border border-line-emerald-500/65">
               <p className="text-fg-emerald-muted text-xs font-semibold flex items-center gap-1.5">
                 <IcoCheck size={12} cls="text-fg-emerald-muted" />
                 {t('templatePicker.currentlyActive')}
@@ -198,17 +198,17 @@ const PreviewModal = ({ template, slug, isActive, onClose, onActivate, activatin
 
           <p className="text-fg-emerald-muted font-semibold text-sm mb-4">{t('templatePicker.freeForever')}</p>
 
-          <div className="rounded-xl border border-gray-700/50 bg-gray-950/70 p-4 mb-4">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500 mb-2">
+          <div className="rounded-xl border border-line-gray-700/80 bg-surf-gray-950/70 p-4 mb-4">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-gray-muted mb-2">
               Internal workflow unlocked
             </div>
-            <p className="text-sm font-semibold text-white">{workflowSystem.operatingModel}</p>
+            <p className="text-sm font-semibold text-fg-white">{workflowSystem.operatingModel}</p>
             <p className="text-xs text-fg-gray-muted mt-2 leading-6">{workflowSystem.headline}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {(workflowSystem.unlockedSystems || []).slice(0, 4).map((item) => (
                 <span
                   key={`${item.tab}-${item.label}`}
-                  className="rounded-full border border-gray-700 bg-gray-900 px-2.5 py-1 text-[11px] font-medium text-fg-gray"
+                  className="rounded-full border border-line-gray-700 bg-surf-gray-900 px-2.5 py-1 text-[11px] font-medium text-fg-gray"
                 >
                   {item.label}
                 </span>
@@ -230,15 +230,15 @@ const PreviewModal = ({ template, slug, isActive, onClose, onActivate, activatin
               <button
                 onClick={() => onActivate(slug)}
                 disabled={activating}
-                className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition disabled:opacity-60 flex items-center justify-center gap-2" data-track="ui.e21e6e6828.3"
+                className="w-full py-2.5 rounded-xl bg-solid-blue hover:bg-solid-blue-hover text-on-solid font-semibold text-sm transition disabled:opacity-85 flex items-center justify-center gap-2" data-track="ui.e21e6e6828.3"
               >
-                {activating ? <IcoRefresh size={15} cls="text-white animate-spin" /> : <IcoZap size={15} cls="text-white" />}
+                {activating ? <IcoRefresh size={15} cls="text-fg-white animate-spin" /> : <IcoZap size={15} cls="text-fg-white" />}
                 {activating ? t('templatePicker.activating') : t('templatePicker.activateNow')}
               </button>
             )}
             <button
               onClick={onClose}
-              className="w-full px-4 py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-fg-gray text-sm transition" data-track="ui.e21e6e6828.5"
+              className="w-full px-4 py-2.5 rounded-xl bg-surf-gray-800 hover:bg-surf-gray-700 text-fg-gray text-sm transition" data-track="ui.e21e6e6828.5"
             >
               {t('common.close')}
             </button>
@@ -252,28 +252,28 @@ const PreviewModal = ({ template, slug, isActive, onClose, onActivate, activatin
 // ── Template Card ───────────────────────────────────────────────────────────
 const TemplateCard = ({ slug, template, isActive, onPreview, onActivate, activating }) => {
   const { t } = useTranslation();
-  const accent = TEMPLATE_ACCENT[slug] || 'from-gray-700 to-gray-900';
+  const accent = TEMPLATE_ACCENT[slug] || 'from-surf-gray-700 to-surf-gray-900';
 
   return (
     <div
       className={`relative flex flex-col rounded-2xl overflow-hidden border transition-all duration-200 group
         ${isActive
-          ? 'border-emerald-500/60 shadow-lg shadow-emerald-900/30'
-          : 'border-gray-700/50 hover:border-gray-500/60 hover:shadow-lg hover:shadow-black/30'
+          ? 'border-line-emerald-500/85 shadow-lg shadow-emerald-900/30'
+          : 'border-line-gray-700/80 hover:border-gray-500/60 hover:shadow-lg hover:shadow-black/30'
         }
-        bg-gray-900/60`}
+        bg-surf-gray-900/60`}
     >
       {/* Thumbnail */}
       <div className={`relative h-28 bg-gradient-to-br ${accent} flex items-center justify-center`}>
-        <IcoPalette size={32} cls="text-white/50" />
+        <IcoPalette size={32} cls="text-fg-white/70" />
 
         {/* Badges */}
         <div className="absolute top-2 left-2 flex gap-1.5">
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500 text-white">
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-solid-emerald text-on-solid">
             {t('templatePicker.free')}
           </span>
           {isActive && (
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500 text-white">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-solid-blue text-on-solid">
               {t('templatePicker.active')}
             </span>
           )}
@@ -283,7 +283,7 @@ const TemplateCard = ({ slug, template, isActive, onPreview, onActivate, activat
       {/* Info */}
       <div className="p-4 flex flex-col gap-3 flex-1">
         <div>
-          <h3 className="text-white font-semibold text-sm leading-tight">{template.name}</h3>
+          <h3 className="text-fg-white font-semibold text-sm leading-tight">{template.name}</h3>
           <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-medium ${CATEGORY_META[template.category]?.color}`}>
             {CATEGORY_META[template.category]?.label}
           </span>
@@ -301,7 +301,7 @@ const TemplateCard = ({ slug, template, isActive, onPreview, onActivate, activat
           <button
             onClick={() => onPreview(slug)}
             aria-label={t('templatePicker.previewAriaLabel', { name: template.name })}
-            className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-fg-gray text-xs font-medium transition" data-track="ui.e21e6e6828.6"
+            className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg bg-surf-gray-800 hover:bg-surf-gray-700 text-fg-gray text-xs font-medium transition" data-track="ui.e21e6e6828.6"
           >
             <IcoEye size={13} cls="text-fg-gray-muted" />
             {t('templatePicker.preview')}
@@ -319,11 +319,11 @@ const TemplateCard = ({ slug, template, isActive, onPreview, onActivate, activat
               onClick={() => onActivate(slug)}
               disabled={activating === slug}
               aria-label={t('templatePicker.activateAriaLabel', { name: template.name })}
-              className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition disabled:opacity-60" data-track="ui.e21e6e6828.8"
+              className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg bg-solid-blue hover:bg-solid-blue-hover text-on-solid text-xs font-semibold transition disabled:opacity-85" data-track="ui.e21e6e6828.8"
             >
               {activating === slug
-                ? <IcoRefresh size={13} cls="text-white animate-spin" />
-                : <IcoZap size={13} cls="text-white" />
+                ? <IcoRefresh size={13} cls="text-fg-white animate-spin" />
+                : <IcoZap size={13} cls="text-fg-white" />
               }
               {activating === slug ? t('templatePicker.activating') : t('templatePicker.activate')}
             </button>
@@ -426,21 +426,21 @@ export default function TemplatePicker() {
           <div className="mb-8">
             <Link
               to={backHref}
-              className="inline-flex items-center gap-1.5 text-fg-gray-muted hover:text-white text-sm mb-4 transition"
+              className="inline-flex items-center gap-1.5 text-fg-gray-muted hover:text-fg-white text-sm mb-4 transition"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><polyline points="15 18 9 12 15 6"/></svg>
               {backLabel}
             </Link>
-            <h1 className="text-3xl font-bold text-white mb-2">{t('templatePicker.heading')}</h1>
+            <h1 className="text-3xl font-bold text-fg-white mb-2">{t('templatePicker.heading')}</h1>
             <p className="text-fg-gray-muted text-sm max-w-xl">{t('templatePicker.subheading')}</p>
           </div>
 
           {/* Active template banner */}
           {!loading && (
-            <div className="flex items-center gap-3 mb-6 p-4 bg-blue-500/10 border border-blue-500/30 rounded-xl">
+            <div className="flex items-center gap-3 mb-6 p-4 bg-blue-500/10 border border-line-blue-500/65 rounded-xl">
               <IcoZap size={18} cls="text-fg-blue-muted flex-shrink-0" />
               <div>
-                <span className="text-white text-sm font-semibold">{t('templatePicker.currentTemplate')}: </span>
+                <span className="text-fg-white text-sm font-semibold">{t('templatePicker.currentTemplate')}: </span>
                 <span className="text-fg-blue text-sm font-bold">
                   {TEMPLATE_REGISTRY[activeSlug]?.name || 'Default'}
                 </span>
@@ -449,7 +449,7 @@ export default function TemplatePicker() {
                 <button
                   onClick={() => handleActivate('default')}
                   disabled={activating === 'default'}
-                  className="ml-auto text-xs text-fg-gray-muted hover:text-white flex items-center gap-1 transition" data-track="ui.e21e6e6828.10"
+                  className="ml-auto text-xs text-fg-gray-muted hover:text-fg-white flex items-center gap-1 transition" data-track="ui.e21e6e6828.10"
                 >
                   <IcoRefresh size={13} cls="text-fg-gray-muted" />
                   {t('templatePicker.revertDefault')}
@@ -462,14 +462,14 @@ export default function TemplatePicker() {
           <div className="flex flex-wrap items-center gap-3 mb-6">
             {/* Search */}
             <div className="relative flex-1 min-w-[180px]">
-              <svg className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <svg className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-gray-muted" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
               <input
                 type="text"
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 placeholder={t('templatePicker.searchPlaceholder')}
                 aria-label={t('templatePicker.searchAriaLabel')}
-                className="w-full pl-9 pr-4 py-2 bg-gray-800 border border-gray-700/50 rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/30"
+                className="w-full pl-9 pr-4 py-2 bg-surf-gray-800 border border-line-gray-700/80 rounded-lg text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-blue-500/85 focus:ring-1 focus:ring-line-blue-500/65"
               />
             </div>
 
@@ -478,7 +478,7 @@ export default function TemplatePicker() {
               value={filterCat}
               onChange={e => setFilterCat(e.target.value)}
               aria-label={t('templatePicker.filterCategoryLabel')}
-              className="px-3 py-2 bg-gray-800 border border-gray-700/50 rounded-lg text-sm text-white focus:outline-none focus:border-blue-500/50"
+              className="px-3 py-2 bg-surf-gray-800 border border-line-gray-700/80 rounded-lg text-sm text-fg-white focus:outline-none focus:border-line-blue-500/85"
             >
               <option value="all">{t('templatePicker.allCategories')}</option>
               {Object.entries(CATEGORY_META).filter(([k]) => k !== 'general').map(([key, meta]) => (
@@ -486,7 +486,7 @@ export default function TemplatePicker() {
               ))}
             </select>
 
-            <span className="text-gray-500 text-xs ml-auto">
+            <span className="text-fg-gray-muted text-xs ml-auto">
               {t('templatePicker.showingCount', { shown: filtered.length, total: templates.length })}
             </span>
           </div>
@@ -495,12 +495,12 @@ export default function TemplatePicker() {
           {loading ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
               {Array.from({ length: 10 }).map((_, i) => (
-                <div key={i} className="rounded-2xl bg-gray-800/50 h-52 animate-pulse" />
+                <div key={i} className="rounded-2xl bg-surf-gray-800/50 h-52 animate-pulse" />
               ))}
             </div>
           ) : filtered.length === 0 ? (
             <div className="text-center py-20">
-              <IcoPalette size={40} cls="text-gray-600 mx-auto mb-3" />
+              <IcoPalette size={40} cls="text-fg-gray mx-auto mb-3" />
               <p className="text-fg-gray-muted text-sm">{t('templatePicker.noResults')}</p>
               <button onClick={() => { setSearch(''); setFilterCat('all'); }}
                 className="mt-3 text-fg-blue-muted text-sm hover:underline" data-track="ui.e21e6e6828.12">
@@ -525,14 +525,14 @@ export default function TemplatePicker() {
 
           {/* Category sections legend */}
           {!loading && filtered.length > 0 && (
-            <div className="mt-10 pt-8 border-t border-gray-800">
+            <div className="mt-10 pt-8 border-t border-line-gray-800">
               <h2 className="text-fg-gray-muted text-xs font-semibold uppercase tracking-wider mb-4">{t('templatePicker.categoriesLegend')}</h2>
               <div className="flex flex-wrap gap-2">
                 {Object.entries(CATEGORY_META).filter(([k]) => k !== 'general').map(([key, meta]) => (
                   <button
                     key={key}
                     onClick={() => setFilterCat(filterCat === key ? 'all' : key)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-medium transition ${meta.color} ${filterCat === key ? 'ring-1 ring-white/30' : 'opacity-80 hover:opacity-100'}`} data-track="ui.e21e6e6828.13"
+                    className={`px-3 py-1.5 rounded-full text-xs font-medium transition ${meta.color} ${filterCat === key ? 'ring-1 ring-veil/30' : 'opacity-80 hover:opacity-100'}`} data-track="ui.e21e6e6828.13"
                   >
                     {meta.label}
                   </button>

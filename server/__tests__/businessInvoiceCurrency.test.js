@@ -51,8 +51,10 @@ describe('business invoice currency contract', () => {
     expect(insertCall[1][12]).toBe('GHS');
     expect(res.status).toHaveBeenCalledWith(201);
     expect(res.json).toHaveBeenCalledWith({
-      invoice: expect.objectContaining({ currency_code: 'GHS' }),
+      invoice: expect.objectContaining({ currency_code: 'GHS', publicTokenOnFile: true }),
+      publicToken: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
+    expect(res.json.mock.calls[0][0].invoice).not.toHaveProperty('public_token');
   });
 
   test('marks an invoice paid with explicitly typed PostgreSQL parameters', async () => {

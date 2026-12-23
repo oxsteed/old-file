@@ -336,7 +336,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
 
               {mfaToken ? (
                 <div className="space-y-4">
-                  <div className="rounded-xl border border-orange-500/30 bg-orange-500/10 p-4 flex gap-3">
+                  <div className="rounded-xl border border-line-orange-500/65 bg-orange-500/10 p-4 flex gap-3">
                     <ShieldCheck className="mt-0.5 flex-shrink-0 text-fg-orange-muted" size={22} />
                     <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">
                       {t('login.twoFactorHint')}
@@ -353,7 +353,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
                       autoFocus
                       value={twoFactorCode}
                       onChange={(e) => setTwoFactorCode(e.target.value)}
-                      className="w-full px-4 py-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] rounded-xl text-[var(--color-text)] placeholder-[var(--color-text-faint)] focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition"
+                      className="w-full px-4 py-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] rounded-xl text-[var(--color-text)] placeholder-[var(--color-text-faint)] focus:outline-none focus:ring-2 focus:ring-line-orange-500 focus:border-transparent transition"
                       placeholder={t('login.twoFactorCodePlaceholder')}
                       autoComplete="one-time-code"
                       inputMode="numeric"
@@ -382,7 +382,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                      className="w-full px-4 py-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] rounded-xl text-[var(--color-text)] placeholder-[var(--color-text-faint)] focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition"
+                      className="w-full px-4 py-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] rounded-xl text-[var(--color-text)] placeholder-[var(--color-text-faint)] focus:outline-none focus:ring-2 focus:ring-line-orange-500 focus:border-transparent transition"
                     placeholder={t('login.emailPlaceholder')}
                   autoComplete="email"
                 />
@@ -405,14 +405,14 @@ export default function Login({ embedded = false, returnTo } = {}) {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full px-4 py-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] rounded-xl text-[var(--color-text)] placeholder-[var(--color-text-faint)] focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition pr-12"
+                    className="w-full px-4 py-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] rounded-xl text-[var(--color-text)] placeholder-[var(--color-text-faint)] focus:outline-none focus:ring-2 focus:ring-line-orange-500 focus:border-transparent transition pr-12"
                     placeholder={t('login.passwordPlaceholder')}
                     autoComplete="current-password"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-0 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-800 hover:text-fg-gray transition"
+                    className="absolute right-0 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-fg-gray-muted hover:bg-surf-gray-800 hover:text-fg-gray transition"
                     aria-label={showPassword ? t('login.hidePassword') : t('login.showPassword')} data-track-private
                   >
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -430,7 +430,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
                     type="checkbox"
                     checked={termsAgreed}
                     onChange={(e) => setTermsAgreed(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-gray-600 bg-gray-800 text-fg-orange-muted focus:ring-orange-500 focus:ring-offset-gray-950 cursor-pointer"
+                    className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-line-gray-600 bg-surf-gray-800 text-fg-orange-muted focus:ring-line-orange-500 focus:ring-offset-gray-950 cursor-pointer"
                     aria-required="true" data-track-private
                   />
                   <label htmlFor="terms-agree" className="text-sm text-fg-gray leading-relaxed cursor-pointer select-none">
@@ -471,7 +471,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
                     value={signatureName}
                     onChange={(e) => setSignatureName(e.target.value)}
                     placeholder={t('login.signaturePlaceholder')}
-                    className="w-full px-4 py-2.5 bg-gray-800 border border-gray-600 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition italic font-medium"
+                    className="w-full px-4 py-2.5 bg-surf-gray-800 border border-line-gray-600 rounded-xl text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-2 focus:ring-line-orange-500 focus:border-transparent transition italic font-medium"
                     autoComplete="off"
                     spellCheck={false}
                     aria-describedby="signature-hint"
@@ -481,7 +481,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
                       {t('login.signatureFullNameRequired')}
                     </p>
                   ) : (
-                    <p id="signature-hint" className="mt-1.5 text-xs text-gray-500 leading-relaxed">
+                    <p id="signature-hint" className="mt-1.5 text-xs text-fg-gray-muted leading-relaxed">
                       {t('login.signatureHint')}
                     </p>
                   )}
@@ -493,7 +493,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="h-4 w-4 rounded border-gray-600 bg-gray-800 text-fg-orange-muted focus:ring-orange-500 focus:ring-offset-gray-950" data-track-private
+                  className="h-4 w-4 rounded border-line-gray-600 bg-surf-gray-800 text-fg-orange-muted focus:ring-line-orange-500 focus:ring-offset-gray-950" data-track-private
                 />
                 {t('login.rememberMe')}
               </label>
@@ -504,7 +504,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
               <button
                 type="submit"
                 disabled={loading || (mfaToken ? !twoFactorCode.trim() : !canSubmit)}
-                className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-action hover:bg-action-hover text-on-action font-semibold rounded-xl shadow-lg shadow-orange-500/25 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 focus:ring-offset-[var(--color-bg)] disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200"
+                className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-action hover:bg-action-hover text-on-action font-semibold rounded-xl shadow-lg shadow-orange-500/25 focus:outline-none focus:ring-2 focus:ring-line-orange-500 focus:ring-offset-2 focus:ring-offset-[var(--color-bg)] disabled:opacity-85 disabled:cursor-not-allowed transition-all duration-200"
                 aria-disabled={mfaToken ? !twoFactorCode.trim() : !canSubmit} data-track-private
               >
                 {loading ? (
@@ -525,7 +525,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
                   type="button"
                   onClick={handlePasskeySignIn}
                   disabled={passkeyLoading || loading || !loginPrerequisites({ email, termsAgreed, signatureName }).ok}
-                  className="w-full flex items-center justify-center gap-2 py-3 px-4 border border-gray-700 hover:border-gray-500 text-[var(--color-text)] font-semibold rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200" data-track-private
+                  className="w-full flex items-center justify-center gap-2 py-3 px-4 border border-line-gray-700 hover:border-gray-500 text-[var(--color-text)] font-semibold rounded-xl focus:outline-none focus:ring-2 focus:ring-line-orange-500 disabled:opacity-85 disabled:cursor-not-allowed transition-all duration-200" data-track-private
                 >
                   <KeyRound size={18} />
                   {passkeyLoading ? t('login.passkeyWorking') : t('login.signInWithPasskey')}
@@ -549,7 +549,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
             {/* Divider */}
             <div className="relative hidden lg:block">
               <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-gray-800" />
+                <div className="w-full border-t border-line-gray-800" />
               </div>
               <div className="relative flex justify-center text-sm">
                 <span className="px-4 bg-[var(--color-bg)] text-[var(--color-text-faint)]">{t('login.newHere')}</span>
@@ -560,7 +560,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
             <div className="hidden lg:flex justify-center">
               <Link
                 to="/join"
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 border border-orange-500 text-fg-orange-muted hover:bg-orange-500 hover:text-white font-medium rounded-xl transition-all duration-200"
+                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 border border-line-orange-500 text-fg-orange-muted hover:bg-solid-orange-hover hover:text-on-solid font-medium rounded-xl transition-all duration-200"
               >
                 {t('login.joinOxSteed', { defaultValue: 'Join OxSteed' })}
                 <ArrowRight size={16} />

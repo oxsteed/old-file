@@ -121,17 +121,17 @@ export default function BackgroundCheckPage() {
         description={t(pk('description'))}
       />
 
-      <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950 text-fg-gray flex flex-col">
+      <div className="min-h-screen bg-gradient-to-br from-surf-gray-950 via-surf-gray-900 to-surf-gray-950 text-fg-gray flex flex-col">
         {/* Hero Section */}
-        <div className="bg-gradient-to-r from-blue-600/20 via-blue-500/10 to-transparent border-b border-gray-800">
+        <div className="bg-gradient-to-r from-blue-600/20 via-blue-500/10 to-transparent border-b border-line-gray-800">
           <div className="max-w-4xl mx-auto px-4 py-12 flex items-start gap-6">
             <div className="bg-blue-500/20 p-4 rounded-xl shrink-0">
               <Shield className="w-10 h-10 text-fg-blue-muted" />
             </div>
             <div>
-              <h1 className="text-4xl font-bold text-white mb-2">{t(pk('title'))}</h1>
+              <h1 className="text-4xl font-bold text-fg-white mb-2">{t(pk('title'))}</h1>
               <p className="text-fg-gray-muted text-lg mb-4">{t(pk('subtitle'))}</p>
-              <p className="text-gray-500 text-sm">{t(pk('lastUpdated'))}</p>
+              <p className="text-fg-gray-muted text-sm">{t(pk('lastUpdated'))}</p>
             </div>
           </div>
         </div>
@@ -140,7 +140,7 @@ export default function BackgroundCheckPage() {
           <div className="max-w-6xl mx-auto px-4 py-12 flex gap-10 items-start">
             {/* Sidebar TOC */}
             <aside className="sticky top-20 shrink-0 w-52 max-lg:hidden">
-              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-4">
+              <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-wide mb-4">
                 {t(pk('onThisPage'))}
               </p>
               <nav className="flex flex-col gap-2 text-sm">
@@ -185,7 +185,7 @@ export default function BackgroundCheckPage() {
 
               {/* Section 1: What We Check */}
               <section id="what-we-check" className="mb-12">
-                <h2 className="text-3xl font-bold text-white mb-6 flex items-center gap-3">
+                <h2 className="text-3xl font-bold text-fg-white mb-6 flex items-center gap-3">
                   <CheckCircle className="w-8 h-8 text-fg-blue-muted" />
                   {t(pk('sections.whatWeCheck'))}
                 </h2>
@@ -220,7 +220,7 @@ export default function BackgroundCheckPage() {
 
               {/* Section 2: Disqualifying Factors */}
               <section id="disqualifying" className="mb-12">
-                <h2 className="text-3xl font-bold text-white mb-6 flex items-center gap-3">
+                <h2 className="text-3xl font-bold text-fg-white mb-6 flex items-center gap-3">
                   <AlertCircle className="w-8 h-8 text-fg-red-muted" />
                   {t(pk('sections.disqualifying'))}
                 </h2>
@@ -232,12 +232,12 @@ export default function BackgroundCheckPage() {
                     {disqualifyingFactors.map((factor) => (
                       <div
                         key={factor.id}
-                        className="bg-gray-900/50 border border-gray-700 rounded p-4 hover:border-red-500/30 transition"
+                        className="bg-surf-gray-900/50 border border-line-gray-700 rounded p-4 hover:border-line-red-500/65 transition"
                       >
                         <div className="flex items-start gap-3">
                           <div className="w-2 h-2 bg-red-400 rounded-full mt-2 shrink-0" />
                           <div className="flex-1">
-                            <h4 className="font-semibold text-white mb-1">
+                            <h4 className="font-semibold text-fg-white mb-1">
                               {highlightText(factor.crime)}
                             </h4>
                             <p className="text-sm text-fg-gray-muted">
@@ -258,11 +258,11 @@ export default function BackgroundCheckPage() {
 
               {/* Section 3: Our Process */}
               <section id="our-process" className="mb-12">
-                <h2 className="text-3xl font-bold text-white mb-6 flex items-center gap-3">
+                <h2 className="text-3xl font-bold text-fg-white mb-6 flex items-center gap-3">
                   <Clock className="w-8 h-8 text-fg-green-muted" />
                   {t(pk('sections.ourProcess'))}
                 </h2>
-                <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-6 mb-6">
+                <div className="bg-surf-gray-900/50 border border-line-gray-700 rounded-lg p-6 mb-6">
                   <p className="text-fg-gray mb-4">{highlightText(t(pk('process.intro')))}</p>
                   <ol className="space-y-4 pl-6 list-decimal">
                     <li className="text-fg-gray">
@@ -291,18 +291,18 @@ export default function BackgroundCheckPage() {
 
               {/* Section 4: If Denied */}
               <section id="if-denied" className="mb-12">
-                <h2 className="text-3xl font-bold text-white mb-6">
+                <h2 className="text-3xl font-bold text-fg-white mb-6">
                   {t(pk('sections.ifDenied'))}
                 </h2>
                 <div className="space-y-6">
-                  <div className="bg-gray-900/50 border border-yellow-900/30 rounded-lg p-6">
+                  <div className="bg-surf-gray-900/50 border border-yellow-900/30 rounded-lg p-6">
                     <h3 className="text-xl font-semibold text-fg-yellow mb-4">
                       {t(pk('ifDenied.adverseNotice'))}
                     </h3>
                     <p className="text-fg-gray mb-4">
                       {highlightText(t(pk('ifDenied.adverseIntro')))}
                     </p>
-                    <div className="bg-gray-800/50 rounded p-4 my-4 border-l-4 border-yellow-400">
+                    <div className="bg-surf-gray-800/50 rounded p-4 my-4 border-l-4 border-line-yellow-400">
                       <p className="text-fg-gray italic mb-2">
                         {t(pk('ifDenied.adverseExample'))}
                       </p>
@@ -312,8 +312,8 @@ export default function BackgroundCheckPage() {
                     </div>
                   </div>
 
-                  <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-6">
-                    <h3 className="text-lg font-semibold text-white mb-4">
+                  <div className="bg-surf-gray-900/50 border border-line-gray-700 rounded-lg p-6">
+                    <h3 className="text-lg font-semibold text-fg-white mb-4">
                       {t(pk('ifDenied.disputeTitle'))}
                     </h3>
                     <p className="text-fg-gray mb-4">
@@ -323,7 +323,7 @@ export default function BackgroundCheckPage() {
                       href="https://www.checkr.com"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-block px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded font-semibold transition" data-track="ui.ae3dbb1007.8"
+                      className="inline-block px-4 py-2 bg-solid-blue hover:bg-solid-blue-hover text-on-solid rounded font-semibold transition" data-track="ui.ae3dbb1007.8"
                     >
                       {t(pk('ifDenied.viewCheckr'))}
                     </a>
@@ -333,10 +333,10 @@ export default function BackgroundCheckPage() {
 
               {/* Section 5: Appeal Process */}
               <section id="appeal" className="mb-12">
-                <h2 className="text-3xl font-bold text-white mb-6">
+                <h2 className="text-3xl font-bold text-fg-white mb-6">
                   {t(pk('sections.appeal'))}
                 </h2>
-                <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-6 mb-6">
+                <div className="bg-surf-gray-900/50 border border-line-gray-700 rounded-lg p-6 mb-6">
                   <p className="text-fg-gray mb-6">
                     {highlightText(t(pk('appeal.intro')))}
                   </p>
@@ -366,14 +366,14 @@ export default function BackgroundCheckPage() {
                   {!showAppealForm && !appealSubmitted && (
                     <button
                       onClick={() => setShowAppealForm(true)}
-                      className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold transition" data-track="ui.ae3dbb1007.9"
+                      className="px-6 py-3 bg-solid-blue hover:bg-solid-blue-hover text-on-solid rounded-lg font-semibold transition" data-track="ui.ae3dbb1007.9"
                     >
                       {t(pk('appeal.submitBtn'))}
                     </button>
                   )}
 
                   {showAppealForm && (
-                    <form onSubmit={handleAppealSubmit} className="mt-6 space-y-4 p-6 bg-gray-800/50 rounded-lg border border-gray-700" data-track="ui.ae3dbb1007.10">
+                    <form onSubmit={handleAppealSubmit} className="mt-6 space-y-4 p-6 bg-surf-gray-800/50 rounded-lg border border-line-gray-700" data-track="ui.ae3dbb1007.10">
                       <div>
                         <label className="block text-sm font-medium text-fg-gray mb-2">
                           {t(pk('appeal.form.email'))}
@@ -383,7 +383,7 @@ export default function BackgroundCheckPage() {
                           required
                           value={appealForm.email}
                           onChange={(e) => setAppealForm({ ...appealForm, email: e.target.value })}
-                          className="w-full px-3 py-2 bg-gray-900 border border-gray-600 rounded text-fg-gray-strong focus:outline-none focus:border-blue-400"
+                          className="w-full px-3 py-2 bg-surf-gray-900 border border-line-gray-600 rounded text-fg-gray-strong focus:outline-none focus:border-line-blue-400"
                           placeholder="your@email.com"
                         />
                       </div>
@@ -395,7 +395,7 @@ export default function BackgroundCheckPage() {
                           required
                           value={appealForm.reason}
                           onChange={(e) => setAppealForm({ ...appealForm, reason: e.target.value })}
-                          className="w-full px-3 py-2 bg-gray-900 border border-gray-600 rounded text-fg-gray-strong focus:outline-none focus:border-blue-400 resize-none"
+                          className="w-full px-3 py-2 bg-surf-gray-900 border border-line-gray-600 rounded text-fg-gray-strong focus:outline-none focus:border-line-blue-400 resize-none"
                           rows="4"
                           placeholder={t(pk('appeal.form.reasonPlaceholder'))}
                         />
@@ -407,7 +407,7 @@ export default function BackgroundCheckPage() {
                         <textarea
                           value={appealForm.evidence}
                           onChange={(e) => setAppealForm({ ...appealForm, evidence: e.target.value })}
-                          className="w-full px-3 py-2 bg-gray-900 border border-gray-600 rounded text-fg-gray-strong focus:outline-none focus:border-blue-400 resize-none"
+                          className="w-full px-3 py-2 bg-surf-gray-900 border border-line-gray-600 rounded text-fg-gray-strong focus:outline-none focus:border-line-blue-400 resize-none"
                           rows="4"
                           placeholder={t(pk('appeal.form.evidencePlaceholder'))}
                         />
@@ -415,14 +415,14 @@ export default function BackgroundCheckPage() {
                       <div className="flex gap-3">
                         <button
                           type="submit"
-                          className="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded font-semibold transition" data-track="ui.ae3dbb1007.11"
+                          className="px-6 py-2 bg-solid-blue hover:bg-solid-blue-hover text-on-solid rounded font-semibold transition" data-track="ui.ae3dbb1007.11"
                         >
                           {t(pk('appeal.form.submit'))}
                         </button>
                         <button
                           type="button"
                           onClick={() => setShowAppealForm(false)}
-                          className="px-6 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded font-semibold transition" data-track="ui.ae3dbb1007.12"
+                          className="px-6 py-2 bg-surf-gray-700 hover:bg-surf-gray-600 text-fg-white rounded font-semibold transition" data-track="ui.ae3dbb1007.12"
                         >
                           {t('common.cancel')}
                         </button>
@@ -445,7 +445,7 @@ export default function BackgroundCheckPage() {
 
               {/* Section 6: Timeline */}
               <section id="timeline" className="mb-12">
-                <h2 className="text-3xl font-bold text-white mb-8">
+                <h2 className="text-3xl font-bold text-fg-white mb-8">
                   {t(pk('sections.timeline'))}
                 </h2>
                 <div className="relative">
@@ -453,15 +453,15 @@ export default function BackgroundCheckPage() {
                     {timelineSteps.map((item, index) => (
                       <div key={item.step} className="flex gap-6 items-start">
                         <div className="flex flex-col items-center">
-                          <div className="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center font-bold text-white relative z-10">
+                          <div className="w-12 h-12 bg-solid-blue rounded-full flex items-center justify-center font-bold text-on-solid relative z-10">
                             {item.step}
                           </div>
                           {index < timelineSteps.length - 1 && (
-                            <div className="w-1 h-16 bg-gradient-to-b from-blue-600 to-gray-700 mt-2" />
+                            <div className="w-1 h-16 bg-gradient-to-b from-blue-600 to-surf-gray-700 mt-2" />
                           )}
                         </div>
                         <div className="pt-2">
-                          <h3 className="text-lg font-semibold text-white mb-2">{item.label}</h3>
+                          <h3 className="text-lg font-semibold text-fg-white mb-2">{item.label}</h3>
                           <p className="text-fg-gray-muted">{item.description}</p>
                         </div>
                       </div>
@@ -472,20 +472,20 @@ export default function BackgroundCheckPage() {
 
               {/* Section 7: FAQs */}
               <section id="faqs" className="mb-12">
-                <h2 className="text-3xl font-bold text-white mb-8">
+                <h2 className="text-3xl font-bold text-fg-white mb-8">
                   {t(pk('sections.faqs'))}
                 </h2>
                 <div className="space-y-4">
                   {faqs.map((faq, index) => (
                     <div
                       key={index}
-                      className="bg-gray-900/50 border border-gray-700 rounded-lg overflow-hidden hover:border-gray-600 transition"
+                      className="bg-surf-gray-900/50 border border-line-gray-700 rounded-lg overflow-hidden hover:border-line-gray-600 transition"
                     >
                       <button
                         onClick={() => setExpandedFAQ(expandedFAQ === index ? null : index)}
-                        className="w-full px-6 py-4 flex items-center justify-between hover:bg-gray-800/50 transition text-left" data-track="ui.ae3dbb1007.13"
+                        className="w-full px-6 py-4 flex items-center justify-between hover:bg-surf-gray-800/50 transition text-left" data-track="ui.ae3dbb1007.13"
                       >
-                        <h4 className="font-semibold text-white">
+                        <h4 className="font-semibold text-fg-white">
                           {highlightText(faq.q)}
                         </h4>
                         {expandedFAQ === index ? (
@@ -495,7 +495,7 @@ export default function BackgroundCheckPage() {
                         )}
                       </button>
                       {expandedFAQ === index && (
-                        <div className="px-6 py-4 bg-gray-950/50 border-t border-gray-700 text-fg-gray">
+                        <div className="px-6 py-4 bg-surf-gray-950/50 border-t border-line-gray-700 text-fg-gray">
                           {highlightText(faq.a)}
                         </div>
                       )}
@@ -511,7 +511,7 @@ export default function BackgroundCheckPage() {
                 </p>
                 <a
                   href="/support/escalation"
-                  className="inline-block px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold transition" data-track="ui.ae3dbb1007.14"
+                  className="inline-block px-6 py-3 bg-solid-blue hover:bg-solid-blue-hover text-on-solid rounded-lg font-semibold transition" data-track="ui.ae3dbb1007.14"
                 >
                   {t(pk('contactSupport.btn'))}
                 </a>

@@ -94,7 +94,7 @@ export default function RestaurantPayouts() {
 
   return (
     <div className="p-6">
-      <h1 className="text-white text-xl font-bold mb-1">
+      <h1 className="text-fg-white text-xl font-bold mb-1">
         {t('restaurantPayouts.title', 'Restaurant wallet payouts')}
       </h1>
       <p className="text-fg-gray-muted text-sm mb-4">
@@ -106,7 +106,7 @@ export default function RestaurantPayouts() {
           <button
             key={key}
             onClick={() => { setTab(key); setOffset(0); }}
-            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${tab === key ? 'bg-orange-500 text-white' : 'bg-slate-800 text-fg-gray hover:bg-slate-700'}`}
+            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${tab === key ? 'bg-solid-orange text-on-solid' : 'bg-surf-slate-800 text-fg-gray hover:bg-surf-slate-700'}`}
           >
             {t(`restaurantPayouts.tab.${key}`, key)}
           </button>
@@ -116,20 +116,20 @@ export default function RestaurantPayouts() {
       {loading && <p className="text-fg-gray-muted">{t('common.loading', 'Loading…')}</p>}
       {error && <AdminErrorState message={error} onRetry={load} />}
       {notice && (
-        <div className="mb-4 rounded border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-fg-amber">
+        <div className="mb-4 rounded border border-line-amber-500/65 bg-amber-500/10 px-4 py-3 text-sm text-fg-amber">
           {notice}
         </div>
       )}
       {!loading && !error && payouts.length === 0 && (
-        <p className="text-gray-500">{t('restaurantPayouts.empty', 'No payouts in this state.')}</p>
+        <p className="text-fg-gray-muted">{t('restaurantPayouts.empty', 'No payouts in this state.')}</p>
       )}
 
       {!loading && !error && payouts.length > 0 && (
         <div className="space-y-2">
           {payouts.map((p) => (
-            <div key={p.id} className="bg-slate-900 border border-slate-700 rounded-xl p-4 flex items-center justify-between gap-4">
+            <div key={p.id} className="bg-surf-slate-900 border border-line-slate-700 rounded-xl p-4 flex items-center justify-between gap-4">
               <div>
-                <p className="text-white font-semibold">{p.restaurant_name || `#${p.restaurant_id}`}</p>
+                <p className="text-fg-white font-semibold">{p.restaurant_name || `#${p.restaurant_id}`}</p>
                 <p className="text-fg-gray-muted text-sm">
                   {formatMoney(p.amount_cents, p.currency_code)}
                   {' · '}
@@ -143,14 +143,14 @@ export default function RestaurantPayouts() {
                   <button
                     onClick={() => act(p, 'retry')}
                     disabled={busyId === p.id}
-                    className="px-3 py-1.5 rounded-lg bg-sky-600 text-white text-sm font-semibold hover:bg-sky-700 disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-lg bg-solid-sky text-on-solid text-sm font-semibold hover:bg-solid-sky-hover disabled:opacity-85"
                   >
                     {t('restaurantPayouts.retry')}
                   </button>
                   <button
                     onClick={() => setConfirm({ payout: p, action: 'fail' })}
                     disabled={busyId === p.id}
-                    className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-sm font-semibold hover:bg-red-700 disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-lg bg-solid-red text-on-solid text-sm font-semibold hover:bg-solid-red-hover disabled:opacity-85"
                   >
                     {t('restaurantPayouts.fail')}
                   </button>
@@ -161,14 +161,14 @@ export default function RestaurantPayouts() {
                   <button
                     onClick={() => setConfirm({ payout: p, action: 'approve' })}
                     disabled={busyId === p.id}
-                    className="px-3 py-1.5 rounded-lg bg-green-600 text-white text-sm font-semibold hover:bg-green-700 disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-lg bg-solid-green text-on-solid text-sm font-semibold hover:bg-solid-green-hover disabled:opacity-85"
                   >
                     {t('restaurantPayouts.approve', 'Approve & pay')}
                   </button>
                   <button
                     onClick={() => setConfirm({ payout: p, action: 'reject' })}
                     disabled={busyId === p.id}
-                    className="px-3 py-1.5 rounded-lg bg-slate-700 text-white text-sm font-semibold hover:bg-slate-600 disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-lg bg-surf-slate-700 text-fg-white text-sm font-semibold hover:bg-surf-slate-600 disabled:opacity-85"
                   >
                     {t('restaurantPayouts.reject', 'Reject')}
                   </button>

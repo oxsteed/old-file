@@ -197,7 +197,7 @@ export default function TwoFactorSetup({ adminSetup = false }) {
                     autoFocus
                   />
                 </div>
-                <button type="submit" disabled={verifyCode.length !== 6} className="w-full rounded-xl bg-action py-3 font-semibold text-on-action transition hover:bg-action-hover disabled:opacity-50" data-track="ui.079fe581f9.4">
+                <button type="submit" disabled={verifyCode.length !== 6} className="w-full rounded-xl bg-action py-3 font-semibold text-on-action transition hover:bg-action-hover disabled:opacity-85" data-track="ui.079fe581f9.4">
                   {t('twoFactor.verifyEnableBtn')}
                 </button>
               </form>
@@ -230,10 +230,10 @@ export default function TwoFactorSetup({ adminSetup = false }) {
                     maxLength={6}
                   />
                   <div className="flex gap-3">
-                    <button type="submit" disabled={disableCode.length !== 6} className="flex-1 rounded-xl py-2.5 text-sm font-medium text-on-solid transition disabled:opacity-50" style={{ background: 'var(--color-error)' }} data-track="ui.079fe581f9.6">
+                    <button type="submit" disabled={disableCode.length !== 6} className="flex-1 rounded-xl py-2.5 text-sm font-medium text-on-solid transition disabled:opacity-85" style={{ background: 'var(--color-error)' }} data-track="ui.079fe581f9.6">
                       {t('twoFactor.disableBtn')}
                     </button>
-                    <button type="button" onClick={handleRegenBackup} disabled={disableCode.length !== 6} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-surface-3 py-2.5 text-sm font-medium text-content transition hover:opacity-90 disabled:opacity-50" data-track="ui.079fe581f9.7">
+                    <button type="button" onClick={handleRegenBackup} disabled={disableCode.length !== 6} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-surface-3 py-2.5 text-sm font-medium text-content transition hover:opacity-90 disabled:opacity-85" data-track="ui.079fe581f9.7">
                       <RefreshCw size={14} /> {t('twoFactor.newBackupCodesBtn')}
                     </button>
                   </div>

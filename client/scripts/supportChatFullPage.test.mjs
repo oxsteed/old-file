@@ -96,8 +96,8 @@ test('escalate to a specialist from both surfaces carries the conversation', asy
 
 test('full page layout: centered desktop column, full width mobile, theme surfaces', async () => {
   const widget = await src('src/components/SupportWidget.jsx');
-  assert.match(widget, /'flex justify-center w-full h-dvh bg-gray-950'/);
-  assert.match(widget, /'w-full max-w-\[760px\] h-full bg-gray-900 sm:border-x border-gray-800 flex flex-col/);
+  assert.match(widget, /'flex justify-center w-full h-dvh bg-surf-gray-950'/);
+  assert.match(widget, /'w-full max-w-\[760px\] h-full bg-surf-gray-900 sm:border-x border-line-gray-800 flex flex-col/);
   // Not a modal on the page: no focus trap, no Escape-to-close, no FAB.
   assert.match(widget, /role=\{isPage \? 'region' : 'dialog'\}/);
   assert.match(widget, /!isPage && e\.key === 'Escape'/);

@@ -16,11 +16,11 @@ const CARD_PAGE_SIZE = 50;
 const fetchCardHistory = (cardId, offset) => adminApi.get(`/admin/super/oxsteed-credit/cards/${cardId}/history`, { params: { offset, limit: 25 } }).then(response => response.data);
 
 function statusClass(status) {
-  if (status === 'active') return 'border-emerald-500/30 bg-emerald-500/10 text-fg-emerald';
-  if (status === 'pending') return 'border-sky-500/30 bg-sky-500/10 text-fg-sky';
-  if (status === 'frozen') return 'border-amber-500/30 bg-amber-500/10 text-fg-amber';
-  if (['lost', 'stolen', 'revoked', 'expired'].includes(status)) return 'border-red-500/30 bg-red-500/10 text-fg-red';
-  return 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400';
+  if (status === 'active') return 'border-line-emerald-500/65 bg-emerald-500/10 text-fg-emerald';
+  if (status === 'pending') return 'border-line-sky-500/65 bg-sky-500/10 text-fg-sky';
+  if (status === 'frozen') return 'border-line-amber-500/65 bg-amber-500/10 text-fg-amber';
+  if (['lost', 'stolen', 'revoked', 'expired'].includes(status)) return 'border-line-red-500/65 bg-red-500/10 text-fg-red';
+  return 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-fg-gray dark:text-gray-400';
 }
 
 function Badge({ status, t }) {
@@ -286,28 +286,28 @@ export default function OxsteedCreditCards({ currencyOptions = ['USD'], busy = f
       <div>
         <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-fg-orange-muted">{t('cards.adminTitle')}</p>
         <h2 className="mt-1 flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white"><CreditCard className="h-4 w-4 text-fg-orange-muted" /> {t('cards.adminSubtitle')}</h2>
-        <p className="mt-1 max-w-3xl text-xs leading-5 text-gray-500">
+        <p className="mt-1 max-w-3xl text-xs leading-5 text-fg-gray-muted">
           {t('cards.adminDescription')}
         </p>
       </div>
-      <button type="button" onClick={load} disabled={loading || saving || busy} className="inline-flex items-center gap-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white/70 dark:bg-gray-900/70 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50">
+      <button type="button" onClick={load} disabled={loading || saving || busy} className="inline-flex items-center gap-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white/70 dark:bg-gray-900/70 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85">
         <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> {t('cards.refresh')}
       </button>
     </div>
 
     {(error || notice) && (
-      <div role={error ? 'alert' : 'status'} aria-live="polite" className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3 py-3 text-xs ${error ? 'border-red-500/30 bg-red-950/20 text-fg-red' : 'border-emerald-500/30 bg-emerald-950/20 text-fg-emerald'}`}>
+      <div role={error ? 'alert' : 'status'} aria-live="polite" className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3 py-3 text-xs ${error ? 'border-line-red-500/65 bg-red-500/11 text-fg-red' : 'border-line-emerald-500/65 bg-emerald-500/11 text-fg-emerald'}`}>
         <span>{error || notice}</span>
-        {error && <button type="button" onClick={load} disabled={loading || saving || busy} className="rounded-lg border border-red-400/30 px-3 py-1.5 font-semibold text-fg-red-strong hover:bg-red-500/10 disabled:opacity-50">{t('cards.retry')}</button>}
+        {error && <button type="button" onClick={load} disabled={loading || saving || busy} className="rounded-lg border border-line-red-400/65 px-3 py-1.5 font-semibold text-fg-red-strong hover:bg-red-500/10 disabled:opacity-85">{t('cards.retry')}</button>}
       </div>
     )}
 
     {revealedSecret && (
-      <div role="alert" aria-live="assertive" className="mt-4 rounded-xl border border-orange-500/40 bg-orange-950/20 p-4 text-xs text-fg-orange-strong">
+      <div role="alert" aria-live="assertive" className="mt-4 rounded-xl border border-line-orange-500/75 bg-orange-500/11 p-4 text-xs text-fg-orange-strong">
         <p className="font-bold uppercase tracking-[0.12em] text-fg-orange">
           {revealedSecret.type === 'credential' ? t('cards.secretTitle') : t('cards.activationSecretTitle')}
         </p>
-        <p className="mt-2 break-all rounded-lg border border-orange-500/30 bg-black/30 px-3 py-2 font-mono text-sm text-gray-900 dark:text-white">{revealedSecret.value}</p>
+        <p className="mt-2 break-all rounded-lg border border-line-orange-500/65 bg-black/30 px-3 py-2 font-mono text-sm text-gray-900 dark:text-white">{revealedSecret.value}</p>
         <p className="mt-2 text-fg-orange/80">
           {revealedSecret.type === 'credential' ? t('cards.adminCredentialDescription') : t('cards.adminActivationDescription')}
         </p>
@@ -316,33 +316,33 @@ export default function OxsteedCreditCards({ currencyOptions = ['USD'], busy = f
 
     <form onSubmit={submitIssue} className="mt-5 grid gap-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/40 dark:bg-gray-950/40 p-4 sm:grid-cols-2 lg:grid-cols-4">
       <label className="lg:col-span-2">
-        <span className="mb-1 block text-xs font-semibold text-gray-500">{t('cards.customerUuid')}</span>
-        <input required value={form.customerId} onChange={(event) => setForm({ ...form, customerId: event.target.value })} placeholder={t('cards.customerUuidPlaceholder')} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-orange-400" />
+        <span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('cards.customerUuid')}</span>
+        <input required value={form.customerId} onChange={(event) => setForm({ ...form, customerId: event.target.value })} placeholder={t('cards.customerUuidPlaceholder')} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400" />
       </label>
       <label>
-        <span className="mb-1 block text-xs font-semibold text-gray-500">{t('cards.cardType')}</span>
-        <select value={form.cardType} onChange={(event) => setForm({ ...form, cardType: event.target.value })} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-orange-400">
+        <span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('cards.cardType')}</span>
+        <select value={form.cardType} onChange={(event) => setForm({ ...form, cardType: event.target.value })} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400">
           {CARD_TYPES.map((type) => <option key={type} value={type}>{type === 'virtual' ? t('cards.virtualActiveImmediately') : t('cards.physicalShipsCustomer')}</option>)}
         </select>
       </label>
       <label>
-        <span className="mb-1 block text-xs font-semibold text-gray-500">{t('cards.currency')}</span>
-        <select value={form.currencyCode} onChange={(event) => setForm({ ...form, currencyCode: event.target.value })} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-orange-400">
+        <span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('cards.currency')}</span>
+        <select value={form.currencyCode} onChange={(event) => setForm({ ...form, currencyCode: event.target.value })} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400">
           {currencyOptions.map((code) => <option key={code} value={code}>{code}</option>)}
         </select>
       </label>
       <label>
-        <span className="mb-1 block text-xs font-semibold text-gray-500">{t('cards.nicknameOptional')}</span>
-        <input value={form.nickname} onChange={(event) => setForm({ ...form, nickname: event.target.value })} placeholder={t('cards.adminNicknamePlaceholder')} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-orange-400" />
+        <span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('cards.nicknameOptional')}</span>
+        <input value={form.nickname} onChange={(event) => setForm({ ...form, nickname: event.target.value })} placeholder={t('cards.adminNicknamePlaceholder')} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400" />
       </label>
       <label className="lg:col-span-3">
-        <span className="mb-1 block text-xs font-semibold text-gray-500">{t('cards.reasonAudit')}</span>
-        <input value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} placeholder={t('cards.reasonPlaceholder')} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-orange-400" />
+        <span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('cards.reasonAudit')}</span>
+        <input value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} placeholder={t('cards.reasonPlaceholder')} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400" />
       </label>
 
       {form.cardType === 'physical' && <>
         <label className="lg:col-span-2">
-          <span className="mb-1 block text-xs font-semibold text-gray-500">{t('cards.shippingAddressLine1')}</span>
+          <span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('cards.shippingAddressLine1')}</span>
           <AddressAutocomplete
             value={form.addressLine1}
             onChange={(value) => setForm({ ...form, addressLine1: value })}
@@ -357,29 +357,29 @@ export default function OxsteedCreditCards({ currencyOptions = ['USD'], busy = f
             placeholder={t('cards.shippingAddressLine1')}
             ariaLabel={t('cards.shippingAddressLine1')}
             autoComplete="shipping street-address"
-            inputClassName="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-orange-400"
+            inputClassName="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400"
             required
           />
         </label>
         <label>
-          <span className="mb-1 block text-xs font-semibold text-gray-500">{t('cards.city')}</span>
-          <input value={form.city} onChange={(event) => setForm({ ...form, city: event.target.value })} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-orange-400" />
+          <span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('cards.city')}</span>
+          <input value={form.city} onChange={(event) => setForm({ ...form, city: event.target.value })} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400" />
         </label>
         <label>
-          <span className="mb-1 block text-xs font-semibold text-gray-500">{t('cards.stateRegion')}</span>
-          <input value={form.state} onChange={(event) => setForm({ ...form, state: event.target.value })} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-orange-400" />
+          <span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('cards.stateRegion')}</span>
+          <input value={form.state} onChange={(event) => setForm({ ...form, state: event.target.value })} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400" />
         </label>
         <label>
-          <span className="mb-1 block text-xs font-semibold text-gray-500">{t('cards.postalCode')}</span>
-          <input value={form.postalCode} onChange={(event) => setForm({ ...form, postalCode: event.target.value })} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-orange-400" />
+          <span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('cards.postalCode')}</span>
+          <input value={form.postalCode} onChange={(event) => setForm({ ...form, postalCode: event.target.value })} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400" />
         </label>
         <label>
-          <span className="mb-1 block text-xs font-semibold text-gray-500">{t('cards.country')}</span>
-          <input value={form.country} onChange={(event) => setForm({ ...form, country: event.target.value })} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-orange-400" />
+          <span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('cards.country')}</span>
+          <input value={form.country} onChange={(event) => setForm({ ...form, country: event.target.value })} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400" />
         </label>
       </>}
 
-      <button disabled={busy || saving} className="self-end rounded-xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white hover:bg-orange-400 disabled:opacity-50 lg:col-span-1">
+      <button disabled={busy || saving} className="self-end rounded-xl bg-solid-orange px-4 py-3 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85 lg:col-span-1">
         {saving ? t('cards.issuing') : form.cardType === 'physical' ? t('cards.startPhysical') : t('cards.issueVirtual')}
       </button>
     </form>
@@ -387,24 +387,24 @@ export default function OxsteedCreditCards({ currencyOptions = ['USD'], busy = f
     <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
       <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('cards.allCards')}</h3>
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <input value={customerFilter} onChange={(event) => setCustomerFilter(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { setAppliedCustomerFilter(customerFilter.trim()); setOffset(0); } }} placeholder={t('cards.filterCustomer')} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-xs text-gray-900 dark:text-white outline-none focus:border-orange-400" />
-        <button type="button" onClick={() => { setAppliedCustomerFilter(customerFilter.trim()); setOffset(0); }} disabled={loading || saving} className="rounded-lg bg-sky-600 px-3 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50">{t('cards.search')}</button>
-        <select value={cardTypeFilter} onChange={(event) => { setCardTypeFilter(event.target.value); setOffset(0); }} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-xs text-gray-900 dark:text-white outline-none focus:border-orange-400">
+        <input value={customerFilter} onChange={(event) => setCustomerFilter(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { setAppliedCustomerFilter(customerFilter.trim()); setOffset(0); } }} placeholder={t('cards.filterCustomer')} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-xs text-gray-900 dark:text-white outline-none focus:border-line-orange-400" />
+        <button type="button" onClick={() => { setAppliedCustomerFilter(customerFilter.trim()); setOffset(0); }} disabled={loading || saving} className="rounded-lg bg-solid-sky px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-sky-hover disabled:opacity-85">{t('cards.search')}</button>
+        <select value={cardTypeFilter} onChange={(event) => { setCardTypeFilter(event.target.value); setOffset(0); }} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-xs text-gray-900 dark:text-white outline-none focus:border-line-orange-400">
           <option value="all">{t('cards.allTypes')}</option>
           {CARD_TYPES.map((type) => <option key={type} value={type}>{type === 'virtual' ? t('cards.virtualCard') : t('cards.physicalCard')}</option>)}
         </select>
-        <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setOffset(0); }} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-xs text-gray-900 dark:text-white outline-none focus:border-orange-400">
+        <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setOffset(0); }} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-xs text-gray-900 dark:text-white outline-none focus:border-line-orange-400">
           <option value="all">{t('cards.allStatuses')}</option>
           {CARD_STATUSES.map((status) => <option key={status} value={status}>{t(`cards.status.${status}`, { defaultValue: status })}</option>)}
         </select>
-        <button type="button" onClick={() => setOffset((current) => Math.max(0, current - CARD_PAGE_SIZE))} disabled={loading || saving || offset === 0} className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50">{t('cards.previous')}</button>
-        <button type="button" onClick={() => setOffset((current) => current + CARD_PAGE_SIZE)} disabled={loading || saving || cards.length < CARD_PAGE_SIZE} className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50">{t('cards.next')}</button>
+        <button type="button" onClick={() => setOffset((current) => Math.max(0, current - CARD_PAGE_SIZE))} disabled={loading || saving || offset === 0} className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85">{t('cards.previous')}</button>
+        <button type="button" onClick={() => setOffset((current) => current + CARD_PAGE_SIZE)} disabled={loading || saving || cards.length < CARD_PAGE_SIZE} className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85">{t('cards.next')}</button>
       </div>
     </div>
 
     <div className="mt-3 overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
       <table className="min-w-[900px] w-full text-left text-xs">
-        <thead className="bg-gray-50/70 dark:bg-gray-950/70 text-gray-500">
+        <thead className="bg-gray-50/70 dark:bg-gray-950/70 text-fg-gray-muted">
           <tr>
             <th className="px-3 py-3 font-medium">{t('cards.customer')}</th>
             <th className="px-3 py-3 font-medium">{t('cards.cardType')}</th>
@@ -416,8 +416,8 @@ export default function OxsteedCreditCards({ currencyOptions = ['USD'], busy = f
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
-          {loading ? <tr><td colSpan="7" className="px-3 py-10 text-center text-gray-500">{t('cards.loading')}</td></tr>
-            : !cards.length ? <tr><td colSpan="7" className="px-3 py-10 text-center text-gray-500">{t('cards.noMatches')}</td></tr>
+          {loading ? <tr><td colSpan="7" className="px-3 py-10 text-center text-fg-gray-muted">{t('cards.loading')}</td></tr>
+            : !cards.length ? <tr><td colSpan="7" className="px-3 py-10 text-center text-fg-gray-muted">{t('cards.noMatches')}</td></tr>
             : cards.map((card) => {
               const nextStatus = card.cardType === 'physical' ? nextFulfillmentStatus(card.fulfillmentStatus) : null;
               // The server refuses a backward move once the card is active
@@ -427,18 +427,18 @@ export default function OxsteedCreditCards({ currencyOptions = ['USD'], busy = f
               const canRevoke = ['pending', 'active', 'frozen'].includes(card.status);
               const canFreeze = card.status === 'active';
               return <tr key={card.id}>
-                <td className="px-3 py-3 font-mono text-[10px] text-gray-500">{card.customerId}</td>
-                <td className="px-3 py-3 text-gray-900 dark:text-white">{card.cardType === 'virtual' ? t('cards.virtualCard') : t('cards.physicalCard')}{card.nickname ? <p className="mt-1 text-gray-600">{card.nickname}</p> : null}</td>
+                <td className="px-3 py-3 font-mono text-[10px] text-fg-gray-muted">{card.customerId}</td>
+                <td className="px-3 py-3 text-gray-900 dark:text-white">{card.cardType === 'virtual' ? t('cards.virtualCard') : t('cards.physicalCard')}{card.nickname ? <p className="mt-1 text-fg-gray">{card.nickname}</p> : null}</td>
                 <td className="px-3 py-3"><Badge status={card.status} t={t} /></td>
-                <td className="px-3 py-3 text-gray-600 dark:text-gray-400">{card.cardType === 'physical' ? t(`cards.fulfillment.${card.fulfillmentStatus}`, { defaultValue: card.fulfillmentStatus }) : t('cards.notApplicable')}</td>
-                <td className="px-3 py-3 font-mono text-gray-600 dark:text-gray-400">{card.credentialLast4 || t('cards.last4Empty')}</td>
-                <td className="px-3 py-3 text-gray-500">{dateTime(card.issuedAt, t)}</td>
+                <td className="px-3 py-3 text-fg-gray dark:text-gray-400">{card.cardType === 'physical' ? t(`cards.fulfillment.${card.fulfillmentStatus}`, { defaultValue: card.fulfillmentStatus }) : t('cards.notApplicable')}</td>
+                <td className="px-3 py-3 font-mono text-fg-gray dark:text-gray-400">{card.credentialLast4 || t('cards.last4Empty')}</td>
+                <td className="px-3 py-3 text-fg-gray-muted">{dateTime(card.issuedAt, t)}</td>
                 <td className="px-3 py-3">
                   <div className="flex flex-wrap gap-2">
-                    {nextStatus && <button type="button" onClick={() => setFulfillmentTarget({ card, target: nextStatus })} disabled={saving} className="rounded-lg border border-sky-500/30 px-2.5 py-1.5 text-[11px] font-semibold text-fg-sky hover:bg-sky-500/10 disabled:opacity-50">{t('cards.mark', { status: t(`cards.fulfillment.${nextStatus}`, { defaultValue: nextStatus }) })}</button>}
-                    {prevStatus && <button type="button" onClick={() => setFulfillmentTarget({ card, target: prevStatus })} disabled={saving} className="rounded-lg border border-amber-500/30 px-2.5 py-1.5 text-[11px] font-semibold text-fg-amber hover:bg-amber-500/10 disabled:opacity-50">{t('cards.moveBack', { status: t(`cards.fulfillment.${prevStatus}`, { defaultValue: prevStatus }) })}</button>}
-                    {canFreeze && <button type="button" onClick={() => freeze(card)} disabled={saving} className="rounded-lg border border-amber-500/30 px-2.5 py-1.5 text-[11px] font-semibold text-fg-amber hover:bg-amber-500/10 disabled:opacity-50">{t('cards.freeze')}</button>}
-                    {canRevoke && <button type="button" onClick={() => revoke(card)} disabled={saving} className="rounded-lg border border-red-500/30 px-2.5 py-1.5 text-[11px] font-semibold text-fg-red hover:bg-red-500/10 disabled:opacity-50">{t('cards.revoke')}</button>}
+                    {nextStatus && <button type="button" onClick={() => setFulfillmentTarget({ card, target: nextStatus })} disabled={saving} className="rounded-lg border border-line-sky-500/65 px-2.5 py-1.5 text-[11px] font-semibold text-fg-sky hover:bg-sky-500/10 disabled:opacity-85">{t('cards.mark', { status: t(`cards.fulfillment.${nextStatus}`, { defaultValue: nextStatus }) })}</button>}
+                    {prevStatus && <button type="button" onClick={() => setFulfillmentTarget({ card, target: prevStatus })} disabled={saving} className="rounded-lg border border-line-amber-500/65 px-2.5 py-1.5 text-[11px] font-semibold text-fg-amber hover:bg-amber-500/10 disabled:opacity-85">{t('cards.moveBack', { status: t(`cards.fulfillment.${prevStatus}`, { defaultValue: prevStatus }) })}</button>}
+                    {canFreeze && <button type="button" onClick={() => freeze(card)} disabled={saving} className="rounded-lg border border-line-amber-500/65 px-2.5 py-1.5 text-[11px] font-semibold text-fg-amber hover:bg-amber-500/10 disabled:opacity-85">{t('cards.freeze')}</button>}
+                    {canRevoke && <button type="button" onClick={() => revoke(card)} disabled={saving} className="rounded-lg border border-line-red-500/65 px-2.5 py-1.5 text-[11px] font-semibold text-fg-red hover:bg-red-500/10 disabled:opacity-85">{t('cards.revoke')}</button>}
                     {card.replacementStatus && <span>{t(`cards.security.replacement.${card.replacementStatus}`)}</span>}
                     {card.replacementStatus === 'failed' && <button type="button" disabled={saving} onClick={async () => {
                       const reason = window.prompt(t('cards.security.retryReason'));
@@ -477,22 +477,22 @@ export default function OxsteedCreditCards({ currencyOptions = ['USD'], busy = f
           className="w-full max-w-sm rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-5"
         >
           <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('cards.stepup.title')}</h3>
-          <p className="mt-2 text-xs leading-5 text-gray-500">{t('cards.stepup.body')}</p>
-          {stepUpError && <p role="alert" className="mt-3 rounded-lg border border-red-500/30 bg-red-950/20 px-3 py-2 text-xs text-fg-red">{stepUpError}</p>}
+          <p className="mt-2 text-xs leading-5 text-fg-gray-muted">{t('cards.stepup.body')}</p>
+          {stepUpError && <p role="alert" className="mt-3 rounded-lg border border-line-red-500/65 bg-red-500/11 px-3 py-2 text-xs text-fg-red">{stepUpError}</p>}
           <label className="mt-4 block">
-            <span className="mb-1 block text-xs font-semibold text-gray-500">{t('cards.stepup.codeLabel')}</span>
+            <span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('cards.stepup.codeLabel')}</span>
             <input
               value={stepUpCode}
               onChange={(event) => setStepUpCode(event.target.value)}
               inputMode="numeric"
               autoComplete="one-time-code"
               autoFocus
-              className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-orange-400"
+              className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400"
             />
           </label>
           <div className="mt-4 flex justify-end gap-2">
             <button type="button" onClick={() => closeStepUp(null)} className="rounded-xl border border-gray-300 dark:border-gray-700 px-4 py-2.5 text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800">{t('cards.stepup.cancel')}</button>
-            <button type="submit" className="rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-400">{t('cards.stepup.verify')}</button>
+            <button type="submit" className="rounded-xl bg-solid-orange px-4 py-2.5 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover">{t('cards.stepup.verify')}</button>
           </div>
         </form>
       </div>

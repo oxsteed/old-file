@@ -87,9 +87,9 @@ export default function PrivacyDataDownloadPage() {
             <Download className="mx-auto h-12 w-12 text-fg-orange-muted" />
           )}
           <h1 className="mt-4 text-xl font-bold text-gray-900 dark:text-white">{heading}</h1>
-          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{body}</p>
+          <p className="mt-2 text-sm text-fg-gray dark:text-gray-400">{body}</p>
           {status === 'downloaded' && (
-            <p className="mt-4 text-sm text-gray-600 dark:text-gray-400">
+            <p className="mt-4 text-sm text-fg-gray dark:text-gray-400">
               <Link to="/settings/privacy" className="text-orange-600 hover:underline">
                 {t('privacyDataDownload.backToPrivacy')}
               </Link>

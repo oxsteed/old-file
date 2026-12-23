@@ -29,9 +29,9 @@ const Feature = ({ text, included = true }) => (
   <li className="flex items-start gap-3 py-2">
     {included
       ? <IcoCheck size={16} cls="text-fg-emerald-muted mt-0.5" />
-      : <IcoX size={16} cls="text-gray-600 mt-0.5" />
+      : <IcoX size={16} cls="text-fg-gray mt-0.5" />
     }
-    <span className={included ? 'text-fg-gray text-sm' : 'text-gray-600 text-sm'}>{text}</span>
+    <span className={included ? 'text-fg-gray text-sm' : 'text-fg-gray text-sm'}>{text}</span>
   </li>
 );
 
@@ -39,14 +39,14 @@ const Feature = ({ text, included = true }) => (
 const FaqItem = ({ q, a }) => {
   const [open, setOpen] = useState(false);
   return (
-    <div className="border border-gray-700/40 rounded-xl overflow-hidden">
+    <div className="border border-line-gray-700/70 rounded-xl overflow-hidden">
       <button
         onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between p-5 text-left hover:bg-gray-900/40 transition" data-track="ui.4c1d70b573.1"
+        className="w-full flex items-center justify-between p-5 text-left hover:bg-surf-gray-900/40 transition" data-track="ui.4c1d70b573.1"
       >
-        <span className="font-semibold text-white text-sm pr-4">{q}</span>
+        <span className="font-semibold text-fg-white text-sm pr-4">{q}</span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          strokeWidth="2" strokeLinecap="round" className={`text-gray-500 transition-transform flex-shrink-0 ${open ? 'rotate-180' : ''}`}>
+          strokeWidth="2" strokeLinecap="round" className={`text-fg-gray-muted transition-transform flex-shrink-0 ${open ? 'rotate-180' : ''}`}>
           <polyline points="6 9 12 15 18 9" />
         </svg>
       </button>
@@ -103,25 +103,25 @@ export default function UpgradePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-950 text-white">
+      <div className="min-h-screen bg-surf-gray-950 text-fg-white">
         <Navbar />
         <div className="flex flex-col items-center justify-center py-32">
-          <div className="w-8 h-8 border-2 border-orange-500/20 border-t-orange-500 rounded-full animate-spin mb-4" />
-          <p className="text-gray-500 text-sm">{t('upgrade.loadingPlans')}</p>
+          <div className="w-8 h-8 border-2 border-line-orange-500/55 border-t-orange-500 rounded-full animate-spin mb-4" />
+          <p className="text-fg-gray-muted text-sm">{t('upgrade.loadingPlans')}</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white">
+    <div className="min-h-screen bg-surf-gray-950 text-fg-white">
       <Navbar />
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-12">
 
         {/* ── Hero ──────────────────────────────────────────────── */}
         <div className="text-center mb-10">
-          <div className="inline-flex items-center gap-2 bg-orange-500/10 border border-orange-500/20 rounded-full px-4 py-1.5 mb-6">
+          <div className="inline-flex items-center gap-2 bg-orange-500/10 border border-line-orange-500/55 rounded-full px-4 py-1.5 mb-6">
             <IcoZap size={14} cls="text-fg-orange-muted" />
             <span className="text-xs font-semibold text-fg-orange-muted uppercase tracking-wider">{t('upgrade.levelUp')}</span>
           </div>
@@ -131,14 +131,14 @@ export default function UpgradePage() {
           <p className="text-fg-gray-muted text-lg max-w-xl mx-auto">
             {isHelper ? t('upgrade.helperSubtitle') : t('upgrade.customerSubtitle')}
           </p>
-          <p className="text-gray-500 text-sm max-w-2xl mx-auto mt-3">
+          <p className="text-fg-gray-muted text-sm max-w-2xl mx-auto mt-3">
             Billing actions are informational only during launch. Restaurant credit and direct payment are the active payment paths.
           </p>
         </div>
 
         {/* ── Error ────────────────────────────────────────────── */}
         {error && (
-          <div className="mb-8 bg-red-500/10 border border-red-500/30 rounded-xl p-4 text-center text-fg-red-muted text-sm">
+          <div className="mb-8 bg-red-500/10 border border-line-red-500/65 rounded-xl p-4 text-center text-fg-red-muted text-sm">
             {error}
           </div>
         )}
@@ -146,7 +146,7 @@ export default function UpgradePage() {
         {/* ── Already subscribed ────────────────────────────────── */}
         {isSubscribed ? (
           <div className="max-w-lg mx-auto">
-            <div className="bg-gray-900/60 border border-orange-500/30 rounded-2xl p-8 text-center">
+            <div className="bg-surf-gray-900/60 border border-line-orange-500/65 rounded-2xl p-8 text-center">
               <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-orange-500/10 mb-4">
                 <IcoStar size={28} cls="text-fg-orange-muted" />
               </div>
@@ -160,7 +160,7 @@ export default function UpgradePage() {
               <div className="flex flex-col sm:flex-row gap-3 justify-center">
                 <Link
                   to="/settings"
-                  className="bg-gray-800 hover:bg-gray-700 text-white font-semibold px-6 py-3 rounded-xl transition text-sm text-center"
+                  className="bg-surf-gray-800 hover:bg-surf-gray-700 text-fg-white font-semibold px-6 py-3 rounded-xl transition text-sm text-center"
                 >
                   {t('settings.subscription.manageBilling')}
                 </Link>
@@ -176,15 +176,15 @@ export default function UpgradePage() {
             {/* P3-9-F11: in-app subscription invoices/receipts. Receipts were
                 previously only available via Stripe email (dashboard setting);
                 they are now always viewable here. */}
-            <div className="bg-gray-900/60 border border-gray-700/40 rounded-2xl p-6 mt-6 text-left">
-              <h3 className="text-white font-bold text-sm mb-1">{t('upgrade.receiptsTitle')}</h3>
-              <p className="text-gray-500 text-xs mb-4">{t('upgrade.receiptsSubtitle')}</p>
+            <div className="bg-surf-gray-900/60 border border-line-gray-700/70 rounded-2xl p-6 mt-6 text-left">
+              <h3 className="text-fg-white font-bold text-sm mb-1">{t('upgrade.receiptsTitle')}</h3>
+              <p className="text-fg-gray-muted text-xs mb-4">{t('upgrade.receiptsSubtitle')}</p>
               {receiptsLoading ? (
-                <p className="text-gray-500 text-sm">{t('upgrade.receiptsLoading')}</p>
+                <p className="text-fg-gray-muted text-sm">{t('upgrade.receiptsLoading')}</p>
               ) : receipts.length === 0 ? (
-                <p className="text-gray-500 text-sm">{t('upgrade.receiptsEmpty')}</p>
+                <p className="text-fg-gray-muted text-sm">{t('upgrade.receiptsEmpty')}</p>
               ) : (
-                <ul className="divide-y divide-gray-800">
+                <ul className="divide-y divide-line-gray-800">
                   {receipts.map((inv) => {
                     const amount = (Number(inv.amountPaid || inv.amountDue || 0) / 100).toFixed(2);
                     const date = inv.created
@@ -193,10 +193,10 @@ export default function UpgradePage() {
                     return (
                       <li key={inv.id} className="py-3 flex items-center justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="text-white text-sm font-semibold truncate">
+                          <p className="text-fg-white text-sm font-semibold truncate">
                             {inv.number || t('upgrade.receiptFallbackLabel')}
                           </p>
-                          <p className="text-gray-500 text-xs">
+                          <p className="text-fg-gray-muted text-xs">
                             {date}{inv.status ? ` · ${inv.status}` : ''}
                           </p>
                         </div>
@@ -244,13 +244,13 @@ export default function UpgradePage() {
               <button
                 onClick={() => setBilling('monthly')}
                 className={`px-5 py-2 rounded-lg text-sm font-semibold transition ${
-                  billing === 'monthly' ? 'bg-gray-800 text-white' : 'text-gray-500 hover:text-fg-gray'
+                  billing === 'monthly' ? 'bg-surf-gray-800 text-fg-white' : 'text-fg-gray-muted hover:text-fg-gray'
                 }`} data-track="ui.4c1d70b573.4"
               >{t('upgrade.monthly')}</button>
               <button
                 onClick={() => setBilling('yearly')}
                 className={`px-5 py-2 rounded-lg text-sm font-semibold transition relative ${
-                  billing === 'yearly' ? 'bg-gray-800 text-white' : 'text-gray-500 hover:text-fg-gray'
+                  billing === 'yearly' ? 'bg-surf-gray-800 text-fg-white' : 'text-fg-gray-muted hover:text-fg-gray'
                 }`} data-track="ui.4c1d70b573.5"
               >
                 {t('upgrade.yearly')}
@@ -264,17 +264,17 @@ export default function UpgradePage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl mx-auto mb-16">
 
               {/* FREE */}
-              <div className="bg-gray-900/60 border border-gray-700/40 rounded-2xl p-8">
-                <h3 className="text-lg font-bold text-white mb-1">{t('plans.free')}</h3>
-                <p className="text-gray-500 text-sm mb-6">{t('upgrade.freeDesc')}</p>
+              <div className="bg-surf-gray-900/60 border border-line-gray-700/70 rounded-2xl p-8">
+                <h3 className="text-lg font-bold text-fg-white mb-1">{t('plans.free')}</h3>
+                <p className="text-fg-gray-muted text-sm mb-6">{t('upgrade.freeDesc')}</p>
 
                 <div className="flex items-baseline gap-1 mb-6">
-                  <span className="text-4xl font-bold text-white">{formatMoney(0)}</span>
-                  <span className="text-gray-500 text-sm">{t('upgrade.freeForever')}</span>
+                  <span className="text-4xl font-bold text-fg-white">{formatMoney(0)}</span>
+                  <span className="text-fg-gray-muted text-sm">{t('upgrade.freeForever')}</span>
                 </div>
 
-                <div className="bg-gray-800/50 rounded-xl p-4 mb-6 text-center">
-                  <span className="text-xs text-gray-500">{t('upgrade.currentPlan')}</span>
+                <div className="bg-surf-gray-800/50 rounded-xl p-4 mb-6 text-center">
+                  <span className="text-xs text-fg-gray-muted">{t('upgrade.currentPlan')}</span>
                 </div>
 
                 <ul className="space-y-0.5">
@@ -292,19 +292,19 @@ export default function UpgradePage() {
               </div>
 
               {/* PRO */}
-              <div className="relative bg-gray-900/60 border-2 border-orange-500/60 rounded-2xl p-8 shadow-lg shadow-orange-500/5">
+              <div className="relative bg-surf-gray-900/60 border-2 border-line-orange-500/85 rounded-2xl p-8 shadow-lg shadow-orange-500/5">
                 <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                  <span className="bg-orange-500 text-white text-xs font-bold px-4 py-1 rounded-full uppercase tracking-wider">
+                  <span className="bg-solid-orange text-on-solid text-xs font-bold px-4 py-1 rounded-full uppercase tracking-wider">
                     {t('upgrade.recommended')}
                   </span>
                 </div>
 
-                <h3 className="text-lg font-bold text-white mb-1">{t('plans.pro')}</h3>
-                <p className="text-gray-500 text-sm mb-6">{t('upgrade.proDesc')}</p>
+                <h3 className="text-lg font-bold text-fg-white mb-1">{t('plans.pro')}</h3>
+                <p className="text-fg-gray-muted text-sm mb-6">{t('upgrade.proDesc')}</p>
 
                 <div className="flex items-baseline gap-1 mb-1">
                   <span className="text-4xl font-bold text-fg-orange-muted">{displayPriceText}</span>
-                  {isSubscribed && <span className="text-gray-500 text-sm">/{displayPeriod}</span>}
+                  {isSubscribed && <span className="text-fg-gray-muted text-sm">/{displayPeriod}</span>}
                 </div>
                 {isSubscribed && billing === 'yearly' && (
                   <p className="text-fg-emerald-muted text-xs font-medium mb-5">
@@ -316,7 +316,7 @@ export default function UpgradePage() {
                 )}
                 {billing === 'monthly' && <div className="mb-5" />}
 
-                <div className="w-full bg-orange-500/10 border border-orange-500/20 text-fg-orange font-semibold py-3.5 rounded-xl text-sm mb-6 text-center">
+                <div className="w-full bg-orange-500/10 border border-line-orange-500/55 text-fg-orange font-semibold py-3.5 rounded-xl text-sm mb-6 text-center">
                   {t('upgrade.subscribePro')} (coming soon)
                 </div>
 
@@ -337,14 +337,14 @@ export default function UpgradePage() {
 
             {/* ── OxSteed Protection Explainer ─────────────────────── */}
             <div className="max-w-3xl mx-auto mb-16">
-              <div className="bg-gradient-to-br from-gray-900/80 to-gray-900/40 border border-gray-700/40 rounded-2xl p-8 sm:p-10">
+              <div className="bg-gradient-to-br from-surf-gray-900/80 to-surf-gray-900/40 border border-line-gray-700/70 rounded-2xl p-8 sm:p-10">
                 <div className="flex items-center gap-3 mb-4">
                   <div className="w-10 h-10 rounded-xl bg-orange-500/10 flex items-center justify-center">
                     <IcoShield size={22} cls="text-fg-orange-muted" />
                   </div>
                   <div>
-                    <h2 className="text-xl font-bold text-white">{t('upgrade.protectionTitle')}</h2>
-                    <p className="text-gray-500 text-sm">{t('upgrade.protectionTagline')}</p>
+                    <h2 className="text-xl font-bold text-fg-white">{t('upgrade.protectionTitle')}</h2>
+                    <p className="text-fg-gray-muted text-sm">{t('upgrade.protectionTagline')}</p>
                   </div>
                 </div>
 
@@ -353,14 +353,14 @@ export default function UpgradePage() {
                 </p>
 
                 {/* Example breakdown */}
-                <div className="bg-gray-800/50 rounded-xl p-6 mb-6">
-                  <p className="text-xs text-gray-500 uppercase tracking-widest font-semibold mb-4">
+                <div className="bg-surf-gray-800/50 rounded-xl p-6 mb-6">
+                  <p className="text-xs text-fg-gray-muted uppercase tracking-widest font-semibold mb-4">
                     {t('upgrade.exampleTitleAmount', { amount: exampleJobAmount })}
                   </p>
                   <div className="space-y-3">
                     <div className="flex justify-between items-center">
                       <span className="text-sm text-fg-gray">{t('upgrade.customerPays')}</span>
-                      <span className="text-sm font-bold text-white">{exampleJobAmount}</span>
+                      <span className="text-sm font-bold text-fg-white">{exampleJobAmount}</span>
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-sm text-fg-gray">{t('upgrade.platformFee')}</span>
@@ -370,29 +370,29 @@ export default function UpgradePage() {
                       <span className="text-sm text-fg-gray">
                         {t('upgrade.legacyProcessorFee', { defaultValue: 'Legacy processor fee (backend only)' })}
                       </span>
-                      <span className="text-sm font-semibold text-gray-500">-{exampleProcessorFee}</span>
+                      <span className="text-sm font-semibold text-fg-gray-muted">-{exampleProcessorFee}</span>
                     </div>
-                    <div className="border-t border-gray-700 pt-3 flex justify-between items-center">
-                      <span className="text-sm font-bold text-white">{t('upgrade.helperReceives')}</span>
+                    <div className="border-t border-line-gray-700 pt-3 flex justify-between items-center">
+                      <span className="text-sm font-bold text-fg-white">{t('upgrade.helperReceives')}</span>
                       <span className="text-lg font-bold text-fg-emerald-muted">~{exampleHelperReceives}</span>
                     </div>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="bg-gray-800/30 rounded-xl p-4">
+                  <div className="bg-surf-gray-800/30 rounded-xl p-4">
                     <div className="flex items-center gap-2 mb-2">
                       <IcoUsers size={16} cls="text-fg-blue-muted" />
-                      <span className="text-sm font-semibold text-white">{t('upgrade.forCustomers')}</span>
+                      <span className="text-sm font-semibold text-fg-white">{t('upgrade.forCustomers')}</span>
                     </div>
                     <p className="text-xs text-fg-gray-muted leading-relaxed">
                       {t('upgrade.forCustomersDesc')}
                     </p>
                   </div>
-                  <div className="bg-gray-800/30 rounded-xl p-4">
+                  <div className="bg-surf-gray-800/30 rounded-xl p-4">
                     <div className="flex items-center gap-2 mb-2">
                       <IcoBriefcase size={16} cls="text-fg-emerald-muted" />
-                      <span className="text-sm font-semibold text-white">{t('upgrade.forHelpers')}</span>
+                      <span className="text-sm font-semibold text-fg-white">{t('upgrade.forHelpers')}</span>
                     </div>
                     <p className="text-xs text-fg-gray-muted leading-relaxed">
                       {t('upgrade.forHelpersDesc')}
@@ -404,12 +404,12 @@ export default function UpgradePage() {
 
             {/* ── Comparison Table ──────────────────────────────────── */}
             <div className="max-w-3xl mx-auto mb-16">
-              <h2 className="text-xl font-bold text-white text-center mb-8">{t('upgrade.comparePlans')}</h2>
-              <div className="bg-gray-900/60 border border-gray-700/40 rounded-2xl overflow-hidden">
+              <h2 className="text-xl font-bold text-fg-white text-center mb-8">{t('upgrade.comparePlans')}</h2>
+              <div className="bg-surf-gray-900/60 border border-line-gray-700/70 rounded-2xl overflow-hidden">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-gray-700/40">
-                      <th className="text-left p-4 text-gray-500 font-semibold">{t('upgrade.featureCol')}</th>
+                    <tr className="border-b border-line-gray-700/70">
+                      <th className="text-left p-4 text-fg-gray-muted font-semibold">{t('upgrade.featureCol')}</th>
                       <th className="text-center p-4 text-fg-gray-muted font-semibold w-28">{t('plans.free')}</th>
                       <th className="text-center p-4 text-fg-orange-muted font-semibold w-28">{t('plans.pro')}</th>
                     </tr>
@@ -432,22 +432,22 @@ export default function UpgradePage() {
                       [t('upgrade.compareF14'), false, true],
                       [t('upgrade.compareF15'), '✓*',  true],
                     ].map(([feature, free, pro], i) => (
-                      <tr key={i} className="border-b border-gray-800/50 last:border-0">
+                      <tr key={i} className="border-b border-line-gray-800/72 last:border-0">
                         <td className="p-4 text-fg-gray">{feature}</td>
                         <td className="p-4 text-center">
                           {free === true ? <IcoCheck size={16} cls="text-fg-emerald-muted mx-auto" /> :
                            free === false ? <IcoX size={16} cls="text-gray-700 mx-auto" /> :
-                           <span className="text-gray-500 text-xs">{free}</span>}
+                           <span className="text-fg-gray-muted text-xs">{free}</span>}
                         </td>
                         <td className="p-4 text-center">
                           {pro === true ? <IcoCheck size={16} cls="text-fg-emerald-muted mx-auto" /> :
-                           <span className="text-gray-500 text-xs">{pro}</span>}
+                           <span className="text-fg-gray-muted text-xs">{pro}</span>}
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-                <div className="p-4 bg-gray-800/20 text-xs text-gray-500">
+                <div className="p-4 bg-surf-gray-800/20 text-xs text-fg-gray-muted">
                   {t('upgrade.protectionNote')}
                 </div>
               </div>
@@ -455,7 +455,7 @@ export default function UpgradePage() {
 
             {/* ── FAQ ──────────────────────────────────────────────── */}
             <div className="max-w-3xl mx-auto mb-12">
-              <h2 className="text-xl font-bold text-white text-center mb-8">{t('upgrade.faqTitle')}</h2>
+              <h2 className="text-xl font-bold text-fg-white text-center mb-8">{t('upgrade.faqTitle')}</h2>
               <div className="space-y-3">
                 <FaqItem q={t('upgrade.faq1Q')} a={t('upgrade.faq1A')} />
                 <FaqItem q={t('upgrade.faq2Q')} a={t('upgrade.faq2A')} />
@@ -480,10 +480,10 @@ export default function UpgradePage() {
 
             {/* ── Bottom CTA ──────────────────────────────────────── */}
             <div className="text-center mb-8">
-              <div className="inline-block bg-gray-900/70 border border-gray-700/50 text-fg-gray font-bold px-10 py-4 rounded-xl text-base">
+              <div className="inline-block bg-surf-gray-900/70 border border-line-gray-700/80 text-fg-gray font-bold px-10 py-4 rounded-xl text-base">
                 {isSubscribed ? t('upgrade.getProBtnFormatted', { price: displayPriceText, period: displayPeriod }) : t('pricingPage.inviteOnly')} (coming soon)
               </div>
-              <p className="text-gray-600 text-xs mt-3">
+              <p className="text-fg-gray text-xs mt-3">
                 Billing is managed outside the launch flow for now. Contact support if you need help with plan access.
               </p>
             </div>

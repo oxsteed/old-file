@@ -394,7 +394,7 @@ export default function HelperDashboard() {
       if (res.data?.notification_sent) {
         toast.success(t('helperDashboard.invoices.sentToClient'));
       } else {
-        const token = res.data?.public_token;
+        const token = res.data?.publicToken; // shown once at send (D-2823)
         const url = `${window.location.origin}/invoice/p/${token}`;
         toast.success(t('helperDashboard.invoices.sentWithLink', { url }));
       }
@@ -1446,7 +1446,7 @@ export default function HelperDashboard() {
     <PageShell>
       <div className="helper-dashboard-shell min-h-screen text-[var(--color-text)]">
         <div className="flex flex-col items-center justify-center py-24 text-[var(--color-text-faint)]">
-          <div className="w-8 h-8 border-2 border-orange-500/20 border-t-orange-500 rounded-full animate-spin mb-4" />
+          <div className="w-8 h-8 border-2 border-line-orange-500/55 border-t-orange-500 rounded-full animate-spin mb-4" />
           <span className="text-sm">{t('helperDashboard.loadingDashboard')}</span>
         </div>
       </div>
@@ -1512,7 +1512,7 @@ export default function HelperDashboard() {
           {/* Dashboard tabs sit directly below the welcome and customer panels. */}
           {tabs.length>1&&(
             <div className="helper-dashboard-overview-area__tabs grid grid-cols-2 sm:flex gap-1.5 my-6 bg-[var(--color-surface)] rounded-xl p-1.5 overflow-x-auto scrollbar-thin scrollbar-thumb-[var(--color-border-strong)] scrollbar-track-[var(--color-surface)]">
-              {tabs.map(tb=>(<button key={tb.id} onClick={()=>{setTab(tb.id); if(tb.id==='bids') onActivityOpen('bids');}} className={`w-full sm:flex-1 sm:min-w-0 px-3 sm:px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all sm:whitespace-nowrap text-center flex-shrink-0 ${tab===tb.id?'bg-orange-500 text-white':'text-[var(--color-text-faint)] hover:text-[var(--color-text-muted)]'}`} data-track="ui.2144c8cfa1.2">{tb.label}</button>))}
+              {tabs.map(tb=>(<button key={tb.id} onClick={()=>{setTab(tb.id); if(tb.id==='bids') onActivityOpen('bids');}} className={`w-full sm:flex-1 sm:min-w-0 px-3 sm:px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all sm:whitespace-nowrap text-center flex-shrink-0 ${tab===tb.id?'bg-solid-orange text-on-solid':'text-[var(--color-text-faint)] hover:text-[var(--color-text-muted)]'}`} data-track="ui.2144c8cfa1.2">{tb.label}</button>))}
             </div>
           )}
 
@@ -1521,10 +1521,10 @@ export default function HelperDashboard() {
 
           {SHOW_LEGACY_HELPER_RECOMMENDATIONS && <RecommendationFeed title={t('helperDashboard.nextAction')} />}
 
-          {welcomeMsg&&<div className="mb-5 flex items-center gap-3 p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-fg-emerald-muted text-sm font-medium"><span>🎉</span><span>{welcomeMsg}</span></div>}
+          {welcomeMsg&&<div className="mb-5 flex items-center gap-3 p-4 bg-emerald-500/10 border border-line-emerald-500/65 rounded-xl text-fg-emerald-muted text-sm font-medium"><span>🎉</span><span>{welcomeMsg}</span></div>}
 
           {SHOW_LEGACY_HELPER_GROWTH_CENTER && (
-          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 mb-8 bg-orange-500/10 border border-orange-500/25 rounded-2xl p-5">
+          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 mb-8 bg-orange-500/10 border border-line-orange-500/60 rounded-2xl p-5">
             <div>
               <p className="text-[10px] uppercase tracking-widest text-fg-orange-muted font-semibold mb-1">{t('helperDashboard.growthCenterLabel')}</p>
               <h2 className="text-base font-bold text-[var(--color-text)] mb-1">{t('helperDashboard.growthCenterTitle')}</h2>
@@ -1539,7 +1539,7 @@ export default function HelperDashboard() {
           {/* ═══════ PULSE ═══════ */}
           {tab==='pulse'&&(<div className="helper-dashboard-overview-area__summary">
             {error && (
-              <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-sm text-fg-red-muted flex items-center gap-2">
+              <div className="mb-4 p-3 bg-red-500/10 border border-line-red-500/55 rounded-xl text-sm text-fg-red-muted flex items-center gap-2">
                 <span>⚠</span>
                 <span>{t('helperDashboard.someDataFailed')} <button onClick={retryLoad} className="underline hover:text-fg-red" data-track="ui.2144c8cfa1.3">{t('common.retry')}</button></span>
               </div>
@@ -1585,9 +1585,9 @@ export default function HelperDashboard() {
               )}
               {assignedMaintenanceTotal > 100 && (
                 <div className="mt-3 flex items-center gap-2 text-sm">
-                  <button type="button" className="underline hover:text-[var(--color-primary)] disabled:opacity-50" disabled={assignedMaintenancePage === 0} onClick={() => setAssignedMaintenancePage(assignedMaintenancePage - 1)} data-track="ui.2144c8cfa1.72">{t('common.previous')}</button>
+                  <button type="button" className="underline hover:text-[var(--color-primary)] disabled:opacity-85" disabled={assignedMaintenancePage === 0} onClick={() => setAssignedMaintenancePage(assignedMaintenancePage - 1)} data-track="ui.2144c8cfa1.72">{t('common.previous')}</button>
                   <span className="text-[var(--color-text-faint)]">{t('common.pageStatus', { from: assignedMaintenancePage * 100 + 1, to: Math.min(assignedMaintenanceTotal, assignedMaintenancePage * 100 + assignedMaintenance.length), total: assignedMaintenanceTotal })}</span>
-                  <button type="button" className="underline hover:text-[var(--color-primary)] disabled:opacity-50" disabled={assignedMaintenancePage * 100 + assignedMaintenance.length >= assignedMaintenanceTotal} onClick={() => setAssignedMaintenancePage(assignedMaintenancePage + 1)} data-track="ui.2144c8cfa1.73">{t('common.next')}</button>
+                  <button type="button" className="underline hover:text-[var(--color-primary)] disabled:opacity-85" disabled={assignedMaintenancePage * 100 + assignedMaintenance.length >= assignedMaintenanceTotal} onClick={() => setAssignedMaintenancePage(assignedMaintenancePage + 1)} data-track="ui.2144c8cfa1.73">{t('common.next')}</button>
                 </div>
               )}
             </Card>
@@ -1783,7 +1783,7 @@ export default function HelperDashboard() {
 
             {/* Pro upgrade CTA */}
             {SHOW_HELPER_SUBSCRIPTIONS && !hasProAccess && (
-              <div className="bg-gradient-to-r from-orange-500/10 via-orange-600/5 to-transparent border border-orange-500/20 rounded-2xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="bg-gradient-to-r from-orange-500/10 via-orange-600/5 to-transparent border border-line-orange-500/55 rounded-2xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div><div className="flex items-center gap-2 mb-1"><IcoZap size={18} cls="text-fg-orange-muted"/><h3 className="text-lg font-bold text-[var(--color-text)]">{t('helperDashboard.upgradeToPro')}</h3></div><p className="text-sm text-[var(--color-text-faint)]">{t('helperDashboard.upgradeProDesc')}</p></div>
               </div>
             )}
@@ -1926,7 +1926,7 @@ export default function HelperDashboard() {
 
         {/* ═══════ AFFILIATE CTA (earnings tab) ═══════ */}
         {tab==='earnings'&&LAUNCH_VISIBILITY.affiliateRewards&&(
-          <Link to="/affiliate" className="block mb-4 bg-orange-500/10 border border-orange-500/20 rounded-2xl p-4 hover:bg-orange-500/15 transition group">
+          <Link to="/affiliate" className="block mb-4 bg-orange-500/10 border border-line-orange-500/55 rounded-2xl p-4 hover:bg-orange-500/15 transition group">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-fg-orange-muted font-semibold text-sm mb-0.5">{t('helperDashboard.affiliateTitle')}</p>
@@ -2057,11 +2057,11 @@ export default function HelperDashboard() {
                 value={homeAddrInput}
                 onChange={e=>{setHomeAddrInput(e.target.value);setHomeLookup(null);setHomeLookupError('');}}
                 onKeyDown={e=>e.key==='Enter'&&!homeLookupLoading&&homeAddrInput.length>5&&lookupHomeAddress()}
-                className="flex-1 bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition"
+                className="flex-1 bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition"
               />
               <button onClick={lookupHomeAddress}
                 disabled={homeLookupLoading||homeAddrInput.trim().length<5}
-                className="bg-action hover:bg-action-hover disabled:opacity-50 text-on-action text-sm font-semibold px-4 py-2 rounded-lg transition whitespace-nowrap" data-track="ui.2144c8cfa1.10">
+                className="bg-action hover:bg-action-hover disabled:opacity-85 text-on-action text-sm font-semibold px-4 py-2 rounded-lg transition whitespace-nowrap" data-track="ui.2144c8cfa1.10">
                 {homeLookupLoading?t('dashboard.home.lookingUp'):t('dashboard.home.lookUp')}
               </button>
             </div>
@@ -2069,7 +2069,7 @@ export default function HelperDashboard() {
             {homeLookupError&&<p className="text-xs text-fg-red-muted mb-2">{homeLookupError}</p>}
 
             {homeLookup&&(
-              <div className="bg-[var(--color-surface-2)] border border-orange-500/30 rounded-xl p-3 mb-3 space-y-2">
+              <div className="bg-[var(--color-surface-2)] border border-line-orange-500/65 rounded-xl p-3 mb-3 space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-sm font-semibold text-[var(--color-text)] leading-tight">{homeLookup.matchedAddress}</p>
                   <span className="text-[10px] text-fg-orange-muted bg-orange-500/10 px-2 py-0.5 rounded-full whitespace-nowrap flex-shrink-0">{t('dashboard.home.censusVerified')}</span>
@@ -2092,9 +2092,9 @@ export default function HelperDashboard() {
                   <input type="text" placeholder={t('dashboard.home.nicknamePlaceholder')}
                     value={homeNickname} maxLength={80}
                     onChange={e=>setHomeNickname(e.target.value)}
-                    className="flex-1 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg px-3 py-1.5 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition"/>
+                    className="flex-1 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg px-3 py-1.5 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition"/>
                   <button onClick={addHome} disabled={homeAdding}
-                    className="bg-action hover:bg-action-hover disabled:opacity-50 text-on-action text-sm font-semibold px-4 py-1.5 rounded-lg transition whitespace-nowrap" data-track="ui.2144c8cfa1.11">
+                    className="bg-action hover:bg-action-hover disabled:opacity-85 text-on-action text-sm font-semibold px-4 py-1.5 rounded-lg transition whitespace-nowrap" data-track="ui.2144c8cfa1.11">
                     {homeAdding?t('dashboard.carCare.saving'):t('dashboard.home.saveProperty')}
                   </button>
                 </div>
@@ -2124,11 +2124,11 @@ export default function HelperDashboard() {
             )}
 
             {homeDeleteTarget&&(
-              <div className="mt-3 p-3 bg-red-500/10 border border-red-500/20 rounded-xl flex items-center justify-between gap-3">
+              <div className="mt-3 p-3 bg-red-500/10 border border-line-red-500/55 rounded-xl flex items-center justify-between gap-3">
                 <p className="text-sm text-fg-red">{t('dashboard.home.removeConfirm', { name: homeDeleteTarget.nickname||homeDeleteTarget.address })}</p>
                 <div className="flex gap-2">
                   <button onClick={()=>setHomeDeleteTarget(null)} className="text-xs text-[var(--color-text-faint)] hover:text-[var(--color-text)] transition px-2 py-1 rounded-lg" data-track="ui.2144c8cfa1.13">{t('common.cancel')}</button>
-                  <button onClick={()=>deleteHome(homeDeleteTarget.id)} className="text-xs bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded-lg transition" data-track="ui.2144c8cfa1.14">{t('common.remove')}</button>
+                  <button onClick={()=>deleteHome(homeDeleteTarget.id)} className="text-xs bg-solid-red hover:bg-solid-red-hover text-on-solid px-3 py-1 rounded-lg transition" data-track="ui.2144c8cfa1.14">{t('common.remove')}</button>
                 </div>
               </div>
             )}
@@ -2161,8 +2161,8 @@ export default function HelperDashboard() {
                   {(life.homeTasks || []).map(task=>{
                     const overdue=task.due_date&&new Date(task.due_date)<new Date()&&!task.is_completed;
                     return(
-                      <div key={task.id} className={`flex items-center gap-3 p-3 rounded-xl border transition ${task.is_completed?'opacity-40 border-[var(--color-border)]':overdue?'border-red-500/30 bg-red-500/5':'border-[var(--color-border)] hover:border-[var(--color-border)]'}`}>
-                        <button onClick={()=>toggleHomeTask(task)} className={`w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 border transition ${task.is_completed?'bg-emerald-500 border-emerald-500':'border-[var(--color-border)] hover:border-orange-500'}`} data-track="ui.2144c8cfa1.15">
+                      <div key={task.id} className={`flex items-center gap-3 p-3 rounded-xl border transition ${task.is_completed?'opacity-40 border-[var(--color-border)]':overdue?'border-line-red-500/65 bg-red-500/5':'border-[var(--color-border)] hover:border-[var(--color-border)]'}`}>
+                        <button onClick={()=>toggleHomeTask(task)} className={`w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 border transition ${task.is_completed?'bg-emerald-500 border-line-emerald-500':'border-[var(--color-border)] hover:border-line-orange-500'}`} data-track="ui.2144c8cfa1.15">
                           {task.is_completed&&<IcoCheck size={12} cls="text-gray-950"/>}
                         </button>
                         <div className="flex-1 min-w-0">
@@ -2216,7 +2216,7 @@ export default function HelperDashboard() {
               <CardHeader icon={IcoTarget} title={t('dashboard.goals.title')} right={<Btn onClick={()=>setShowGoalModal(true)}>{t('dashboard.goals.newGoal')}</Btn>}/>
               {(life.goals || []).length===0?<p className="text-[var(--color-text-faint)] text-sm text-center py-8">{t('dashboard.goals.noGoals')}</p>
               :(<div className="space-y-4 max-h-96 overflow-y-auto">{(life.goals || []).map(g=>{const pct=g.target_value>0?Math.min((parseFloat(g.current_value)/parseFloat(g.target_value))*100,100):0;return(
-                <div key={g.id} className={`p-4 border rounded-xl ${g.is_completed?'border-emerald-500/30 bg-emerald-500/5 opacity-60':'border-[var(--color-border)]'}`}>
+                <div key={g.id} className={`p-4 border rounded-xl ${g.is_completed?'border-line-emerald-500/65 bg-emerald-500/5 opacity-60':'border-[var(--color-border)]'}`}>
                   <div className="flex items-center gap-2 mb-2"><span className="text-lg">{g.icon||'🎯'}</span><span className="font-semibold text-sm text-[var(--color-text)] flex-1">{g.title}</span>{g.is_completed?<Tag text="Done" color="green"/>:<span className="text-sm font-bold text-fg-orange-muted">{Math.round(pct)}%</span>}</div>
                   {g.target_value>0&&!g.is_completed&&(<><ProgressBar pct={pct} color="bg-orange-500"/><div className="flex justify-between items-center mt-2"><span className="text-xs text-[var(--color-text-faint)]">${formatNumber(parseFloat(g.current_value), { maximumFractionDigits: 0 })} of ${formatNumber(parseFloat(g.target_value), { maximumFractionDigits: 0 })}</span>
                     {/* Uses proper modal instead of window.prompt */}
@@ -2231,7 +2231,7 @@ export default function HelperDashboard() {
               {(life.checklist || []).length===0?<p className="text-[var(--color-text-faint)] text-sm text-center py-8">{t('dashboard.goals.noChecklist')}</p>
               :(<div className="space-y-1.5 max-h-96 overflow-y-auto">{(life.checklist || []).map(item=>(
                 <div key={item.id} className="flex items-center gap-3 p-3 rounded-lg hover:bg-[var(--color-surface-2)] transition group">
-                  <button onClick={()=>toggleChecklist(item)} className={`w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 border transition ${item.is_completed?'bg-emerald-500 border-emerald-500':'border-[var(--color-border)] hover:border-orange-500'}`} data-track="ui.2144c8cfa1.18">{item.is_completed&&<IcoCheck size={12} cls="text-gray-950"/>}</button>
+                  <button onClick={()=>toggleChecklist(item)} className={`w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 border transition ${item.is_completed?'bg-emerald-500 border-line-emerald-500':'border-[var(--color-border)] hover:border-line-orange-500'}`} data-track="ui.2144c8cfa1.18">{item.is_completed&&<IcoCheck size={12} cls="text-gray-950"/>}</button>
                   <div className="flex-1 min-w-0"><p className={`text-sm ${item.is_completed?'line-through text-[var(--color-text-faint)]':'text-[var(--color-text)]'}`}>{item.title}</p>{item.due_date&&<p className={`text-xs mt-0.5 ${new Date(item.due_date)<new Date()&&!item.is_completed?'text-fg-red-muted':'text-[var(--color-text-faint)]'}`}>{new Date(item.due_date).toLocaleDateString()}</p>}</div>
                   <button onClick={async()=>{await life.deleteChecklistItem(item.id);life.fetchSummary();toast.success(t('helperDashboard.removed'));}} className="opacity-0 group-hover:opacity-100 transition" data-track="ui.2144c8cfa1.19"><IcoTrash size={14} cls="text-[var(--color-text-faint)] hover:text-fg-red-muted"/></button>
                 </div>
@@ -2258,15 +2258,15 @@ export default function HelperDashboard() {
                   {title:'Haircut',             category:'Grooming',      urgency:'low',    recurrence_days:30},
                   {title:'Prescription Refill', category:'Pharmacy',      urgency:'high',   recurrence_days:30},
                 ].map((t,i)=>(
-                  <button key={i} onClick={()=>quickAddPcTask(t)} className="text-xs bg-[var(--color-surface-2)] hover:bg-[var(--color-surface-3)] text-[var(--color-text-muted)] px-3 py-1.5 rounded-lg transition border border-[var(--color-border)] hover:border-orange-500/40" data-track="ui.2144c8cfa1.20">+ {t.title}</button>
+                  <button key={i} onClick={()=>quickAddPcTask(t)} className="text-xs bg-[var(--color-surface-2)] hover:bg-[var(--color-surface-3)] text-[var(--color-text-muted)] px-3 py-1.5 rounded-lg transition border border-[var(--color-border)] hover:border-line-orange-500/75" data-track="ui.2144c8cfa1.20">+ {t.title}</button>
                 ))}
               </div>
             </div>
-            {pcLoading?<div className="flex justify-center py-8"><div className="w-6 h-6 border-2 border-orange-500/20 border-t-orange-500 rounded-full animate-spin"/></div>
+            {pcLoading?<div className="flex justify-center py-8"><div className="w-6 h-6 border-2 border-line-orange-500/55 border-t-orange-500 rounded-full animate-spin"/></div>
             :personalCareTasks.length===0?<Card className="p-12 text-center"><IcoHeart size={36} cls="text-[var(--color-text-faint)] mx-auto mb-4"/><p className="text-[var(--color-text-faint)]">{t('dashboard.personalCare.noAppointments')}</p></Card>
             :<div className="space-y-2">{personalCareTasks.map(task=>{const overdue=task.due_date&&new Date(task.due_date)<new Date()&&!task.is_completed;return(
-              <div key={task.id} className={`flex items-center gap-3 p-4 border rounded-2xl transition ${overdue?'border-red-500/30 bg-red-500/5':'border-[var(--color-border)] hover:border-[var(--color-border)]'}`}>
-                <button onClick={()=>togglePcTask(task)} className={`w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 border transition ${task.is_completed?'bg-emerald-500 border-emerald-500':'border-[var(--color-border)] hover:border-orange-500'}`} data-track="ui.2144c8cfa1.21">{task.is_completed&&<IcoCheck size={12} cls="text-gray-950"/>}</button>
+              <div key={task.id} className={`flex items-center gap-3 p-4 border rounded-2xl transition ${overdue?'border-line-red-500/65 bg-red-500/5':'border-[var(--color-border)] hover:border-[var(--color-border)]'}`}>
+                <button onClick={()=>togglePcTask(task)} className={`w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 border transition ${task.is_completed?'bg-emerald-500 border-line-emerald-500':'border-[var(--color-border)] hover:border-line-orange-500'}`} data-track="ui.2144c8cfa1.21">{task.is_completed&&<IcoCheck size={12} cls="text-gray-950"/>}</button>
                 <div className="flex-1 min-w-0"><p className={`text-sm font-medium ${task.is_completed?'line-through text-[var(--color-text-faint)]':'text-[var(--color-text)]'}`}>{task.title}</p><p className={`text-xs mt-0.5 ${overdue?'text-fg-red-muted':'text-[var(--color-text-faint)]'}`}>{task.description}{task.due_date?` · ${overdue?'Overdue · ':''}${new Date(task.due_date).toLocaleDateString()}`:''}{task.recurrence_days?` · Every ${task.recurrence_days}d`:''}{task.estimated_cost?` · ${formatMoney(parseFloat(task.estimated_cost), { maximumFractionDigits: 0 })} est.`:''}{task.home_name?` · ${task.home_name}`:''}</p></div>
                 <div className="flex items-center gap-2"><Tag text={task.urgency} color={task.urgency==='high'?'red':task.urgency==='medium'?'orange':'gray'}/><button onClick={()=>deletePcTask(task.id)} className="opacity-0 hover:opacity-100 transition" data-track="ui.2144c8cfa1.22"><IcoTrash size={14} cls="text-[var(--color-text-faint)] hover:text-fg-red-muted"/></button></div>
               </div>
@@ -2290,7 +2290,7 @@ export default function HelperDashboard() {
                       <input placeholder={t('dashboard.carCare.makePlaceholder')} value={garageForm.makeSearch}
                         onFocus={()=>loadMakesForGarage()}
                         onChange={e=>{setGarageForm(p=>({...p,makeSearch:e.target.value,selectedMake:null}));setShowMakeDD(true);}}
-                        className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition"/>
+                        className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition"/>
                       {showMakeDD && garageForm.makeSearch && allMakes.filter(m=>m.name.toLowerCase().includes(garageForm.makeSearch.toLowerCase())).length>0&&(
                         <div className="absolute z-10 mt-1 w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg overflow-hidden max-h-40 overflow-y-auto">
                           {allMakes.filter(m=>m.name.toLowerCase().includes(garageForm.makeSearch.toLowerCase())).slice(0,8).map(m=>(
@@ -2302,7 +2302,7 @@ export default function HelperDashboard() {
                     <div className="relative">
                       <input placeholder={t('dashboard.carCare.modelPlaceholder')} value={garageForm.modelSearch} disabled={!garageForm.selectedMake}
                         onChange={e=>{setGarageForm(p=>({...p,modelSearch:e.target.value,selectedModel:null}));setShowModelDD(true);}}
-                        className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition disabled:opacity-40"/>
+                        className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition disabled:opacity-85"/>
                       {showModelDD && garageForm.modelSearch && garageModels.filter(m=>m.modelName.toLowerCase().includes(garageForm.modelSearch.toLowerCase())).length>0&&(
                         <div className="absolute z-10 mt-1 w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg overflow-hidden max-h-40 overflow-y-auto">
                           {garageModels.filter(m=>m.modelName.toLowerCase().includes(garageForm.modelSearch.toLowerCase())).slice(0,8).map(m=>(
@@ -2313,24 +2313,24 @@ export default function HelperDashboard() {
                     </div>
                   </div>
                   <div className="grid grid-cols-3 gap-3">
-                    <input type="number" placeholder={t('dashboard.carCare.yearOptional')} min="1900" max={new Date().getFullYear()+1} value={garageForm.year} onChange={e=>setGarageForm(p=>({...p,year:e.target.value}))} className="bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition"/>
-                    <input placeholder={t('dashboard.carCare.nickname')} value={garageForm.nickname} onChange={e=>setGarageForm(p=>({...p,nickname:e.target.value}))} className="bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition"/>
-                    <button onClick={addToGarage} disabled={!garageForm.selectedMake||!garageForm.selectedModel||garageAdding} className="bg-action hover:bg-action-hover disabled:opacity-50 text-on-action text-sm font-semibold px-4 py-2 rounded-lg transition" data-track="ui.2144c8cfa1.26">{garageAdding?t('dashboard.carCare.adding'):t('dashboard.carCare.addToGarageShort')}</button>
+                    <input type="number" placeholder={t('dashboard.carCare.yearOptional')} min="1900" max={new Date().getFullYear()+1} value={garageForm.year} onChange={e=>setGarageForm(p=>({...p,year:e.target.value}))} className="bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition"/>
+                    <input placeholder={t('dashboard.carCare.nickname')} value={garageForm.nickname} onChange={e=>setGarageForm(p=>({...p,nickname:e.target.value}))} className="bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition"/>
+                    <button onClick={addToGarage} disabled={!garageForm.selectedMake||!garageForm.selectedModel||garageAdding} className="bg-action hover:bg-action-hover disabled:opacity-85 text-on-action text-sm font-semibold px-4 py-2 rounded-lg transition" data-track="ui.2144c8cfa1.26">{garageAdding?t('dashboard.carCare.adding'):t('dashboard.carCare.addToGarageShort')}</button>
                   </div>
                 </div>
               ):(
                 <div className="space-y-3">
                   <div className="flex gap-2">
-                    <input placeholder={t('dashboard.carCare.vinPlaceholder')} value={vinInput} onChange={e=>setVinInput(e.target.value)} maxLength={17} className="flex-1 bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition"/>
-                    <button onClick={decodeVin} disabled={vinDecoding||vinInput.trim().length!==17} className="bg-action hover:bg-action-hover disabled:opacity-50 text-on-action text-sm font-semibold px-4 py-2 rounded-lg transition whitespace-nowrap" data-track="ui.2144c8cfa1.27">{vinDecoding?t('dashboard.carCare.decoding'):t('dashboard.carCare.decode')}</button>
+                    <input placeholder={t('dashboard.carCare.vinPlaceholder')} value={vinInput} onChange={e=>setVinInput(e.target.value)} maxLength={17} className="flex-1 bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition"/>
+                    <button onClick={decodeVin} disabled={vinDecoding||vinInput.trim().length!==17} className="bg-action hover:bg-action-hover disabled:opacity-85 text-on-action text-sm font-semibold px-4 py-2 rounded-lg transition whitespace-nowrap" data-track="ui.2144c8cfa1.27">{vinDecoding?t('dashboard.carCare.decoding'):t('dashboard.carCare.decode')}</button>
                   </div>
                   {vinError&&<p className="text-xs text-fg-red-muted">{vinError}</p>}
                   {vinResult&&(
-                    <div className="bg-[var(--color-surface-2)] border border-orange-500/30 rounded-xl p-3 space-y-2">
+                    <div className="bg-[var(--color-surface-2)] border border-line-orange-500/65 rounded-xl p-3 space-y-2">
                       <p className="text-sm font-semibold text-[var(--color-text)]">{vinResult.year} {vinResult.make} {vinResult.model}</p>
                       <div className="flex gap-2">
-                        <input placeholder={t('dashboard.carCare.nickname')} value={garageForm.nickname} onChange={e=>setGarageForm(p=>({...p,nickname:e.target.value}))} className="flex-1 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg px-3 py-1.5 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition"/>
-                        <button onClick={addVinVehicle} disabled={garageAdding} className="bg-action hover:bg-action-hover disabled:opacity-50 text-on-action text-sm font-semibold px-4 py-1.5 rounded-lg transition whitespace-nowrap" data-track="ui.2144c8cfa1.28">{garageAdding?t('dashboard.carCare.adding'):t('dashboard.carCare.addVinSave')}</button>
+                        <input placeholder={t('dashboard.carCare.nickname')} value={garageForm.nickname} onChange={e=>setGarageForm(p=>({...p,nickname:e.target.value}))} className="flex-1 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg px-3 py-1.5 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition"/>
+                        <button onClick={addVinVehicle} disabled={garageAdding} className="bg-action hover:bg-action-hover disabled:opacity-85 text-on-action text-sm font-semibold px-4 py-1.5 rounded-lg transition whitespace-nowrap" data-track="ui.2144c8cfa1.28">{garageAdding?t('dashboard.carCare.adding'):t('dashboard.carCare.addVinSave')}</button>
                       </div>
                     </div>
                   )}
@@ -2351,11 +2351,11 @@ export default function HelperDashboard() {
                 </div>
               )}
               {garageDeleteTarget&&(
-                <div className="mt-3 p-3 bg-red-500/10 border border-red-500/20 rounded-xl flex items-center justify-between gap-3">
+                <div className="mt-3 p-3 bg-red-500/10 border border-line-red-500/55 rounded-xl flex items-center justify-between gap-3">
                   <p className="text-sm text-fg-red">{t('dashboard.carCare.removeConfirm',{name:garageDeleteTarget.nickname||`${garageDeleteTarget.make_name} ${garageDeleteTarget.model_name}`})}</p>
                   <div className="flex gap-2">
                     <button onClick={()=>setGarageDeleteTarget(null)} className="text-xs text-[var(--color-text-faint)] hover:text-[var(--color-text)] px-2 py-1 rounded-lg transition" data-track="ui.2144c8cfa1.30">{t('dashboard.carCare.keepIt')}</button>
-                    <button onClick={()=>deleteFromGarage(garageDeleteTarget.id)} className="text-xs bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded-lg transition" data-track="ui.2144c8cfa1.31">{t('dashboard.carCare.removeBtn')}</button>
+                    <button onClick={()=>deleteFromGarage(garageDeleteTarget.id)} className="text-xs bg-solid-red hover:bg-solid-red-hover text-on-solid px-3 py-1 rounded-lg transition" data-track="ui.2144c8cfa1.31">{t('dashboard.carCare.removeBtn')}</button>
                   </div>
                 </div>
               )}
@@ -2375,15 +2375,15 @@ export default function HelperDashboard() {
                   {title:'State Inspection', category:'Inspection',  urgency:'medium', recurrence_days:365},
                   {title:'Car Wash',         category:'Detailing',   urgency:'low',    recurrence_days:14},
                 ].map((t,i)=>(
-                  <button key={i} onClick={()=>quickAddCcTask(t)} className="text-xs bg-[var(--color-surface-2)] hover:bg-[var(--color-surface-3)] text-[var(--color-text-muted)] px-3 py-1.5 rounded-lg transition border border-[var(--color-border)] hover:border-orange-500/40" data-track="ui.2144c8cfa1.32">+ {t.title}</button>
+                  <button key={i} onClick={()=>quickAddCcTask(t)} className="text-xs bg-[var(--color-surface-2)] hover:bg-[var(--color-surface-3)] text-[var(--color-text-muted)] px-3 py-1.5 rounded-lg transition border border-[var(--color-border)] hover:border-line-orange-500/75" data-track="ui.2144c8cfa1.32">+ {t.title}</button>
                 ))}
               </div>
             </div>
-            {ccLoading?<div className="flex justify-center py-8"><div className="w-6 h-6 border-2 border-orange-500/20 border-t-orange-500 rounded-full animate-spin"/></div>
+            {ccLoading?<div className="flex justify-center py-8"><div className="w-6 h-6 border-2 border-line-orange-500/55 border-t-orange-500 rounded-full animate-spin"/></div>
             :carCareTasks.length===0?<Card className="p-12 text-center"><IcoCar size={36} cls="text-[var(--color-text-faint)] mx-auto mb-4"/><p className="text-[var(--color-text-faint)]">{t('dashboard.carCare.noTasksYet')}</p></Card>
             :<div className="space-y-2">{carCareTasks.map(task=>{const overdue=task.due_date&&new Date(task.due_date)<new Date()&&!task.is_completed;return(
-              <div key={task.id} className={`flex items-center gap-3 p-4 border rounded-2xl transition ${overdue?'border-red-500/30 bg-red-500/5':'border-[var(--color-border)] hover:border-[var(--color-border)]'}`}>
-                <button onClick={()=>toggleCcTask(task)} className={`w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 border transition ${task.is_completed?'bg-emerald-500 border-emerald-500':'border-[var(--color-border)] hover:border-orange-500'}`} data-track="ui.2144c8cfa1.33">{task.is_completed&&<IcoCheck size={12} cls="text-gray-950"/>}</button>
+              <div key={task.id} className={`flex items-center gap-3 p-4 border rounded-2xl transition ${overdue?'border-line-red-500/65 bg-red-500/5':'border-[var(--color-border)] hover:border-[var(--color-border)]'}`}>
+                <button onClick={()=>toggleCcTask(task)} className={`w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 border transition ${task.is_completed?'bg-emerald-500 border-line-emerald-500':'border-[var(--color-border)] hover:border-line-orange-500'}`} data-track="ui.2144c8cfa1.33">{task.is_completed&&<IcoCheck size={12} cls="text-gray-950"/>}</button>
                 <div className="flex-1 min-w-0"><p className={`text-sm font-medium ${task.is_completed?'line-through text-[var(--color-text-faint)]':'text-[var(--color-text)]'}`}>{task.title}</p><p className={`text-xs mt-0.5 ${overdue?'text-fg-red-muted':'text-[var(--color-text-faint)]'}`}>{task.description}{task.due_date?` · ${overdue?'Overdue · ':''}${new Date(task.due_date).toLocaleDateString()}`:''}{task.recurrence_days?` · Every ${task.recurrence_days}d`:''}{task.estimated_cost?` · ${formatMoney(parseFloat(task.estimated_cost), { maximumFractionDigits: 0 })} est.`:''}{task.vehicle_name?` · ${task.vehicle_name}`:''}{task.home_name?` · ${task.home_name}`:''}</p></div>
                 <div className="flex items-center gap-2"><Tag text={task.urgency} color={task.urgency==='high'?'red':task.urgency==='medium'?'orange':'gray'}/><button onClick={()=>deleteCcTask(task.id)} className="opacity-0 hover:opacity-100 transition" data-track="ui.2144c8cfa1.34"><IcoTrash size={14} cls="text-[var(--color-text-faint)] hover:text-fg-red-muted"/></button></div>
               </div>
@@ -2422,7 +2422,7 @@ export default function HelperDashboard() {
               <Btn onClick={openAddProduct}>{t('dashboard.products.listProductBtn')}</Btn>
             </div>
             {productsLoading
-              ? <div className="flex justify-center py-8"><div className="w-6 h-6 border-2 border-orange-500/20 border-t-orange-500 rounded-full animate-spin"/></div>
+              ? <div className="flex justify-center py-8"><div className="w-6 h-6 border-2 border-line-orange-500/55 border-t-orange-500 rounded-full animate-spin"/></div>
               : myProducts.length === 0
                 ? <Card className="p-16 text-center"><p className="text-[var(--color-text-faint)] mb-4">{t('dashboard.products.noProducts')}</p><Btn onClick={openAddProduct}>{t('dashboard.products.listProductTitle')}</Btn></Card>
                 : <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2464,7 +2464,7 @@ export default function HelperDashboard() {
               <Btn onClick={openAddInvoice}>{t('helperDashboard.invoices.createNew')}</Btn>
             </div>
             {invoicesLoading
-              ? <div className="flex justify-center py-8"><div className="w-6 h-6 border-2 border-orange-500/20 border-t-orange-500 rounded-full animate-spin"/></div>
+              ? <div className="flex justify-center py-8"><div className="w-6 h-6 border-2 border-line-orange-500/55 border-t-orange-500 rounded-full animate-spin"/></div>
               : myInvoices.length === 0
                 ? <Card className="p-16 text-center"><p className="text-[var(--color-text-faint)] mb-4">{t('helperDashboard.invoices.none')}</p><Btn onClick={openAddInvoice}>{t('helperDashboard.invoices.createNew')}</Btn></Card>
                 : <div className="space-y-3">
@@ -2490,7 +2490,7 @@ export default function HelperDashboard() {
                               <button
                                 onClick={() => handleSendInvoice(inv.id)}
                                 disabled={sendingInvoiceId === inv.id}
-                                className="text-xs bg-action hover:bg-action-hover disabled:opacity-50 text-on-action font-semibold px-3 py-1 rounded-lg transition whitespace-nowrap" data-track="ui.2144c8cfa1.38"
+                                className="text-xs bg-action hover:bg-action-hover disabled:opacity-85 text-on-action font-semibold px-3 py-1 rounded-lg transition whitespace-nowrap" data-track="ui.2144c8cfa1.38"
                               >
                                 {sendingInvoiceId === inv.id ? 'Sending...' : t('helperDashboard.invoices.send')}
                               </button>
@@ -2499,7 +2499,7 @@ export default function HelperDashboard() {
                               {inv.status === 'draft' && (
                                 <button onClick={() => openEditInvoice(inv)} className="text-xs text-[var(--color-text-faint)] hover:text-[var(--color-text)] transition px-2 py-1 rounded hover:bg-[var(--color-surface-2)]" data-track="ui.2144c8cfa1.39">{t('common.edit')}</button>
                               )}
-                              <button onClick={() => window.open(`/invoice/p/${inv.public_token}`, '_blank', 'noopener,noreferrer')} className="text-xs text-fg-blue-muted hover:text-fg-blue-muted transition px-2 py-1 rounded hover:bg-blue-500/10" data-track="ui.2144c8cfa1.40">{t('common.view')}</button>
+                              <button onClick={() => window.open(`/invoices?invoiceId=${inv.id}`, '_blank', 'noopener,noreferrer')} className="text-xs text-fg-blue-muted hover:text-fg-blue-muted transition px-2 py-1 rounded hover:bg-blue-500/10" data-track="ui.2144c8cfa1.40">{t('common.view')}</button>
                               <button onClick={() => handleDeleteInvoice(inv.id)} className="text-xs text-fg-red-muted hover:text-fg-red-muted transition px-2 py-1 rounded hover:bg-red-500/10" data-track="ui.2144c8cfa1.41">{t('helperDashboard.delete')}</button>
                             </div>
                           </div>
@@ -2622,7 +2622,7 @@ export default function HelperDashboard() {
           <div>
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.money.categoryLabel')}</label>
             <select value={productForm.category} onChange={e=>setProductForm(p=>({...p,category:e.target.value}))}
-              className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] focus:outline-none focus:border-orange-500">
+              className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] focus:outline-none focus:border-line-orange-500">
               {PRODUCT_CATEGORIES.map(c=><option key={c} value={c} className="capitalize">{c.charAt(0).toUpperCase()+c.slice(1)}</option>)}
             </select>
           </div>
@@ -2749,7 +2749,7 @@ export default function HelperDashboard() {
             <div>
               <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.carCare.vehicleOptLabel')}</label>
               <select value={ccForm.vehicle_id} onChange={e=>setCcForm(p=>({...p,vehicle_id:e.target.value}))}
-                className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] focus:border-orange-500 focus:outline-none transition">
+                className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] focus:border-line-orange-500 focus:outline-none transition">
                 <option value="">{t('dashboard.carCare.allVehicles')}</option>
                 {garage.map(v=><option key={v.id} value={v.id}>{v.nickname||`${v.make_name} ${v.model_name}`}{v.year?` (${v.year})`:''}</option>)}
               </select>
@@ -2787,7 +2787,7 @@ export default function HelperDashboard() {
           <Input label={t('dashboard.carCare.estimatedCostLabel')} type="number" step="0.01" min="0" placeholder={t('dashboard.carCare.estimatedCostPlaceholder')} value={ccForm.estimated_cost} onChange={e=>setCcForm(p=>({...p,estimated_cost:e.target.value}))}/>
           <div>
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.carCare.notesOptLabel')}</label>
-            <textarea rows={2} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.carCare.notesPlaceholder')} value={ccForm.description} onChange={e=>setCcForm(p=>({...p,description:e.target.value}))}/>
+            <textarea rows={2} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.carCare.notesPlaceholder')} value={ccForm.description} onChange={e=>setCcForm(p=>({...p,description:e.target.value}))}/>
           </div>
           <Btn className="w-full py-3" type="submit">{t('dashboard.carCare.addServiceBtn')}</Btn>
         </form>
@@ -2798,7 +2798,7 @@ export default function HelperDashboard() {
         <form onSubmit={handleSaveSkill} className="space-y-4" data-track="ui.2144c8cfa1.55">
           <div>
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.skillNameLabel')}</label>
-            <input className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition"
+            <input className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition"
               placeholder={t('dashboard.skillsTools.skillNamePlaceholderLong')} required value={skillForm.skill_name}
               onChange={e=>{setSkillForm(p=>({...p,skill_name:e.target.value}));setSkillSearch(e.target.value);if(e.target.value.length>=2)searchSkillLookup(e.target.value);else setSkillLookup([]);}}/>
             {skillLookup.length>0&&(
@@ -2815,7 +2815,7 @@ export default function HelperDashboard() {
           </div>
           <div>
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.categoryLabel')}</label>
-            <input className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition"
+            <input className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition"
               placeholder={t('dashboard.skillsTools.catSearchPlaceholder')} value={skillForm.category}
               onChange={e=>{setSkillForm(p=>({...p,category:e.target.value}));searchCatLookup(e.target.value);}}
               onBlur={()=>setTimeout(()=>setCatLookup([]),150)}/>
@@ -2829,7 +2829,7 @@ export default function HelperDashboard() {
           <Input label={t('dashboard.skillsTools.yearsExpLabel')} type="number" min="0" max="50" placeholder="0" value={skillForm.years_exp} onChange={e=>setSkillForm(p=>({...p,years_exp:e.target.value}))}/>
           <div>
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.shortDescLabel')}</label>
-            <textarea rows={2} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.descSearchPlaceholder')} value={skillForm.description} onChange={e=>setSkillForm(p=>({...p,description:e.target.value}))}/>
+            <textarea rows={2} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.descSearchPlaceholder')} value={skillForm.description} onChange={e=>setSkillForm(p=>({...p,description:e.target.value}))}/>
           </div>
           <div className="flex items-center gap-3">
             <label className="text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)]">{t('dashboard.skillsTools.availableForHireToggle')}</label>
@@ -2876,9 +2876,9 @@ export default function HelperDashboard() {
                       </button>
                     </div>
                     <div className="flex items-center justify-between px-1 py-1">
-                      <button type="button" disabled={index === 0} onClick={() => handleGalleryMove(index, -1)} className="text-[var(--color-text-muted)] disabled:opacity-30 px-1" aria-label={t('dashboard.skillsTools.toolGalleryMoveLeft')} data-track="ui.2144c8cfa1.69">‹</button>
+                      <button type="button" disabled={index === 0} onClick={() => handleGalleryMove(index, -1)} className="text-[var(--color-text-muted)] disabled:opacity-85 px-1" aria-label={t('dashboard.skillsTools.toolGalleryMoveLeft')} data-track="ui.2144c8cfa1.69">‹</button>
                       <button type="button" disabled={index === 0} onClick={() => handleGallerySetCover(index)} className="text-[10px] text-[var(--color-text-faint)] hover:text-[var(--color-text)] disabled:opacity-0 text-center leading-tight px-1" data-track="ui.2144c8cfa1.70">{t('dashboard.skillsTools.toolGallerySetCover')}</button>
-                      <button type="button" disabled={index === toolGalleryItems.length - 1} onClick={() => handleGalleryMove(index, 1)} className="text-[var(--color-text-muted)] disabled:opacity-30 px-1" aria-label={t('dashboard.skillsTools.toolGalleryMoveRight')} data-track="ui.2144c8cfa1.71">›</button>
+                      <button type="button" disabled={index === toolGalleryItems.length - 1} onClick={() => handleGalleryMove(index, 1)} className="text-[var(--color-text-muted)] disabled:opacity-85 px-1" aria-label={t('dashboard.skillsTools.toolGalleryMoveRight')} data-track="ui.2144c8cfa1.71">›</button>
                     </div>
                   </div>
                 ))}
@@ -2889,13 +2889,13 @@ export default function HelperDashboard() {
               accept="image/jpeg,image/png,image/gif,image/webp"
               multiple
               onChange={handleGalleryFilesChange}
-              className="block w-full text-xs text-[var(--color-text-faint)] mt-2 file:mr-3 file:rounded-lg file:border-0 file:bg-orange-500 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-orange-600"
+              className="block w-full text-xs text-[var(--color-text-faint)] mt-2 file:mr-3 file:rounded-lg file:border-0 file:bg-orange-500 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-fg-white hover:file:bg-orange-600"
               aria-label={t('dashboard.skillsTools.toolGalleryAdd')}
             />
           </div>
           <div>
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.categoryLabel')}</label>
-            <input className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition"
+            <input className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition"
               required maxLength={100}
               placeholder={t('dashboard.skillsTools.toolCatPlaceholder')} value={toolForm.category}
               onChange={e=>{setToolForm(p=>({...p,category:e.target.value}));searchToolCatLookup(e.target.value);}}
@@ -2961,20 +2961,20 @@ export default function HelperDashboard() {
           </div>
           <div>
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.descriptionOptLabel')}</label>
-            <textarea rows={2} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.toolDescPlaceholderShort')} value={toolForm.description} onChange={e=>setToolForm(p=>({...p,description:e.target.value}))}/>
+            <textarea rows={2} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.toolDescPlaceholderShort')} value={toolForm.description} onChange={e=>setToolForm(p=>({...p,description:e.target.value}))}/>
           </div>
           <div className="qc-adv">
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.ownerRulesLabel', { defaultValue: 'Owner rules / handling notes' })}</label>
-            <textarea rows={3} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.ownerRulesPlaceholder', { defaultValue: 'Example: return clean, use only with wood, do not use in rain, include batteries/charger.' })} value={toolForm.owner_rules} onChange={e=>setToolForm(p=>({...p,owner_rules:e.target.value}))}/>
+            <textarea rows={3} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.ownerRulesPlaceholder', { defaultValue: 'Example: return clean, use only with wood, do not use in rain, include batteries/charger.' })} value={toolForm.owner_rules} onChange={e=>setToolForm(p=>({...p,owner_rules:e.target.value}))}/>
           </div>
           {/* 580: cleaning instructions the renter sees at booking and return. */}
           <div className="qc-adv">
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.cleaningInstructionsLabel', { defaultValue: 'Cleaning instructions' })}</label>
-            <textarea rows={3} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.cleaningInstructionsPlaceholder', { defaultValue: 'Example: wipe down with a damp cloth, empty the dust bag, coil the cord.' })} value={toolForm.cleaning_instructions} onChange={e=>setToolForm(p=>({...p,cleaning_instructions:e.target.value}))}/>
+            <textarea rows={3} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.cleaningInstructionsPlaceholder', { defaultValue: 'Example: wipe down with a damp cloth, empty the dust bag, coil the cord.' })} value={toolForm.cleaning_instructions} onChange={e=>setToolForm(p=>({...p,cleaning_instructions:e.target.value}))}/>
           </div>
           <div className="qc-adv">
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.ownerCustomTermsLabel', { defaultValue: 'Owner-provided rental terms' })}</label>
-            <textarea rows={4} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.ownerCustomTermsPlaceholder', { defaultValue: 'Optional. Add the agreement terms you want renters to accept, such as late return expectations, cleaning rules, missing accessory responsibility, or replacement expectations.' })} value={toolForm.owner_custom_terms} onChange={e=>setToolForm(p=>({...p,owner_custom_terms:e.target.value}))}/>
+            <textarea rows={4} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.ownerCustomTermsPlaceholder', { defaultValue: 'Optional. Add the agreement terms you want renters to accept, such as late return expectations, cleaning rules, missing accessory responsibility, or replacement expectations.' })} value={toolForm.owner_custom_terms} onChange={e=>setToolForm(p=>({...p,owner_custom_terms:e.target.value}))}/>
             <p className="mt-1 text-[11px] text-[var(--color-text-faint)]">{t('dashboard.skillsTools.ownerCustomTermsHint', { defaultValue: 'Renters will see these as owner-provided terms. OxSteed does not draft, review, validate, or guarantee them.' })}</p>
           </div>
           <div className="space-y-3">
@@ -2993,7 +2993,7 @@ export default function HelperDashboard() {
               </div>
             ))}
           </div>
-          <label className="flex items-start gap-3 p-3 rounded-xl border border-orange-500/30 bg-orange-500/10 text-sm text-[var(--color-text)]">
+          <label className="flex items-start gap-3 p-3 rounded-xl border border-line-orange-500/65 bg-orange-500/10 text-sm text-[var(--color-text)]">
             <input
               type="checkbox"
               className="mt-1 accent-orange-500"
@@ -3062,7 +3062,7 @@ export default function HelperDashboard() {
 
           <Input label={t('helperDashboard.invoices.dueDate')} type="date" value={invoiceForm.due_date} onChange={e => setInvoiceForm(p => ({...p, due_date: e.target.value}))} />
 
-          <textarea rows={2} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition resize-none" placeholder={t('helperDashboard.invoices.memo')} value={invoiceForm.memo} onChange={e => setInvoiceForm(p => ({...p, memo: e.target.value}))} />
+          <textarea rows={2} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition resize-none" placeholder={t('helperDashboard.invoices.memo')} value={invoiceForm.memo} onChange={e => setInvoiceForm(p => ({...p, memo: e.target.value}))} />
 
           <div className="flex gap-2">
             <button type="button" onClick={() => setShowInvoiceModal(false)} className="flex-1 bg-[var(--color-surface-2)] hover:bg-[var(--color-surface-3)] text-[var(--color-text)] font-semibold py-2 rounded-lg transition" data-track="ui.2144c8cfa1.67">{t('common.cancel')}</button>

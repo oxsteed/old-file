@@ -50,7 +50,7 @@ export default function OfferPage() {
             <a
               href={offer.link}
               rel="sponsored noopener noreferrer"
-              className="inline-block rounded bg-orange-700 px-4 py-3 text-white"
+              className="inline-block rounded bg-solid-orange px-4 py-3 text-on-solid"
             >
               {copy.button}
             </a>

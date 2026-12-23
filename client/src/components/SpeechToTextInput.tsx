@@ -165,8 +165,8 @@ export default function SpeechToTextInput({
         className={`
           w-full p-3 rounded-lg transition-all flex items-center justify-center gap-2
           ${isRecording
-            ? 'bg-red-500 hover:bg-red-600 text-white'
-            : 'bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 text-white'
+            ? 'bg-solid-red hover:bg-solid-red-hover text-on-solid'
+            : 'bg-solid-indigo hover:bg-solid-indigo-hover dark:bg-indigo-500 dark:hover:bg-indigo-600 text-on-solid'
           }
         `}
         title={isRecording ? t('actions.stopRecording') : t('actions.startRecording')}
@@ -209,7 +209,7 @@ export default function SpeechToTextInput({
             value={transcript}
             onChange={(e) => setTranscript(e.target.value)}
             placeholder={placeholderText}
-            className="w-full px-3 py-2 text-sm border rounded-lg border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:focus:ring-indigo-400 resize-none"
+            className="w-full px-3 py-2 text-sm border rounded-lg border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder:text-fg-slate-muted dark:placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-line-indigo-500 dark:focus:ring-indigo-400 resize-none"
             rows={3}
           />
 
@@ -226,7 +226,7 @@ export default function SpeechToTextInput({
               type="button"
               onClick={handleSubmit}
               disabled={!transcript.trim() || isRecording}
-              className="flex-1 px-3 py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="flex-1 px-3 py-2 text-sm font-medium rounded-lg bg-solid-indigo hover:bg-solid-indigo-hover dark:bg-indigo-500 dark:hover:bg-indigo-600 text-on-solid disabled:opacity-85 disabled:cursor-not-allowed transition-colors"
             >
               {t('actions.submit')}
             </button>
@@ -234,7 +234,7 @@ export default function SpeechToTextInput({
               type="button"
               onClick={handleClear}
               disabled={isRecording}
-              className="px-3 py-2 text-sm font-medium rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-900 dark:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="px-3 py-2 text-sm font-medium rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-900 dark:text-white disabled:opacity-85 disabled:cursor-not-allowed transition-colors"
             >
               {t('actions.clear')}
             </button>

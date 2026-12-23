@@ -8,7 +8,7 @@ import AdminErrorState from '../lib/AdminErrorState';
 
 const K = 'adminWritingAssistant';
 const panel = 'rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-[#111318]';
-const muted = 'text-gray-600 dark:text-gray-400';
+const muted = 'text-fg-gray dark:text-gray-400';
 
 function Breakdown({ title, rows, labelFor }) {
   const { t } = useTranslation();
@@ -88,7 +88,7 @@ export default function WritingAssistantAdmin() {
           type="button"
           disabled={saving}
           onClick={toggle}
-          className="rounded-lg border border-orange-500/60 px-3 py-2 text-sm font-semibold text-orange-700 hover:bg-orange-500/10 disabled:opacity-40 dark:text-orange-300"
+          className="rounded-lg border border-line-orange-500/85 px-3 py-2 text-sm font-semibold text-orange-700 hover:bg-orange-500/10 disabled:opacity-85 dark:text-orange-300"
         >
           {data.settings.enabled ? t(`${K}.turnOff`) : t(`${K}.turnOn`)}
         </button>

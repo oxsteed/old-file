@@ -13,21 +13,21 @@ import SupportSubNav from '../components/SupportSubNav';
 function MemberCard({ member, onEdit, onRemove }) {
   const { t } = useTranslation();
   const getRoleColor = (role) => {
-    if (role === 'director') return 'bg-red-900/30 text-fg-red';
-    if (role === 'manager') return 'bg-orange-900/30 text-fg-orange';
-    if (role === 'supervisor') return 'bg-yellow-900/30 text-fg-yellow';
-    return 'bg-blue-900/30 text-fg-blue';
+    if (role === 'director') return 'bg-red-500/12 text-fg-red';
+    if (role === 'manager') return 'bg-orange-500/12 text-fg-orange';
+    if (role === 'supervisor') return 'bg-yellow-500/12 text-fg-yellow';
+    return 'bg-blue-500/12 text-fg-blue';
   };
 
   return (
-    <div className="bg-gray-700 rounded-lg p-4 flex items-start justify-between">
+    <div className="bg-surf-gray-700 rounded-lg p-4 flex items-start justify-between">
       <div className="flex items-start gap-3 flex-1">
         <div className="w-10 h-10 rounded-full bg-gradient-to-br from-orange-500 to-orange-600
-                        flex items-center justify-center text-white font-bold text-sm">
+                        flex items-center justify-center text-fg-white font-bold text-sm">
           {member.name?.[0]}
         </div>
         <div className="flex-1">
-          <p className="text-white font-medium">{member.name}</p>
+          <p className="text-fg-white font-medium">{member.name}</p>
           <p className="text-fg-gray-muted text-xs mb-2">{member.email}</p>
           <div className="flex items-center gap-2 flex-wrap">
             <span className={`px-2 py-1 rounded text-xs font-semibold ${getRoleColor(member.role)}`}>
@@ -36,12 +36,12 @@ function MemberCard({ member, onEdit, onRemove }) {
             {member.skills && member.skills.length > 0 && (
               <div className="flex gap-1">
                 {member.skills.slice(0, 3).map((skill, idx) => (
-                  <span key={idx} className="px-2 py-1 bg-gray-600 text-fg-gray-strong text-xs rounded">
+                  <span key={idx} className="px-2 py-1 bg-surf-gray-600 text-fg-gray-strong text-xs rounded">
                     {skill}
                   </span>
                 ))}
                 {member.skills.length > 3 && (
-                  <span className="px-2 py-1 bg-gray-600 text-fg-gray-muted text-xs rounded">
+                  <span className="px-2 py-1 bg-surf-gray-600 text-fg-gray-muted text-xs rounded">
                     +{member.skills.length - 3}
                   </span>
                 )}
@@ -54,14 +54,14 @@ function MemberCard({ member, onEdit, onRemove }) {
         <button
           onClick={() => onEdit(member)}
           aria-label={t('adminSupportTeam.editMemberAria', { name: member.name || t('adminSupportTeam.teamMemberFallback') })}
-          className="p-2 hover:bg-gray-600 rounded transition"
+          className="p-2 hover:bg-surf-gray-600 rounded transition"
         >
-          <Edit2 size={16} className="text-fg-gray-muted hover:text-white" />
+          <Edit2 size={16} className="text-fg-gray-muted hover:text-fg-white" />
         </button>
         <button
           onClick={() => onRemove(member.id)}
           aria-label={t('adminSupportTeam.removeMemberAria', { name: member.name || t('adminSupportTeam.teamMemberFallback') })}
-          className="p-2 hover:bg-red-900/30 rounded transition"
+          className="p-2 hover:bg-red-500/12 rounded transition"
         >
           <Trash2 size={16} className="text-fg-red-muted" />
         </button>
@@ -76,7 +76,7 @@ function DepartmentSection({ department, onEditMember, onRemoveMember }) {
   const [expanded, setExpanded] = useState(true);
 
   return (
-    <div className="bg-gray-800 border border-gray-700 rounded-xl p-6 mb-6">
+    <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6 mb-6">
       <div className="flex items-center justify-between mb-4">
         <button
           onClick={() => setExpanded(!expanded)}
@@ -84,7 +84,7 @@ function DepartmentSection({ department, onEditMember, onRemoveMember }) {
         >
           <ChevronRight size={20} className={`text-fg-orange-muted transition-transform ${expanded ? 'rotate-90' : ''}`} />
           <div>
-            <h3 className="text-white font-bold text-lg">{department.name}</h3>
+            <h3 className="text-fg-white font-bold text-lg">{department.name}</h3>
             <p className="text-fg-gray-muted text-sm">{t('adminSupportTeam.membersCount', { count: department.members?.length || 0 })}</p>
           </div>
         </button>
@@ -137,12 +137,12 @@ function MemberFormModal({ member, roles, skills, departmentName, onClose, onSav
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div className="bg-gray-800 border border-gray-700 rounded-xl max-w-lg w-full mx-4 max-h-[90vh] overflow-y-auto">
-        <div className="border-b border-gray-700 p-6 flex items-center justify-between sticky top-0 bg-gray-800">
-          <h2 className="text-white font-bold text-xl">
+      <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl max-w-lg w-full mx-4 max-h-[90vh] overflow-y-auto">
+        <div className="border-b border-line-gray-700 p-6 flex items-center justify-between sticky top-0 bg-surf-gray-800">
+          <h2 className="text-fg-white font-bold text-xl">
             {member ? t('adminSupportTeam.modalEditTitle') : t('adminSupportTeam.modalAddTitle')}
           </h2>
-          <button onClick={onClose} className="text-gray-500 hover:text-white text-2xl">×</button>
+          <button onClick={onClose} className="text-fg-gray-muted hover:text-fg-white text-2xl">×</button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
@@ -152,8 +152,8 @@ function MemberFormModal({ member, roles, skills, departmentName, onClose, onSav
               type="text"
               value={formData.name}
               onChange={e => setFormData({ ...formData, name: e.target.value })}
-              className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white
-                         focus:outline-none focus:border-orange-500"
+              className="w-full px-3 py-2 bg-surf-gray-700 border border-line-gray-600 rounded-lg text-fg-white
+                         focus:outline-none focus:border-line-orange-500"
               placeholder={t('adminSupportTeam.namePlaceholder')}
               required
             />
@@ -165,8 +165,8 @@ function MemberFormModal({ member, roles, skills, departmentName, onClose, onSav
               type="email"
               value={formData.email}
               onChange={e => setFormData({ ...formData, email: e.target.value })}
-              className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white
-                         focus:outline-none focus:border-orange-500"
+              className="w-full px-3 py-2 bg-surf-gray-700 border border-line-gray-600 rounded-lg text-fg-white
+                         focus:outline-none focus:border-line-orange-500"
               placeholder="email@example.com"
               required
             />
@@ -177,8 +177,8 @@ function MemberFormModal({ member, roles, skills, departmentName, onClose, onSav
             <select
               value={formData.role}
               onChange={e => setFormData({ ...formData, role: e.target.value })}
-              className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white
-                         focus:outline-none focus:border-orange-500"
+              className="w-full px-3 py-2 bg-surf-gray-700 border border-line-gray-600 rounded-lg text-fg-white
+                         focus:outline-none focus:border-line-orange-500"
               required
             >
               {roles.map(role => (
@@ -191,10 +191,10 @@ function MemberFormModal({ member, roles, skills, departmentName, onClose, onSav
 
           <div>
             <label className="block text-fg-gray-muted text-sm mb-2">{t('adminSupportTeam.labelDepartment')}</label>
-            <p className="px-3 py-2 bg-gray-700/50 border border-gray-600 rounded-lg text-sm text-fg-gray">
+            <p className="px-3 py-2 bg-surf-gray-700/50 border border-line-gray-600 rounded-lg text-sm text-fg-gray">
               {departmentName || t('adminSupportTeam.assignedAuto')}
               {!member && (
-                <span className="block text-xs text-gray-500 mt-0.5">
+                <span className="block text-xs text-fg-gray-muted mt-0.5">
                   {t('adminSupportTeam.newMemberNote')}
                 </span>
               )}
@@ -218,17 +218,17 @@ function MemberFormModal({ member, roles, skills, departmentName, onClose, onSav
             </div>
           </div>
 
-          <div className="flex gap-3 pt-4 border-t border-gray-700">
+          <div className="flex gap-3 pt-4 border-t border-line-gray-700">
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition"
+              className="flex-1 px-4 py-2 bg-surf-gray-700 hover:bg-surf-gray-600 text-fg-white rounded-lg transition"
             >
               {t('common.cancel')}
             </button>
             <button
               type="submit"
-              className="flex-1 px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg transition font-medium"
+              className="flex-1 px-4 py-2 bg-solid-orange hover:bg-solid-orange-hover text-on-solid rounded-lg transition font-medium"
             >
               {member ? t('adminSupportTeam.updateMember') : t('adminSupportTeam.addMemberButton')}
             </button>
@@ -304,7 +304,7 @@ export default function SupportTeamHierarchy() {
   if (loading && !data) {
     return (
       <div className="flex items-center justify-center h-screen">
-        <div className="animate-spin w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full" />
+        <div className="animate-spin w-8 h-8 border-4 border-line-orange-500 border-t-transparent rounded-full" />
       </div>
     );
   }
@@ -323,15 +323,15 @@ export default function SupportTeamHierarchy() {
       {/* Header */}
       <div className="flex items-start justify-between mb-8">
         <div>
-          <h1 className="text-white font-bold text-3xl mb-2">{t('adminSupportTeam.title')}</h1>
+          <h1 className="text-fg-white font-bold text-3xl mb-2">{t('adminSupportTeam.title')}</h1>
           <p className="text-fg-gray-muted text-sm">{t('adminSupportTeam.description')}</p>
         </div>
         <div className="flex items-center gap-3">
           <button
             onClick={loadData}
             disabled={loading}
-            className="p-2.5 bg-gray-700 border border-gray-600 text-fg-gray-muted rounded-lg
-                       hover:text-white transition disabled:opacity-50"
+            className="p-2.5 bg-surf-gray-700 border border-line-gray-600 text-fg-gray-muted rounded-lg
+                       hover:text-fg-white transition disabled:opacity-85"
           >
             <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
           </button>
@@ -341,8 +341,8 @@ export default function SupportTeamHierarchy() {
               setEditingDepartmentName('');
               setShowForm(true);
             }}
-            className="flex items-center gap-2 px-4 py-2.5 bg-orange-600 hover:bg-orange-700
-                       text-white rounded-lg transition font-medium"
+            className="flex items-center gap-2 px-4 py-2.5 bg-orange-600 hover:bg-surf-orange-700
+                       text-fg-white rounded-lg transition font-medium"
           >
             <Plus size={18} />
             {t('adminSupportTeam.addMember')}
@@ -352,47 +352,47 @@ export default function SupportTeamHierarchy() {
 
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-5 mb-8">
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
           <p className="text-fg-gray-muted text-sm mb-2">{t('adminSupportTeam.statTotal')}</p>
-          <p className="text-white text-3xl font-bold">{stats.total_members || 0}</p>
-          <p className="text-gray-500 text-xs mt-2">{t('adminSupportTeam.statTotalDetail')}</p>
+          <p className="text-fg-white text-3xl font-bold">{stats.total_members || 0}</p>
+          <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportTeam.statTotalDetail')}</p>
         </div>
 
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
           <p className="text-fg-gray-muted text-sm mb-2 flex items-center gap-2">
             <Shield size={14} />
             {t('adminSupportTeam.statManagers')}
           </p>
-          <p className="text-white text-3xl font-bold">{stats.managers || 0}</p>
+          <p className="text-fg-white text-3xl font-bold">{stats.managers || 0}</p>
         </div>
 
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
           <p className="text-fg-gray-muted text-sm mb-2 flex items-center gap-2">
             <Zap size={14} />
             {t('adminSupportTeam.statSupervisors')}
           </p>
-          <p className="text-white text-3xl font-bold">{stats.supervisors || 0}</p>
+          <p className="text-fg-white text-3xl font-bold">{stats.supervisors || 0}</p>
         </div>
 
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
           <p className="text-fg-gray-muted text-sm mb-2 flex items-center gap-2">
             <Users size={14} />
             {t('adminSupportTeam.statAgents')}
           </p>
-          <p className="text-white text-3xl font-bold">{stats.agents || 0}</p>
+          <p className="text-fg-white text-3xl font-bold">{stats.agents || 0}</p>
         </div>
       </div>
 
       {/* Department Hierarchy */}
       <div>
-        <h2 className="text-white font-bold text-xl mb-4 flex items-center gap-2">
+        <h2 className="text-fg-white font-bold text-xl mb-4 flex items-center gap-2">
           <Users size={20} className="text-fg-orange-muted" />
           {t('adminSupportTeam.sectionTitle')}
         </h2>
 
         {departments.length === 0 ? (
-          <div className="text-center py-12 bg-gray-800 border border-gray-700 rounded-xl">
-            <Users size={40} className="mx-auto mb-3 text-gray-600" />
+          <div className="text-center py-12 bg-surf-gray-800 border border-line-gray-700 rounded-xl">
+            <Users size={40} className="mx-auto mb-3 text-fg-gray" />
             <p className="text-fg-gray-muted">{t('adminSupportTeam.emptyDepartments')}</p>
           </div>
         ) : (

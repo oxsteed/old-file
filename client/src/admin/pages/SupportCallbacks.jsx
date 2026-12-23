@@ -49,7 +49,7 @@ export default function SupportCallbacks() {
       <div className="flex items-center gap-3 mb-6">
         <Phone size={22} className="text-fg-orange-muted" />
         <div>
-          <h1 className="text-2xl font-bold text-white">{t('adminSupportCallbacks.title')}</h1>
+          <h1 className="text-2xl font-bold text-fg-white">{t('adminSupportCallbacks.title')}</h1>
           <p className="text-fg-gray-muted text-sm mt-0.5">{t('adminSupportCallbacks.subtitle')}</p>
         </div>
       </div>
@@ -61,8 +61,8 @@ export default function SupportCallbacks() {
             onClick={() => setTab(statusKey)}
             className={`px-4 py-1.5 rounded-full text-xs font-semibold capitalize transition ${
               tab === statusKey
-                ? 'bg-orange-500 text-white'
-                : 'bg-gray-800 text-fg-gray-muted hover:text-white'
+                ? 'bg-solid-orange text-on-solid'
+                : 'bg-surf-gray-800 text-fg-gray-muted hover:text-fg-white'
             }`}
           >
             {t(`adminSupportCallbacks.status.${statusKey}`, { defaultValue: statusKey })}
@@ -79,7 +79,7 @@ export default function SupportCallbacks() {
       {error ? (
         <AdminErrorState onRetry={reload} />
       ) : loading ? (
-        <div className="text-center py-16 text-gray-500">{t('common.loading')}</div>
+        <div className="text-center py-16 text-fg-gray-muted">{t('common.loading')}</div>
       ) : callbacks.length === 0 ? (
         <div className="text-center py-16">
           <p className="text-fg-gray-muted font-medium">{t('adminSupportCallbacks.empty')}</p>
@@ -87,25 +87,25 @@ export default function SupportCallbacks() {
       ) : (
         <div className="space-y-4">
           {callbacks.map(cb => (
-            <div key={cb.id} className="bg-gray-800 border border-gray-700 rounded-2xl p-5">
+            <div key={cb.id} className="bg-surf-gray-800 border border-line-gray-700 rounded-2xl p-5">
               <div className="flex items-start justify-between gap-4 flex-wrap">
                 <div className="flex-1">
                   <div className="flex items-center gap-2 flex-wrap mb-2">
                     <span className={`text-xs font-medium px-2 py-0.5 rounded-full capitalize ${
-                      cb.status === 'pending' ? 'bg-yellow-900 text-fg-yellow-muted'
-                        : cb.status === 'contacted' ? 'bg-blue-900 text-fg-blue-muted'
-                        : cb.status === 'completed' ? 'bg-green-900 text-fg-green-muted'
-                        : 'bg-gray-700 text-fg-gray-muted'
+                      cb.status === 'pending' ? 'bg-surf-yellow-900 text-fg-yellow-muted'
+                        : cb.status === 'contacted' ? 'bg-surf-blue-900 text-fg-blue-muted'
+                        : cb.status === 'completed' ? 'bg-surf-green-900 text-fg-green-muted'
+                        : 'bg-surf-gray-700 text-fg-gray-muted'
                     }`}>
                       {t(`adminSupportCallbacks.status.${cb.status}`, { defaultValue: cb.status })}
                     </span>
-                    <span className="text-xs px-2 py-0.5 bg-gray-700 text-fg-gray-muted rounded-full">
+                    <span className="text-xs px-2 py-0.5 bg-surf-gray-700 text-fg-gray-muted rounded-full">
                       {cb.channel === 'phone'
                         ? t('adminSupportCallbacks.channelPhone')
                         : t('adminSupportCallbacks.channelInApp')}
                     </span>
                   </div>
-                  <p className="font-semibold text-white">
+                  <p className="font-semibold text-fg-white">
                     {cb.requester_name || cb.requester_email || t('adminSupportCallbacks.unknownRequester')}
                   </p>
                   <div className="flex items-center gap-4 mt-2 text-xs text-fg-gray-muted flex-wrap">
@@ -123,7 +123,7 @@ export default function SupportCallbacks() {
                     <button
                       onClick={() => handleUpdate(cb.id, 'contacted')}
                       disabled={acting === cb.id}
-                      className="px-3 py-1.5 bg-blue-900 text-fg-blue text-xs font-semibold rounded-lg hover:bg-blue-800 disabled:opacity-50 transition"
+                      className="px-3 py-1.5 bg-surf-blue-900 text-fg-blue text-xs font-semibold rounded-lg hover:bg-surf-blue-800 disabled:opacity-85 transition"
                     >
                       {t('adminSupportCallbacks.markContacted')}
                     </button>
@@ -132,7 +132,7 @@ export default function SupportCallbacks() {
                     <button
                       onClick={() => handleUpdate(cb.id, 'completed')}
                       disabled={acting === cb.id}
-                      className="px-3 py-1.5 bg-green-900 text-fg-green text-xs font-semibold rounded-lg hover:bg-green-800 disabled:opacity-50 transition"
+                      className="px-3 py-1.5 bg-surf-green-900 text-fg-green text-xs font-semibold rounded-lg hover:bg-surf-green-800 disabled:opacity-85 transition"
                     >
                       {t('adminSupportCallbacks.markCompleted')}
                     </button>
@@ -141,7 +141,7 @@ export default function SupportCallbacks() {
                     <button
                       onClick={() => handleUpdate(cb.id, 'cancelled')}
                       disabled={acting === cb.id}
-                      className="px-3 py-1.5 bg-gray-700 text-fg-gray text-xs font-semibold rounded-lg hover:bg-gray-600 disabled:opacity-50 transition"
+                      className="px-3 py-1.5 bg-surf-gray-700 text-fg-gray text-xs font-semibold rounded-lg hover:bg-surf-gray-600 disabled:opacity-85 transition"
                     >
                       {t('adminSupportCallbacks.cancel')}
                     </button>

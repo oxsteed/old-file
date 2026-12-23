@@ -42,7 +42,7 @@ export default function SectorsTab({ t, data, sectorName, sectorSub, onOpen, onB
     <section className="space-y-3" data-testid="sectors-tab">
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[16rem] flex-1">
-          <Search className="pointer-events-none absolute start-3 top-2.5 h-4 w-4 text-gray-500" aria-hidden="true" />
+          <Search className="pointer-events-none absolute start-3 top-2.5 h-4 w-4 text-fg-gray-muted" aria-hidden="true" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t(`${K}.sectors.search`)} aria-label={t(`${K}.sectors.search`)} className={`${input} ps-9`} />
         </div>
         <select value={level} onChange={(e) => setLevel(e.target.value)} aria-label={t(`${K}.sectors.filterAccess`)} className={select}>
@@ -74,7 +74,7 @@ export default function SectorsTab({ t, data, sectorName, sectorSub, onOpen, onB
         <div className={`${panel} overflow-x-auto`}>
           <table className="w-full min-w-[920px] border-collapse text-[13px]">
             <thead>
-              <tr className="border-b border-gray-200 text-start text-[11.5px] font-bold text-gray-600 dark:border-gray-800 dark:text-gray-400">
+              <tr className="border-b border-gray-200 text-start text-[11.5px] font-bold text-fg-gray dark:border-gray-800 dark:text-gray-400">
                 <th className="w-10 px-3 py-2 text-start"><Check state={allState} onChange={() => setSelected(toggleAll(selected, selectable))} label={t(`${K}.sectors.selectAll`)} /></th>
                 <th className="px-2 py-2 text-start">{t(`${K}.sectors.col.sector`)}</th>
                 <th className="px-2 py-2 text-start">{t(`${K}.sectors.col.access`)}</th>

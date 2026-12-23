@@ -48,12 +48,12 @@ export default function AuditLogFilter({ value, onChange, regions = [] }) {
   };
 
   const inputCls =
-    'w-full px-2 py-1.5 rounded bg-gray-900 border border-gray-700 ' +
-    'text-fg-gray-strong text-sm focus:outline-none focus:border-orange-500';
-  const labelCls = 'block text-xs text-gray-500 mb-1';
+    'w-full px-2 py-1.5 rounded bg-surf-gray-900 border border-line-gray-700 ' +
+    'text-fg-gray-strong text-sm focus:outline-none focus:border-line-orange-500';
+  const labelCls = 'block text-xs text-fg-gray-muted mb-1';
 
   return (
-    <div className="rounded-lg border border-gray-800 bg-gray-950 p-4 mb-4">
+    <div className="rounded-lg border border-line-gray-800 bg-surf-gray-950 p-4 mb-4">
       <div className="flex items-center gap-2 mb-3">
         <Filter size={14} className="text-fg-gray-muted" />
         <span className="text-sm font-medium text-fg-gray">{t('auditLogFilter.filter')}</span>
@@ -127,7 +127,7 @@ export default function AuditLogFilter({ value, onChange, regions = [] }) {
         <button
           onClick={clear}
           type="button"
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded text-xs text-fg-gray-muted hover:text-white"
+          className="inline-flex items-center gap-1 px-3 py-1.5 rounded text-xs text-fg-gray-muted hover:text-fg-white"
         >
           <X size={12} />
           {t('auditLogFilter.clear')}
@@ -135,7 +135,7 @@ export default function AuditLogFilter({ value, onChange, regions = [] }) {
         <button
           onClick={apply}
           type="button"
-          className="px-3 py-1.5 rounded text-xs font-medium bg-orange-600 hover:bg-orange-500 text-white"
+          className="px-3 py-1.5 rounded text-xs font-medium bg-solid-orange hover:bg-solid-orange-hover text-on-solid"
         >
           {t('auditLogFilter.apply')}
         </button>

@@ -109,7 +109,7 @@ export default function AdminDisputes() {
       <div className="flex items-center gap-3 mb-6">
         <AlertTriangle size={22} className="text-fg-orange-muted" />
         <div>
-          <h1 className="text-2xl font-bold text-white">{t('adminDisputes.title')}</h1>
+          <h1 className="text-2xl font-bold text-fg-white">{t('adminDisputes.title')}</h1>
           <p className="text-fg-gray-muted text-sm mt-0.5">
             {tab === 'appeals'
               ? t('adminDisputes.appealsCount', { count: appeals.length })
@@ -127,8 +127,8 @@ export default function AdminDisputes() {
             className={`px-4 py-1.5 rounded-full text-xs font-semibold
                         capitalize transition ${
               tab === statusKey
-                ? 'bg-orange-500 text-white'
-                : 'bg-gray-800 text-fg-gray-muted hover:text-white'
+                ? 'bg-solid-orange text-on-solid'
+                : 'bg-surf-gray-800 text-fg-gray-muted hover:text-fg-white'
             }`}
           >
             {statusKey === 'appeals'
@@ -143,7 +143,7 @@ export default function AdminDisputes() {
           server enforces that and returns 409 otherwise. */}
       {tab === 'appeals' && (
         appealsLoading ? (
-          <div className="text-center py-16 text-gray-500">{t('common.loading')}</div>
+          <div className="text-center py-16 text-fg-gray-muted">{t('common.loading')}</div>
         ) : appealsError ? (
           <AdminErrorState onRetry={loadAppeals} />
         ) : appeals.length === 0 ? (
@@ -153,10 +153,10 @@ export default function AdminDisputes() {
         ) : (
           <div className="space-y-4">
             {appeals.map(appeal => (
-              <div key={appeal.id} className="bg-gray-800 border border-gray-700 rounded-2xl p-5">
+              <div key={appeal.id} className="bg-surf-gray-800 border border-line-gray-700 rounded-2xl p-5">
                 <div className="flex items-start justify-between gap-4 flex-wrap">
                   <div className="flex-1">
-                    <p className="font-semibold text-white">{appeal.job_title || `#${appeal.dispute_id}`}</p>
+                    <p className="font-semibold text-fg-white">{appeal.job_title || `#${appeal.dispute_id}`}</p>
                     <p className="text-xs text-fg-gray-muted mt-1">
                       {t('adminDisputes.appealBy', { name: appeal.appellant_name })}
                       {' · '}
@@ -166,7 +166,7 @@ export default function AdminDisputes() {
                     </p>
                     <p className="text-sm text-fg-gray mt-2 leading-relaxed">{appeal.reason}</p>
                     {appeal.resolution && (
-                      <p className="text-xs text-gray-500 mt-2 capitalize">
+                      <p className="text-xs text-fg-gray-muted mt-2 capitalize">
                         {t('adminDisputes.appealOriginalResolution', { resolution: appeal.resolution.replace(/_/g, ' ') })}
                         {appeal.refund_amount ? ` · $${parseFloat(appeal.refund_amount).toFixed(2)}` : ''}
                       </p>
@@ -180,24 +180,24 @@ export default function AdminDisputes() {
                     onChange={e => setAppealNotes(prev => ({ ...prev, [appeal.id]: e.target.value }))}
                     maxLength={2000}
                     placeholder={t('adminDisputes.appealNotePh')}
-                    className="flex-1 min-w-52 px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:border-orange-500"
+                    className="flex-1 min-w-52 px-3 py-2 bg-surf-gray-700 border border-line-gray-600 rounded-lg text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500"
                   />
                   <button
                     onClick={() => handleDecideAppeal(appeal.id, 'approved')}
                     disabled={acting === appeal.id}
-                    className="px-3 py-2 bg-green-900 text-fg-green text-xs font-semibold rounded-lg hover:bg-green-800 disabled:opacity-50 transition"
+                    className="px-3 py-2 bg-surf-green-900 text-fg-green text-xs font-semibold rounded-lg hover:bg-surf-green-800 disabled:opacity-85 transition"
                   >
                     {t('adminDisputes.appealApprove')}
                   </button>
                   <button
                     onClick={() => handleDecideAppeal(appeal.id, 'denied')}
                     disabled={acting === appeal.id}
-                    className="px-3 py-2 bg-red-900 text-fg-red text-xs font-semibold rounded-lg hover:bg-red-800 disabled:opacity-50 transition"
+                    className="px-3 py-2 bg-surf-red-900 text-fg-red text-xs font-semibold rounded-lg hover:bg-surf-red-800 disabled:opacity-85 transition"
                   >
                     {t('adminDisputes.appealDeny')}
                   </button>
                 </div>
-                <p className="text-xs text-gray-500 mt-2">{t('adminDisputes.appealIndependenceNote')}</p>
+                <p className="text-xs text-fg-gray-muted mt-2">{t('adminDisputes.appealIndependenceNote')}</p>
               </div>
             ))}
           </div>
@@ -207,7 +207,7 @@ export default function AdminDisputes() {
       {tab !== 'appeals' && (error ? (
         <AdminErrorState onRetry={reload} />
       ) : loading ? (
-        <div className="text-center py-16 text-gray-500">{t('common.loading')}</div>
+        <div className="text-center py-16 text-fg-gray-muted">{t('common.loading')}</div>
       ) : disputes.length === 0 ? (
         <div className="text-center py-16">
           <p className="text-4xl mb-3">✓</p>
@@ -219,30 +219,30 @@ export default function AdminDisputes() {
         <div className="space-y-4">
           {disputes.map(dispute => (
             <div key={dispute.id}
-                 className="bg-gray-800 border border-gray-700 rounded-2xl p-5">
+                 className="bg-surf-gray-800 border border-line-gray-700 rounded-2xl p-5">
               <div className="flex items-start justify-between gap-4 flex-wrap">
                 <div className="flex-1">
                   <div className="flex items-center gap-2 flex-wrap mb-2">
-                    <span className="text-xs font-mono text-gray-500">
+                    <span className="text-xs font-mono text-fg-gray-muted">
                       #{dispute.id.split('-')[0]}
                     </span>
                     <span className={`text-xs font-medium px-2 py-0.5
                                       rounded-full capitalize ${
                       dispute.status === 'open'
-                        ? 'bg-yellow-900 text-fg-yellow-muted'
+                        ? 'bg-surf-yellow-900 text-fg-yellow-muted'
                         : dispute.status === 'under_review'
-                        ? 'bg-blue-900 text-fg-blue-muted'
-                        : 'bg-green-900 text-fg-green-muted'
+                        ? 'bg-surf-blue-900 text-fg-blue-muted'
+                        : 'bg-surf-green-900 text-fg-green-muted'
                     }`}>
                       {t(`disputes.center.status.${dispute.status === 'under_review' ? 'underReview' : dispute.status}`, { defaultValue: dispute.status })}
                     </span>
-                    <span className="text-xs px-2 py-0.5 bg-gray-700
+                    <span className="text-xs px-2 py-0.5 bg-surf-gray-700
                                      text-fg-gray-muted rounded-full capitalize">
                       {dispute.reason.replace(/_/g,' ')}
                     </span>
                   </div>
 
-                  <p className="font-semibold text-white">
+                  <p className="font-semibold text-fg-white">
                     {dispute.job_title}
                   </p>
 
@@ -260,7 +260,7 @@ export default function AdminDisputes() {
                       </span>
                     </span>
                     {dispute.job_amount && (
-                      <span className="text-white font-bold">
+                      <span className="text-fg-white font-bold">
                         ${parseFloat(dispute.job_amount).toFixed(2)}
                       </span>
                     )}
@@ -273,7 +273,7 @@ export default function AdminDisputes() {
                 {/* Actions */}
                 <div className="flex flex-col gap-2 items-end shrink-0">
                   <div className="flex gap-2 flex-wrap justify-end">
-                    <div className="flex gap-1.5 text-xs text-gray-500">
+                    <div className="flex gap-1.5 text-xs text-fg-gray-muted">
                       <span title={t('adminDisputes.evidenceTitle')}>
                         📎 {t('adminDisputes.evidence', { count: dispute.evidence_count })}
                       </span>
@@ -288,9 +288,9 @@ export default function AdminDisputes() {
                       <button
                         onClick={() => handleStartReview(dispute.id)}
                         disabled={acting === dispute.id}
-                        className="px-3 py-1.5 bg-blue-900 text-fg-blue
+                        className="px-3 py-1.5 bg-surf-blue-900 text-fg-blue
                                    text-xs font-semibold rounded-lg
-                                   hover:bg-blue-800 disabled:opacity-50
+                                   hover:bg-surf-blue-800 disabled:opacity-85
                                    transition"
                       >
                         {acting === dispute.id ? '...' : t('adminDisputes.startReview')}
@@ -302,18 +302,18 @@ export default function AdminDisputes() {
                     {dispute.status === 'resolved' && reopenFor !== dispute.id && (
                       <button
                         onClick={() => { setReopenFor(dispute.id); setReopenReason(''); setReopenError(null); }}
-                        className="px-3 py-1.5 bg-amber-900 text-fg-amber
+                        className="px-3 py-1.5 bg-surf-amber-900 text-fg-amber
                                    text-xs font-semibold rounded-lg
-                                   hover:bg-amber-800 transition"
+                                   hover:bg-surf-amber-800 transition"
                       >
                         {t('adminDisputes.reopen')}
                       </button>
                     )}
                     <Link
                       to={`/admin/disputes/${dispute.id}`}
-                      className="px-3 py-1.5 bg-orange-900 text-fg-orange
+                      className="px-3 py-1.5 bg-surf-orange-900 text-fg-orange
                                  text-xs font-semibold rounded-lg
-                                 hover:bg-orange-800 transition"
+                                 hover:bg-surf-orange-800 transition"
                     >
                       {t('common.view')} →
                     </Link>
@@ -322,14 +322,14 @@ export default function AdminDisputes() {
               </div>
 
               {dispute.status === 'resolved' && reopenFor === dispute.id && (
-                <div className="mt-3 pt-3 border-t border-gray-700">
+                <div className="mt-3 pt-3 border-t border-line-gray-700">
                   <input
                     type="text"
                     value={reopenReason}
                     onChange={e => { setReopenReason(e.target.value); setReopenError(null); }}
                     maxLength={2000}
                     placeholder={t('adminDisputes.reopenReasonPh')}
-                    className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 mb-2"
+                    className="w-full px-3 py-2 bg-surf-gray-700 border border-line-gray-600 rounded-lg text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 mb-2"
                   />
                   {reopenError && (
                     <p className="text-xs text-fg-red-muted mb-2">{reopenError}</p>
@@ -338,24 +338,24 @@ export default function AdminDisputes() {
                     <button
                       onClick={() => handleReopenResolved(dispute.id)}
                       disabled={acting === dispute.id}
-                      className="px-3 py-1.5 bg-amber-500 text-white text-xs font-semibold rounded-lg hover:bg-amber-600 disabled:opacity-50 transition"
+                      className="px-3 py-1.5 bg-solid-amber text-on-solid text-xs font-semibold rounded-lg hover:bg-solid-amber-hover disabled:opacity-85 transition"
                     >
                       {acting === dispute.id ? '...' : t('adminDisputes.reopenConfirm')}
                     </button>
                     <button
                       onClick={() => { setReopenFor(null); setReopenReason(''); setReopenError(null); }}
-                      className="px-3 py-1.5 bg-gray-700 text-fg-gray text-xs font-semibold rounded-lg hover:bg-gray-600 transition"
+                      className="px-3 py-1.5 bg-surf-gray-700 text-fg-gray text-xs font-semibold rounded-lg hover:bg-surf-gray-600 transition"
                     >
                       {t('common.cancel')}
                     </button>
                   </div>
-                  <p className="text-xs text-gray-500 mt-2">{t('adminDisputes.reopenMoneyNote')}</p>
+                  <p className="text-xs text-fg-gray-muted mt-2">{t('adminDisputes.reopenMoneyNote')}</p>
                 </div>
               )}
 
               {/* Evidence deadline indicator */}
               {dispute.status === 'open' && dispute.evidence_deadline && (
-                <div className="mt-3 pt-3 border-t border-gray-700
+                <div className="mt-3 pt-3 border-t border-line-gray-700
                                 flex items-center gap-2">
                   <AlertTriangle size={12} className="text-fg-yellow-muted" />
                   <p className="text-xs text-fg-yellow-muted">

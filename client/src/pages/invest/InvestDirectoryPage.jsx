@@ -49,7 +49,7 @@ export default function InvestDirectoryPage() {
   return (
     <PageShell>
       <div className="mx-auto max-w-5xl px-4 py-8">
-        <h1 className="text-2xl font-bold text-white">{t('invest.directory.title')}</h1>
+        <h1 className="text-2xl font-bold text-fg-white">{t('invest.directory.title')}</h1>
         <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{t('invest.directory.intro')}</p>
 
         {!projection && loading ? <InvestLoading label={t('invest.common.loading')} /> : null}
@@ -63,8 +63,8 @@ export default function InvestDirectoryPage() {
         {access.investEnabled ? (
           <div className="mt-6 flex flex-col gap-6">
             {/* Slice 5g, 732: planned participation explanation. */}
-            <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
-              <h2 className="text-base font-semibold text-white">{t('invest.directory.participation.title')}</h2>
+            <section className="rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-5">
+              <h2 className="text-base font-semibold text-fg-white">{t('invest.directory.participation.title')}</h2>
               <ul className="mt-3 flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-fg-gray">
                 <li>{t('invest.directory.participation.creditOnly')}</li>
                 <li>{t('invest.directory.participation.structure')}</li>
@@ -80,7 +80,7 @@ export default function InvestDirectoryPage() {
                 id="invest-sort"
                 value={sort}
                 onChange={(event) => setSort(SORTS.includes(event.target.value) ? event.target.value : 'publication_date')}
-                className="rounded-lg border border-gray-600 bg-gray-800 px-3 py-2 text-sm text-white focus:border-orange-500 focus:outline-none"
+                className="rounded-lg border border-line-gray-600 bg-surf-gray-800 px-3 py-2 text-sm text-fg-white focus:border-line-orange-500 focus:outline-none"
               >
                 <option value="publication_date">{t('invest.directory.sort.publicationDate')}</option>
                 <option value="closing_date">{t('invest.directory.sort.closingDate')}</option>
@@ -105,10 +105,10 @@ export default function InvestDirectoryPage() {
                 {opportunities.map((opportunity) => {
                   const progress = fundingProgress(opportunity.targetCents, opportunity.reservedCents, opportunity.completedCents);
                   return (
-                    <li key={opportunity.id} className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
+                    <li key={opportunity.id} className="rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-5">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                          <h2 className="text-lg font-semibold text-white">{opportunity.title}</h2>
+                          <h2 className="text-lg font-semibold text-fg-white">{opportunity.title}</h2>
                           <p className="mt-1 text-sm text-fg-gray">
                             {opportunity.entityName || t('invest.directory.entityUnknown')}
                             {opportunity.entityActivity ? ` (${opportunity.entityActivity})` : ''}
@@ -116,30 +116,30 @@ export default function InvestDirectoryPage() {
                           </p>
                           <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{opportunity.purpose}</p>
                         </div>
-                        <span className="rounded-full bg-gray-800 px-3 py-1 text-xs font-semibold text-fg-gray-strong">
+                        <span className="rounded-full bg-surf-gray-800 px-3 py-1 text-xs font-semibold text-fg-gray-strong">
                           {opportunityStatusLabel(opportunity.status, t)}
                         </span>
                       </div>
                       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
                         <div>
                           <dt className="text-fg-gray-muted">{t('invest.directory.card.target')}</dt>
-                          <dd className="mt-1 font-semibold text-white">{formatInvestCents(opportunity.targetCents, 'USD')}</dd>
+                          <dd className="mt-1 font-semibold text-fg-white">{formatInvestCents(opportunity.targetCents, 'USD')}</dd>
                         </div>
                         <div>
                           <dt className="text-fg-gray-muted">{t('invest.directory.card.minimum')}</dt>
-                          <dd className="mt-1 font-semibold text-white">{formatInvestCents(opportunity.minimumCents, 'USD')}</dd>
+                          <dd className="mt-1 font-semibold text-fg-white">{formatInvestCents(opportunity.minimumCents, 'USD')}</dd>
                         </div>
                         <div>
                           <dt className="text-fg-gray-muted">{t('invest.directory.card.deadline')}</dt>
-                          <dd className="mt-1 font-semibold text-white">{formatInvestDate(opportunity.deadlineAt) || t('invest.common.notSet')}</dd>
+                          <dd className="mt-1 font-semibold text-fg-white">{formatInvestDate(opportunity.deadlineAt) || t('invest.common.notSet')}</dd>
                         </div>
                         <div>
                           <dt className="text-fg-gray-muted">{t('invest.directory.card.structure')}</dt>
-                          <dd className="mt-1 font-semibold text-white">{t('invest.common.structure.revenueShare')}</dd>
+                          <dd className="mt-1 font-semibold text-fg-white">{t('invest.common.structure.revenueShare')}</dd>
                         </div>
                       </dl>
                       <div className="mt-4">
-                        <div className="h-2 w-full overflow-hidden rounded-full bg-gray-800" aria-hidden="true">
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-surf-gray-800" aria-hidden="true">
                           <div className="h-2 rounded-full bg-orange-500" style={{ width: `${progress.percent}%` }} />
                         </div>
                         <p className="mt-2 text-xs text-fg-gray-muted">
@@ -156,7 +156,7 @@ export default function InvestDirectoryPage() {
                       <div className="mt-4">
                         <Link
                           to={`/invest/opportunities/${opportunity.id}`}
-                          className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600"
+                          className="rounded-lg bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover"
                         >
                           {t('invest.directory.card.view')}
                         </Link>

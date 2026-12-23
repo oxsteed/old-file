@@ -33,29 +33,29 @@ import Customer360Panel from './Customer360Panel';
 import { SuggestDropdown } from '../SuggestDropdown';
 
 const STATUS = {
-  open: ['Open', 'border-blue-500/30 bg-blue-500/10 text-fg-blue-strong'],
-  pending: ['Pending', 'border-amber-500/30 bg-amber-500/10 text-fg-amber-strong'],
-  reopened: ['Reopened', 'border-orange-500/30 bg-orange-500/10 text-fg-orange-strong'],
-  in_progress: ['In progress', 'border-orange-500/30 bg-orange-500/10 text-fg-orange-strong'],
-  waiting_for_customer: ['Waiting for customer', 'border-amber-500/30 bg-amber-500/10 text-fg-amber-strong'],
-  waiting_for_agent: ['Waiting for agent', 'border-purple-500/30 bg-purple-500/10 text-fg-purple-strong'],
-  escalated: ['Escalated', 'border-red-500/30 bg-red-500/10 text-fg-red-strong'],
-  resolved: ['Resolved', 'border-emerald-500/30 bg-emerald-500/10 text-fg-emerald-strong'],
+  open: ['Open', 'border-line-blue-500/65 bg-blue-500/10 text-fg-blue-strong'],
+  pending: ['Pending', 'border-line-amber-500/65 bg-amber-500/10 text-fg-amber-strong'],
+  reopened: ['Reopened', 'border-line-orange-500/65 bg-orange-500/10 text-fg-orange-strong'],
+  in_progress: ['In progress', 'border-line-orange-500/65 bg-orange-500/10 text-fg-orange-strong'],
+  waiting_for_customer: ['Waiting for customer', 'border-line-amber-500/65 bg-amber-500/10 text-fg-amber-strong'],
+  waiting_for_agent: ['Waiting for agent', 'border-line-purple-500/65 bg-purple-500/10 text-fg-purple-strong'],
+  escalated: ['Escalated', 'border-line-red-500/65 bg-red-500/10 text-fg-red-strong'],
+  resolved: ['Resolved', 'border-line-emerald-500/65 bg-emerald-500/10 text-fg-emerald-strong'],
   closed: ['Closed', 'border-slate-500/30 bg-slate-500/10 text-fg-slate'],
-  merged: ['Merged', 'border-violet-500/30 bg-violet-500/10 text-fg-violet-strong'],
+  merged: ['Merged', 'border-line-violet-500/65 bg-violet-500/10 text-fg-violet-strong'],
 };
 
 const PRIORITY = {
   urgent: 'text-fg-red',
   high: 'text-fg-orange',
   normal: 'text-fg-slate',
-  low: 'text-slate-500',
+  low: 'text-fg-slate-muted',
 };
 
 const CONVERSATION_PAGE_SIZE = 100;
 
 function statusBadge(status, t) {
-  const [label, className] = STATUS[status] || [status || 'Unknown', 'border-slate-700 bg-slate-800 text-fg-slate'];
+  const [label, className] = STATUS[status] || [status || 'Unknown', 'border-line-slate-700 bg-surf-slate-800 text-fg-slate'];
   return <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${className}`}>{t ? t(`support.workspace.status.${status}`, { defaultValue: label }) : label}</span>;
 }
 
@@ -1170,8 +1170,8 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
   const categories = useMemo(() => Array.from(new Set(conversations.map((row) => row.category || 'general'))).sort(), [conversations]);
 
   return (
-    <section className={`${embedded ? '' : 'min-h-[72vh]'} overflow-hidden rounded-[28px] border border-slate-800 bg-slate-950/90 text-white shadow-2xl`}>
-      <div className="border-b border-slate-800 bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 p-5 sm:p-6">
+    <section className={`${embedded ? '' : 'min-h-[72vh]'} overflow-hidden rounded-[28px] border border-line-slate-800 bg-surf-slate-950/90 text-fg-white shadow-2xl`}>
+      <div className="border-b border-line-slate-800 bg-gradient-to-r from-surf-slate-950 via-surf-slate-900 to-surf-slate-950 p-5 sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-fg-orange">
@@ -1179,10 +1179,10 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-medium ${
                   realtimeStatus === 'connected'
-                    ? 'border-emerald-500/30 bg-emerald-500/10 text-fg-emerald-strong'
+                    ? 'border-line-emerald-500/65 bg-emerald-500/10 text-fg-emerald-strong'
                     : realtimeStatus === 'reconnecting' || realtimeStatus === 'connecting'
-                      ? 'border-amber-500/30 bg-amber-500/10 text-fg-amber-strong'
-                      : 'border-slate-700 bg-slate-900 text-fg-slate-muted'
+                      ? 'border-line-amber-500/65 bg-amber-500/10 text-fg-amber-strong'
+                      : 'border-line-slate-700 bg-surf-slate-900 text-fg-slate-muted'
                 }`}
                 aria-live="polite"
                 title={copy('connectionTitle')}
@@ -1204,7 +1204,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                 type="button"
                 onClick={toggleAvailability}
                 disabled={availabilityBusy}
-                className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold disabled:opacity-50 ${agentEmployment.is_available ? 'border-emerald-500/30 bg-emerald-500/10 text-fg-emerald-strong' : 'border-slate-700 bg-slate-900 text-fg-slate'}`}
+                className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold disabled:opacity-85 ${agentEmployment.is_available ? 'border-line-emerald-500/65 bg-emerald-500/10 text-fg-emerald-strong' : 'border-line-slate-700 bg-surf-slate-900 text-fg-slate'}`}
               >
                 {agentEmployment.is_available ? <Wifi size={15} /> : <WifiOff size={15} />}
                 {agentEmployment.is_available ? copy('onlineForSupport') : copy('goOnline')}
@@ -1214,36 +1214,36 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
               type="button"
               onClick={() => loadConversations()}
               disabled={loading}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-sm text-fg-slate-strong hover:border-orange-500/50 disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-line-slate-700 bg-surf-slate-900 px-4 py-2 text-sm text-fg-slate-strong hover:border-line-orange-500/85 disabled:opacity-85"
             >
               <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> {copy('refresh')}
             </button>
           </div>
         </div>
         {queueError && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red-strong" role="alert">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line-red-500/65 bg-red-500/10 px-4 py-3 text-sm text-fg-red-strong" role="alert">
             <span>{queueError}</span>
-            <button type="button" onClick={() => loadConversations()} disabled={loading} className="rounded-lg border border-red-400/30 px-3 py-1.5 text-xs font-semibold hover:bg-red-500/10 disabled:opacity-50">{copy('tryAgain')}</button>
+            <button type="button" onClick={() => loadConversations()} disabled={loading} className="rounded-lg border border-line-red-400/65 px-3 py-1.5 text-xs font-semibold hover:bg-red-500/10 disabled:opacity-85">{copy('tryAgain')}</button>
           </div>
         )}
-        {queueUpdatedAt && !queueError && <div className="mt-2 text-end text-[11px] text-slate-600">{copy('queueUpdated')} {queueUpdatedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>}
+        {queueUpdatedAt && !queueError && <div className="mt-2 text-end text-[11px] text-fg-slate">{copy('queueUpdated')} {queueUpdatedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>}
         <div className="mt-5 grid grid-cols-3 gap-3">
           {[
             [copy('stats.active'), openCount, Inbox],
             [copy('stats.unassigned'), unassignedCount, AlertTriangle],
             [copy('stats.mine'), mineCount, Lock],
           ].map(([label, value, Icon]) => (
-            <div key={label} className="rounded-2xl border border-slate-800 bg-slate-900/70 p-3 sm:p-4">
+            <div key={label} className="rounded-2xl border border-line-slate-800 bg-surf-slate-900/70 p-3 sm:p-4">
               <Icon size={15} className="text-fg-orange" />
               <div className="mt-2 text-xl font-semibold">{value}</div>
-              <div className="text-xs text-slate-500">{label}</div>
+              <div className="text-xs text-fg-slate-muted">{label}</div>
             </div>
           ))}
         </div>
       </div>
 
       <div className="grid min-h-[620px] grid-cols-1 xl:grid-cols-[390px_minmax(0,1fr)]">
-        <aside className="border-b border-slate-800 p-4 xl:border-b-0 xl:border-e">
+        <aside className="border-b border-line-slate-800 p-4 xl:border-b-0 xl:border-e">
           <div
             className="relative"
             ref={(el) => { queueSearchRef.current = el ? el.querySelector('input') : null; }}
@@ -1260,9 +1260,9 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
               ariaLabel={copy('searchPlaceholder')}
             />
           </div>
-          <p className="mt-2 text-[11px] text-slate-600">{copy('shortcuts')}: <span className="text-fg-slate-muted">/</span> {copy('shortcutSearch')} · <span className="text-fg-slate-muted">j/k</span> {copy('shortcutMove')} · <span className="text-fg-slate-muted">r</span> {copy('shortcutReply')}</p>
+          <p className="mt-2 text-[11px] text-fg-slate">{copy('shortcuts')}: <span className="text-fg-slate-muted">/</span> {copy('shortcutSearch')} · <span className="text-fg-slate-muted">j/k</span> {copy('shortcutMove')} · <span className="text-fg-slate-muted">r</span> {copy('shortcutReply')}</p>
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
+            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-2 text-xs">
               <option value="active">{copy('status.active')}</option>
               <option value="all">{copy('allStatuses')}</option>
               <option value="pending">{copy('status.pending')}</option>
@@ -1274,27 +1274,27 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
               <option value="resolved">{copy('status.resolved')}</option>
               <option value="merged">{copy('status.merged')}</option>
             </select>
-            <select value={ownershipFilter} onChange={(event) => setOwnershipFilter(event.target.value)} className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
+            <select value={ownershipFilter} onChange={(event) => setOwnershipFilter(event.target.value)} className="rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-2 text-xs">
               <option value="all">{copy('allOwners')}</option>
               <option value="mine">{copy('assignedToMe')}</option>
               <option value="unassigned">{copy('stats.unassigned')}</option>
             </select>
-            <select value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)} className="col-span-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
+            <select value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)} className="col-span-2 rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-2 text-xs">
               <option value="all">{copy('allPriorities')}</option>
               <option value="urgent">{copy('priority.urgent')}</option>
               <option value="high">{copy('priority.high')}</option>
               <option value="normal">{copy('priority.normal')}</option>
               <option value="low">{copy('priority.low')}</option>
             </select>
-            <select value={messageFilter} onChange={(event) => setMessageFilter(event.target.value)} className="col-span-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
+            <select value={messageFilter} onChange={(event) => setMessageFilter(event.target.value)} className="col-span-2 rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-2 text-xs">
               <option value="all">{copy('allMessages')}</option>
               <option value="unread">{copy('unreadCustomer')}</option>
             </select>
-            <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} className="col-span-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
+            <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} className="col-span-2 rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-2 text-xs">
               <option value="all">{copy('allCategories')}</option>
               {categories.map((category) => <option key={category} value={category}>{category.replace(/_/g, ' ')}</option>)}
             </select>
-            <select value={channelFilter} onChange={(event) => setChannelFilter(event.target.value)} className="col-span-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
+            <select value={channelFilter} onChange={(event) => setChannelFilter(event.target.value)} className="col-span-2 rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-2 text-xs">
               <option value="all">{copy('allChannels')}</option>
               <option value="web_chat">{copy('channels.webChat')}</option>
               <option value="email">{copy('channels.email')}</option>
@@ -1306,7 +1306,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
 
           <div className="mt-4 max-h-[520px] space-y-2 overflow-y-auto pe-1">
             {!loading && visibleConversations.length === 0 && (
-              <div className="rounded-2xl border border-dashed border-slate-700 p-6 text-center text-sm text-slate-500">
+              <div className="rounded-2xl border border-dashed border-line-slate-700 p-6 text-center text-sm text-fg-slate-muted">
                 {queueError ? copy('queueUnavailable') : copy('noMatches')}
               </div>
             )}
@@ -1315,12 +1315,12 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                 type="button"
                 key={conversation.id}
                 onClick={() => setSelectedId(conversation.id)}
-                className={`w-full rounded-2xl border p-4 text-start transition ${selectedId === conversation.id ? 'border-orange-500/50 bg-orange-500/10' : 'border-slate-800 bg-slate-900/65 hover:border-slate-700'}`}
+                className={`w-full rounded-2xl border p-4 text-start transition ${selectedId === conversation.id ? 'border-line-orange-500/85 bg-orange-500/10' : 'border-line-slate-800 bg-surf-slate-900/65 hover:border-line-slate-700'}`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="truncate text-sm font-semibold">{conversation.customer_name || conversation.customer_email || copy('customer')}</div>
-                    <div className="mt-1 truncate text-xs text-slate-500">{conversation.subject}</div>
+                    <div className="mt-1 truncate text-xs text-fg-slate-muted">{conversation.subject}</div>
                   </div>
                   <span className={`text-[11px] font-semibold uppercase ${PRIORITY[conversation.priority] || 'text-fg-slate-muted'}`}>{conversation.priority || copy('priority.normal')}</span>
                 </div>
@@ -1328,14 +1328,14 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                 <div className="mt-3 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     {statusBadge(conversation.status, t)}
-                    <span className="rounded-full border border-slate-700 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">{conversation.channel || copy('channels.webChat')}</span>
+                    <span className="rounded-full border border-line-slate-700 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-fg-slate-muted">{conversation.channel || copy('channels.webChat')}</span>
                     {Number(conversation.unread_count || 0) > 0 && (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-orange-500/30 bg-orange-500/10 px-2 py-1 text-[11px] font-semibold text-fg-orange-strong" aria-label={copy('unreadAria', { count: conversation.unread_count })}>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-line-orange-500/65 bg-orange-500/10 px-2 py-1 text-[11px] font-semibold text-fg-orange-strong" aria-label={copy('unreadAria', { count: conversation.unread_count })}>
                         <MessageSquare size={11} /> {copy('newCount', { count: conversation.unread_count })}
                       </span>
                     )}
                   </div>
-                  <span className="text-[11px] text-slate-600">{formatWhen(conversation.updated_at || conversation.created_at)}</span>
+                  <span className="text-[11px] text-fg-slate">{formatWhen(conversation.updated_at || conversation.created_at)}</span>
                 </div>
               </button>
             ))}
@@ -1344,7 +1344,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                 type="button"
                 onClick={() => loadConversations({ quiet: true, append: true })}
                 disabled={loadingMore}
-                className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-fg-slate transition hover:border-orange-500/50 disabled:opacity-50"
+                className="w-full rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-2 text-xs font-semibold text-fg-slate transition hover:border-line-orange-500/85 disabled:opacity-85"
               >
                 {loadingMore ? copy('loadingMore') : copy('loadMore')}
               </button>
@@ -1357,11 +1357,11 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
             <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
               <UserRound size={42} className="text-slate-700" />
               <h3 className="mt-4 text-lg font-semibold">{copy('selectConversation')}</h3>
-              <p className="mt-2 max-w-md text-sm text-slate-500">{copy('selectDescription')}</p>
+              <p className="mt-2 max-w-md text-sm text-fg-slate-muted">{copy('selectDescription')}</p>
             </div>
           ) : (
             <>
-              <header className="border-b border-slate-800 p-5">
+              <header className="border-b border-line-slate-800 p-5">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -1371,47 +1371,47 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                     <h3 className="mt-3 text-xl font-semibold">{selected.subject}</h3>
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-fg-slate-muted">
                       <span>{selected.customer_name || copy('customer')} · {selected.customer_email || copy('noEmail')}</span>
-                      {selected.customer_email && <button type="button" onClick={() => copyContextValue(selected.customer_email, copy('email'))} className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2 py-1 text-[11px] text-fg-slate hover:border-orange-500/50" title={copy('copyCustomerEmail')}><Copy size={11} /> {copy('email')}</button>}
-                      <button type="button" onClick={() => copyContextValue(selected.id, copy('conversationId'))} className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2 py-1 text-[11px] text-fg-slate hover:border-orange-500/50" title={copy('copyConversationId')}><Copy size={11} /> {copy('id')}</button>
+                      {selected.customer_email && <button type="button" onClick={() => copyContextValue(selected.customer_email, copy('email'))} className="inline-flex items-center gap-1 rounded-lg border border-line-slate-700 px-2 py-1 text-[11px] text-fg-slate hover:border-line-orange-500/85" title={copy('copyCustomerEmail')}><Copy size={11} /> {copy('email')}</button>}
+                      <button type="button" onClick={() => copyContextValue(selected.id, copy('conversationId'))} className="inline-flex items-center gap-1 rounded-lg border border-line-slate-700 px-2 py-1 text-[11px] text-fg-slate hover:border-line-orange-500/85" title={copy('copyConversationId')}><Copy size={11} /> {copy('id')}</button>
                     </div>
                     <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                      <span className="rounded-full border border-slate-700 bg-slate-900/80 px-2.5 py-1 text-fg-slate">
+                      <span className="rounded-full border border-line-slate-700 bg-surf-slate-900/80 px-2.5 py-1 text-fg-slate">
                         {selected.customerHistory?.previousConversationCount > 0
                           ? copy('returningCustomer', { count: selected.customerHistory.previousConversationCount })
                           : copy('noPriorConversations')}
                       </span>
-                      <span className="rounded-full border border-slate-700 bg-slate-900/80 px-2.5 py-1 text-fg-slate">
+                      <span className="rounded-full border border-line-slate-700 bg-surf-slate-900/80 px-2.5 py-1 text-fg-slate">
                         {selected.category || 'general'}
                       </span>
-                      <span className="rounded-full border border-blue-500/30 bg-blue-500/10 px-2.5 py-1 text-fg-blue-strong">
+                      <span className="rounded-full border border-line-blue-500/65 bg-blue-500/10 px-2.5 py-1 text-fg-blue-strong">
                         {copy('channel')} · {selected.channel || copy('channels.webChat')}
                       </span>
-                      <span className="rounded-full border border-slate-700 bg-slate-900/80 px-2.5 py-1 text-fg-slate">
+                      <span className="rounded-full border border-line-slate-700 bg-surf-slate-900/80 px-2.5 py-1 text-fg-slate">
                         {selected.customer_message_count || 0} {copy('customerMessages')} · {selected.agent_message_count || 0} {copy('supportMessages')}
                       </span>
                       {selected.review && (
-                        <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-fg-emerald-strong">
+                        <span className="rounded-full border border-line-emerald-500/65 bg-emerald-500/10 px-2.5 py-1 text-fg-emerald-strong">
                           {copy('reviewed')} · {selected.review.rating}/5
                         </span>
                       )}
                       {selected.emailDelivery && Number(selected.emailDelivery.failed || 0) > 0 && (
-                        <span className="rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-fg-red-strong" title={copy('emailDeliveryAttention')}>
+                        <span className="rounded-full border border-line-red-500/65 bg-red-500/10 px-2.5 py-1 text-fg-red-strong" title={copy('emailDeliveryAttention')}>
                           {copy('emailDeliveryIssue')} · {selected.emailDelivery.failed} {copy('failed')}
                         </span>
                       )}
                       {selected.emailDelivery && Number(selected.emailDelivery.pending || 0) > 0 && (
-                        <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-fg-amber-strong" title={copy('emailQueued')}>
+                        <span className="rounded-full border border-line-amber-500/65 bg-amber-500/10 px-2.5 py-1 text-fg-amber-strong" title={copy('emailQueued')}>
                           {copy('emailRetryQueued')} · {selected.emailDelivery.pending} {copy('pending')}
                         </span>
                       )}
                       {channelDeliveries.filter((delivery) => ['failed', 'not_configured'].includes(delivery.status)).map((delivery) => (
-                        <span key={delivery.id} className="inline-flex items-center gap-2 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-fg-red-strong" title={delivery.error_message || copy('channelDeliveryAttention')}>
+                        <span key={delivery.id} className="inline-flex items-center gap-2 rounded-full border border-line-red-500/65 bg-red-500/10 px-2.5 py-1 text-fg-red-strong" title={delivery.error_message || copy('channelDeliveryAttention')}>
                           {delivery.channel.toUpperCase()} {copy('delivery')} {delivery.status === 'not_configured' ? copy('notConfigured') : copy('failed')}
-                          <button type="button" onClick={() => retryChannelDelivery(delivery.id)} disabled={channelRetryBusy} className="font-semibold underline disabled:opacity-50">{copy('retry')}</button>
+                          <button type="button" onClick={() => retryChannelDelivery(delivery.id)} disabled={channelRetryBusy} className="font-semibold underline disabled:opacity-85">{copy('retry')}</button>
                         </span>
                       ))}
                     </div>
-                    <div className="mt-2 flex flex-wrap gap-4 text-xs text-slate-600">
+                    <div className="mt-2 flex flex-wrap gap-4 text-xs text-fg-slate">
                       <span>{copy('opened')} {formatWhen(selected.created_at)}</span>
                       <span>{selected.agent_name ? copy('assignedTo', { name: selected.agent_name }) : copy('stats.unassigned')}</span>
                       {selected.first_response_at && <span>{copy('firstResponse')} {formatWhen(selected.first_response_at)}</span>}
@@ -1423,19 +1423,19 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                         admins use; never shown when the conversation links
                         no booking. */}
                     {linkedBookingId && (
-                      <div className="mt-3 rounded-xl border border-orange-500/30 bg-orange-500/5 p-3" data-track-private>
+                      <div className="mt-3 rounded-xl border border-line-orange-500/65 bg-orange-500/5 p-3" data-track-private>
                         <p className="text-xs font-semibold uppercase tracking-wide text-fg-orange-strong">{copy('linkedBookingTitle')}</p>
                         {linkedBookingError && <p className="mt-1 text-xs text-fg-red">{t('adminSupportBooking.loadFailed')}</p>}
                         {!linkedBooking && !linkedBookingError && <p className="mt-1 text-xs text-fg-slate-muted">{t('adminSupportBooking.loading')}</p>}
                         {linkedBooking?.booking && (
                           <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs text-fg-slate sm:grid-cols-2">
-                            <div><dt className="text-slate-500">{t('adminSupportBooking.service')}</dt><dd className="font-medium text-fg-slate-strong">{linkedBooking.booking.serviceName || '—'}</dd></div>
-                            <div><dt className="text-slate-500">{t('adminSupportBooking.status')}</dt><dd>{linkedBooking.booking.status}</dd></div>
-                            <div><dt className="text-slate-500">{t('adminSupportBooking.requestedDate')}</dt><dd>{linkedBooking.booking.requestedDate ? new Date(`${linkedBooking.booking.requestedDate}T12:00:00`).toLocaleDateString(i18n.language) : '—'}{linkedBooking.booking.requestedStartTime ? ` · ${linkedBooking.booking.requestedStartTime}` : ''}</dd></div>
-                            <div><dt className="text-slate-500">{t('adminSupportBooking.customer')}</dt><dd>{linkedBooking.booking.customer?.name || linkedBooking.booking.customer?.email || '—'}</dd></div>
-                            <div><dt className="text-slate-500">{t('adminSupportBooking.helper')}</dt><dd>{linkedBooking.booking.helper?.name || linkedBooking.booking.helper?.email || t('adminSupportBooking.unassigned')}</dd></div>
-                            <div><dt className="text-slate-500">{t('adminSupportBooking.paymentStatus')}</dt><dd>{linkedBooking.payment?.status || '—'}{linkedBooking.payment?.amountCents != null ? ` · ${new Intl.NumberFormat(i18n.language || 'en', { style: 'currency', currency: 'USD' }).format(linkedBooking.payment.amountCents / 100)}` : ''}</dd></div>
-                            {linkedBooking.job && <div><dt className="text-slate-500">{t('adminSupportBooking.convertedJob')}</dt><dd>{linkedBooking.job.title || linkedBooking.job.id} · {linkedBooking.job.status}</dd></div>}
+                            <div><dt className="text-fg-slate-muted">{t('adminSupportBooking.service')}</dt><dd className="font-medium text-fg-slate-strong">{linkedBooking.booking.serviceName || '—'}</dd></div>
+                            <div><dt className="text-fg-slate-muted">{t('adminSupportBooking.status')}</dt><dd>{linkedBooking.booking.status}</dd></div>
+                            <div><dt className="text-fg-slate-muted">{t('adminSupportBooking.requestedDate')}</dt><dd>{linkedBooking.booking.requestedDate ? new Date(`${linkedBooking.booking.requestedDate}T12:00:00`).toLocaleDateString(i18n.language) : '—'}{linkedBooking.booking.requestedStartTime ? ` · ${linkedBooking.booking.requestedStartTime}` : ''}</dd></div>
+                            <div><dt className="text-fg-slate-muted">{t('adminSupportBooking.customer')}</dt><dd>{linkedBooking.booking.customer?.name || linkedBooking.booking.customer?.email || '—'}</dd></div>
+                            <div><dt className="text-fg-slate-muted">{t('adminSupportBooking.helper')}</dt><dd>{linkedBooking.booking.helper?.name || linkedBooking.booking.helper?.email || t('adminSupportBooking.unassigned')}</dd></div>
+                            <div><dt className="text-fg-slate-muted">{t('adminSupportBooking.paymentStatus')}</dt><dd>{linkedBooking.payment?.status || '—'}{linkedBooking.payment?.amountCents != null ? ` · ${new Intl.NumberFormat(i18n.language || 'en', { style: 'currency', currency: 'USD' }).format(linkedBooking.payment.amountCents / 100)}` : ''}</dd></div>
+                            {linkedBooking.job && <div><dt className="text-fg-slate-muted">{t('adminSupportBooking.convertedJob')}</dt><dd>{linkedBooking.job.title || linkedBooking.job.id} · {linkedBooking.job.status}</dd></div>}
                           </dl>
                         )}
                       </div>
@@ -1445,47 +1445,47 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                         Same redacted read admins use; never shown when
                         the conversation links no tool booking. */}
                     {linkedToolBookingId && (
-                      <div className="mt-3 rounded-xl border border-orange-500/30 bg-orange-500/5 p-3" data-track-private>
+                      <div className="mt-3 rounded-xl border border-line-orange-500/65 bg-orange-500/5 p-3" data-track-private>
                         <p className="text-xs font-semibold uppercase tracking-wide text-fg-orange-strong">{copy('linkedToolBookingTitle')}</p>
                         {linkedToolBookingError && <p className="mt-1 text-xs text-fg-red">{t('adminSupportBooking.loadFailed')}</p>}
                         {!linkedToolBooking && !linkedToolBookingError && <p className="mt-1 text-xs text-fg-slate-muted">{t('adminSupportBooking.loading')}</p>}
                         {linkedToolBooking?.toolBooking && (
                           <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs text-fg-slate sm:grid-cols-2">
-                            <div><dt className="text-slate-500">{t('adminSupportBooking.tool')}</dt><dd className="font-medium text-fg-slate-strong">{linkedToolBooking.toolBooking.toolName || '—'}</dd></div>
-                            <div><dt className="text-slate-500">{t('adminSupportBooking.status')}</dt><dd>{linkedToolBooking.toolBooking.status}</dd></div>
-                            <div><dt className="text-slate-500">{t('adminSupportBooking.rentalDates')}</dt><dd>{linkedToolBooking.toolBooking.startDate ? new Date(`${linkedToolBooking.toolBooking.startDate}T12:00:00`).toLocaleDateString(i18n.language) : '—'}{linkedToolBooking.toolBooking.endDate ? ` - ${new Date(`${linkedToolBooking.toolBooking.endDate}T12:00:00`).toLocaleDateString(i18n.language)}` : ''}</dd></div>
-                            <div><dt className="text-slate-500">{t('adminSupportBooking.renter')}</dt><dd>{linkedToolBooking.toolBooking.renter?.name || linkedToolBooking.toolBooking.renter?.email || '—'}</dd></div>
-                            <div><dt className="text-slate-500">{t('adminSupportBooking.owner')}</dt><dd>{linkedToolBooking.toolBooking.owner?.name || linkedToolBooking.toolBooking.owner?.email || '—'}</dd></div>
-                            <div><dt className="text-slate-500">{t('adminSupportBooking.totalPrice')}</dt><dd>{linkedToolBooking.toolBooking.totalPrice != null ? new Intl.NumberFormat(i18n.language || 'en', { style: 'currency', currency: 'USD' }).format(Number(linkedToolBooking.toolBooking.totalPrice)) : '—'}</dd></div>
+                            <div><dt className="text-fg-slate-muted">{t('adminSupportBooking.tool')}</dt><dd className="font-medium text-fg-slate-strong">{linkedToolBooking.toolBooking.toolName || '—'}</dd></div>
+                            <div><dt className="text-fg-slate-muted">{t('adminSupportBooking.status')}</dt><dd>{linkedToolBooking.toolBooking.status}</dd></div>
+                            <div><dt className="text-fg-slate-muted">{t('adminSupportBooking.rentalDates')}</dt><dd>{linkedToolBooking.toolBooking.startDate ? new Date(`${linkedToolBooking.toolBooking.startDate}T12:00:00`).toLocaleDateString(i18n.language) : '—'}{linkedToolBooking.toolBooking.endDate ? ` - ${new Date(`${linkedToolBooking.toolBooking.endDate}T12:00:00`).toLocaleDateString(i18n.language)}` : ''}</dd></div>
+                            <div><dt className="text-fg-slate-muted">{t('adminSupportBooking.renter')}</dt><dd>{linkedToolBooking.toolBooking.renter?.name || linkedToolBooking.toolBooking.renter?.email || '—'}</dd></div>
+                            <div><dt className="text-fg-slate-muted">{t('adminSupportBooking.owner')}</dt><dd>{linkedToolBooking.toolBooking.owner?.name || linkedToolBooking.toolBooking.owner?.email || '—'}</dd></div>
+                            <div><dt className="text-fg-slate-muted">{t('adminSupportBooking.totalPrice')}</dt><dd>{linkedToolBooking.toolBooking.totalPrice != null ? new Intl.NumberFormat(i18n.language || 'en', { style: 'currency', currency: 'USD' }).format(Number(linkedToolBooking.toolBooking.totalPrice)) : '—'}</dd></div>
                           </dl>
                         )}
                       </div>
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" onClick={downloadTranscript} disabled={downloadBusy} className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-fg-slate hover:border-orange-500/50 disabled:opacity-50" title={copy('downloadTranscript')}>
+                    <button type="button" onClick={downloadTranscript} disabled={downloadBusy} className="inline-flex items-center gap-2 rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-2 text-xs text-fg-slate hover:border-line-orange-500/85 disabled:opacity-85" title={copy('downloadTranscript')}>
                       <Download size={13} /> {downloadBusy ? copy('preparing') : copy('download')}
                     </button>
-                    <button type="button" onClick={() => downloadTranscript(true)} disabled={downloadBusy} className="inline-flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-fg-amber-strong hover:border-amber-400/60 disabled:opacity-50" title={copy('downloadCaseRecord')}>
+                    <button type="button" onClick={() => downloadTranscript(true)} disabled={downloadBusy} className="inline-flex items-center gap-2 rounded-xl border border-line-amber-500/65 bg-amber-500/5 px-3 py-2 text-xs text-fg-amber-strong hover:border-line-amber-400/90 disabled:opacity-85" title={copy('downloadCaseRecord')}>
                       <Download size={13} /> {copy('caseRecord')}
                     </button>
                     {Number(selected.emailDelivery?.failed || 0) > 0 && (
-                      <button type="button" onClick={retryFailedEmails} disabled={emailRetryBusy} className="inline-flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/5 px-3 py-2 text-xs text-fg-red-strong hover:border-red-400/60 disabled:opacity-50" title={copy('retryFailedNotifications')}>
+                      <button type="button" onClick={retryFailedEmails} disabled={emailRetryBusy} className="inline-flex items-center gap-2 rounded-xl border border-line-red-500/65 bg-red-500/5 px-3 py-2 text-xs text-fg-red-strong hover:border-line-red-400/90 disabled:opacity-85" title={copy('retryFailedNotifications')}>
                         <RefreshCw size={13} className={emailRetryBusy ? 'animate-spin' : ''} /> {emailRetryBusy ? copy('retrying') : copy('retryEmail')}
                       </button>
                     )}
                     {!selected.agent_id && !isClosed && (
-                      <button type="button" onClick={claim} disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-3 py-2 text-xs font-semibold hover:bg-orange-500 disabled:opacity-50">
+                      <button type="button" onClick={claim} disabled={busy} className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-3 py-2 text-xs font-semibold hover:bg-orange-500 disabled:opacity-85">
                         <Lock size={13} /> {copy('claim')}
                       </button>
                     )}
                     {selected.agent_id && (isAssignedToMe || isPlatformAdmin) && !isClosed && (
-                      <button type="button" onClick={release} disabled={busy} className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-fg-slate hover:border-slate-600 disabled:opacity-50">
+                      <button type="button" onClick={release} disabled={busy} className="inline-flex items-center gap-2 rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-2 text-xs text-fg-slate hover:border-line-slate-600 disabled:opacity-85">
                         <Unlock size={13} /> {copy('release')}
                       </button>
                     )}
                     {isPlatformAdmin && !isClosed && (
-                      <select value={selected.agent_id || ''} onChange={(event) => assign(event.target.value)} disabled={busy} className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
+                      <select value={selected.agent_id || ''} onChange={(event) => assign(event.target.value)} disabled={busy} className="rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-2 text-xs">
                         <option value="">{copy('assignAgent')}</option>
                         {agents.filter((agent) => agent.status === 'active').map((agent) => (
                           <option key={agent.id} value={agent.id}>{agent.name}{agent.is_available ? ' · online' : ''}</option>
@@ -1497,7 +1497,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
 
                 {/* 289 (D-929): escalation status for this conversation —
                     the current status plus the recorded escalation history. */}
-                <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                <div className="mt-4 rounded-xl border border-line-slate-800 bg-surf-slate-950/60 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="text-xs font-semibold uppercase tracking-wider text-fg-slate-muted">{copy('escalationTitle')}</div>
                     {statusBadge(selected.status, t)}
@@ -1512,7 +1512,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                         <li key={entry.id} className="text-xs text-fg-slate">
                           <span className="font-medium text-fg-slate-strong">{entry.from_agent_name || copy('escalationUnassigned')} → {entry.to_agent_name || copy('escalationUnassigned')}</span>
                           {entry.escalation_reason && <span className="text-fg-slate-muted"> · {entry.escalation_reason}</span>}
-                          <span className="ms-2 text-slate-500">{formatWhen(entry.created_at)}</span>
+                          <span className="ms-2 text-fg-slate-muted">{formatWhen(entry.created_at)}</span>
                         </li>
                       ))}
                     </ul>
@@ -1523,77 +1523,77 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                     to be reassigned. One open request per conversation; the
                     move itself goes through the workspace reassign path. */}
                 {isAssignedToMe && !isClosed && (
-                  <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                  <div className="mt-4 rounded-xl border border-line-slate-800 bg-surf-slate-950/60 p-3">
                     <div className="text-xs font-semibold uppercase tracking-wider text-fg-slate-muted">{copy('reassignTitle')}</div>
                     {openReassignRequest ? (
                       <p className="mt-2 text-xs text-fg-slate">{copy('reassignOpen')} · {copy(`reassignCat.${openReassignRequest.category}`)} · {openReassignRequest.description}</p>
                     ) : (
                       <div className="mt-2 grid gap-2 sm:grid-cols-[180px_1fr_auto] sm:items-end">
-                        <label className="text-[11px] font-medium uppercase tracking-wider text-slate-500">{copy('reassignCategory')}
-                          <select value={reassignForm.category} onChange={(event) => setReassignForm({ ...reassignForm, category: event.target.value })} disabled={reassignBusy} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-xs text-fg-slate-strong">
+                        <label className="text-[11px] font-medium uppercase tracking-wider text-fg-slate-muted">{copy('reassignCategory')}
+                          <select value={reassignForm.category} onChange={(event) => setReassignForm({ ...reassignForm, category: event.target.value })} disabled={reassignBusy} className="mt-1 w-full rounded-lg border border-line-slate-700 bg-surf-slate-900 px-2 py-2 text-xs text-fg-slate-strong">
                             <option value="">{copy('reassignChoose')}</option>
                             {(exceptionKinds?.reassignment_request || []).map((cat) => <option key={cat} value={cat}>{copy(`reassignCat.${cat}`)}</option>)}
                           </select>
                         </label>
-                        <label className="text-[11px] font-medium uppercase tracking-wider text-slate-500">{copy('reassignDescribe')}
-                          <input value={reassignForm.description} onChange={(event) => setReassignForm({ ...reassignForm, description: event.target.value })} maxLength={2000} disabled={reassignBusy} placeholder={copy('reassignDescribePlaceholder')} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-xs text-fg-slate-strong" />
+                        <label className="text-[11px] font-medium uppercase tracking-wider text-fg-slate-muted">{copy('reassignDescribe')}
+                          <input value={reassignForm.description} onChange={(event) => setReassignForm({ ...reassignForm, description: event.target.value })} maxLength={2000} disabled={reassignBusy} placeholder={copy('reassignDescribePlaceholder')} className="mt-1 w-full rounded-lg border border-line-slate-700 bg-surf-slate-900 px-2 py-2 text-xs text-fg-slate-strong" />
                         </label>
-                        <button type="button" onClick={raiseReassignment} disabled={reassignBusy || !reassignForm.category || reassignForm.description.trim().length < 5} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-50">{reassignBusy ? copy('reassignRaising') : copy('reassignSubmit')}</button>
+                        <button type="button" onClick={raiseReassignment} disabled={reassignBusy || !reassignForm.category || reassignForm.description.trim().length < 5} className="rounded-lg bg-solid-blue px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-blue-hover disabled:opacity-85">{reassignBusy ? copy('reassignRaising') : copy('reassignSubmit')}</button>
                       </div>
                     )}
                   </div>
                 )}
 
                 {(isPlatformAdmin || isAssignedToMe) && mergeTargets.length > 0 && !isClosed && (
-                  <div className="mt-4 flex flex-wrap items-end gap-2 rounded-xl border border-violet-500/20 bg-violet-500/5 p-3">
+                  <div className="mt-4 flex flex-wrap items-end gap-2 rounded-xl border border-line-violet-500/55 bg-violet-500/5 p-3">
                     <label className="min-w-[220px] flex-1 text-xs text-fg-slate-muted">{copy('mergeDuplicateInto')}
-                      <select value={mergeTargetId} onChange={(event) => setMergeTargetId(event.target.value)} disabled={mergeBusy} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-fg-slate-strong">
+                      <select value={mergeTargetId} onChange={(event) => setMergeTargetId(event.target.value)} disabled={mergeBusy} className="mt-1 w-full rounded-lg border border-line-slate-700 bg-surf-slate-900 px-3 py-2 text-xs text-fg-slate-strong">
                         <option value="">{copy('chooseConversation')}</option>
                         {mergeTargets.map((conversation) => <option key={conversation.id} value={conversation.id}>{conversation.subject} · {conversation.status}</option>)}
                       </select>
                     </label>
                     <label className="min-w-[220px] flex-1 text-xs text-fg-slate-muted">{copy('reasonOptional')}
-                      <input value={mergeReason} onChange={(event) => setMergeReason(event.target.value)} maxLength={1000} disabled={mergeBusy} placeholder={copy('duplicateRequest')} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-fg-slate-strong" />
+                      <input value={mergeReason} onChange={(event) => setMergeReason(event.target.value)} maxLength={1000} disabled={mergeBusy} placeholder={copy('duplicateRequest')} className="mt-1 w-full rounded-lg border border-line-slate-700 bg-surf-slate-900 px-3 py-2 text-xs text-fg-slate-strong" />
                     </label>
-                    <button type="button" onClick={mergeSelectedConversation} disabled={mergeBusy || !mergeTargetId} className="rounded-lg border border-violet-500/40 bg-violet-500/10 px-3 py-2 text-xs font-semibold text-fg-violet-strong hover:bg-violet-500/20 disabled:opacity-50">{mergeBusy ? copy('merging') : copy('mergeSafely')}</button>
+                    <button type="button" onClick={mergeSelectedConversation} disabled={mergeBusy || !mergeTargetId} className="rounded-lg border border-line-violet-500/75 bg-violet-500/10 px-3 py-2 text-xs font-semibold text-fg-violet-strong hover:bg-violet-500/20 disabled:opacity-85">{mergeBusy ? copy('merging') : copy('mergeSafely')}</button>
                   </div>
                 )}
 
                 {(canReply || isPlatformAdmin) && !isClosed && (
-                  <div className="mt-4 rounded-xl border border-blue-500/20 bg-blue-500/5 p-3">
+                  <div className="mt-4 rounded-xl border border-line-blue-500/55 bg-blue-500/5 p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <div className="text-xs font-semibold uppercase tracking-wider text-fg-blue-strong">{copy('nextActions')}</div>
                         <div className="mt-1 text-xs text-fg-slate-muted">{copy('followUpDescription')}</div>
                       </div>
-                      {followUpReminders.filter((reminder) => reminder.status === 'pending').length > 0 && <span className="rounded-full border border-blue-500/30 px-2 py-1 text-xs text-fg-blue-strong">{copy('pendingCount', { count: followUpReminders.filter((reminder) => reminder.status === 'pending').length })}</span>}
+                      {followUpReminders.filter((reminder) => reminder.status === 'pending').length > 0 && <span className="rounded-full border border-line-blue-500/65 px-2 py-1 text-xs text-fg-blue-strong">{copy('pendingCount', { count: followUpReminders.filter((reminder) => reminder.status === 'pending').length })}</span>}
                     </div>
                     {followUpReminders.length > 0 && (
                       <div className="mt-3 space-y-2">
                         {followUpReminders.map((reminder) => (
-                          <div key={reminder.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs">
-                            <div className="min-w-0"><span className="font-medium text-fg-slate-strong">{formatWhen(reminder.due_at)}</span><span className="ms-2 capitalize text-slate-500">{reminder.status}</span>{reminder.note && <div className="mt-1 truncate text-fg-slate-muted">{reminder.note}</div>}</div>
-                            {reminder.status === 'pending' && <div className="flex gap-2"><button type="button" disabled={followUpBusy} onClick={() => updateFollowUpReminder(reminder.id, 'completed')} className="rounded-lg border border-emerald-500/30 px-2 py-1 text-fg-emerald-strong hover:bg-emerald-500/10">{copy('complete')}</button><button type="button" disabled={followUpBusy} onClick={() => updateFollowUpReminder(reminder.id, 'cancelled')} className="rounded-lg border border-slate-700 px-2 py-1 text-fg-slate-muted hover:text-fg-slate-strong">{copy('cancel')}</button></div>}
+                          <div key={reminder.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line-slate-800 bg-surf-slate-950/60 px-3 py-2 text-xs">
+                            <div className="min-w-0"><span className="font-medium text-fg-slate-strong">{formatWhen(reminder.due_at)}</span><span className="ms-2 capitalize text-fg-slate-muted">{reminder.status}</span>{reminder.note && <div className="mt-1 truncate text-fg-slate-muted">{reminder.note}</div>}</div>
+                            {reminder.status === 'pending' && <div className="flex gap-2"><button type="button" disabled={followUpBusy} onClick={() => updateFollowUpReminder(reminder.id, 'completed')} className="rounded-lg border border-line-emerald-500/65 px-2 py-1 text-fg-emerald-strong hover:bg-emerald-500/10">{copy('complete')}</button><button type="button" disabled={followUpBusy} onClick={() => updateFollowUpReminder(reminder.id, 'cancelled')} className="rounded-lg border border-line-slate-700 px-2 py-1 text-fg-slate-muted hover:text-fg-slate-strong">{copy('cancel')}</button></div>}
                           </div>
                         ))}
                       </div>
                     )}
                     <form onSubmit={createFollowUpReminder} className="mt-3 grid gap-2 sm:grid-cols-[180px_1fr_auto] sm:items-end">
-                      <label className="text-[11px] font-medium uppercase tracking-wider text-slate-500">{copy('dueAt')}<input type="datetime-local" required value={followUpDueAt} onChange={(event) => setFollowUpDueAt(event.target.value)} disabled={followUpBusy} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-xs text-fg-slate-strong" /></label>
-                      <label className="text-[11px] font-medium uppercase tracking-wider text-slate-500">{copy('note')}<input value={followUpNote} onChange={(event) => setFollowUpNote(event.target.value)} maxLength={2000} disabled={followUpBusy} placeholder={copy('callCustomerNextSteps')} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-xs text-fg-slate-strong" /></label>
-                      <button type="submit" disabled={followUpBusy || !followUpDueAt} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-50">{followUpBusy ? copy('saving') : copy('addFollowUp')}</button>
+                      <label className="text-[11px] font-medium uppercase tracking-wider text-fg-slate-muted">{copy('dueAt')}<input type="datetime-local" required value={followUpDueAt} onChange={(event) => setFollowUpDueAt(event.target.value)} disabled={followUpBusy} className="mt-1 w-full rounded-lg border border-line-slate-700 bg-surf-slate-900 px-2 py-2 text-xs text-fg-slate-strong" /></label>
+                      <label className="text-[11px] font-medium uppercase tracking-wider text-fg-slate-muted">{copy('note')}<input value={followUpNote} onChange={(event) => setFollowUpNote(event.target.value)} maxLength={2000} disabled={followUpBusy} placeholder={copy('callCustomerNextSteps')} className="mt-1 w-full rounded-lg border border-line-slate-700 bg-surf-slate-900 px-2 py-2 text-xs text-fg-slate-strong" /></label>
+                      <button type="submit" disabled={followUpBusy || !followUpDueAt} className="rounded-lg bg-solid-blue px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-blue-hover disabled:opacity-85">{followUpBusy ? copy('saving') : copy('addFollowUp')}</button>
                     </form>
                   </div>
                 )}
 
                 {(canReply || isPlatformAdmin || (selected.status === 'resolved' && isAssignedToMe)) && (
                   <div className="mt-4 space-y-3">
-                    {!isClosed && <label className="block max-w-2xl text-xs text-fg-slate-muted">{copy('resolutionSummary')} <span className="text-slate-500">{copy('shownWhenResolved')}</span>
-                      <textarea value={resolutionSummary} onChange={(event) => setResolutionSummary(event.target.value)} maxLength={2000} rows={2} className="mt-1 w-full resize-none rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-fg-slate-strong outline-none focus:border-orange-500" placeholder={copy('resolutionSummaryPlaceholder')} />
+                    {!isClosed && <label className="block max-w-2xl text-xs text-fg-slate-muted">{copy('resolutionSummary')} <span className="text-fg-slate-muted">{copy('shownWhenResolved')}</span>
+                      <textarea value={resolutionSummary} onChange={(event) => setResolutionSummary(event.target.value)} maxLength={2000} rows={2} className="mt-1 w-full resize-none rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-2 text-sm text-fg-slate-strong outline-none focus:border-line-orange-500" placeholder={copy('resolutionSummaryPlaceholder')} />
                     </label>}
-                    {selected.resolution_summary && isClosed && <div className="max-w-2xl rounded-xl border border-orange-500/25 bg-orange-500/10 px-3 py-2 text-xs text-fg-orange-strong"><span className="font-semibold">{copy('resolutionSummary')}:</span> {selected.resolution_summary}{selected.resolution_reason_code && <span className="ms-2 text-fg-orange-strong/70">({selected.resolution_reason_code})</span>}</div>}
+                    {selected.resolution_summary && isClosed && <div className="max-w-2xl rounded-xl border border-line-orange-500/60 bg-orange-500/10 px-3 py-2 text-xs text-fg-orange-strong"><span className="font-semibold">{copy('resolutionSummary')}:</span> {selected.resolution_summary}{selected.resolution_reason_code && <span className="ms-2 text-fg-orange-strong/70">({selected.resolution_reason_code})</span>}</div>}
                     {!isClosed && <label className="block max-w-2xl text-xs text-fg-slate-muted">{copy('resolutionReason')}
-                      <select value={resolutionReasonCode} onChange={(event) => setResolutionReasonCode(event.target.value)} disabled={busy} className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-fg-slate-strong outline-none focus:border-orange-500">
+                      <select value={resolutionReasonCode} onChange={(event) => setResolutionReasonCode(event.target.value)} disabled={busy} className="mt-1 w-full rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-2 text-sm text-fg-slate-strong outline-none focus:border-line-orange-500">
                         <option value="resolved">{copy('status.resolved')}</option>
                         <option value="bug_fixed">{copy('resolutionReasons.bugFixed')}</option>
                         <option value="billing">{copy('resolutionReasons.billing')}</option>
@@ -1606,11 +1606,11 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                       </select>
                     </label>}
                     <div className="flex flex-wrap gap-2">
-                    {!isClosed && <button type="button" disabled={busy} onClick={() => updateStatus('waiting_for_customer')} className="rounded-xl border border-slate-700 px-3 py-2 text-xs text-fg-slate hover:border-amber-500/50">{copy('waitingForCustomer')}</button>}
-                    {!isClosed && <button type="button" disabled={busy} onClick={() => updateStatus('escalated')} className="rounded-xl border border-red-500/30 px-3 py-2 text-xs text-fg-red-strong hover:bg-red-500/10">{copy('escalate')}</button>}
-                    {!isClosed && <button type="button" disabled={busy} onClick={() => updateStatus('resolved', { resolutionSummary: resolutionSummary.trim(), resolutionReasonCode })} className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 px-3 py-2 text-xs text-fg-emerald-strong hover:bg-emerald-500/10"><CheckCircle2 size={13} /> {copy('resolve')}</button>}
+                    {!isClosed && <button type="button" disabled={busy} onClick={() => updateStatus('waiting_for_customer')} className="rounded-xl border border-line-slate-700 px-3 py-2 text-xs text-fg-slate hover:border-line-amber-500/85">{copy('waitingForCustomer')}</button>}
+                    {!isClosed && <button type="button" disabled={busy} onClick={() => updateStatus('escalated')} className="rounded-xl border border-line-red-500/65 px-3 py-2 text-xs text-fg-red-strong hover:bg-red-500/10">{copy('escalate')}</button>}
+                    {!isClosed && <button type="button" disabled={busy} onClick={() => updateStatus('resolved', { resolutionSummary: resolutionSummary.trim(), resolutionReasonCode })} className="inline-flex items-center gap-1.5 rounded-xl border border-line-emerald-500/65 px-3 py-2 text-xs text-fg-emerald-strong hover:bg-emerald-500/10"><CheckCircle2 size={13} /> {copy('resolve')}</button>}
                     {selected.status === 'resolved' && <button type="button" disabled={busy} onClick={() => updateStatus('closed', { resolutionSummary: selected.resolution_summary || resolutionSummary.trim(), resolutionReasonCode: selected.resolution_reason_code || resolutionReasonCode })} className="rounded-xl border border-slate-500/40 px-3 py-2 text-xs text-fg-slate-strong hover:bg-slate-500/10">{copy('closeCase')}</button>}
-                    {isClosed && <button type="button" disabled={busy} onClick={() => updateStatus('open')} className="rounded-xl border border-blue-500/30 px-3 py-2 text-xs text-fg-blue-strong hover:bg-blue-500/10">{copy('reopen')}</button>}
+                    {isClosed && <button type="button" disabled={busy} onClick={() => updateStatus('open')} className="rounded-xl border border-line-blue-500/65 px-3 py-2 text-xs text-fg-blue-strong hover:bg-blue-500/10">{copy('reopen')}</button>}
                     </div>
                   </div>
                 )}
@@ -1626,14 +1626,14 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                 }}
                 className="flex-1 overflow-y-auto bg-[radial-gradient(circle_at_top,rgba(249,115,22,0.05),transparent_30%)] p-5"
               >
-                {showNewMessages && <button type="button" role="status" aria-live="polite" aria-atomic="true" onClick={() => { stickToBottomRef.current = true; setShowNewMessages(false); messageListRef.current?.scrollTo({ top: messageListRef.current.scrollHeight, behavior: 'smooth' }); }} className="sticky top-2 z-10 mx-auto block rounded-full border border-orange-500/40 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-fg-orange-strong shadow-lg">{copy('newMessages')} ↓</button>}
-                {customerTyping && <div className="sticky top-2 z-10 mx-auto mb-3 w-fit rounded-full border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-fg-slate shadow-lg" role="status" aria-live="polite">{copy('customerTyping')}</div>}
+                {showNewMessages && <button type="button" role="status" aria-live="polite" aria-atomic="true" onClick={() => { stickToBottomRef.current = true; setShowNewMessages(false); messageListRef.current?.scrollTo({ top: messageListRef.current.scrollHeight, behavior: 'smooth' }); }} className="sticky top-2 z-10 mx-auto block rounded-full border border-line-orange-500/75 bg-surf-slate-900 px-3 py-1.5 text-xs font-semibold text-fg-orange-strong shadow-lg">{copy('newMessages')} ↓</button>}
+                {customerTyping && <div className="sticky top-2 z-10 mx-auto mb-3 w-fit rounded-full border border-line-slate-700 bg-surf-slate-900 px-3 py-1.5 text-xs text-fg-slate shadow-lg" role="status" aria-live="polite">{copy('customerTyping')}</div>}
                 {detailLoading ? (
                   <div className="flex h-full items-center justify-center"><RefreshCw className="animate-spin text-fg-orange-muted" /></div>
                 ) : (
                   <div className="space-y-4">
                     {ticketViewerCount > 1 && (
-                      <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-medium text-fg-amber-strong" role="status" aria-live="polite">
+                      <div className="rounded-xl border border-line-amber-500/65 bg-amber-500/10 px-3 py-2 text-xs font-medium text-fg-amber-strong" role="status" aria-live="polite">
                         {copy('otherStaffViewing', { count: ticketViewerCount })}
                         {ticketViewers.length > 0 && <span className="mt-1 block font-normal text-fg-amber-strong/80">{copy('currentlyViewing')}: {ticketViewers.map((viewer) => viewer.name).filter(Boolean).join(', ')}</span>}
                       </div>
@@ -1648,7 +1648,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                       onResolutionAction={() => { if (selectedId) loadCustomer360(selectedId); }}
                     />
                     {selected.review && (
-                      <section className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-4">
+                      <section className="rounded-2xl border border-line-emerald-500/60 bg-emerald-500/10 p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-sm font-semibold text-fg-emerald-strong">{copy('customerReview')}</span>
                           <span className="text-lg text-fg-orange" aria-label={copy('ratingAria', { rating: selected.review.rating })}>
@@ -1657,16 +1657,16 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                         </div>
                         {selected.review.comment && <p className="mt-2 text-sm text-fg-slate-strong">{selected.review.comment}</p>}
                         {selected.review.nps_score != null && <p className="mt-2 text-xs text-fg-slate">{copy('npsLabel')}: <span className="font-semibold text-fg-orange-strong">{selected.review.nps_score}/10</span></p>}
-                        <p className="mt-2 text-[11px] text-slate-500">{copy('submitted')} {formatWhen(selected.review.updated_at || selected.review.created_at)}</p>
+                        <p className="mt-2 text-[11px] text-fg-slate-muted">{copy('submitted')} {formatWhen(selected.review.updated_at || selected.review.created_at)}</p>
                       </section>
                     )}
                     {selected.customerHistory?.previousConversationCount > 0 && (
-                      <section className="rounded-2xl border border-slate-700 bg-slate-900/80 p-4">
+                      <section className="rounded-2xl border border-line-slate-700 bg-surf-slate-900/80 p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2 text-sm font-semibold text-fg-orange-strong">
                             <History size={16} /> {copy('customerHistory')}
                           </div>
-                          <span className="rounded-full border border-orange-500/30 px-2.5 py-1 text-[11px] font-semibold text-fg-orange-strong">
+                          <span className="rounded-full border border-line-orange-500/65 px-2.5 py-1 text-[11px] font-semibold text-fg-orange-strong">
                             {copy('previousConversations', { count: selected.customerHistory.previousConversationCount })}
                           </span>
                         </div>
@@ -1675,29 +1675,29 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                         </p>
                         <div className="mt-3 space-y-2">
                           {selected.customerHistory.conversations.map((history) => (
-                            <details key={history.id} className="rounded-xl border border-slate-800 bg-slate-950/70">
+                            <details key={history.id} className="rounded-xl border border-line-slate-800 bg-surf-slate-950/70">
                               <summary className="cursor-pointer list-none px-3 py-3 text-sm">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                   <span className="font-semibold text-fg-slate-strong">{history.subject}</span>
-                                  <span className="text-xs text-slate-500">{statusBadge(history.status, t)} · {formatWhen(history.created_at)}</span>
+                                  <span className="text-xs text-fg-slate-muted">{statusBadge(history.status, t)} · {formatWhen(history.created_at)}</span>
                                 </div>
-                                <div className="mt-1 text-xs text-slate-500">
+                                <div className="mt-1 text-xs text-fg-slate-muted">
                                   {history.customer_message_count || 0} {copy('customerMessages')} · {history.agent_message_count || 0} {copy('supportMessages')}
                                 </div>
                               </summary>
-                              <div className="space-y-2 border-t border-slate-800 px-3 py-3">
-                                {history.messages.length === 0 && <p className="text-xs text-slate-500">{copy('noMessagesRecorded')}</p>}
+                              <div className="space-y-2 border-t border-line-slate-800 px-3 py-3">
+                                {history.messages.length === 0 && <p className="text-xs text-fg-slate-muted">{copy('noMessagesRecorded')}</p>}
                                 {history.messages.map((message) => {
                                   const fromAgent = Boolean(message.is_agent || message.is_from_agent);
                                   const isNote = message.message_type === 'internal_note';
                                   return (
-                                    <div key={message.id} className={`rounded-xl border px-3 py-2 text-xs ${isNote ? 'border-amber-500/30 bg-amber-500/10 text-fg-amber-strong' : fromAgent ? 'border-orange-500/20 bg-orange-500/10 text-fg-orange-strong' : 'border-slate-800 bg-slate-900 text-fg-slate'}`}>
+                                    <div key={message.id} className={`rounded-xl border px-3 py-2 text-xs ${isNote ? 'border-line-amber-500/65 bg-amber-500/10 text-fg-amber-strong' : fromAgent ? 'border-line-orange-500/55 bg-orange-500/10 text-fg-orange-strong' : 'border-line-slate-800 bg-surf-slate-900 text-fg-slate'}`}>
                                       <div className="mb-1 flex items-center gap-2 text-[10px] opacity-70">
                                         <span>{message.sender_name || (fromAgent ? copy('supportTeam') : history.customer_name || copy('customer'))}</span>
-                                        {isNote && <span className="rounded-full border border-amber-400/30 px-1.5 py-0.5">{copy('internalNote')}</span>}
+                                        {isNote && <span className="rounded-full border border-line-amber-400/65 px-1.5 py-0.5">{copy('internalNote')}</span>}
                                         <span className="ms-auto">{formatWhen(message.created_at)}</span>
                                       </div>
-                                      {message.attachment_url && <a href={message.attachment_url} download={message.attachment_name || undefined} target="_blank" rel="noreferrer" className="group relative mb-2 block w-fit" aria-label={copy('downloadAttachment', { name: message.attachment_name || copy('supportAttachment') })}><img src={message.attachment_url} alt={message.attachment_name || copy('supportAttachment')} className="max-h-40 max-w-full rounded-lg object-contain transition group-hover:opacity-90" /><span className="absolute bottom-2 end-2 inline-flex items-center gap-1 rounded-lg bg-slate-950/85 px-2 py-1 text-[11px] font-semibold text-white opacity-0 shadow transition group-hover:opacity-100 group-focus-visible:opacity-100"><Download size={12} /> {copy('download')}</span></a>}
+                                      {message.attachment_url && <a href={message.attachment_url} download={message.attachment_name || undefined} target="_blank" rel="noreferrer" className="group relative mb-2 block w-fit" aria-label={copy('downloadAttachment', { name: message.attachment_name || copy('supportAttachment') })}><img src={message.attachment_url} alt={message.attachment_name || copy('supportAttachment')} className="max-h-40 max-w-full rounded-lg object-contain transition group-hover:opacity-90" /><span className="absolute bottom-2 end-2 inline-flex items-center gap-1 rounded-lg bg-surf-slate-950/85 px-2 py-1 text-[11px] font-semibold text-fg-white opacity-0 shadow transition group-hover:opacity-100 group-focus-visible:opacity-100"><Download size={12} /> {copy('download')}</span></a>}
                                       {messageBody(message) && <div className="whitespace-pre-wrap leading-5">{messageBody(message)}</div>}
                                       {message.edited_at && <div className="mt-1 text-[10px] opacity-60">{copy('edited')} {formatWhen(message.edited_at)}</div>}
                                     </div>
@@ -1710,7 +1710,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                       </section>
                     )}
                     {selected.description && (!selected.messages || selected.messages.length === 0) && (
-                      <div className="max-w-[82%] rounded-2xl border border-slate-800 bg-slate-900 p-4 text-sm leading-6 text-fg-slate-strong">{selected.description}</div>
+                      <div className="max-w-[82%] rounded-2xl border border-line-slate-800 bg-surf-slate-900 p-4 text-sm leading-6 text-fg-slate-strong">{selected.description}</div>
                     )}
                     {(selected.messages || []).map((message) => {
                       const fromAgent = Boolean(message.is_agent || message.is_from_agent);
@@ -1724,20 +1724,20 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                       const canRedact = !isClosed && !message.redacted_at;
                       return (
                         <div key={message.id} className={`flex ${fromAgent ? 'justify-end' : 'justify-start'}`}>
-                          <div className={`max-w-[84%] rounded-2xl border px-4 py-3 ${isNote ? 'border-amber-500/30 bg-amber-500/10 text-fg-amber-strong' : fromAgent ? 'border-orange-500/20 bg-orange-600 text-white' : 'border-slate-800 bg-slate-900 text-fg-slate-strong'}`}>
+                          <div className={`max-w-[84%] rounded-2xl border px-4 py-3 ${isNote ? 'border-line-amber-500/65 bg-amber-500/10 text-fg-amber-strong' : fromAgent ? 'border-line-orange-500/55 bg-solid-orange text-on-solid' : 'border-line-slate-800 bg-surf-slate-900 text-fg-slate-strong'}`}>
                             <div className="mb-2 flex items-center gap-2 text-[11px] opacity-70">
                               <span>{message.sender_name || (fromAgent ? copy('supportTeam') : selected.customer_name || copy('customer'))}</span>
-                              {isNote && <span className="rounded-full border border-amber-400/30 px-2 py-0.5">{copy('internalNote')}</span>}
-                              {isChannelReply && channelDeliveryStatus === 'sending' && <span className="rounded-full border border-blue-400/30 px-2 py-0.5 text-fg-blue-strong">{copy('deliveringVia', { channel: message.channel || selected.channel })}</span>}
-                              {isChannelReply && channelDeliveryStatus === 'failed' && <span className="rounded-full border border-red-400/30 px-2 py-0.5 text-fg-red-strong">{copy('deliveryFailed')}</span>}
+                              {isNote && <span className="rounded-full border border-line-amber-400/65 px-2 py-0.5">{copy('internalNote')}</span>}
+                              {isChannelReply && channelDeliveryStatus === 'sending' && <span className="rounded-full border border-line-blue-400/65 px-2 py-0.5 text-fg-blue-strong">{copy('deliveringVia', { channel: message.channel || selected.channel })}</span>}
+                              {isChannelReply && channelDeliveryStatus === 'failed' && <span className="rounded-full border border-line-red-400/65 px-2 py-0.5 text-fg-red-strong">{copy('deliveryFailed')}</span>}
                             </div>
-                            {message.attachment_url && <a href={message.attachment_url} download={message.attachment_name || undefined} target="_blank" rel="noreferrer" className="group relative mb-2 block w-fit" aria-label={copy('downloadAttachment', { name: message.attachment_name || copy('supportAttachment') })}><img src={message.attachment_url} alt={message.attachment_name || copy('supportAttachment')} onLoad={() => { if (stickToBottomRef.current) messageListRef.current?.scrollTo({ top: messageListRef.current.scrollHeight, behavior: 'auto' }); }} className="max-h-64 max-w-full rounded-xl object-contain transition group-hover:opacity-90" /><span className="absolute bottom-2 end-2 inline-flex items-center gap-1 rounded-lg bg-slate-950/85 px-2 py-1 text-[11px] font-semibold text-white opacity-0 shadow transition group-hover:opacity-100 group-focus-visible:opacity-100"><Download size={12} /> {copy('download')}</span></a>}
+                            {message.attachment_url && <a href={message.attachment_url} download={message.attachment_name || undefined} target="_blank" rel="noreferrer" className="group relative mb-2 block w-fit" aria-label={copy('downloadAttachment', { name: message.attachment_name || copy('supportAttachment') })}><img src={message.attachment_url} alt={message.attachment_name || copy('supportAttachment')} onLoad={() => { if (stickToBottomRef.current) messageListRef.current?.scrollTo({ top: messageListRef.current.scrollHeight, behavior: 'auto' }); }} className="max-h-64 max-w-full rounded-xl object-contain transition group-hover:opacity-90" /><span className="absolute bottom-2 end-2 inline-flex items-center gap-1 rounded-lg bg-surf-slate-950/85 px-2 py-1 text-[11px] font-semibold text-fg-white opacity-0 shadow transition group-hover:opacity-100 group-focus-visible:opacity-100"><Download size={12} /> {copy('download')}</span></a>}
                             {editingMessageId === message.id ? (
                               <div className="space-y-2">
-                                <textarea value={editingContent} onChange={(event) => setEditingContent(event.target.value)} maxLength={5000} rows={3} className="w-full rounded-xl bg-slate-900 px-3 py-2 text-white" />
+                                <textarea value={editingContent} onChange={(event) => setEditingContent(event.target.value)} maxLength={5000} rows={3} className="w-full rounded-xl bg-surf-slate-900 px-3 py-2 text-fg-white" />
                                 <div className="flex gap-2">
-                                  <button type="button" onClick={() => editAgentMessage(message.id)} disabled={busy || !editingContent.trim()} className="rounded-lg bg-white/20 px-3 py-1.5 text-xs font-semibold">{copy('save')}</button>
-                                  <button type="button" onClick={() => setEditingMessageId(null)} className="rounded-lg px-3 py-1.5 text-xs text-white/70">{copy('cancel')}</button>
+                                  <button type="button" onClick={() => editAgentMessage(message.id)} disabled={busy || !editingContent.trim()} className="rounded-lg bg-veil/20 px-3 py-1.5 text-xs font-semibold">{copy('save')}</button>
+                                  <button type="button" onClick={() => setEditingMessageId(null)} className="rounded-lg px-3 py-1.5 text-xs text-fg-white/85">{copy('cancel')}</button>
                                 </div>
                               </div>
                             ) : (
@@ -1745,8 +1745,8 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                                 {messageBody(message) && <div className="whitespace-pre-wrap text-sm leading-6">{messageBody(message)}</div>}
                                 <div className="mt-2 flex flex-wrap gap-3">
                                   {canEdit && <button type="button" onClick={() => { setEditingMessageId(message.id); setEditingContent(messageBody(message)); }} className="inline-flex items-center gap-1 text-xs opacity-75 hover:opacity-100"><Pencil size={12} /> {copy('editReply')}</button>}
-                                  {canRedact && <button type="button" onClick={() => redactMessage(message)} disabled={busy} className="inline-flex items-center gap-1 text-xs text-fg-red-strong/80 opacity-80 hover:opacity-100 disabled:opacity-40"><Trash2 size={12} /> {copy('redact')}</button>}
-                                  {isChannelReply && channelDelivery && channelDeliveryStatus !== 'sent' && ['failed', 'not_configured'].includes(channelDeliveryStatus) && <button type="button" onClick={() => retryChannelDelivery(channelDelivery.id)} disabled={channelRetryBusy} className="inline-flex items-center gap-1 text-xs font-semibold text-fg-red-strong underline disabled:opacity-40"><RefreshCw size={12} /> {copy('retryDelivery')}</button>}
+                                  {canRedact && <button type="button" onClick={() => redactMessage(message)} disabled={busy} className="inline-flex items-center gap-1 text-xs text-fg-red-strong/80 opacity-80 hover:opacity-100 disabled:opacity-85"><Trash2 size={12} /> {copy('redact')}</button>}
+                                  {isChannelReply && channelDelivery && channelDeliveryStatus !== 'sent' && ['failed', 'not_configured'].includes(channelDeliveryStatus) && <button type="button" onClick={() => retryChannelDelivery(channelDelivery.id)} disabled={channelRetryBusy} className="inline-flex items-center gap-1 text-xs font-semibold text-fg-red-strong underline disabled:opacity-85"><RefreshCw size={12} /> {copy('retryDelivery')}</button>}
                                 </div>
                               </>
                             )}
@@ -1761,15 +1761,15 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                 )}
               </div>
 
-              <form onSubmit={sendMessage} className="border-t border-slate-800 bg-slate-950 p-5">
+              <form onSubmit={sendMessage} className="border-t border-line-slate-800 bg-surf-slate-950 p-5">
                 {!canReply && !isClosed && (
-                  <div className="mb-3 rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-xs text-fg-amber-strong">
+                  <div className="mb-3 rounded-xl border border-line-amber-500/60 bg-amber-500/10 p-3 text-xs text-fg-amber-strong">
                     {copy('claimBeforeReply')}
                   </div>
                 )}
                     <div className="mb-3 flex gap-2">
-                  <button type="button" onClick={() => setInternalNote(false)} className={`rounded-xl px-3 py-2 text-xs font-semibold ${!internalNote ? 'bg-orange-600 text-white' : 'bg-slate-900 text-fg-slate-muted'}`}><MessageSquare size={12} className="me-1 inline" /> {copy('customerReply')}</button>
-                  <button type="button" onClick={() => setInternalNote(true)} className={`rounded-xl px-3 py-2 text-xs font-semibold ${internalNote ? 'bg-amber-600 text-white' : 'bg-slate-900 text-fg-slate-muted'}`}><Lock size={12} className="me-1 inline" /> {copy('internalNote')}</button>
+                  <button type="button" onClick={() => setInternalNote(false)} className={`rounded-xl px-3 py-2 text-xs font-semibold ${!internalNote ? 'bg-solid-orange text-on-solid' : 'bg-surf-slate-900 text-fg-slate-muted'}`}><MessageSquare size={12} className="me-1 inline" /> {copy('customerReply')}</button>
+                  <button type="button" onClick={() => setInternalNote(true)} className={`rounded-xl px-3 py-2 text-xs font-semibold ${internalNote ? 'bg-solid-amber text-on-solid' : 'bg-surf-slate-900 text-fg-slate-muted'}`}><Lock size={12} className="me-1 inline" /> {copy('internalNote')}</button>
                   <select
                     value={quickReply}
                     onChange={(event) => {
@@ -1778,7 +1778,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                       if (next) setReply((current) => current.trim() ? `${current.trim()}\n\n${next.content}` : next.content);
                     }}
                     disabled={!canReply || busy}
-                    className="ms-auto max-w-[180px] rounded-xl bg-slate-900 px-3 py-2 text-xs text-fg-slate disabled:opacity-50"
+                    className="ms-auto max-w-[180px] rounded-xl bg-surf-slate-900 px-3 py-2 text-xs text-fg-slate disabled:opacity-85"
                     aria-label={copy('insertQuickReply')}
                   >
                     <option value="">{templatesLoading ? copy('loadingSavedReplies') : responseTemplates.length ? copy('insertSavedReply') : copy('noSavedReplies')}</option>
@@ -1792,7 +1792,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                       if (nextOpen) loadKnowledgeArticles();
                     }}
                     disabled={!canReply || busy || knowledgeLoading}
-                    className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold ${knowledgeOpen ? 'bg-blue-500/15 text-fg-blue-strong' : 'bg-slate-900 text-fg-slate-muted'} disabled:opacity-50`}
+                    className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold ${knowledgeOpen ? 'bg-blue-500/15 text-fg-blue-strong' : 'bg-surf-slate-900 text-fg-slate-muted'} disabled:opacity-85`}
                     aria-expanded={knowledgeOpen}
                   >
                     <BookOpen size={13} /> {copy('helpCenter')}
@@ -1801,30 +1801,30 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                     type="button"
                     onClick={generateAIDraft}
                     disabled={!canReply && !isPlatformAdmin || busy || aiDraftBusy || isClosed}
-                    className="inline-flex items-center gap-1 rounded-xl bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-fg-emerald-strong hover:bg-emerald-500/20 disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-xl bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-fg-emerald-strong hover:bg-emerald-500/20 disabled:opacity-85"
                   >
                     <Sparkles size={13} /> {aiDraftBusy ? copy('drafting') : copy('draftWithAi')}
                   </button>
                 </div>
                 {aiDraft && (
-                  <div className="mb-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-3" role="status" aria-label={copy('aiDraftAwaitingApproval')}>
+                  <div className="mb-3 rounded-2xl border border-line-emerald-500/65 bg-emerald-500/5 p-3" role="status" aria-label={copy('aiDraftAwaitingApproval')}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <div className="text-xs font-semibold uppercase tracking-wider text-fg-emerald-strong">{copy('aiDraftReview')}</div>
-                        <div className="mt-1 text-[11px] text-slate-500">{copy('aiDraftPrivate')}</div>
+                        <div className="mt-1 text-[11px] text-fg-slate-muted">{copy('aiDraftPrivate')}</div>
                       </div>
-                      <span className="rounded-full border border-emerald-500/30 px-2 py-1 text-[11px] text-fg-emerald-strong">{copy('pendingApproval')}</span>
+                      <span className="rounded-full border border-line-emerald-500/65 px-2 py-1 text-[11px] text-fg-emerald-strong">{copy('pendingApproval')}</span>
                     </div>
-                    <p className="mt-3 whitespace-pre-wrap rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-sm leading-6 text-fg-slate-strong">{aiDraft.draft_content}</p>
+                    <p className="mt-3 whitespace-pre-wrap rounded-xl border border-line-slate-800 bg-surf-slate-950/70 p-3 text-sm leading-6 text-fg-slate-strong">{aiDraft.draft_content}</p>
                     <div className="mt-3 flex flex-wrap justify-end gap-2">
-                      <button type="button" onClick={discardAIDraft} disabled={aiDraftBusy} className="rounded-xl border border-slate-700 px-3 py-2 text-xs font-semibold text-fg-slate hover:border-red-400/50 disabled:opacity-50">{copy('discard')}</button>
-                      <button type="button" onClick={() => setReply(aiDraft.draft_content || '')} disabled={aiDraftBusy} className="rounded-xl border border-emerald-500/30 px-3 py-2 text-xs font-semibold text-fg-emerald-strong hover:bg-emerald-500/10 disabled:opacity-50">{copy('editInComposer')}</button>
-                      <button type="button" onClick={applyAIDraft} disabled={aiDraftBusy || !canReply && !isPlatformAdmin} className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50">{aiDraftBusy ? copy('applying') : copy('approveAndSend')}</button>
+                      <button type="button" onClick={discardAIDraft} disabled={aiDraftBusy} className="rounded-xl border border-line-slate-700 px-3 py-2 text-xs font-semibold text-fg-slate hover:border-line-red-400/85 disabled:opacity-85">{copy('discard')}</button>
+                      <button type="button" onClick={() => setReply(aiDraft.draft_content || '')} disabled={aiDraftBusy} className="rounded-xl border border-line-emerald-500/65 px-3 py-2 text-xs font-semibold text-fg-emerald-strong hover:bg-emerald-500/10 disabled:opacity-85">{copy('editInComposer')}</button>
+                      <button type="button" onClick={applyAIDraft} disabled={aiDraftBusy || !canReply && !isPlatformAdmin} className="rounded-xl bg-solid-emerald px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-emerald-hover disabled:opacity-85">{aiDraftBusy ? copy('applying') : copy('approveAndSend')}</button>
                     </div>
                   </div>
                 )}
                 {knowledgeOpen && (
-                  <div className="mb-3 rounded-2xl border border-blue-500/25 bg-blue-500/5 p-3">
+                  <div className="mb-3 rounded-2xl border border-line-blue-500/60 bg-blue-500/5 p-3">
                     <form
                       className="flex flex-col gap-2 sm:flex-row"
                       onSubmit={(event) => { event.preventDefault(); loadKnowledgeArticles(); }}
@@ -1840,14 +1840,14 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                         placeholder={copy('searchHelpArticles')}
                         ariaLabel={copy('searchHelpArticles')}
                       />
-                      <button type="submit" disabled={knowledgeLoading} className="rounded-xl border border-blue-500/30 px-3 py-2 text-xs font-semibold text-fg-blue-strong disabled:opacity-50">
+                      <button type="submit" disabled={knowledgeLoading} className="rounded-xl border border-line-blue-500/65 px-3 py-2 text-xs font-semibold text-fg-blue-strong disabled:opacity-85">
                         {knowledgeLoading ? copy('searching') : copy('search')}
                       </button>
                     </form>
                     <div className="mt-2 max-h-48 space-y-2 overflow-y-auto">
-                      {!knowledgeLoading && knowledgeArticles.length === 0 && <p className="px-1 py-2 text-xs text-slate-500">{copy('noHelpArticles')}</p>}
+                      {!knowledgeLoading && knowledgeArticles.length === 0 && <p className="px-1 py-2 text-xs text-fg-slate-muted">{copy('noHelpArticles')}</p>}
                       {knowledgeArticles.map((article) => (
-                        <div key={article.id} className="rounded-xl border border-slate-800 bg-slate-900/80 p-3">
+                        <div key={article.id} className="rounded-xl border border-line-slate-800 bg-surf-slate-900/80 p-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="text-xs font-semibold text-fg-slate-strong">{article.title}</div>
                             <button
@@ -1856,55 +1856,55 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                                 const content = String(article.content || article.excerpt || '').slice(0, 10000);
                                 return current.trim() ? `${current.trim()}\n\n${content}` : content;
                               })}
-                              className="rounded-lg border border-blue-500/30 px-2 py-1 text-[11px] font-semibold text-fg-blue-strong hover:bg-blue-500/10"
+                              className="rounded-lg border border-line-blue-500/65 px-2 py-1 text-[11px] font-semibold text-fg-blue-strong hover:bg-blue-500/10"
                             >
                               {copy('insertIntoReply')}
                             </button>
                           </div>
-                          {article.excerpt && <p className="mt-1 line-clamp-2 text-[11px] leading-5 text-slate-500">{article.excerpt}</p>}
+                          {article.excerpt && <p className="mt-1 line-clamp-2 text-[11px] leading-5 text-fg-slate-muted">{article.excerpt}</p>}
                         </div>
                       ))}
                     </div>
                   </div>
                 )}
                 {internalNote && (
-                  <div className="mb-3 flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-fg-amber-strong" role="status">
+                  <div className="mb-3 flex items-center gap-2 rounded-xl border border-line-amber-500/65 bg-amber-500/10 px-3 py-2 text-xs text-fg-amber-strong" role="status">
                     <Lock size={13} /> {copy('internalNoteMode')}
                   </div>
                 )}
                 {!internalNote && isExternalChannel && (
-                  <div className="mb-3 rounded-xl border border-blue-500/25 bg-blue-500/10 px-3 py-2 text-xs text-fg-blue-strong" role="status">
+                  <div className="mb-3 rounded-xl border border-line-blue-500/60 bg-blue-500/10 px-3 py-2 text-xs text-fg-blue-strong" role="status">
                     {copy('externalReplyDelivery', { channel: selected.channel === 'sms' ? 'SMS' : selected.channel === 'email' ? 'email' : selected.channel })}
                   </div>
                 )}
                 {!internalNote && isExternalChannel && channelCapabilitiesLoading && (
-                  <div className="mb-3 rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2 text-xs text-fg-slate-muted" role="status">
+                  <div className="mb-3 rounded-xl border border-line-slate-700 bg-surf-slate-900/70 px-3 py-2 text-xs text-fg-slate-muted" role="status">
                     {copy('checkingDelivery', { channel: selected.channel })}
                   </div>
                 )}
                 {!internalNote && isExternalChannel && channelNotReady && (
-                  <div className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-fg-amber-strong" role="alert">
+                  <div className="mb-3 rounded-xl border border-line-amber-500/65 bg-amber-500/10 px-3 py-2 text-xs text-fg-amber-strong" role="alert">
                     {channelCapability.supported
                       ? copy('channelNotConfigured', { provider: channelCapability.provider || selected.channel })
                       : copy('channelUnavailable', { channel: selected.channel })}
                   </div>
                 )}
                 {sendError && (
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-fg-red-strong" role="alert">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-red-500/65 bg-red-500/10 px-3 py-2 text-xs text-fg-red-strong" role="alert">
                     <span>{sendError} Your draft is still here.</span>
                     <button
                       type="button"
                       onClick={() => sendMessage({ preventDefault: () => {} })}
                       disabled={busy || !canReply || (!reply.trim() && !attachment)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-red-400/40 px-2.5 py-1.5 font-semibold text-fg-red-strong hover:bg-red-500/15 disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-lg border border-line-red-400/75 px-2.5 py-1.5 font-semibold text-fg-red-strong hover:bg-red-500/15 disabled:opacity-85"
                     >
                       <RefreshCw size={12} /> {copy('retry')}
                     </button>
                   </div>
                 )}
-                {attachment && <div className="mb-2 flex items-center gap-2 text-xs text-fg-orange-strong">{attachment.name}<button type="button" onClick={() => setAttachment(null)} className="text-fg-slate-muted hover:text-white">{copy('remove')}</button></div>}
+                {attachment && <div className="mb-2 flex items-center gap-2 text-xs text-fg-orange-strong">{attachment.name}<button type="button" onClick={() => setAttachment(null)} className="text-fg-slate-muted hover:text-fg-white">{copy('remove')}</button></div>}
                 <div className="flex gap-3">
-                  <label className={`rounded-2xl border border-slate-700 p-3 text-fg-slate ${isExternalChannel && !internalNote ? 'cursor-not-allowed opacity-40' : 'cursor-pointer hover:border-orange-500'}`} title={isExternalChannel && !internalNote ? copy('externalAttachmentsUnsupported') : copy('attachImage')}>
+                  <label className={`rounded-2xl border border-line-slate-700 p-3 text-fg-slate ${isExternalChannel && !internalNote ? 'cursor-not-allowed opacity-40' : 'cursor-pointer hover:border-line-orange-500'}`} title={isExternalChannel && !internalNote ? copy('externalAttachmentsUnsupported') : copy('attachImage')}>
                     <Paperclip size={18} />
                     <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" disabled={isExternalChannel && !internalNote} className="hidden" onChange={(event) => setAttachment(event.target.files?.[0] || null)} />
                   </label>
@@ -1919,12 +1919,12 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                     disabled={!canReply || busy}
                     rows={3}
                     placeholder={internalNote ? copy('privateContextPlaceholder') : copy('replyPlaceholder')}
-                    className="min-w-0 flex-1 resize-none rounded-2xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm outline-none focus:border-orange-500 disabled:opacity-50"
+                    className="min-w-0 flex-1 resize-none rounded-2xl border border-line-slate-700 bg-surf-slate-900 px-4 py-3 text-sm outline-none focus:border-line-orange-500 disabled:opacity-85"
                     onKeyDown={(event) => {
                       if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) sendMessage(event);
                     }}
                   />
-                  <button type="submit" aria-label={t('common.send', { defaultValue: 'Send' })} disabled={!canReply || busy || channelNotReady || (!reply.trim() && !attachment)} className="self-end rounded-2xl bg-orange-600 p-4 text-white hover:bg-orange-500 disabled:opacity-40"><Send size={18} aria-hidden="true" /></button>
+                  <button type="submit" aria-label={t('common.send', { defaultValue: 'Send' })} disabled={!canReply || busy || channelNotReady || (!reply.trim() && !attachment)} className="self-end rounded-2xl bg-solid-orange p-4 text-on-solid hover:bg-solid-orange-hover disabled:opacity-85"><Send size={18} aria-hidden="true" /></button>
                 </div>
               </form>
             </>

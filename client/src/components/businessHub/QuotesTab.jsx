@@ -150,10 +150,10 @@ export function QuotesTab({ businessId, setTab }) {
   const { subtotal, total: grandTotal } = calcTotals(form.line_items, form.tax_rate);
 
   return (
-    <div className="p-4 text-white">
+    <div className="p-4 text-fg-white">
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-xl font-bold">{t('businessQuotes.title')}</h2>
-        <button onClick={openNew} className="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-lg font-medium transition-colors">
+        <button onClick={openNew} className="bg-solid-orange hover:bg-solid-orange-hover text-on-solid px-4 py-2 rounded-lg font-medium transition-colors">
           + {t('businessQuotes.newQuote')}
         </button>
       </div>
@@ -165,7 +165,7 @@ export function QuotesTab({ businessId, setTab }) {
             key={s}
             onClick={() => setStatusFilter(s)}
             className={`px-3 py-1 rounded-full text-xs font-medium transition-colors capitalize ${
-              statusFilter === s ? 'bg-orange-500 text-white' : 'bg-gray-800 text-fg-gray hover:bg-gray-700'
+              statusFilter === s ? 'bg-solid-orange text-on-solid' : 'bg-surf-gray-800 text-fg-gray hover:bg-surf-gray-700'
             }`}
           >
             {t(`businessQuotes.status.${s}`)}
@@ -175,28 +175,28 @@ export function QuotesTab({ businessId, setTab }) {
 
       {/* New/Edit form */}
       {showForm && (
-        <div className="bg-gray-800 border border-orange-500/30 rounded-xl p-4 mb-4">
+        <div className="bg-surf-gray-800 border border-line-orange-500/65 rounded-xl p-4 mb-4">
           <h3 className="font-semibold text-fg-orange-muted mb-3">{editQuote ? t('businessQuotes.form.edit') : t('businessQuotes.form.new')}</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
             <div>
               <label className="text-xs text-fg-gray-muted block mb-1">{t('businessQuotes.form.clientName')} *</label>
               <input value={form.client_name} onChange={e => setForm(f => ({ ...f, client_name: e.target.value }))}
-                className="w-full bg-gray-700 border border-gray-600 text-white rounded px-3 py-2 text-sm" placeholder={t('businessQuotes.form.clientNamePlaceholder')} />
+                className="w-full bg-surf-gray-700 border border-line-gray-600 text-fg-white rounded px-3 py-2 text-sm" placeholder={t('businessQuotes.form.clientNamePlaceholder')} />
             </div>
             <div>
               <label className="text-xs text-fg-gray-muted block mb-1">{t('businessQuotes.form.clientEmail')}</label>
               <input type="email" value={form.client_email} onChange={e => setForm(f => ({ ...f, client_email: e.target.value }))}
-                className="w-full bg-gray-700 border border-gray-600 text-white rounded px-3 py-2 text-sm" placeholder={t('businessQuotes.form.clientEmailPlaceholder')} />
+                className="w-full bg-surf-gray-700 border border-line-gray-600 text-fg-white rounded px-3 py-2 text-sm" placeholder={t('businessQuotes.form.clientEmailPlaceholder')} />
             </div>
             <div>
               <label className="text-xs text-fg-gray-muted block mb-1">{t('businessQuotes.form.quoteTitle')}</label>
               <input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
-                className="w-full bg-gray-700 border border-gray-600 text-white rounded px-3 py-2 text-sm" placeholder={t('businessQuotes.form.quoteTitlePlaceholder')} />
+                className="w-full bg-surf-gray-700 border border-line-gray-600 text-fg-white rounded px-3 py-2 text-sm" placeholder={t('businessQuotes.form.quoteTitlePlaceholder')} />
             </div>
             <div>
               <label className="text-xs text-fg-gray-muted block mb-1">{t('businessQuotes.form.validUntil')}</label>
               <input type="date" value={form.valid_until} onChange={e => setForm(f => ({ ...f, valid_until: e.target.value }))}
-                className="w-full bg-gray-700 border border-gray-600 text-white rounded px-3 py-2 text-sm" />
+                className="w-full bg-surf-gray-700 border border-line-gray-600 text-fg-white rounded px-3 py-2 text-sm" />
             </div>
           </div>
 
@@ -204,11 +204,11 @@ export function QuotesTab({ businessId, setTab }) {
           {form.line_items.map((li, i) => (
             <div key={i} className="flex gap-2 mb-2">
               <input value={li.description} onChange={e => updateLineItem(i, 'description', e.target.value)}
-                className="flex-1 bg-gray-700 border border-gray-600 text-white rounded px-3 py-2 text-sm" placeholder={t('businessQuotes.form.lineItemDesc')} />
+                className="flex-1 bg-surf-gray-700 border border-line-gray-600 text-fg-white rounded px-3 py-2 text-sm" placeholder={t('businessQuotes.form.lineItemDesc')} />
               <input type="number" value={li.quantity} onChange={e => updateLineItem(i, 'quantity', e.target.value)}
-                className="w-20 bg-gray-700 border border-gray-600 text-white rounded px-2 py-2 text-sm" placeholder={t('businessQuotes.form.lineItemQty')} min="0" step="0.01" />
+                className="w-20 bg-surf-gray-700 border border-line-gray-600 text-fg-white rounded px-2 py-2 text-sm" placeholder={t('businessQuotes.form.lineItemQty')} min="0" step="0.01" />
               <input type="number" value={li.unit_price} onChange={e => updateLineItem(i, 'unit_price', e.target.value)}
-                className="w-28 bg-gray-700 border border-gray-600 text-white rounded px-2 py-2 text-sm" placeholder={t('businessQuotes.form.lineItemUnitPrice')} min="0" step="0.01" />
+                className="w-28 bg-surf-gray-700 border border-line-gray-600 text-fg-white rounded px-2 py-2 text-sm" placeholder={t('businessQuotes.form.lineItemUnitPrice')} min="0" step="0.01" />
               {form.line_items.length > 1 && (
                 <button onClick={() => removeLine(i)} className="text-fg-red-muted hover:text-fg-red px-2">×</button>
               )}
@@ -220,27 +220,27 @@ export function QuotesTab({ businessId, setTab }) {
             <div>
               <label className="text-xs text-fg-gray-muted block mb-1">{t('businessQuotes.form.taxRate')}</label>
               <input type="number" value={form.tax_rate} onChange={e => setForm(f => ({ ...f, tax_rate: e.target.value }))}
-                className="w-24 bg-gray-700 border border-gray-600 text-white rounded px-3 py-2 text-sm" min="0" max="100" step="0.01" />
+                className="w-24 bg-surf-gray-700 border border-line-gray-600 text-fg-white rounded px-3 py-2 text-sm" min="0" max="100" step="0.01" />
             </div>
               <div className="ms-auto text-end text-sm">
               <div className="text-fg-gray-muted">{t('businessQuotes.subtotal')}: ${subtotal.toFixed(2)}</div>
-              <div className="text-white font-bold">{t('businessQuotes.total')}: ${grandTotal.toFixed(2)}</div>
+              <div className="text-fg-white font-bold">{t('businessQuotes.total')}: ${grandTotal.toFixed(2)}</div>
             </div>
           </div>
 
           <div className="mt-3">
             <label className="text-xs text-fg-gray-muted block mb-1">{t('businessQuotes.form.notes')}</label>
             <textarea value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
-              className="w-full bg-gray-700 border border-gray-600 text-white rounded px-3 py-2 text-sm" rows={2} placeholder={t('businessQuotes.form.notesPlaceholder')} />
+              className="w-full bg-surf-gray-700 border border-line-gray-600 text-fg-white rounded px-3 py-2 text-sm" rows={2} placeholder={t('businessQuotes.form.notesPlaceholder')} />
           </div>
 
           <div className="flex gap-3 mt-3">
             <button onClick={handleSave} disabled={saving}
-              className="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded text-sm font-medium disabled:opacity-50">
+              className="bg-solid-orange hover:bg-solid-orange-hover text-on-solid px-4 py-2 rounded text-sm font-medium disabled:opacity-85">
               {saving ? t('businessQuotes.form.saving') : editQuote ? t('businessQuotes.form.saveChanges') : t('businessQuotes.form.createQuote')}
             </button>
             <button onClick={() => { setShowForm(false); setEditQuote(null); }}
-              className="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded text-sm">
+              className="bg-surf-gray-700 hover:bg-surf-gray-600 text-fg-white px-4 py-2 rounded text-sm">
               {t('businessQuotes.form.cancel')}
             </button>
           </div>
@@ -259,16 +259,16 @@ export function QuotesTab({ businessId, setTab }) {
       ) : (
         <div className="space-y-3">
           {quotes.map(q => (
-            <div key={q.id} className="bg-gray-800 border border-gray-700 rounded-xl p-4 flex flex-wrap items-start justify-between gap-3">
+            <div key={q.id} className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-4 flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="font-semibold text-white">{q.client_name}</span>
+                  <span className="font-semibold text-fg-white">{q.client_name}</span>
                     <span className={`text-xs px-2 py-0.5 rounded-full capitalize ${STATUS_COLORS[q.status] || 'ox-badge-default'}`}>
                     {t(q.declined_internally ? 'businessQuotes.status.declinedInternally' : `businessQuotes.status.${q.status}`)}
                   </span>
                 </div>
                 {q.title && <div className="text-sm text-fg-gray">{q.title}</div>}
-                <div className="text-xs text-gray-500 mt-1">
+                <div className="text-xs text-fg-gray-muted mt-1">
                   {q.valid_until && `${t('businessQuotes.validUntilPrefix')} ${new Date(q.valid_until + 'T00:00:00').toLocaleDateString()}`}
                 </div>
               </div>
@@ -277,19 +277,19 @@ export function QuotesTab({ businessId, setTab }) {
                 <div className="flex gap-2 mt-2 flex-wrap justify-end">
                   {q.status === 'draft' && (
                     <>
-                      <button onClick={() => openEdit(q)} className="text-xs bg-gray-700 hover:bg-gray-600 text-white px-3 py-1 rounded">{t('businessQuotes.actions.edit')}</button>
-                      <button onClick={() => handleSend(q)} className="text-xs bg-blue-600 hover:bg-blue-500 text-white px-3 py-1 rounded">{t('businessQuotes.actions.send')}</button>
-                      <button onClick={() => handleDelete(q)} className="text-xs bg-red-600 hover:bg-red-500 text-white px-3 py-1 rounded">{t('businessQuotes.actions.delete')}</button>
+                      <button onClick={() => openEdit(q)} className="text-xs bg-surf-gray-700 hover:bg-surf-gray-600 text-fg-white px-3 py-1 rounded">{t('businessQuotes.actions.edit')}</button>
+                      <button onClick={() => handleSend(q)} className="text-xs bg-solid-blue hover:bg-solid-blue-hover text-on-solid px-3 py-1 rounded">{t('businessQuotes.actions.send')}</button>
+                      <button onClick={() => handleDelete(q)} className="text-xs bg-solid-red hover:bg-solid-red-hover text-on-solid px-3 py-1 rounded">{t('businessQuotes.actions.delete')}</button>
                     </>
                   )}
                   {q.status === 'approved' && (
-                    <button onClick={() => handleConvert(q)} className="text-xs bg-purple-600 hover:bg-purple-500 text-white px-3 py-1 rounded">{t('businessQuotes.actions.convertToInvoice')}</button>
+                    <button onClick={() => handleConvert(q)} className="text-xs bg-solid-purple hover:bg-solid-purple-hover text-on-solid px-3 py-1 rounded">{t('businessQuotes.actions.convertToInvoice')}</button>
                   )}
                 </div>
               </div>
             </div>
           ))}
-          <p className="text-xs text-gray-500">{t('businessQuotes.totalQuotes', { count: total })}</p>
+          <p className="text-xs text-fg-gray-muted">{t('businessQuotes.totalQuotes', { count: total })}</p>
         </div>
       )}
     </div>
