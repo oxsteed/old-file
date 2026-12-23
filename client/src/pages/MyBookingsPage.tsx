@@ -242,18 +242,20 @@ const MyBookingsPageContent = () => {
   }, []);
 
   const loadMoreMyBookings = useCallback(async () => {
-    const page = await toolRentalsApi.getMyBookings({ limit: 30, offset: myBookings.length }).catch(() => []);
+    const page = await toolRentalsApi.getMyBookings({ limit: 30, offset: myBookings.length }).catch(() => null);
+    if (!page) { setError(t('toolRentals.loadingError')); return; }
     setMyBookings((prev) => [...prev, ...page]);
     setMyHasMore(page.length === 30);
     await loadCancelledExtras(page);
-  }, [myBookings.length, loadCancelledExtras]);
+  }, [myBookings.length, loadCancelledExtras, t]);
 
   const loadMoreOwnerBookings = useCallback(async () => {
-    const page = await toolRentalsApi.getBookingsByOwner({ limit: 30, offset: ownerBookings.length }).catch(() => []);
+    const page = await toolRentalsApi.getBookingsByOwner({ limit: 30, offset: ownerBookings.length }).catch(() => null);
+    if (!page) { setError(t('toolRentals.loadingError')); return; }
     setOwnerBookings((prev) => [...prev, ...page]);
     setOwnerHasMore(page.length === 30);
     await loadCancelledExtras(page);
-  }, [ownerBookings.length, loadCancelledExtras]);
+  }, [ownerBookings.length, loadCancelledExtras, t]);
 
   useEffect(() => {
     loadBookings();
@@ -305,12 +307,18 @@ const MyBookingsPageContent = () => {
       setLoading(true);
       setError(null);
 
-      const [myRentals, toolBookings, hbResponse, sponsorships] = await Promise.all([
-        toolRentalsApi.getMyBookings({ limit: 30 }).catch(() => []),
-        toolRentalsApi.getBookingsByOwner({ limit: 30 }).catch(() => []),
-        api.get('/bookings').catch(() => ({ data: { data: [] } })),
-        listMySponsorships().catch(() => []),
+      const settled = await Promise.allSettled([
+        toolRentalsApi.getMyBookings({ limit: 30 }),
+        toolRentalsApi.getBookingsByOwner({ limit: 30 }),
+        api.get('/bookings'),
+        listMySponsorships(),
       ]);
+      const [myRentals, toolBookings, hbResponse, sponsorships] = settled.map(
+        (r, i) => (r.status === 'fulfilled' ? r.value : (i === 2 ? { data: { data: [] } } : [])),
+      );
+      if (settled.some((r) => r.status === 'rejected')) {
+        setError(t('toolRentals.loadingError'));
+      }
 
       setMyBookings(myRentals);
       setMyHasMore(myRentals.length === 30);
