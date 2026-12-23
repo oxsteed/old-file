@@ -120,3 +120,45 @@ test('D-2469: checkout strings exist in five locales with no defaultValue masks'
     assert.ok(catalog.seoRoute?.legalCreditTerms?.title, `${locale} missing seoRoute.legalCreditTerms`);
   }
 });
+
+test('D-3160: partial pickup window never crashes and preserves fields', async () => {
+  const m = await import('../src/utils/checkoutSession.js');
+  const partials = [
+    { start: '2026-12-24T10:00', end: '' },
+    { start: '', end: '2026-12-24T12:00' },
+    { start: 'not-a-date', end: '2026-12-24T12:00' },
+    { start: '2026-12-24T12:00', end: '2026-12-24T10:00' },
+    { start: '2026-12-24T10:00', end: '2026-12-24T10:00' },
+  ];
+  for (const pickupWindow of partials) {
+    const inputs = { cartId: 'c1', fulfillmentMethod: 'pickup', pickupWindow };
+    assert.deepEqual(m.pickupWindowPayload(inputs), {}, JSON.stringify(pickupWindow));
+    const state = m.deriveCheckoutState(m.createCheckoutSession(inputs), { items });
+    assert.equal(state.prerequisites.complete, false);
+    assert.equal(state.prerequisites.reason, 'pickupWindowInvalid');
+    assert.equal(state.canPrepare, false);
+  }
+  assert.deepEqual(m.pickupWindowPayload({ fulfillmentMethod: 'pickup', pickupWindow: { start: '', end: '' } }), {});
+  const valid = m.pickupWindowPayload({
+    fulfillmentMethod: 'pickup',
+    pickupWindow: { start: '2026-12-24T10:00', end: '2026-12-24T12:00' },
+  });
+  assert.ok(valid.pickupWindowStart.endsWith('Z'));
+  assert.ok(valid.pickupWindowEnd > valid.pickupWindowStart);
+
+  let session = m.createCheckoutSession({
+    cartId: 'c1', fulfillmentMethod: 'pickup',
+    pickupWindow: { start: '2026-12-24T10:00', end: '' },
+    address: completeAddress,
+  });
+  session = m.editCheckoutSession(session, { fulfillmentMethod: 'shipping' });
+  assert.equal(session.inputs.pickupWindow.start, '2026-12-24T10:00', 'pickup survives toggle');
+  session = m.editCheckoutSession(session, { fulfillmentMethod: 'pickup' });
+  assert.equal(session.inputs.address.city, completeAddress.city, 'address survives toggle');
+  assert.equal(session.inputs.pickupWindow.start, '2026-12-24T10:00');
+
+  const page = read('../src/pages/CheckoutPage.jsx');
+  assert.doesNotMatch(page, /new Date\(pickupWindow\.(start|end)\)\.toISOString\(\)/, 'no direct partial-window conversion');
+  assert.equal((page.match(/pickupWindowPayload\(inputs\)/g) || []).length, 3, 'all payload sites use the safe serializer');
+  assert.match(page, /ox-checkout-pickup-error/, 'inline recovery guidance is rendered');
+});

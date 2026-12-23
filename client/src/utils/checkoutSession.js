@@ -20,17 +20,20 @@ export function normalizeCheckoutInputs(inputs = {}) {
   return {
     cartId: clean(inputs.cartId),
     fulfillmentMethod,
-    address: fulfillmentMethod === 'shipping' ? {
+    // D-3160: retain both fulfillment field sets while toggling order
+    // type. Only the selected method is serialized or validated, so a
+    // partial pickup window survives recovery instead of being erased.
+    address: {
       street: clean(address.street),
       city: clean(address.city),
       state: clean(address.state).toUpperCase(),
       zip: clean(address.zip),
       country: clean(address.country).toUpperCase().slice(0, 2),
-    } : { street: '', city: '', state: '', zip: '', country: '' },
-    pickupWindow: fulfillmentMethod === 'pickup' ? {
+    },
+    pickupWindow: {
       start: clean(pickupWindow.start),
       end: clean(pickupWindow.end),
-    } : { start: '', end: '' },
+    },
     promoCode: clean(inputs.promoCode).toUpperCase(),
     bonus: {
       useBonus: bonus.useBonus !== false,
@@ -52,12 +55,31 @@ export function checkoutSnapshotHash(inputs = {}) {
   return `chk_${hash.toString(16).padStart(8, '0')}`;
 }
 
+// D-3160: the only pickup-window serializer. Partial, malformed, or
+// reversed windows serialize to nothing; converting an empty end with
+// Date#toISOString throws RangeError and crashed checkout on entry.
+export function pickupWindowPayload(inputs = {}) {
+  const normalized = normalizeCheckoutInputs(inputs);
+  if (normalized.fulfillmentMethod !== 'pickup') return {};
+  const { start, end } = normalized.pickupWindow;
+  if (!start && !end) return {};
+  const startMs = new Date(start).getTime();
+  const endMs = new Date(end).getTime();
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return {};
+  return {
+    pickupWindowStart: new Date(startMs).toISOString(),
+    pickupWindowEnd: new Date(endMs).toISOString(),
+  };
+}
+
 export function checkoutPrerequisites(inputs = {}) {
   const normalized = normalizeCheckoutInputs(inputs);
   if (normalized.fulfillmentMethod === 'pickup') {
     const { start, end } = normalized.pickupWindow;
+    const startMs = new Date(start).getTime();
+    const endMs = new Date(end).getTime();
     const valid = (!start && !end)
-      || (start && end && new Date(end).getTime() > new Date(start).getTime());
+      || (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs);
     return {
       complete: valid,
       reason: valid ? null : 'pickupWindowInvalid',

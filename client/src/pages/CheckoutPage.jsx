@@ -19,6 +19,7 @@ import {
   createCheckoutSession,
   deriveCheckoutState,
   editCheckoutSession,
+  pickupWindowPayload,
 } from '../utils/checkoutSession';
 import { legalLinksForSurface } from '../shared/legalLinks.js';
 import { isPageHiddenCached } from '../utils/pageVisibilityMatch.js';
@@ -219,12 +220,7 @@ function CheckoutPageContent() {
         ...(fulfillmentMethod === 'shipping'
           ? { shippingAddress: { ...address, country: address.country.trim().toUpperCase() } }
           : {}),
-        ...(fulfillmentMethod === 'pickup' && pickupWindow.start
-          ? {
-              pickupWindowStart: new Date(pickupWindow.start).toISOString(),
-              pickupWindowEnd: new Date(pickupWindow.end).toISOString(),
-            }
-          : {}),
+        ...pickupWindowPayload(inputs),
         ...(inputs.promoCode ? { discountCode: inputs.promoCode } : {}),
         ...(referralLinkCode ? { referralLinkCode } : {}),
         ...(user?.email ? { email: user.email } : {}),
@@ -311,14 +307,14 @@ function CheckoutPageContent() {
   // code stops here instead of recording unpriced terms.
   const openManualProof = async () => {
     setManualError('');
+    if (!derived.prerequisites.complete) {
+      setManualError(t(fulfillmentMethod === 'pickup'
+        ? 'checkout.pickupWindowInvalid' : 'checkout.addressRequired'));
+      return;
+    }
     if (!inputs.promoCode) {
       setManualQuote(null);
       setPaymentRecordOpen(true);
-      return;
-    }
-    if (!derived.prerequisites.complete) {
-      setManualError(t(fulfillmentMethod === 'pickup'
-        ? 'checkout.payWhyPickup' : 'checkout.payWhyAddress'));
       return;
     }
     setManualBusy(true);
@@ -329,12 +325,7 @@ function CheckoutPageContent() {
         ...(fulfillmentMethod === 'shipping'
           ? { shippingAddress: { ...address, country: address.country.trim().toUpperCase() } }
           : {}),
-        ...(fulfillmentMethod === 'pickup' && pickupWindow.start
-          ? {
-              pickupWindowStart: new Date(pickupWindow.start).toISOString(),
-              pickupWindowEnd: new Date(pickupWindow.end).toISOString(),
-            }
-          : {}),
+        ...pickupWindowPayload(inputs),
         discountCode: inputs.promoCode,
       });
       const quote = response.data?.data;
@@ -560,13 +551,16 @@ function CheckoutPageContent() {
                         <div className="ox-checkout__fields">
                           <label className="ox-checkout__field">
                             <span>{t('checkout.pickupWindowStart')}</span>
-                            <input type="datetime-local" value={pickupWindow.start} onChange={(e) => edit({ pickupWindow: { ...pickupWindow, start: e.target.value } })} />
+                            <input type="datetime-local" value={pickupWindow.start} aria-invalid={!derived.prerequisites.complete} aria-describedby={!derived.prerequisites.complete ? 'ox-checkout-pickup-error' : undefined} onChange={(e) => edit({ pickupWindow: { ...pickupWindow, start: e.target.value } })} />
                           </label>
                           <label className="ox-checkout__field">
                             <span>{t('checkout.pickupWindowEnd')}</span>
-                            <input type="datetime-local" value={pickupWindow.end} onChange={(e) => edit({ pickupWindow: { ...pickupWindow, end: e.target.value } })} />
+                            <input type="datetime-local" value={pickupWindow.end} aria-invalid={!derived.prerequisites.complete} aria-describedby={!derived.prerequisites.complete ? 'ox-checkout-pickup-error' : undefined} onChange={(e) => edit({ pickupWindow: { ...pickupWindow, end: e.target.value } })} />
                           </label>
                         </div>
+                        {!derived.prerequisites.complete && (
+                          <p id="ox-checkout-pickup-error" className="ox-checkout__error" role="alert">{t('checkout.pickupWindowInvalid')}</p>
+                        )}
                         {intent?.pickupCode && (
                           <p><strong>{t('checkout.pickupCode', { code: intent.pickupCode })}</strong></p>
                         )}
@@ -892,12 +886,7 @@ function CheckoutPageContent() {
           ...(fulfillmentMethod === 'shipping'
             ? { shippingAddress: { ...address, country: address.country.trim().toUpperCase() } }
             : {}),
-          ...(fulfillmentMethod === 'pickup' && pickupWindow.start
-            ? {
-                pickupWindowStart: new Date(pickupWindow.start).toISOString(),
-                pickupWindowEnd: new Date(pickupWindow.end).toISOString(),
-              }
-            : {}),
+          ...pickupWindowPayload(inputs),
         }}
         currencyCode={checkoutCurrency}
         payerId={null}
