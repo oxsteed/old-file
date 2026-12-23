@@ -28,6 +28,7 @@ import './OxsteedCreditPage.css';
 import { formatCreditMinorUnits } from '../../lib/creditCurrency';
 import { formatCreditDateTime } from '../../lib/creditDateTime';
 import { safeCreditErrorMessage } from '../../lib/creditErrors';
+import SectionLoadError from '../../components/SectionLoadError';
 
 const money = formatCreditMinorUnits;
 
@@ -58,6 +59,8 @@ export default function WalletPage() {
   const [railStatus, setRailStatus] = useState(null);
   const [restaurantWalletCount, setRestaurantWalletCount] = useState(null);
   const [bonusBalances, setBonusBalances] = useState([]);
+  const [bonusError, setBonusError] = useState(false);
+  const [bonusRetry, setBonusRetry] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -119,11 +122,12 @@ export default function WalletPage() {
           setBonusBalances((data?.balances || []).filter(
             (b) => Number(b.spendableMinor) > 0 || Number(b.pendingMinor) > 0,
           ));
+          setBonusError(false);
         }
       })
-      .catch(() => {});
+      .catch(() => { if (!cancelled) setBonusError(true); });
     return () => { cancelled = true; };
-  }, []);
+  }, [bonusRetry]);
 
   useAppResume(() => load({quiet:true}));
 
@@ -189,6 +193,11 @@ export default function WalletPage() {
                   </>
                 )}
               </div>
+              {bonusError && (
+                <div className="ox-credit-balance-card">
+                  <SectionLoadError compact onRetry={() => setBonusRetry((n) => n + 1)} />
+                </div>
+              )}
               {bonusBalances.length > 0 && (
                 <div className="ox-credit-balance-card">
                   {bonusBalances.map((b) => (
