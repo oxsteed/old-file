@@ -67,7 +67,7 @@ describe('read-back token home additions (D-2820)', () => {
   });
 
   test('migration widens, drops plaintext default, converts invoice UUID, backfills nothing', () => {
-    const sql = read('migrations/20261222230000_encryption_readback_public_tokens.sql');
+    const sql = read('migrations/20261222234500_encryption_readback_public_tokens.sql');
     for (const needle of [
       'ALTER COLUMN share_token TYPE VARCHAR(80)',
       'ALTER COLUMN token DROP DEFAULT',

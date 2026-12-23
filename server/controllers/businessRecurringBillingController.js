@@ -270,7 +270,7 @@ exports.generateInvoice = async (req, res, next) => {
     // Shown once on mint (D-2823); a replay cannot read the link back.
     res.status(generated.replay ? 200 : 201).json({
       ...serializeInvoice(generated.invoice),
-      ...(generated.publicToken ? { publicToken: generated.publicToken } : {}),
+      ...(generated.publicToken ? { publicTokenOnFile: true, publicToken: generated.publicToken } : {}),
     });
   } catch (err) { next(err); }
 };

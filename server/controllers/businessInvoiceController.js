@@ -159,7 +159,7 @@ async function createInvoice(req, res) {
     ]);
 
     await client.query('COMMIT');
-    return res.status(201).json({ invoice: serializeInvoice(inv), publicToken });
+    return res.status(201).json({ invoice: { ...serializeInvoice(inv), publicTokenOnFile: true }, publicToken });
   } catch (err) {
     await client.query('ROLLBACK');
     logger.error('createInvoice error', { err: err.message });
@@ -714,7 +714,7 @@ async function createHelperInvoice(req, res) {
     ]);
 
     await client.query('COMMIT');
-    return res.status(201).json({ invoice: serializeInvoice(inv), publicToken });
+    return res.status(201).json({ invoice: { ...serializeInvoice(inv), publicTokenOnFile: true }, publicToken });
   } catch (err) {
     await client.query('ROLLBACK');
     logger.error('createHelperInvoice error', { err: err.message });

@@ -427,7 +427,7 @@ exports.convertToInvoice = async (req, res, next) => {
       [quoteId, invoiceRow.rows[0].id]
     );
     await client.query('COMMIT');
-    res.status(201).json({ ...serializeInvoice(invoiceRow.rows[0]), publicToken });
+    res.status(201).json({ ...serializeInvoice(invoiceRow.rows[0]), publicTokenOnFile: true, publicToken });
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch { /* preserve the original database error */ }
     next(err);

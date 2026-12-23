@@ -43,7 +43,7 @@ guarded on the exact old value, per surface, with remaining-plaintext
 counts in the admin Encryption tab, now broken out per surface. The
 remaining-plaintext SQL is generated from the same surface list, so a
 swept surface cannot be silently omitted from the zero proof.
-Migration `20261222230000_encryption_readback_public_tokens.sql`
+Migration `20261222234500_encryption_readback_public_tokens.sql`
 widens the three varchar(64) columns, drops the plaintext-minting
 default on `business_quotes.token` (fail closed), and converts
 `business_invoices.public_token` from UUID to varchar(80) so it can

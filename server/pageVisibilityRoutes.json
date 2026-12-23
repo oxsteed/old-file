@@ -1495,6 +1495,11 @@
     "title": "Settings Your Data"
   },
   {
+    "path": "/shared-cart/by-id/:sharedCartId",
+    "section": "shared-cart",
+    "title": "Shared Cart By Id Shared Cart Id"
+  },
+  {
     "path": "/statements",
     "section": "statements",
     "title": "Statements"

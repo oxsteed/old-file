@@ -146,6 +146,7 @@ export const SECTION_NAMES = {
   'saved-searches': 'Saved Searches',
   security: 'Security',
   settings: 'Settings',
+  'shared-cart': 'Shared Cart',
   statements: 'Statements',
   support: 'Support',
   templates: 'Templates',
