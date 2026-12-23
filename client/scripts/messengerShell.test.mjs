@@ -303,6 +303,7 @@ import {
   railConversations,
   scopeCounts,
   detailsExceptionCount,
+  resolveStageContext,
 } from '../src/components/messaging/messengerShellState.js';
 import fs from 'node:fs';
 
@@ -366,6 +367,9 @@ test('composer is one row with merged plus panel, duplicates deleted', () => {
   for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
     const catalog = JSON.parse(fs.readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), 'utf8'));
     assert.ok(catalog.msgShell.dealTools && catalog.msgShell.writingTools, lang);
+  }
+});
+
 // D-3206 stage context + keyboard-safe composer.
 test('stage context derives one primary from facts only', () => {
   assert.deepEqual(resolveStageContext(null), { stage: 'unknown', primary: null });
