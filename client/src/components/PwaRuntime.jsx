@@ -141,10 +141,9 @@ export default function PwaRuntime() {
     return (
       <button
         type="button"
-        className="pwa-connection pwa-update-badge"
+        className="pwa-connection pwa-update-badge min-h-[44px]"
         onClick={() => applyWorkerUpdate()}
         data-track="pwa.display-update"
-        style={{ minHeight: 44 }}
       >
         {t('pwaExperience.updateAvailable')}
       </button>

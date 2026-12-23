@@ -1797,11 +1797,11 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
         <Navbar />
         <div className="rp-root">
           <div className="rp-not-found" role="alert">
-            <p style={{ fontWeight: 600 }}>{t('common.sectionLoadFailed')}</p>
+            <p className="font-semibold">{t('common.sectionLoadFailed')}</p>
             <button
               type="button"
               onClick={() => setMenuRevision((value) => value + 1)}
-              style={{ padding: '12px 28px', background: '#ff8c00', color: '#fff', border: 0, borderRadius: 12, fontWeight: 600, minHeight: 44 }}
+              className="min-h-[44px] rounded-xl border-0 bg-[#ff8c00] px-7 py-3 font-semibold text-white"
             >
               {t('common.retry')}
             </button>
