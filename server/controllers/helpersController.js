@@ -448,7 +448,6 @@ async function listHelpers(req, res, next) {
          hp.profile_slug,
          (hp.profile_slug IS NOT NULL AND (
            EXISTS (SELECT 1 FROM businesses bx WHERE bx.profile_slug = hp.profile_slug)
-           OR EXISTS (SELECT 1 FROM profile_slug_history hx WHERE hx.slug = hp.profile_slug AND hx.profile_type = 'business')
          )) AS root_slug_ambiguous
        FROM users u
        LEFT JOIN helper_profiles hp ON hp.user_id = u.id
@@ -662,7 +661,6 @@ async function listHelpers(req, res, next) {
            b.profile_slug,
            (b.profile_slug IS NOT NULL AND (
              EXISTS (SELECT 1 FROM helper_profiles hx WHERE hx.profile_slug = b.profile_slug)
-             OR EXISTS (SELECT 1 FROM profile_slug_history hx WHERE hx.slug = b.profile_slug AND hx.profile_type = 'helper')
            )) AS root_slug_ambiguous
          FROM businesses b
          JOIN users u ON u.id = b.user_id

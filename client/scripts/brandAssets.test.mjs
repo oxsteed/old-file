@@ -54,6 +54,16 @@ test('no Ox/O text-tile substitute anywhere user-visible', () => {
   for (const p of ['server/utils/emailTemplate.js', 'client/public/offline.html', 'client/public/trouble.html']) {
     assert.doesNotMatch(read(p), />Ox</, `${p} regained the Ox text badge`);
   }
+  // D-3123: the tile scan covers every user-visible shell, not only
+  // client/src: public HTML, server-rendered templates and prerender.
+  const shellOffenders = [];
+  for (const dir of ['client/public', 'server/utils', 'server/middleware', 'server/services']) {
+    for (const file of walk(join(repoRoot, dir))) {
+      if (!/\.(html|js)$/.test(file)) continue;
+      if (tile.test(readFileSync(file, 'utf8'))) shellOffenders.push(file);
+    }
+  }
+  assert.deepEqual(shellOffenders, [], `text-tile logo substitute in a shell: ${shellOffenders.join(', ')}`);
 });
 
 test('email, offline, trouble and prerender shell carry the real logo', () => {
