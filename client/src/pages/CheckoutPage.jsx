@@ -468,9 +468,12 @@ function CheckoutPageContent() {
         : intent
           ? t('checkout.intentReady')
           : t('checkout.payWhyReady');
+  const totalsFinal = Boolean(intent) || (taxCents != null && shippingCents != null && !taxIsEstimate && !shippingIsEstimate);
   const primaryLabel = intentLoading
     ? t('checkout.cardPayPreparing')
-    : t('checkout.cardPayStart', { total: money(dueCents) });
+    : totalsFinal
+      ? t('checkout.cardPayStart', { total: money(dueCents) })
+      : t('checkout.cardPayStart', { total: t('checkout.subtotal') + ' ' + money(subtotalCents) });
 
   const onMobilePrimary = () => {
     if (intent) {
@@ -812,8 +815,8 @@ function CheckoutPageContent() {
                   <p className="ox-checkout__hint">{t('checkout.cardPrivacy')}</p>
                   <div className="ox-checkout__body">
                     <div className="ox-checkout__pay-total">
-                      <span className="k">{t('checkout.totalDueToday')}</span>
-                      <span className="v">{money(dueCents)}</span>
+                      <span className="k">{totalsFinal ? t('checkout.totalDueToday') : t('checkout.subtotal')}</span>
+                      <span className="v">{money(totalsFinal ? dueCents : subtotalCents)}</span>
                     </div>
                     <p className="ox-checkout__secure">
                       <span aria-hidden="true">🔒</span>
@@ -846,8 +849,7 @@ function CheckoutPageContent() {
                           clientSecret: intent.clientSecret,
                           locale: ['en', 'es', 'fr', 'ar'].includes(i18n.language?.slice(0, 2)) ? i18n.language.slice(0, 2) : 'auto',
                           appearance: {
-                            theme: document.documentElement.dataset.theme === 'dark'
-                              || window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'night' : 'stripe',
+                            theme: document.documentElement.dataset.theme === 'dark' ? 'night' : 'stripe',
                           },
                         }}>
                           <CardPaymentForm
@@ -909,14 +911,15 @@ function CheckoutPageContent() {
                         <button
                           type="button"
                           className="ox-checkout__ghost"
-                          disabled={!derived.canRecordManual || manualBusy}
-                          onClick={openManualProof}
+                          disabled={manualBusy}
+                          aria-describedby={!derived.canRecordManual ? 'ox-checkout-manual-why' : undefined}
+                          onClick={() => (derived.canRecordManual ? openManualProof() : setManualError(t('checkout.manualDisabled')))}
                           data-track="ui.137ad6cada.3"
                         >
                           {t('checkout.recordPaymentProofClear')}
                         </button>
                         {!derived.canRecordManual && (
-                          <p className="ox-checkout__muted" role="status">{t('checkout.manualDisabled')}</p>
+                          <p id="ox-checkout-manual-why" className="ox-checkout__muted" role="status">{t('checkout.manualDisabled')}</p>
                         )}
                       </details>
                     )}
@@ -994,11 +997,9 @@ function CheckoutPageContent() {
                               aria-describedby="ox-checkout-promo-hint"
                             />
                           </label>
-                          {inputs.promoCode.trim() && (
-                            <button type="button" className="ox-checkout__ghost" onClick={applyPromo} disabled={promoBusy || cardPaying || cardConfirmed} data-track-private>
-                              {t('checkout.promoApply')}
-                            </button>
-                          )}
+                          <button type="button" className="ox-checkout__ghost ox-checkout__promo-apply" onClick={applyPromo} disabled={!inputs.promoCode.trim() || promoBusy || cardPaying || cardConfirmed} data-track-private>
+                            {t('checkout.promoApply')}
+                          </button>
                           {promoError && <p className="ox-checkout__error" role="alert">{promoError}</p>}
                           <p id="ox-checkout-promo-hint" className="ox-checkout__promo-hint" role="status">
                             {discountCents > 0 && (intent || previewDiscount)
