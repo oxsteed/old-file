@@ -35,8 +35,8 @@ router.post(
   checkRestrictions('checkout'),
   businessInvoiceCreditController.payInvoiceWithOxsteedCredit,
 );
-router.post('/bookings/:bookingId/payment-intent', strictLimiter, authenticate, checkRestrictions('checkout'), mobileController.createBookingPaymentIntent);
-router.post('/bookings/:bookingId/confirm-payment', strictLimiter, authenticate, checkRestrictions('checkout'), mobileController.confirmBookingPayment);
+router.post('/bookings/:bookingId/payment-intent', strictLimiter, authenticate, rejectImpersonated, checkRestrictions('checkout'), mobileController.createBookingPaymentIntent);
+router.post('/bookings/:bookingId/confirm-payment', strictLimiter, authenticate, rejectImpersonated, checkRestrictions('checkout'), mobileController.confirmBookingPayment);
 router.post('/helper/gallery', authenticate, requireHelperCapability, upload.single('file'), validateFileUpload, mobileController.uploadHelperGallery);
 
 module.exports = router;

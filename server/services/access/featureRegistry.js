@@ -65,7 +65,8 @@ let started = false;
 let sectorSnapshot = null; // Map sectorKey -> { level, updatedAt, updatedBy }
 let starterConfig = null; // { enabled, sectorKeys:string[], newUserDays, updatedAt, updatedBy }
 let countryRules = new Map(); // featureKey -> string[] (empty / missing = everywhere), D-1554
-const userCache = new Map(); // `${userId}` -> { at, grants:Set, sectorGrants:Set, pro, createdAt, role, bridges:Map }
+const userCache = new Map();
+const userContextInFlight = new Map(); // dedupe concurrent loads (Sentry 3Y N+1) // `${userId}` -> { at, grants:Set, sectorGrants:Set, pro, createdAt, role, bridges:Map }
 
 function defaultSectorSnapshot() {
   return new Map(SECTORS.map((s) => [s.key, { level: s.defaultLevel, updatedAt: null, updatedBy: null }]));
@@ -432,6 +433,17 @@ async function userContext(userId) {
   const cacheKey = String(userId);
   const hit = userCache.get(cacheKey);
   if (hit && Date.now() - hit.at < USER_CACHE_TTL_MS) return hit;
+  // Concurrent resolvers (launch-visibility maps every key in parallel)
+  // must share one load, not stampede the cache before it is set.
+  const pending = userContextInFlight.get(cacheKey);
+  if (pending) return pending;
+  const load = loadUserContext(userId, cacheKey)
+    .finally(() => userContextInFlight.delete(cacheKey));
+  userContextInFlight.set(cacheKey, load);
+  return load;
+}
+
+async function loadUserContext(userId, cacheKey) {
   let grants = new Set();
   let sectorGrants = new Set();
   let pro = false;

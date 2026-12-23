@@ -414,9 +414,9 @@ object DeepLinkRouter {
         val withoutQuery = link.substringBefore('?').substringBefore('#')
         return when {
             withoutQuery.startsWith("/") -> withoutQuery
-            withoutQuery.startsWith("https://oxsteed.com") ->
+            withoutQuery == "https://oxsteed.com" || withoutQuery.startsWith("https://oxsteed.com/") ->
                 withoutQuery.removePrefix("https://oxsteed.com").ifBlank { "/" }
-            withoutQuery.startsWith("http://oxsteed.com") ->
+            withoutQuery == "http://oxsteed.com" || withoutQuery.startsWith("http://oxsteed.com/") ->
                 withoutQuery.removePrefix("http://oxsteed.com").ifBlank { "/" }
             withoutQuery.startsWith("oxsteed://") ->
                 "/" + withoutQuery.removePrefix("oxsteed://")

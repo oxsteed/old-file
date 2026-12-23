@@ -51,13 +51,14 @@ class CustomerApi(
             .mapObjects(Conversation::fromJson)
 
     suspend fun messages(conversationId: String): List<ChatMessage> {
-        val body = request("GET", "/messages/conversations/$conversationId?limit=50&mark_read=true", null)
+        val body = request("GET", "/messages/conversations/$conversationId?limit=50&order=desc&mark_read=true", null)
         val array = try {
             JSONArray(body)
         } catch (_: Exception) {
             throw ApiException(502, null)
         }
-        return array.mapObjects(ChatMessage::fromJson)
+        // Newest page first from the server; display oldest-to-newest.
+        return array.mapObjects(ChatMessage::fromJson).reversed()
     }
 
     /** Sends with a client idempotency key so an offline retry cannot double-send. */

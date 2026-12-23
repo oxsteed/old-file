@@ -118,8 +118,13 @@ function failWith(status) {
   return err;
 }
 
-test('M5: a 400 or 413 deactivates the subscription at once', async () => {
-  for (const status of [400, 413]) {
+test('M5/MED11: a 400 deactivates at once; a 413 is our payload bug, not endpoint death', async () => {
+  mockSendNotification.mockRejectedValueOnce(failWith(413));
+  const alive = installDb([sub(1, 'https://push.example/1')]);
+  const r413 = await service.sendToUser('u1', { id: 'n1', type: 'x', title: 'T', body: 'B' });
+  expect(r413.deactivated).toBe(0);
+  expect(alive.active.get(1)).toBe(true);
+  for (const status of [400]) {
     mockSendNotification.mockRejectedValueOnce(failWith(status));
     const { active } = installDb([sub(1, 'https://push.example/1')]);
     const result = await service.sendToUser('u1', { id: 'n1', type: 'x', title: 'T', body: 'B' });
