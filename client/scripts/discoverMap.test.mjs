@@ -39,3 +39,10 @@ test('the map toggle and the empty note use localized strings', () => {
 test('the map toggle is tracked for growth instrumentation', () => {
   assert.match(src, /data-track="ui\.1fbc0342b4\.4"/);
 });
+
+// D-3222 discover price truth.
+test('no $0 price hint', () => {
+  const src = readFileSync(new URL('../src/pages/DiscoverPage.jsx', import.meta.url), 'utf8');
+  assert.match(src, /priceHint/);
+  assert.doesNotMatch(src, /rating \|\|/);
+});

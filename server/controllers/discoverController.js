@@ -552,7 +552,7 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
         subtitle: (t.subtitle || '').slice(0, 160),
         url: `/tool-rentals?openTool=${t.id}`,
         meta: [t.location_city, t.location_state].filter(Boolean).join(', ') || null,
-        priceHint: t.daily_rate != null ? `${formatRentalMoney(t.daily_rate, t.currency, 'en-US', { fractionDigits: 0 })}/day` : null,
+        priceHint: Number(t.daily_rate) > 0 ? `${formatRentalMoney(t.daily_rate, t.currency, 'en-US', { fractionDigits: 0 })}/day` : null,
         freshnessDays: fd,
         freshnessKey: relativeFreshnessKey(fd),
         matchReasons: collectMatchReasons(t),

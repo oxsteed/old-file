@@ -648,7 +648,7 @@ export default function DiscoverPage() {
                             {r.distanceMiles != null && (
                               <span>{t('discover.distanceAway', { miles: Math.round(r.distanceMiles * 10) / 10 })}</span>
                             )}
-                            {r.priceHint && <span>{r.priceHint}</span>}
+                            {r.priceHint && !/^\$0(\.0+)?\b/.test(r.priceHint) && <span>{r.priceHint}</span>}
                             {freshness && <span>{freshness}</span>}
                           </div>
                           <div className="mt-2">
