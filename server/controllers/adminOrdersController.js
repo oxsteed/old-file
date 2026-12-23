@@ -180,6 +180,17 @@ async function getOrder(req, res) {
       [orderId]
     );
 
+    // Batch B reconciliation: children, allocations, manual record,
+    // and every ledger discrepancy, for operator investigation.
+    const reconciliation = await require('../services/marketplaceSuborders')
+      .reconcileOrderAllocations(pool, orderId)
+      .catch(() => ({ legacy: true, discrepancies: [], children: [], allocations: [] }));
+    const manualPayment = await pool.query(
+      `SELECT id, payment_request_id, provider, amount_minor, currency_code,
+              guarantee_status, status, confirmed_at
+         FROM marketplace_manual_payments WHERE order_id = $1`, [orderId])
+      .then((r) => r.rows[0] || null).catch(() => null);
+
     res.json({
       success: true,
       data: {
@@ -222,6 +233,11 @@ async function getOrder(req, res) {
           totalPriceCents: i.total_price_cents,
           itemStatus: i.status
         })),
+        suborders: reconciliation.children || [],
+        creditAllocations: reconciliation.allocations || [],
+        allocationDiscrepancies: reconciliation.discrepancies || [],
+        manualPayment,
+        paymentGuaranteed: manualPayment ? false : null,
         transaction: transactionResult.rows[0] ? {
           id: transactionResult.rows[0].id,
           paymentIntentId: transactionResult.rows[0].payment_intent_id,

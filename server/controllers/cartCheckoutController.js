@@ -276,8 +276,22 @@ async function getCheckoutSession(req, res) {
     let creditTender = null;
     try {
       const q = await require('../services/marketplaceCreditTender').quoteCreditTender({
-        userId, items: items.rows, totalMinor: total, body: {} });
-      creditTender = { available_minor: q.availableMinor, eligible: q.eligible, currency_code: 'USD' };
+        userId,
+        items: repriced.map((i) => ({
+          sellerBusinessId: i.source_business_id ?? null,
+          sellerOwnerId: i.pickup_owner_id ?? null,
+          quantity: i.quantity,
+          unit_price_cents: i.adjusted_price_cents ?? i.price_cents,
+        })),
+        totalMinor: total, body: {},
+        subtotalCents: subtotal, taxCents: tax || 0, shippingCents: shipping || 0,
+      });
+      creditTender = {
+        available_minor: q.availableMinor, eligible: q.eligible, currency_code: 'USD',
+        seller_business_ids: q.sellerBusinessIds,
+        allocations: q.allocations.map((a) => ({
+          seller_business_id: a.sellerBusinessId, amount_minor: a.amountMinor })),
+      };
     } catch (_) { creditTender = null; }
     res.json({
       success: true,
@@ -522,6 +536,8 @@ async function createPaymentIntentLocked(req, res) {
         total_price_cents: itemTotal,
         affiliate_url: item.affiliate_url,
         source: item.source,
+        seller_business_id: item.source_business_id ?? null,
+        seller_owner_id: item.pickup_owner_id ?? null,
         pricing_applied: item.applied || [],
       });
     }
@@ -628,15 +644,19 @@ async function createPaymentIntentLocked(req, res) {
     // remainder; Stripe minimum rule mirrors bonus.
     const creditTenderSvc = require('../services/marketplaceCreditTender');
     let creditPaidMinor = 0;
-    let creditSellerBusinessId = null;
+    let creditAllocations = [];
     if (!req.isImpersonated) {
       const cq = await creditTenderSvc.quoteCreditTender({
-        userId, items: items.rows, totalMinor: total - bonusPaidMinor, body: req.body });
+        userId, items: lineItems, totalMinor: total - bonusPaidMinor, body: req.body,
+        subtotalCents: subtotal, taxCents: tax, shippingCents: shipping,
+        discountCents, bonusPaidMinor });
       creditPaidMinor = cq.creditMinor;
-      creditSellerBusinessId = cq.sellerBusinessId;
+      creditAllocations = cq.allocations;
       const afterCredit = total - bonusPaidMinor - creditPaidMinor;
       if (afterCredit > 0 && afterCredit < 50) {
         creditPaidMinor = Math.max(0, total - bonusPaidMinor - 50);
+        creditAllocations = creditTenderSvc.allocateCreditAmount(
+          cq.allocationBasis, creditPaidMinor);
       }
     } else if (req.body?.useCredit) {
       throw new AppError('Impersonated sessions cannot spend OxSteed Credit', 403, 'impersonation_blocked');
@@ -732,6 +752,8 @@ async function createPaymentIntentLocked(req, res) {
           charge_total: chargeTotal,
           bonus_paid_minor: bonusPaidMinor,
           credit_paid_minor: creditPaidMinor,
+          credit_allocations: creditAllocations.map((a) => ({
+            seller_business_id: a.sellerBusinessId, amount_minor: a.amountMinor })),
           subtotal,
           tax,
           shipping,
@@ -824,6 +846,28 @@ async function createPaymentIntentLocked(req, res) {
 
       const orderId = orderResult.rows[0].id;
 
+      // Batch B: child suborder per seller, allocated to the cent,
+      // in the same transaction as the parent. Credit allocations
+      // decided by the quote ride on their child; every other
+      // component splits proportionally to seller subtotal.
+      const subordersSvc = require('../services/marketplaceSuborders');
+      const creditBySeller = new Map(creditAllocations.map(
+        (a) => [subordersSvc.sellerKey(a.sellerBusinessId), a.amountMinor]));
+      const suborderPlan = subordersSvc.planSuborders({
+        lines: lineItems.map((i) => ({
+          sellerBusinessId: i.seller_business_id,
+          sellerOwnerId: i.seller_owner_id,
+          quantity: i.quantity,
+          unit_price_cents: i.unit_price_cents,
+          total_price_cents: i.total_price_cents,
+        })),
+        subtotalCents: subtotal, taxCents: tax, shippingCents: shipping,
+        discountCents, bonusPaidMinor, creditPaidMinor,
+        creditAllocations: creditBySeller,
+      });
+      const createdSuborders = await subordersSvc.createSubordersInTransaction(
+        client, { orderId, plan: suborderPlan });
+
       // AFF-01 / G15-N1: snapshot the REFERRER attribution onto the
       // order lines in the same transaction as the order. The
       // buyer's own program is never the attribution (that was the
@@ -850,12 +894,14 @@ async function createPaymentIntentLocked(req, res) {
         await client.query(
           `INSERT INTO marketplace_order_items
            (order_id, product_id, quantity, unit_price_cents, total_price_cents,
-            affiliate_helper_id, affiliate_program_id, attribution_kind, referral_link_id)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+            affiliate_helper_id, affiliate_program_id, attribution_kind, referral_link_id,
+            suborder_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
           [orderId, item.product_id, item.quantity, item.unit_price_cents, item.total_price_cents,
            referrerId, program ? program.program_id : null,
            program ? 'referrer' : null,
-           program ? (program.referral_link_id ?? attribution.referralLinkId ?? null) : null]
+           program ? (program.referral_link_id ?? attribution.referralLinkId ?? null) : null,
+           subordersSvc.suborderIdForSeller(createdSuborders, item.seller_business_id)]
         );
       }
 
@@ -921,9 +967,8 @@ async function createPaymentIntentLocked(req, res) {
 
     if (creditPaidMinor > 0) {
       creditSpentMinor = creditPaidMinor;
-      await creditTenderSvc.spendCreditTender({
-        userId, sellerBusinessId: creditSellerBusinessId,
-        amountMinor: creditPaidMinor, orderId: order.id,
+      await creditTenderSvc.holdCreditAllocations({
+        userId, allocations: creditAllocations, orderId: order.id,
         isImpersonated: Boolean(req.isImpersonated) });
     }
 
@@ -989,6 +1034,8 @@ async function createPaymentIntentLocked(req, res) {
           charge_total: 0,
           bonus_paid_minor: bonusPaidMinor,
           credit_paid_minor: creditPaidMinor,
+          credit_allocations: creditAllocations.map((a) => ({
+            seller_business_id: a.sellerBusinessId, amount_minor: a.amountMinor })),
           subtotal,
           tax,
           shipping,
@@ -1047,6 +1094,8 @@ async function createPaymentIntentLocked(req, res) {
         charge_total: chargeTotal,
         bonus_paid_minor: bonusPaidMinor,
           credit_paid_minor: creditPaidMinor,
+        credit_allocations: creditAllocations.map((a) => ({
+          seller_business_id: a.sellerBusinessId, amount_minor: a.amountMinor })),
         subtotal,
         tax,
         shipping,
