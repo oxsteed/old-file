@@ -305,3 +305,33 @@ test('applications and consulting: secondary reads fail named, never false-empty
   assert.match(consulting, /pending\.length === 0 && !detail\.confidentialityError/);
   assert.match(consulting, /!detail\.confidentialityError && \(!myAck/);
 });
+
+test('logistics sections: parcels and delivery reads fail named (D-3050..D-3051)', () => {
+  const parcels = read('src/pages/OxsteedParcelsPage.jsx');
+  const delivery = read('src/pages/DeliveryDetailPage.jsx');
+  for (const [name, source] of [['parcels', parcels], ['delivery', delivery]]) {
+    assert.doesNotMatch(source, /\.catch\(\(\) => null\)/, name);
+    assert.doesNotMatch(source, /\.catch\(\(\) => \{\}\)/, name);
+    assert.doesNotMatch(source, /response\?\.data\?\.error/, name);
+    assert.match(source, /SectionLoadError/, name);
+  }
+  // Parcels: each read settles and retries on its own, stale kept.
+  for (const section of ['stations', 'mine', 'offers']) {
+    assert.match(parcels, new RegExp(`markSectionError\\('${section}'\\)`), section);
+    assert.match(parcels, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  assert.match(parcels, /mineLoaded && mine\.length === 0 && !sectionErrors\.mine/);
+  assert.doesNotMatch(parcels, /setOffers\(\[\]\)/);
+  assert.doesNotMatch(parcels, /setDriverBond\(null\)/);
+  // Delivery: participant-only reads settle independently; a preview
+  // fetches none of them and failure never renders as empty.
+  assert.match(delivery, /Promise\.allSettled/);
+  assert.match(delivery, /responseParticipant/);
+  for (const section of ['exceptions', 'documents', 'disputes']) {
+    assert.match(delivery, new RegExp(`nextErrors\\.${section} = true`), section);
+    assert.match(delivery, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  assert.match(delivery, /!documents\.length && !sectionErrors\.documents/);
+  assert.match(delivery, /!disputes\.length && !sectionErrors\.disputes/);
+  assert.match(delivery, /!exceptions\.events\?\.length && !sectionErrors\.exceptions/);
+});
