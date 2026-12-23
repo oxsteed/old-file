@@ -162,3 +162,20 @@ test('money and access sections: refunds, bonus, partner, workspaces fail named 
   assert.match(vortex, /workspacesError/);
   assert.match(vortex, /bizList\.items\.length === 0 && !workspacesError/);
 });
+
+test('business hub and profile: secondary reads fail named (D-3000..D-3001)', () => {
+  const hub = read('src/pages/BusinessHubPage.jsx');
+  const profile = read('src/pages/BusinessProfilePage.jsx');
+  for (const [name, source] of [['hub', hub], ['profile', profile]]) {
+    assert.doesNotMatch(source, /\.catch\(\(\) => \{\}\)/, name);
+    assert.doesNotMatch(source, /\.catch\(\(\) => \[\]\)/, name);
+    assert.match(source, /SectionLoadError/, name);
+  }
+  assert.match(hub, /teamSectionErrors/);
+  assert.match(hub, /managedListError/);
+  // Post-mutation refresh failure keeps stale tokens/codes, flags error.
+  assert.match(hub, /tokens: true/);
+  assert.match(hub, /codes: true/);
+  assert.match(profile, /opsSectionError/);
+  assert.match(profile, /setOpsSectionError\(true\)/);
+});
