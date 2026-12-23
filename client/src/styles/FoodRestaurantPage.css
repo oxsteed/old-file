@@ -147,11 +147,6 @@ html.dark .rp-root .rp-sheet {
   min-height: 60vh; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 14px; color: var(--color-text-muted);
 }
-.rp-loading-spinner {
-  width: 38px; height: 38px; border-radius: 50%;
-  border: 3px solid var(--color-border); border-top-color: var(--rp-accent);
-  animation: rp-spin 0.7s linear infinite;
-}
 
 /* ── Desktop (≥1024px) ──────────────────────────────────────────────────── */
 @media (min-width: 1024px) {

@@ -1398,7 +1398,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
             {showArchived ? (
               archivedLoading ? (
                 <div className="messages-loading" role="status">
-                  <div className="messages-spinner" aria-hidden="true" />
+                  <SkeletonRows count={6} />
                   <p>{t('common.loading')}</p>
                 </div>
               ) : archivedError ? (
@@ -1448,7 +1448,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
             ) : loading || starting ? (
               starting ? (
                 <div className="messages-loading" role="status">
-                  <div className="messages-spinner" aria-hidden="true" />
+                  <SkeletonRows count={6} />
                   <p>{t('messages.startingConversation')}</p>
                 </div>
               ) : (

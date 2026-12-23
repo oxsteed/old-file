@@ -170,18 +170,6 @@
   opacity: 0.8;
 }
 
-.messages-spinner {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 3px solid rgba(249, 115, 22, 0.2);
-  border-top-color: #f97316;
-  animation: messages-spin 700ms linear infinite;
-}
-
-@keyframes messages-spin {
-  to { transform: rotate(360deg); }
-}
 
 @media (max-width: 640px) {
   .messages-hero {
@@ -200,8 +188,7 @@
   .messages-toolbar input,
   .messages-toolbar button,
   .messages-row,
-  .sms-conversation-row,
-  .messages-spinner {
+  .sms-conversation-row {
     transition: none;
     animation: none;
   }
