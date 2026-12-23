@@ -119,7 +119,7 @@ const getCart = async (req, res, next) => {
     const itemsQuery = `
       SELECT
         sci.id, sci.product_id, sci.quantity, sci.unit_price_cents, sci.notes, sci.sort_order,
-        mp.name as product_name, mp.category, mp.product_image_url, mp.price_cents
+        mp.name as product_name, mp.category, mp.product_image_url, mp.price_cents, mp.source, mp.is_available, mp.sku
       FROM shopping_cart_items sci
       JOIN marketplace_products mp ON sci.product_id = mp.id
       WHERE sci.cart_id = $1
