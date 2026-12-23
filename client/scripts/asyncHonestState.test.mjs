@@ -144,3 +144,21 @@ test('operator surfaces: POS, inventory, runner, audit sections fail named (D-29
   // so a tap cannot toggle in the wrong direction.
   assert.match(foodRestaurant, /disabled=\{saveSaving \|\| \(Boolean\(user\) && favoritesError\)\}/);
 });
+
+test('money and access sections: refunds, bonus, partner, workspaces fail named (D-2990..D-2992)', () => {
+  const job = read('src/pages/JobDetailPage.jsx');
+  const wallet = read('src/pages/food/WalletPage.jsx');
+  const affiliate = read('src/pages/AffiliateDashboardPage.jsx');
+  const vortex = read('src/pages/VortexPage.jsx');
+  for (const [name, source] of [['job', job], ['wallet', wallet], ['affiliate', affiliate], ['vortex', vortex]]) {
+    assert.doesNotMatch(source, /\.catch\(\(\) => \{\}\)/, name);
+    assert.match(source, /SectionLoadError/, name);
+  }
+  assert.match(job, /requestsError/);
+  // Refund submit errors are translated, never raw server text.
+  assert.doesNotMatch(job, /setError\(err\?\.response/);
+  assert.match(wallet, /bonusError/);
+  assert.match(affiliate, /partnerRequestError/);
+  assert.match(vortex, /workspacesError/);
+  assert.match(vortex, /bizList\.items\.length === 0 && !workspacesError/);
+});
