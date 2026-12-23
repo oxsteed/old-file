@@ -94,6 +94,7 @@ async function priceManualProofCart(db, { userId, cartId, body }) {
     eligibleCategories: items.rows.map((i) => i.category).filter(Boolean),
     eligibleProductIds: items.rows.map((i) => i.product_id),
     eligibleLines,
+    lines: items.rows.map((i) => ({ productId: i.product_id, quantity: i.quantity })),
     sellerBusinessIds: [...new Set(items.rows.map((i) => i.source_business_id).filter((v) => v != null))],
     allItemsHaveSeller: items.rows.every((i) => i.source_business_id != null),
     sellerOwnerIds: [...new Set(items.rows.map((i) => i.pickup_owner_id).filter(Boolean).map(String))],

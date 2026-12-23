@@ -55,6 +55,8 @@ export default function DirectPaymentRecordModal({
   promoCode = null,
   promoDiscountCents = null,
   checkoutBody = null,
+  checkoutCart = false,
+  requireProof = false,
   defaultProvider = 'cash',
   onClose,
   onSuccess,
@@ -126,6 +128,11 @@ export default function DirectPaymentRecordModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading || uploadingProof) return;
+    if (requireProof && !confirmationCode.trim() && !proofLink.trim() && !proofAttachment) {
+      setError(t('checkout.manualProofRequired'));
+      return;
+    }
     setError('');
     setLoading(true);
     try {
@@ -141,6 +148,7 @@ export default function DirectPaymentRecordModal({
         settlementMode: 'manual_direct',
         externalProvider: provider,
         idempotencyKey: idempotencyRef.current,
+        ...(checkoutCart ? { checkoutCart: true, ...(checkoutBody || {}) } : {}),
         ...(promoCode ? { promoCode, ...(checkoutBody || {}) } : {}),
         metadata: {
           confirmationCode: confirmationCode.trim() || null,
@@ -168,7 +176,8 @@ export default function DirectPaymentRecordModal({
   };
 
   return (
-    <AccessibleModal isOpen={isOpen} onClose={onClose} labelledBy="direct-payment-title">
+    <AccessibleModal isOpen={isOpen} onClose={onClose} labelledBy="direct-payment-title"
+      closeDisabled={loading || uploadingProof}>
       <form onSubmit={handleSubmit} style={{ display: 'contents' }} data-track-private>
       <div className="ox-modal-scroll">
         <div style={{ marginBottom: '1rem', paddingInlineEnd: '3rem' }}>
@@ -286,7 +295,7 @@ export default function DirectPaymentRecordModal({
             <button type="button" onClick={onClose} disabled={loading} style={{ padding: '0.8rem 1rem', borderRadius: 10, border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-text)', fontWeight: 700 }} data-track-private>
               {t('common.cancel')}
             </button>
-            <button type="submit" disabled={loading} style={{ padding: '0.8rem 1rem', borderRadius: 10, border: 'none', background: 'var(--color-primary)', color: '#fff', fontWeight: 800 }} data-track-private>
+            <button type="submit" disabled={loading || uploadingProof} style={{ padding: '0.8rem 1rem', borderRadius: 10, border: 'none', background: 'var(--color-primary)', color: '#fff', fontWeight: 800 }} data-track-private>
               {loading ? t('payment.saving', 'Saving…') : t('payment.saveRecord', 'Save payment record')}
             </button>
       </div>

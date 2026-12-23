@@ -121,7 +121,8 @@ async function runManualProofPromoExpiry() {
     `SELECT id FROM main_app_payment_requests
       WHERE status IN ('requested', 'viewed')
         AND expires_at IS NOT NULL AND expires_at < NOW()
-        AND metadata->>'promoCode' IS NOT NULL
+        AND (metadata->>'promoCode' IS NOT NULL
+          OR metadata->>'checkoutCart' = 'true')
       ORDER BY expires_at ASC LIMIT $1`, [BATCH_SIZE]);
   let expired = 0;
   for (const row of rows) {

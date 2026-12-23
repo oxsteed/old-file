@@ -2326,8 +2326,8 @@ exports.createPaymentRequest = async (req, res, next) => {
     ).trim();
     const directProofLink = normalizeHttpsUrl(directProofLinkValue);
     const requesterId = String(req.user.id);
-    const payerId = req.body.payerId || req.body.payer_id || null;
-    const payeeId = req.body.payeeId || req.body.payee_id || req.user.id;
+    let payerId = req.body.payerId || req.body.payer_id || null;
+    let payeeId = req.body.payeeId || req.body.payee_id || req.user.id;
 
     if (!amountCents) errors.amountCents = 'Amount must be a positive cent value.';
     if (!validSourceTypes.has(sourceType)) errors.sourceType = 'Unsupported payment request source.';
@@ -2344,7 +2344,8 @@ exports.createPaymentRequest = async (req, res, next) => {
     }
     // D-2581: promo fields are server-owned. A client copy in
     // metadata must never forge a reserved/redeemed promo state.
-    for (const key of ['promoCode', 'promoDiscountCents', 'promoStatus', 'promoFundedBy']) {
+    for (const key of ['promoCode', 'promoDiscountCents', 'promoStatus', 'promoFundedBy',
+      'checkoutCart', 'checkoutLines', 'sellerBusinessId', 'checkoutTotalCents']) {
       delete clientMetadata[key];
     }
     const promoCode = typeof req.body.promoCode === 'string' && req.body.promoCode.trim()
@@ -2379,10 +2380,84 @@ exports.createPaymentRequest = async (req, res, next) => {
         throw promoErr;
       }
     }
+    // D-3171: checkout outside-payment is server-priced and
+    // seller-addressed, never an orderless self-record. The amount
+    // must equal the priced cart total (minus promo), the payee is
+    // the single seller's owner (who alone can confirm), proof is
+    // required up front, and any pending card intent for the cart
+    // retires first so the buyer cannot pay twice.
+    let checkoutManual = null;
+    if (req.body.checkoutCart === true) {
+      const idempotencyKey = req.get?.('Idempotency-Key') || req.body.idempotencyKey || req.body.idempotency_key || null;
+      const currencyCode = String(req.body.currencyCode || req.body.currency_code || 'USD').toUpperCase();
+      const proofCode = String(clientMetadata.confirmationCode || '').trim();
+      const proofRef = String(clientMetadata.proofLink || directProofLink || '').trim();
+      if (req.isImpersonated) {
+        return res.status(403).json({ error: { code: 'impersonation_blocked',
+          message: 'Impersonated sessions cannot record checkout payments.' } });
+      }
+      if (sourceType !== 'other' || settlementMode !== 'manual_direct'
+        || currencyCode !== 'USD' || !idempotencyKey
+        || !(req.body.sourceId || req.body.source_id)) {
+        return res.status(400).json({ error: { code: 'checkout_manual_invalid',
+          message: 'A checkout payment record requires your cart, manual settlement, USD, and an idempotency key.' } });
+      }
+      if (!proofCode && !proofRef) {
+        return res.status(400).json({ error: { code: 'checkout_manual_proof_required',
+          message: 'Add a confirmation reference or proof link for the outside payment.',
+          fields: { proof: 'Confirmation reference or proof link is required.' } } });
+      }
+      const cartId = req.body.sourceId || req.body.source_id;
+      const manualSvc = require('../services/manualProofPromoService');
+      let priced;
+      try {
+        priced = manualPromo ? manualPromo.priced
+          : await manualSvc.priceManualProofCart(pool, { userId: req.user.id, cartId, body: req.body });
+      } catch (priceErr) {
+        return res.status(priceErr.status || priceErr.statusCode || 409).json({
+          error: { code: priceErr.code || 'checkout_manual_unpriceable', message: priceErr.message } });
+      }
+      const expectedCents = priced.totalCents - (manualPromo ? manualPromo.evaluation.discountCents : 0);
+      if (amountCents !== expectedCents) {
+        return res.status(409).json({ error: { code: 'checkout_manual_amount_mismatch',
+          message: 'The recorded amount must equal the checkout total.' } });
+      }
+      if (!priced.allItemsHaveSeller || priced.sellerBusinessIds.length !== 1
+        || priced.sellerOwnerIds.length !== 1) {
+        return res.status(409).json({ error: { code: 'checkout_manual_multi_seller',
+          message: 'Outside payment is available for single-seller carts only; pay by card for this cart.' } });
+      }
+      if (String(priced.sellerOwnerIds[0]) === String(req.user.id)) {
+        return res.status(409).json({ error: { code: 'self_purchase_blocked',
+          message: 'You cannot buy from your own business.' } });
+      }
+      const { rows: openManual } = await pool.query(
+        `SELECT id, idempotency_key FROM main_app_payment_requests
+          WHERE source_type = 'other' AND source_id = $1
+            AND settlement_mode = 'manual_direct'
+            AND status IN ('requested', 'viewed')
+            AND (payer_id = $2 OR requester_id = $2)
+          LIMIT 1`, [String(cartId), req.user.id]);
+      if (openManual.length && String(openManual[0].idempotency_key || '') !== String(idempotencyKey)) {
+        return res.status(409).json({ error: { code: 'checkout_manual_open',
+          message: 'An outside-payment record is already open for this cart.' } });
+      }
+      // Retire pending card orders for this cart (verified cancel).
+      const checkoutCtrl = require('./cartCheckoutController');
+      const pendings = await checkoutCtrl.listPendingOrders(cartId, req.user.id);
+      for (const pending of pendings) {
+        await checkoutCtrl.retirePendingOrder(pending, 'checkout_manual_payment_chosen');
+      }
+      payerId = req.user.id;
+      payeeId = priced.sellerOwnerIds[0];
+      checkoutManual = { priced, cartId, sellerBusinessId: priced.sellerBusinessIds[0] };
+    }
     // Decision 9: the client-sent business id must match the server-derived one.
-    const businessCheck = await verifyPaymentRequestBusiness(req.body.businessId ?? req.body.business_id, {
-      sourceType, sourceId: req.body.sourceId || req.body.source_id || null, payeeId,
-    });
+    const businessCheck = checkoutManual
+      ? { ok: true, businessId: checkoutManual.sellerBusinessId }
+      : await verifyPaymentRequestBusiness(req.body.businessId ?? req.body.business_id, {
+        sourceType, sourceId: req.body.sourceId || req.body.source_id || null, payeeId,
+      });
     if (!businessCheck.ok) {
       return res.status(400).json({ error: { code: businessCheck.code, message: 'The business does not match this payment request.', fields: { businessId: 'The business does not match this payment request.' } } });
     }
@@ -2405,6 +2480,12 @@ exports.createPaymentRequest = async (req, res, next) => {
         noChargeCreated: true,
         ...clientMetadata,
         ...(directProofLink ? { proofLink: directProofLink } : {}),
+        ...(checkoutManual ? {
+          checkoutCart: true,
+          checkoutLines: checkoutManual.priced.lines,
+          sellerBusinessId: checkoutManual.sellerBusinessId,
+          checkoutTotalCents: checkoutManual.priced.totalCents,
+        } : {}),
         ...(manualPromo ? {
           promoCode: manualPromo.evaluation.code,
           promoDiscountCents: manualPromo.evaluation.discountCents,
@@ -2415,14 +2496,14 @@ exports.createPaymentRequest = async (req, res, next) => {
         } : {}),
         clientMetadata,
       },
-      ...(manualPromo ? {
+      ...((manualPromo || checkoutManual) ? {
         expiresAt: new Date(Date.now()
           + require('../services/manualProofPromoService').MANUAL_PROOF_PROMO_TTL_DAYS * 86400000),
-        onCreate: (client, row) => require('../services/manualProofPromoService')
+        ...(manualPromo ? { onCreate: (client, row) => require('../services/manualProofPromoService')
           .reserveManualProofPromo(client, {
             userId: req.user.id, paymentRequest: row, code: promoCode,
             priced: manualPromo.priced, evaluation: manualPromo.evaluation,
-          }),
+          }) } : {}),
       } : {}),
     });
 
@@ -2565,8 +2646,25 @@ exports.confirmPaymentRequest = async (req, res, next) => {
       note: note || null,
       // D-2581: a held manual-proof promo redeems in the same
       // transaction as the confirmation; no promo is a no-op.
-      onConfirm: (client, row) => require('../services/manualProofPromoService')
-        .redeemManualProofPromo(client, { paymentRequest: row, actorUserId: req.user.id }),
+      onConfirm: async (client, row) => {
+        await require('../services/manualProofPromoService')
+          .redeemManualProofPromo(client, { paymentRequest: row, actorUserId: req.user.id });
+        // D-3171: seller-confirmed outside payment clears exactly
+        // the priced lines from the buyer's cart, in this transaction.
+        const meta = row.metadata && typeof row.metadata === 'object' ? row.metadata : {};
+        if (meta.checkoutCart && Array.isArray(meta.checkoutLines)) {
+          for (const line of meta.checkoutLines) {
+            await client.query(
+              `UPDATE shopping_cart_items SET quantity = quantity - $3
+                WHERE cart_id = $1 AND product_id = $2 AND quantity > $3`,
+              [row.source_id, line.productId, line.quantity]);
+            await client.query(
+              `DELETE FROM shopping_cart_items
+                WHERE cart_id = $1 AND product_id = $2 AND quantity <= $3`,
+              [row.source_id, line.productId, line.quantity]);
+          }
+        }
+      },
     });
 
     if (!request) {
