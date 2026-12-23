@@ -393,14 +393,13 @@ export default function BookingRequestCard({ booking, onConvertToJob }) {
           {(freshLinks.statusToken || live.statusTokenOnFile) && !live.statusTokenRevokedAt && (
             <div className="detail-row">
               <span className="detail-label">{t('booking.statusLink')}:</span>
-              <span className="detail-value" style={{ overflowWrap: 'anywhere' }}>
+              <span className="detail-value detail-value-wrap">
                 {freshLinks.statusToken ? (
                   <>
                     {`${window.location.origin}/bookings/status/${freshLinks.statusToken}`}
                     <button
                       type="button"
-                      className="booking-btn-secondary"
-                      style={{ marginLeft: '0.5rem' }}
+                      className="booking-btn-secondary booking-link-action"
                       onClick={() => {
                         navigator.clipboard?.writeText(`${window.location.origin}/bookings/status/${freshLinks.statusToken}`);
                         toast.success(t('booking.linkCopied'));
@@ -415,8 +414,7 @@ export default function BookingRequestCard({ booking, onConvertToJob }) {
                     {t('booking.linkOnFileNote')}
                     <button
                       type="button"
-                      className="booking-btn-secondary"
-                      style={{ marginLeft: '0.5rem' }}
+                      className="booking-btn-secondary booking-link-action"
                       onClick={renewLinks}
                       data-track="ui.474702b501.5"
                     >
@@ -433,14 +431,13 @@ export default function BookingRequestCard({ booking, onConvertToJob }) {
           {(freshLinks.recipientToken || live.recipientTokenOnFile) && !live.statusTokenRevokedAt && (
             <div className="detail-row">
               <span className="detail-label">{t('booking.recipientInviteLink')}:</span>
-              <span className="detail-value" style={{ overflowWrap: 'anywhere' }}>
+              <span className="detail-value detail-value-wrap">
                 {freshLinks.recipientToken ? (
                   <>
                     {`${window.location.origin}/bookings/status/${freshLinks.recipientToken}`}
                     <button
                       type="button"
-                      className="booking-btn-secondary"
-                      style={{ marginLeft: '0.5rem' }}
+                      className="booking-btn-secondary booking-link-action"
                       onClick={() => {
                         navigator.clipboard?.writeText(`${window.location.origin}/bookings/status/${freshLinks.recipientToken}`);
                         toast.success(t('booking.linkCopied'));
@@ -455,8 +452,7 @@ export default function BookingRequestCard({ booking, onConvertToJob }) {
                     {t('booking.linkOnFileNote')}
                     <button
                       type="button"
-                      className="booking-btn-secondary"
-                      style={{ marginLeft: '0.5rem' }}
+                      className="booking-btn-secondary booking-link-action"
                       onClick={renewLinks}
                       data-track="ui.474702b501.6"
                     >

@@ -152,7 +152,7 @@ describe('sweeper, migration, registry ratchet', () => {
       "blindIndex('contact-email', 'email', row.email)",
       'remainingPlaintext = counts.rows[0].bearer_tokens',
     ]) expect(src).toContain(needle);
-    expect(BEARER_TOKEN_SURFACES).toHaveLength(11); // +4 read-back links (D-2820)
+    expect(BEARER_TOKEN_SURFACES).toHaveLength(16); // +4 read-back (D-2820), +5 booking/chat (D-2860/D-2861)
   });
 
   test('migration widens token columns and adds blind indexes', () => {
