@@ -1279,6 +1279,7 @@
     }
   },
   "pwaExperience": {
+    "updateAvailable": "Actualización lista",
     "serverUpdated": "Se sincronizó un texto más reciente. Revisa las fotos guardadas en este dispositivo.",
     "searchUnavailable": "No se pudo cargar la búsqueda. Reconecta e inténtalo de nuevo.",
     "online": "En línea",

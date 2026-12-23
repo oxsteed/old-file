@@ -239,6 +239,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
   const [menuRevision, setMenuRevision] = useState(0);
   useEffect(() => { setStoreId(new URLSearchParams(location.search).get('locationId') || ''); }, [restaurantId, location.search]);
   const [loading, setLoading] = useState(!customerSnapshot);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [stripeClient, setStripeClient] = useState(null);
   useEffect(() => {
     if (!customerSnapshot) setStripeClient(getStripePromise());
@@ -476,8 +477,14 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
     let alive = true;
     setLoading(true);
     getFoodRestaurant(restaurantId, storeId ? { locationId: storeId } : {})
-      .then((d) => { if (alive) setData(d); })
-      .catch(() => { if (alive) setData(null); })
+      .then((d) => { if (alive) { setData(d); setLoadFailed(false); } })
+      .catch((err) => {
+        if (!alive) return;
+        // MED10: only a real 404 is "not found"; an outage must not
+        // read as a closed/missing restaurant.
+        if (err?.response?.status === 404) { setData(null); setLoadFailed(false); }
+        else setLoadFailed(true);
+      })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [restaurantId, storeId, menuRevision]);
@@ -1777,6 +1784,27 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
           <div className="rp-loading-screen">
             <div className="rp-loading-spinner" />
             <p>{t('food.restaurant.loadingMenu')}</p>
+          </div>
+        </div>
+        <Footer />
+      </>
+    );
+  }
+
+  if (!restaurant && loadFailed) {
+    return (
+      <>
+        <Navbar />
+        <div className="rp-root">
+          <div className="rp-not-found" role="alert">
+            <p style={{ fontWeight: 600 }}>{t('common.sectionLoadFailed')}</p>
+            <button
+              type="button"
+              onClick={() => setMenuRevision((value) => value + 1)}
+              style={{ padding: '12px 28px', background: '#ff8c00', color: '#fff', border: 0, borderRadius: 12, fontWeight: 600, minHeight: 44 }}
+            >
+              {t('common.retry')}
+            </button>
           </div>
         </div>
         <Footer />

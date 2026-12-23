@@ -1279,6 +1279,7 @@
     }
   },
   "pwaExperience": {
+    "updateAvailable": "Update ready",
     "serverUpdated": "Newer draft text was synced. Review the photos kept on this device.",
     "searchUnavailable": "Search could not load. Reconnect and try again.",
     "online": "Online",

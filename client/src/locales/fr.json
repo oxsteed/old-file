@@ -1279,6 +1279,7 @@
     }
   },
   "pwaExperience": {
+    "updateAvailable": "Mise à jour prête",
     "serverUpdated": "Un texte de brouillon plus récent a été synchronisé. Vérifiez les photos conservées sur cet appareil.",
     "searchUnavailable": "La recherche n’a pas pu se charger. Reconnectez-vous et réessayez.",
     "online": "En ligne",

@@ -1279,6 +1279,7 @@
     }
   },
   "pwaExperience": {
+    "updateAvailable": "Mizajou pare",
     "serverUpdated": "Nou senkronize tèks bouyon ki pi resan an. Verifye foto ki sou aparèy sa a.",
     "searchUnavailable": "Rechèch la pa t ka chaje. Rekonekte epi eseye ankò.",
     "online": "Konekte",

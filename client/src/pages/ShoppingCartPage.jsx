@@ -18,6 +18,8 @@ export default function ShoppingCartPage() {
     cart,
     items,
     loading,
+    error,
+    fetchCart,
     addItem,
     updateItem,
     removeItem,
@@ -91,6 +93,17 @@ export default function ShoppingCartPage() {
       <div className="scp-loading">
         <Loader className="scp-spinner" />
         <p>{t('common.loading')}</p>
+      </div>
+    );
+  }
+
+  if (!cart && error) {
+    return (
+      <div className="scp-empty" role="alert">
+        <p>{t('common.sectionLoadFailed')}</p>
+        <button onClick={() => fetchCart()} className="scp-back-btn" data-track-private>
+          {t('common.retry')}
+        </button>
       </div>
     );
   }

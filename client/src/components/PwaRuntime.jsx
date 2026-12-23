@@ -14,7 +14,7 @@ import {
 } from '../utils/pwaRuntime';
 import { observeMobileViewport } from '../utils/mobileViewport';
 import { CookieConsentContext } from '../context/CookieConsentContext';
-import { getWaitingWorker, subscribeWorkerUpdate } from '../utils/serviceWorkerRegistration';
+import { applyWorkerUpdate, getWaitingWorker, subscribeWorkerUpdate } from '../utils/serviceWorkerRegistration';
 import { usePwaNoticeCoordination } from '../hooks/usePwaNoticeCoordination';
 import '../styles/PwaExperience.css';
 
@@ -134,6 +134,22 @@ export default function PwaRuntime() {
     return () =>
       document.documentElement.classList.remove('pwa-connection-present');
   }, [showConnection]);
+  // MED13: kitchen/queue/kiosk displays never quiet-apply, so a waiting
+  // update must be visible somewhere: a small badge staff can tap at a
+  // shift boundary instead of running stale pricing logic forever.
+  if (displayRoute && waitingWorker) {
+    return (
+      <button
+        type="button"
+        className="pwa-connection pwa-update-badge"
+        onClick={() => applyWorkerUpdate()}
+        data-track="pwa.display-update"
+        style={{ minHeight: 44 }}
+      >
+        {t('pwaExperience.updateAvailable')}
+      </button>
+    );
+  }
   if (!showConnection) return null;
   return (
     <aside
