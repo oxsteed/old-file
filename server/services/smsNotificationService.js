@@ -6,6 +6,7 @@ const logger = require('../utils/logger');
 // (generateOTP only has a function-scoped one).
 const crypto = require('crypto');
 const { hashLowEntropyCode, lowEntropyCodeCandidates } = require('../security/bearerTokens');
+const { userContactColumns } = require('../security/contactFields');
 
 const client = process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN
   ? twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN)
@@ -376,11 +377,16 @@ async function verifyPhoneWithOTP(userId, otp) {
       [userId, phone_number]
     );
 
+    // D-3101: the verified number becomes canonical phone +
+    // phone_number together, dual-written through the helper.
+    const contact = userContactColumns(userId, { phone: phone_number });
     await pool.query(
       `UPDATE users
-       SET phone_number = $1, phone_verified = TRUE, phone_verified_at = CURRENT_TIMESTAMP
+       SET phone = $1, phone_number = $1,
+           phone_encrypted = $3, phone_blind_index = $4,
+           phone_verified = TRUE, phone_verified_at = CURRENT_TIMESTAMP
        WHERE id = $2`,
-      [phone_number, userId]
+      [contact.phone, userId, contact.phone_encrypted, contact.phone_blind_index]
     );
 
     logger.info('Phone number verified', { userId, maskedPhone: maskPhoneNumber(phone_number) });

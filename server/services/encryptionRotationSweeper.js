@@ -32,7 +32,7 @@ const {
 } = require('../security/phase2IdentityFields');
 const { hashBearerToken, BEARER_TOKEN_SURFACES } = require('../security/bearerTokens');
 const { blindIndex } = require('../utils/blindIndex');
-const { encryptBookingUpdateEmail } = require('../security/contactFields');
+const { encryptBookingUpdateEmail, userContactColumns } = require('../security/contactFields');
 
 const V1_SQL_PATTERN = '^[0-9a-fA-F]{32}:[0-9a-fA-F]{32}:';
 
@@ -672,12 +672,21 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
     }
   }
 
-  // User contact blind indexes (D-2862): backfill missing indexes from
-  // the plaintext columns, guarded on the exact email/phone read.
-  // Plaintext columns stay named phase2-contact debt until cutover.
+  // User contact dual-write backfill (D-2862 blind indexes, D-3100
+  // ciphertext): fill any missing email/phone ciphertext or blind
+  // index from the plaintext columns through the same
+  // userContactColumns() helper the writers use, guarded on the exact
+  // email/phone read so a concurrent writer wins. Deleted rows are
+  // skipped (D-3103): erasure nulls ciphertext and indexes on purpose
+  // and the tombstone must never be re-encrypted. Plaintext columns
+  // stay for dual-read until leg 2; this surface reaching zero is the
+  // backfill proof leg 2 needs, not a plaintext-drop proof by itself.
   {
-    const where = `((email IS NOT NULL AND email <> '' AND email_blind_index IS NULL)
-      OR (phone IS NOT NULL AND phone <> '' AND phone_blind_index IS NULL))`;
+    const where = `(deleted_at IS NULL AND (
+      (email IS NOT NULL AND email <> ''
+        AND (email_encrypted IS NULL OR email_blind_index IS NULL))
+      OR (phone IS NOT NULL AND phone <> ''
+        AND (phone_encrypted IS NULL OR phone_blind_index IS NULL))))`;
     const { rows } = await db.query(
       `SELECT id, email, phone FROM users WHERE ${where} LIMIT $1`,
       [dryRun ? limit : batchSize]);
@@ -689,18 +698,21 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
         let progressed = 0;
         for (const row of remaining) {
           try {
+            const cols = userContactColumns(row.id, { email: row.email, phone: row.phone });
             const { rowCount } = await db.query(
               `UPDATE users
-                  SET email_blind_index = $1, phone_blind_index = $2
-                WHERE id = $3 AND email IS NOT DISTINCT FROM $4
-                  AND phone IS NOT DISTINCT FROM $5`,
-              [blindIndex('contact-email', 'email', row.email),
-                blindIndex('contact-phone', 'phone', row.phone),
+                  SET email_encrypted = $1, email_blind_index = $2,
+                      phone_encrypted = $3, phone_blind_index = $4
+                WHERE id = $5 AND deleted_at IS NULL
+                  AND email IS NOT DISTINCT FROM $6
+                  AND phone IS NOT DISTINCT FROM $7`,
+              [cols.email_encrypted, cols.email_blind_index,
+                cols.phone_encrypted, cols.phone_blind_index,
                 row.id, row.email, row.phone]);
             if (rowCount === 1) { surfaces.userContactBlindIndexes.converted += 1; progressed += 1; }
           } catch (err) {
             surfaces.userContactBlindIndexes.errors += 1;
-            logger.error('Plaintext sweep: user contact blind index left untouched', {
+            logger.error('Plaintext sweep: user contact backfill left untouched', {
               rowId: row.id, error: err.message,
             });
           }
@@ -754,8 +766,11 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
           + (SELECT COUNT(*)::int FROM booking_link_deliveries
              WHERE delivered_to_email IS NOT NULL AND delivered_to_email <> '')) AS contact_encryption,
          (SELECT COUNT(*)::int FROM users
-           WHERE (email IS NOT NULL AND email <> '' AND email_blind_index IS NULL)
-              OR (phone IS NOT NULL AND phone <> '' AND phone_blind_index IS NULL)) AS user_contact_blind_indexes`,
+           WHERE deleted_at IS NULL AND (
+             (email IS NOT NULL AND email <> ''
+               AND (email_encrypted IS NULL OR email_blind_index IS NULL))
+             OR (phone IS NOT NULL AND phone <> ''
+               AND (phone_encrypted IS NULL OR phone_blind_index IS NULL)))) AS user_contact_blind_indexes`,
       [V1_SQL_PATTERN]);
     surfaces.ccpaExports.remainingPlaintext = counts.rows[0].ccpa;
     surfaces.pushTokens.remainingPlaintext = counts.rows[0].push;

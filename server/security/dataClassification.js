@@ -90,6 +90,10 @@ const ENCRYPTED_COLUMNS = new Set([
   'public.verify_identities.birth_year_encrypted',
   // Contact slice (D-2862).
   'public.booking_link_update_emails.email_encrypted',
+  // Users contact leg 1 (D-3100): dual-written ciphertext, plaintext
+  // dual-reads until leg 2.
+  'public.users.email_encrypted',
+  'public.users.phone_encrypted',
 ]);
 
 /**
@@ -179,8 +183,8 @@ const OVERRIDES = {
   'public.booking_link_deliveries.delivered_to_email_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-email purpose) proving the delivery address without storing it (D-2862)'],
   'public.users.email_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-email purpose) for login/contact lookup (D-2862)'],
   'public.users.phone_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-phone purpose) for phone lookup (D-2862)'],
-  'public.users.email': ['S2', 'plaintext-debt', 'phase2-contact: blind index live (D-2862); encrypt at the full dual-read cutover'],
-  'public.users.phone': ['S2', 'plaintext-debt', 'phase2-contact: blind index live (D-2862); encrypt at the full dual-read cutover'],
+  'public.users.email': ['S2', 'plaintext-debt', 'phase2-contact: dual-write leg 1 live (D-3100), every writer persists email_encrypted + email_blind_index with plaintext; leg 2 migrates reads, then plaintext drops after sweeper proof'],
+  'public.users.phone': ['S2', 'plaintext-debt', 'phase2-contact: dual-write leg 1 live (D-3100), every writer persists phone_encrypted + phone_blind_index with plaintext; leg 2 migrates reads, then plaintext drops after sweeper proof'],
   'public.users.password_hash': ['S1', 'hashed', 'bcrypt cost 12'],
   'public.verify_embeddings.ciphertext': ['S2', 'encrypted', 'per-tenant HKDF, parent key versioned Phase 1'],
   'public.encryption_rotation_runs.report': ['O1', 'plaintext-justified', 'Operational sweep counts and key ids only; never contains plaintext or key material.'],
