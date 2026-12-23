@@ -190,3 +190,38 @@ test('sole-option defaultValue never masks a catalog-resolvable key (D-3198)', (
   walk(path.join(root, 'src'));
   assert.deepEqual(offenders, []);
 });
+
+// D-3204 locale remainder: every static t() key carrying a string
+// defaultValue resolves in the legacy catalog, so no English fallback
+// masks a missing translation. Dynamic keys (server enums) keep their
+// honest raw-value fallback and are out of scope here.
+test('no static defaultValue key is missing from the catalog (D-3204)', () => {
+  const en = legacy('en');
+  const pattern = /\bt\(\s*'([A-Za-z0-9_.]+)'\s*,\s*\{[^}]*?defaultValue:\s*'(?:[^'\\]|\\.)*'/g;
+  const offenders = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(jsx|js)$/.test(entry.name)) {
+        const source = fs.readFileSync(full, 'utf8');
+        for (const match of source.matchAll(pattern)) {
+          if (typeof resolveCatalogKey(en, match[1]) !== 'string') {
+            offenders.push(`${path.relative(root, full)} ${match[1]}`);
+          }
+        }
+      }
+    }
+  };
+  walk(path.join(root, 'src'));
+  assert.deepEqual([...new Set(offenders)], []);
+});
+
+test('moneyOut admin copy complete in all five locales (D-3204)', () => {
+  const enKeys = Object.keys(legacy('en').moneyOut).sort();
+  assert.ok(enKeys.length >= 55);
+  for (const language of LANGUAGES) {
+    assert.deepEqual(Object.keys(legacy(language).moneyOut).sort(), enKeys, language);
+    assert.equal(Object.keys(legacy(language).moneyOut.statusLabel).length, 8, language);
+  }
+});

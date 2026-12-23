@@ -26,7 +26,7 @@ function formatWhen(value, language) {
 
 function statusLabel(t, item) {
   if (item.sourceStatus === 'suspended') {
-    return t('progressiveAccess.resumes.creditStatus.suspended', { ns: 'common', defaultValue: 'Suspended' });
+    return t('progressiveAccess.resumes.creditStatus.suspended', { ns: 'common' });
   }
   if (item.status === 'invited') return t('applications.status.invited');
   return t(`progressiveAccess.status.${item.status}`, { ns: 'common', defaultValue: item.status });

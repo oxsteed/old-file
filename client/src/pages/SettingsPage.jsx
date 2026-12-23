@@ -1345,11 +1345,11 @@ export default function SettingsPage() {
     <div className="sp-card">
       <h2 className="sp-card-title">{t('settings.account.title')}</h2>
       <p className="sp-card-subtitle">
-        {t('progressiveAccess.pageSubtitle', { defaultValue: 'Your customer account stays active while approved capabilities are added to the same experience.' })}
+        {t('progressiveAccess.pageSubtitle', { ns: 'common' })}
       </p>
       <div className="sp-info-banner mb-4">
         <span aria-hidden="true">✓</span>
-        <span>{t('progressiveAccess.heldTitle', { defaultValue: 'Approved access is added to your account without changing your customer foundation.' })}</span>
+        <span>{t('progressiveAccess.heldTitle', { ns: 'common' })}</span>
       </div>
       {accessRequestsOn && (
         <Link to="/settings/access" className="sp-btn sp-btn-primary">

@@ -144,7 +144,7 @@ export default function OxsteedCreditPartnerLedger({ partners, currencyOptions, 
       // Phase 7 (gap 9): 202 means the funding movement queued as a pending
       // action for a second admin instead of posting immediately.
       onNotice?.(response.status === 202
-        ? t('adminMakerCheckerQueued', { defaultValue: 'Queued for a second admin to approve. Nothing moved yet.' })
+        ? t('adminMakerCheckerQueued')
         : (form.direction === 'fund' ? t('adminReserveFundedNotice') : t('adminReserveReleasedNotice')));
       await load(partnerId);
     } catch (err) {
