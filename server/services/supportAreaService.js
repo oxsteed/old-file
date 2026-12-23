@@ -37,40 +37,47 @@ async function areaStaffCounts(query) {
   return new Map(rows.map((row) => [row.skill, row.n]));
 }
 
-async function queueAndWait(query, categories) {
+// One grouped query for every area (Sentry 3Z N+1: this used to run
+// queueAndWait once per area). Waits come back as per-category minute
+// arrays so the exact median over an area's categories is computed
+// here, identical to the old PERCENTILE_CONT(0.5).
+async function queueAndWaits(query) {
+  const categories = [...new Set(SUPPORT_AREAS.flatMap((area) => area.categories))];
   const { rows } = await query(
-    `SELECT
+    `SELECT category,
        COUNT(*) FILTER (WHERE status IN ('open','assigned','in_progress','waiting_user'))::int AS open_queue,
-       COUNT(*) FILTER (WHERE first_response_at IS NOT NULL AND created_at > NOW() - INTERVAL '7 days')::int AS wait_sample,
-       PERCENTILE_CONT(0.5) WITHIN GROUP (
-         ORDER BY EXTRACT(EPOCH FROM (first_response_at - created_at)) / 60.0
-       ) FILTER (WHERE first_response_at IS NOT NULL AND created_at > NOW() - INTERVAL '7 days') AS median_wait_minutes
-     FROM support_tickets WHERE category = ANY($1::text[])`,
+       COALESCE(ARRAY_AGG(EXTRACT(EPOCH FROM (first_response_at - created_at)) / 60.0)
+         FILTER (WHERE first_response_at IS NOT NULL AND created_at > NOW() - INTERVAL '7 days'),
+         '{}') AS wait_minutes
+     FROM support_tickets WHERE category = ANY($1::text[])
+     GROUP BY category`,
     [categories]
   );
-  const row = rows[0] || {};
-  return {
-    openQueue: row.open_queue || 0,
-    waitSample: row.wait_sample || 0,
-    medianWaitMinutes: row.wait_sample >= MIN_WAIT_SAMPLE && row.median_wait_minutes != null
-      ? Math.round(Number(row.median_wait_minutes))
-      : null,
-  };
+  return new Map(rows.map((row) => [row.category, row]));
+}
+
+function median(values) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
 async function getSupportAreas(query = db.query.bind(db)) {
-  const [generalStaff, skillCounts] = await Promise.all([
+  const [generalStaff, skillCounts, byCategory] = await Promise.all([
     generalStaffCount(query),
     areaStaffCounts(query),
+    queueAndWaits(query),
   ]);
-  const areas = [];
-  for (const area of SUPPORT_AREAS) {
+  const areas = SUPPORT_AREAS.map((area) => {
     const staffedCount = area.id === 'general'
       ? generalStaff
       : Math.max(0, ...area.skills.map((skill) => skillCounts.get(skill) || 0));
-    const { openQueue, medianWaitMinutes } = await queueAndWait(query, area.categories);
+    const rows = area.categories.map((c) => byCategory.get(c)).filter(Boolean);
+    const openQueue = rows.reduce((sum, row) => sum + (row.open_queue || 0), 0);
+    const waits = rows.flatMap((row) => (row.wait_minutes || []).map(Number));
     const staffed = staffedCount > 0;
-    areas.push({
+    return {
       id: area.id,
       skills: area.skills,
       slaHours: area.slaHours,
@@ -78,16 +85,14 @@ async function getSupportAreas(query = db.query.bind(db)) {
       escalation: area.id === 'general' ? 'admin_sla' : 'general',
       staffed,
       staffedCount,
-      // Completable = a real queue accepts it: its own staffed queue,
-      // or the general escalation fallback when general is staffed.
-      // Ticket intake itself stays open either way (async), and the
-      // hub says so plainly instead of promising a specialist.
       routedTo: staffed ? area.id : 'general',
       fallbackStaffed: generalStaff > 0,
       openQueue,
-      medianWaitMinutes,
-    });
-  }
+      medianWaitMinutes: waits.length >= MIN_WAIT_SAMPLE
+        ? Math.round(median(waits))
+        : null,
+    };
+  });
   return { areas, generalStaffed: generalStaff > 0 };
 }
 
