@@ -40,6 +40,7 @@ import './MsgComposer.css';import {
 import { compressImageFile } from '../../utils/msgMediaImage';
 import './MsgMedia.css';
 import WritingAssistant from '../writing/WritingAssistant';
+import SectionLoadError from '../SectionLoadError';
 
 const MAX_CHARS = 4000;
 const MAX_ALT_TEXT = 200;
@@ -91,6 +92,8 @@ const ConversationComposer = forwardRef(function ConversationComposer({
   const [mention, setMention] = useState(null); // { query, start, activeIndex }
   const [members, setMembers] = useState(null);
   const [scheduled, setScheduled] = useState([]);
+  const [scheduledError, setScheduledError] = useState(false);
+  const [membersError, setMembersError] = useState(false);
   const [scheduleText, setScheduleText] = useState('');
   const [scheduleTime, setScheduleTime] = useState('');
   const [editingScheduledId, setEditingScheduledId] = useState(null);
@@ -138,8 +141,10 @@ const ConversationComposer = forwardRef(function ConversationComposer({
       const { data } = await api.get(`/messages/conversations/${conversationId}/scheduled`);
       if (conversationIdRef.current !== requestedConversationId) return;
       setScheduled(Array.isArray(data) ? data : []);
+      setScheduledError(false);
     } catch {
-      if (conversationIdRef.current === requestedConversationId) setScheduled([]);
+      // D-3142: stale scheduled tray stays under a named warning.
+      if (conversationIdRef.current === requestedConversationId) setScheduledError(true);
     }
   }, [conversationId]);
 
@@ -166,6 +171,9 @@ const ConversationComposer = forwardRef(function ConversationComposer({
     setUploadName('');
     setPlusOpen(false);
     setMembers(null);
+    setMembersError(false);
+    setScheduled([]);
+    setScheduledError(false);
     closePopovers();
     loadScheduled();
   }, [conversationId, loadScheduled, closePopovers]);
@@ -188,6 +196,23 @@ const ConversationComposer = forwardRef(function ConversationComposer({
     }
   };
 
+  const loadMembers = useCallback(() => {
+    if (!conversationId) return;
+    const requestedConversationId = conversationId;
+    api.get(`/messages/conversations/${conversationId}/members`)
+      .then(({ data }) => {
+        if (conversationIdRef.current === requestedConversationId) {
+          setMembers(Array.isArray(data) ? data : []);
+          setMembersError(false);
+        }
+      })
+      .catch(() => {
+        // D-3142: unknown member list is named with retry; it never
+        // renders as nobody to mention.
+        if (conversationIdRef.current === requestedConversationId) setMembersError(true);
+      });
+  }, [conversationId]);
+
   const handleChange = (event) => {
     onChange(event);
     autoResize(event.target);
@@ -195,18 +220,8 @@ const ConversationComposer = forwardRef(function ConversationComposer({
     const found = parseMentionQuery(event.target.value, caret);
     if (found) {
       setMention({ ...found, activeIndex: 0 });
-      if (members === null && conversationId) {
-        const requestedConversationId = conversationId;
-        api.get(`/messages/conversations/${conversationId}/members`)
-          .then(({ data }) => {
-            if (conversationIdRef.current === requestedConversationId) {
-              setMembers(Array.isArray(data) ? data : []);
-            }
-          })
-          .catch(() => {
-            if (conversationIdRef.current === requestedConversationId) setMembers([]);
-          });
-      }
+      if (members === null && conversationId) loadMembers();
+
     } else {
       setMention(null);
     }
@@ -556,7 +571,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
       setEditingScheduledId(null);
       loadScheduled();
     } catch (err) {
-      toast.error(err.response?.data?.error || t('msgComposer.scheduleFailed'));
+      toast.error(t('msgComposer.scheduleFailed'));
     } finally {
       setScheduleSaving(false);
     }
@@ -631,6 +646,8 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         </div>
       )}
 
+      {scheduledError ? <SectionLoadError compact onRetry={loadScheduled} /> : null}
+      {mention && membersError ? <SectionLoadError compact onRetry={loadMembers} /> : null}
       {scheduled.length > 0 && (
         <div className="msg-scheduled-tray" aria-label={t('msgComposer.scheduledTitle')}>
           <p className="msg-scheduled-tray-title">{t('msgComposer.scheduledTitle')}</p>

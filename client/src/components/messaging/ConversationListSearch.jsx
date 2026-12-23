@@ -10,6 +10,7 @@ import {
 } from './msgSearchUtils';
 import { stripQuoteMarkers } from '../helperProfile/chat/messengerQuotes.js';
 import './MsgSearch.css';
+import SectionLoadError from '../SectionLoadError';
 
 // Conversation list search (items 62, 63, 65, 66, 67, 68, 69). Lives at the
 // top of the conversation list pane (D-1518): the toolbar quick search is
@@ -46,6 +47,9 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [savedSearches, setSavedSearches] = useState([]);
+  const [savedSearchesError, setSavedSearchesError] = useState(false);
+  const [savedRetry, setSavedRetry] = useState(0);
+  const [searchRetry, setSearchRetry] = useState(0);
   const [showSaveForm, setShowSaveForm] = useState(false);
   const [saveName, setSaveName] = useState('');
   const [saveError, setSaveError] = useState('');
@@ -65,10 +69,10 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
   useEffect(() => {
     let cancelled = false;
     api.get('/messages/saved-searches')
-      .then(({ data }) => { if (!cancelled) setSavedSearches(data?.savedSearches || []); })
-      .catch(() => { /* saved searches are optional; the search still works */ });
+      .then(({ data }) => { if (!cancelled) { setSavedSearches(data?.savedSearches || []); setSavedSearchesError(false); } })
+      .catch(() => { if (!cancelled) setSavedSearchesError(true); });
     return () => { cancelled = true; };
-  }, []);
+  }, [savedRetry]);
 
   useEffect(() => {
     if (!active) {
@@ -81,9 +85,6 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
       return undefined;
     }
     setLoading(true);
-    setMessageResults([]);
-    setMessageTotal(0);
-    setConversationTotal(0);
     setFailed(false);
     const timer = setTimeout(async () => {
       const requestId = ++requestIdRef.current;
@@ -108,18 +109,16 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
         });
       } catch {
         if (requestIdRef.current !== requestId) return;
+        // D-3142: stale results and the last notified filter stay;
+        // a failed search never filters the inbox to false-empty.
         setFailed(true);
-        setMessageResults([]);
-        setMessageTotal(0);
-        setConversationTotal(0);
-        notify({ active: true, conversationIds: [], total: 0 });
       } finally {
         if (requestIdRef.current === requestId) setLoading(false);
       }
     }, 300);
     return () => { clearTimeout(timer); requestIdRef.current += 1; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, dateFrom, dateTo, sender, hasAttachment, hasFiles, needsAttention]);
+  }, [q, dateFrom, dateTo, sender, hasAttachment, hasFiles, needsAttention, searchRetry]);
 
   const applyState = (next) => {
     setQ(next.q || '');
@@ -159,7 +158,7 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
       setSaveName('');
       setSaveError('');
     } catch (err) {
-      setSaveError(err.response?.data?.error || t('msgSearch.saveFailed'));
+      setSaveError(t('msgSearch.saveFailed'));
     }
   };
 
@@ -168,7 +167,7 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
       await api.delete(`/messages/saved-searches/${saved.id}`);
       setSavedSearches((previous) => previous.filter((item) => item.id !== saved.id));
     } catch {
-      /* non-fatal: the chip stays until the next load */
+      setSaveError(t('msgSearch.saveFailed'));
     }
   };
 
@@ -339,6 +338,7 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
           </span>
         )}
       </div>
+      {savedSearchesError ? <SectionLoadError compact onRetry={() => setSavedRetry((n) => n + 1)} /> : null}
       {saveError && <p className="msg-search-empty" role="alert">{saveError}</p>}
 
       {active && (
@@ -352,6 +352,7 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
         </p>
       )}
 
+      {active && failed ? <SectionLoadError compact onRetry={() => setSearchRetry((n) => n + 1)} /> : null}
       {active && !loading && !failed && messageTotal === 0 && conversationTotal === 0 && (
         <div className="msg-search-empty" role="status">
           <p>{t('msgSearch.noResults')}</p>
