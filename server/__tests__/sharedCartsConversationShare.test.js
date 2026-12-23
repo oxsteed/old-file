@@ -70,6 +70,9 @@ describe('shareCart with conversationId', () => {
       ([sql]) => typeof sql === 'string' && sql.includes('INSERT INTO shared_carts')
     );
     expect(shareInsert[1][1]).toBe(hashBearerToken(res.body.shareToken));
+    // Conversation share binds to the conversation customer so the
+    // card's authenticated by-id access works (D-2821).
+    expect(shareInsert[1][3]).toBe('cust-1');
     expect(res.body.messageId).toBe('msg-1');
 
     const messageInsert = mockQuery.mock.calls.find(

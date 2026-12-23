@@ -216,9 +216,17 @@ const shareCart = async (req, res) => {
 
     // Verify conversation access BEFORE creating the share so a denied post
     // cannot leave an orphaned share behind.
+    let effectiveCustomerId = customerId || null;
     if (conversationId) {
       try {
-        await verifyConversationAccess(conversationId, helperId, false, { action: 'reply' });
+        const conversation = await verifyConversationAccess(conversationId, helperId, false, { action: 'reply' });
+        // D-2821: the card is opened by authenticated by-id access, so a
+        // conversation share binds to that conversation's customer when
+        // the caller did not name one (the parts-list panel does not).
+        if (!effectiveCustomerId && conversation.customer_id
+          && String(conversation.customer_id) !== String(helperId)) {
+          effectiveCustomerId = conversation.customer_id;
+        }
       } catch (accessErr) {
         return sendError(res, 403, 'You do not have access to this conversation');
       }
@@ -240,7 +248,7 @@ const shareCart = async (req, res) => {
         cartId,
         storedShareToken,
         helperId,
-        customerId || null,
+        effectiveCustomerId,
         canModify,
         expiresAt,
       ]);
@@ -256,7 +264,7 @@ const shareCart = async (req, res) => {
     logger.info('Cart shared', {
       cartId,
       helperId,
-      customerId: customerId || 'public',
+      customerId: effectiveCustomerId || 'public',
       expiresAt: expiresAt?.toISOString(),
     });
 
