@@ -33,6 +33,7 @@ import {
 } from '../../utils/inboxRole';
 import ConversationThread from './ConversationThread';
 import ConversationList from './ConversationList';
+import ConversationAvatarRail from './ConversationAvatarRail';
 import useMessageShortcuts from '../../hooks/useMessageShortcuts';
 import MessageContextPanel from './MessageContextPanel';
 import './MsgMoney.css';
@@ -53,6 +54,8 @@ import {
   countVisibleUnread,
   matchesListFilter,
   rowHasUnread,
+  scopeCounts,
+  detailsExceptionCount,
 } from './messengerShellState';
 import { useMessageKeyboardNav } from './useMessageKeyboardNav';
 import { conversationMatchesQuery } from './msgSearchUtils';
@@ -197,7 +200,18 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const [hintSeen, setHintSeen] = useState(() => {
     try { return localStorage.getItem(`oxs:msg-hint-seen:${shellUserKey}`) === 'on'; } catch { return false; }
   });
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(() => {
+    try { return localStorage.getItem(`oxs:msg-details-open:${shellUserKey}`) === 'on'; } catch { return false; }
+  });
+  const [focusMode, setFocusMode] = useState(() => {
+    try { return localStorage.getItem(`oxs:msg-focus-mode:${shellUserKey}`) === 'on'; } catch { return false; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(`oxs:msg-details-open:${shellUserKey}`, detailsOpen ? 'on' : 'off'); } catch { /* ignore */ }
+  }, [detailsOpen, shellUserKey]);
+  useEffect(() => {
+    try { localStorage.setItem(`oxs:msg-focus-mode:${shellUserKey}`, focusMode ? 'on' : 'off'); } catch { /* ignore */ }
+  }, [focusMode, shellUserKey]);
   useEffect(() => {
     try { localStorage.setItem(`oxs:msg-filters-open:${shellUserKey}`, filtersOpen ? 'on' : 'off'); } catch { /* ignore */ }
   }, [filtersOpen, shellUserKey]);
@@ -685,6 +699,11 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     [conversations, userId, newInbound]
   );
 
+  const sideCounts = useMemo(
+    () => scopeCounts(conversations, (conv) => conversationSide(userId, conv)),
+    [conversations, userId]
+  );
+
   const filteredConversations = useMemo(() => conversations.filter((conv) => (
     matchesListFilter(conv, filter, { userId, newInbound })
     && conversationMatchesSide(userId, conv, sideFilter)
@@ -1082,7 +1101,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           />
         )}
 
-        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen ? ' has-context-panel' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen && contextPanelCollapsed ? ' messages-workspace--panel-collapsed' : ''}`}>        {showInboxNotify && (
+        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}${!showStandaloneEmpty && conversations.length > 0 ? ' has-avatar-rail' : ''}${focusMode && hasThread ? ' is-focus-mode' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen ? ' has-context-panel' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen && contextPanelCollapsed ? ' messages-workspace--panel-collapsed' : ''}`}>        {showInboxNotify && (
           <NotificationSettingsPanel mode="inbox" onClose={() => setShowInboxNotify(false)} />
         )}
 
@@ -1106,6 +1125,18 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
             ) : showHelperInbox ? <EmptyHelperInbox t={t} /> : <EmptyMessages t={t} />
           ) : (
             <>
+          {conversations.length > 0 && (
+            <ConversationAvatarRail
+              items={conversations}
+              selectedId={selectedId}
+              onSelect={handleOpen}
+              userId={userId}
+              newInbound={newInbound}
+              presence={presence}
+              focusMode={focusMode}
+              onToggleFocusMode={hasThread ? () => setFocusMode((value) => !value) : null}
+            />
+          )}
           <div className="messages-inbox-pane">
             {/* v2 slice 3 (D-1657/D-1658/D-1659/D-1660/D-1666): the picture
                 shell moves the search and filters into the left pane. The
@@ -1214,12 +1245,15 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                         <>
                           <button type="button" className={sideFilter === 'all' ? 'active' : ''} aria-pressed={sideFilter === 'all'} onClick={() => setSideFilter('all')} data-track="ui.ff5a46a66a.4">
                             {t('msgShell.allWork')}
+                            <em>{sideCounts.all}</em>
                           </button>
                           <button type="button" className={sideFilter === 'helper' ? 'active' : ''} aria-pressed={sideFilter === 'helper'} onClick={() => setSideFilter('helper')} data-track="ui.ff5a46a66a.5">
                             {t('messages.sideHelper')}
+                            <em>{sideCounts.helper}</em>
                           </button>
                           <button type="button" className={sideFilter === 'customer' ? 'active' : ''} aria-pressed={sideFilter === 'customer'} onClick={() => setSideFilter('customer')} data-track="ui.ff5a46a66a.6">
                             {t('messages.sideCustomer')}
+                            <em>{sideCounts.customer}</em>
                           </button>
                         </>
                       )}
@@ -1262,7 +1296,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   <div className="msg-list-sections">
                     <section>
                       <button type="button" className="msg-list-section-btn" aria-expanded={openSection === 'advanced'} onClick={() => toggleSection('advanced')} data-track="ui.ff5a46a66a.20">
-                        <span>{t('msgShell.advancedSearch')}</span>
+                        <span>{t('msgShell.moreFilters')}</span>
                         <ChevronDown size={15} aria-hidden className={openSection === 'advanced' ? 'is-open' : ''} />
                       </button>
                     </section>
@@ -1516,6 +1550,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 displayPrefsError={displayPrefsError}
                 onRetryDisplayPrefs={retryDisplayPrefs}
                 onOpenDetails={() => { setContextPanelCollapsed(false); setDetailsOpen(true); }}
+                detailsExceptionCount={detailsOpen ? 0 : detailsExceptionCount(selectedConversation, { userId, newInbound })}
                 isMuted={Boolean(selectedConversation?.is_muted)}
                 onToggleMute={businessId || !selectedConversation ? null : () => toggleMute(selectedConversation)}
               />
@@ -1560,6 +1595,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
               conversationId={conversationId}
               role={threadRole}
               collapsed={contextPanelCollapsed}
+              exceptionCount={contextPanelCollapsed ? detailsExceptionCount(selectedConversation, { userId, newInbound }) : 0}
               onToggleCollapsed={() => setContextPanelCollapsed((value) => !value)}
               providerMode={helperRoute}
               isBusinessConversation={Boolean(businessId)}
