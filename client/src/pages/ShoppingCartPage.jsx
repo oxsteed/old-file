@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Trash2, Copy, Share2, Save, Plus, Loader, ArrowLeft } from 'lucide-react';
+import { Copy, Plus, Loader, ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import PageMeta from '../components/PageMeta';
 import useShoppingCart from '../hooks/useShoppingCart';
@@ -9,6 +9,7 @@ import { shareApi } from '../api/marketplaceApi';
 import '../styles/ShoppingCartPage.css';
 import { formatMoney } from '../shared/money.js';
 import { marketplaceCategoryLabel } from '../utils/marketplaceCategories';
+import WorkList from '../components/workList/WorkList';
 
 export default function ShoppingCartPage() {
   const { t, i18n } = useTranslation();
@@ -35,6 +36,7 @@ export default function ShoppingCartPage() {
   const [templateName, setTemplateName] = useState('');
   const [shareUrl, setShareUrl] = useState('');
   const [sharedCartId, setSharedCartId] = useState('');
+  const [removedItem, setRemovedItem] = useState(null);
 
   useEffect(() => {
     if (cart) {
@@ -176,129 +178,44 @@ export default function ShoppingCartPage() {
           </div>
         </div>
 
-        <div className="scp-content">
-          {/* Items Section */}
-          <div className="scp-items-section">
-            <h2>{t('marketplace.items')} ({items.length})</h2>
-
-            {items.length === 0 ? (
-              <div className="scp-empty-items">
-                <p>{t('marketplace.noItems')}</p>
-              </div>
-            ) : (
-              <div className="scp-items-list">
-                {items.map((item) => (
-                  <div key={item.id} className="scp-item">
-                    {item.product_image_url && (
-                      <img
-                        src={item.product_image_url}
-                        alt={item.product_name}
-                        className="scp-item-image"
-                      />
-                    )}
-                    <div className="scp-item-info">
-                      <h3>{item.product_name}</h3>
-                      {item.category && <p className="scp-item-category">{marketplaceCategoryLabel(t, item.category)}</p>}
-                      {item.notes && <p className="scp-item-notes">{item.notes}</p>}
-                    </div>
-
-                    <div className="scp-item-quantity">
-                      <button
-                        onClick={() =>
-                          updateItem(item.id, Math.max(1, item.quantity - 1))
-                        }
-                        className="scp-qty-btn" data-track="ui.21ecd8206a.6"
-                      >
-                        −
-                      </button>
-                      <input
-                        type="number"
-                        value={item.quantity}
-                        onChange={(e) =>
-                          updateItem(item.id, Math.max(1, parseInt(e.target.value) || 1))
-                        }
-                        className="scp-qty-input"
-                        min="1"
-                      />
-                      <button
-                        onClick={() => updateItem(item.id, item.quantity + 1)}
-                        className="scp-qty-btn" data-track="ui.21ecd8206a.7"
-                      >
-                        +
-                      </button>
-                    </div>
-
-                    <div className="scp-item-price">
-                      {formatMoney(item.unit_price_cents || 0, cart.currency || 'USD', i18n.language)}
-                    </div>
-
-                    <div className="scp-item-total">
-                      {formatMoney((item.unit_price_cents || 0) * item.quantity, cart.currency || 'USD', i18n.language)}
-                    </div>
-
-                    <button
-                      onClick={() => removeItem(item.id)}
-                      className="scp-item-delete"
-                      title={t('common.delete')} data-track="ui.21ecd8206a.8"
-                    >
-                      <Trash2 size={18} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Summary Section */}
-          <div className="scp-summary-section">
-            <div className="scp-summary">
-              <h2>{t('marketplace.orderSummary')}</h2>
-
-              <div className="scp-summary-row">
-                <span>{t('marketplace.subtotal')}</span>
-                <span>{formatMoney(totals.subtotal, cart.currency || 'USD', i18n.language)}</span>
-              </div>
-
-              <div className="scp-summary-row">
-                <span>{t('marketplace.tax')}</span>
-                <span>{formatMoney(totals.tax, cart.currency || 'USD', i18n.language)}</span>
-              </div>
-
-              <div className="scp-summary-row scp-summary-total">
-                <span>{t('marketplace.total')}</span>
-                <span>{formatMoney(totals.total, cart.currency || 'USD', i18n.language)}</span>
-              </div>
-
-              {items.length > 0 && (
-                <button
-                  onClick={() => navigate(`/checkout/${cartId}`)}
-                  className="scp-action-btn scp-action-checkout"
-                  style={{ width: '100%', marginBottom: '0.75rem', background: '#ea580c', color: '#fff', fontWeight: 600 }} data-track="ui.21ecd8206a.9"
-                >
-                  {t('marketplace.proceedToCheckout')}
-                </button>
-              )}
-
-              <div className="scp-actions">
-                <button
-                  onClick={handleShareCart}
-                  className="scp-action-btn scp-action-share" data-track="ui.21ecd8206a.10"
-                >
-                  <Share2 size={18} />
-                  {t('marketplace.shareCart')}
-                </button>
-
-                <button
-                  onClick={() => setShowTemplateModal(true)}
-                  className="scp-action-btn scp-action-template" data-track="ui.21ecd8206a.11"
-                >
-                  <Save size={18} />
-                  {t('marketplace.saveAsTemplate')}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <WorkList
+          title={cart.name}
+          subtitle={cart.description || null}
+          rows={items.map((item) => ({
+            id: item.id,
+            imageUrl: item.product_image_url,
+            title: item.product_name,
+            note: item.notes || null,
+            contextLabel: item.category ? marketplaceCategoryLabel(t, item.category) : null,
+            quantity: item.quantity,
+            unitLabel: formatMoney(item.unit_price_cents || 0, cart.currency || 'USD', i18n.language),
+            lineLabel: formatMoney((item.unit_price_cents || 0) * item.quantity, cart.currency || 'USD', i18n.language),
+            raw: item,
+          }))}
+          emptyLabel={t('marketplace.noItems')}
+          onQuantity={(row, delta) => updateItem(row.raw.id, Math.max(1, row.raw.quantity + delta))}
+          onRemove={async (row) => { setRemovedItem(row.raw); await removeItem(row.raw.id); }}
+          removedLabel={removedItem ? t('partsList.removedItem', { name: removedItem.product_name }) : null}
+          onUndoRemove={async () => {
+            const item = removedItem;
+            setRemovedItem(null);
+            if (item) await addItem(item.product_id, item.quantity, item.notes || undefined);
+          }}
+          rail={{
+            lines: [
+              { label: t('marketplace.subtotal'), value: formatMoney(totals.subtotal, cart.currency || 'USD', i18n.language) },
+              { label: t('marketplace.tax'), value: formatMoney(totals.tax, cart.currency || 'USD', i18n.language) },
+              { label: t('marketplace.total'), value: formatMoney(totals.total, cart.currency || 'USD', i18n.language), emphasis: true },
+            ],
+            note: t('partsList.returnsNote'),
+            primary: items.length > 0 ? {
+              label: t('marketplace.proceedToCheckout'),
+              onClick: () => navigate(`/checkout/${cartId}`),
+            } : null,
+            secondary: { label: t('marketplace.shareCart'), onClick: handleShareCart },
+            quiet: { label: t('marketplace.saveAsTemplate'), onClick: () => setShowTemplateModal(true) },
+          }}
+        />
 
         {/* Share Modal */}
         {showShareModal && shareUrl && (

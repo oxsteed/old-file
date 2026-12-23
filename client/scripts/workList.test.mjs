@@ -22,6 +22,13 @@ test('parts list renders through the shared work list rail', () => {
   assert.doesNotMatch(css, /parts-list-panel__qty|parts-list-panel__subtotal/);
 });
 
+test('shopping cart reuses the shared rail, bespoke summary deleted', () => {
+  const page = read('src/pages/ShoppingCartPage.jsx');
+  assert.match(page, /from '..\/components\/workList\/WorkList'/);
+  assert.doesNotMatch(page, /scp-items-list|scp-summary-section/);
+  assert.match(page, /removedLabel=/);
+});
+
 test('work list holds 44px targets, sticky rail, mobile bottom bar, logo', () => {
   const css = read('src/components/workList/WorkList.css');
   assert.match(css, /min-width: 44px/);
