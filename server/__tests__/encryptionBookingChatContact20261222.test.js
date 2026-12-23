@@ -53,7 +53,7 @@ describe('booking links (D-2860)', () => {
   });
 
   test('migration widens, adds delivery/contact storage, backfills nothing', () => {
-    const sql = read('migrations/20261223031500_encryption_booking_chat_contact.sql');
+    const sql = read('migrations/20261223034500_encryption_booking_chat_contact.sql');
     for (const needle of [
       'ALTER COLUMN recipient_token TYPE VARCHAR(80)',
       'ALTER COLUMN invite_token TYPE VARCHAR(80)',
