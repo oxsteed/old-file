@@ -274,6 +274,26 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     try { localStorage.setItem('oxs:msg-context-collapsed', contextPanelCollapsed ? 'on' : 'off'); } catch { /* ignore */ }
   }, [contextPanelCollapsed]);
 
+  // D-3206 keyboard-safe composer: publish the visual-viewport keyboard
+  // inset so the sticky composer and details sheet stay above the
+  // on-screen keyboard instead of being clipped by it.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return undefined;
+    const update = () => {
+      const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      document.documentElement.style.setProperty('--msg-keyboard-inset', `${inset}px`);
+    };
+    update();
+    viewport.addEventListener('resize', update);
+    viewport.addEventListener('scroll', update);
+    return () => {
+      viewport.removeEventListener('resize', update);
+      viewport.removeEventListener('scroll', update);
+      document.documentElement.style.removeProperty('--msg-keyboard-inset');
+    };
+  }, []);
+
   useEffect(() => {
     try { localStorage.setItem('oxs:msg-compact-list', compactListMode ? 'on' : 'off'); } catch { /* ignore */ }
   }, [compactListMode]);
@@ -1378,7 +1398,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
             {showArchived ? (
               archivedLoading ? (
                 <div className="messages-loading" role="status">
-                  <div className="messages-spinner" aria-hidden="true" />
+                  <SkeletonRows count={6} />
                   <p>{t('common.loading')}</p>
                 </div>
               ) : archivedError ? (
@@ -1428,7 +1448,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
             ) : loading || starting ? (
               starting ? (
                 <div className="messages-loading" role="status">
-                  <div className="messages-spinner" aria-hidden="true" />
+                  <SkeletonRows count={6} />
                   <p>{t('messages.startingConversation')}</p>
                 </div>
               ) : (

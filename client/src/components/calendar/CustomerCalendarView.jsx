@@ -276,7 +276,6 @@ export default function CustomerCalendarView({
 
       {showLoadingBar && (
         <div className="ccv-loading-bar" role="status" aria-live="polite">
-          <span className="ccv-loading-spinner" aria-hidden="true">⟳</span>
           {t('common.loading')}
         </div>
       )}

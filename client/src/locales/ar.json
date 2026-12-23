@@ -58440,7 +58440,16 @@
     "focusMode": "وضع التركيز",
     "exitFocusMode": "الخروج من وضع التركيز",
     "moreFilters": "مزيد من المرشحات",
-    "detailsExceptions": "التفاصيل، {{count}} تحتاج إلى انتباه",
+    "stageContext": "مرحلة العمل",
+    "stage": {
+      "unknown": "مرحلة غير معروفة",
+      "noJob": "لا يوجد عمل مرتبط بعد",
+      "quoted": "عرض السعر بانتظار القرار",
+      "booked": "تم الحجز",
+      "inProgress": "العمل جارٍ"
+    },
+    "dealTools": "أدوات الصفقة",
+    "writingTools": "الكتابة",    "detailsExceptions": "التفاصيل، {{count}} تحتاج إلى انتباه",
     "jobsFilter": "الوظائف",
     "gestureHint": "اضغط زر الخيارات في صف أو رسالة لعرض الإجراءات. يعمل التمرير والضغط المطول أيضًا.",
     "dismissHint": "تجاهل التلميح",

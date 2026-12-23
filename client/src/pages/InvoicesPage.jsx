@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import SectionLoadError from '../components/SectionLoadError';
+import PageLoadingState from '../components/PageLoadingState';
 import HelperWorkNotice from '../components/HelperWorkNotice';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -94,6 +96,7 @@ export default function InvoicesPage() {
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [resendingEmail, setResendingEmail] = useState(null);
   const [view, setView] = useState(searchParams.get('view') || 'all');
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     loadInvoices(view);
@@ -110,12 +113,13 @@ export default function InvoicesPage() {
   const loadInvoices = async (activeView = view) => {
     try {
       setLoading(true);
+      setLoadFailed(false);
       const response = await invoicesApi.listInvoices(50, 0, activeView);
       const nextInvoices = response.data.invoices || [];
       setInvoices(nextInvoices);
       return nextInvoices;
     } catch (err) {
-      toast.error(t('invoices.loadError') || 'Failed to load invoices');
+      setLoadFailed(true);
       console.error('Failed to load invoices', err);
       return null;
     } finally {
@@ -141,9 +145,9 @@ export default function InvoicesPage() {
     try {
       setResendingEmail(invoiceId);
       await invoicesApi.resendInvoiceEmail(invoiceId);
-      toast.success(t('invoices.emailResent') || 'Invoice email sent successfully');
+      toast.success(t('invoices.emailResent'));
     } catch (err) {
-      toast.error(t('invoices.emailError') || 'Failed to send invoice email');
+      toast.error(t('invoices.emailError'));
       console.error('Failed to resend email', err);
     } finally {
       setResendingEmail(null);
@@ -178,7 +182,7 @@ export default function InvoicesPage() {
         <header className="invoices-hero">
           <div>
             <p className="invoices-kicker">{t('invoices.kicker')}</p>
-            <h1>{t('invoices.title') || 'My Invoices'}</h1>
+            <h1>{t('invoices.title')}</h1>
             <p>
               {t('invoices.heroDescription')}
             </p>
@@ -223,6 +227,10 @@ export default function InvoicesPage() {
           <HelperStripeConnectBanner className="invoices-stripe-issuer-banner" />
         )}
 
+        {loadFailed && invoices.length === 0 ? (
+          <SectionLoadError onRetry={() => loadInvoices(view)} />
+        ) : (
+        <>
         <section className="invoices-stats" aria-label={t('invoices.summaryAriaLabel')}>
           <SummaryCard label={t('invoices.totalInvoiceValue')} value={centsToMoney(stats.total, language)} icon={FileText} />
           <SummaryCard label={t('invoices.statusPaid')} value={centsToMoney(stats.paid, language)} icon={CheckCircle2} tone="success" />
@@ -231,12 +239,7 @@ export default function InvoicesPage() {
         </section>
 
         {loading ? (
-          <div className="invoices-loading">
-            <div className="invoices-loading-icon">
-              <FileText size={24} />
-            </div>
-            <p>{t('common.loading') || 'Loading...'}</p>
-          </div>
+          <PageLoadingState />
         ) : invoices.length > 0 ? (
           <section className="invoices-panel" aria-label={t('invoices.listAriaLabel')}>
             <div className="invoices-panel-header">
@@ -276,7 +279,7 @@ export default function InvoicesPage() {
                     <button
                       type="button"
                       onClick={() => setSelectedInvoice(invoice)}
-                      title={t('invoices.view') || 'View'}
+                      title={t('invoices.view')}
                       aria-label={t('invoices.viewAriaLabel', { invoice: invoice.invoice_number || t('invoices.invoiceGeneric'), defaultValue: 'View {{invoice}}' })} data-track="ui.f6cb26e4c5.3"
                     >
                       <Eye size={16} />
@@ -312,7 +315,7 @@ export default function InvoicesPage() {
                         type="button"
                         onClick={() => handleResendEmail(invoice.id)}
                         disabled={resendingEmail === invoice.id}
-                        title={t('invoices.resendEmail') || 'Resend Email'}
+                        title={t('invoices.resendEmail')}
                         aria-label={t('invoices.resendAriaLabel', { invoice: invoice.invoice_number || t('invoices.invoiceGeneric'), defaultValue: 'Resend {{invoice}}' })} data-track="ui.f6cb26e4c5.4"
                       >
                         <Mail size={16} />
@@ -325,6 +328,8 @@ export default function InvoicesPage() {
           </section>
         ) : (
           <EmptyInvoices isHelper={isHelper} />
+        )}
+        </>
         )}
 
         <section className="invoices-guide" aria-label={t('invoices.guideAriaLabel')}>

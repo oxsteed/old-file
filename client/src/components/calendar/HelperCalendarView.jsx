@@ -260,7 +260,6 @@ export default function HelperCalendarView({
 
       {showLoadingBar && (
         <div className="hcv-loading-bar" role="status" aria-live="polite">
-          <span className="hcv-loading-spinner" aria-hidden="true">⟳</span>
           {t('common.loading')}
         </div>
       )}

@@ -303,6 +303,7 @@ import {
   railConversations,
   scopeCounts,
   detailsExceptionCount,
+  resolveStageContext,
 } from '../src/components/messaging/messengerShellState.js';
 import fs from 'node:fs';
 
@@ -350,4 +351,38 @@ test('triage shell: 64px rail, focus remembered, details remembered, five locale
       assert.ok(catalog.msgShell[key], `${lang} msgShell.${key}`);
     }
   }
+});
+
+// D-3205 composer: one row, one merged plus panel.
+test('composer is one row with merged plus panel, duplicates deleted', () => {
+  const src = fs.readFileSync(new URL('../src/components/messaging/ConversationComposer.jsx', import.meta.url), 'utf8');
+  assert.equal((src.match(/msg-plus-panel/g) || []).length, 1);
+  assert.equal((src.match(/<WritingAssistant/g) || []).length, 1);
+  assert.equal((src.match(/<MessageTemplates/g) || []).length, 1);
+  assert.doesNotMatch(src, /popover === 'templates'/);
+  const formAt = src.indexOf('messages-composer-row');
+  const toolsAt = src.indexOf('messages-composer-tools');
+  const areaAt = src.indexOf('<textarea', formAt);
+  assert.ok(formAt > -1 && toolsAt > formAt && areaAt > toolsAt, 'tools inside the one row');
+  for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
+    const catalog = JSON.parse(fs.readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), 'utf8'));
+    assert.ok(catalog.msgShell.dealTools && catalog.msgShell.writingTools, lang);
+  }
+});
+
+// D-3206 stage context + keyboard-safe composer.
+test('stage context derives one primary from facts only', () => {
+  assert.deepEqual(resolveStageContext(null), { stage: 'unknown', primary: null });
+  assert.equal(resolveStageContext({}, { isProviderSide: true }).primary.id, 'schedule');
+  assert.equal(resolveStageContext({}).primary, null);
+  assert.equal(resolveStageContext({ job: {}, quotes: [{ status: 'sent' }] }).stage, 'quoted');
+  assert.equal(resolveStageContext({ job: {}, booking: {} }).stage, 'booked');
+  const ws = fs.readFileSync(new URL('../src/components/messaging/MessagingWorkspace.jsx', import.meta.url), 'utf8');
+  assert.match(ws, /--msg-keyboard-inset/);
+  const css = fs.readFileSync(new URL('../src/components/messaging/MsgShellV2.css', import.meta.url), 'utf8');
+  assert.match(css, /msg-stage-primary/);
+  assert.match(css, /var\(--msg-keyboard-inset/);
+  for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
+    const catalog = JSON.parse(fs.readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), 'utf8'));
+    assert.equal(Object.keys(catalog.msgShell.stage).length, 5, lang);  }
 });

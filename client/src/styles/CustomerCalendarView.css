@@ -92,11 +92,6 @@
   animation: fadeIn 0.2s ease-out;
 }
 
-.ccv-loading-spinner {
-  display: inline-block;
-  animation: spin 1s linear infinite;
-  font-size: 1rem;
-}
 
 @keyframes spin {
   from {

@@ -379,7 +379,7 @@ export default function FoodKitchenPage() {
   }, []);
 
   return (
-    <div className={`fd-screen${a11y.largeText ? ' fd-kds-large-text' : ''}${a11y.reducedMotion ? ' fd-kds-reduced-motion' : ''}`} ref={rootRef}>
+    <div className={`fd-screen ox-density-kiosk${a11y.largeText ? ' fd-kds-large-text' : ''}${a11y.reducedMotion ? ' fd-kds-reduced-motion' : ''}`} ref={rootRef}>
       <DisplayOfflineBanner offline={feedOffline || error} />
       <div className="fd-screen-header">
         <TenantIdentity

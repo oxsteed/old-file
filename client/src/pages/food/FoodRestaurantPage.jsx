@@ -9,6 +9,7 @@
 // and direct payment proof capture.
 
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import PageLoadingState from '../../components/PageLoadingState';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -1781,10 +1782,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
       <>
         <Navbar />
         <div className="rp-root">
-          <div className="rp-loading-screen">
-            <div className="rp-loading-spinner" />
-            <p>{t('food.restaurant.loadingMenu')}</p>
-          </div>
+          <PageLoadingState />
         </div>
         <Footer />
       </>

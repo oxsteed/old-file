@@ -96,7 +96,7 @@ test('restaurant survives loading, deduplicates dish suggestions, and recovers f
       console.error('Restaurant fixture page error:', error.message);
     });
     await page.goto(`http://127.0.0.1:${server.address().port}/restaurants/r/2?tab=menu`);
-    await page.getByText('food.restaurant.loadingMenu', { exact: true }).waitFor();
+    await page.locator('.ox-loading-state').waitFor(); // D-3207 animated logo wait
     await page.waitForFunction(() => window.restaurantRequests['2']);
     await page.evaluate(data => window.restaurantRequests['2'].resolve(data), fixture);
     await page.waitForFunction(() => document.querySelector('h1') || window.renderFailure);
@@ -115,13 +115,13 @@ test('restaurant survives loading, deduplicates dish suggestions, and recovers f
     await search.fill('');
 
     await page.getByRole('link', { name: 'Missing fixture', exact: true }).click();
-    await page.getByText('food.restaurant.loadingMenu', { exact: true }).waitFor();
+    await page.locator('.ox-loading-state').waitFor(); // D-3207 animated logo wait
     await page.waitForFunction(() => window.restaurantRequests.missing);
     await page.evaluate(() => window.restaurantRequests.missing.reject(Object.assign(new Error('Not found'), { response: { status: 404 } })));
     await page.getByText('food.restaurant.notFoundTitle', { exact: true }).waitFor();
     await page.evaluate(() => { delete window.restaurantRequests['2']; });
     await page.getByRole('link', { name: 'Valid fixture', exact: true }).click();
-    await page.getByText('food.restaurant.loadingMenu', { exact: true }).waitFor();
+    await page.locator('.ox-loading-state').waitFor(); // D-3207 animated logo wait
     await page.waitForFunction(() => window.restaurantRequests['2']);
     await page.evaluate(data => window.restaurantRequests['2'].resolve(data), fixture);
     await page.getByRole('heading', { name: 'Hook-safe Kitchen' }).waitFor();

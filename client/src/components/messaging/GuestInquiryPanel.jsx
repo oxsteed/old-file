@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect, useCallback, useRef, Fragment } from 'react';
+import SkeletonRows from './SkeletonRows';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Mail, ArrowLeft, Send, Loader2, FileText, Receipt, ScrollText, ClipboardList } from 'lucide-react';
@@ -276,7 +277,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
   if (loading) {
     return (
       <div className="messages-thread-loading">
-        <div className="messages-spinner" />
+        <SkeletonRows count={6} />
       </div>
     );
   }
