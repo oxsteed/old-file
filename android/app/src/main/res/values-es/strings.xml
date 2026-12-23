@@ -441,4 +441,6 @@
     <string name="op_station_confirmed">Listo. La transacción de la estación está confirmada.</string>
     <string name="op_station_confirm_failed">Eso no se confirmó. Revisa el código y el PIN, o pregunta al agente.</string>
     <string name="le_confirm_amount">Confirmar %1$s</string>
+    <string name="update_required">Hay una actualización obligatoria disponible. Actualiza OxSteed para continuar.</string>
+    <string name="update_now">Actualizar ahora</string>
 </resources>

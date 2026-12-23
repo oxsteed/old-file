@@ -441,4 +441,6 @@
     <string name="op_station_confirmed">تم. تم تأكيد معاملة المحطة.</string>
     <string name="op_station_confirm_failed">لم يتم التأكيد. تحقق من الرمز والرقم السري، أو اسأل الوكيل.</string>
     <string name="le_confirm_amount">تأكيد %1$s</string>
+    <string name="update_required">يتوفر تحديث إلزامي. يرجى تحديث OxSteed للمتابعة.</string>
+    <string name="update_now">حدّث الآن</string>
 </resources>

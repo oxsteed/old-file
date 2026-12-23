@@ -441,4 +441,6 @@
     <string name="op_station_confirmed">Fini. Tranzaksyon estasyon an konfime.</string>
     <string name="op_station_confirm_failed">Sa pa t konfime. Verifye kòd la ak PIN lan, oswa mande ajan an.</string>
     <string name="le_confirm_amount">Konfime %1$s</string>
+    <string name="update_required">Gen yon mizajou obligatwa ki disponib. Tanpri mete OxSteed ajou pou w kontinye.</string>
+    <string name="update_now">Mete ajou kounye a</string>
 </resources>

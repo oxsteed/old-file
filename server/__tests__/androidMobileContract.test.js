@@ -60,3 +60,12 @@ test('HIGH4: LE savings uses major-unit entry with confirm, never raw minor unit
     expect(strings).not.toMatch(/minor units|unidades menores|unités mineures|ti inite|وحدات صغرى/);
   }
 });
+
+test('HIGH7/HIGH8: version aligned with server min, release build is minified', () => {
+  const gradle = fs.readFileSync(path.join(__dirname, '..', '..', 'android/app/build.gradle.kts'), 'utf8');
+  expect(gradle).toMatch(/versionName = "1\.0\.0"/);
+  expect(gradle).toMatch(/isMinifyEnabled = true/);
+  expect(gradle).toMatch(/isShrinkResources = true/);
+  const main = fs.readFileSync(path.join(mainJava, 'com/oxsteed/MainActivity.kt'), 'utf8');
+  expect(main).toMatch(/checkAppVersion\(\)/);
+});

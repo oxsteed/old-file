@@ -441,4 +441,6 @@
     <string name="op_station_confirmed">Terminé. La transaction de la station est confirmée.</string>
     <string name="op_station_confirm_failed">Cela n\'a pas été confirmé. Vérifiez le code et le PIN, ou demandez à l\'agent.</string>
     <string name="le_confirm_amount">Confirmer %1$s</string>
+    <string name="update_required">Une mise à jour obligatoire est disponible. Mettez OxSteed à jour pour continuer.</string>
+    <string name="update_now">Mettre à jour</string>
 </resources>

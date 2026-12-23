@@ -97,6 +97,8 @@ import com.oxsteed.ui.LocalEconomyScreen
 import com.oxsteed.ui.NotificationsScreen
 import com.oxsteed.ui.OrderDetailScreen
 import com.oxsteed.ui.OrdersScreen
+import com.oxsteed.core.AppVersionGate
+import com.oxsteed.core.checkAppVersion
 import com.oxsteed.ui.WalletScreen
 import com.oxsteed.ui.rememberLoad
 import com.oxsteed.ui.theme.OxSteedTheme
@@ -138,7 +140,26 @@ data class Tab(val route: String, val labelRes: Int, val icon: ImageVector)
 fun OxSteedApp(session: SessionManager, deepLink: String? = null) {
     val state by session.state.collectAsState()
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { session.restore() }
+    var versionGate by remember { mutableStateOf(AppVersionGate(false, null)) }
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        versionGate = checkAppVersion()
+        session.restore()
+    }
+    if (versionGate.updateRequired) {
+        Column(
+            Modifier.fillMaxSize().padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(stringResource(R.string.update_required))
+            versionGate.updateUrl?.let { url ->
+                Button(onClick = {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                }) { Text(stringResource(R.string.update_now)) }
+            }
+        }
+        return
+    }
 
     when (val current = state) {
         SessionState.Restoring -> Column(
