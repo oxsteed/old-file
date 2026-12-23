@@ -260,6 +260,52 @@ test('business hub and profile: secondary reads fail named (D-3000..D-3001)', ()
   assert.match(profile, /setOpsSectionError\(true\)/);
 });
 
+test('applications and consulting: secondary reads fail named, never false-empty (D-3060..D-3061)', () => {
+  const apps = read('src/pages/Settings/ApplicationsPage.jsx');
+  const consulting = read('src/pages/ConsultingFullPortal.jsx');
+  for (const [name, source] of [['apps', apps], ['consulting', consulting]]) {
+    assert.match(source, /SectionLoadError/, name);
+    // No raw server English reaches the user on either page.
+    assert.doesNotMatch(source, /response\?\.data\?\.error/, name);
+    assert.doesNotMatch(source, /response\?\.data\?\.message/, name);
+  }
+  // Applications: deleted silent secondary reads and detail wipe/close.
+  assert.doesNotMatch(apps, /listMyInvitations\(\)\.catch\(\(\) => \[\]\)/);
+  assert.doesNotMatch(apps, /listMyProvisioningRequests\(\)[^\n]*\.catch\(\(\) => \[\]\)/);
+  assert.doesNotMatch(apps, /participants\/me'\)[^\n]*\.catch\(\(\) => \[\]\)/);
+  assert.doesNotMatch(apps, /getAccessHistory\(\)\.catch\(\(\) => \[\]\)/);
+  assert.doesNotMatch(apps, /setDetail\(null\); setOpenId\(null\)/);
+  assert.doesNotMatch(apps, /getRequest\(openId\)\.catch\(\(\) => null\)/);
+  for (const section of ['invitations', 'provisioning', 'credit', 'history']) {
+    assert.match(apps, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  assert.match(apps, /detailError/);
+  assert.match(apps, /invitations\.length === 0 && !sectionErrors\.invitations/);
+  assert.match(apps, /provisioningRequests\.length > 0 \|\| sectionErrors\.provisioning/);
+  assert.match(apps, /history\.length === 0 && !sectionErrors\.history/);
+  assert.match(apps, /disabled=\{partnerRequestBusy \|\| sectionErrors\.provisioning\}/);
+  assert.match(apps, /disabled=\{!file \|\| busy \|\| failed\}/);
+  assert.match(apps, /String\(detail\.request\.id\) === String\(openId\)/);
+  // Consulting: deleted empty-portal, empty-items, and vanished-section reads.
+  assert.doesNotMatch(consulting, /const safe = \(url\)/);
+  assert.doesNotMatch(consulting, /action-items`\)\s*\n\s*\.then\(r => \(\{ id: s\.id, items: r\.data \|\| \[\] \}\)\)\s*\n\s*\.catch\(\(\) => \(\{ id: s\.id, items: \[\] \}\)\)/);
+  assert.doesNotMatch(consulting, /getClientConfidentiality\(item\.id\)\.catch\(\(\) => null\)/);
+  assert.doesNotMatch(consulting, /listClientDeliverables\(item\.id\)\.catch\(\(\) => null\)/);
+  for (const state of ['dashboardError', 'packagesError', 'actionItemsError', 'sessionDetailsError', 'listError', 'confidentialityError', 'deliverablesError']) {
+    assert.match(consulting, new RegExp(state), state);
+  }
+  assert.match(consulting, /dashboardError && <SectionLoadError onRetry=\{loadPortal\}/);
+  assert.match(consulting, /!dashboardError && \(<>/);
+  assert.match(consulting, /packages\.length > 0 \|\| packagesError/);
+  assert.match(consulting, /actionItemsError \? '—' : openItems\.length/);
+  assert.match(consulting, /actionItemsError \? '—' : overdueOpen\.length/);
+  assert.match(consulting, /openItems\.length === 0 && recentDone\.length === 0 && !actionItemsError/);
+  assert.match(consulting, /detailError \? <SectionLoadError compact onRetry=\{onRetryDetail\}/);
+  assert.match(consulting, /engagements\.length === 0 && !listError/);
+  assert.match(consulting, /pending\.length === 0 && !detail\.confidentialityError/);
+  assert.match(consulting, /!detail\.confidentialityError && \(!myAck/);
+});
+
 test('credit stations: secondary reads fail named, never false-empty (D-3040..D-3041)', () => {
   const page = read('src/pages/CreditCashbackStationsPage.jsx');
   // Deleted failure class: silent secondary catches that rendered a
