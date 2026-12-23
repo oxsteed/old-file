@@ -769,7 +769,7 @@ export default function SupportTickets() {
     .map((ticket) => ({
       id: `ticket:${ticket.id}`,
       title: ticket.subject,
-      meta: [`#${ticket.id}`, t(`adminSupportTickets.status.${ticket.status}`, { defaultValue: ticket.status })].filter(Boolean).join(' · '),
+      meta: [`#${ticket.ticket_number ?? ticket.id}`, t(`adminSupportTickets.status.${ticket.status}`, { defaultValue: ticket.status })].filter(Boolean).join(' · '),
     })), [tickets, t]);
   const ticketRequestRef = useRef(0);
   const ticketLoadingRequestRef = useRef(null);
@@ -794,21 +794,24 @@ export default function SupportTickets() {
       params.page = page;
       params.limit = PAGE_SIZE;
 
-      const [ticketResponse, statsResponse] = await Promise.all([
+      // D-2746: tickets and stats settle independently. The old
+      // Promise.all cleared the inbox to empty when only the stats
+      // leg failed, so a real queue (Ticket #1001) read as no tickets.
+      const [ticketResult, statsResult] = await Promise.allSettled([
         adminApi.get('/admin/support/tickets', { params }),
         adminApi.get('/admin/support/stats'),
       ]);
 
       if (requestId !== ticketRequestRef.current) return;
-      setTickets(ticketResponse.data.tickets || []);
-      setTotal(ticketResponse.data.total || 0);
-      setStats(statsResponse.data || null);
+      if (statsResult.status === 'fulfilled') setStats(statsResult.value.data || null);
+      if (ticketResult.status === 'rejected') throw ticketResult.reason;
+      setTickets(ticketResult.value.data.tickets || []);
+      setTotal(ticketResult.value.data.total || 0);
       setLastUpdated(new Date());
     } catch (error) {
       if (requestId !== ticketRequestRef.current) return;
-      setTickets([]);
-      setStats(null);
-      setTotal(0);
+      // Keep the last good list on a refresh failure; empty is a
+      // claim about the queue, not about the network.
       setLoadError(error?.response?.data?.error || t('adminSupportTickets.loadFailed'));
     } finally {
       if (ticketLoadingRequestRef.current === requestId) {

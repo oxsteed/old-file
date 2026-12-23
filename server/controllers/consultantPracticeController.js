@@ -587,7 +587,7 @@ async function createSupportIntake(req, res) {
           title: 'Consultant requested practice support',
           body: `A consultant filed a practice support request: ${subject}`,
           data: { ticketId: outcome.body.ticket.id, ticketNumber: outcome.body.ticket.ticketNumber },
-          action_url: '/admin/support',
+          action_url: `/admin/support/tickets/${outcome.body.ticket.id}`,
           idempotencyKeyPrefix: `consulting-practice-support-${outcome.body.ticket.id}`,
         });
       } catch (e) {

@@ -1433,12 +1433,25 @@ exports.adminReply = async (req, res) => {
 exports.getStats = async (req, res) => {
   if (!['admin', 'super_admin'].includes(req.user.role)) return res.status(403).json({ error: 'Admin access required.' });
   try {
+    // D-2746: stats carry the same region scope as the ticket list,
+    // so the header counts and the inbox can never disagree (stats
+    // used to be global while the list was scoped). resolved_today
+    // is real now; the card used to render a permanent dash.
+    const scope = resolveScope(req);
+    const scopeParams = [];
+    let scopeClause = '';
+    if (scope.type !== 'global') {
+      const frag = userLocationScopeClause('u', scope.type === 'regions' ? scope.regions : [], 1);
+      scopeClause = ` AND (u.id IS NOT NULL AND ${frag.clause})`;
+      scopeParams.push(...frag.values);
+    }
+    const scopedFrom = `FROM support_tickets t LEFT JOIN users u ON t.user_id = u.id WHERE TRUE${scopeClause}`;
     const { rows: byStatus } = await db.query(
-      `SELECT status, COUNT(*) AS count FROM support_tickets GROUP BY status`
+      `SELECT t.status, COUNT(*) AS count ${scopedFrom} GROUP BY t.status`, scopeParams
     );
     const { rows: byPriority } = await db.query(
-      `SELECT priority, COUNT(*) AS count FROM support_tickets
-       WHERE status NOT IN ('resolved','closed') GROUP BY priority`
+      `SELECT t.priority, COUNT(*) AS count ${scopedFrom}
+       AND t.status NOT IN ('resolved','closed') GROUP BY t.priority`, scopeParams
     );
     const { rows: [myLoad] } = await db.query(
       `SELECT COUNT(*) AS count FROM support_tickets
@@ -1446,8 +1459,12 @@ exports.getStats = async (req, res) => {
       [req.user.id]
     );
     const { rows: [unassigned] } = await db.query(
-      `SELECT COUNT(*) AS count FROM support_tickets
-       WHERE assigned_to IS NULL AND status NOT IN ('resolved','closed')`
+      `SELECT COUNT(*) AS count ${scopedFrom}
+       AND t.assigned_to IS NULL AND t.status NOT IN ('resolved','closed')`, scopeParams
+    );
+    const { rows: [resolvedToday] } = await db.query(
+      `SELECT COUNT(*) AS count ${scopedFrom}
+       AND t.resolved_at >= CURRENT_DATE`, scopeParams
     );
 
     const statusMap   = {};
@@ -1460,8 +1477,15 @@ exports.getStats = async (req, res) => {
       by_priority: priorityMap,
       my_open:     parseInt(myLoad.count),
       unassigned:  parseInt(unassigned.count),
+      resolved_today: parseInt(resolvedToday.count),
     });
   } catch (err) {
+    if (err && err.code === 'SCOPE_UNAVAILABLE') {
+      return res.status(err.statusCode || 503).json({
+        error: 'Request scope is temporarily unavailable. Please retry.',
+        code: err.code,
+      });
+    }
     logger.error('getStats error', { err });
     return res.status(500).json({ error: 'Failed to fetch stats.' });
   }

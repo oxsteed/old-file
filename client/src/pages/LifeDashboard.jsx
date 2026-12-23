@@ -149,7 +149,7 @@ function buildCrossSells({ vehicles, homes, goals, expenses, summary, t }) {
       icon: <Hammer size={16} className="text-fg-orange-muted" />,
       title: t('dashboards.life.crossSell.earnSideIncome'),
       subtitle: t('dashboards.life.crossSell.toolSubtitle', { goal: shortfallGoal.title }),
-      href: '/tool-rentals/list',
+      href: '/tool-rentals',
       cta: t('dashboards.life.crossSell.listTools'),
       color: 'orange',
     });

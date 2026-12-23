@@ -84,7 +84,7 @@ function assertAdminTranslations(i18n, language) {
     for (const key of keys) {
       const options = {
         lng: language, fallbackLng: false, count: 3, name: 'Avery', email: 'avery@example.test',
-        channel: 'SMS', provider: 'Example', page: 2, total: 7, id: 42, date: '2026-09-30',
+        channel: 'SMS', provider: 'Example', page: 2, total: 7, id: 42, date: '2026-09-30', rating: 4,
       };
       const expected = get(catalogs[language][namespace], key)
         .replace(/{{\s*([^}]+?)\s*}}/g, (_, name) => String(options[name]));

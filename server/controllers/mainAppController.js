@@ -9,6 +9,7 @@ const mainAppContracts = require('../models/mainAppContractsModel');
 const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../utils/storage');
 const { scheduleSupportMessageNotifications } = require('../services/supportNotificationService');
 const { isDiditVerificationFresh } = require('../utils/diditGate');
+const { presentNotificationDestination } = require('../utils/notificationPresentation');
 
 function parseLimit(value, fallback = 4, max = 12) {
   const parsed = Number.parseInt(String(value), 10);
@@ -1279,14 +1280,14 @@ async function queryUserActivity(userId, limit) {
   }));
 }
 
-async function queryActivityNotifications(userId, limit) {
+async function queryActivityNotifications(userId, limit, user = null) {
   const { rows } = await pool.query(
     `SELECT id,
             type,
             title,
             body,
             data,
-            data->>'action_url' AS action_url,
+            COALESCE(action_url, data->>'action_url') AS action_url,
             is_read,
             created_at
        FROM notifications
@@ -1311,7 +1312,8 @@ async function queryActivityNotifications(userId, limit) {
       eventAt: toIso(row.created_at),
       isUnread: row.is_read !== true,
       actionLabel: row.is_read === true ? null : 'View',
-      actionUrl: row.action_url || null,
+      actionUrl: presentNotificationDestination(row.action_url, user).action_url,
+      destinationKind: presentNotificationDestination(row.action_url, user).destination_kind,
       canMarkRead: true,
       canDelete: true,
     };
@@ -1586,7 +1588,7 @@ function compareActivityEvents(a, b) {
   return ia === ib ? 0 : (ia < ib ? 1 : -1);
 }
 
-async function pagedActivityNotifications(userId, limit, cursor, q) {
+async function pagedActivityNotifications(userId, limit, cursor, q, user = null) {
   const params = [userId];
   const keyset = activityKeyset(params, cursor, { timeExpr: 'n.created_at', idExpr: 'n.id', source: 'notification' });
   const search = activitySearch(params, q, ['n.title', 'n.body']);
@@ -1612,7 +1614,9 @@ async function pagedActivityNotifications(userId, limit, cursor, q) {
       // the same predicate the bell badge count uses.
       isUnread: row.is_read === false,
       actionLabel: row.is_read === true ? null : 'View',
-      actionUrl: row.action_url || null, canMarkRead: true, canDelete: true,
+      actionUrl: presentNotificationDestination(row.action_url, user).action_url,
+      destinationKind: presentNotificationDestination(row.action_url, user).destination_kind,
+      canMarkRead: true, canDelete: true,
     };
   });
 }
@@ -1832,7 +1836,7 @@ async function getActivityFeedPaged(req, res, next) {
     const wanted = new Set(filter === 'all' ? ACTIVITY_SOURCE_KEYS : ACTIVITY_FILTER_SOURCES[filter]);
     const pageSize = limit + 1;
     const loaders = {
-      notifications: () => pagedActivityNotifications(userId, pageSize, cursor, q),
+      notifications: () => pagedActivityNotifications(userId, pageSize, cursor, q, req.user),
       bids: () => pagedActivityBids(userId, pageSize, cursor, q),
       food_orders: () => pagedActivityFoodOrders(userId, pageSize, cursor, q),
       bookings: () => pagedActivityBookings(userId, pageSize, cursor, q),
@@ -1885,7 +1889,7 @@ exports.getActivityFeed = async (req, res, next) => {
     const userId = req.user.id;
 
     const [notifications, bids, foodOrders, bookings, messages, supportCases, restaurantSupportCases] = await Promise.all([
-      loadActivitySource('notifications', () => queryActivityNotifications(userId, sourceLimit)),
+      loadActivitySource('notifications', () => queryActivityNotifications(userId, sourceLimit, req.user)),
       loadActivitySource('bids', () => queryActivityBids(userId, sourceLimit)),
       loadActivitySource('foodOrders', () => queryActivityFoodOrders(userId, sourceLimit)),
       loadActivitySource('bookings', () => queryActivityBookings(userId, sourceLimit)),

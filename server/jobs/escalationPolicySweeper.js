@@ -138,7 +138,7 @@ async function sweepEscalationPolicies(db) {
           policy_id: String(candidate.escalation_policy_id),
           step_number: nextStepNumber,
         },
-        action_url: '/admin/support',
+        action_url: '/admin/support/chat', // D-2744: escalations are conversations
         idempotencyKey: `escalation:${historyRows[0].id}:step-due:${target.userId}`,
       });
       executed += 1;

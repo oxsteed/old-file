@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import useNotifications from '../hooks/useNotifications';
+import { notificationDestination, openNotificationDestination } from '../shared/notificationDestinations.js';
 import { formatDateTime } from '../lib/format';
 import './NotificationBellPanel.css';
 
@@ -20,19 +21,22 @@ export function isNotificationUnread(n) {
   return n?.is_read === false;
 }
 
+// D-2740: the shared destination contract classifies the target.
+// Admin destinations live in a separate document, so they open with
+// a document navigation; consumer destinations use the SPA router.
+// (The old local rule returned '/admin/support' to navigate(), which
+// landed on the consumer 404.)
 export function notificationTarget(n) {
-  const raw = n?.action_url || n?.data?.action_url || n?.link || null;
-  if (typeof raw !== 'string') return null;
-  // Only in-app paths; never follow an absolute or protocol-relative URL.
-  if (!raw.startsWith('/') || raw.startsWith('//')) return null;
-  return raw;
+  return notificationDestination(n)?.path || null;
 }
 
 export default function NotificationBellPanel() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const { notifications, unreadCount, loading, error, markAsRead, markAllAsRead, refresh } = useNotifications();
+  const { notifications, unreadCount, loading, error, markAsRead, markAsReadOrThrow, markAllAsRead, refresh } = useNotifications();
   const [open, setOpen] = useState(false);
+  const [markFailed, setMarkFailed] = useState(false);
+  const [busyId, setBusyId] = useState(null);
   const buttonRef = useRef(null);
   const panelRef = useRef(null);
   const titleId = useId();
@@ -78,10 +82,27 @@ export default function NotificationBellPanel() {
   const recent = (notifications || []).slice(0, RECENT_LIMIT);
 
   const openRow = async (n) => {
-    if (isNotificationUnread(n)) await markAsRead(n.id);
-    const target = notificationTarget(n);
+    // D-2743: mark read first and only follow the destination when
+    // the server confirmed it. A failed mark keeps the panel open
+    // with the row still unread (honest count), instead of the old
+    // swallowed failure that navigated away and left the badge lit.
+    // Awaiting also means a document navigation to /admin/* cannot
+    // cancel the mark-read request on unload.
+    if (busyId != null) return;
+    setMarkFailed(false);
+    if (isNotificationUnread(n)) {
+      setBusyId(n.id);
+      try {
+        await (markAsReadOrThrow || markAsRead)(n.id);
+      } catch {
+        setBusyId(null);
+        setMarkFailed(true);
+        return;
+      }
+      setBusyId(null);
+    }
     close(false);
-    if (target) navigate(target);
+    openNotificationDestination(notificationTarget(n), { navigate });
   };
 
   const go = (path) => { close(false); navigate(path); };
@@ -133,6 +154,9 @@ export default function NotificationBellPanel() {
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
               </button>
             </div>
+            {markFailed && (
+              <p className="ox-bell-empty" role="alert">{t('notificationPanel.markReadFailed')}</p>
+            )}
             <div className="ox-bell-list" role="list">
               {loading && recent.length === 0 ? (
                 <p className="ox-bell-empty" role="status">{t('notificationPanel.loading')}</p>
