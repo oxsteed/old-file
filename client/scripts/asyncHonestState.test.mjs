@@ -381,3 +381,68 @@ test('logistics sections: parcels and delivery reads fail named (D-3050..D-3051)
   assert.match(delivery, /!disputes\.length && !sectionErrors\.disputes/);
   assert.match(delivery, /!exceptions\.events\?\.length && !sectionErrors\.exceptions/);
 });
+
+test('booking status and promote: secondary reads fail named, never false-empty (D-3070..D-3071)', () => {
+  const booking = read('src/pages/PublicBookingStatusPage.jsx');
+  const promote = read('src/pages/PromotePage.jsx');
+  for (const [name, source] of [['booking', booking], ['promote', promote]]) {
+    assert.match(source, /SectionLoadError/, name);
+    // No raw server English reaches the user on either page.
+    assert.doesNotMatch(source, /response\?\.data\?\.error/, name);
+    assert.doesNotMatch(source, /response\?\.data\?\.message/, name);
+  }
+  // Deleted failure class: silent secondary reads on the booking page.
+  assert.doesNotMatch(booking, /\.catch\(\(\) => (null|\[\])\)/);
+  assert.doesNotMatch(booking, /setCharges\(\[\]\)/);
+  assert.doesNotMatch(booking, /setSponsorPreview\(null\)/);
+  for (const section of ['sponsorPreview', 'summary', 'checklist', 'actions', 'tickets', 'callbacks', 'photos', 'feedback', 'receipt']) {
+    assert.match(booking, new RegExp(`loadSection\\('${section}'|markSectionError\\('${section}'\\)`), section);
+    assert.match(booking, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  for (const state of ['chargesError', 'receiptError']) {
+    assert.match(booking, new RegExp(state), state);
+  }
+  // False-empty guards: empty notes suppress while their section is
+  // in error; summary and checklist render on error instead of hiding.
+  for (const guard of ['actions.length === 0 && !sectionErrors.actions',
+    'callbacks.length === 0 && !sectionErrors.callbacks',
+    'photos.length === 0 && !sectionErrors.photos',
+    'tickets.length === 0 && !sectionErrors.tickets',
+    'summary || sectionErrors.summary',
+    'checklist || sectionErrors.checklist',
+    'charges.length > 0 || chargesError',
+    '!receipt && receiptNotShared && !sectionErrors.receipt']) {
+    assert.ok(booking.includes(guard), guard);
+  }
+  // Receipt not-shared stays a true state; generic failure warns.
+  assert.match(booking, /receipt_not_shared'\) \{\n\s+setReceipt\(null\);/);
+  assert.match(booking, /markSectionError\('receipt'\)/);
+  // Post-mutation refreshes reuse the named loaders, keeping stale rows.
+  for (const loader of ['await loadChecklist();', 'await loadFeedback();', 'await loadPhotos();', 'await loadTickets();']) {
+    assert.ok(booking.includes(loader), loader);
+  }
+  // Promote: calendar, placement, campaign, growth inputs fail named.
+  assert.doesNotMatch(promote, /setAppointments\(\[\]\)/);
+  assert.doesNotMatch(promote, /setPlacementRequest\(null\);\s*\}\);/);
+  assert.doesNotMatch(promote, /setCampaignPerf\(null\); setCampaignPerfError\(true\)/);
+  assert.doesNotMatch(promote, /helper-profile\/me'\)\.catch/);
+  assert.doesNotMatch(promote, /listBusinesses\(\)\.catch/);
+  for (const state of ['appointmentsError', 'placementRequestError', 'campaignPerfError', 'helperProfileError', 'businessesError']) {
+    assert.match(promote, new RegExp(state), state);
+  }
+  // Slot summary renders only after a successful calendar load, so a
+  // failure never claims wide-open days; readiness score suppresses
+  // while profile state is unknown.
+  assert.match(promote, /loading && !appointmentsLoaded/);
+  assert.match(promote, /appointmentsLoaded \? \(/);
+  assert.match(promote, /readinessUnknown=\{helperProfileError && !helperProfile\}/);
+  assert.match(promote, /!readinessUnknown && \(/);
+  // Campaign empty note suppresses on error; stale campaigns stay.
+  assert.match(promote, /\(campaignPerf \|\| \[\]\)\.length === 0 && !campaignPerfError/);
+  // Performance keeps stale rows on generic failure; forbidden clears.
+  assert.match(promote, /data && state !== 'forbidden'/);
+  // Featured placement cannot start blind while request state unknown.
+  assert.match(promote, /disabled=\{requestingPlacement \|\| !target\.businessId \|\| placementRequestError\}/);
+  // Tracking beacon stays fire-and-forget, out of scope by design.
+  assert.match(promote, /recordPromotionShare[\s\S]*?\.catch\(\(\) => \{\}\)/);
+});
