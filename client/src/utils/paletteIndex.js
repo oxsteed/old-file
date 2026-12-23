@@ -36,7 +36,7 @@ export function buildPaletteIndex(t, projection, { isAdmin = false, featureAcces
       id: entry.id,
       path: entry.to,
       label,
-      keywords: `${label} ${entry.tenantName || ''} ${t(entry.labelKey)} ${entry.to}`,
+      keywords: `${label} ${entry.tenantName || ''} ${t(entry.labelKey, entry.labelParams || undefined)} ${entry.to}`,
       group: 'pages',
     });
   }
