@@ -8,6 +8,7 @@ import CreditDomainRecoveryLinks from '../components/credit/CreditDomainRecovery
 import PageShell from '../components/PageShell';
 import PageMeta from '../components/PageMeta';
 import { listBusinesses } from '../api/businesses';
+import SectionLoadError from '../components/SectionLoadError';
 
 const SURFACE_OPTIONS = ['food_online', 'food_pos', 'chat', 'jobs', 'direct', 'qr', 'subscriptions', 'delivery', 'consulting', 'invoices', 'products', 'rentals', 'logistics'];
 
@@ -177,9 +178,9 @@ export default function CreditApplyPage() {
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
   const [participants, setParticipants] = useState([]);
-  const [participantsError, setParticipantsError] = useState('');
+  const [participantsError, setParticipantsError] = useState(false);
   const [ownedBusinesses, setOwnedBusinesses] = useState([]);
-  const [businessesError, setBusinessesError] = useState('');
+  const [businessesError, setBusinessesError] = useState(false);
 
   // G-25: show the caller's real application status instead of a static
   // "submitted". A pending or active participant has no form to re-file.
@@ -190,20 +191,24 @@ export default function CreditApplyPage() {
     return key ? t(key) : null;
   };
 
+  // Secondary reads fail named with exact-fetch retry (D-3011): stale
+  // rows stay, and a failed status read never renders as no application
+  // or opens the apply form blind.
+  const loadParticipants = () => api.get('/oxsteed-credit/participants/me')
+    .then((res) => {
+      setParticipants(res.data?.participants || []);
+      setParticipantsError(false);
+    })
+    .catch(() => setParticipantsError(true));
+  const loadBusinesses = () => listBusinesses()
+    .then((rows) => { setOwnedBusinesses(rows || []); setBusinessesError(false); })
+    .catch(() => setBusinessesError(true));
+
   useEffect(() => {
-    api.get('/oxsteed-credit/participants/me')
-      .then((res) => {
-        setParticipants(res.data?.participants || []);
-        setParticipantsError('');
-      })
-      .catch((err) => {
-        setParticipants([]);
-        setParticipantsError(applyErrorMessage(err?.response?.data) || t('creditApplyStatusLoadFailed'));
-      });
-    listBusinesses()
-      .then((rows) => setOwnedBusinesses(rows || []))
-      .catch(() => setBusinessesError(t('creditApplyBusinessLoadFailed')));
-  }, [t]);
+    loadParticipants();
+    loadBusinesses();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const hasOpenApplication = participants.some((p) => p.status === 'pending' || p.status === 'active');
 
@@ -238,9 +243,7 @@ export default function CreditApplyPage() {
         return;
       }
       setDone(true);
-      api.get('/oxsteed-credit/participants/me')
-        .then((res) => setParticipants(res.data?.participants || []))
-        .catch(() => {});
+      loadParticipants();
     } catch {
       // Transport failure: no server code to map, so the generic message.
       setError(t('creditApplyFailed'));
@@ -261,11 +264,7 @@ export default function CreditApplyPage() {
         <p className="mt-2 text-sm leading-6 text-fg-gray-muted">{t('creditApplyDescription')}</p>
         <p className="mt-2 text-sm leading-6 text-fg-gray-muted">{t('creditApplyCustomerNote')}</p>
       </header>
-      {participantsError && (
-        <p role="alert" className="rounded-xl border border-line-red-500/65 bg-red-500/12 px-4 py-3 text-sm text-fg-red">
-          {participantsError}
-        </p>
-      )}
+      {participantsError && <SectionLoadError onRetry={loadParticipants} />}
       {participants.length > 0 && (
         <div className="space-y-2 rounded-xl border border-line-gray-800 bg-surf-gray-950/40 px-4 py-4">
           <p className="text-sm font-semibold text-fg-white">{t('creditApplyMyStatus')}</p>
@@ -310,7 +309,7 @@ export default function CreditApplyPage() {
       {participants.some((participant) => participant.status === 'suspended' || participant.status === 'revoked' || participant.partnerStatus === 'suspended' || participant.partnerStatus === 'terminated') && (
         <CreditDomainRecoveryLinks />
       )}
-      {participants.length === 0 && (
+      {participants.length === 0 && !participantsError && (
         <div className="space-y-2 rounded-xl border border-line-gray-800 bg-surf-gray-950/40 px-4 py-4">
           <ActivationChecklist participant={null} />
         </div>
@@ -323,7 +322,7 @@ export default function CreditApplyPage() {
             <p className="mt-1 text-fg-emerald-muted/80">{t('creditApplySubmittedDetail')}</p>
           </div>
         </div>
-      ) : hasOpenApplication ? null : (
+      ) : hasOpenApplication || participantsError ? null : (
         <form onSubmit={submit} className="space-y-5 rounded-2xl border border-line-gray-800 bg-surf-gray-950/40 p-5">
           {error && <div role="alert" className="flex items-center gap-2 rounded-xl border border-line-red-500/65 bg-red-500/12 px-4 py-3 text-sm text-fg-red"><AlertTriangle className="h-4 w-4 shrink-0" />{error}</div>}
           <div>
@@ -340,6 +339,7 @@ export default function CreditApplyPage() {
           {participantType === 'business' && (
             <div>
               <span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('creditApplyBusinessId')}</span>
+              {businessesError && <div className="mb-2"><SectionLoadError compact onRetry={loadBusinesses} /></div>}
               {ownedBusinesses.length > 0 ? (
                 <select
                   required
@@ -352,10 +352,9 @@ export default function CreditApplyPage() {
                     <option key={biz.id} value={String(biz.id)}>{biz.business_name || biz.name || `#${biz.id}`}</option>
                   ))}
                 </select>
-              ) : (
+              ) : businessesError ? null : (
                 <input required value={businessId} onChange={(event) => setBusinessId(event.target.value)} inputMode="numeric" placeholder={t('adminBusinessIdPlaceholder')} className="w-full rounded-xl border border-line-gray-700 bg-surf-gray-950 px-3 py-3 text-sm text-fg-white outline-none placeholder:text-fg-gray focus:border-line-orange-400" />
               )}
-              {businessesError && <p className="mt-1 text-xs text-fg-amber">{businessesError}</p>}
             </div>
           )}
           <div>

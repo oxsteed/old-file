@@ -163,6 +163,38 @@ test('money and access sections: refunds, bonus, partner, workspaces fail named 
   assert.match(vortex, /bizList\.items\.length === 0 && !workspacesError/);
 });
 
+test('career, credit apply, direct admin sections fail named (D-3010..D-3012)', () => {
+  const career = read('src/pages/CareerOpeningPage.jsx');
+  const credit = read('src/pages/CreditApplyPage.jsx');
+  const direct = read('src/pages/DirectAdminPortalPage.jsx');
+  for (const [name, source] of [['career', career], ['credit', credit], ['direct', direct]]) {
+    assert.doesNotMatch(source, /\.catch\(\(\) => \{\}\)/, name);
+    assert.match(source, /SectionLoadError/, name);
+  }
+  // Career: screener defaults and shareable facts warn with retry;
+  // typed answers and stale facts stay.
+  assert.match(career, /screenerDefaultsError/);
+  assert.match(career, /facts\.error \? <SectionLoadError compact onRetry=\{facts\.reload\}/);
+  // Credit: failed status never clears stale rows, shows the empty
+  // checklist, or opens the form blind; businesses retry in place.
+  assert.doesNotMatch(credit, /setParticipants\(\[\]\)/);
+  assert.match(credit, /participants\.length === 0 && !participantsError/);
+  assert.match(credit, /hasOpenApplication \|\| participantsError/);
+  assert.match(credit, /onRetry=\{loadParticipants\}/);
+  assert.match(credit, /onRetry=\{loadBusinesses\}/);
+  // Direct: profile, inbox queue/detail, calendar blocks/audit,
+  // assignees, and customer context fail named; no raw server text,
+  // no false empty queue, blocks, or record.
+  assert.doesNotMatch(direct, /\?\.response\?\.data\?\.error/);
+  for (const state of ['profileError', 'detailError', 'blocksError', 'auditError', 'assigneesError', 'customerContextError', 'loadError']) {
+    assert.match(direct, new RegExp(state), state);
+  }
+  assert.match(direct, /list\.requests\.length === 0 && !list\.error/);
+  assert.match(direct, /safeBlocks\.length === 0 && !blocksError/);
+  assert.match(direct, /disabled=\{saving \|\| detailError\}/);
+  assert.match(direct, /disabled=\{saving \|\| profileError\}/);
+});
+
 test('business hub and profile: secondary reads fail named (D-3000..D-3001)', () => {
   const hub = read('src/pages/BusinessHubPage.jsx');
   const profile = read('src/pages/BusinessProfilePage.jsx');
