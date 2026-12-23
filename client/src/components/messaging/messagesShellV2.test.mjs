@@ -239,7 +239,10 @@ test('root classes D-2464..D-2467: row truth, fetch truth, send truth, one overl
   // on tokens with button semantics.
   assert.ok(!/setShow(QuoteSchedule|HeaderPay|CreditRefund|ThreadSearch)\(true\)/.test(thread), 'no overlay opener bypasses the manager');
   assert.match(thread, /openThreadOverlay\('search', !showThreadSearch\)/);
-  assert.match(app, /isMessagesPage/);
+  // D-3122: messages suppression lives in the one shared predicate.
+  assert.match(app, /isSupportWidgetSuppressedPath\(pathname\)/);
+  const gate = readFileSync(join(here, '../supportWidgetState.js'), 'utf8');
+  assert.match(gate, /messages\|helper\\\/messages/);
   assert.match(workspace, /<MessagesListFooter key=\{userId \|\| 'anon'\}/);
   assert.match(footer, /supportAttachFirstOnly/);
   assert.ok(!footer.includes('Springfield'), 'no Springfield literal in the messages footer');

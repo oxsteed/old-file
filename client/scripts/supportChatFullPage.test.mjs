@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path';
 import {
   SUPPORT_CHAT_PATH,
   canLeaveSupportSurface,
+  isSupportWidgetSuppressedPath,
   isSupportChatPath,
   mergeIncomingSupportMessage,
   supportChatBackTarget,
@@ -42,8 +43,15 @@ test('the full page is a real route and the floating panel stays off it', async 
   const app = await src('src/App.jsx');
   assert.match(app, /const SupportChatPage = lazyWithRetry\(\(\) => import\('\.\/pages\/SupportChatPage'\)\)/);
   assert.match(app, /<Route path="\/support\/chat"\s+element=\{<Guarded><RouteErrorBoundary><SupportChatPage \/><\/RouteErrorBoundary><\/Guarded>\} \/>/);
-  // Gate: no duplicate floating panel/FAB over the full page.
-  assert.match(app, /pathname === '\/support\/chat'/);
+  // Gate (D-3122): no duplicate floating panel/FAB over any support
+  // surface, not only the full-page chat.
+  assert.match(app, /isSupportWidgetSuppressedPath\(pathname\)/);
+  for (const p of ['/support', '/support/chat', '/support/my-tickets/9', '/support/agent/workspace', '/support/escalation', '/direct/support', '/messages', '/media/x', '/restaurants/merchant/orders']) {
+    assert.equal(isSupportWidgetSuppressedPath(p), true, p);
+  }
+  for (const p of ['/', '/food', '/supportive', '/helpers/mike-plumber', '/mike-plumber']) {
+    assert.equal(isSupportWidgetSuppressedPath(p), false, p);
+  }
   const page = await src('src/pages/SupportChatPage.jsx');
   assert.match(page, /<SupportWidget variant="page" \/>/);
 });

@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { RESERVED, validateSlug, rootSlugPath, typedProfilePath } = require('../utils/profileSlug');
 const { resolveRootSlug, canonicalPathForProfile } = require('../services/profileSlugResolver');
-const { isNeverHideable } = require('../services/pageVisibility');
+const { isNeverHideable, ruleMatches, validateHideable } = require('../services/pageVisibility');
 
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const readClient = (f) => fs.readFileSync(path.join(__dirname, '..', '..', 'client', f), 'utf8');
@@ -225,5 +225,72 @@ describe('five-locale root slug strings', () => {
         'notFoundDescription', 'notFoundTitle', 'retry',
       ]);
     }
+  });
+});
+
+describe('duplicate rename resolves to the remaining owner (D-3120)', () => {
+  test('current business wins over renamed-away helper history', async () => {
+    const out = await resolveRootSlug('shared-name', fakeQuery({
+      business: { id: 9, profile_slug: 'shared-name', business_name: 'Shared Name LLC' },
+      history: [{ profile_type: 'helper', profile_key: helperRow.user_id }],
+      helperByKey: { ...helperRow, profile_slug: 'mike-new' },
+    }));
+    expect(out.status).toBe('found');
+    expect(out.profile.type).toBe('business');
+    expect(out.canonicalPath).toBe('/shared-name');
+    expect(out.redirectPath).toBeNull();
+  });
+
+  test('current helper wins over renamed-away business history', async () => {
+    const out = await resolveRootSlug('shared-name', fakeQuery({
+      helper: { ...helperRow, profile_slug: 'shared-name' },
+      history: [{ profile_type: 'business', profile_key: '9' }],
+      businessByKey: { id: 9, profile_slug: 'acme-new', business_name: 'Shared Name LLC' },
+    }));
+    expect(out.status).toBe('found');
+    expect(out.profile.type).toBe('helper');
+    expect(out.canonicalPath).toBe('/shared-name');
+  });
+
+  test('history alone still resolves, and two histories stay ambiguous', async () => {
+    const one = await resolveRootSlug('old-mike', fakeQuery({
+      history: [{ profile_type: 'helper', profile_key: helperRow.user_id }],
+      helperByKey: helperRow,
+    }));
+    expect(one.status).toBe('found');
+    const both = await resolveRootSlug('shared-name', fakeQuery({
+      history: [
+        { profile_type: 'helper', profile_key: helperRow.user_id },
+        { profile_type: 'business', profile_key: '9' },
+      ],
+      helperByKey: { ...helperRow, profile_slug: 'mike-new' },
+      businessByKey: { id: 9, profile_slug: 'acme-new', business_name: 'Shared Name LLC' },
+    }));
+    expect(both.status).toBe('ambiguous');
+  });
+
+  test('emitters no longer treat other-type history as ambiguity', () => {
+    for (const f of ['controllers/discoverController.js', 'controllers/helpersController.js', 'routes/sitemap.js']) {
+      expect(read(f)).not.toMatch(/profile_slug_history hx WHERE hx\.slug =/);
+    }
+  });
+});
+
+describe('root-pattern page visibility rule (D-3121)', () => {
+  test('any single-segment root pattern is never hideable', () => {
+    for (const pattern of ['/:slug', '/:anything', '/*', '/:slug/*', '/:x/*']) {
+      expect(isNeverHideable(pattern)).toBe(true);
+      expect(validateHideable(pattern, pattern.endsWith('/*') ? 'section' : 'exact')).toMatch(/never be hidden/);
+    }
+    expect(isNeverHideable('/helpers/:id')).toBe(false);
+    expect(isNeverHideable('/careers')).toBe(false);
+  });
+
+  test('a hand-edited root-pattern rule row matches nothing', () => {
+    expect(ruleMatches({ pattern: '/:anything', scope: 'exact' }, '/mike-plumber')).toBe(false);
+    expect(ruleMatches({ pattern: '/:slug', scope: 'exact' }, '/food')).toBe(false);
+    expect(ruleMatches({ pattern: '/:x/*', scope: 'section' }, '/food/pizza')).toBe(false);
+    expect(ruleMatches({ pattern: '/careers/*', scope: 'section' }, '/careers/salaries')).toBe(true);
+    expect(ruleMatches({ pattern: '/helpers/:id', scope: 'exact' }, '/helpers/mike')).toBe(true);
   });
 });

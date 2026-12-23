@@ -171,8 +171,20 @@ async function resolveRootSlug(rawSlug, query = pool.query.bind(pool)) {
     historyCandidates(query, slug),
   ]);
 
+  // D-3120 duplicate rename: a current owner wins over another profile's
+  // history for the same slug. That state only arises when a pre-existing
+  // cross-type duplicate renames away: the remaining owner must become the
+  // sole root resolution, not stay ambiguous forever. History still blocks
+  // reclaim (profileSlugController.slugTaken) and still resolves when no
+  // profile currently owns the slug.
+  const current = [helper, business].filter(Boolean);
+  const effectiveHistory = current.length
+    ? history.filter((candidate) => current.some(
+      (owner) => owner.type === candidate.type && String(owner.id) === String(candidate.id),
+    ))
+    : history;
   const byKey = new Map();
-  for (const candidate of [helper, business, ...history]) {
+  for (const candidate of [...current, ...effectiveHistory]) {
     if (!candidate) continue;
     const key = `${candidate.type}:${candidate.id}`;
     const existing = byKey.get(key);

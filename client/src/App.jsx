@@ -363,6 +363,7 @@ import CookieConsent from './components/CookieConsent';
 import TermsGate from './components/TermsGate';
 import { ThemeProvider } from './context/ThemeContext';
 import { DeferredSupportWidget as SupportWidget, DeferredCommandPalette as CommandPalette } from './components/DeferredShellWidgets';
+import { isSupportWidgetSuppressedPath } from './components/supportWidgetState';
 import PwaInstallPrompt from './components/PwaInstallPrompt';
 import PushSoftAsk from './components/PushSoftAsk';
 import { LanguageProvider } from './context/LanguageContext';
@@ -569,23 +570,12 @@ export default function App() {
     import('./utils/pageVisibilityClient').then((m) => m.ensureHiddenPagePatterns());
   }, []);
 
-  // Hide the AI support launcher on Media pages.
+  // D-3122: the floating launcher never renders over a surface that
+  // carries its own support door or composer (support, media, messages,
+  // merchant operator). One shared predicate owns the list.
   function SupportWidgetGate() {
     const { pathname } = useLocation();
-    const isMediaPage = /^\/media(?:\/|$)/.test(pathname);
-    // D-2467: Messages carries its own single Help home in the list
-    // footer. The global launcher over it was a second support door
-    // with a second composer and draft.
-    const isMessagesPage = /^\/(?:messages|helper\/messages)(?:\/|$)/.test(pathname)
-      || /^\/business\/[^/]+\/workspace\/messages(?:\/|$)/.test(pathname);
-    // Item 12: the full page is the chat; no floating panel over it.
-    // Merchant operator surfaces carry their own support door and
-    // tenant identity; the consumer launcher overlapped merchant
-    // controls (host stand, orders) there.
-    const isMerchantOperatorPage = /^\/restaurants\/merchant(?:\/|$)/.test(pathname)
-      || /^\/restaurants\/(?:kitchen|queue|kiosk|runner|inventory|pos|screens|support)\//.test(pathname)
-      || /^\/restaurants\/[^/]+\/(?:portal|credit-reconciliation)(?:\/|$)/.test(pathname);
-    if (isMediaPage || isMessagesPage || isMerchantOperatorPage || pathname === '/support/chat' || pathname === '/support/chat/') return null;
+    if (isSupportWidgetSuppressedPath(pathname)) return null;
     return <SupportWidget />;
   }
 

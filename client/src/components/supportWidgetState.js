@@ -102,3 +102,25 @@ export function mergeIncomingSupportMessage(messages, incoming) {
   if (list.some((m) => supportMessageKey(m) === key)) return list;
   return [...list, incoming];
 }
+
+/**
+ * D-3122: one door for where the floating support launcher must not render.
+ * Support surfaces carry their own composer, ticket reply, or agent tools,
+ * so the floating panel overlapped content and composers there (live
+ * audit). The same holds for media, messages, and merchant operator
+ * surfaces, which carry their own support door. App.jsx is the only
+ * caller; keep every suppression here so a new support route is covered
+ * by the prefix, not by remembering another exact path.
+ */
+export function isSupportWidgetSuppressedPath(pathname) {
+  const p = String(pathname || '');
+  return /^\/support(?:\/|$)/.test(p)
+    || /^\/direct\/support(?:\/|$)/.test(p)
+    || /^\/restaurants\/(?:merchant\/support|support\/cases)(?:\/|$)/.test(p)
+    || /^\/media(?:\/|$)/.test(p)
+    || /^\/(?:messages|helper\/messages)(?:\/|$)/.test(p)
+    || /^\/business\/[^/]+\/workspace\/messages(?:\/|$)/.test(p)
+    || /^\/restaurants\/merchant(?:\/|$)/.test(p)
+    || /^\/restaurants\/(?:kitchen|queue|kiosk|runner|inventory|pos|screens|support)\//.test(p)
+    || /^\/restaurants\/[^/]+\/(?:portal|credit-reconciliation)(?:\/|$)/.test(p);
+}
