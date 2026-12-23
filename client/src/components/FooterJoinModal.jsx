@@ -2,7 +2,7 @@
 // an explicit tap, so its code and redeem APIs stay out of the PWA
 // startup bundle (same pattern as NewsletterSignup).
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { redeemVortexToken } from '../api/businesses';
