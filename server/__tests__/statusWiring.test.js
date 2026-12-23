@@ -16,7 +16,14 @@ const {
 const { isHealthRequest } = require('../middleware/countryAccessGate');
 const { EXEMPT_PATHS: originExempt } = require('../middleware/originLock');
 
-const okPool = { query: jest.fn(async () => ({ rows: [] })) };
+// Batch C: the database probe proves applied migrations match the
+// release, so the ok pool serves the full expected migration set.
+const { expectedMigrationFiles } = require('../services/readinessService');
+const okPool = {
+  query: jest.fn(async (sql) => (String(sql).includes('_migrations')
+    ? { rows: expectedMigrationFiles().map((filename) => ({ filename })) }
+    : { rows: [] })),
+};
 const downPool = { query: jest.fn(async () => { throw new Error('db down at secret-host'); }) };
 const fullEnv = {
   STRIPE_SECRET_KEY: 'rk_test_x',

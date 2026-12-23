@@ -86,13 +86,47 @@ function vestAtFor(paidAt, cfg) {
 
 // Pure earn-input derivation, exported for unit tests. sellerBusinessIds
 // is one entry per line (null when the line has no business seller).
-function retailEarnInputs({ order, transaction, sellerBusinessIds = [] }) {
+// Batch C tender rule: only par Credit and card (plus a verified
+// manual settlement) earn. Bonus and promo leave the base directly;
+// comp, unverified manual and the below-par share of Credit remove
+// their pro-rata share of what remains, via cashbackTenderBase.
+function retailEarnInputs({ order, transaction, sellerBusinessIds = [], tenders = null }) {
   const currencyCode = money.normalizeCurrency(String(order.currency_code || '').toUpperCase())
     || money.normalizeCurrency(String(transaction?.currency || '').toUpperCase()) || 'USD';
-  const eligibleBaseMinor = Math.max(0,
+  const baseBeforeTenders = Math.max(0,
     (intOrNull(order.subtotal_cents) || 0)
     - (intOrNull(order.discount_cents) || 0)
     - (intOrNull(order.bonus_paid_minor) || 0));
+  const totalCents = intOrNull(order.total_cents) || 0;
+  const bonusMinor = intOrNull(order.bonus_paid_minor) || 0;
+  const dueMinor = Math.max(0, totalCents - bonusMinor);
+  let eligibleBaseMinor = baseBeforeTenders;
+  const txAmount = transaction ? intOrNull(transaction.amount_cents) : null;
+  if (Array.isArray(tenders) || txAmount != null) {
+    const piId = String(transaction?.payment_intent_id || '');
+    const settled = Array.isArray(tenders) ? tenders : [
+      // Zero-charge synthetic legs (credit:/bonus:/promo:) are not
+      // card money; a real PaymentIntent amount is card/wallet.
+      ...(txAmount > 0 && !/^(credit|bonus|promo|manual|comp):/.test(piId)
+        ? [{ kind: 'card', amountMinor: txAmount }] : []),
+      {
+        kind: 'credit',
+        amountMinor: intOrNull(order.credit_paid_minor) || 0,
+        parBps: intOrNull(order.credit_par_bps),
+      },
+      { kind: 'comp', amountMinor: intOrNull(order.comp_paid_minor) || 0 },
+      {
+        kind: 'manual',
+        amountMinor: intOrNull(order.manual_paid_minor) || 0,
+        verified: order.manual_verified === true,
+      },
+      { kind: 'bonus', amountMinor: bonusMinor },
+      { kind: 'promo', amountMinor: intOrNull(order.discount_cents) || 0 },
+    ];
+    eligibleBaseMinor = require('./cashbackTenderBase').proRataEligibleBase({
+      baseMinor: baseBeforeTenders, dueMinor, tenders: settled,
+    });
+  }
   const platformFeeCents = intOrNull(order.platform_fee_cents);
   const commissionMinor = platformFeeCents == null
     ? 0 : Math.min(intOrNull(order.total_cents) || 0, platformFeeCents);
@@ -535,17 +569,29 @@ async function sweepRetailCashback({ limit = 100, stripeClient = null } = {}) {
 async function previewForCheckout({
   userId, sellerBusinessIds = [], subtotalCents, discountCents = 0,
   currencyCode = 'USD', bonusPaidMinor = 0,
+  totalCents = null, creditPaidMinor = null, chargeTotalMinor = null,
 }) {
   if (!userId) return null;
+  // Intent-stage preview knows the real tender split: card charge
+  // plus par Credit earn, everything else leaves pro-rata. The
+  // session-stage preview has no split yet and assumes the card
+  // remainder, then the intent re-preview replaces it.
+  const knownSplit = totalCents != null && chargeTotalMinor != null;
   const inputs = retailEarnInputs({
     order: {
       subtotal_cents: subtotalCents, discount_cents: discountCents,
       // Bonus tender never earns; exclude the applied portion or
       // the preview overstates completion earnings (MED preview).
       bonus_paid_minor: intOrNull(bonusPaidMinor) || 0,
-      total_cents: subtotalCents, platform_fee_cents: 0, currency_code: currencyCode,
+      credit_paid_minor: intOrNull(creditPaidMinor) || 0,
+      total_cents: knownSplit ? totalCents : subtotalCents,
+      platform_fee_cents: 0, currency_code: currencyCode,
     },
     transaction: null, sellerBusinessIds,
+    tenders: knownSplit ? [
+      { kind: 'card', amountMinor: intOrNull(chargeTotalMinor) || 0 },
+      { kind: 'credit', amountMinor: intOrNull(creditPaidMinor) || 0 },
+    ] : null,
   });
   if (inputs.eligibleBaseMinor <= 0) return null;
   // No commission and no single merchant to fund a boost: the

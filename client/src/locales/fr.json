@@ -20410,6 +20410,9 @@
     "recordPaymentSubtitle": "Enregistrez uniquement un paiement déjà effectué hors carte.",
     "cartCheckout": "Vérifier",
     "cardPayTitle": "Payer par carte en ligne",
+    "expressPayTitle": "Paiement express",
+    "expressPayOrCard": "Ou payez par carte",
+    "expressPayFailed": "Le paiement express n’a pas pu aboutir. Votre panier est inchangé; payez par carte.",
     "cardPayBody": "Payez ce panier par carte via Stripe. Le total confirmé auprès du prestataire de paiement peut différer du total de la session si la livraison, les remises ou les prix ont changé.",
     "cardPayStart": "Continuer vers le paiement sécurisé · {{total}}",
     "cardPayPreparing": "Préparation du paiement par carte…",
@@ -37156,6 +37159,8 @@
     "checkVerifyDesc": "Configuration de la vérification d’identité",
     "checkSearchLabel": "Recherche et cartes",
     "checkSearchDesc": "Données de recherche et configuration des cartes",
+    "checkDiskLabel": "Capacité du disque",
+    "checkDiskDesc": "Utilisation du disque du serveur, alerte à 70 pour cent et critique à 85 pour cent",
     "poweredBy": "Propulsé par OxSteed Network"
   },
   "directAdminPortal": {

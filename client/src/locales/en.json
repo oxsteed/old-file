@@ -20491,6 +20491,9 @@
     "recordPaymentSubtitle": "Only record a payment you already made outside card checkout.",
     "cartCheckout": "Checkout",
     "cardPayTitle": "Pay by card online",
+    "expressPayTitle": "Express checkout",
+    "expressPayOrCard": "Or pay by card",
+    "expressPayFailed": "Express checkout could not complete. Your cart is unchanged; pay by card instead.",
     "cardPayBody": "Pay this cart with a card through Stripe. The total confirmed with the payment provider may differ from the session total if shipping, discounts, or pricing changed.",
     "cardPayStart": "Continue to secure payment · {{total}}",
     "cardPayPreparing": "Preparing card payment…",
@@ -37156,6 +37159,8 @@
     "checkVerifyDesc": "Identity verification configuration",
     "checkSearchLabel": "Search and maps",
     "checkSearchDesc": "Search data and maps configuration",
+    "checkDiskLabel": "Disk capacity",
+    "checkDiskDesc": "Server disk usage, warning at 70 percent and critical at 85 percent",
     "poweredBy": "Powered by OxSteed Network"
   },
   "directAdminPortal": {

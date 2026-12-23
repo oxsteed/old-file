@@ -103,7 +103,10 @@ function cardFeeBps() {
 
 // Pure earn-input derivation, exported for unit tests. cashPaidCents
 // is the settled POS cash share of the order total.
-function foodEarnInputs({ order, cashPaidCents = 0, netBonusMinor = null, compPaidCents = 0 }) {
+function foodEarnInputs({
+  order, cashPaidCents = 0, netBonusMinor = null, compPaidCents = 0,
+  manualUnverifiedCents = 0, belowParCreditCents = 0, belowParBps = null,
+}) {
   const currencyCode = money.normalizeCurrency(String(order.currency_code || '').toUpperCase()) || 'USD';
   const mode = canonicalMode(order);
   const totalCents = intOrNull(order.total_cents) || 0;
@@ -123,11 +126,21 @@ function foodEarnInputs({ order, cashPaidCents = 0, netBonusMinor = null, compPa
   // comp tender, so a partially comped ticket earns only on the
   // share somebody actually paid for.
   const comp = Math.min(totalCents, intOrNull(compPaidCents) || 0);
-  const cashBaseShare = totalCents > 0 && cash > 0
-    ? Math.floor((baseBeforeCash * cash) / totalCents) : 0;
-  const compBaseShare = totalCents > 0 && comp > 0
-    ? Math.floor((baseBeforeCash * comp) / totalCents) : 0;
-  const eligibleBaseMinor = Math.max(0, baseBeforeCash - cashBaseShare - compBaseShare);
+  // Batch C: one tender classifier owns the pro-rata exclusion.
+  // Cash, comp and unverified manual earn zero; below-par Credit
+  // earns only on its par share; the rest of the bill (card, par
+  // Credit, restaurant wallet at par) keeps earning.
+  const manualUnverified = Math.min(totalCents, intOrNull(manualUnverifiedCents) || 0);
+  const belowPar = Math.min(totalCents, intOrNull(belowParCreditCents) || 0);
+  const excluded = Math.min(totalCents, cash + comp + manualUnverified + belowPar);
+  const { tenderEligibleMinor } = require('./cashbackTenderBase');
+  const belowParEligible = tenderEligibleMinor({
+    kind: 'credit_below_par', amountMinor: belowPar, parBps: belowParBps,
+  });
+  const eligibleTenderMinor = Math.max(0, totalCents - excluded) + belowParEligible;
+  const eligibleBaseMinor = totalCents > 0
+    ? Math.floor((baseBeforeCash * Math.min(totalCents, eligibleTenderMinor)) / totalCents)
+    : 0;
   const platformFeeCents = intOrNull(order.platform_fee_cents);
   const commissionMinor = platformFeeCents == null
     ? 0 : Math.min(totalCents, platformFeeCents);
