@@ -21,6 +21,7 @@ const { sendMoneyMovementGateResult } = require('../utils/dualApprovalHttp');
 const { latestFreshAuthEvent, FRESH_AUTH_TTL_MINUTES } = require('../middleware/requireFreshAuth');
 const adminAccountRequestService = require('../services/adminAccountRequestService');
 const metricsRegistry = require('../analytics/metricsRegistry');
+const { generateUserId, userContactColumns } = require('../security/contactFields');
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -1691,19 +1692,22 @@ exports.createUser = async (req, res) => {
     const onboardingStatus    = 'onboarding_complete';  // Valid for all roles
     const membershipTier      = isHelper ? 'tier1' : null;
 
+    const contact = userContactColumns(generateUserId(), { email: normalizedEmail });
     const { rows } = await db.query(`
       INSERT INTO users (first_name, last_name, email, password_hash, role,
                          is_active, email_verified,
                          onboarding_completed, onboarding_status,
                          membership_tier,
-                         created_at, updated_at)
+                         created_at, updated_at,
+                         id, email_encrypted, email_blind_index)
       VALUES ($1, $2, $3, $4, $5, true, true,
               $6, $7,
               $8,
-              NOW(), NOW())
+              NOW(), NOW(), $9, $10, $11)
       RETURNING id, first_name, last_name, email, role, is_active, email_verified, created_at
-    `, [first_name.trim(), last_name.trim(), normalizedEmail, passwordHash, role,
-        onboardingCompleted, onboardingStatus, membershipTier]);
+    `, [first_name.trim(), last_name.trim(), contact.email, passwordHash, role,
+        onboardingCompleted, onboardingStatus, membershipTier,
+        contact.id, contact.email_encrypted, contact.email_blind_index]);
 
     // For helper accounts, ensure a helper_profiles row exists so that
     // toggleListing (and any other helper-profile queries) never return 404.
@@ -5216,10 +5220,34 @@ exports.updateUserProfile = async (req, res) => {
       }
     }
 
+    // D-3100: email/phone writes dual-write ciphertext + blind index
+    // from the single helper, in the same statement.
+    const contactInput = {};
+    if (updates.email !== undefined) contactInput.email = updates.email;
+    if (updates.phone !== undefined) contactInput.phone = updates.phone;
+    const contact = Object.keys(contactInput).length
+      ? userContactColumns(userId, contactInput)
+      : null;
+    if (contact && updates.email !== undefined) updates.email = contact.email;
+    if (contact && updates.phone !== undefined) updates.phone = contact.phone;
+
     const setClauses = Object.keys(updates).map((k, i) => `${k} = $${i + 1}`);
+    const vals = [...Object.values(updates)];
+    if (contact && updates.email !== undefined) {
+      setClauses.push(`email_encrypted = $${vals.length + 1}`);
+      vals.push(contact.email_encrypted);
+      setClauses.push(`email_blind_index = $${vals.length + 1}`);
+      vals.push(contact.email_blind_index);
+    }
+    if (contact && updates.phone !== undefined) {
+      setClauses.push(`phone_encrypted = $${vals.length + 1}`);
+      vals.push(contact.phone_encrypted);
+      setClauses.push(`phone_blind_index = $${vals.length + 1}`);
+      vals.push(contact.phone_blind_index);
+    }
     if (emailChanged) setClauses.push('email_verified = FALSE');
     setClauses.push(`updated_at = NOW()`);
-    const vals = [...Object.values(updates), userId];
+    vals.push(userId);
 
     await withTransaction(db, async (client) => {
       const result = await client.query(

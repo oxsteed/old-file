@@ -8,6 +8,7 @@ const { sendError, sendValidationError } = require('../utils/apiError');
 const logger = require('../utils/logger');
 const supportEmployerService = require('../services/supportEmployerService');
 const { withTransaction } = require('../utils/transaction');
+const { generateUserId, userContactColumns } = require('../security/contactFields');
 
 async function applyToBeAgent(req, res) {
   try {
@@ -451,14 +452,19 @@ async function onboardAgent(req, res) {
       if (userResult.rows.length) {
         userId = userResult.rows[0].id;
       } else {
+        const contact = userContactColumns(generateUserId(), { email });
         const newUserResult = await client.query(
-          `INSERT INTO users (name, email, password_hash, role, is_active)
-           VALUES ($1, $2, $3, 'agent', true)
+          `INSERT INTO users (name, email, password_hash, role, is_active,
+                              id, email_encrypted, email_blind_index)
+           VALUES ($1, $2, $3, 'agent', true, $4, $5, $6)
            RETURNING id`,
           [
             `${first_name} ${last_name}`,
-            email,
-            'PLACEHOLDER'
+            contact.email,
+            'PLACEHOLDER',
+            contact.id,
+            contact.email_encrypted,
+            contact.email_blind_index
           ]
         );
         userId = newUserResult.rows[0].id;
@@ -482,9 +488,13 @@ async function onboardAgent(req, res) {
         ]
       );
 
+      const phoneContact = userContactColumns(userId, { phone: phone || null });
       await client.query(
-        `UPDATE users SET phone = $1 WHERE id = $2`,
-        [phone || null, userId]
+        `UPDATE users
+            SET phone = $1, phone_encrypted = $3, phone_blind_index = $4
+          WHERE id = $2`,
+        [phoneContact.phone, userId,
+          phoneContact.phone_encrypted, phoneContact.phone_blind_index]
       );
 
       return { userId, agent: agentResult.rows[0] };

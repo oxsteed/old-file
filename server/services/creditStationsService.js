@@ -10,6 +10,7 @@ const { AppError } = require('../middleware/errorHandler');
 const cashback = require('./creditCashbackService');
 const { minorUnitDecimals, formatMinorUnits } = require('../utils/currencyPrecision');
 const { absoluteUrl } = require('../utils/publicSiteUrl');
+const { generateUserId, userContactColumns } = require('../security/contactFields');
 
 function fail(msg, code, status = 400) { throw new AppError(msg, status, code); }
 function currency(v) {
@@ -1120,10 +1121,16 @@ async function confirmSession(input) {
       if (clash.rows[0]) fail('This phone belongs to an existing account. Sign in to continue.', 'station_provisional_phone_taken', 409);
       provisional = await withTransaction(pool, async (client) => {
         const email = `provisional-${sha256(phone).slice(0, 24)}@provisional.oxsteed.invalid`;
+        const contact = userContactColumns(generateUserId(), { email, phone });
         const u = await client.query(
-          `INSERT INTO users (email, password_hash, first_name, last_name, role, phone)
-           VALUES ($1,'provisional-no-password','OxSteed','Customer','customer',$2) RETURNING id`,
-          [email, phone]);
+          `INSERT INTO users (email, password_hash, first_name, last_name, role, phone,
+                              id, email_encrypted, email_blind_index,
+                              phone_encrypted, phone_blind_index)
+           VALUES ($1,'provisional-no-password','OxSteed','Customer','customer',$2,
+                   $3,$4,$5,$6,$7) RETURNING id`,
+          [contact.email, contact.phone, contact.id,
+            contact.email_encrypted, contact.email_blind_index,
+            contact.phone_encrypted, contact.phone_blind_index]);
         const ins = await client.query(
           'INSERT INTO credit_provisional_accounts (phone, user_id, country_code) VALUES ($1,$2,$3) RETURNING *',
           [phone, u.rows[0].id, input.countryCode || null]);

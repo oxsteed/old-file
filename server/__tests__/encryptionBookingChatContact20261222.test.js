@@ -49,7 +49,7 @@ describe('booking links (D-2860)', () => {
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
     expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5621);
     expect(registry.header.summary.byProtection.hashed).toBe(259); // +1 le_documents.reference_hash (D-2902)
-    expect(registry.header.summary.byProtection.encrypted).toBe(45); // +4 Local Economy ciphertexts (D-2902..D-2905)
+    expect(registry.header.summary.byProtection.encrypted).toBe(47); // +4 Local Economy (D-2902..D-2905), +2 users contact leg 1 (D-3100)
   });
 
   test('migration widens, adds delivery/contact storage, backfills nothing', () => {
@@ -198,10 +198,12 @@ describe('contact encryption + blind indexes (D-2862)', () => {
     expect(svc).not.toContain('to: row.email');
     const auth = read('controllers/authController.js');
     expect(auth).toContain('u.email_blind_index = $2 OR u.email = $1');
-    expect(auth).toContain('userContactBlindIndexes(pending.email, pending.phone)');
+    // Leg 1 (D-3100) superseded blind-index-only writers with the
+    // single dual-write helper.
+    expect(auth).toContain('userContactColumns(generateUserId()');
     expect(read('controllers/helperRegistrationController.js'))
-      .toContain('userContactBlindIndexes(reg.email, reg.phone)');
-    expect(read('models/userModel.js')).toContain('userContactBlindIndexes(email, phone)');
+      .toContain('userContactColumns(generateUserId()');
+    expect(read('models/userModel.js')).toContain('userContactColumns(generateUserId()');
     const sweeper = read('services/encryptionRotationSweeper.js');
     expect(sweeper).toContain('contactEncryption');
     expect(sweeper).toContain('userContactBlindIndexes');

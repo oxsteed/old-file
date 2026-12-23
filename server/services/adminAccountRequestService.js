@@ -43,6 +43,7 @@ const pool = require('../db');
 const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
 const { logAdminAction } = require('./auditService');
+const { generateUserId, userContactColumns } = require('../security/contactFields');
 
 const ACTION_TYPES = [
   'create_admin_account',
@@ -249,11 +250,14 @@ async function executeCreate(client, payload, { makerId, approverId, selfApprove
   if (existing.rows.length) {
     fail('Email already in use.', 'admin_account_request_target_taken', 409);
   }
+  const contact = userContactColumns(generateUserId(), { email });
   const { rows } = await client.query(
-    `INSERT INTO users (email, password_hash, first_name, last_name, role, is_active, email_verified)
-     VALUES ($1, $2, $3, $4, $5, true, true)
+    `INSERT INTO users (email, password_hash, first_name, last_name, role, is_active, email_verified,
+                        id, email_encrypted, email_blind_index)
+     VALUES ($1, $2, $3, $4, $5, true, true, $6, $7, $8)
      RETURNING id, email, first_name, last_name, role, is_active, created_at`,
-    [email, password_hash, String(first_name).trim(), String(last_name).trim(), role]
+    [contact.email, password_hash, String(first_name).trim(), String(last_name).trim(), role,
+      contact.id, contact.email_encrypted, contact.email_blind_index]
   );
   await logAdminAction({
     client,

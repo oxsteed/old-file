@@ -3,6 +3,7 @@ const pool = require('../db');
 const logger = require('../utils/logger');
 const { logAdminAction } = require('./auditService');
 const awsSmsProvider = require('./awsSmsProviderService');
+const { userContactColumns } = require('../security/contactFields');
 
 const CODE_TTL_MINUTES = 15;
 const MAX_ATTEMPTS = 5;
@@ -188,11 +189,14 @@ async function verifyAdminChallenge(userId, otp) {
       WHERE id = $1`,
     [challenge.id]
   );
+  const contact = userContactColumns(userId, { phone: challenge.phone_number });
   await pool.query(
     `UPDATE users
-        SET phone = $1, phone_number = $1, phone_verified = TRUE, phone_verified_at = CURRENT_TIMESTAMP
+        SET phone = $1, phone_number = $1,
+            phone_encrypted = $3, phone_blind_index = $4,
+            phone_verified = TRUE, phone_verified_at = CURRENT_TIMESTAMP
       WHERE id = $2`,
-    [challenge.phone_number, userId]
+    [contact.phone, userId, contact.phone_encrypted, contact.phone_blind_index]
   );
 
   return { success: true, phoneNumber: challenge.phone_number };
