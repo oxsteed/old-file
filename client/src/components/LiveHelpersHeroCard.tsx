@@ -328,7 +328,7 @@ export default function LiveHelpersHeroCard() {
                             ? t('liveHelpers.badgeBusiness')
                             : t('liveHelpers.badgeHelper')}
                       </span>
-                      <span className="truncate">{displayName.split(' ')[0]}</span>
+                      <span style={{ overflowWrap: 'anywhere' }}>{displayName}</span>
                       {(helper.verified || helper.backgroundChecked) && (
                         <CheckCircle2
                           width={12}
@@ -352,6 +352,10 @@ export default function LiveHelpersHeroCard() {
                         ✓ {t('liveHelpers.verified')}
                       </div>
                     )}
+                    <div style={{ fontSize: '.7rem', color: 'var(--hp-text-muted)' }}>
+                      {t('liveHelpers.availableNow')}
+                      {(helper as any).distance_miles != null ? ` · ${Number((helper as any).distance_miles).toFixed(1)} mi` : ''}
+                    </div>
                     {preview.length > 0 && (
                       <div
                         style={{
@@ -407,7 +411,7 @@ export default function LiveHelpersHeroCard() {
                         letterSpacing: '0.05em',
                       }}
                     >
-                      {'★'.repeat(Math.round(helper.rating || 4.5))}
+                      {helper.rating > 0 ? `★ ${Number(helper.rating).toFixed(1)}${(helper as any).reviewCount ? ` (${(helper as any).reviewCount})` : ''}` : ''}
                     </div>
                   </div>
                 </Link>
