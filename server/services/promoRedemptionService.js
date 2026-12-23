@@ -53,10 +53,15 @@ function promoError(code, message, status = 409, details = undefined) {
 
 function computeDiscount(promo, grossCents) {
   if (promo.discount_type === 'percentage') {
-    const pct = Number(promo.discount_amount);
-    if (!Number.isFinite(pct) || pct <= 0) return 0;
-    // Integer math: floor(gross * pct / 100), never more than the gross.
-    let discount = Number((BigInt(grossCents) * BigInt(Math.min(100, Math.round(pct)))) / 100n);
+    // D-3165 exact percent: 7.1% is 710 basis points, never rounded
+    // to a whole percent. Parse the decimal string, floor to cents.
+    const raw = String(promo.discount_amount).trim();
+    const m = /^(\d+)(?:\.(\d{1,4}))?$/.exec(raw);
+    if (!m) return 0;
+    const bp = BigInt(m[1]) * 100n + BigInt((m[2] || '').padEnd(2, '0').slice(0, 2) || '0')
+      + (Number((m[2] || '').slice(2, 4) || 0) >= 50 ? 1n : 0n);
+    if (bp <= 0n) return 0;
+    let discount = Number((BigInt(grossCents) * (bp > 10000n ? 10000n : bp)) / 10000n);
     if (promo.max_discount_cents != null) discount = Math.min(discount, Number(promo.max_discount_cents));
     return Math.max(0, Math.min(discount, grossCents));
   }
@@ -69,7 +74,7 @@ function computeDiscount(promo, grossCents) {
  * code row is locked FOR UPDATE on `db`, which must be a transaction client).
  * Returns { promo, discountCents, computedCents } or throws a promo_* error.
  */
-async function evaluatePromo(db, { code, userId, surface, currency, grossCents, fundableCents, lock = false, eligibleCategories = null, eligibleProductIds = null, excludeReferenceId = null }) {
+async function evaluatePromo(db, { code, userId, surface, currency, grossCents, fundableCents, lock = false, eligibleCategories = null, eligibleProductIds = null, eligibleLines = null, excludeReferenceId = null }) {
   const normalized = normalizeCode(code);
   if (!normalized) throw promoError('promo_invalid', 'This promo code is not valid', 404);
   if (!userId) throw promoError('promo_sign_in_required', 'Sign in to use a promo code', 401);
@@ -137,13 +142,31 @@ async function evaluatePromo(db, { code, userId, surface, currency, grossCents, 
   if (promo.per_user_limit != null && counts.mine >= Number(promo.per_user_limit)) {
     throw promoError('promo_user_limit_reached', 'You have already used this promo code');
   }
-  const computedCents = computeDiscount(promo, gross);
+  // D-3165 eligible-line base: a category/product code discounts only
+  // matching lines, never the whole subtotal. Callers that cannot
+  // prove lines keep the fail-closed restriction check above.
+  let eligibleGrossCents = gross;
+  const restricted = (Array.isArray(promo.applicable_categories) && promo.applicable_categories.length)
+    || (Array.isArray(promo.applicable_products) && promo.applicable_products.length);
+  if (restricted && Array.isArray(eligibleLines)) {
+    const cats = new Set((promo.applicable_categories || []).map((c) => String(c).toLowerCase()));
+    const ids = new Set((promo.applicable_products || []).map(String));
+    eligibleGrossCents = eligibleLines.reduce((sum, line) => {
+      const match = (cats.size && cats.has(String(line.category || '').toLowerCase()))
+        || (ids.size && ids.has(String(line.productId)));
+      return match ? sum + Math.max(0, Math.floor(Number(line.amountCents) || 0)) : sum;
+    }, 0);
+    if (eligibleGrossCents <= 0) {
+      throw promoError('promo_not_applicable', 'This promo code does not apply to these items');
+    }
+  }
+  const computedCents = computeDiscount(promo, eligibleGrossCents);
   const cap = Math.max(0, Math.floor(Number(fundableCents) || 0));
   const discountCents = Math.min(computedCents, cap);
   if (discountCents <= 0) {
     throw promoError('promo_not_fundable', 'This promo code cannot reduce this checkout', 409, { computedCents, currency: ccy });
   }
-  return { promo, discountCents, computedCents, limited: discountCents < computedCents, currency: ccy, code: promo.code,
+  return { promo, discountCents, computedCents, eligibleGrossCents, limited: discountCents < computedCents, currency: ccy, code: promo.code,
     fundedBy: FUNDED_BY[surface], label: promo.description || promo.code };
 }
 

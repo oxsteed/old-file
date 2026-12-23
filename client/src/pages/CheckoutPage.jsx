@@ -130,6 +130,9 @@ function CheckoutPageContent() {
   const [reloadKey, setReloadKey] = useState(0);
   const [paymentRecordOpen, setPaymentRecordOpen] = useState(false);
   const [manualQuote, setManualQuote] = useState(null);
+  const [promoPreview, setPromoPreview] = useState(null);
+  const [promoBusy, setPromoBusy] = useState(false);
+  const [promoError, setPromoError] = useState('');
   const [manualRecord, setManualRecord] = useState(null);
   const [manualBusy, setManualBusy] = useState(false);
   const [manualError, setManualError] = useState('');
@@ -282,7 +285,9 @@ function CheckoutPageContent() {
   const subtotalCents = intent?.subtotal ?? orderDetails?.subtotal ?? 0;
   const taxCents = intent?.tax ?? orderDetails?.tax ?? 0;
   const shippingCents = intent?.shipping ?? orderDetails?.shipping ?? 0;
-  const discountCents = intent?.discount ?? orderDetails?.discount ?? 0;
+  const previewDiscount = promoPreview && promoPreview.snapshotHash === session.snapshotHash
+    && promoPreview.code === inputs.promoCode.trim() ? promoPreview.discount : 0;
+  const discountCents = intent?.discount ?? (previewDiscount || orderDetails?.discount || 0);
   const feesCents = intent?.fees ?? orderDetails?.fees ?? 0;
   const totalCents = intent?.total ?? orderDetails?.total ?? 0;
   const bonusAppliedCents = intent?.bonus_paid_minor
@@ -319,6 +324,31 @@ function CheckoutPageContent() {
     } else {
       startCardPayment();
     }
+  };
+
+  // D-3165: Apply previews the exact server discount before Continue.
+  // The quote reserves nothing; intent re-evaluates and must match.
+  const applyPromo = async () => {
+    setPromoError('');
+    if (!derived.prerequisites.complete) {
+      setPromoError(t(fulfillmentMethod === 'pickup' ? 'checkout.pickupWindowInvalid' : 'checkout.addressRequired'));
+      return;
+    }
+    setPromoBusy(true);
+    try {
+      const response = await api.post(`/carts/${cartId}/promo-quote`, {
+        cartId, fulfillmentMethod,
+        ...(fulfillmentMethod === 'shipping' ? shippingAddressPayload(inputs) : {}),
+        ...pickupWindowPayload(inputs),
+        discountCode: inputs.promoCode.trim(),
+      });
+      const quote = response.data?.data;
+      if (!quote || !Number.isSafeInteger(quote.discount)) throw new Error(t('checkout.promoInvalid'));
+      setPromoPreview({ code: inputs.promoCode.trim(), discount: quote.discount, snapshotHash: session.snapshotHash });
+    } catch (err) {
+      setPromoPreview(null);
+      setPromoError(t('checkout.promoInvalid'));
+    } finally { setPromoBusy(false); }
   };
 
   // D-2581: a manual proof with a promo code records the discounted
@@ -766,8 +796,14 @@ function CheckoutPageContent() {
                               aria-describedby="ox-checkout-promo-hint"
                             />
                           </label>
+                          {inputs.promoCode.trim() && (
+                            <button type="button" className="ox-checkout__ghost" onClick={applyPromo} disabled={promoBusy || cardPaying || cardConfirmed} data-track-private>
+                              {t('checkout.promoApply')}
+                            </button>
+                          )}
+                          {promoError && <p className="ox-checkout__error" role="alert">{promoError}</p>}
                           <p id="ox-checkout-promo-hint" className="ox-checkout__promo-hint" role="status">
-                            {discountCents > 0 && intent
+                            {discountCents > 0 && (intent || previewDiscount)
                               ? t('checkout.promoApplied', { amount: money(discountCents) })
                               : inputs.promoCode
                                 ? t('checkout.promoPending')

@@ -159,7 +159,7 @@ test('D-3160: partial pickup window never crashes and preserves fields', async (
 
   const page = read('../src/pages/CheckoutPage.jsx');
   assert.doesNotMatch(page, /new Date\(pickupWindow\.(start|end)\)\.toISOString\(\)/, 'no direct partial-window conversion');
-  assert.equal((page.match(/pickupWindowPayload\(inputs\)/g) || []).length, 3, 'all payload sites use the safe serializer');
+  assert.equal((page.match(/pickupWindowPayload\(inputs\)/g) || []).length, 4, 'all payload sites use the safe serializer');
   assert.match(page, /ox-checkout-pickup-error/, 'inline recovery guidance is rendered');
 });
 
@@ -243,4 +243,18 @@ test('D-3164 pickup location truth: known, unknown, multi-seller', async () => {
   const ctrl = read('../../server/controllers/cartCheckoutController.js');
   assert.match(ctrl, /pickup_location_unknown/);
   assert.match(ctrl, /pickupLocations: pickup\.locations/);
+});
+
+test('D-3165 promo: exact percent, eligible-line base, Apply preview', async () => {
+  const { createRequire } = await import('node:module');
+  const { computeDiscount } = createRequire(import.meta.url)('../../server/services/promoRedemptionService.js');
+  assert.equal(computeDiscount({ discount_type: 'percentage', discount_amount: '7.1' }, 10000), 710);
+  assert.equal(computeDiscount({ discount_type: 'percentage', discount_amount: '12.5' }, 9999), 1249);
+  const svc = read('../../server/services/promoRedemptionService.js');
+  assert.match(svc, /eligibleGrossCents/);
+  assert.doesNotMatch(svc, /Math\.round\(pct\)/);
+  const page = read('../src/pages/CheckoutPage.jsx');
+  assert.match(page, /applyPromo/);
+  assert.match(page, /checkout\.promoApply/);
+  assert.match(page, /promoPreview\.snapshotHash === session\.snapshotHash/);
 });

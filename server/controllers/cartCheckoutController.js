@@ -233,6 +233,7 @@ async function quotePromo(req, res) {
       grossCents: priced.subtotalCents, fundableCents: priced.subtotalCents,
       eligibleCategories: priced.eligibleCategories,
       eligibleProductIds: priced.eligibleProductIds,
+      eligibleLines: priced.eligibleLines,
     });
     return res.json({
       success: true,
@@ -244,6 +245,7 @@ async function quotePromo(req, res) {
         tax: priced.taxCents,
         shipping: priced.shippingCents,
         discount: evaluation.discountCents,
+        eligibleSubtotal: evaluation.eligibleGrossCents,
         total: priced.totalCents,
         discountedTotal: priced.totalCents - evaluation.discountCents,
         currency: 'USD',
@@ -383,6 +385,7 @@ async function createPaymentIntent(req, res) {
           currency: 'USD', grossCents: subtotal, fundableCents: subtotal,
           eligibleCategories: items.rows.map((i) => i.category).filter(Boolean),
           eligibleProductIds: lineItems.map((item) => item.product_id),
+          eligibleLines: lineItems.map((item, idx) => ({ category: items.rows[idx]?.category, productId: item.product_id, amountCents: item.total_price_cents })),
         });
       } catch (promoErr) {
         if (promoErr && typeof promoErr.code === 'string' && promoErr.code.startsWith('promo_')) {
@@ -670,6 +673,7 @@ async function createPaymentIntent(req, res) {
             currency: 'USD', grossCents: subtotal, fundableCents: subtotal,
             eligibleCategories: items.rows.map((i) => i.category).filter(Boolean),
             eligibleProductIds: lineItems.map((item) => item.product_id),
+            eligibleLines: lineItems.map((item, idx) => ({ category: items.rows[idx]?.category, productId: item.product_id, amountCents: item.total_price_cents })),
           });
         } catch (promoErr) {
           if (promoErr && typeof promoErr.code === 'string' && promoErr.code.startsWith('promo_')) {
