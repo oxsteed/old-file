@@ -89,3 +89,27 @@ document allowlist. It also pins click-surface wiring, mark-read and
 unread behavior, wrong-person presentation, and the support
 regressions above. `npm run verify:i18n` in `client/` covers the
 support surfaces.
+
+## Support hub expansion (D-2749..D-2751, Emile agreed 2026-12-22)
+
+- D-2749: `/support` is a real hub page (was a redirect to
+  escalation). Eight areas (Money/Credit, Jobs, Food/Restaurant,
+  Business, Account/Verify, Logistics/Station, Technical, Safety)
+  plus a general fallback, defined once in
+  `client/src/shared/supportAreas.js` with generated server copy:
+  legacy category mapping, staff skills, per-priority SLA hours,
+  macro category (canned_responses.category = area id), and
+  escalation (area to general, general to admin SLA breach alerts).
+  Ticket intake stores the area id as category and derives
+  `sla_due_at` from the area SLA; the admin inbox filters by area.
+- D-2750: honest staffing and waits. `GET /api/support/areas`
+  reports an area staffed only when available agents carry its
+  skills, general staffed only when real inbox-admitted staff
+  exist, queue depth from real tickets, and a median first-reply
+  wait only with at least five measured samples in seven days.
+  Unstaffed areas say the general team will pick it up, or that no
+  staff are online and the ticket will wait. No fake specialists,
+  no invented waits.
+- D-2751: hub copy in five locales under `support.hub`, page added
+  to the verify:i18n gate, contract pinned in
+  `server/__tests__/supportHubAreas.test.js`.

@@ -871,6 +871,7 @@ verifyPageHasNoHardcodedUiText('src/pages/food/FoodOrderConfirmation.jsx');
 verifyPageHasNoHardcodedUiText('src/pages/OrderHistoryPage.jsx');
 verifyPageHasNoHardcodedUiText('src/pages/OrderDetailsPage.jsx');
 verifyPageHasNoHardcodedUiText('src/pages/SupportEscalationPage.jsx');
+verifyPageHasNoHardcodedUiText('src/pages/SupportHubPage.jsx');
 verifyPageHasNoHardcodedUiText('src/pages/SupportTicketDetailPage.jsx');
 // D-2748: support agent/admin surfaces are in the gate too; raw keys
 // there were invisible to verify:i18n because the pages were unlisted.

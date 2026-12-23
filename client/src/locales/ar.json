@@ -9161,6 +9161,46 @@
     "jobCount": "تم العثور على {{count}} وظيفة"
   },
   "support": {
+    "hub": {
+      "title": "كيف يمكننا المساعدة؟",
+      "subtitle": "اختر المجال المناسب. سترى من هو متاح فعلا قبل إرسال أي شيء.",
+      "staffed": "متخصصون متاحون الآن",
+      "generalFallback": "لا يوجد متخصص متصل الآن. سيتولى فريق الدعم العام هذا الطلب.",
+      "noStaff": "لا يوجد موظفو دعم متصلون الآن. ما زال بإمكانك ترك تذكرة وستنتظر في القائمة.",
+      "queueAhead": "{{count}} مفتوحة في هذه القائمة",
+      "medianWait": "أول رد معتاد: حوالي {{minutes}} دقيقة",
+      "slaTarget": "هدف أول رد: خلال {{hours}} ساعة",
+      "chooseArea": "اختر مجالا أولا",
+      "name": "اسمك",
+      "email": "البريد الإلكتروني",
+      "subject": "الموضوع",
+      "message": "ماذا حدث؟",
+      "priority": "الأولوية",
+      "send": "إرسال إلى الدعم",
+      "sending": "جار الإرسال...",
+      "sent": "تم إنشاء التذكرة #{{number}}. سنرد بالبريد وفي تذاكرك.",
+      "sendFailed": "تعذر الإرسال. حاول مرة أخرى.",
+      "chat": "المحادثة مع الدعم",
+      "myTickets": "تذاكري",
+      "escalation": "تصعيد مشكلة موجودة",
+      "areas": {
+        "money_credit": "المال والائتمان",
+        "jobs": "الوظائف والحجوزات",
+        "food_restaurant": "الطعام والمطاعم",
+        "business": "الأعمال",
+        "account_verify": "الحساب والتحقق",
+        "logistics_station": "اللوجستيات والمحطات",
+        "technical": "تقني",
+        "safety": "السلامة",
+        "general": "شيء آخر"
+      },
+      "priorityLevels": {
+        "low": "منخفضة",
+        "normal": "عادية",
+        "high": "عالية",
+        "urgent": "عاجلة"
+      }
+    },
     "workspace": {
       "title": "مساحة الدعم المباشر",
       "escalationTitle": "حالة التصعيد",
@@ -44639,6 +44679,8 @@
     "empty.noMatchTitle": "لا توجد تذاكر مطابقة لهذا العرض",
     "empty.unavailableTitle": "صندوق الدعم غير متاح",
     "filters.allAgents": "جميع الوكلاء",
+
+    "filters.allAreas": "كل المجالات",
     "filters.allPriorities": "جميع الأولويات",
     "filters.allStatuses": "جميع الحالات",
     "filters.mine": "تذاكري",

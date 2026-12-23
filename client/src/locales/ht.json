@@ -9462,6 +9462,46 @@
     "jobCount": "{{count}} travay jwenn"
   },
   "support": {
+    "hub": {
+      "title": "Kijan nou ka ede?",
+      "subtitle": "Chwazi domèn ki koresponn. Ou ap wè ki moun ki vrèman disponib anvan ou voye anyen.",
+      "staffed": "Espesyalis disponib kounye a",
+      "generalFallback": "Pa gen espesyalis sou entènèt kounye a. Ekip sipò jeneral la ap pran sa.",
+      "noStaff": "Pa gen anplwaye sipò sou entènèt kounye a. Ou ka toujou kite yon tikè epi li ap tann nan fil la.",
+      "queueAhead": "{{count}} louvri nan fil sa a",
+      "medianWait": "Premye repons abityèl: anviwon {{minutes}} minit",
+      "slaTarget": "Objektif premye repons: nan {{hours}} èdtan",
+      "chooseArea": "Chwazi yon domèn anvan",
+      "name": "Non ou",
+      "email": "Imèl",
+      "subject": "Sijè",
+      "message": "Kisa ki pase?",
+      "priority": "Priyorite",
+      "send": "Voye bay sipò",
+      "sending": "Ap voye...",
+      "sent": "Tikè #{{number}} kreye. Nou ap reponn pa imèl ak nan tikè ou yo.",
+      "sendFailed": "Pa t ka voye. Eseye ankò.",
+      "chat": "Pale ak sipò",
+      "myTickets": "Tikè mwen yo",
+      "escalation": "Monte yon pwoblèm ki egziste deja",
+      "areas": {
+        "money_credit": "Lajan ak Kredi",
+        "jobs": "Travay ak rezèvasyon",
+        "food_restaurant": "Manje ak restoran",
+        "business": "Biznis",
+        "account_verify": "Kont ak verifikasyon",
+        "logistics_station": "Lojistik ak estasyon",
+        "technical": "Teknik",
+        "safety": "Sekirite",
+        "general": "Yon lòt bagay"
+      },
+      "priorityLevels": {
+        "low": "Ba",
+        "normal": "Nòmal",
+        "high": "Wo",
+        "urgent": "Ijan"
+      }
+    },
     "workspace": {
       "title": "Espas sipò an dirèk",
       "escalationTitle": "Estat eskalasyon",
@@ -44517,6 +44557,8 @@
     "empty.noMatchTitle": "Okenn tikè pa koresponn ak vi sa a",
     "empty.unavailableTitle": "Bwat sipò a pa disponib",
     "filters.allAgents": "Tout ajan",
+
+    "filters.allAreas": "Tout domèn",
     "filters.allPriorities": "Tout priyorite",
     "filters.allStatuses": "Tout estati",
     "filters.mine": "Pa mwen",

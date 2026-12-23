@@ -9161,6 +9161,46 @@
     "jobCount": "{{count}} trabajo encontrado"
   },
   "support": {
+    "hub": {
+      "title": "¿Cómo podemos ayudar?",
+      "subtitle": "Elige el área adecuada. Verás quién está realmente disponible antes de enviar nada.",
+      "staffed": "Especialistas disponibles ahora",
+      "generalFallback": "No hay especialista en línea ahora. El equipo general de soporte lo atenderá.",
+      "noStaff": "No hay personal de soporte en línea ahora. Aun así puedes dejar un ticket y esperará en la cola.",
+      "queueAhead": "{{count}} abiertos en esta cola",
+      "medianWait": "Primera respuesta típica: unos {{minutes}} minutos",
+      "slaTarget": "Objetivo de primera respuesta: dentro de {{hours}} horas",
+      "chooseArea": "Elige primero un área",
+      "name": "Tu nombre",
+      "email": "Correo electrónico",
+      "subject": "Asunto",
+      "message": "¿Qué pasó?",
+      "priority": "Prioridad",
+      "send": "Enviar a soporte",
+      "sending": "Enviando...",
+      "sent": "Ticket #{{number}} creado. Responderemos por correo y en tus tickets.",
+      "sendFailed": "No se pudo enviar. Inténtalo de nuevo.",
+      "chat": "Chatear con soporte",
+      "myTickets": "Mis tickets",
+      "escalation": "Escalar un problema existente",
+      "areas": {
+        "money_credit": "Dinero y Crédito",
+        "jobs": "Trabajos y reservas",
+        "food_restaurant": "Comida y restaurante",
+        "business": "Negocios",
+        "account_verify": "Cuenta y verificación",
+        "logistics_station": "Logística y estaciones",
+        "technical": "Técnico",
+        "safety": "Seguridad",
+        "general": "Otra cosa"
+      },
+      "priorityLevels": {
+        "low": "Baja",
+        "normal": "Normal",
+        "high": "Alta",
+        "urgent": "Urgente"
+      }
+    },
     "workspace": {
       "title": "Espacio de soporte en vivo",
       "escalationTitle": "Estado de escalación",
@@ -44517,6 +44557,8 @@
     "empty.noMatchTitle": "Ningún ticket coincide con esta vista",
     "empty.unavailableTitle": "Bandeja de soporte no disponible",
     "filters.allAgents": "Todos los agentes",
+
+    "filters.allAreas": "Todas las áreas",
     "filters.allPriorities": "Todas las prioridades",
     "filters.allStatuses": "Todos los estados",
     "filters.mine": "Míos",

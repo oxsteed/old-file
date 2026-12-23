@@ -9161,6 +9161,46 @@
     "jobCount": "{{count}} job found"
   },
   "support": {
+    "hub": {
+      "title": "How can we help?",
+      "subtitle": "Choose the area that fits. You will see who is actually available before you send anything.",
+      "staffed": "Specialists available now",
+      "generalFallback": "No specialist online right now. The general support team will pick this up.",
+      "noStaff": "No support staff online right now. You can still leave a ticket and it will wait in the queue.",
+      "queueAhead": "{{count}} open in this queue",
+      "medianWait": "Typical first reply: about {{minutes}} minutes",
+      "slaTarget": "First reply target: within {{hours}} hours",
+      "chooseArea": "Choose an area first",
+      "name": "Your name",
+      "email": "Email",
+      "subject": "Subject",
+      "message": "What happened?",
+      "priority": "Priority",
+      "send": "Send to support",
+      "sending": "Sending...",
+      "sent": "Ticket #{{number}} created. We will reply by email and in your tickets.",
+      "sendFailed": "Could not send. Please try again.",
+      "chat": "Chat with support",
+      "myTickets": "My tickets",
+      "escalation": "Escalate an existing issue",
+      "areas": {
+        "money_credit": "Money and Credit",
+        "jobs": "Jobs and bookings",
+        "food_restaurant": "Food and restaurant",
+        "business": "Business",
+        "account_verify": "Account and verification",
+        "logistics_station": "Logistics and stations",
+        "technical": "Technical",
+        "safety": "Safety",
+        "general": "Something else"
+      },
+      "priorityLevels": {
+        "low": "Low",
+        "normal": "Normal",
+        "high": "High",
+        "urgent": "Urgent"
+      }
+    },
     "workspace": {
       "title": "Live support workspace",
       "escalationTitle": "Escalation status",
@@ -44517,6 +44557,8 @@
     "empty.noMatchTitle": "No tickets match this view",
     "empty.unavailableTitle": "Support inbox unavailable",
     "filters.allAgents": "All agents",
+
+    "filters.allAreas": "All areas",
     "filters.allPriorities": "All priorities",
     "filters.allStatuses": "All statuses",
     "filters.mine": "Mine",

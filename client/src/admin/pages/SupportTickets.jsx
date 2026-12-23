@@ -10,6 +10,7 @@ import { useSocket } from '../../hooks/useSocket';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import useAdminSupportAvailability from '../hooks/useAdminSupportAvailability';
+import { SUPPORT_AREAS } from '../../shared/supportAreas';
 import {
   Inbox,
   MessageSquare,
@@ -759,6 +760,7 @@ export default function SupportTickets() {
   const [status, setStatus] = useState('');
   const [priority, setPriority] = useState('');
   const [assigned, setAssigned] = useState('');
+  const [area, setArea] = useState('');
   // T10-F02: paginate the ticket queue.
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 50;
@@ -791,6 +793,7 @@ export default function SupportTickets() {
       if (status) params.status = status;
       if (priority) params.priority = priority;
       if (assigned) params.assigned = assigned;
+      if (area) params.area = area;
       params.page = page;
       params.limit = PAGE_SIZE;
 
@@ -819,7 +822,7 @@ export default function SupportTickets() {
         setLoading(false);
       }
     }
-  }, [search, status, priority, assigned, page, t]);
+  }, [search, status, priority, assigned, area, page, t]);
 
   useEffect(() => { loadTickets(); }, [loadTickets]);
 
@@ -883,7 +886,7 @@ export default function SupportTickets() {
     ? (stats.by_status?.open || 0) + (stats.by_status?.assigned || 0) + (stats.by_status?.in_progress || 0)
     : null;
 
-  const activeFilterCount = [search, status, priority, assigned].filter(Boolean).length;
+  const activeFilterCount = [search, status, priority, assigned, area].filter(Boolean).length;
 
   return (
     <div className="min-h-full overflow-visible bg-[radial-gradient(circle_at_top_left,rgba(249,115,22,0.07),transparent_22%),linear-gradient(180deg,#030712_0%,#0b1120_100%)] p-4 md:p-6">
@@ -1059,6 +1062,16 @@ export default function SupportTickets() {
                     <option value="">{t('adminSupportTickets.filters.allAgents')}</option>
                     <option value="me">{t('adminSupportTickets.filters.mine')}</option>
                     <option value="unassigned">{t('adminSupportTickets.filters.unassigned')}</option>
+                  </select>
+                  <select
+                    value={area}
+                    onChange={(event) => { setArea(event.target.value); setPage(1); }}
+                    className="rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-xs text-gray-700 dark:text-gray-300 focus:border-orange-500 focus:outline-none"
+                  >
+                    <option value="">{t('adminSupportTickets.filters.allAreas')}</option>
+                    {SUPPORT_AREAS.map((entry) => (
+                      <option key={entry.id} value={entry.id}>{t(`support.hub.areas.${entry.id}`)}</option>
+                    ))}
                   </select>
                 </div>
               </div>

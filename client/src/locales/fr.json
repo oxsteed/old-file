@@ -9161,6 +9161,46 @@
     "jobCount": "{{count}} emploi trouvé"
   },
   "support": {
+    "hub": {
+      "title": "Comment pouvons-nous aider ?",
+      "subtitle": "Choisissez le domaine adapté. Vous verrez qui est réellement disponible avant tout envoi.",
+      "staffed": "Spécialistes disponibles maintenant",
+      "generalFallback": "Aucun spécialiste en ligne pour le moment. L'équipe d'assistance générale s'en occupera.",
+      "noStaff": "Aucun membre du support en ligne pour le moment. Vous pouvez quand même laisser un ticket, il attendra dans la file.",
+      "queueAhead": "{{count}} ouverts dans cette file",
+      "medianWait": "Première réponse habituelle : environ {{minutes}} minutes",
+      "slaTarget": "Objectif de première réponse : sous {{hours}} heures",
+      "chooseArea": "Choisissez d'abord un domaine",
+      "name": "Votre nom",
+      "email": "E-mail",
+      "subject": "Objet",
+      "message": "Que s'est-il passé ?",
+      "priority": "Priorité",
+      "send": "Envoyer au support",
+      "sending": "Envoi...",
+      "sent": "Ticket #{{number}} créé. Nous répondrons par e-mail et dans vos tickets.",
+      "sendFailed": "Envoi impossible. Réessayez.",
+      "chat": "Discuter avec le support",
+      "myTickets": "Mes tickets",
+      "escalation": "Escalader un problème existant",
+      "areas": {
+        "money_credit": "Argent et Crédit",
+        "jobs": "Emplois et réservations",
+        "food_restaurant": "Nourriture et restaurant",
+        "business": "Entreprise",
+        "account_verify": "Compte et vérification",
+        "logistics_station": "Logistique et stations",
+        "technical": "Technique",
+        "safety": "Sécurité",
+        "general": "Autre chose"
+      },
+      "priorityLevels": {
+        "low": "Basse",
+        "normal": "Normale",
+        "high": "Haute",
+        "urgent": "Urgente"
+      }
+    },
     "workspace": {
       "title": "Espace d’assistance en direct",
       "escalationTitle": "Statut d’escalade",
@@ -44517,6 +44557,8 @@
     "empty.noMatchTitle": "Aucun ticket ne correspond à cette vue",
     "empty.unavailableTitle": "Boîte de réception indisponible",
     "filters.allAgents": "Tous les agents",
+
+    "filters.allAreas": "Tous les domaines",
     "filters.allPriorities": "Toutes les priorités",
     "filters.allStatuses": "Tous les statuts",
     "filters.mine": "Les miens",
