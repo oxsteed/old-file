@@ -29176,6 +29176,8 @@
     "toastCreated": "Quote created",
     "toastSaveFailed": "Could not save quote",
     "toastSent": "Quote sent",
+    "toastSentLinkCopied": "Quote sent. Link copied.",
+    "toastLinkRotated": "New link copied. The old link no longer works.",
     "toastSendFailed": "Could not send quote",
     "toastConverted": "Quote converted - redirecting to invoices",
     "toastConvertFailed": "Could not convert quote",
@@ -29223,7 +29225,8 @@
       "edit": "Edit",
       "send": "Send",
       "delete": "Delete",
-      "convertToInvoice": "Convert to Invoice"
+      "convertToInvoice": "Convert to Invoice",
+      "copyLink": "Copy a new public link"
     }
   },
   "invest": {
@@ -49014,6 +49017,7 @@
   "wsReliability.encryption.sweepFailed": "Sweep failed; check server logs.",
   "wsReliability.encryption.remainderTitle": "Encryption remainder phases",
   "wsReliability.encryption.bearerTokensRemaining": "Plaintext bearer tokens remaining",
+  "wsReliability.encryption.bearerSurfacesRemaining": "Plaintext remaining by surface",
   "wsReliability.encryption.contactBlindIndexesRemaining": "Pending contacts missing blind index",
   "wsReliability.encryption.remainderNote": "Plaintext debt by phase, derived from the data classification registry. Counts only.",
   "wsReliability.encryption.remainderDebt": "Plaintext debt columns",

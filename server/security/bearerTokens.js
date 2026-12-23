@@ -70,6 +70,29 @@ function isStoredBearerHash(value) {
 }
 
 /**
+ * In-memory dual-read compare for surfaces that load the row by id and
+ * compare the presented token (chat quotes). A stored hash presented as
+ * the token never matches: bearerTokenCandidates yields no candidates
+ * for it, so a leaked hash cannot be replayed.
+ */
+function matchesBearerToken(presented, stored) {
+  if (typeof stored !== 'string' || stored === '') return false;
+  return bearerTokenCandidates(presented).includes(stored);
+}
+
+/**
+ * Serializer guard for read-back surfaces (D-2820): returns a copy of
+ * the row with the stored token form deleted and an on-file flag in its
+ * place. Shown-once responses add the plaintext back explicitly under
+ * its own field; list/detail reads can never hand back a usable link.
+ */
+function withoutBearerToken(row, field = 'token', onFileField = 'tokenOnFile') {
+  if (!row || typeof row !== 'object') return row;
+  const { [field]: stored, ...rest } = row;
+  return { ...rest, [onFileField]: Boolean(stored) };
+}
+
+/**
  * HMAC hash for low-entropy codes. Secret separation mirrors the OTP
  * paths (OTP_HMAC_SECRET, falling back to JWT_SECRET so no new host
  * value is required); with neither set this fails closed rather than
@@ -109,6 +132,13 @@ const BEARER_TOKEN_SURFACES = Object.freeze([
   { key: 'newsletterUnsubscribeTokens', table: 'newsletter_subscribers', column: 'unsubscribe_token', pk: 'id' },
   { key: 'learnerPortfolioLinks', table: 'learner_portfolio_links', column: 'token', pk: 'id' },
   { key: 'learnerResultLinks', table: 'learner_application_result_links', column: 'token', pk: 'id' },
+  // Read-back public links (D-2820..D-2823): shown once at issuance or
+  // rotation, authenticated redesign for in-app reads, legacy plaintext
+  // dual-reads until this sweeper converts it in place.
+  { key: 'sharedCartLinks', table: 'shared_carts', column: 'share_token', pk: 'id' },
+  { key: 'businessQuoteLinks', table: 'business_quotes', column: 'token', pk: 'id' },
+  { key: 'helperQuoteLinks', table: 'helper_quotes', column: 'token', pk: 'id' },
+  { key: 'businessInvoiceLinks', table: 'business_invoices', column: 'public_token', pk: 'id' },
 ]);
 
 module.exports = {
@@ -116,6 +146,8 @@ module.exports = {
   hashBearerToken,
   bearerTokenCandidates,
   isStoredBearerHash,
+  matchesBearerToken,
+  withoutBearerToken,
   hashLowEntropyCode,
   lowEntropyCodeCandidates,
   BEARER_TOKEN_SURFACES,

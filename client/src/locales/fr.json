@@ -29176,6 +29176,8 @@
     "toastCreated": "Devis créé",
     "toastSaveFailed": "Impossible d’enregistrer le devis",
     "toastSent": "Devis envoyé",
+    "toastSentLinkCopied": "Devis envoyé. Lien copié.",
+    "toastLinkRotated": "Nouveau lien copié. L'ancien lien ne fonctionne plus.",
     "toastSendFailed": "Impossible d’envoyer le devis",
     "toastConverted": "Devis converti, redirection vers les factures",
     "toastConvertFailed": "Impossible de convertir le devis",
@@ -29223,7 +29225,8 @@
       "edit": "Modifier",
       "send": "Envoyer",
       "delete": "Supprimer",
-      "convertToInvoice": "Convertir en facture"
+      "convertToInvoice": "Convertir en facture",
+      "copyLink": "Copier un nouveau lien public"
     }
   },
   "invest": {
@@ -49014,6 +49017,7 @@
   "wsReliability.encryption.sweepFailed": "La rotation a échoué ; consultez les journaux du serveur.",
   "wsReliability.encryption.remainderTitle": "Phases de chiffrement restantes",
   "wsReliability.encryption.bearerTokensRemaining": "Jetons porteurs en clair restants",
+  "wsReliability.encryption.bearerSurfacesRemaining": "Texte clair restant par surface",
   "wsReliability.encryption.contactBlindIndexesRemaining": "Contacts en attente sans index aveugle",
   "wsReliability.encryption.remainderNote": "Dette en texte clair par phase, dérivée du registre de classification des données. Comptages uniquement.",
   "wsReliability.encryption.remainderDebt": "Colonnes en dette texte clair",

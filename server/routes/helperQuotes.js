@@ -15,6 +15,8 @@ const pool     = require('../db');
 const { authenticate } = require('../middleware/auth');
 const { requireHelperCapability } = require('../middleware/requireAccess');
 const { assertCanQuoteJob, bidFromAcceptedQuote } = require('../services/jobQuoteBridge');
+const { withoutBearerToken } = require('../security/bearerTokens');
+const stripQuote = (row) => withoutBearerToken(row, 'token', 'tokenOnFile'); // D-2822
 
 router.use('/negotiations', require('./helperQuoteNegotiations'));
 
@@ -65,7 +67,7 @@ router.post('/', authenticate, requireHelperCapability, async (req, res, next) =
       taxRate, subtotal_cents, tax_cents, total_cents,
       notes || null, validUntil,
     ]);
-    res.status(201).json(row.rows[0]);
+    res.status(201).json(stripQuote(row.rows[0]));
   } catch (err) {
     // Table doesn't exist yet — return a clear message
     if (err.code === '42P01') {
@@ -96,7 +98,7 @@ router.get('/sent', authenticate, async (req, res, next) => {
       LIMIT $2 OFFSET $3
     `, [helperId, limit, offset]);
 
-    res.json({ quotes: rows.rows, limit, offset });
+    res.json({ quotes: rows.rows.map(stripQuote), limit, offset });
   } catch (err) {
     if (err.code === '42P01') return res.status(503).json({ error: 'helper_quotes table not yet migrated.' });
     next(err);
@@ -129,7 +131,7 @@ router.get('/job/:jobId', authenticate, async (req, res, next) => {
       ORDER BY hq.total_cents ASC
     `, [jobId, isClient, userId]);
 
-    res.json({ quotes: rows.rows });
+    res.json({ quotes: rows.rows.map(stripQuote) });
   } catch (err) {
     if (err.code === '42P01') return res.status(503).json({ error: 'helper_quotes table not yet migrated.' });
     next(err);
@@ -155,7 +157,7 @@ router.get('/:id', authenticate, async (req, res, next) => {
     `, [req.params.id, userId]);
 
     if (!row.rows[0]) return res.status(404).json({ error: 'Quote not found' });
-    res.json(row.rows[0]);
+    res.json(stripQuote(row.rows[0]));
   } catch (err) {
     if (err.code === '42P01') return res.status(503).json({ error: 'helper_quotes table not yet migrated.' });
     next(err);
@@ -186,7 +188,7 @@ router.patch('/:id/status', authenticate, async (req, res, next) => {
 
     if (check.rows[0].negotiation_managed) {
       const updated = await require('../services/helperQuoteNegotiation').respond(req.params.id,userId,req.body);
-      return res.json({...updated,next_step:updated.bid_id?'accept_bid':null});
+      return res.json({...stripQuote(updated),next_step:updated.bid_id?'accept_bid':null});
     }
 
     // Group 4 Slice C (168): a legacy (non-negotiation) quote past its
@@ -205,7 +207,7 @@ router.patch('/:id/status', authenticate, async (req, res, next) => {
     // Review P1-134: an accepted quote becomes the helper's bid; the client
     // then assigns through the normal bid acceptance.
     const bidId = status === 'accepted' ? await bidFromAcceptedQuote(updated.rows[0]) : null;
-    res.json({ ...updated.rows[0], bid_id: bidId, next_step: bidId ? 'accept_bid' : null });
+    res.json({ ...stripQuote(updated.rows[0]), bid_id: bidId, next_step: bidId ? 'accept_bid' : null });
   } catch (err) {
     if (err.code === '42P01') return res.status(503).json({ error: 'helper_quotes table not yet migrated.' });
     next(err);

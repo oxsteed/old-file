@@ -1,6 +1,7 @@
-const { randomUUID } = require('crypto');
 const pool = require('../db');
 const { withTransaction } = require('../utils/transaction');
+const { issueBearerToken, withoutBearerToken } = require('../security/bearerTokens');
+const serializeInvoice = (row) => withoutBearerToken(row, 'public_token', 'publicTokenOnFile'); // D-2823
 
 const VALID_FREQUENCIES = new Set(['weekly', 'biweekly', 'monthly', 'quarterly', 'annually']);
 const VALID_STATUSES = new Set(['active', 'paused', 'cancelled']);
@@ -207,7 +208,7 @@ exports.generateInvoice = async (req, res, next) => {
       amount,
     }]);
 
-    const publicToken = randomUUID();
+    const { token: publicToken, stored: storedPublicToken } = issueBearerToken();
     let invoiceRow;
     try {
       invoiceRow = await client.query(
@@ -221,7 +222,7 @@ exports.generateInvoice = async (req, res, next) => {
           businessRow.rows[0].user_id, businessId, invoiceNumber,
           billing.client_name, billing.client_email, dueDate, amount,
           lineItems, `Generated from recurring billing ${billingId}`,
-          publicToken, billingId, periodStart,
+          storedPublicToken, billingId, periodStart,
         ]
       );
     } catch (err) {
@@ -249,7 +250,7 @@ exports.generateInvoice = async (req, res, next) => {
       [billingId]
     );
 
-      return { invoice: invoiceRow.rows[0], replay: false };
+      return { invoice: invoiceRow.rows[0], replay: false, publicToken };
     }, 'generate_recurring_invoice');
     if (generated.missing) return res.status(404).json({ error: 'Not found' });
     if (generated.businessMissing) return res.status(404).json({ error: 'Business not found' });
@@ -263,9 +264,13 @@ exports.generateInvoice = async (req, res, next) => {
       return res.status(409).json({
         error: 'This billing period was already invoiced. Move the next billing date forward to bill a new period.',
         code: 'billing_period_already_billed',
-        invoice: generated.latest,
+        invoice: serializeInvoice(generated.latest),
       });
     }
-    res.status(generated.replay ? 200 : 201).json(generated.invoice);
+    // Shown once on mint (D-2823); a replay cannot read the link back.
+    res.status(generated.replay ? 200 : 201).json({
+      ...serializeInvoice(generated.invoice),
+      ...(generated.publicToken ? { publicToken: generated.publicToken } : {}),
+    });
   } catch (err) { next(err); }
 };

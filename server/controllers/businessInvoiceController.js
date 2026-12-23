@@ -3,7 +3,6 @@
 // Invoices track off-platform (and on-platform) billing so that all revenue
 // flows into the Life Pulse regardless of how money was earned.
 
-const { randomUUID } = require('crypto');
 const pool   = require('../db');
 const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
@@ -21,6 +20,14 @@ const {
   computeInvoiceTotals,
   resolvePaymentDelta,
 } = require('../utils/businessInvoiceHelpers');
+const {
+  issueBearerToken, bearerTokenCandidates, withoutBearerToken,
+} = require('../security/bearerTokens');
+
+// D-2823: read-back serializers never return the stored public-token
+// form. Plaintext exists only in the create/send response that minted
+// it (shown once) and in the email that send delivers.
+const serializeInvoice = (row) => withoutBearerToken(row, 'public_token', 'publicTokenOnFile');
 
 // ── Generate human-readable invoice number ─────────────────────────────────────
 // Format: BIZ-YYYY-NNNN where NNNN auto-increments per business
@@ -97,7 +104,7 @@ async function getInvoice(req, res) {
       [req.params.invoiceId, access.id]
     );
     if (!inv) return res.status(404).json({ error: 'Invoice not found' });
-    return res.json({ invoice: inv });
+    return res.json({ invoice: serializeInvoice(inv) });
   } catch (err) {
     logger.error('getInvoice error', { err: err.message });
     return res.status(500).json({ error: 'Failed to load invoice' });
@@ -127,7 +134,7 @@ async function createInvoice(req, res) {
 
     const invoice_number = await nextInvoiceNumber(client, access.id);
     const { subtotal, tax_amount, total } = computeInvoiceTotals(line_items, invoice_tax_rate);
-    const public_token = randomUUID();
+    const { token: publicToken, stored: storedPublicToken } = issueBearerToken();
     const { rows: [businessCurrency] } = await client.query(
       `SELECT COALESCE(NULLIF(currency_code, ''), 'USD') AS currency_code
        FROM businesses
@@ -148,11 +155,11 @@ async function createInvoice(req, res) {
       'draft', due_date || null,
       subtotal, parseFloat(invoice_tax_rate), tax_amount, total, currency_code,
       JSON.stringify(line_items), notes || null, job_id || null,
-      public_token,
+      storedPublicToken,
     ]);
 
     await client.query('COMMIT');
-    return res.status(201).json({ invoice: inv });
+    return res.status(201).json({ invoice: serializeInvoice(inv), publicToken });
   } catch (err) {
     await client.query('ROLLBACK');
     logger.error('createInvoice error', { err: err.message });
@@ -220,7 +227,7 @@ async function updateInvoice(req, res) {
     ]);
 
     if (!inv) return res.status(404).json({ error: 'Invoice not found' });
-    return res.json({ invoice: inv });
+    return res.json({ invoice: serializeInvoice(inv) });
   } catch (err) {
     logger.error('updateInvoice error', { err: err.message });
     return res.status(500).json({ error: 'Failed to update invoice' });
@@ -259,7 +266,7 @@ async function submitBusinessInvoicePaymentProof(req, res) {
       target_id: inv.id,
       after_state: { payment_proof_reference: proofRef },
     });
-    return res.json({ invoice: inv, pendingApproval: true });
+    return res.json({ invoice: serializeInvoice(inv), pendingApproval: true });
   } catch (err) {
     logger.error('submitBusinessInvoicePaymentProof error', { err: err.message });
     return res.status(500).json({ error: 'Failed to submit payment proof' });
@@ -366,7 +373,7 @@ async function markInvoicePaid(req, res) {
     }, 'business_invoice_mark_paid');
 
     await notifyInvoiceOwner(access.owner_id, invoice, 'business_invoice_paid');
-    return res.json({ invoice });
+    return res.json({ invoice: serializeInvoice(invoice) });
   } catch (err) {
     if (err.status) {
       return res.status(err.status).json({ error: err.message, code: err.code || undefined });
@@ -432,8 +439,8 @@ async function getPublicInvoice(req, res) {
   try {
     const { token } = req.params;
     const { rows: [inv] } = await pool.query(
-      'SELECT * FROM business_invoices WHERE public_token = $1',
-      [token]
+      'SELECT * FROM business_invoices WHERE public_token = ANY($1::text[])',
+      [bearerTokenCandidates(token)]
     );
 
     if (!inv) return res.status(404).json({ error: 'Invoice not found' });
@@ -534,7 +541,9 @@ async function sendInvoice(req, res) {
       return res.status(400).json({ error: `Cannot send an invoice in '${inv.status}' status` });
     }
 
-    const publicTokenForSend = inv.status === 'draft' ? randomUUID() : inv.public_token;
+    // Every send rotates (D-2823): the emailed link is minted here,
+    // shown once, and any earlier link stops working.
+    const { token: publicTokenForSend, stored: storedPublicTokenForSend } = issueBearerToken();
     const { rows: [updatedInv] } = await client.query(`
       UPDATE business_invoices SET
         status = 'sent',
@@ -543,7 +552,7 @@ async function sendInvoice(req, res) {
         updated_at = NOW()
       WHERE id = $1
       RETURNING *
-    `, [inv.id, publicTokenForSend]);
+    `, [inv.id, storedPublicTokenForSend]);
 
     // Check if a user exists with the client_email
     let isInternalUser = false;
@@ -569,7 +578,6 @@ async function sendInvoice(req, res) {
           data: {
             invoiceId: inv.id,
             businessId: access.id,
-            publicToken: updatedInv.public_token,
             action_url: `/invoices?invoiceId=${inv.id}`,
           },
           action_url: `/invoices?invoiceId=${inv.id}`,
@@ -590,7 +598,7 @@ async function sendInvoice(req, res) {
         [req.user.id]
       );
       const emailResult = await sendBusinessInvoiceEmail({
-        invoice: updatedInv,
+        invoice: { ...updatedInv, public_token: publicTokenForSend },
         recipientEmail: inv.client_email,
         issuerName: access.business_name,
         language: sender?.preferred_language || 'en',
@@ -612,9 +620,9 @@ async function sendInvoice(req, res) {
     }
 
     return res.json({
-      invoice: updatedInv,
+      invoice: serializeInvoice(updatedInv),
       isInternalUser,
-      publicToken: updatedInv.public_token,
+      publicToken: publicTokenForSend,
     });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -688,7 +696,7 @@ async function createHelperInvoice(req, res) {
 
     const invoice_number = await nextHelperInvoiceNumber(client);
     const { subtotal, tax_amount, total } = computeInvoiceTotals(line_items, invoice_tax_rate);
-    const public_token = randomUUID();
+    const { token: publicToken, stored: storedPublicToken } = issueBearerToken();
 
     const { rows: [inv] } = await client.query(`
       INSERT INTO business_invoices
@@ -702,11 +710,11 @@ async function createHelperInvoice(req, res) {
       'draft', due_date || null,
       subtotal, parseFloat(invoice_tax_rate), tax_amount, total,
       JSON.stringify(line_items), notes || null, job_id || null,
-      public_token,
+      storedPublicToken,
     ]);
 
     await client.query('COMMIT');
-    return res.status(201).json({ invoice: inv });
+    return res.status(201).json({ invoice: serializeInvoice(inv), publicToken });
   } catch (err) {
     await client.query('ROLLBACK');
     logger.error('createHelperInvoice error', { err: err.message });
@@ -774,7 +782,7 @@ async function updateHelperInvoice(req, res) {
     ]);
 
     if (!inv) return res.status(404).json({ error: 'Invoice not found' });
-    return res.json({ invoice: inv });
+    return res.json({ invoice: serializeInvoice(inv) });
   } catch (err) {
     logger.error('updateHelperInvoice error', { err: err.message });
     return res.status(500).json({ error: 'Failed to update invoice' });
@@ -864,7 +872,7 @@ async function markHelperInvoicePaid(req, res) {
       return updated;
     }, 'helper_invoice_mark_paid');
 
-    return res.json({ invoice: inv });
+    return res.json({ invoice: serializeInvoice(inv) });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });
     logger.error('markHelperInvoicePaid error', { err: err.message });
@@ -937,7 +945,9 @@ async function sendHelperInvoice(req, res) {
 
     await client.query('BEGIN');
 
-    const publicTokenForSend = inv.status === 'draft' ? randomUUID() : inv.public_token;
+    // Every send rotates (D-2823): the emailed link is minted here,
+    // shown once, and any earlier link stops working.
+    const { token: publicTokenForSend, stored: storedPublicTokenForSend } = issueBearerToken();
     const { rows: [updatedInv] } = await client.query(`
       UPDATE business_invoices SET
         status = 'sent',
@@ -946,7 +956,7 @@ async function sendHelperInvoice(req, res) {
         updated_at = NOW()
       WHERE id = $1
       RETURNING *
-    `, [inv.id, publicTokenForSend]);
+    `, [inv.id, storedPublicTokenForSend]);
 
     // Check if a user exists with the client_email
     let isInternalUser = false;
@@ -979,8 +989,7 @@ async function sendHelperInvoice(req, res) {
             body: `${helperName} has sent you an invoice for ${updatedInv.total}`,
             data: {
               invoiceId: inv.id,
-              publicToken: updatedInv.public_token,
-              action_url: `/invoices?invoiceId=${inv.id}`,
+                action_url: `/invoices?invoiceId=${inv.id}`,
             },
             action_url: `/invoices?invoiceId=${inv.id}`,
             idempotencyKey: `invoice-sent:${inv.id}:${user.id}`,
@@ -1002,7 +1011,7 @@ async function sendHelperInvoice(req, res) {
       );
       const helperName = helper ? `${helper.first_name} ${helper.last_name}` : 'Helper';
       const emailResult = await sendBusinessInvoiceEmail({
-        invoice: updatedInv,
+        invoice: { ...updatedInv, public_token: publicTokenForSend },
         recipientEmail: inv.client_email,
         issuerName: helperName,
         language: helper?.preferred_language || 'en',
@@ -1024,9 +1033,9 @@ async function sendHelperInvoice(req, res) {
     }
 
     return res.json({
-      invoice: updatedInv,
+      invoice: serializeInvoice(updatedInv),
       isInternalUser,
-      publicToken: updatedInv.public_token,
+      publicToken: publicTokenForSend,
     });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -1069,7 +1078,7 @@ async function voidInvoice(req, res) {
     `, [voidNote, req.params.invoiceId, access.id]);
 
     await notifyInvoiceOwner(access.owner_id, inv, 'business_invoice_voided');
-    return res.json({ invoice: inv });
+    return res.json({ invoice: serializeInvoice(inv) });
   } catch (err) {
     logger.error('voidInvoice error', { err: err.message });
     return res.status(500).json({ error: 'Failed to void invoice' });
@@ -1122,7 +1131,7 @@ async function voidHelperInvoice(req, res) {
       RETURNING *
     `, [voidNote, invoiceId, userId]);
 
-    return res.json({ invoice: inv });
+    return res.json({ invoice: serializeInvoice(inv) });
   } catch (err) {
     logger.error('voidHelperInvoice error', { err: err.message });
     return res.status(500).json({ error: 'Failed to void invoice' });

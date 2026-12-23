@@ -293,15 +293,18 @@ export default function InvoicesPage() {
                           </Link>
                         ) : null
                       ) : (
-                        invoice.public_token ? (
-                          <Link
-                            to={`/invoice/p/${invoice.public_token}`}
-                            className="invoices-pay-link"
-                            title={t('invoices.viewAndPay', { defaultValue: 'View & pay' })}
-                          >
-                            <CreditCard size={16} />
-                          </Link>
-                        ) : null
+                        // D-2823: authenticated payer opens the in-app
+                        // detail/pay modal; no public bearer link is
+                        // read back into the inbox.
+                        <button
+                          type="button"
+                          onClick={() => setSelectedInvoice(invoice)}
+                          className="invoices-pay-link"
+                          title={t('invoices.viewAndPay', { defaultValue: 'View & pay' })}
+                          aria-label={t('invoices.viewAndPay', { defaultValue: 'View & pay' })}
+                        >
+                          <CreditCard size={16} />
+                        </button>
                       )
                     )}
                     {invoice.perspective !== 'received' && invoice.invoice_kind !== 'tool_rental' ? (

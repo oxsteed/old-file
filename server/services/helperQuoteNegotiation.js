@@ -8,6 +8,8 @@ const {sendNotification}=require('./notificationService');
 const logger=require('../utils/logger');
 const AppError=require('../utils/appError');
 const money=require('../validation/money');
+const {withoutBearerToken}=require('../security/bearerTokens');
+const stripQuote=row=>withoutBearerToken(row,'token','tokenOnFile'); // D-2822
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail=(status,code)=>{throw new AppError(code,status,code);};
 function id(value){if(!UUID.test(value||''))fail(400,'validation_failed');return value;}
@@ -80,7 +82,7 @@ async function create(jobId,userId,body){
   owner=await job(db,jobId,userId,{write:true,provider:true});
   if(body.expectedJobRevision!==owner.revision)fail(409,'job_revision_changed');
   const {rows:[prior]}=await db.query('SELECT * FROM helper_quotes WHERE helper_id=$1 AND client_request_id=$2',[userId,requestId]);
-  if(prior){if(prior.request_hash!==fingerprint)fail(409,'idempotency_conflict');return prior;}
+  if(prior){if(prior.request_hash!==fingerprint)fail(409,'idempotency_conflict');return stripQuote(prior);}
   const existing=await db.query("SELECT id FROM helper_quotes WHERE job_id=$1 AND helper_id=$2 AND negotiation_managed AND superseded_at IS NULL AND status IN ('sent','accepted')",[jobId,userId]);
   if(existing.rows.length)fail(409,'quote_exists');
   created=await insert(db,owner,userId,value,requestId,fingerprint);
@@ -97,7 +99,7 @@ async function revise(quoteId,userId,body){
   const row=found.row;owner=found.owner;
   if(String(row.helper_id)!==String(userId))fail(403,'forbidden');
   const {rows:[prior]}=await db.query('SELECT * FROM helper_quotes WHERE helper_id=$1 AND client_request_id=$2',[userId,requestId]);
-  if(prior){if(prior.request_hash!==fingerprint)fail(409,'idempotency_conflict');return prior;}
+  if(prior){if(prior.request_hash!==fingerprint)fail(409,'idempotency_conflict');return stripQuote(prior);}
   if(body.expectedJobRevision!==owner.revision)fail(409,'job_revision_changed');
   mutable(row,owner,body.expectedVersion,true,true);
   created=await insert(db,owner,userId,value,requestId,fingerprint,row);
@@ -116,7 +118,7 @@ async function respond(quoteId,userId,body){
   await helper(db,row.helper_id);
   if(row.status===body.status&&!row.superseded_at&&row.version===body.expectedVersion){
    const {rows:[prior]}=await db.query("SELECT id FROM bids WHERE job_id=$1 AND helper_id=$2 AND metadata->>'quote_id'=$3",[owner.id,row.helper_id,row.id]);
-   return {...row,bid_id:prior?.id||null};
+   return {...stripQuote(row),bid_id:prior?.id||null};
   }
   mutable(row,owner,body.expectedVersion);
   if(row.status!=='sent')fail(409,'quote_locked');
@@ -124,7 +126,7 @@ async function respond(quoteId,userId,body){
   const bidId=body.status==='accepted'?await bidFromAcceptedQuote(updated,db):null;
   if(body.status==='accepted'&&!bidId)fail(409,'bid_conflict');
   await db.query("UPDATE helper_quote_counters SET status='superseded' WHERE quote_id=$1 AND status='pending'",[row.id]);
-  changed={...updated,bid_id:bidId};
+  changed={...stripQuote(updated),bid_id:bidId};
   return changed;
  },'helper_quote_respond');
  if(changed)await notifyQuoteEvent({userId:changed.helper_id,type:body.status==='accepted'?'helper_quote_accepted':'helper_quote_declined',title:body.status==='accepted'?'Your quote was accepted':'Your quote was declined',body:body.status==='accepted'?'The customer accepted your quote.':'The customer declined your quote.',data:{job_id:owner.id,quote_id:changed.id,bid_id:changed.bid_id||null,total_cents:changed.total_cents,currency_code:changed.currency_code},actionUrl:`/jobs/${owner.id}`,key:`helper-quote-${body.status}:${changed.id}:${changed.version}`});
@@ -138,7 +140,7 @@ async function counter(quoteId,userId,body){
   const row=found.row;owner=found.owner;quoteRow=row;
   if(String(owner.client_id)!==String(userId))fail(403,'forbidden');
   const {rows:[prior]}=await db.query('SELECT * FROM helper_quote_counters WHERE customer_id=$1 AND request_id=$2',[userId,requestId]);
-  if(prior){if(prior.request_hash!==fingerprint)fail(409,'idempotency_conflict');return prior;}
+  if(prior){if(prior.request_hash!==fingerprint)fail(409,'idempotency_conflict');return stripQuote(prior);}
   mutable(row,owner,body.expectedVersion);
   const pending=await db.query("SELECT id FROM helper_quote_counters WHERE quote_id=$1 AND status='pending'",[row.id]);
   if(pending.rows.length)fail(409,'counter_pending');
@@ -164,7 +166,7 @@ async function counterRespond(counterId,userId,body){
   if(proposal.status!=='pending')fail(409,'counter_locked');
   const revised=body.status==='accepted'?await insert(db,owner,userId,terms(proposal),null,null,row):null;
   const {rows:[updated]}=await db.query('UPDATE helper_quote_counters SET status=$2,result_quote_id=$3 WHERE id=$1 RETURNING *',[counterId,body.status,revised?.id||null]);
-  changed={counter:updated,quote:revised};
+  changed={counter:updated,quote:revised}; // revised already stripped by insert()
   return changed;
  },'helper_counter_respond');
  if(changed)await notifyQuoteEvent({userId:owner.client_id,type:body.status==='accepted'?'helper_quote_counter_accepted':'helper_quote_counter_declined',title:body.status==='accepted'?'Counteroffer accepted':'Counteroffer declined',body:body.status==='accepted'?'The helper accepted your counteroffer and issued a revised quote.':'The helper declined your counteroffer. The original quote still stands.',data:{job_id:owner.id,quote_id:changed.quote?.id||quoteRow.id,counter_id:changed.counter.id},actionUrl:`/jobs/${owner.id}`,key:`helper-quote-counter-${body.status}:${changed.counter.id}`});
@@ -175,7 +177,7 @@ async function list(jobId,userId){
  const customer=String(owner.client_id)===String(userId);
  const {rows:quotes}=await pool.query(`SELECT hq.*, (SELECT b.id FROM bids b WHERE b.job_id=hq.job_id AND b.helper_id=hq.helper_id AND b.metadata->>'quote_id'=hq.id::text LIMIT 1) AS bid_id FROM helper_quotes hq WHERE hq.job_id=$1 AND hq.negotiation_managed AND ($2 OR hq.helper_id=$3) ORDER BY hq.created_at DESC,hq.id DESC LIMIT 200`,[jobId,customer,userId]);
  const {rows:counters}=await pool.query('SELECT * FROM helper_quote_counters WHERE quote_id=ANY($1::uuid[]) ORDER BY created_at DESC',[quotes.map(row=>row.id)]);
- return {quotes,counters,customer,currency_code:owner.currency_code||'USD',job_revision:owner.revision,open:['published','matched','negotiating'].includes(owner.status)};
+ return {quotes:quotes.map(stripQuote),counters,customer,currency_code:owner.currency_code||'USD',job_revision:owner.revision,open:['published','matched','negotiating'].includes(owner.status)};
 }
 async function templates(userId){await helper(pool,userId);return (await pool.query('SELECT id,name,currency_code,line_items,version FROM helper_material_templates WHERE helper_id=$1 ORDER BY created_at DESC LIMIT 50',[userId])).rows;}
 async function templateCreate(userId,body){

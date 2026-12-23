@@ -11,6 +11,7 @@ const request = require('supertest');
 const { mockQuery, resetMocks } = require('./setup');
 const { errorHandler } = require('../middleware/errorHandler');
 const { shareCart } = require('../controllers/sharedCartsController');
+const { hashBearerToken } = require('../security/bearerTokens');
 
 function buildApp(user = { id: 'helper-1', first_name: 'Sam', last_name: 'Helper' }) {
   const app = express();
@@ -39,7 +40,7 @@ describe('shareCart with conversationId', () => {
       })
       // 3. share insert
       .mockResolvedValueOnce({
-        rows: [{ id: 'share-1', share_token: 'tok_abc123', created_at: new Date().toISOString(), expires_at: null, can_modify: true }],
+        rows: [{ id: 'share-1', created_at: new Date().toISOString(), expires_at: null, can_modify: true }],
       })
       // 4. verifyConversationAccess (defense-in-depth inside postSharedCartMessage)
       .mockResolvedValueOnce({
@@ -62,7 +63,13 @@ describe('shareCart with conversationId', () => {
       .send({ cartId: 'cart-1', conversationId: 'conv-1', clientMessageId: 'cm-1' });
 
     expect(res.status).toBe(201);
-    expect(res.body.shareToken).toBe('tok_abc123');
+    // Shown once (D-2821): plaintext in this response only; the row
+    // stores its v1 hash and the card attachment carries no token.
+    expect(res.body.shareToken).toMatch(/^[a-f0-9]{64}$/);
+    const shareInsert = mockQuery.mock.calls.find(
+      ([sql]) => typeof sql === 'string' && sql.includes('INSERT INTO shared_carts')
+    );
+    expect(shareInsert[1][1]).toBe(hashBearerToken(res.body.shareToken));
     expect(res.body.messageId).toBe('msg-1');
 
     const messageInsert = mockQuery.mock.calls.find(
@@ -77,13 +84,13 @@ describe('shareCart with conversationId', () => {
     expect(attachments).toHaveLength(1);
     expect(attachments[0]).toMatchObject({
       type: 'shared_cart',
-      url: '/shared-cart/tok_abc123',
-      share_token: 'tok_abc123',
+      shared_cart_id: 'share-1',
       cart_name: 'Toilet job parts',
       item_count: 3,
       total_cents: 2747,
       currency: 'USD',
     });
+    expect(JSON.stringify(attachments)).not.toContain(res.body.shareToken);
     expect(params[4]).toBe('cm-1'); // idempotency key preserved
   });
 
@@ -91,7 +98,7 @@ describe('shareCart with conversationId', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ id: 'cart-1' }] })
       .mockResolvedValueOnce({
-        rows: [{ id: 'share-1', share_token: 'tok_xyz', created_at: new Date().toISOString(), expires_at: null, can_modify: true }],
+        rows: [{ id: 'share-1', created_at: new Date().toISOString(), expires_at: null, can_modify: true }],
       });
 
     const res = await request(buildApp())
