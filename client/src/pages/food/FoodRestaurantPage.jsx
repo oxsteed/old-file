@@ -1801,7 +1801,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
             <button
               type="button"
               onClick={() => setMenuRevision((value) => value + 1)}
-              className="min-h-[44px] rounded-xl border-0 bg-[#ff8c00] px-7 py-3 font-semibold text-white"
+              className="min-h-[44px] rounded-xl border-0 bg-[#ff8c00] px-7 py-3 font-semibold text-on-solid"
             >
               {t('common.retry')}
             </button>
