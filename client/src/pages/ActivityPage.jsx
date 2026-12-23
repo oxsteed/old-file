@@ -26,6 +26,7 @@ import { useAuth } from '../hooks/useAuth';
 import { formatDateTime, formatMoney } from '../lib/format';
 import { moneyMinor } from '../lib/moneyExact';
 import useNotifications from '../hooks/useNotifications';
+import { openNotificationDestination } from '../shared/notificationDestinations.js';
 import './ActivityPage.css';
 import ConfirmPaymentReceiptModal from '../components/ConfirmPaymentReceiptModal';
 
@@ -86,7 +87,11 @@ function money(amountCents, currencyCode, locale) {
 }
 
 function formatEventDetail(event) {
-  return event.detail || event.subtitle || event.description || '';
+  // D-2745: the card already renders subtitle as the body line. The
+  // old fallback to subtitle here printed every notification body
+  // twice (detail is null for notifications, subtitle is the body).
+  const detail = event.detail || event.description || '';
+  return detail && detail !== event.subtitle ? detail : '';
 }
 
 function eventFilterKey(event) {
@@ -138,9 +143,16 @@ function ActivityCard({ event, onOpen, onMarkRead }) {
   const isNotification = event.source === 'notification';
   const unread = Boolean(event.isUnread);
   const sourceKey = SOURCE_LABEL_KEYS[event.source];
-  const openTarget = () => {
-    // Tap-through marks a notification read (same rule as the bell panel).
-    if (isNotification && unread) onMarkRead?.(event);
+  const [markFailed, setMarkFailed] = useState(false);
+  const openTarget = async () => {
+    // D-2743: tap-through marks a notification read first (same rule
+    // as the bell panel) and only opens when the server confirmed;
+    // a failed mark leaves the row unread and says so.
+    setMarkFailed(false);
+    if (isNotification && unread) {
+      const marked = await onMarkRead?.(event);
+      if (marked === false) { setMarkFailed(true); return; }
+    }
     onOpen(event.actionUrl);
   };
   const amount = event.amountMinor != null ? money(event.amountMinor, event.currencyCode, i18n.language) : '';
@@ -167,6 +179,9 @@ function ActivityCard({ event, onOpen, onMarkRead }) {
             </p>
           )}
 
+          {markFailed && (
+            <p className="mt-3 text-sm text-red-600 dark:text-red-300" role="alert">{t('notificationPanel.markReadFailed')}</p>
+          )}
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <span className="ox-activity-chip inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide">
               {sourceKey ? t(`activity.${sourceKey}`) : t('activity.filters.all')}
@@ -561,13 +576,15 @@ export default function ActivityPage() {
   }, [bellUnread, syncLoadedPages]);
 
   const handleMarkRead = useCallback(async (event) => {
-    if (event.source !== 'notification') return;
+    if (event.source !== 'notification') return true;
     setEvents((prev) => prev.map((e) => (e.id === event.id ? { ...e, isUnread: false } : e)));
     try {
       await markNotificationRead(event.sourceId);
+      return true;
     } catch {
       setEvents((prev) => prev.map((e) => (e.id === event.id ? { ...e, isUnread: true } : e)));
       refreshNotifications?.();
+      return false;
     }
   }, [markNotificationRead]);
 
@@ -613,8 +630,9 @@ export default function ActivityPage() {
   );
 
   const handleOpen = useCallback((path) => {
-    if (!path) return;
-    navigate(path);
+    // D-2740: admin destinations are a separate document; the shared
+    // contract decides document vs SPA navigation.
+    openNotificationDestination(path, { navigate });
   }, [navigate]);
 
   const handleConfirm = useCallback((request) => {

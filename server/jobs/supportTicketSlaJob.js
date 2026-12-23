@@ -79,8 +79,12 @@ async function sweepSupportTicketSla(db) {
           escalationRound: roundKey,
           reescalation: Boolean(reescalation),
         },
-        action_url: '/admin/support',
-        idempotencyKeyPrefix: `support-ticket-sla:${ticket.id}:${roundKey}`,
+        action_url: `/admin/support/tickets/${ticket.id}`, // D-2744: the ticket itself, not the inbox list
+        // D-2747: first breach and re-escalation are distinct rounds
+        // with distinct keys; retries of the same round reuse the key
+        // and dedupe on delivery_key. (They used to share the
+        // escalated_at key, so the 4-hour re-alert was swallowed.)
+        idempotencyKeyPrefix: `support-ticket-sla:${ticket.id}:${reescalation ? 're' : 'first'}:${roundKey}`,
         recipientIds,
         dbClient: db,
       });

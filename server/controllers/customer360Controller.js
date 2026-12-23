@@ -279,13 +279,13 @@ exports.notifyWatchers = async ({ targetUserIds, eventType = 'dispute', refId, t
         type: 'watchlist_dispute',
         title: 'Watched user in a new dispute',
         body: title ? `Dispute opened on "${title}".` : 'A dispute was opened.',
-        action_url: `/disputes/${refId}`,
+        action_url: `/admin/disputes/${refId}`, // D-2744: watchers are admins; land in the admin document
       },
       ticket: {
         type: 'watchlist_ticket',
         title: 'Watched user opened a ticket',
         body: title ? `New support ticket: "${title}".` : 'A support ticket was opened.',
-        action_url: '/admin/support',
+        action_url: `/admin/support/tickets/${refId}`,
       },
       booking: {
         type: 'watchlist_booking',

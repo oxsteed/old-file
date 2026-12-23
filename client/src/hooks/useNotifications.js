@@ -30,20 +30,27 @@ function getStore(userId) {
   };
   const listeners = new Set();
   const update = patch => { state = { ...state, ...patch }; listeners.forEach(fn => fn()); };
-  const store = { refs: 0, mediaRefs: 0, pending: null, mediaPending: null, loaded: false, mediaLoaded: false,
+  // D-2743: mutation epoch. A list fetch that started before a
+  // mark-read/delete must not land after it and resurrect the old
+  // unread count (panel-open refresh racing the row click was how
+  // the badge stayed at 6 after opening a notification). Fetches
+  // capture the epoch; mutations bump it; stale results re-fetch.
+  const store = { refs: 0, mediaRefs: 0, pending: null, mediaPending: null, loaded: false, mediaLoaded: false, epoch: 0,
     subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn); },
     getSnapshot: () => state,
     refresh: async () => {
       if (!userId) return;
       if (store.pending) return store.pending;
+      const epoch = store.epoch;
       store.pending = (async () => {
         try {
           const { data } = await getAccountSnapshot(userId, '/notifications', { limit: 100 });
+          if (epoch !== store.epoch) { store.pending = null; return store.refresh(); }
           const rows = Array.isArray(data) ? data : data?.notifications || [];
           store.loaded = true;
           update({ notifications: rows, unreadCount: data?.unread_count ?? unreadOf(rows), loading: false, error: false });
-        } catch { update({ loading: false, error: true }); }
-        finally { store.pending = null; }
+        } catch { if (epoch === store.epoch) update({ loading: false, error: true }); }
+        finally { if (epoch === store.epoch) store.pending = null; }
       })();
       return store.pending;
     },
@@ -53,23 +60,30 @@ function getStore(userId) {
     refreshMedia: async () => {
       if (!userId) return;
       if (store.mediaPending) return store.mediaPending;
+      const epoch = store.epoch;
       store.mediaPending = (async () => {
         try {
           const { data } = await getAccountSnapshot(userId, '/notifications', { limit: 100, scope: 'media' });
+          if (epoch !== store.epoch) { store.mediaPending = null; return store.refreshMedia(); }
           const rows = Array.isArray(data) ? data : data?.notifications || [];
           store.mediaLoaded = true;
           update({ mediaNotifications: rows, mediaUnreadCount: data?.unread_count ?? unreadOf(rows), mediaLoading: false, mediaError: false });
-        } catch { update({ mediaLoading: false, mediaError: true }); }
-        finally { store.mediaPending = null; }
+        } catch { if (epoch === store.epoch) update({ mediaLoading: false, mediaError: true }); }
+        finally { if (epoch === store.epoch) store.mediaPending = null; }
       })();
       return store.mediaPending;
     },
     markAsRead: async id => {
-      await api.put(`/notifications/${id}/read`);
+      const { data } = await api.put(`/notifications/${id}/read`);
+      store.epoch += 1;
       invalidateAccountSnapshots(userId);
       store.read(id);
+      // The server count is authoritative; the local decrement in
+      // read() is only the optimistic bridge until this lands.
+      if (Number.isFinite(data?.unread_count)) update({ unreadCount: data.unread_count });
       if (store.refs) void store.refresh();
       if (store.mediaRefs) void store.refreshMedia();
+      return data;
     },
     read: id => {
       const wasUnread = state.notifications.some(n => String(n.id) === String(id) && n.is_read === false);
@@ -83,14 +97,20 @@ function getStore(userId) {
       });
     },
     markAllAsRead: async (scope) => {
-      await api.put('/notifications/read-all', null, { params: scope ? { scope } : undefined });
+      const { data } = await api.put('/notifications/read-all', null, { params: scope ? { scope } : undefined });
+      store.epoch += 1;
       invalidateAccountSnapshots(userId);
+      if (!scope && Number.isFinite(data?.unread_count)) update({ unreadCount: data.unread_count });
+      if (scope === 'media' && Number.isFinite(data?.unread_count)) update({ mediaUnreadCount: data.unread_count });
       if (store.refs) await store.refresh();
       if (store.mediaRefs) await store.refreshMedia();
     },
     deleteNotification: async id => {
-      await api.delete(`/notifications/${id}`); invalidateAccountSnapshots(userId);
+      const { data } = await api.delete(`/notifications/${id}`);
+      store.epoch += 1;
+      invalidateAccountSnapshots(userId);
       store.read(id); store.remove(id);
+      if (Number.isFinite(data?.unread_count)) update({ unreadCount: data.unread_count });
     },
     remove: id => update({
       notifications: state.notifications.filter(n => String(n.id) !== String(id)),
@@ -159,7 +179,7 @@ export default function useNotifications(scope = null) {
   }, [store, socket, userId, scope]);
   const safe = action => (...args) => action(...args).catch(() => {});
   if (scope === 'media') {
-    return { ...state, notifications: state.mediaNotifications, unreadCount: state.mediaUnreadCount, loading: state.mediaLoading, error: state.mediaError, refresh: store.refreshMedia, markAsRead: safe(store.markAsRead), markAllAsRead: safe(() => store.markAllAsRead(scope)), deleteNotification: safe(store.deleteNotification) };
+    return { ...state, notifications: state.mediaNotifications, unreadCount: state.mediaUnreadCount, loading: state.mediaLoading, error: state.mediaError, refresh: store.refreshMedia, markAsRead: safe(store.markAsRead), markAllAsRead: safe(() => store.markAllAsRead(scope)), deleteNotification: safe(store.deleteNotification), markAsReadOrThrow: store.markAsRead };
   }
   // Review follow-up (D-2197): the safe wrappers swallow failures, which
   // left Activity's rollback dead. Expose the throwing versions too so a

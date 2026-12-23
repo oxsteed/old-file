@@ -43,7 +43,7 @@ describe('GET /notifications scope=media', () => {
       { id: 202, type: 'media_like', title: 'Like', is_read: true, created_at: '2026-11-01T00:00:00.000Z', read_at: '2026-11-02T00:00:00.000Z' },
     ];
     mockQuery.mockImplementation(async (sql) => {
-      if (String(sql).includes('COUNT(*)')) return { rows: [{ count: '1' }] };
+      if (String(sql).includes('COUNT(*)')) return { rows: [{ unread_count: '1', total_count: '2' }] }; // D-2743 count shape
       return { rows: mediaRows };
     });
 
@@ -51,7 +51,11 @@ describe('GET /notifications scope=media', () => {
     expect(res.status).toBe(200);
     expect(res.body.scope).toBe('media');
     expect(res.body.limit).toBe(100);
-    expect(res.body.notifications).toEqual(mediaRows);
+    // D-2741/D-2742: rows are presented with repaired action_url +
+    // destination_kind (null here: fixtures carry no destination).
+    expect(res.body.notifications).toEqual(mediaRows.map((row) => ({
+      ...row, action_url: null, destination_kind: null,
+    })));
     expect(res.body.unread_count).toBe(1);
 
     // The list query scopes by type server-side (not a client filter).
@@ -65,7 +69,7 @@ describe('GET /notifications scope=media', () => {
 
   test('without scope the list query has no media type filter', async () => {
     mockQuery.mockImplementation(async (sql) => {
-      if (String(sql).includes('COUNT(*)')) return { rows: [{ count: '0' }] };
+      if (String(sql).includes('COUNT(*)')) return { rows: [{ unread_count: '0', total_count: '0' }] };
       return { rows: [] };
     });
 

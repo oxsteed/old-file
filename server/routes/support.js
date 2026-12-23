@@ -70,6 +70,7 @@ router.post('/public/conversations/:conversationId/reopen', conversationMessageL
 
 // Public/customer ticket entry point. Guests can create tickets, and signed-in
 // users are linked automatically when a valid bearer token is present.
+router.get('/areas', authenticatedLimiter, optionalAuth, supportTicketController.getSupportAreas);
 router.post('/request', authenticatedLimiter, optionalAuth, supportTicketController.submitSupportRequest);
 
 // All routes require authentication

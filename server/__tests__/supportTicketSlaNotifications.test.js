@@ -61,7 +61,7 @@ test('sends a persistent staff notification per first-escalation breach', async 
   expect(result).toEqual(expect.objectContaining({ escalated: 1, reescalated: 0 }));
   expect(notifySupportStaff).toHaveBeenCalledWith(expect.objectContaining({
     type: 'support_sla_breach',
-    action_url: '/admin/support',
+    action_url: '/admin/support/tickets/7',
     data: expect.objectContaining({ supportTicketId: '7', ticketNumber: 'T-7' }),
   }));
   expect(notifySupportStaff.mock.calls[0][0].idempotencyKeyPrefix)

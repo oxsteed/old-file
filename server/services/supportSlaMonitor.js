@@ -106,7 +106,7 @@ async function runSupportSlaMonitor() {
         if (row.agent_user_id) {
           const result = await sendNotification({
             userId: row.agent_user_id,
-            type: 'support_sla_breach',
+            type: 'support_conversation_sla_breach', // D-2747: distinct from ticket SLA; same type/title read as duplicates
             title: 'Support SLA breached',
             body: `${firstResponseBreach ? 'First response' : 'Resolution'} SLA breached for ${row.subject || 'a support conversation'}.`,
             data: { conversationId: row.id, priority: row.priority },

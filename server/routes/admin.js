@@ -701,7 +701,7 @@ router.get('/export/:type',          requireAdmin, requirePermission('export_dat
 // SUPPORT TICKETS (admin + super_admin)
 // ══════════════════════════════════════════════════════════════
 
-router.get('/support/stats',                          requireAdmin, requirePermission('manage_support'), supportCtrl.getStats);
+router.get('/support/stats',                          requireAdmin, requirePermission('manage_support'), loadAssignedRegions, supportCtrl.getStats);
 // AI support chat quality: deflection, handoff and thumbs-down rates by page
 // and locale (aggregates only; no user data).
 router.get('/support/ai-chat-metrics',                requireAdmin, requirePermission('manage_support'), require('../controllers/chatController').supportChatMetrics);
