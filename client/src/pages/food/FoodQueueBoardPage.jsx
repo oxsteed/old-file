@@ -78,7 +78,7 @@ export default function FoodQueueBoardPage({managedBoard=null,managedStatus='onl
   const showOffline = offline || (managedBoard ? managedStatus !== 'online' : error);
 
   return (
-    <div className="fd-screen" ref={rootRef}>
+    <div className="fd-screen ox-density-kiosk" ref={rootRef}>
       <div className="fd-screen-header">
         <TenantIdentity
           name={board?.restaurant?.display_name}

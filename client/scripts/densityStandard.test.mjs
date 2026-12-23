@@ -45,3 +45,10 @@ test('merchant IA: live pulse, setup vs live, sticky mobile alert', () => {
     assert.ok(catalog.food.merchantHome.setupMode, lang);
   }
 });
+
+test('density depth: kitchen, kiosk, queue are kiosk; inventory operator', () => {
+  assert.match(read('src/pages/food/FoodKitchenPage.jsx'), /fd-screen ox-density-kiosk/);
+  assert.match(read('src/pages/food/FoodKioskPage.jsx'), /fd-screen ox-density-kiosk/);
+  assert.match(read('src/pages/food/FoodQueueBoardPage.jsx'), /fd-screen ox-density-kiosk/);
+  assert.match(read('src/pages/food/RestaurantInventoryPage.jsx'), /fd-page ox-density-operator/);
+});

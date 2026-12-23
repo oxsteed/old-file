@@ -439,7 +439,7 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
 
   if (creditAttempt || creditReceipt) {
     return (
-      <div className="fd-screen" ref={rootRef}>
+      <div className="fd-screen ox-density-kiosk" ref={rootRef}>
         <KioskOverlays rootRef={rootRef} offline={offline} />
         <section className="fd-kiosk-start" aria-live="polite" data-track-private>
           <h1>{f(creditReceipt ? "creditReceipt" : "creditChecking")}</h1>
@@ -577,7 +577,7 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
 
   if (step === "mode") {
     return (
-      <div className="fd-screen" ref={rootRef}>
+      <div className="fd-screen ox-density-kiosk" ref={rootRef}>
         <KioskOverlays rootRef={rootRef} offline={offline} />
         <div className="fd-screen-header">
           <TenantIdentity
@@ -640,7 +640,7 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
   }
 
   return (
-    <div className="fd-screen" ref={rootRef}>
+    <div className="fd-screen ox-density-kiosk" ref={rootRef}>
       <KioskOverlays rootRef={rootRef} offline={offline} />
       <div className="fd-screen-header">
         <TenantIdentity
