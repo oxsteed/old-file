@@ -2342,6 +2342,7 @@
   "adminAgreementCsvDownloaded": "CSV istwa akò Credit yo telechaje.",
   "adminAgreementCsvFailed": "Nou pa ka ekspòte akò Credit yo.",
   "cards": {
+    "hideSecret": "Kache",
     "backToCredit": "Retounen nan OxSteed Credit",
     "eyebrow": "OxSteed Credit",
     "title": "Kat mwen yo",
