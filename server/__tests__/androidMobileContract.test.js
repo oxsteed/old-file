@@ -33,3 +33,19 @@ test('HIGH3: session token clears only on unauthorized refresh', () => {
   expect(clears.length).toBe(3);
   expect(src).not.toMatch(/catch \(_: Exception\) \{\s*\/\/ Expired\/revoked refresh or offline/);
 });
+
+test('HIGH5: server push payload carries the deep_link/channel Android reads', () => {
+  const { normalizeData, channelForType } = require('../services/mobilePushService');
+  const data = normalizeData({}, '/wallet', 42, 'payment_received');
+  expect(data.deep_link).toBe('/wallet');
+  expect(data.url).toBe('/wallet');
+  expect(data.channel).toBe('money');
+  expect(data.type).toBe('payment_received');
+  expect(channelForType('food_order_ready')).toBe('orders');
+  expect(channelForType('new_message')).toBe('messages');
+  expect(channelForType('job_bid')).toBe('jobs');
+  expect(channelForType('system_notice')).toBe('system');
+  const kt = fs.readFileSync(path.join(__dirname, '..', '..', 'android/app/src/fcm/java/com/oxsteed/push/OxSteedMessagingService.kt'), 'utf8');
+  expect(kt).toMatch(/data\["deep_link"\]/);
+  expect(kt).toMatch(/data\["channel"\]/);
+});
