@@ -69,7 +69,6 @@
 /* Item 88: reduced motion. The class is set from the saved pref; the media
    query covers users who set it at the OS level without a saved pref. */
 .msg-a11y-reduced-motion .messages-typing span,
-.msg-a11y-reduced-motion .messages-spinner,
 .msg-a11y-reduced-motion .animate-spin {
   animation: none;
 }
@@ -81,7 +80,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .messages-typing span,
-  .messages-spinner,
   .messages-thread .animate-spin {
     animation: none;
   }

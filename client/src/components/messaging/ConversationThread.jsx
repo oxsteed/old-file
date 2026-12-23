@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, Fragment } from 'react';
+import SkeletonRows from './SkeletonRows';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Archive, ArrowLeft, Bell, Calculator, ChevronDown, Files, Globe, Image, Info, MoreHorizontal, Paperclip, Phone, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star, Volume2, VolumeX, WifiOff } from 'lucide-react';
@@ -922,7 +923,7 @@ export default function ConversationThread({
   if (loading) {
     return (
       <div className="messages-thread-loading">
-        <div className="messages-spinner" />
+        <SkeletonRows count={6} />
       </div>
     );
   }
