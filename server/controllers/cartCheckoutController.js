@@ -122,7 +122,10 @@ async function listPendingOrders(cartId, userId) {
             mt.payment_intent_id, mt.status AS transaction_status,
             pr.code AS promo_code
        FROM marketplace_orders o
-       LEFT JOIN marketplace_transactions mt ON mt.order_id = o.id
+       LEFT JOIN LATERAL (
+         SELECT payment_intent_id, status FROM marketplace_transactions
+          WHERE order_id = o.id ORDER BY created_at DESC, id DESC LIMIT 1
+       ) mt ON TRUE
        LEFT JOIN promo_redemptions pr
          ON pr.surface = 'marketplace' AND pr.reference_id = o.id::text
         AND pr.status <> 'reversed'
@@ -366,6 +369,9 @@ async function quotePromo(req, res) {
   } catch (error) {
     if (error && typeof error.code === 'string' && error.code.startsWith('promo_')) {
       return sendValidationError(res, { discountCode: error.message || 'Promo code could not be applied' });
+    }
+    if (error && typeof error.code === 'string' && error.code.startsWith('checkout_')) {
+      return sendError(res, error.status || 409, error.message, error.code);
     }
     logger.error('Error quoting promo', { error });
     return sendError(res, 500, 'Failed to quote promo code');
