@@ -414,10 +414,15 @@ html:not(.dark),
     -moz-osx-font-smoothing: grayscale;
   }
 
+  /* Theme flips are atomic (D-2920): body carries no background or
+     color transition. Token surfaces flip in the same frame, so a
+     lagging body transition left alpha panels (bg-surf-*-900/70)
+     compositing over the previous theme and transiently dropped
+     neutral text below 4.5:1 mid-flip. The contrast gate bans a
+     body transition returning. */
   body {
     background-color: var(--color-bg);
     color: var(--color-text);
-    transition: background-color 0.25s ease, color 0.25s ease;
   }
 
   /* Placeholder and disabled legibility floors are token/base rules,
