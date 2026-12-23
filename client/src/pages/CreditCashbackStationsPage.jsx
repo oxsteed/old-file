@@ -5,6 +5,7 @@ import api from '../api/axios';
 import './CreditCashbackStationsPage.css';
 import QRCodeStyling from 'qr-code-styling';
 import StationPinForm from '../components/pins/StationPinForm';
+import SectionLoadError from '../components/SectionLoadError';
 import { speechLangFor, pickVoice, creoleVoiceMissing } from './creditVoice';
 
 // Credit cashback wallet + OxSteed Stations (approved spec 2026-12-15).
@@ -52,6 +53,8 @@ export default function CreditCashbackStationsPage() {
   const [circleForm, setCircleForm] = useState({ name: '', amount: '', currencyCode: 'HTG', cycleDays: '30' });
   const [memberQuery, setMemberQuery] = useState('');
   const [memberResults, setMemberResults] = useState([]);
+  const [memberSearchRetry, setMemberSearchRetry] = useState(0);
+  const memberResultsQueryRef = useRef('');
   const [selectedMembers, setSelectedMembers] = useState([]);
   const [circleCreateKey, setCircleCreateKey] = useState(null);
   const [confirm, setConfirm] = useState(() => ({
@@ -81,39 +84,115 @@ export default function CreditCashbackStationsPage() {
   const [inventoryForm, setInventoryForm] = useState({ amount: '', currencyCode: 'HTG' });
   const [feedback, setFeedback] = useState({});
   const autoRetriedRef = useRef(false);
-
-  const load = useCallback(async () => {
+  // Section honesty (D-3040..D-3041): every secondary read settles
+  // independently. A failure is named with SectionLoadError (common
+  // keys) and a retry that reruns the exact fetch; stale rows for the
+  // same context stay, and no section renders false-empty, absent, or
+  // zero because a fetch failed. Money movement is unchanged.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const markSectionError = useCallback((section) => {
+    setSectionErrors((current) => (current[section] ? current : { ...current, [section]: true }));
+  }, []);
+  const clearSectionError = useCallback((section) => {
+    setSectionErrors((current) => {
+      if (!current[section]) return current;
+      const next = { ...current };
+      delete next[section];
+      return next;
+    });
+  }, []);
+  const loadWallet = useCallback(async () => {
     try {
-      const [w, f, m, fx, cs, tx] = await Promise.all([
-        api.get('/credit-cashback/wallet').then((r) => r.data).catch(() => null),
-        api.get('/credit-cashback/stations/finder').then((r) => r.data.stations || []),
-        api.get('/credit-cashback/stations/mine').then((r) => r.data.stations || []).catch(() => []),
-        api.get('/credit-cashback/stations/fx-rates').then((r) => r.data.rates || []).catch(() => []),
-        api.get('/credit-cashback/circles').then((r) => r.data.circles || []).catch(() => []),
-        api.get('/credit-cashback/stations/my-transactions').then((r) => r.data.transactions || []).catch(() => []),
-      ]);
-      setWallet(w); setStations(f); setMine(m); setFxRates(fx); setCircles(cs); setMyTx(tx);
+      const r = await api.get('/credit-cashback/wallet');
+      setWallet(r.data); clearSectionError('wallet');
+    } catch { markSectionError('wallet'); }
+  }, [clearSectionError, markSectionError]);
+  const loadFinder = useCallback(async () => {
+    try {
+      const r = await api.get('/credit-cashback/stations/finder');
+      setStations(r.data.stations || []); clearSectionError('finder');
+    } catch { markSectionError('finder'); }
+  }, [clearSectionError, markSectionError]);
+  const loadMine = useCallback(async () => {
+    try {
+      const r = await api.get('/credit-cashback/stations/mine');
+      const m = r.data.stations || [];
+      setMine(m); clearSectionError('mine');
       setSelectedStationId((current) => (m.some((st) => st.id === current) ? current : (m[0]?.id || '')));
-    } catch { setError(t('cashback.error')); }
-  }, [t]);
+    } catch { markSectionError('mine'); }
+  }, [clearSectionError, markSectionError]);
+  const loadFxRates = useCallback(async () => {
+    try {
+      const r = await api.get('/credit-cashback/stations/fx-rates');
+      setFxRates(r.data.rates || []); clearSectionError('fxRates');
+    } catch { markSectionError('fxRates'); }
+  }, [clearSectionError, markSectionError]);
+  const loadCircles = useCallback(async () => {
+    try {
+      const r = await api.get('/credit-cashback/circles');
+      setCircles(r.data.circles || []); clearSectionError('circles');
+    } catch { markSectionError('circles'); }
+  }, [clearSectionError, markSectionError]);
+  const loadMyTx = useCallback(async () => {
+    try {
+      const r = await api.get('/credit-cashback/stations/my-transactions');
+      setMyTx(r.data.transactions || []); clearSectionError('myTx');
+    } catch { markSectionError('myTx'); }
+  }, [clearSectionError, markSectionError]);
+  const load = useCallback(async () => {
+    await Promise.all([loadWallet(), loadFinder(), loadMine(), loadFxRates(), loadCircles(), loadMyTx()]);
+  }, [loadWallet, loadFinder, loadMine, loadFxRates, loadCircles, loadMyTx]);
   useEffect(() => { load(); }, [load]);
   const selectedStation = mine.find((st) => st.id === selectedStationId) || null;
+  // Workspace and claims belong to one station: rows for another
+  // station are not stale, they are wrong, so a station switch clears
+  // them; a same-station refresh failure keeps them and is named.
+  const workspaceStationRef = useRef('');
+  const loadStationWorkspace = useCallback(async (stationId) => {
+    if (!stationId) return;
+    try {
+      const r = await api.get(`/credit-cashback/stations/${stationId}/workspace`);
+      if (workspaceStationRef.current !== stationId) return;
+      setWorkspace(r.data); clearSectionError('workspace');
+    } catch {
+      if (workspaceStationRef.current === stationId) markSectionError('workspace');
+    }
+  }, [clearSectionError, markSectionError]);
+  const loadClaims = useCallback(async (stationId) => {
+    if (!stationId) return;
+    try {
+      const r = await api.get(`/credit-cashback/stations/${stationId}/claim-codes`);
+      if (workspaceStationRef.current !== stationId) return;
+      setClaims(r.data.claims || []); clearSectionError('claims');
+    } catch {
+      if (workspaceStationRef.current === stationId) markSectionError('claims');
+    }
+  }, [clearSectionError, markSectionError]);
   const loadWorkspace = useCallback(async (stationId) => {
-    if (!stationId) { setWorkspace(null); setClaims([]); return; }
-    const [ws, c] = await Promise.all([
-      api.get(`/credit-cashback/stations/${stationId}/workspace`).then((r) => r.data).catch(() => null),
-      api.get(`/credit-cashback/stations/${stationId}/claim-codes`).then((r) => r.data.claims || []).catch(() => []),
-    ]);
-    setWorkspace(ws); setClaims(c);
-  }, []);
+    if (!stationId) {
+      workspaceStationRef.current = '';
+      setWorkspace(null); setClaims([]);
+      clearSectionError('workspace'); clearSectionError('claims');
+      return;
+    }
+    if (workspaceStationRef.current !== stationId) {
+      workspaceStationRef.current = stationId;
+      setWorkspace(null); setClaims([]);
+      clearSectionError('workspace'); clearSectionError('claims');
+    }
+    await Promise.all([loadStationWorkspace(stationId), loadClaims(stationId)]);
+  }, [clearSectionError, loadStationWorkspace, loadClaims]);
   useEffect(() => { loadWorkspace(selectedStationId); }, [loadWorkspace, selectedStationId]);
-  useEffect(() => {
-    api.get('/credit-cashback/pin')
-      .then((r) => setPinStatus({
+  const loadPinStatus = useCallback(async () => {
+    try {
+      const r = await api.get('/credit-cashback/pin');
+      setPinStatus({
         pinSet: Boolean(r.data?.pinSet), pinLocked: Boolean(r.data?.pinLocked),
-      }))
-      .catch(() => setPinStatus(null));
-  }, []);
+      });
+      clearSectionError('pin');
+    } catch { markSectionError('pin'); }
+  }, [clearSectionError, markSectionError]);
+  useEffect(() => { loadPinStatus(); }, [loadPinStatus]);
 
   // Creole voice (D-2374): ht-HT with a matching device voice, or an
   // honest no-voice note. Never Creole text through a French voice.
@@ -140,7 +219,7 @@ export default function CreditCashbackStationsPage() {
   const run = async (fn) => {
     setError(''); setNotice('');
     try { await fn(); setNotice(t('cashback.success')); await load(); await loadWorkspace(selectedStationId); }
-    catch (e) { setError(e?.response?.data?.error || t('cashback.error')); }
+    catch { setError(t('cashback.error')); }
   };
 
   const knownPinNotSet = Boolean(pinStatus && !pinStatus.pinSet);
@@ -167,9 +246,9 @@ export default function CreditCashbackStationsPage() {
       });
       setPreview(r.data);
       return true;
-    } catch (e) {
+    } catch {
       setPreview(null);
-      setError(e?.response?.data?.error || t('cashback.error'));
+      setError(t('cashback.error'));
       return false;
     } finally { setPreviewing(false); }
   }, [t]);
@@ -254,15 +333,27 @@ export default function CreditCashbackStationsPage() {
   });
   useEffect(() => {
     const q = memberQuery.trim();
-    if (q.length < 2) { setMemberResults([]); return undefined; }
+    if (q.length < 2) {
+      memberResultsQueryRef.current = '';
+      setMemberResults([]); clearSectionError('memberSearch');
+      return undefined;
+    }
     const timer = setTimeout(() => {
       api.get('/credit-cashback/circles/member-search', { params: { q } })
-        .then((r) => setMemberResults((r.data.members || [])
-          .filter((m) => !selectedMembers.some((sel) => sel.id === m.id))))
-        .catch(() => setMemberResults([]));
+        .then((r) => {
+          memberResultsQueryRef.current = q;
+          setMemberResults((r.data.members || [])
+            .filter((m) => !selectedMembers.some((sel) => sel.id === m.id)));
+          clearSectionError('memberSearch');
+        })
+        .catch(() => {
+          // Results for a different query are wrong, not stale.
+          if (memberResultsQueryRef.current !== q) setMemberResults([]);
+          markSectionError('memberSearch');
+        });
     }, 300);
     return () => clearTimeout(timer);
-  }, [memberQuery, selectedMembers]);
+  }, [memberQuery, selectedMembers, memberSearchRetry, clearSectionError, markSectionError]);
   const invitedCircles = circles.filter((c) => c.my_status === 'invited' && c.status === 'forming');
   const detailFirstRecipient = circleDetail
     ? circleDetail.members.find((m) => String(m.user_id) === String(circleDetail.terms.firstRecipientUserId))
@@ -282,7 +373,8 @@ export default function CreditCashbackStationsPage() {
 
       <section aria-label={t('cashback.bonusBalance')}>
         <h2>{t('cashback.bonusBalance')}</h2>
-        {!wallet?.balances?.length && <p>{t('cashback.emptyBonus')}</p>}
+        {sectionErrors.wallet && <SectionLoadError compact onRetry={loadWallet} />}
+        {!wallet?.balances?.length && !sectionErrors.wallet && <p>{t('cashback.emptyBonus')}</p>}
         {wallet?.balances?.map((b) => (
           <div key={b.currencyCode}>
             <strong>{money(b.spendableMinor, b.currencyCode, i18n.language)}</strong>
@@ -313,16 +405,20 @@ export default function CreditCashbackStationsPage() {
 
       <section aria-label={t('cashback.pin')}>
         <h2>{t('cashback.pin')}</h2>
-        <p>{pinStatus == null ? t('cashback.pinStatusUnknown')
-          : pinStatus.pinLocked ? t('cashback.pinLockedStatus')
-          : pinStatus.pinSet ? t('cashback.pinSetStatus') : t('cashback.pinNotSetStatus')}</p>
+        {pinStatus == null && !sectionErrors.pin && <p>{t('cashback.pinStatusUnknown')}</p>}
+        {pinStatus != null && (
+          <p>{pinStatus.pinLocked ? t('cashback.pinLockedStatus')
+            : pinStatus.pinSet ? t('cashback.pinSetStatus') : t('cashback.pinNotSetStatus')}</p>
+        )}
+        {sectionErrors.pin && <SectionLoadError compact onRetry={loadPinStatus} />}
       </section>
 
       <section aria-label={t('cashback.stations')}>
         <h2>{t('cashback.finder')}</h2>
         <p>{t('cashback.parNote')} {t('cashback.receiptNote')}</p>
         <h3>{t('cashback.postedRates')}</h3>
-        {!fxRates.length && <p>{t('cashback.noPostedRates')}</p>}
+        {sectionErrors.fxRates && <SectionLoadError compact onRetry={loadFxRates} />}
+        {!fxRates.length && !sectionErrors.fxRates && <p>{t('cashback.noPostedRates')}</p>}
         <ul>
           {fxRates.map((r) => (
             <li key={`${r.baseCurrency}-${r.quoteCurrency}`}>
@@ -330,6 +426,7 @@ export default function CreditCashbackStationsPage() {
             </li>
           ))}
         </ul>
+        {sectionErrors.finder && <SectionLoadError compact onRetry={loadFinder} />}
         <ul>
           {stations.map((s) => (
             <li key={s.id}>
@@ -343,6 +440,7 @@ export default function CreditCashbackStationsPage() {
         </ul>
 
         <h3>{t('cashback.myStations')}</h3>
+        {sectionErrors.mine && <SectionLoadError compact onRetry={loadMine} />}
         <ul>
           {mine.map((s) => (
             <li key={s.id}>
@@ -419,6 +517,9 @@ export default function CreditCashbackStationsPage() {
                 ))}
               </select>
             </label>
+            {sectionErrors.workspace && (
+              <SectionLoadError compact onRetry={() => loadStationWorkspace(selectedStationId)} />
+            )}
             {selectedStation && (
               <>
                 <div>
@@ -441,7 +542,7 @@ export default function CreditCashbackStationsPage() {
                   )}
                 </div>
                 <h4>{t('cashback.inventoryTitle')}</h4>
-                {!workspace?.inventory?.length && <p>{t('cashback.inventoryEmpty')}</p>}
+                {!workspace?.inventory?.length && !sectionErrors.workspace && <p>{t('cashback.inventoryEmpty')}</p>}
                 <ul>
                   {(workspace?.inventory || []).map((i) => (
                     <li key={i.currencyCode}>
@@ -526,7 +627,7 @@ export default function CreditCashbackStationsPage() {
                   </form>
                 )}
                 <h4>{t('cashback.openSessions')}</h4>
-                {!workspace?.openSessions?.length && <p>{t('cashback.noOpenSessions')}</p>}
+                {!workspace?.openSessions?.length && !sectionErrors.workspace && <p>{t('cashback.noOpenSessions')}</p>}
                 <ul>
                   {(workspace?.openSessions || []).map((os) => (
                     <li key={os.id}>
@@ -540,7 +641,7 @@ export default function CreditCashbackStationsPage() {
                 {(workspace?.earnings || []).map((e) => (
                   <p key={e.currency_code}>{t('cashback.earnings')}: {money(Number(e.spread_and_discount), e.currency_code, i18n.language)}</p>
                 ))}
-                {!workspace?.transactions?.length && <p>{t('cashback.noStationTx')}</p>}
+                {!workspace?.transactions?.length && !sectionErrors.workspace && <p>{t('cashback.noStationTx')}</p>}
                 <ul>
                   {(workspace?.transactions || []).map((tx) => (
                     <li key={tx.id}>
@@ -561,7 +662,7 @@ export default function CreditCashbackStationsPage() {
                   ))}
                 </ul>
                 <h4>{t('cashback.complaintsTitle')}</h4>
-                {!workspace?.complaints?.length && <p>{t('cashback.noComplaints')}</p>}
+                {!workspace?.complaints?.length && !sectionErrors.workspace && <p>{t('cashback.noComplaints')}</p>}
                 <ul>
                   {(workspace?.complaints || []).map((c) => (
                     <li key={c.id}>{c.category} · {c.status}{c.body ? ` · ${c.body}` : ''}</li>
@@ -681,7 +782,10 @@ export default function CreditCashbackStationsPage() {
         {issuedCode && (
           <p role="status">{t('cashback.claimCodeOnce')} <strong>{issuedCode}</strong></p>
         )}
-        {!claims.length && selectedStation && <p>{t('cashback.claimEmpty')}</p>}
+        {sectionErrors.claims && selectedStation && (
+          <SectionLoadError compact onRetry={() => loadClaims(selectedStationId)} />
+        )}
+        {!claims.length && selectedStation && !sectionErrors.claims && <p>{t('cashback.claimEmpty')}</p>}
         <ul>
           {claims.map((c) => (
             <li key={c.id}>
@@ -716,7 +820,8 @@ export default function CreditCashbackStationsPage() {
       </section>
       <section aria-label={t('cashback.myStationTx')}>
         <h2>{t('cashback.myStationTx')}</h2>
-        {!myTx.length && <p>{t('cashback.noStationTx')}</p>}
+        {sectionErrors.myTx && <SectionLoadError compact onRetry={loadMyTx} />}
+        {!myTx.length && !sectionErrors.myTx && <p>{t('cashback.noStationTx')}</p>}
         <ul>
           {myTx.map((tx) => {
             const fb = feedback[tx.id] || {};
@@ -786,6 +891,7 @@ export default function CreditCashbackStationsPage() {
       <section aria-label={t('cashback.circles')} className="circle-section">
         <h2>{t('cashback.circles')}</h2>
         <p>{t('cashback.circleSubtitle')}</p>
+        {sectionErrors.circles && <SectionLoadError compact onRetry={loadCircles} />}
 
         {invitedCircles.length > 0 && (
           <>
@@ -822,7 +928,7 @@ export default function CreditCashbackStationsPage() {
         )}
 
         <h3>{t('cashback.circleMyCircles')}</h3>
-        {!circles.length && <p>{t('cashback.circleEmpty')}</p>}
+        {!circles.length && !sectionErrors.circles && <p>{t('cashback.circleEmpty')}</p>}
         <ul className="circle-list">
           {circles.map((c) => (
             <li key={c.id} className="circle-card">
@@ -957,7 +1063,10 @@ export default function CreditCashbackStationsPage() {
             <input value={memberQuery} onChange={(e) => setMemberQuery(e.target.value)} />
           </label>
           <p>{t('cashback.circleMemberSearchHint')}</p>
-          {memberQuery.trim().length >= 2 && !memberResults.length && (
+          {sectionErrors.memberSearch && (
+            <SectionLoadError compact onRetry={() => setMemberSearchRetry((n) => n + 1)} />
+          )}
+          {memberQuery.trim().length >= 2 && !memberResults.length && !sectionErrors.memberSearch && (
             <p>{t('cashback.circleSearchNoResults')}</p>
           )}
           <ul className="circle-list">
