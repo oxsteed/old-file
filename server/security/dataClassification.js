@@ -138,6 +138,13 @@ const OVERRIDES = {
   'public.learner_portfolio_links.token': ['S1', 'hashed', 'v1 bearer hash (D-2640); shown once at creation, list reads tokenOnFile only'],
   'public.learner_application_result_links.token': ['S1', 'hashed', 'v1 bearer hash (D-2640); shown once at creation, list reads tokenOnFile only'],
   'public.sms_opt_in_tokens.token': ['S1', 'hashed', 'HMAC hash of the 6-digit code under a server secret (D-2641); legacy bare hash dual-read until expiry'],
+  // Read-back public-link slice (D-2820..D-2823): shown once at
+  // issuance/rotation or replaced by authenticated access; writers
+  // store only the v1 hash, legacy plaintext dual-reads until swept.
+  'public.shared_carts.share_token': ['S1', 'hashed', 'v1 bearer <redacted> (D-2821); shown once at share, in-app reads are authenticated by share id, legacy plaintext dual-read until swept'],
+  'public.business_quotes.token': ['S1', 'hashed', 'v1 bearer <redacted> (D-2822); shown once at create/send/link rotation, chat cards carry no token, legacy plaintext dual-read until swept'],
+  'public.helper_quotes.token': ['S1', 'hashed', 'v1 bearer <redacted> (D-2822); chat cards carry no token, authenticated/guest access only, legacy plaintext dual-read until swept'],
+  'public.business_invoices.public_token': ['S1', 'hashed', 'v1 bearer <redacted> (D-2823); shown once at create/send, every send/resend/reminder rotates, payer inbox is authenticated, legacy plaintext dual-read until swept'],
   'public.users.reset_token': ['S1', 'hashed', 'v1 bearer hash (D-2640); legacy bare SHA-256 dual-read until expiry'],
   'public.users.email_change_old_token': ['S1', 'hashed', 'v1 bearer hash (D-2640); legacy bare SHA-256 dual-read until expiry'],
   'public.users.email_change_new_token': ['S1', 'hashed', 'v1 bearer hash (D-2640); legacy bare SHA-256 dual-read until expiry'],

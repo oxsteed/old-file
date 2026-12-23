@@ -1566,7 +1566,7 @@ export default function ConversationThread({
                               onAccepted={(data) => {
                                 const q = data?.quote || data;
                                 if (q?.kind && q?.id) {
-                                  setSchedulingQuote({ kind: q.kind, id: q.id, token: q.token });
+                                  setSchedulingQuote({ kind: q.kind, id: q.id }); // D-2822: authenticated, no token
                                   openThreadOverlay('schedule');
                                 }
                               }}
@@ -1820,7 +1820,6 @@ export default function ConversationThread({
                   const clientRequestId = pendingBookingRequestIdRef.current || createMessageRequestId();
                   pendingBookingRequestIdRef.current = clientRequestId;
                   const { data } = await api.post(`/chat/quotes/${schedulingQuote.kind}/${schedulingQuote.id}/schedule`, {
-                    token: schedulingQuote.token,
                     helperId,
                     businessId,
                     serviceId: slot.serviceId,

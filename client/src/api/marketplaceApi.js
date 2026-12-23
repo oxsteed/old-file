@@ -134,6 +134,12 @@ export const shareApi = {
   approveCart: (shareToken, notes) =>
     api.post(`/shared-carts/${shareToken}/approve`, { notes }),
 
+  // Authenticated by-id access (D-2821): conversation cards carry the
+  // share id only, never a usable token.
+  viewSharedCartById: (sharedCartId) => api.get(`/shared-carts/by-id/${sharedCartId}`),
+  approveCartById: (sharedCartId, notes) =>
+    api.post(`/shared-carts/by-id/${sharedCartId}/approve`, { notes }),
+
   // Analytics and management
   getShareAnalytics: (sharedCartId) =>
     api.get(`/shared-carts/${sharedCartId}/stats`),

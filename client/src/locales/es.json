@@ -29176,6 +29176,8 @@
     "toastCreated": "Cotización creada",
     "toastSaveFailed": "No se pudo guardar la cotización",
     "toastSent": "Cotización enviada",
+    "toastSentLinkCopied": "Cotización enviada. Enlace copiado.",
+    "toastLinkRotated": "Nuevo enlace copiado. El enlace anterior ya no funciona.",
     "toastSendFailed": "No se pudo enviar la cotización",
     "toastConverted": "Cotización convertida, redirigiendo a facturas",
     "toastConvertFailed": "No se pudo convertir la cotización",
@@ -29223,7 +29225,8 @@
       "edit": "Editar",
       "send": "Enviar",
       "delete": "Eliminar",
-      "convertToInvoice": "Convertir a factura"
+      "convertToInvoice": "Convertir a factura",
+      "copyLink": "Copiar un nuevo enlace público"
     }
   },
   "invest": {
@@ -49014,6 +49017,7 @@
   "wsReliability.encryption.sweepFailed": "La rotación falló; revise los registros del servidor.",
   "wsReliability.encryption.remainderTitle": "Fases restantes de cifrado",
   "wsReliability.encryption.bearerTokensRemaining": "Tokens al portador en texto plano restantes",
+  "wsReliability.encryption.bearerSurfacesRemaining": "Texto plano restante por superficie",
   "wsReliability.encryption.contactBlindIndexesRemaining": "Contactos pendientes sin índice ciego",
   "wsReliability.encryption.remainderNote": "Deuda en texto plano por fase, derivada del registro de clasificación de datos. Solo conteos.",
   "wsReliability.encryption.remainderDebt": "Columnas con deuda en texto plano",

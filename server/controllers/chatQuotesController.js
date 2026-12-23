@@ -14,13 +14,13 @@ const {
   buildQuoteMarker,
   buildShareMessageContent,
   buildRequestChangesMessage,
-  newQuoteToken,
   normalizeLineItems,
   calculateTotals,
   toPublicQuoteCard,
   toChatStatus,
 } = require('../services/chatQuotes');
 const { checkScheduleAgreementGate } = require('../services/chatAgreements');
+const { issueBearerToken, matchesBearerToken } = require('../security/bearerTokens');
 const bookingLifecycle = require('../services/bookingRequestLifecycle');
 const { mirrorLegacyMessage } = require('../services/businessConversationSync');
 const { enqueueConversationMessageNotifications } = require('../services/messageNotificationService');
@@ -333,7 +333,6 @@ exports.shareQuote = async (req, res, next) => {
           const existingMarker = buildQuoteMarker({
             kind,
             id: existingQuote.id,
-            token: existingQuote.token,
             status: existingQuote.status,
             totalCents: existingQuote.total_cents,
             title: existingQuote.title || existingCard.title,
@@ -376,7 +375,7 @@ exports.shareQuote = async (req, res, next) => {
       const validUntil = body.valid_until || body.validUntil || null;
       const clientName = String(body.client_name || body.clientName || 'Customer').trim().slice(0, 200);
       const clientEmail = String(body.client_email || body.clientEmail || '').trim().slice(0, 255) || null;
-      const token = newQuoteToken();
+      const { stored: storedToken } = issueBearerToken();
 
       if (kind === 'business') {
         const bid = body.businessId ?? businessId;
@@ -399,7 +398,7 @@ exports.shareQuote = async (req, res, next) => {
              RETURNING *`,
             [
               bid, clientName, clientEmail, title, JSON.stringify(normalized.items),
-              subtotal, taxRate, total, validUntil, token,
+              subtotal, taxRate, total, validUntil, storedToken,
               conversationId, guestSessionId, userId, clientRequestId,
             ],
           );
@@ -443,7 +442,7 @@ exports.shareQuote = async (req, res, next) => {
               validUntil,
               conversationId, guestSessionId,
               body.client_user_id || body.clientUserId || null,
-              clientName, clientEmail, title, token, clientRequestId,
+              clientName, clientEmail, title, storedToken, clientRequestId,
             ],
           );
           quote = rows[0] || null;
@@ -473,9 +472,9 @@ exports.shareQuote = async (req, res, next) => {
       quote = rows[0] || quote;
     } else {
       if (!quote.token) {
-        const token = newQuoteToken();
-        await pool.query('UPDATE helper_quotes SET token = $2 WHERE id = $1', [quote.id, token]);
-        quote.token = token;
+        const { stored: storedToken } = issueBearerToken();
+        await pool.query('UPDATE helper_quotes SET token = $2 WHERE id = $1', [quote.id, storedToken]);
+        quote.token = storedToken;
       }
       const { rows } = await pool.query(
         `UPDATE helper_quotes
@@ -493,7 +492,6 @@ exports.shareQuote = async (req, res, next) => {
     const marker = buildQuoteMarker({
       kind,
       id: quote.id,
-      token: quote.token,
       status: quote.status,
       totalCents: quote.total_cents,
       title: quote.title || card.title,
@@ -587,7 +585,7 @@ exports.getQuote = async (req, res, next) => {
     const userId = req.user?.id;
     let allowed = false;
 
-    if (token && quote.token && token === quote.token) allowed = true;
+    if (matchesBearerToken(token, quote.token)) allowed = true; // legacy marker dual-read (D-2822)
     if (userId) {
       if (kind === 'helper' && String(quote.helper_id) === String(userId)) allowed = true;
       if (kind === 'helper' && quote.client_user_id && String(quote.client_user_id) === String(userId)) allowed = true;
@@ -654,7 +652,7 @@ exports.respondQuote = async (req, res, next) => {
 
     let allowed = false;
     let participantConversation = null;
-    if (token && quote.token && token === quote.token) allowed = true;
+    if (matchesBearerToken(token, quote.token)) allowed = true; // legacy marker dual-read (D-2822)
     if (userId && quote.conversation_id) {
       const conv = await assertConversationParticipant(userId, quote.conversation_id, { writable: true });
       participantConversation = conv;
@@ -865,7 +863,7 @@ exports.reviseQuote = async (req, res, next) => {
     const { subtotal, tax, total } = calculateTotals(normalized.items, taxRate);
     const title = String(req.body?.title || parent.title || 'Service quote').trim().slice(0, 300);
     const validUntil = req.body?.valid_until || req.body?.validUntil || parent.valid_until || null;
-    const token = newQuoteToken();
+    const { stored: storedToken } = issueBearerToken();
     const nextVersion = (Number(parent.version) || 1) + 1;
 
     // Mark parent superseded
@@ -894,7 +892,7 @@ exports.reviseQuote = async (req, res, next) => {
           taxRate,
           total,
           validUntil,
-          token,
+          storedToken,
           parent.conversation_id,
           parent.guest_session_id,
           userId,
@@ -930,7 +928,7 @@ exports.reviseQuote = async (req, res, next) => {
           parent.client_name,
           parent.client_email,
           title,
-          token,
+          storedToken,
           parent.id,
           nextVersion,
           // P2-10-F05: carry the link so accept->schedule on a revised quote
@@ -958,7 +956,6 @@ exports.reviseQuote = async (req, res, next) => {
       const marker = buildQuoteMarker({
         kind,
         id: created.id,
-        token: created.token,
         status: created.status,
         totalCents: created.total_cents,
         title,
@@ -1046,7 +1043,7 @@ exports.scheduleFromQuote = async (req, res, next) => {
 
     let allowed = false;
     let participantConversation = null;
-    if (token && quote.token && token === quote.token) allowed = true;
+    if (matchesBearerToken(token, quote.token)) allowed = true; // legacy marker dual-read (D-2822)
     if (userId && quote.conversation_id) {
       const conv = await assertConversationParticipant(userId, quote.conversation_id, { writable: true });
       participantConversation = conv;

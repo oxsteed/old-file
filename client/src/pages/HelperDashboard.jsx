@@ -394,7 +394,7 @@ export default function HelperDashboard() {
       if (res.data?.notification_sent) {
         toast.success(t('helperDashboard.invoices.sentToClient'));
       } else {
-        const token = res.data?.public_token;
+        const token = res.data?.publicToken; // shown once at send (D-2823)
         const url = `${window.location.origin}/invoice/p/${token}`;
         toast.success(t('helperDashboard.invoices.sentWithLink', { url }));
       }
@@ -2499,7 +2499,7 @@ export default function HelperDashboard() {
                               {inv.status === 'draft' && (
                                 <button onClick={() => openEditInvoice(inv)} className="text-xs text-[var(--color-text-faint)] hover:text-[var(--color-text)] transition px-2 py-1 rounded hover:bg-[var(--color-surface-2)]" data-track="ui.2144c8cfa1.39">{t('common.edit')}</button>
                               )}
-                              <button onClick={() => window.open(`/invoice/p/${inv.public_token}`, '_blank', 'noopener,noreferrer')} className="text-xs text-fg-blue-muted hover:text-fg-blue-muted transition px-2 py-1 rounded hover:bg-blue-500/10" data-track="ui.2144c8cfa1.40">{t('common.view')}</button>
+                              <button onClick={() => window.open(`/invoices?invoiceId=${inv.id}`, '_blank', 'noopener,noreferrer')} className="text-xs text-fg-blue-muted hover:text-fg-blue-muted transition px-2 py-1 rounded hover:bg-blue-500/10" data-track="ui.2144c8cfa1.40">{t('common.view')}</button>
                               <button onClick={() => handleDeleteInvoice(inv.id)} className="text-xs text-fg-red-muted hover:text-fg-red-muted transition px-2 py-1 rounded hover:bg-red-500/10" data-track="ui.2144c8cfa1.41">{t('helperDashboard.delete')}</button>
                             </div>
                           </div>

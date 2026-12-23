@@ -6,6 +6,7 @@ const { verifyConversationAccess } = require('../utils/conversationAccess');
 const { enqueueConversationMessageNotifications } = require('../services/messageNotificationService');
 const { withTransaction } = require('../utils/transaction');
 const { emitDomainEvent } = require('../growth/emit');
+const { issueBearerToken, bearerTokenCandidates } = require('../security/bearerTokens');
 
 // F-18: shared-cart quantities are whole units in a sane range.
 const MAX_SHARED_CART_QUANTITY = 999;
@@ -32,7 +33,8 @@ async function postSharedCartMessage({
   conversationId,
   senderId,
   senderName,
-  shareToken,
+  sharedCartId,
+  cartId,
   clientMessageId = null,
 }) {
   const conversation = await verifyConversationAccess(conversationId, senderId, false, { action: 'reply' });
@@ -44,9 +46,9 @@ async function postSharedCartMessage({
             c.currency
        FROM shopping_carts c
        LEFT JOIN shopping_cart_items i ON i.cart_id = c.id
-      WHERE c.id = (SELECT cart_id FROM shared_carts WHERE share_token = $1)
+      WHERE c.id = $1
       GROUP BY c.id`,
-    [shareToken]
+    [cartId]
   );
   if (totals.rows.length === 0) {
     throw new Error('Shared cart not found when posting conversation message');
@@ -54,10 +56,12 @@ async function postSharedCartMessage({
   const { item_count: itemCount, total_cents: totalCents, currency } = totals.rows[0];
   const displayName = totals.rows[0].name || 'Parts list';
 
+  // D-2821: the card carries only the share id. Conversation
+  // participants open it through authenticated by-id access; no usable
+  // bearer <redacted> is copied into message attachments.
   const attachment = {
     type: 'shared_cart',
-    url: `/shared-cart/${shareToken}`,
-    share_token: shareToken,
+    shared_cart_id: sharedCartId,
     cart_name: displayName,
     item_count: Number(itemCount),
     total_cents: Number(totalCents),
@@ -123,7 +127,6 @@ const listMySharedCarts = async (req, res) => {
     const query = `
       SELECT
         sc.id,
-        sc.share_token,
         sc.cart_id,
         sc.shared_by,
         sc.customer_id,
@@ -159,7 +162,7 @@ const listMySharedCarts = async (req, res) => {
     sendSuccess(res, {
       sharedCarts: result.rows.map((row) => ({
         id: row.id,
-        shareToken: row.share_token,
+        tokenOnFile: true,
         cartId: row.cart_id,
         sharedBy: row.shared_by,
         sharedByName: row.shared_by_name,
@@ -177,7 +180,7 @@ const listMySharedCarts = async (req, res) => {
         totalCents: row.total_cents,
         currency: row.currency,
         itemCount: row.item_count,
-        reviewUrl: `/shared-cart/${row.share_token}`,
+        reviewUrl: `/shared-cart/by-id/${row.id}`,
       })),
       count: result.rows.length,
     });
@@ -185,13 +188,6 @@ const listMySharedCarts = async (req, res) => {
     logger.error('Error listing customer shared carts', err);
     sendError(res, 500, 'Failed to load shared carts');
   }
-};
-
-/**
- * Generate a secure share token for a cart
- */
-const generateShareToken = () => {
-  return crypto.randomBytes(32).toString('hex');
 };
 
 /**
@@ -220,15 +216,23 @@ const shareCart = async (req, res) => {
 
     // Verify conversation access BEFORE creating the share so a denied post
     // cannot leave an orphaned share behind.
+    let effectiveCustomerId = customerId || null;
     if (conversationId) {
       try {
-        await verifyConversationAccess(conversationId, helperId, false, { action: 'reply' });
+        const conversation = await verifyConversationAccess(conversationId, helperId, false, { action: 'reply' });
+        // D-2821: the card is opened by authenticated by-id access, so a
+        // conversation share binds to that conversation's customer when
+        // the caller did not name one (the parts-list panel does not).
+        if (!effectiveCustomerId && conversation.customer_id
+          && String(conversation.customer_id) !== String(helperId)) {
+          effectiveCustomerId = conversation.customer_id;
+        }
       } catch (accessErr) {
         return sendError(res, 403, 'You do not have access to this conversation');
       }
     }
 
-    const shareToken = generateShareToken();
+    const { token: shareToken, stored: storedShareToken } = issueBearerToken();
     const expiresAt = expiresInDays
       ? new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000)
       : null;
@@ -236,15 +240,15 @@ const shareCart = async (req, res) => {
     const query = `
       INSERT INTO shared_carts (cart_id, share_token, shared_by, customer_id, can_modify, expires_at)
       VALUES ($1, $2, $3, $4, $5, $6)
-      RETURNING id, share_token, created_at, expires_at, can_modify
+      RETURNING id, created_at, expires_at, can_modify
     `;
 
     const result = await withTransaction(pool, async (client) => {
       const inserted = await client.query(query, [
         cartId,
-        shareToken,
+        storedShareToken,
         helperId,
-        customerId || null,
+        effectiveCustomerId,
         canModify,
         expiresAt,
       ]);
@@ -260,7 +264,7 @@ const shareCart = async (req, res) => {
     logger.info('Cart shared', {
       cartId,
       helperId,
-      customerId: customerId || 'public',
+      customerId: effectiveCustomerId || 'public',
       expiresAt: expiresAt?.toISOString(),
     });
 
@@ -271,7 +275,8 @@ const shareCart = async (req, res) => {
         conversationId,
         senderId: helperId,
         senderName,
-        shareToken: shareRecord.share_token,
+        sharedCartId: shareRecord.id,
+        cartId,
         clientMessageId: clientMessageId || null,
       });
       postedMessageId = posted.messageId;
@@ -280,8 +285,10 @@ const shareCart = async (req, res) => {
 
     sendSuccess(res, {
       sharedCartId: shareRecord.id,
-      shareToken: shareRecord.share_token,
-      shareUrl: `${process.env.CLIENT_URL || 'http://localhost:5173'}/shared-cart/${shareRecord.share_token}`,
+      // Shown once (D-2821): only the v1 hash is stored, so this
+      // response is the one place the plaintext link exists.
+      shareToken,
+      shareUrl: `${process.env.CLIENT_URL || 'http://localhost:5173'}/shared-cart/${shareToken}`,
       expiresAt: shareRecord.expires_at,
       canModify: shareRecord.can_modify,
       messageId: postedMessageId,
@@ -292,41 +299,51 @@ const shareCart = async (req, res) => {
   }
 };
 
+
 /**
- * View a shared cart (public endpoint - no auth required)
+ * Resolve a share by public token (dual-read candidates, D-2821) or by
+ * authenticated share id (conversation card / customer list). By-id
+ * access is bound to the named customer or the sharer; an open link
+ * (no customer) has no by-id reader, only its shown-once token.
+ * Returns { row } or { status, error, code }.
+ */
+async function findSharedCart(req, columns) {
+  const byId = req.params.sharedCartId;
+  if (byId) {
+    if (!req.user?.id) return { status: 401, error: 'Authentication required' };
+    const { rows } = await pool.query(
+      `SELECT ${columns} FROM shared_carts sc
+        WHERE sc.id = $1 AND (sc.expires_at IS NULL OR sc.expires_at > NOW())`,
+      [byId]
+    );
+    const row = rows[0];
+    if (!row || !row.customer_id || !mayActOnSharedCart(row, req.user.id)) {
+      return { status: 404, error: 'Shared cart not found or link has expired' };
+    }
+    return { row };
+  }
+  const candidates = bearerTokenCandidates(req.params.shareToken);
+  if (!candidates.length) return { status: 404, error: 'Shared cart not found or link has expired' };
+  const { rows } = await pool.query(
+    `SELECT ${columns} FROM shared_carts sc
+      WHERE sc.share_token = ANY($1::text[])
+        AND (sc.expires_at IS NULL OR sc.expires_at > NOW())`,
+    [candidates]
+  );
+  if (!rows[0]) return { status: 404, error: 'Shared cart not found or link has expired' };
+  return { row: rows[0] };
+}
+
+/**
+ * View a shared cart (public token, or authenticated by-id)
  * GET /api/shared-carts/:shareToken
  */
 const viewSharedCart = async (req, res) => {
   try {
-    const { shareToken } = req.params;
-
-    // Check if token is valid and not expired
-    const shareQuery = `
-      SELECT
-        sc.id, sc.cart_id, sc.shared_by, sc.customer_id, sc.can_modify, sc.expires_at,
-        sc.view_count, sc.last_viewed_at,
-        json_build_object(
-          'id', c.id,
-          'name', c.name,
-          'description', c.description,
-          'status', c.status,
-          'subtotalCents', c.subtotal_cents,
-          'taxCents', c.tax_cents,
-          'totalCents', c.total_cents
-        ) as cart
-      FROM shared_carts sc
-      JOIN shopping_carts c ON sc.cart_id = c.id
-      WHERE sc.share_token = $1
-        AND (sc.expires_at IS NULL OR sc.expires_at > NOW())
-    `;
-
-    const shareResult = await pool.query(shareQuery, [shareToken]);
-
-    if (shareResult.rows.length === 0) {
-      return sendError(res, 404, 'Shared cart not found or link has expired');
-    }
-
-    const sharedCart = shareResult.rows[0];
+    const found = await findSharedCart(req,
+      'sc.id, sc.cart_id, sc.shared_by, sc.customer_id, sc.can_modify, sc.expires_at, sc.view_count, sc.last_viewed_at');
+    if (!found.row) return sendError(res, found.status, found.error, found.code);
+    const sharedCart = found.row;
 
     // A named share is a collaborator-bound capability, not a public link.
     // Keep open links usable, but do not disclose a named cart to an
@@ -334,6 +351,18 @@ const viewSharedCart = async (req, res) => {
     if (!mayActOnSharedCart(sharedCart, req.user?.id)) {
       return sendError(res, 403, 'This cart was shared with a specific customer', 'shared_cart_customer_mismatch');
     }
+
+    const { rows: cartRows } = await pool.query(
+      `SELECT json_build_object(
+          'id', c.id, 'name', c.name, 'description', c.description,
+          'status', c.status, 'subtotalCents', c.subtotal_cents,
+          'taxCents', c.tax_cents, 'totalCents', c.total_cents
+        ) AS cart
+         FROM shopping_carts c WHERE c.id = $1`,
+      [sharedCart.cart_id]
+    );
+    if (!cartRows.length) return sendError(res, 404, 'Shared cart not found or link has expired');
+    sharedCart.cart = cartRows[0].cart;
 
     // Get cart items
     const itemsQuery = `
@@ -371,7 +400,7 @@ const viewSharedCart = async (req, res) => {
       [sharedCart.id, userId, userAgent, ipHash]
     );
 
-    logger.info('Shared cart viewed', { shareToken: shareToken.substring(0, 8) + '...' });
+    logger.info('Shared cart viewed', { sharedCartId: sharedCart.id });
 
     sendSuccess(res, {
       sharedCartId: sharedCart.id,
@@ -397,24 +426,13 @@ const viewSharedCart = async (req, res) => {
  */
 const modifySharedCart = async (req, res) => {
   try {
-    const { shareToken, itemId } = req.params;
+    const { itemId } = req.params;
     const { quantity, notes } = req.body;
 
-    // Verify share token and permissions
-    const shareQuery = `
-      SELECT sc.id, sc.cart_id, sc.can_modify, sc.expires_at, sc.customer_id, sc.shared_by
-      FROM shared_carts sc
-      WHERE sc.share_token = $1
-        AND (sc.expires_at IS NULL OR sc.expires_at > NOW())
-    `;
-
-    const shareResult = await pool.query(shareQuery, [shareToken]);
-
-    if (shareResult.rows.length === 0) {
-      return sendError(res, 404, 'Shared cart not found or link has expired');
-    }
-
-    const sharedCart = shareResult.rows[0];
+    const found = await findSharedCart(req,
+      'sc.id, sc.cart_id, sc.can_modify, sc.expires_at, sc.customer_id, sc.shared_by');
+    if (!found.row) return sendError(res, found.status, found.error, found.code);
+    const sharedCart = found.row;
 
     if (!sharedCart.can_modify) {
       return sendError(res, 403, 'This cart cannot be modified');
@@ -472,7 +490,7 @@ const modifySharedCart = async (req, res) => {
       [sharedCart.id, userId]
     );
 
-    logger.info('Shared cart modified', { shareToken: shareToken.substring(0, 8) + '...' });
+    logger.info('Shared cart modified', { sharedCartId: sharedCart.id });
 
     sendSuccess(res, result.rows[0]);
   } catch (err) {
@@ -488,7 +506,6 @@ const modifySharedCart = async (req, res) => {
  */
 const addItemToSharedCart = async (req, res) => {
   try {
-    const { shareToken } = req.params;
     const { productId, quantity = 1 } = req.body;
 
     if (!productId) {
@@ -499,21 +516,10 @@ const addItemToSharedCart = async (req, res) => {
       return sendError(res, 400, `Quantity must be a whole number from 1 to ${MAX_SHARED_CART_QUANTITY}`);
     }
 
-    // Verify share token and permissions
-    const shareQuery = `
-      SELECT sc.id, sc.cart_id, sc.can_modify, sc.expires_at, sc.customer_id, sc.shared_by
-      FROM shared_carts sc
-      WHERE sc.share_token = $1
-        AND (sc.expires_at IS NULL OR sc.expires_at > NOW())
-    `;
-
-    const shareResult = await pool.query(shareQuery, [shareToken]);
-
-    if (shareResult.rows.length === 0) {
-      return sendError(res, 404, 'Shared cart not found or link has expired');
-    }
-
-    const sharedCart = shareResult.rows[0];
+    const found = await findSharedCart(req,
+      'sc.id, sc.cart_id, sc.can_modify, sc.expires_at, sc.customer_id, sc.shared_by');
+    if (!found.row) return sendError(res, found.status, found.error, found.code);
+    const sharedCart = found.row;
 
     if (!sharedCart.can_modify) {
       return sendError(res, 403, 'This cart cannot be modified');
@@ -553,7 +559,7 @@ const addItemToSharedCart = async (req, res) => {
       [sharedCart.id, userId]
     );
 
-    logger.info('Item added to shared cart', { shareToken: shareToken.substring(0, 8) + '...' });
+    logger.info('Item added to shared cart', { sharedCartId: sharedCart.id });
 
     sendSuccess(res, result.rows[0], 201);
   } catch (err) {
@@ -568,23 +574,12 @@ const addItemToSharedCart = async (req, res) => {
  */
 const removeItemFromSharedCart = async (req, res) => {
   try {
-    const { shareToken, itemId } = req.params;
+    const { itemId } = req.params;
 
-    // Verify share token and permissions
-    const shareQuery = `
-      SELECT sc.id, sc.cart_id, sc.can_modify, sc.expires_at, sc.customer_id, sc.shared_by
-      FROM shared_carts sc
-      WHERE sc.share_token = $1
-        AND (sc.expires_at IS NULL OR sc.expires_at > NOW())
-    `;
-
-    const shareResult = await pool.query(shareQuery, [shareToken]);
-
-    if (shareResult.rows.length === 0) {
-      return sendError(res, 404, 'Shared cart not found or link has expired');
-    }
-
-    const sharedCart = shareResult.rows[0];
+    const found = await findSharedCart(req,
+      'sc.id, sc.cart_id, sc.can_modify, sc.expires_at, sc.customer_id, sc.shared_by');
+    if (!found.row) return sendError(res, found.status, found.error, found.code);
+    const sharedCart = found.row;
 
     if (!sharedCart.can_modify) {
       return sendError(res, 403, 'This cart cannot be modified');
@@ -616,7 +611,7 @@ const removeItemFromSharedCart = async (req, res) => {
       [sharedCart.id, userId]
     );
 
-    logger.info('Item removed from shared cart', { shareToken: shareToken.substring(0, 8) + '...' });
+    logger.info('Item removed from shared cart', { sharedCartId: sharedCart.id });
 
     sendSuccess(res, { message: 'Item removed' });
   } catch (err) {
@@ -632,25 +627,13 @@ const removeItemFromSharedCart = async (req, res) => {
  */
 const approveCart = async (req, res) => {
   try {
-    const shareToken = req.params.shareToken;
     const customerId = req.user.id;
     const { notes } = req.body;
 
-    // Get shared cart
-    const shareQuery = `
-      SELECT sc.id, sc.cart_id, sc.expires_at, sc.customer_id, sc.shared_by
-      FROM shared_carts sc
-      WHERE sc.share_token = $1
-        AND (sc.expires_at IS NULL OR sc.expires_at > NOW())
-    `;
-
-    const shareResult = await pool.query(shareQuery, [shareToken]);
-
-    if (shareResult.rows.length === 0) {
-      return sendError(res, 404, 'Shared cart not found or link has expired');
-    }
-
-    const sharedCart = shareResult.rows[0];
+    const found = await findSharedCart(req,
+      'sc.id, sc.cart_id, sc.can_modify, sc.expires_at, sc.customer_id, sc.shared_by');
+    if (!found.row) return sendError(res, found.status, found.error, found.code);
+    const sharedCart = found.row;
 
     // F-18: only the named customer may approve a cart shared with them.
     if (sharedCart.customer_id && String(sharedCart.customer_id) !== String(customerId)) {
@@ -712,7 +695,7 @@ const approveCart = async (req, res) => {
       return { row: approval.rows[0], replayed: false };
     }, 'marketplace_cart_approval');
 
-    logger.info('Cart approved', { shareToken: shareToken.substring(0, 8) + '...' });
+    logger.info('Cart approved', { sharedCartId: sharedCart.id });
 
     sendSuccess(res, {
       approvalId: result.row.id,

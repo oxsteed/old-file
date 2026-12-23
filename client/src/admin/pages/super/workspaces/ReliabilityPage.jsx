@@ -717,6 +717,12 @@ function EncryptionTab() {
                     {' · '}{t('wsReliability.encryption.errors')}: <span className="font-medium">{result.errors ?? 0}</span></p>
                   <p>{t('wsReliability.encryption.bearerTokensRemaining')}: <span className="font-medium">{result.plaintextSecrets?.surfaces?.bearerTokens?.remainingPlaintext ?? '-'}</span>
                     {' · '}{t('wsReliability.encryption.contactBlindIndexesRemaining')}: <span className="font-medium">{result.plaintextSecrets?.surfaces?.contactBlindIndexes?.remainingPlaintext ?? '-'}</span></p>
+                  {result.plaintextSecrets?.surfaces?.bearerTokens?.bySurface && (
+                    <p>{t('wsReliability.encryption.bearerSurfacesRemaining')}:{' '}
+                      {Object.entries(result.plaintextSecrets.surfaces.bearerTokens.bySurface)
+                        .map(([surface, counts]) => `${surface} ${counts?.remainingPlaintext ?? '-'}`)
+                        .join(' · ')}</p>
+                  )}
                 </>
               )}
               {result?.error && <p className="text-red-600 dark:text-red-400">{t('wsReliability.encryption.sweepFailed')}</p>}

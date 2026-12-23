@@ -3,10 +3,12 @@
 /**
  * Pure helpers + DB-facing builders for in-chat quotes.
  * Marker format mirrors booking_slot / attachment conventions:
- *   [quote:kind|id|token|status|total_cents|title_enc|valid_until|version]
+ *   [quote:kind|id|none|status|total_cents|title_enc|valid_until|version]
+ * D-2822: the token slot is always 'none' in new markers. Chat access
+ * is authenticated participant / verified guest, so no usable bearer
+ * token is copied into message content; legacy markers carrying a
+ * plaintext token still parse and dual-read against the stored hash.
  */
-
-const crypto = require('crypto');
 
 const QUOTE_KINDS = new Set(['business', 'helper']);
 const RESPOND_ACTIONS = new Set(['accept', 'decline', 'request_changes']);
@@ -77,14 +79,14 @@ function formatValidUntil(value) {
 
 /**
  * Build structured chat marker.
- * @param {{ kind: string, id: string|number, token?: string, status?: string, totalCents?: number, title?: string, validUntil?: string|Date|null, version?: number }} opts
+ * @param {{ kind: string, id: string|number, status?: string, totalCents?: number, title?: string, validUntil?: string|Date|null, version?: number }} opts
  */
 function buildQuoteMarker(opts = {}) {
   const kind = String(opts.kind || '').toLowerCase();
   if (!QUOTE_KINDS.has(kind)) return '';
   const id = opts.id != null ? String(opts.id).trim() : '';
   if (!id) return '';
-  const token = String(opts.token || '').trim() || 'none';
+  const token = 'none'; // D-2822: never embed a usable token in a marker
   const status = toChatStatus(kind, opts.status || 'sent');
   const total = Number.isFinite(Number(opts.totalCents)) ? Math.round(Number(opts.totalCents)) : 0;
   const title = encodeTitle(opts.title);
@@ -142,10 +144,6 @@ function buildRequestChangesMessage({ title, reason }) {
   return `I'd like some changes on the quote "${t}". Could you revise the line items or total?`;
 }
 
-function newQuoteToken() {
-  return crypto.randomBytes(16).toString('hex');
-}
-
 function normalizeLineItems(value) {
   if (!Array.isArray(value) || value.length === 0 || value.length > 100) {
     return { error: 'At least one line item is required' };
@@ -200,7 +198,7 @@ function toPublicQuoteCard(kind, row) {
   return {
     kind,
     id: String(row.id),
-    token: row.token || null,
+    tokenOnFile: Boolean(row.token), // D-2822: never read back
     title: row.title || 'Quote',
     description: row.description || row.notes || null,
     standard_terms: row.standard_terms || '',
@@ -242,7 +240,6 @@ module.exports = {
   stripQuoteMarkers,
   buildShareMessageContent,
   buildRequestChangesMessage,
-  newQuoteToken,
   normalizeLineItems,
   calculateTotals,
   toPublicQuoteCard,

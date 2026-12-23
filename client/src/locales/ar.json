@@ -29187,6 +29187,8 @@
     "toastCreated": "تم إنشاء عرض السعر",
     "toastSaveFailed": "تعذر حفظ عرض السعر",
     "toastSent": "تم إرسال عرض السعر",
+    "toastSentLinkCopied": "تم إرسال عرض السعر. تم نسخ الرابط.",
+    "toastLinkRotated": "تم نسخ رابط جديد. الرابط القديم لم يعد يعمل.",
     "toastSendFailed": "تعذر إرسال عرض السعر",
     "toastConverted": "تم تحويل عرض السعر، جاري التوجيه إلى الفواتير",
     "toastConvertFailed": "تعذر تحويل عرض السعر",
@@ -29234,7 +29236,8 @@
       "edit": "تعديل",
       "send": "إرسال",
       "delete": "حذف",
-      "convertToInvoice": "تحويل إلى فاتورة"
+      "convertToInvoice": "تحويل إلى فاتورة",
+      "copyLink": "نسخ رابط عام جديد"
     }
   },
   "invest": {
@@ -49172,6 +49175,7 @@
   "wsReliability.encryption.sweepFailed": "فشل التدوير؛ تحقق من سجلات الخادم.",
   "wsReliability.encryption.remainderTitle": "مراحل التشفير المتبقية",
   "wsReliability.encryption.bearerTokensRemaining": "رموز الحامل النصية المتبقية",
+  "wsReliability.encryption.bearerSurfacesRemaining": "النص المتبقي حسب السطح",
   "wsReliability.encryption.contactBlindIndexesRemaining": "جهات اتصال معلقة بدون فهرس أعمى",
   "wsReliability.encryption.remainderNote": "دين النص العادي حسب المرحلة، مشتق من سجل تصنيف البيانات. أعداد فقط.",
   "wsReliability.encryption.remainderDebt": "أعمدة دين النص العادي",

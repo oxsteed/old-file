@@ -805,6 +805,7 @@ export default function App() {
                         product browsing — no sign-in required. */}
                     <Route path="/kits/:kitId"             element={<Guarded><KitPreviewPage /></Guarded>} />
                     <Route path="/cart/:cartId"           element={<Guarded><ProtectedRoute><PageShell><ShoppingCartPage /></PageShell></ProtectedRoute></Guarded>} />
+                    <Route path="/shared-cart/by-id/:sharedCartId" element={<Guarded><PageShell><SharedCartPage /></PageShell></Guarded>} />
                     <Route path="/shared-cart/:shareToken" element={<Guarded><PageShell><SharedCartPage /></PageShell></Guarded>} />
                     <Route path="/checkout/:cartId"       element={<Guarded><ProtectedRoute><RouteErrorBoundary><PageShell hideFooter><CheckoutPage /></PageShell></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     {/* Marketplace order detail lives under /marketplace/orders, NOT

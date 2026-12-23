@@ -5,6 +5,7 @@ const logger = require('./logger');
 const { maskEmail } = require('./directQuote'); // Review P3-852: PII masking for log fields
 const escapeHtml = require('./escapeHtml');
 const { renderOxSteedEmail, normalizeEmailLanguage } = require('./emailTemplate');
+const { isStoredBearerHash } = require('../security/bearerTokens');
 
 const COPY = {
   en: {
@@ -170,6 +171,11 @@ function formatDueDate(dueDate, language) {
 }
 
 function buildPublicInvoiceUrl(publicToken) {
+  // Fail closed (D-2823): the stored form is a hash and can never be
+  // emailed as a link. Callers mint/rotate and pass the plaintext.
+  if (!publicToken || isStoredBearerHash(publicToken)) {
+    throw new Error('invoice public link plaintext required (stored hash cannot be emailed)');
+  }
   const base = process.env.CLIENT_URL || 'https://oxsteed.com';
   return `${base.replace(/\/$/, '')}/invoice/p/${encodeURIComponent(publicToken)}`;
 }
