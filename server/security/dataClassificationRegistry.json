@@ -21,8 +21,8 @@
    "byProtection": {
     "plaintext-justified": 14687,
     "encrypted": 40,
-    "plaintext-debt": 5629,
-    "hashed": 245,
+    "plaintext-debt": 5625,
+    "hashed": 249,
     "never-stored": 3
    }
   }
@@ -682,7 +682,6 @@
   "public.business_invoices.payment_proof_reference",
   "public.business_invoices.payment_proof_submitted_by",
   "public.business_invoices.payment_reminder_milestones",
-  "public.business_invoices.public_token",
   "public.business_launch_attachments.content_type",
   "public.business_launch_attachments.deleted_by",
   "public.business_launch_attachments.sha256",
@@ -762,7 +761,6 @@
   "public.business_quotes.response_action",
   "public.business_quotes.standard_terms",
   "public.business_quotes.title",
-  "public.business_quotes.token",
   "public.business_recurring_billing.client_email",
   "public.business_recurring_billing.created_by",
   "public.business_recurring_billing.frequency",
@@ -2628,7 +2626,6 @@
   "public.helper_quotes.notes",
   "public.helper_quotes.response_action",
   "public.helper_quotes.title",
-  "public.helper_quotes.token",
   "public.helper_rebook_invites.message",
   "public.helper_services.category",
   "public.helper_services.duration",
@@ -4959,7 +4956,6 @@
   "public.settlement_statement_documents.product",
   "public.shared_cart_views.action",
   "public.shared_cart_views.user_agent",
-  "public.shared_carts.share_token",
   "public.shared_carts.shared_by",
   "public.shipment_documents.file_url",
   "public.shipment_documents.filename",
@@ -18055,8 +18051,8 @@
    ],
    "public_token": [
     "S1",
-    "plaintext-debt",
-    "phase2-usable-secrets: hash at rest or encrypt; bearer value must not be usable from a DB copy"
+    "hashed",
+    "v1 bearer <redacted> (D-2823); shown once at create/send, every send/resend/reminder rotates, payer inbox is authenticated, legacy plaintext dual-read until swept"
    ],
    "recurring_billing_id": [
     "O1",
@@ -19920,8 +19916,8 @@
    ],
    "token": [
     "S1",
-    "plaintext-debt",
-    "phase2-usable-secrets: hash at rest or encrypt; bearer value must not be usable from a DB copy"
+    "hashed",
+    "v1 bearer <redacted> (D-2822); shown once at create/send/link rotation, chat cards carry no token, legacy plaintext dual-read until swept"
    ],
    "total_cents": [
     "O1",
@@ -54972,8 +54968,8 @@
    ],
    "token": [
     "S1",
-    "plaintext-debt",
-    "phase2-usable-secrets: hash at rest or encrypt; bearer value must not be usable from a DB copy"
+    "hashed",
+    "v1 bearer <redacted> (D-2822); chat cards carry no token, authenticated/guest access only, legacy plaintext dual-read until swept"
    ],
    "total_cents": [
     "O1",
@@ -102006,8 +102002,8 @@
    ],
    "share_token": [
     "S1",
-    "plaintext-debt",
-    "phase2-usable-secrets: hash at rest or encrypt; bearer value must not be usable from a DB copy"
+    "hashed",
+    "v1 bearer <redacted> (D-2821); shown once at share, in-app reads are authenticated by share id, legacy plaintext dual-read until swept"
    ],
    "shared_by": [
     "S3",

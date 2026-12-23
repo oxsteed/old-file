@@ -22,6 +22,8 @@ const businessInvoiceCreditController = require('../controllers/businessInvoiceC
 const businessInvoiceStripeConnectController = require('../controllers/businessInvoiceStripeConnectController');
 const mobileController = require('../controllers/mobileController');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
+const { issueBearerToken, withoutBearerToken } = require('../security/bearerTokens');
+const serializeInvoice = (row) => withoutBearerToken(row, 'public_token', 'publicTokenOnFile'); // D-2823
 
 // GET /api/invoices?view=issued|received|all
 router.get('/', authenticate, generalLimiter, async (req, res) => {
@@ -97,7 +99,7 @@ router.get('/:id', authenticate, generalLimiter, async (req, res) => {
       businessIds: await listFinanceReadableBusinessIds(req.user.id),
     });
     if (!inv) return res.status(404).json({ error: 'Invoice not found' });
-    res.json({ success: true, invoice: inv });
+    res.json({ success: true, invoice: serializeInvoice(inv) });
   } catch (err) {
     logger.error('GET /api/invoices/:id error', { err: err.message });
     res.status(500).json({ error: 'Failed to fetch invoice' });
@@ -143,7 +145,7 @@ router.patch('/:id/mark-paid', authenticate, requireSuperAdmin, async (req, res)
         req,
       });
     } catch (_) {}
-    res.json({ success: true, invoice: inv });
+    res.json({ success: true, invoice: serializeInvoice(inv) });
   } catch (err) {
     logger.error('PATCH /api/invoices/:id/mark-paid error', { err: err.message });
     res.status(500).json({ error: 'Failed to update invoice' });
@@ -205,7 +207,7 @@ router.patch('/:id/status', authenticate, requireSuperAdmin, async (req, res) =>
         req,
       });
     } catch (_) {}
-    res.json({ success: true, invoice: inv });
+    res.json({ success: true, invoice: serializeInvoice(inv) });
   } catch (err) {
     logger.error('PATCH /api/invoices/:id/status error', { err: err.message });
     res.status(500).json({ error: 'Failed to update invoice' });
@@ -262,25 +264,45 @@ router.post('/:id/resend-email', authenticate, generalLimiter, invoiceResendPerS
     if (!full.client_email) {
       return res.status(400).json({ error: 'Invoice has no client email address' });
     }
-    if (!full.public_token) {
-      return res.status(409).json({ error: 'Invoice is missing a public link token' });
-    }
 
-    const emailResult = await sendBusinessInvoiceEmail({
-      invoice: full,
-      recipientEmail: full.client_email,
-      issuerName: full.business_name || 'OxSteed',
-      language: full.preferred_language || 'en',
-      idempotencyKey: `business-invoice:resend:${full.id}:${randomUUID()}:${full.client_email.toLowerCase()}`,
-    });
-    if (!emailResult.success) {
-      return res.status(502).json({ error: 'Failed to deliver invoice email' });
+    // D-2823: the stored link is a hash and cannot be read back, so a
+    // resend mints a fresh link. Rotation and delivery share one
+    // transaction: if the email fails, the old link stays valid.
+    const { token: publicToken, stored: storedPublicToken } = issueBearerToken();
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows: [rotated] } = await client.query(
+        `UPDATE business_invoices
+            SET public_token = $2, sent_at = NOW(),
+                status = CASE WHEN status = 'draft' THEN 'sent' ELSE status END,
+                updated_at = NOW()
+          WHERE id = $1 AND status <> 'cancelled'
+          RETURNING id`,
+        [full.id, storedPublicToken]
+      );
+      if (!rotated) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'Invoice cannot be resent in its current status' });
+      }
+      const emailResult = await sendBusinessInvoiceEmail({
+        invoice: { ...full, public_token: publicToken },
+        recipientEmail: full.client_email,
+        issuerName: full.business_name || 'OxSteed',
+        language: full.preferred_language || 'en',
+        idempotencyKey: `business-invoice:resend:${full.id}:${randomUUID()}:${full.client_email.toLowerCase()}`,
+      });
+      if (!emailResult.success) {
+        await client.query('ROLLBACK');
+        return res.status(502).json({ error: 'Failed to deliver invoice email' });
+      }
+      await client.query('COMMIT');
+    } catch (txErr) {
+      try { await client.query('ROLLBACK'); } catch { /* preserve original */ }
+      throw txErr;
+    } finally {
+      client.release();
     }
-
-    await pool.query(
-      "UPDATE business_invoices SET sent_at = NOW(), status = CASE WHEN status = 'draft' THEN 'sent' ELSE status END WHERE id = $1",
-      [full.id]
-    );
 
     res.json({ success: true, message: 'Invoice email sent successfully' });
   } catch (err) {
