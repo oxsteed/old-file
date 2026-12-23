@@ -15,6 +15,7 @@ import { clearPersistedCheckout, readPersistedCheckout, writePersistedCheckout }
 import PosStaffSessionBar from './PosStaffSession';
 import {subscribeRestaurantDisplay} from '../../api/restaurantDisplaySocket';
 import PageShell from '../../components/PageShell';
+import SectionLoadError from '../../components/SectionLoadError';
 import '../../styles/FoodPages.css';
 
 const FULFILLMENT_TYPES = [
@@ -317,6 +318,10 @@ export default function RestaurantPOSPage() {
   const [canManage, setCanManage] = useState(false);
   const [canUsePos, setCanUsePos] = useState(false);
   const [loading, setLoading] = useState(true);
+  // Shared async honest state (D-2980): shifts, bootstrap permissions,
+  // tables, and discounts fail named. A failed read never renders as
+  // no open shift, no permission, no tables, or no discounts.
+  const [sectionErrors, setSectionErrors] = useState({});
   // F-04: one stable checkout id per checkout attempt, plus the order it
   // created. A payment retry reuses both; the id is cleared only when
   // the checkout completes or the ticket changes.
@@ -398,10 +403,21 @@ export default function RestaurantPOSPage() {
 
   const load = useCallback(async () => {
     try {
+      const markError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: true }));
+      const clearError = (section) => setSectionErrors((prev) => {
+        if (!prev[section]) return prev;
+        const next = { ...prev };
+        delete next[section];
+        return next;
+      });
       let [r, shiftsResponse, bootstrapResponse] = await Promise.all([
         getFoodRestaurant(restaurantId),
-        api.get(`/restaurants/${restaurantId}/pos/shifts?limit=50`).catch(() => ({ data: { shifts: [] } })),
-        api.get(`/restaurants/${restaurantId}/app/bootstrap`).catch(() => null),
+        api.get(`/restaurants/${restaurantId}/pos/shifts?limit=50`)
+          .then((res) => { clearError('shifts'); return res; })
+          .catch(() => { markError('shifts'); return { data: { shifts: [] } }; }),
+        api.get(`/restaurants/${restaurantId}/app/bootstrap`)
+          .then((res) => { clearError('bootstrap'); return res; })
+          .catch(() => { markError('bootstrap'); return null; }),
       ]);
       const fetchedOpenShifts = (shiftsResponse.data?.shifts || [])
         .filter((shift) => shift.status === 'open')
@@ -434,8 +450,11 @@ export default function RestaurantPOSPage() {
       const tableLocationId = r?.location?.id ?? selectedShift?.location_id ?? null;
       if (tableLocationId) {
         listRestaurantTables(restaurantId, { locationId: tableLocationId })
-          .then((data) => setTables((data?.tables || []).filter((row) => row.status === 'active')))
-          .catch(() => {});
+          .then((data) => {
+            setTables((data?.tables || []).filter((row) => row.status === 'active'));
+            clearError('tables');
+          })
+          .catch(() => markError('tables'));
       }
       const cats = r?.categories || (r?.menu || []).map(({ items: _items, ...category }) => category);
       const its = r?.items || [...(r?.menu || []).flatMap((category) => category.items || []), ...(r?.uncategorizedItems || [])];
@@ -478,17 +497,27 @@ export default function RestaurantPOSPage() {
     return () => clearTimeout(timer);
   }, [items, load]);
 
-  useEffect(() => {
-    load();
+  const loadDiscounts = useCallback(() => {
     api.get(`/restaurants/${restaurantId}/pos/discounts`)
       .then((r) => {
         setDiscounts(r.data?.discounts || []);
         if (Array.isArray(r.data?.discountDefinitions)) {
           setDiscountDefinitions(r.data.discountDefinitions);
         }
+        setSectionErrors((prev) => {
+          if (!prev.discounts) return prev;
+          const next = { ...prev };
+          delete next.discounts;
+          return next;
+        });
       })
-      .catch(() => {});
-  }, [load, restaurantId]);
+      .catch(() => setSectionErrors((prev) => ({ ...prev, discounts: true })));
+  }, [restaurantId]);
+
+  useEffect(() => {
+    load();
+    loadDiscounts();
+  }, [load, loadDiscounts]);
 
   // G8-27: quick-86 from POS, where counter staff learn an item is out.
   const quick86 = async (item) => {
@@ -836,6 +865,9 @@ export default function RestaurantPOSPage() {
   return (
     <PageShell hideNav hideFooter>
       <div className="fd-pos-shell">
+        {(sectionErrors.shifts || sectionErrors.bootstrap || sectionErrors.tables || sectionErrors.discounts) && (
+          <SectionLoadError compact onRetry={() => { load(); loadDiscounts(); }} />
+        )}
         {syncDegraded && (
           <div className="fd-pos-sync-banner" role="alert">
             {t('food.pos.syncDegraded', 'Sync degraded: {{failed}} failed, {{pending}} pending, {{outbox}} unsent', {

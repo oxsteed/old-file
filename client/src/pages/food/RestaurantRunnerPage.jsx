@@ -18,6 +18,7 @@ import { useDisplayPoller } from '../../hooks/useDisplayPoller';
 import { moneyMinor } from '../../lib/moneyExact';
 import { getCreditMinorUnits } from '../../lib/creditCurrency';
 import PageShell from '../../components/PageShell';
+import SectionLoadError from '../../components/SectionLoadError';
 import { isNetworkFailure } from '../../api/offlineOutbox';
 import {
   loadOfflineState, saveOfflineState, ensureDevice, markDeviceRegistered,
@@ -1448,6 +1449,7 @@ export default function RestaurantRunnerPage() {
   const { t, i18n } = useTranslation();
 
   const [restaurant, setRestaurant] = useState(null);
+  const [identityError, setIdentityError] = useState(false);
   const [dashboard, setDashboard] = useState(null);
   const [tasks, setTasks] = useState([]);
   const [offers, setOffers] = useState([]);
@@ -1587,9 +1589,12 @@ export default function RestaurantRunnerPage() {
 
   const { offline: pollOffline, retryNow } = useDisplayPoller(loadData, { intervalMs: POLL_MS });
 
-  useEffect(() => {
-    getFoodRestaurant(restaurantId).then((r) => setRestaurant(r?.restaurant || r)).catch(() => {});
+  const loadIdentity = useCallback(() => {
+    getFoodRestaurant(restaurantId)
+      .then((r) => { setRestaurant(r?.restaurant || r); setIdentityError(false); })
+      .catch(() => setIdentityError(true));
   }, [restaurantId]);
+  useEffect(() => { loadIdentity(); }, [loadIdentity]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1601,7 +1606,7 @@ export default function RestaurantRunnerPage() {
               setContext((prev) => (prev ? { ...prev, presence: data.presence, setup_blockers: data.setup_blockers } : prev));
             }
           })
-          .catch(() => {});
+          .catch(() => { if (!cancelled) setContextError(true); });
       }
     };
     if (!navigator.geolocation) {
@@ -1839,6 +1844,11 @@ export default function RestaurantRunnerPage() {
           </div>
         </div>
 
+        {identityError && !restaurantName && !restaurant?.display_name && (
+          <div style={{ marginBottom: '0.75rem' }}>
+            <SectionLoadError compact onRetry={loadIdentity} />
+          </div>
+        )}
         {contextError && (
           <div className="fd-inv-alert" role="alert">
             {t('food.runner.contextLoadError')}{' '}
