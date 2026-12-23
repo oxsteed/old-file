@@ -29,7 +29,7 @@ const HEALTH_PATHS = { '/health': true, '/api/health': true };
 // Status probe signals are part of the same yes/no health surface: exact
 // paths, GET/HEAD only, status-only payloads for the independent status
 // Worker. No prefix exemption, so nothing can ride in under /api/health.
-for (const id of ['payments', 'credit', 'verify', 'search-maps', 'database']) {
+for (const id of ['payments', 'credit', 'verify', 'search-maps', 'database', 'disk']) {
   HEALTH_PATHS[`/api/health/probes/${id}`] = true;
 }
 

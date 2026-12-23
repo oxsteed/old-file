@@ -3,7 +3,7 @@ const pool = require('../db');
 const { withTransaction } = require('../utils/transaction');
 const logger = require('../utils/logger');
 const { sendError, sendValidationError, AppError } = require('../utils/apiError');
-const { calculateCheckoutTax } = require('../services/taxService');
+const { quoteCheckoutTax, assertCollectibleTax } = require('../services/checkoutTaxEngine');
 const promoRedemption = require('../services/promoRedemptionService');
 const { calculateCheckoutShipping } = require('../services/shippingService');
 const { parseFulfillment } = require('../services/checkoutFulfillment');
@@ -116,7 +116,7 @@ async function retirePendingOrder(pending, reason) {
 
 async function listPendingOrders(cartId, userId) {
   const { rows } = await pool.query(
-    `SELECT o.id, o.total_cents, o.discount_cents, o.bonus_paid_minor,
+    `SELECT o.id, o.total_cents, o.discount_cents, o.bonus_paid_minor, o.tax_cents, o.tax_snapshot,
             o.credit_paid_minor, o.fulfillment_method, o.shipping_address,
             o.pickup_window_start, o.pickup_window_end, o.created_at,
             mt.payment_intent_id, mt.status AS transaction_status,
@@ -166,6 +166,27 @@ function pickupTaxAddress(items) {
   return { country, state };
 }
 
+// Batch A: tax lines carry each seller's country, declared Haiti
+// TCA status, and digital flag into the funding-source engine; the
+// returned snapshot is what the order persists.
+function taxLinesFor(items, amounts) {
+  return items.map((item, i) => ({
+    amountCents: amounts[i],
+    sellerCountry: item.pickup_country || null,
+    sellerTcaRegistered: item.pickup_tca_registered ?? null,
+    isDigital: item.is_digital === true,
+  }));
+}
+
+function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort()
+      .map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
+
 async function getCheckoutSession(req, res) {
   try {
     const { cartId } = req.params;
@@ -182,7 +203,7 @@ async function getCheckoutSession(req, res) {
 
     const items = await pool.query(
       `SELECT sci.*, mp.name, mp.price_cents, mp.is_active, mp.is_available, mp.business_product_id, mp.category,
-              mp.source_business_id, ${PICKUP_COLUMNS}
+              mp.source_business_id, mp.is_digital, ${PICKUP_COLUMNS}
        FROM shopping_cart_items sci
        JOIN marketplace_products mp ON sci.product_id = mp.id
        ${PICKUP_JOIN}
@@ -225,16 +246,37 @@ async function getCheckoutSession(req, res) {
     // prices tax from the seller jurisdiction when it is known.
     let tax = null;
     let shipping = null;
+    let taxSnapshot = null;
+    let taxBlockedCode = null;
     try {
+      const amounts = repriced.map((i) =>
+        i.quantity * (i.adjusted_price_cents ?? i.price_cents));
       if (fulfillmentMethod === 'pickup') {
         const addr = pickupTaxAddress(availableItems);
-        if (addr) tax = calculateCheckoutTax(subtotal, addr);
+        if (!addr) {
+          taxBlockedCode = 'checkout_tax_unavailable';
+        } else {
+          taxSnapshot = quoteCheckoutTax({
+            lines: taxLinesFor(availableItems, amounts), destination: addr });
+          tax = taxSnapshot.taxCents;
+        }
         shipping = 0;
       } else if (hasDestination) {
-        tax = calculateCheckoutTax(subtotal, destination);
-        shipping = calculateCheckoutShipping(destination, availableItems.length, 0);
+        // Cross-border Haiti returns an honest estimate snapshot
+        // (collectible=false); digital Haiti and unknown seller TCA
+        // status throw and surface as taxBlockedCode, never a guess.
+        taxSnapshot = quoteCheckoutTax({
+          lines: taxLinesFor(availableItems, amounts), destination });
+        tax = taxSnapshot.taxCents;
+        try {
+          shipping = calculateCheckoutShipping(destination, availableItems.length, 0);
+        } catch (_) { shipping = null; }
       }
-    } catch (_) { tax = null; shipping = fulfillmentMethod === 'pickup' ? 0 : null; }
+    } catch (taxErr) {
+      tax = null; taxSnapshot = null;
+      taxBlockedCode = taxErr?.code || 'checkout_tax_unavailable';
+      shipping = fulfillmentMethod === 'pickup' ? 0 : null;
+    }
     const total = subtotal + (tax || 0) + (shipping || 0);
 
     // Bonus tender quote (slice D): default-on applied amount for
@@ -276,8 +318,22 @@ async function getCheckoutSession(req, res) {
     let creditTender = null;
     try {
       const q = await require('../services/marketplaceCreditTender').quoteCreditTender({
-        userId, items: items.rows, totalMinor: total, body: {} });
-      creditTender = { available_minor: q.availableMinor, eligible: q.eligible, currency_code: 'USD' };
+        userId,
+        items: repriced.map((i) => ({
+          sellerBusinessId: i.source_business_id ?? null,
+          sellerOwnerId: i.pickup_owner_id ?? null,
+          quantity: i.quantity,
+          unit_price_cents: i.adjusted_price_cents ?? i.price_cents,
+        })),
+        totalMinor: total, body: {},
+        subtotalCents: subtotal, taxCents: tax || 0, shippingCents: shipping || 0,
+      });
+      creditTender = {
+        available_minor: q.availableMinor, eligible: q.eligible, currency_code: 'USD',
+        seller_business_ids: q.sellerBusinessIds,
+        allocations: q.allocations.map((a) => ({
+          seller_business_id: a.sellerBusinessId, amount_minor: a.amountMinor })),
+      };
     } catch (_) { creditTender = null; }
     res.json({
       success: true,
@@ -314,8 +370,10 @@ async function getCheckoutSession(req, res) {
         fees: 0,
         promoApplied: false,
         shippingIsEstimate: shipping == null,
-        taxIsEstimate: tax == null,
-        taxKnown: tax != null,
+        taxIsEstimate: tax == null || taxSnapshot?.isEstimate === true,
+        tax_snapshot: taxSnapshot,
+        taxBlockedCode,
+        taxKnown: tax != null && taxSnapshot?.collectible === true,
         shippingKnown: shipping != null
       }
     });
@@ -350,6 +408,12 @@ async function quotePromo(req, res) {
       eligibleProductIds: priced.eligibleProductIds,
       eligibleLines: priced.eligibleLines,
     });
+    const taxSnapshot = assertCollectibleTax(quoteCheckoutTax({
+      lines: priced.taxLines, destination: priced.taxDestination,
+      promoDiscountCents: evaluation.discountCents,
+      promoFundedBy: evaluation.fundedBy,
+    }));
+    const total = priced.subtotalCents + taxSnapshot.taxCents + priced.shippingCents;
     return res.json({
       success: true,
       data: {
@@ -357,12 +421,13 @@ async function quotePromo(req, res) {
         promoFundedBy: evaluation.fundedBy,
         promoLimited: evaluation.limited === true,
         subtotal: priced.subtotalCents,
-        tax: priced.taxCents,
+        tax: taxSnapshot.taxCents,
+        tax_snapshot: taxSnapshot,
         shipping: priced.shippingCents,
         discount: evaluation.discountCents,
         eligibleSubtotal: evaluation.eligibleGrossCents,
-        total: priced.totalCents,
-        discountedTotal: priced.totalCents - evaluation.discountCents,
+        total,
+        discountedTotal: total - evaluation.discountCents,
         currency: 'USD',
       },
     });
@@ -446,7 +511,7 @@ async function createPaymentIntentLocked(req, res) {
       `SELECT sci.*, mp.id as product_id, mp.price_cents, mp.category, mp.affiliate_url, mp.source,
               mp.quantity_available, mp.reserved_quantity,
               mp.business_product_id, mp.source_business_id, mp.name,
-              mp.is_active, mp.is_available, ${PICKUP_COLUMNS}
+              mp.is_active, mp.is_available, mp.is_digital, ${PICKUP_COLUMNS}
        FROM shopping_cart_items sci
        JOIN marketplace_products mp ON sci.product_id = mp.id
        ${PICKUP_JOIN}
@@ -522,17 +587,22 @@ async function createPaymentIntentLocked(req, res) {
         total_price_cents: itemTotal,
         affiliate_url: item.affiliate_url,
         source: item.source,
+        seller_business_id: item.source_business_id ?? null,
+        seller_owner_id: item.pickup_owner_id ?? null,
         pricing_applied: item.applied || [],
       });
     }
 
-    // D-3169: tax/shipping are priced or checkout refuses; pickup
-    // tax comes from the seller jurisdiction, never a default 8%.
-    let tax;
+    // D-3169 + batch A: shipping is priced or checkout refuses.
+    // Tax is quoted AFTER the promo evaluation below, because the
+    // taxable base depends on who funds the discount (platform =
+    // gross reimbursed, seller = net). Pickup destination is the
+    // seller jurisdiction, never a default rate.
     let shipping;
+    let taxDestination;
     try {
       if (fulfillment.method === 'shipping') {
-        tax = calculateCheckoutTax(subtotal, shippingAddress);
+        taxDestination = shippingAddress;
         shipping = calculateCheckoutShipping(shippingAddress, lineItems.length, 0);
       } else {
         const addr = pickupTaxAddress(items.rows);
@@ -541,14 +611,14 @@ async function createPaymentIntentLocked(req, res) {
             'Pickup tax cannot be calculated for these sellers yet',
             'checkout_tax_unavailable');
         }
-        tax = calculateCheckoutTax(subtotal, addr);
+        taxDestination = addr;
         shipping = 0;
       }
-    } catch (taxErr) {
-      if (taxErr && typeof taxErr.code === 'string' && taxErr.code.startsWith('checkout_')) {
-        return sendError(res, taxErr.status || 409, taxErr.message, taxErr.code);
+    } catch (shipErr) {
+      if (shipErr && typeof shipErr.code === 'string' && shipErr.code.startsWith('checkout_')) {
+        return sendError(res, shipErr.status || 409, shipErr.message, shipErr.code);
       }
-      throw taxErr;
+      throw shipErr;
     }
 
     // D-2477/D-2478: marketplace promo codes run through the shared
@@ -600,6 +670,21 @@ async function createPaymentIntentLocked(req, res) {
       promoLimited: promoEvaluation.limited === true,
     } : { promoCode: null, promoFundedBy: null, promoLimited: false };
 
+    let taxSnapshot;
+    try {
+      taxSnapshot = assertCollectibleTax(quoteCheckoutTax({
+        lines: taxLinesFor(items.rows, lineItems.map((i) => i.total_price_cents)),
+        destination: taxDestination,
+        promoDiscountCents: discountCents,
+        promoFundedBy: promoFields.promoFundedBy,
+      }));
+    } catch (taxErr) {
+      if (taxErr && typeof taxErr.code === 'string' && taxErr.code.startsWith('checkout_')) {
+        return sendError(res, taxErr.status || 409, taxErr.message, taxErr.code);
+      }
+      throw taxErr;
+    }
+    const tax = taxSnapshot.taxCents;
     const total = subtotal + tax + shipping - discountCents;
 
     if (total < 0) return sendError(res, 400, 'Invalid order total');
@@ -628,19 +713,38 @@ async function createPaymentIntentLocked(req, res) {
     // remainder; Stripe minimum rule mirrors bonus.
     const creditTenderSvc = require('../services/marketplaceCreditTender');
     let creditPaidMinor = 0;
-    let creditSellerBusinessId = null;
+    let creditAllocations = [];
     if (!req.isImpersonated) {
       const cq = await creditTenderSvc.quoteCreditTender({
-        userId, items: items.rows, totalMinor: total - bonusPaidMinor, body: req.body });
+        userId, items: lineItems, totalMinor: total - bonusPaidMinor, body: req.body,
+        subtotalCents: subtotal, taxCents: tax, shippingCents: shipping,
+        discountCents, bonusPaidMinor });
       creditPaidMinor = cq.creditMinor;
-      creditSellerBusinessId = cq.sellerBusinessId;
+      creditAllocations = cq.allocations;
       const afterCredit = total - bonusPaidMinor - creditPaidMinor;
       if (afterCredit > 0 && afterCredit < 50) {
         creditPaidMinor = Math.max(0, total - bonusPaidMinor - 50);
+        creditAllocations = creditTenderSvc.allocateCreditAmount(
+          cq.allocationBasis, creditPaidMinor);
       }
     } else if (req.body?.useCredit) {
       throw new AppError('Impersonated sessions cannot spend OxSteed Credit', 403, 'impersonation_blocked');
     }
+    // Snapshot gate: Bonus/Credit tender funding is recorded on the
+    // tax snapshot and must not move the taxable base or tax. A
+    // tender that changed tax would be a price cut in disguise.
+    const tenderSnapshot = quoteCheckoutTax({
+      lines: taxLinesFor(items.rows, lineItems.map((i) => i.total_price_cents)),
+      destination: taxDestination,
+      promoDiscountCents: discountCents,
+      promoFundedBy: promoFields.promoFundedBy,
+      bonusPaidMinor, creditPaidMinor,
+    });
+    if (tenderSnapshot.taxCents !== tax
+      || tenderSnapshot.taxableBaseCents !== taxSnapshot.taxableBaseCents) {
+      throw new AppError('Tax terms changed; review your order again', 409, 'checkout_tax_terms_changed');
+    }
+    taxSnapshot = tenderSnapshot;
     const chargeTotal = total - bonusPaidMinor - creditPaidMinor;
 
     // Cashback preview for the intent response (see session).
@@ -653,6 +757,9 @@ async function createPaymentIntentLocked(req, res) {
         discountCents,
         currencyCode: 'USD',
         bonusPaidMinor,
+        totalCents: total,
+        creditPaidMinor,
+        chargeTotalMinor: chargeTotal,
       });
     } catch (previewErr) {
       logger.warn('[checkout] cashback intent preview failed', { error: previewErr.message });
@@ -681,6 +788,8 @@ async function createPaymentIntentLocked(req, res) {
         && String(pending.promo_code || '').toUpperCase() === String(promoFields.promoCode || '').toUpperCase()
         && Math.max(0, Number(pending.bonus_paid_minor) || 0) === bonusPaidMinor
         && Math.max(0, Number(pending.credit_paid_minor) || 0) === creditPaidMinor
+        && Number(pending.tax_cents) === tax
+        && canonicalJson(pending.tax_snapshot || null) === canonicalJson(taxSnapshot)
         && pending.payment_intent_id
         && ['requires_payment_method', 'requires_confirmation', 'requires_action'].includes(pending.transaction_status)
         && Date.now() - new Date(pending.created_at).getTime() < 30 * 60 * 1000;
@@ -732,6 +841,8 @@ async function createPaymentIntentLocked(req, res) {
           charge_total: chargeTotal,
           bonus_paid_minor: bonusPaidMinor,
           credit_paid_minor: creditPaidMinor,
+          credit_allocations: creditAllocations.map((a) => ({
+            seller_business_id: a.sellerBusinessId, amount_minor: a.amountMinor })),
           subtotal,
           tax,
           shipping,
@@ -739,7 +850,8 @@ async function createPaymentIntentLocked(req, res) {
           fees: 0,
           promoApplied: discountCents > 0,
           ...promoFields,
-          taxIsEstimate: false,
+          taxIsEstimate: taxSnapshot.isEstimate,
+          tax_snapshot: taxSnapshot,
           shippingIsEstimate: false,
           cashback_preview: cashbackPreview,
           fulfillmentMethod: fulfillment.method,
@@ -770,15 +882,18 @@ async function createPaymentIntentLocked(req, res) {
         fulfillment: fulfillment.method, shippingAddress: shippingAddress || {},
         pickupWindowStart: fulfillment.pickupWindowStart?.toISOString() || null,
         pickupWindowEnd: fulfillment.pickupWindowEnd?.toISOString() || null,
-        discountCents, bonusPaidMinor, creditPaidMinor,
+        discountCents, bonusPaidMinor, creditPaidMinor, taxSnapshot,
         promoCode: promoFields.promoCode,
       })).digest('hex');
       paymentIntent = await stripe.paymentIntents.create({
         amount: chargeTotal,
         currency: 'usd',
         receipt_email: receiptEmail || undefined,
-        // Wallets are offered only when actually configured; the
-        // client advertises card only until then (honest methods).
+        // Card includes Apple Pay / Google Pay through Express
+        // Checkout (batch C, same wiring as food). The client
+        // renders a wallet button only when Stripe reports one
+        // available; the amount is this server recompute, and
+        // confirm re-verifies it against the order ledger.
         payment_method_types: ['card'],
         metadata: {
           cartId: cartId.toString(),
@@ -813,16 +928,39 @@ async function createPaymentIntentLocked(req, res) {
          (customer_id, cart_id, total_cents, subtotal_cents, tax_cents, shipping_cents,
           discount_cents, status, shipping_address, fulfillment_method,
           pickup_code, pickup_window_start, pickup_window_end,
-          platform_fee_cents, currency_code, bonus_paid_minor, bonus_spend_reference, credit_paid_minor)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 0, 'USD', $14, $15, $16)
+          platform_fee_cents, currency_code, bonus_paid_minor, bonus_spend_reference, credit_paid_minor, tax_snapshot)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 0, 'USD', $14, $15, $16, $17)
          RETURNING *`,
         [userId, cartId, total, subtotal, tax, shipping, discountCents, 'pending',
          JSON.stringify(shippingAddress || {}), fulfillment.method, pickupCode,
          fulfillment.pickupWindowStart, fulfillment.pickupWindowEnd,
-         bonusPaidMinor > 0 ? bonusPaidMinor : null, null, creditPaidMinor > 0 ? creditPaidMinor : null]
+         bonusPaidMinor > 0 ? bonusPaidMinor : null, null, creditPaidMinor > 0 ? creditPaidMinor : null,
+         JSON.stringify(taxSnapshot)]
       );
 
       const orderId = orderResult.rows[0].id;
+
+      // Batch B: child suborder per seller, allocated to the cent,
+      // in the same transaction as the parent. Credit allocations
+      // decided by the quote ride on their child; every other
+      // component splits proportionally to seller subtotal.
+      const subordersSvc = require('../services/marketplaceSuborders');
+      const creditBySeller = new Map(creditAllocations.map(
+        (a) => [subordersSvc.sellerKey(a.sellerBusinessId), a.amountMinor]));
+      const suborderPlan = subordersSvc.planSuborders({
+        lines: lineItems.map((i) => ({
+          sellerBusinessId: i.seller_business_id,
+          sellerOwnerId: i.seller_owner_id,
+          quantity: i.quantity,
+          unit_price_cents: i.unit_price_cents,
+          total_price_cents: i.total_price_cents,
+        })),
+        subtotalCents: subtotal, taxCents: tax, shippingCents: shipping,
+        discountCents, bonusPaidMinor, creditPaidMinor,
+        creditAllocations: creditBySeller,
+      });
+      const createdSuborders = await subordersSvc.createSubordersInTransaction(
+        client, { orderId, plan: suborderPlan });
 
       // AFF-01 / G15-N1: snapshot the REFERRER attribution onto the
       // order lines in the same transaction as the order. The
@@ -850,12 +988,14 @@ async function createPaymentIntentLocked(req, res) {
         await client.query(
           `INSERT INTO marketplace_order_items
            (order_id, product_id, quantity, unit_price_cents, total_price_cents,
-            affiliate_helper_id, affiliate_program_id, attribution_kind, referral_link_id)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+            affiliate_helper_id, affiliate_program_id, attribution_kind, referral_link_id,
+            suborder_id)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
           [orderId, item.product_id, item.quantity, item.unit_price_cents, item.total_price_cents,
            referrerId, program ? program.program_id : null,
            program ? 'referrer' : null,
-           program ? (program.referral_link_id ?? attribution.referralLinkId ?? null) : null]
+           program ? (program.referral_link_id ?? attribution.referralLinkId ?? null) : null,
+           subordersSvc.suborderIdForSeller(createdSuborders, item.seller_business_id)]
         );
       }
 
@@ -921,9 +1061,8 @@ async function createPaymentIntentLocked(req, res) {
 
     if (creditPaidMinor > 0) {
       creditSpentMinor = creditPaidMinor;
-      await creditTenderSvc.spendCreditTender({
-        userId, sellerBusinessId: creditSellerBusinessId,
-        amountMinor: creditPaidMinor, orderId: order.id,
+      await creditTenderSvc.holdCreditAllocations({
+        userId, allocations: creditAllocations, orderId: order.id,
         isImpersonated: Boolean(req.isImpersonated) });
     }
 
@@ -989,6 +1128,8 @@ async function createPaymentIntentLocked(req, res) {
           charge_total: 0,
           bonus_paid_minor: bonusPaidMinor,
           credit_paid_minor: creditPaidMinor,
+          credit_allocations: creditAllocations.map((a) => ({
+            seller_business_id: a.sellerBusinessId, amount_minor: a.amountMinor })),
           subtotal,
           tax,
           shipping,
@@ -996,7 +1137,8 @@ async function createPaymentIntentLocked(req, res) {
           fees: 0,
           promoApplied: discountCents > 0,
           ...promoFields,
-          taxIsEstimate: false,
+          taxIsEstimate: taxSnapshot.isEstimate,
+          tax_snapshot: taxSnapshot,
           shippingIsEstimate: false,
           cashback_preview: cashbackPreview,
           fulfillmentMethod: fulfillment.method,
@@ -1047,6 +1189,8 @@ async function createPaymentIntentLocked(req, res) {
         charge_total: chargeTotal,
         bonus_paid_minor: bonusPaidMinor,
           credit_paid_minor: creditPaidMinor,
+        credit_allocations: creditAllocations.map((a) => ({
+          seller_business_id: a.sellerBusinessId, amount_minor: a.amountMinor })),
         subtotal,
         tax,
         shipping,
@@ -1054,7 +1198,8 @@ async function createPaymentIntentLocked(req, res) {
         fees: 0,
         promoApplied: discountCents > 0,
         ...promoFields,
-        taxIsEstimate: false,
+        taxIsEstimate: taxSnapshot.isEstimate,
+          tax_snapshot: taxSnapshot,
         shippingIsEstimate: false,
         cashback_preview: cashbackPreview,
         fulfillmentMethod: fulfillment.method,
@@ -1178,6 +1323,20 @@ async function confirmPayment(req, res) {
     const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
 
     const expectedAmount = Number(storedTransaction.amount_cents);
+    // Batch C ledger equality: the stored charge must equal the
+    // order ledger recompute (total - Bonus - par Credit). A drift
+    // between intent, transaction row and order fails closed
+    // before any paid transition, wallet or card alike.
+    const ledgerChargeTotal = Math.max(0,
+      (Number(order.rows[0].total_cents) || 0)
+      - Math.max(0, Number(order.rows[0].bonus_paid_minor) || 0)
+      - Math.max(0, Number(order.rows[0].credit_paid_minor) || 0));
+    if (expectedAmount !== ledgerChargeTotal) {
+      logger.warn('Checkout ledger mismatch during confirmation', {
+        orderId, paymentIntentId, expectedAmount, ledgerChargeTotal,
+      });
+      return sendError(res, 409, 'Payment does not match this order', 'checkout_ledger_mismatch');
+    }
     const paidAmount = Number(paymentIntent.amount_received || paymentIntent.amount || 0);
     const expectedCurrency = String(storedTransaction.currency || 'usd').toLowerCase();
     const actualCurrency = String(paymentIntent.currency || '').toLowerCase();

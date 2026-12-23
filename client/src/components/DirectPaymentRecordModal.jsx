@@ -201,6 +201,11 @@ export default function DirectPaymentRecordModal({
           <div style={{ marginTop: 4, color: 'var(--color-text-muted)', fontSize: '0.92rem' }}>
             {t('payment.amountStatus', 'Amount:')} <strong style={{ color: 'var(--color-text)' }}>{displayAmount}</strong> · {t('payment.directRecordDescription', 'This creates a record in the app so both sides can keep proof and follow up later.')}
           </div>
+          {checkoutCart && (
+            <div style={{ marginTop: 6, color: 'var(--color-text-muted)', fontSize: '0.92rem' }} role="note">
+              {t('checkout.manualNotGuaranteed')}
+            </div>
+          )}
           {promoCode && (
             <div style={{ marginTop: 6, color: 'var(--color-text-muted)', fontSize: '0.92rem' }} role="status">
               {t('payment.promoManualHeld', {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { loadStripe } from '@stripe/stripe-js';
-import { CardElement, Elements, useElements, useStripe } from '@stripe/react-stripe-js';
+import { CardElement, Elements, ExpressCheckoutElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
 import PageMeta from '../components/PageMeta';
@@ -42,6 +42,10 @@ function CardPaymentForm({ cartId, intent, disabled, onPaid, onPayingChange, onC
   const [paying, setPaying] = useState(false);
   const [cardError, setCardError] = useState('');
   const [needsServerConfirm, setNeedsServerConfirm] = useState(false);
+  // Express Checkout (Apple Pay / Google Pay, batch C): rendered
+  // only when Stripe itself reports a wallet available on this
+  // device/browser (onReady). No wallet, no button, no claim.
+  const [expressAvailable, setExpressAvailable] = useState(false);
   // Synchronous guard: the Pay button disables on `paying`, but that
   // state update is async, so a rapid double-tap could submit twice
   // before the re-render. The ref closes that window. (The server
@@ -112,6 +116,48 @@ function CardPaymentForm({ cartId, intent, disabled, onPaid, onPayingChange, onC
     }
   };
 
+  // Same money path as card: confirm the server-minted intent
+  // (amount is the server recompute, never a client total), then
+  // the server re-verifies amount/currency/ownership before paid.
+  const expressConfirm = async (event) => {
+    if (!stripe || !elements || disabled || needsServerConfirm) {
+      event?.paymentFailed?.({ reason: 'fail' });
+      return;
+    }
+    if (!submitGuardRef.current.tryAcquire()) {
+      event?.paymentFailed?.({ reason: 'fail' });
+      return;
+    }
+    setPaying(true);
+    onPayingChange?.(true);
+    setCardError('');
+    try {
+      const confirmed = await stripe.confirmPayment({
+        elements,
+        clientSecret: intent.clientSecret,
+        confirmParams: { return_url: window.location.href },
+        redirect: 'if_required',
+      });
+      if (confirmed.error || confirmed.paymentIntent?.status !== 'succeeded') {
+        event?.paymentFailed?.({ reason: 'fail' });
+        setCardError(confirmed.error?.message || t('checkout.expressPayFailed'));
+        return;
+      }
+      onCardConfirmed?.();
+      setNeedsServerConfirm(true);
+      await confirmWithServer();
+    } catch (error) {
+      event?.paymentFailed?.({ reason: 'fail' });
+      setCardError(error?.response
+        ? t('checkout.cardPayConfirmRetry', { order: intent.orderId })
+        : t('checkout.expressPayFailed'));
+    } finally {
+      submitGuardRef.current.release();
+      setPaying(false);
+      onPayingChange?.(false);
+    }
+  };
+
   const amount = formatMoney(
     intent.charge_total ?? intent.total,
     resolveCheckoutCurrency({ intent }),
@@ -119,6 +165,29 @@ function CardPaymentForm({ cartId, intent, disabled, onPaid, onPayingChange, onC
   );
   return (
     <form id="ox-checkout-card-form" onSubmit={pay} data-track="ui.137ad6cada.5">
+      {!needsServerConfirm && (
+        <div
+          className="ox-checkout__express"
+          aria-label={expressAvailable ? t('checkout.expressPayTitle') : undefined}
+          aria-hidden={!expressAvailable}
+        >
+          <ExpressCheckoutElement
+            options={{
+              paymentMethods: { applePay: 'auto', googlePay: 'auto', link: 'never' },
+            }}
+            onReady={({ availablePaymentMethods }) => {
+              setExpressAvailable(Boolean(
+                availablePaymentMethods?.applePay || availablePaymentMethods?.googlePay,
+              ));
+            }}
+            onConfirm={expressConfirm}
+            onCancel={() => setCardError('')}
+          />
+          {expressAvailable && (
+            <p className="ox-checkout__muted">{t('checkout.expressPayOrCard')}</p>
+          )}
+        </div>
+      )}
       <div className="ox-checkout__card-element">
         <CardElement options={{
           hidePostalCode: false,
@@ -370,6 +439,15 @@ function CheckoutPageContent() {
     ? (intent.charge_total ?? Math.max(0, totalCents - bonusAppliedCents - creditAppliedCents))
     : Math.max(0, totalCents - bonusAppliedCents - creditAppliedCents);
   const taxIsEstimate = intent ? intent.taxIsEstimate === true : orderDetails?.taxIsEstimate !== false;
+  const taxSnapshot = intent?.tax_snapshot || orderDetails?.tax_snapshot || null;
+  const taxBlockedCode = !intent ? (orderDetails?.taxBlockedCode || null) : null;
+  const taxEstimateOnly = taxSnapshot?.collectible === false;
+  const taxBlocked = Boolean(taxBlockedCode) || taxEstimateOnly;
+  const taxBlockedNote = taxBlockedCode === 'checkout_digital_tax_counsel_gated'
+    ? t('checkout.taxDigitalBlocked')
+    : taxBlockedCode === 'checkout_tax_seller_status_unknown'
+      ? t('checkout.taxSellerStatusUnknown')
+      : t('checkout.taxBlockedNote');
   const shippingIsEstimate = intent
     ? intent.shippingIsEstimate === true
     : fulfillmentMethod === 'shipping' && orderDetails?.shippingIsEstimate !== false;
@@ -379,7 +457,9 @@ function CheckoutPageContent() {
   const legalLinks = legalLinksForSurface('checkout', { isHidden: isPageHiddenCached });
   const footerLinks = legalLinksForSurface('footer', { isHidden: isPageHiddenCached })
     .filter((link) => ['terms', 'creditTerms', 'privacy'].includes(link.key));
-  const payWhy = error
+  const payWhy = taxBlocked && derived.prerequisites.complete
+    ? (taxEstimateOnly ? t('checkout.taxCrossBorderNote') : taxBlockedNote)
+    : error
     ? t('checkout.payWhyError')
     : items.length === 0 && !loading
       ? t('checkout.payWhyEmpty')
@@ -750,7 +830,7 @@ function CheckoutPageContent() {
                         type="button"
                         onClick={startCardPayment}
                         className="ox-checkout__pay-btn"
-                        disabled={!derived.canPrepare}
+                        disabled={!derived.canPrepare || taxBlocked}
                         aria-describedby="ox-checkout-pay-why"
                         data-track="ui.137ad6cada.7"
                       >
@@ -763,6 +843,7 @@ function CheckoutPageContent() {
                           {t('checkout.cardPayIntentTotal', { total: money(dueCents) })}
                         </p>
                         <Elements stripe={session.stripePromise} options={{
+                          clientSecret: intent.clientSecret,
                           locale: ['en', 'es', 'fr', 'ar'].includes(i18n.language?.slice(0, 2)) ? i18n.language.slice(0, 2) : 'auto',
                           appearance: {
                             theme: document.documentElement.dataset.theme === 'dark'
@@ -824,6 +905,7 @@ function CheckoutPageContent() {
                       <details className="ox-checkout__manual">
                         <summary>{t('checkout.manualSummary')}</summary>
                         <div className="warn">{t('checkout.manualWarning')}</div>
+                        <p className="ox-checkout__muted">{t('checkout.manualNotGuaranteed')}</p>
                         <button
                           type="button"
                           className="ox-checkout__ghost"
@@ -959,14 +1041,24 @@ function CheckoutPageContent() {
                         </div>
                         <div className="ox-checkout__row">
                           <span className="k">
-                            {taxIsEstimate ? t('checkout.taxEstimate') : t('checkout.tax')}
-                            <small>{fulfillmentMethod === 'pickup' && !intent
-                              ? t('checkout.pickupTaxNote')
-                              : taxIsEstimate
-                                ? t('checkout.taxEstimateNote')
-                                : t('checkout.taxFinalNote')}</small>
+                            {taxSnapshot?.kind === 'haiti_tca_domestic'
+                              ? t('checkout.taxHaitiTca')
+                              : taxSnapshot?.kind === 'haiti_tca_cross_border_estimate'
+                                ? t('checkout.taxCrossBorderEstimate')
+                                : taxIsEstimate ? t('checkout.taxEstimate') : t('checkout.tax')}
+                            <small>{taxBlockedCode
+                              ? taxBlockedNote
+                              : taxSnapshot?.kind === 'haiti_tca_domestic'
+                                ? t('checkout.taxHaitiTcaNote')
+                                : taxSnapshot?.kind === 'haiti_tca_cross_border_estimate'
+                                  ? t('checkout.taxCrossBorderNote')
+                                  : fulfillmentMethod === 'pickup' && !intent
+                                    ? t('checkout.pickupTaxNote')
+                                    : taxIsEstimate
+                                      ? t('checkout.taxEstimateNote')
+                                      : t('checkout.taxFinalNote')}</small>
                           </span>
-                          <span className="v">{taxCents == null ? t('checkout.taxEstimateNote') : money(taxCents)}</span>
+                          <span className="v">{taxCents == null ? taxBlockedNote : money(taxCents)}</span>
                         </div>
                         <div className="ox-checkout__row">
                           <span className="k">{t('checkout.fees')}</span>
@@ -1011,6 +1103,11 @@ function CheckoutPageContent() {
                         {creditAvailableMinor > 0 ? (
                           <>
                             <p>{t('checkout.creditTenderAvailable', { amount: money(creditAvailableMinor) })}</p>
+                            {(orderDetails?.credit_tender?.seller_business_ids?.length || 0) > 1 && (
+                              <p>{t('checkout.multiSellerCredit', {
+                                count: orderDetails.credit_tender.seller_business_ids.length,
+                              })}</p>
+                            )}
                             <label>
                               <input type="checkbox" checked={credit.useCredit} disabled={cardPaying || cardConfirmed}
                                 onChange={(e) => edit({ credit: { useCredit: e.target.checked } })} data-track-private />

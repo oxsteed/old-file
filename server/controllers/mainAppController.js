@@ -2345,7 +2345,9 @@ exports.createPaymentRequest = async (req, res, next) => {
     // D-2581: promo fields are server-owned. A client copy in
     // metadata must never forge a reserved/redeemed promo state.
     for (const key of ['promoCode', 'promoDiscountCents', 'promoStatus', 'promoFundedBy',
-      'checkoutCart', 'checkoutLines', 'sellerBusinessId', 'checkoutTotalCents']) {
+      'checkoutCart', 'checkoutLines', 'sellerBusinessId', 'checkoutTotalCents',
+      'marketplaceOrderId', 'guaranteeStatus', 'paymentGuaranteed',
+      'checkoutTaxSnapshot']) {
       delete clientMetadata[key];
     }
     const promoCode = typeof req.body.promoCode === 'string' && req.body.promoCode.trim()
@@ -2442,6 +2444,37 @@ exports.createPaymentRequest = async (req, res, next) => {
         return res.status(409).json({ error: { code: 'checkout_manual_open',
           message: 'An outside-payment record is already open for this cart.' } });
       }
+      // Duplicate proof refuses before anything retires, so the
+      // buyer keeps their card checkout when proof was reused.
+      try {
+        const subordersSvc = require('../services/marketplaceSuborders');
+        const fingerprints = subordersSvc.proofFingerprints({
+          proofLink: proofRef || null, confirmationCode: proofCode || null,
+          provider: req.body.externalProvider || req.body.external_provider || null,
+          payerId: req.user.id, payeeId: priced.sellerOwnerIds[0],
+          amountMinor: amountCents, currencyCode: 'USD',
+        });
+        const duplicate = await subordersSvc.findDuplicateManualProof(pool, fingerprints);
+        if (duplicate) {
+          const { rows: [owner] } = await pool.query(
+            'SELECT requester_id, idempotency_key FROM main_app_payment_requests WHERE id = $1',
+            [duplicate.payment_request_id]);
+          const isReplay = owner
+            && String(owner.requester_id) === String(req.user.id)
+            && String(owner.idempotency_key || '') === String(idempotencyKey);
+          if (!isReplay) {
+            return res.status(409).json({ error: {
+              code: 'checkout_manual_duplicate_proof',
+              message: 'This payment proof was already used for another order.',
+              fields: { proof: 'This payment proof was already used for another order.' } } });
+          }
+        }
+      } catch (dupErr) {
+        if (dupErr && dupErr.code === 'checkout_manual_duplicate_proof') throw dupErr;
+        // Pre-migration databases have no fingerprint table yet; the
+        // in-transaction check remains authoritative once it exists.
+        if (!dupErr || dupErr.code !== '42P01') throw dupErr;
+      }
       // Retire pending card orders for this cart (verified cancel).
       const checkoutCtrl = require('./cartCheckoutController');
       const pendings = await checkoutCtrl.listPendingOrders(cartId, req.user.id);
@@ -2485,6 +2518,9 @@ exports.createPaymentRequest = async (req, res, next) => {
           checkoutLines: checkoutManual.priced.lines,
           sellerBusinessId: checkoutManual.sellerBusinessId,
           checkoutTotalCents: checkoutManual.priced.totalCents,
+          guaranteeStatus: 'not_guaranteed',
+          paymentGuaranteed: false,
+          checkoutTaxSnapshot: checkoutManual.priced.taxSnapshot || null,
         } : {}),
         ...(manualPromo ? {
           promoCode: manualPromo.evaluation.code,
@@ -2499,11 +2535,29 @@ exports.createPaymentRequest = async (req, res, next) => {
       ...((manualPromo || checkoutManual) ? {
         expiresAt: new Date(Date.now()
           + require('../services/manualProofPromoService').MANUAL_PROOF_PROMO_TTL_DAYS * 86400000),
-        ...(manualPromo ? { onCreate: (client, row) => require('../services/manualProofPromoService')
-          .reserveManualProofPromo(client, {
-            userId: req.user.id, paymentRequest: row, code: promoCode,
-            priced: manualPromo.priced, evaluation: manualPromo.evaluation,
-          }) } : {}),
+        onCreate: async (client, row) => {
+          if (manualPromo) {
+            await require('../services/manualProofPromoService')
+              .reserveManualProofPromo(client, {
+                userId: req.user.id, paymentRequest: row, code: promoCode,
+                priced: manualPromo.priced, evaluation: manualPromo.evaluation,
+              });
+          }
+          if (checkoutManual) {
+            // Full order record in the same transaction: parent +
+            // suborder + items + stock reserve + proof fingerprint.
+            await require('../services/marketplaceManualOrder')
+              .createManualOrderInTransaction(client, {
+                paymentRequest: row, userId: req.user.id,
+                priced: checkoutManual.priced,
+                discountCents: manualPromo ? manualPromo.evaluation.discountCents : 0,
+                provider: req.body.externalProvider || req.body.external_provider || null,
+                confirmationCode: String(clientMetadata.confirmationCode || '').trim() || null,
+                proofLink: directProofLink
+                  || String(clientMetadata.proofLink || '').trim() || null,
+              });
+          }
+        },
       } : {}),
     });
 
@@ -2649,6 +2703,15 @@ exports.confirmPaymentRequest = async (req, res, next) => {
       onConfirm: async (client, row) => {
         await require('../services/manualProofPromoService')
           .redeemManualProofPromo(client, { paymentRequest: row, actorUserId: req.user.id });
+        const manualOrderSvc = require('../services/marketplaceManualOrder');
+        if (confirmationCode || proofLink) {
+          await manualOrderSvc.updateManualProofInTransaction(client, {
+            paymentRequest: row, confirmationCode: confirmationCode || null,
+            proofLink: proofLink || null,
+          });
+        }
+        await manualOrderSvc.confirmManualOrderInTransaction(client, {
+          paymentRequest: row, actorUserId: req.user.id });
         // D-3171: seller-confirmed outside payment clears exactly
         // the priced lines from the buyer's cart, in this transaction.
         const meta = row.metadata && typeof row.metadata === 'object' ? row.metadata : {};
@@ -2705,8 +2768,12 @@ exports.cancelPaymentRequest = async (req, res, next) => {
       userId: req.user.id,
       // D-2581: cancelling releases a held manual-proof promo in the
       // same transaction; no promo is a no-op.
-      onCancel: (client, row) => require('../services/manualProofPromoService')
-        .releaseManualProofPromo(client, { paymentRequest: row, actorUserId: req.user.id }),
+      onCancel: async (client, row) => {
+        await require('../services/manualProofPromoService')
+          .releaseManualProofPromo(client, { paymentRequest: row, actorUserId: req.user.id });
+        await require('../services/marketplaceManualOrder')
+          .cancelManualOrderInTransaction(client, { paymentRequest: row });
+      },
     });
     if (!request) {
       return res.status(404).json({
@@ -2794,6 +2861,31 @@ exports.submitPaymentProof = async (req, res, next) => {
       });
     }
 
+    // Duplicate proof on a checkout manual order refuses here too,
+    // before the record's fingerprints move.
+    const { rows: [existingRequest] } = await pool.query(
+      `SELECT id, payer_id, payee_id, amount_cents, external_provider, metadata
+         FROM main_app_payment_requests
+        WHERE id = $1 AND payer_id = $2 AND status IN ('requested', 'viewed')`,
+      [requestId, req.user.id]);
+    if (existingRequest?.metadata?.checkoutCart) {
+      try {
+        await require('../services/marketplaceManualOrder')
+          .updateManualProofInTransaction(pool, {
+            paymentRequest: existingRequest,
+            provider: existingRequest.external_provider,
+            confirmationCode: confirmationCode || null,
+            proofLink: proofLink || proofAttachment?.url || null,
+          });
+      } catch (dupErr) {
+        if (dupErr && dupErr.code === 'checkout_manual_duplicate_proof') {
+          return res.status(409).json({ error: {
+            code: dupErr.code, message: dupErr.message,
+            fields: { proof: dupErr.message } } });
+        }
+        throw dupErr;
+      }
+    }
     const request = await mainAppContracts.submitPaymentProof({
       requestId,
       userId: req.user.id,

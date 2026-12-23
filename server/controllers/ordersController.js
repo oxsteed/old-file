@@ -84,13 +84,37 @@ async function getOrder(req, res) {
       [orderId, userId]
     );
 
+    // Batch B: child suborders, Credit allocations, and the manual
+    // record (explicitly not guaranteed) ride with the parent.
+    const suborders = await pool.query(
+      `SELECT s.*, b.business_name AS seller_business_name
+         FROM marketplace_suborders s
+         LEFT JOIN businesses b ON b.id = s.seller_business_id
+        WHERE s.order_id = $1 ORDER BY s.id`, [orderId])
+      .then((r) => r.rows).catch(() => []);
+    const creditAllocations = await pool.query(
+      `SELECT id, suborder_id, seller_business_id, amount_minor,
+              refunded_minor, status
+         FROM marketplace_credit_allocations
+        WHERE order_id = $1 ORDER BY id`, [orderId])
+      .then((r) => r.rows).catch(() => []);
+    const manualPayment = await pool.query(
+      `SELECT id, payment_request_id, provider, amount_minor, currency_code,
+              guarantee_status, status, confirmed_at
+         FROM marketplace_manual_payments WHERE order_id = $1`, [orderId])
+      .then((r) => r.rows[0] || null).catch(() => null);
+
     res.json({
       success: true,
       data: {
         ...order.rows[0],
         items: items.rows,
         transaction: transaction.rows[0] || null,
-        return_requests: returns.rows
+        return_requests: returns.rows,
+        suborders,
+        credit_allocations: creditAllocations,
+        manual_payment: manualPayment,
+        payment_guaranteed: manualPayment ? false : null,
       }
     });
   } catch (error) {

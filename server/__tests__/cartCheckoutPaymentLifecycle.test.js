@@ -5,6 +5,7 @@ require('./setup');
 const { mockQuery, resetMocks } = require('./setup');
 const stripeMock = require('stripe').__mockInstance;
 const controller = require('../controllers/cartCheckoutController');
+const { quoteCheckoutTax } = require('../services/checkoutTaxEngine');
 
 function res() {
   const response = { statusCode: 200 };
@@ -62,6 +63,7 @@ test('cancels the intent and order when order recording fails after PI creation'
     queueThroughPendings();
     mockQuery
       .mockResolvedValueOnce({ rows: [{ id: 77, cart_id: 'cart-1', status: 'pending' }] }) // order
+      .mockResolvedValueOnce({ rows: [{ id: 900, status: 'pending' }] }) // suborder
       .mockResolvedValueOnce({ rows: [] }) // attribution
       .mockResolvedValueOnce({ rows: [] }) // order item
       .mockResolvedValueOnce({ rows: [{ order_id: 1 }] }) // stock row
@@ -118,6 +120,11 @@ test('retires a pending order whose intent is unusable instead of resuming it', 
     queueThroughPendings({
       pendings: [{
         id: 79, total_cents: 3144, discount_cents: 0, bonus_paid_minor: 0,
+        tax_cents: 144,
+        tax_snapshot: quoteCheckoutTax({
+          lines: [{ amountCents: 2500, sellerCountry: null }],
+          destination: { country: 'US', state: 'OH' },
+        }),
         credit_paid_minor: 0, fulfillment_method: 'shipping',
         shipping_address: {
           street: '1 Main St', unit: null, city: 'Springfield',
@@ -158,6 +165,7 @@ test('snapshots the cart-helper referrer program onto the order line at checkout
   });
   mockQuery
     .mockResolvedValueOnce({ rows: [{ id: 80, cart_id: 'cart-1', status: 'pending' }] }) // order
+      .mockResolvedValueOnce({ rows: [{ id: 900, status: 'pending' }] }) // suborder
     .mockResolvedValueOnce({ rows: [{ program_id: 55, referrer_id: 'helper-1', program_type: 'home_depot' }] })
     .mockResolvedValueOnce({ rows: [] }) // signup attribution lookup
     .mockResolvedValueOnce({ rows: [] }) // order item
@@ -175,7 +183,7 @@ test('snapshots the cart-helper referrer program onto the order line at checkout
   expect(response.body.data.pickupCode).toBeUndefined();
   const itemInsert = mockQuery.mock.calls.find(([sql]) => /INSERT INTO marketplace_order_items/.test(sql));
   expect(itemInsert).toBeTruthy();
-  expect(itemInsert[1]).toEqual([80, 'product-1', 1, 2500, 2500, 'helper-1', 55, 'referrer', null]);
+  expect(itemInsert[1]).toEqual([80, 'product-1', 1, 2500, 2500, 'helper-1', 55, 'referrer', null, 900]);
 });
 
 test('snapshots NULL when no referrer attribution exists', async () => {
@@ -184,6 +192,7 @@ test('snapshots NULL when no referrer attribution exists', async () => {
   });
   mockQuery
     .mockResolvedValueOnce({ rows: [{ id: 81, cart_id: 'cart-1', status: 'pending' }] }) // order
+      .mockResolvedValueOnce({ rows: [{ id: 900, status: 'pending' }] }) // suborder
     .mockResolvedValueOnce({ rows: [] }) // signup attribution: none
     .mockResolvedValueOnce({ rows: [] }) // order item
     .mockResolvedValueOnce({ rows: [{ order_id: 1 }] }) // stock row
@@ -199,7 +208,7 @@ test('snapshots NULL when no referrer attribution exists', async () => {
   expect(response.statusCode).toBe(200);
   const itemInsert = mockQuery.mock.calls.find(([sql]) => /INSERT INTO marketplace_order_items/.test(sql));
   expect(itemInsert).toBeTruthy();
-  expect(itemInsert[1]).toEqual([81, 'product-1', 1, 2500, 2500, null, null, null, null]);
+  expect(itemInsert[1]).toEqual([81, 'product-1', 1, 2500, 2500, null, null, null, null, 900]);
 });
 
 test('retires every other pending order before minting a replacement intent', async () => {
@@ -223,6 +232,7 @@ test('retires every other pending order before minting a replacement intent', as
       .mockResolvedValueOnce({ rows: [] }) // release stock
       .mockResolvedValueOnce({ rows: [] }) // reverse promo
       .mockResolvedValueOnce({ rows: [{ id: 91, cart_id: 'cart-1', status: 'pending' }] }) // new order
+      .mockResolvedValueOnce({ rows: [{ id: 900, status: 'pending' }] }) // suborder
       .mockResolvedValueOnce({ rows: [] }) // attribution
       .mockResolvedValueOnce({ rows: [] }) // order item
       .mockResolvedValueOnce({ rows: [{ order_id: 1 }] }) // stock row
