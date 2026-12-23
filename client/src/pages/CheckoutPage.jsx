@@ -141,6 +141,26 @@ function CheckoutPageContent() {
   const { inputs } = session;
   const { fulfillmentMethod, address, pickupWindow, bonus } = inputs;
   const items = orderDetails?.items || [];
+  const pickupLocations = orderDetails?.pickupLocations || [];
+  const pickupAvailable = orderDetails?.pickupAvailable === true;
+  const pickupLocationList = (compact) => pickupLocations.filter((l) => l.known).map((loc) => {
+    const addr = [loc.address?.street, loc.address?.city, loc.address?.state, loc.address?.zip, loc.address?.country].filter(Boolean).join(', ');
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    return (
+      <div key={String(loc.sellerBusinessId)} className="ox-checkout__pickup-location">
+        <strong>{t('checkout.pickupAt', { name: loc.name })}</strong>
+        <span>{addr}</span>
+        {loc.itemNames?.length > 0 && <span className="ox-checkout__muted">{loc.itemNames.join(', ')}</span>}
+        {!compact && loc.hours?.length > 0 && (
+          <span>{t('checkout.pickupHours')}: {loc.hours.map((h) => `${days[h.dayOfWeek] || ''} ${h.isClosed ? t('checkout.pickupClosed') : `${String(h.startTime || '').slice(0, 5)}-${String(h.endTime || '').slice(0, 5)}`}`).join(' · ')}</span>
+        )}
+        <span>
+          <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${loc.name} ${addr}`)}`} target="_blank" rel="noreferrer" data-track="ui.137ad6cada.15">{t('checkout.pickupDirections')}</a>
+          {loc.phone && <> · <a href={`tel:${loc.phone}`} data-track="ui.137ad6cada.16">{loc.phone}</a></>}
+        </span>
+      </div>
+    );
+  });
   const derived = deriveCheckoutState(session, { items, loading, error, intentLoading });
   const intent = derived.intentValid ? session.intent : null;
   const cardPaid = session.cardPaid;
@@ -493,6 +513,8 @@ function CheckoutPageContent() {
                         type="button"
                         role="radio"
                         aria-checked={fulfillmentMethod === 'pickup'}
+                        disabled={Boolean(orderDetails) && !pickupAvailable}
+                        aria-describedby={Boolean(orderDetails) && !pickupAvailable ? 'ox-checkout-pickup-unavailable' : undefined}
                         onClick={() => edit({ fulfillmentMethod: 'pickup' })}
                         className="ox-checkout__choice"
                         data-track="ui.137ad6cada.10"
@@ -504,6 +526,9 @@ function CheckoutPageContent() {
                         <span className="ox-checkout__choice-desc">{t('checkout.pickupDesc')}</span>
                       </button>
                     </div>
+                    {Boolean(orderDetails) && !pickupAvailable && (
+                      <p id="ox-checkout-pickup-unavailable" className="ox-checkout__error" role="status">{t('checkout.pickupUnavailable')}</p>
+                    )}
 
                     {fulfillmentMethod === 'shipping' ? (
                       <div className="ox-checkout__panel">
@@ -559,6 +584,8 @@ function CheckoutPageContent() {
                     ) : (
                       <div className="ox-checkout__panel">
                         <p className="ox-checkout__muted">{t('checkout.pickupNote')}</p>
+                        {pickupLocationList(false)}
+                        <p className="ox-checkout__muted">{t('checkout.pickupInstructions')}</p>
                         <div className="ox-checkout__fields">
                           <label className="ox-checkout__field">
                             <span>{t('checkout.pickupWindowStart')}</span>
@@ -721,6 +748,7 @@ function CheckoutPageContent() {
                           </li>
                         ))}
                       </ul>
+                      {fulfillmentMethod === 'pickup' && pickupLocationList(true)}
                       {!cardPaid && (
                         <div className="ox-checkout__promo">
                           <label className="ox-checkout__field" htmlFor="ox-checkout-promo">

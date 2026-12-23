@@ -27,6 +27,8 @@ test('checkout after-fixes: gating, invalidation, truth rows, mobile and dark', 
         subtotal: 14998, tax: 1200, shipping: 0, discount: 0, fees: 0,
         promoApplied: false, shippingIsEstimate: true, taxIsEstimate: true,
         total: 16198, cashback_preview: null, bonus_tender: null,
+        pickupAvailable: true,
+        pickupLocations: [{ sellerBusinessId: 7, known: true, name: 'All Car', address: { street: '1525 E Home Rd', city: 'Springfield', state: 'OH', zip: '45503', country: 'US' }, phone: '555-0100', hours: [{ dayOfWeek: 1, startTime: '09:00:00', endTime: '17:00:00', isClosed: false }], itemNames: ['Item 1', 'Item 2'] }],
       };
       export default {
         get: async () => {
@@ -187,6 +189,8 @@ test('checkout after-fixes: gating, invalidation, truth rows, mobile and dark', 
     await page.goto(`${base}/checkout/cart-1`);
     await page.getByRole('heading', { name: 'Checkout', exact: true }).waitFor();
     await page.getByRole('radio', { name: /Pick up/ }).click();
+    assert.match(await page.locator('body').textContent(), /Pickup at All Car/);
+    assert.match(await page.locator('body').textContent(), /1525 E Home Rd/);
     for (const [w, h] of [[320, 700], [390, 844], [1360, 900], [1594, 1080]]) {
       for (const theme of ['light', 'dark']) {
         for (const dir of ['ltr', 'rtl']) {

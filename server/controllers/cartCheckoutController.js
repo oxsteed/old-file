@@ -7,6 +7,7 @@ const { calculateTax } = require('../services/taxService');
 const promoRedemption = require('../services/promoRedemptionService');
 const { calculateShipping } = require('../services/shippingService');
 const { parseFulfillment } = require('../services/checkoutFulfillment');
+const { buildPickupLocations, PICKUP_JOIN, PICKUP_COLUMNS } = require('../services/checkoutPickupLocations');
 const { sendOrderConfirmationEmail, sendPaymentReceivedEmail } = require('../services/orderNotificationService');
 const { logAdminAction } = require('../services/auditService');
 const crypto = require('crypto');
@@ -93,9 +94,10 @@ async function getCheckoutSession(req, res) {
 
     const items = await pool.query(
       `SELECT sci.*, mp.name, mp.price_cents, mp.is_active, mp.is_available,
-              mp.source_business_id
+              mp.source_business_id, ${PICKUP_COLUMNS}
        FROM shopping_cart_items sci
        JOIN marketplace_products mp ON sci.product_id = mp.id
+       ${PICKUP_JOIN}
        WHERE sci.cart_id = $1`,
       [cartId]
     );
@@ -167,10 +169,13 @@ async function getCheckoutSession(req, res) {
       logger.warn('[checkout] cashback session preview failed', { error: previewErr.message });
     }
 
+    const pickup = buildPickupLocations(items.rows);
     res.json({
       success: true,
       data: {
         cartId,
+        pickupLocations: pickup.locations,
+        pickupAvailable: pickup.pickupAvailable,
         cashback_preview: cashbackPreview,
         bonus_tender: bonusTender,
         // Carts are USD-only today; the currency rides with the amounts
@@ -182,7 +187,8 @@ async function getCheckoutSession(req, res) {
           name: i.name,
           quantity: i.quantity,
           unitPrice: i.price_cents,
-          totalPrice: i.quantity * i.price_cents
+          totalPrice: i.quantity * i.price_cents,
+          sellerBusinessId: i.source_business_id ?? null,
         })),
         subtotal,
         tax,
@@ -282,15 +288,22 @@ async function createPaymentIntent(req, res) {
     const items = await pool.query(
       `SELECT sci.*, mp.id as product_id, mp.price_cents, mp.category, mp.affiliate_url, mp.source,
               mp.quantity_available, mp.reserved_quantity,
-              mp.business_product_id, mp.source_business_id,
-              mp.is_active, mp.is_available
+              mp.business_product_id, mp.source_business_id, mp.name,
+              mp.is_active, mp.is_available, ${PICKUP_COLUMNS}
        FROM shopping_cart_items sci
        JOIN marketplace_products mp ON sci.product_id = mp.id
+       ${PICKUP_JOIN}
        WHERE sci.cart_id = $1`,
       [cartId]
     );
 
     if (!items.rows.length) return sendError(res, 400, 'Cart is empty', 'cart_empty');
+
+    // D-3164 orderable-only: pickup with no known seller location
+    // cannot complete, so it fails closed before any money moves.
+    if (fulfillment.method === 'pickup' && !buildPickupLocations(items.rows).pickupAvailable) {
+      return sendError(res, 409, 'Pickup location is not available for this order', 'pickup_location_unknown');
+    }
 
     const unavailable = items.rows.filter(item => item.is_active !== true || item.is_available !== true);
     if (unavailable.length) {

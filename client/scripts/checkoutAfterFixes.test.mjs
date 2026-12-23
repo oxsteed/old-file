@@ -222,3 +222,25 @@ test('D-3163 checkout layout: bounded summary column, nowrap prices, no launcher
   assert.equal(isSupportWidgetSuppressedPath('/checkout/abc'), true);
   assert.equal(isSupportWidgetSuppressedPath('/products'), false);
 });
+
+test('D-3164 pickup location truth: known, unknown, multi-seller', async () => {
+  const { createRequire } = await import('node:module');
+  const require = createRequire(import.meta.url);
+  const { buildPickupLocations } = require('../../server/services/checkoutPickupLocations.js');
+  const known = { source_business_id: 7, name: 'A', pickup_business_name: 'All Car', pickup_street: '1525 E Home Rd', pickup_city: 'Springfield', pickup_state: 'OH', pickup_zip: '45503', pickup_country: 'US', pickup_phone: '555', pickup_hours: [] };
+  assert.equal(buildPickupLocations([known]).pickupAvailable, true);
+  assert.equal(buildPickupLocations([{ ...known, pickup_street: null }]).pickupAvailable, false);
+  assert.equal(buildPickupLocations([{ source_business_id: null, name: 'X' }]).pickupAvailable, false);
+  const multi = buildPickupLocations([known, { ...known, source_business_id: 8, name: 'B', pickup_business_name: 'To Pare Food' }]);
+  assert.equal(multi.locations.length, 2);
+  assert.equal(multi.pickupAvailable, true);
+  assert.equal(buildPickupLocations([known, { source_business_id: 9, name: 'C' }]).pickupAvailable, false);
+  const page = read('../src/pages/CheckoutPage.jsx');
+  assert.match(page, /pickupUnavailable/);
+  assert.match(page, /disabled=\{Boolean\(orderDetails\) && !pickupAvailable\}/);
+  assert.match(page, /pickupLocationList\(false\)/);
+  assert.match(page, /pickupLocationList\(true\)/);
+  const ctrl = read('../../server/controllers/cartCheckoutController.js');
+  assert.match(ctrl, /pickup_location_unknown/);
+  assert.match(ctrl, /pickupLocations: pickup\.locations/);
+});
