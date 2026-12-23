@@ -260,6 +260,52 @@ test('business hub and profile: secondary reads fail named (D-3000..D-3001)', ()
   assert.match(profile, /setOpsSectionError\(true\)/);
 });
 
+test('credit stations: secondary reads fail named, never false-empty (D-3040..D-3041)', () => {
+  const page = read('src/pages/CreditCashbackStationsPage.jsx');
+  // Deleted failure class: silent secondary catches that rendered a
+  // failed wallet, station, rate, circle, transaction, workspace,
+  // claim, PIN, or member-search read as empty, absent, or unknown.
+  assert.doesNotMatch(page, /\.catch\(\(\) => \[\]\)/);
+  assert.doesNotMatch(page, /\.catch\(\(\) => null\)/);
+  assert.doesNotMatch(page, /\.catch\(\(\) => \{\}\)/);
+  assert.doesNotMatch(page, /catch\(\(\) => setPinStatus\(null\)\)/);
+  assert.doesNotMatch(page, /catch\(\(\) => setMemberResults\(\[\]\)\)/);
+  assert.match(page, /SectionLoadError/);
+  for (const section of ['wallet', 'finder', 'mine', 'fxRates', 'circles', 'myTx', 'workspace', 'claims', 'pin', 'memberSearch']) {
+    assert.match(page, new RegExp(`markSectionError\\('${section}'\\)`), section);
+    assert.match(page, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  // False-empty copy is suppressed while its section is in error;
+  // stale rows stay because failures only mark the section.
+  for (const guard of [
+    '!wallet?.balances?.length && !sectionErrors.wallet',
+    '!fxRates.length && !sectionErrors.fxRates',
+    '!workspace?.inventory?.length && !sectionErrors.workspace',
+    '!workspace?.openSessions?.length && !sectionErrors.workspace',
+    '!workspace?.transactions?.length && !sectionErrors.workspace',
+    '!workspace?.complaints?.length && !sectionErrors.workspace',
+    '!claims.length && selectedStation && !sectionErrors.claims',
+    '!myTx.length && !sectionErrors.myTx',
+    '!circles.length && !sectionErrors.circles',
+    '!memberResults.length && !sectionErrors.memberSearch',
+  ]) {
+    assert.ok(page.includes(guard), guard);
+  }
+  // Retry reruns the exact fetch for the failed section.
+  for (const retry of ['onRetry={loadWallet}', 'onRetry={loadFinder}', 'onRetry={loadMine}',
+    'onRetry={loadFxRates}', 'onRetry={loadCircles}', 'onRetry={loadMyTx}', 'onRetry={loadPinStatus}',
+    'onRetry={() => loadStationWorkspace(selectedStationId)}',
+    'onRetry={() => loadClaims(selectedStationId)}',
+    'setMemberSearchRetry((n) => n + 1)']) {
+    assert.ok(page.includes(retry), retry);
+  }
+  // Wrong-context rows are not stale: a station switch clears the
+  // previous station workspace and claims before refetching.
+  assert.match(page, /workspaceStationRef\.current !== stationId/);
+  // Raw server English never reaches the user on this money surface.
+  assert.doesNotMatch(page, /response\?\.data\?\.error/);
+});
+
 test('logistics sections: parcels and delivery reads fail named (D-3050..D-3051)', () => {
   const parcels = read('src/pages/OxsteedParcelsPage.jsx');
   const delivery = read('src/pages/DeliveryDetailPage.jsx');
