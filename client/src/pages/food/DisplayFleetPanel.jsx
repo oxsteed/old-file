@@ -9,9 +9,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import api from '../../api/axios';
 
-function apiErr(err, fallback) {
-  const m = err?.response?.data?.error?.message || err?.response?.data?.message;
-  return typeof m === 'string' ? m : fallback;
+// D-3150: translated fallback only; raw server English never renders.
+function apiErr(_err, fallback) {
+  return fallback;
 }
 
 function formatLastSeen(t, lastSeen) {

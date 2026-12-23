@@ -20,7 +20,7 @@ export default function AdminCommandPalette({ initialOpen = false }) {
   const { scopes } = useMyScopes();
   const { hasAccess: hasOneTruthAccess } = useOneTruthNavAccess();
   const [open, setOpen] = useState(initialOpen);
-  const itemsModule = usePaletteItemsModule();
+  const { module: itemsModule, loadError: moduleLoadError, retryLoad: retryModuleLoad } = usePaletteItemsModule();
 
   const toggle = useCallback(() => setOpen((value) => !value), []);
   usePaletteHotkey(toggle);
@@ -34,5 +34,5 @@ export default function AdminCommandPalette({ initialOpen = false }) {
     hasOneTruthAccess,
   }) : [], [itemsModule, t, user, scopes, hasOneTruthAccess]);
 
-  return <PaletteDialog open={open} onClose={close} items={items} loading={!itemsModule} itemsApi={itemsModule} />;
+  return <PaletteDialog open={open} onClose={close} items={items} loading={!itemsModule && !moduleLoadError} itemsApi={itemsModule} loadError={moduleLoadError} onRetryLoad={retryModuleLoad} />;
 }

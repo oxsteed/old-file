@@ -25,7 +25,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0"
         vectorDrawables { useSupportLibrary = true }
         // Same origin as the web app: server mounts the API under /api.
         // Override for staging: -PoxsteedApiBaseUrl=https://staging.example/api
@@ -34,7 +34,19 @@ android {
         buildConfigField("String", "API_BASE_URL", "\"$apiBase\"")
         buildConfigField("boolean", "FCM_ENABLED", fcmEnabled.toString())
     }
-    buildTypes { release { isMinifyEnabled = false } }
+    buildTypes {
+        release {
+            // Release-shaped before Play (audit HIGH8): minify + resource
+            // shrink. Signing custody stays Emile's; CI builds unsigned
+            // release artifacts to prove the shape compiles.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+        }
+    }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import SectionLoadError from '../SectionLoadError';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
@@ -36,13 +37,16 @@ export default function SupportTicketForm({ user, initialArea = '', initialMessa
   const requestIdRef = useRef(null);
   if (!requestIdRef.current) requestIdRef.current = createMessageRequestId();
 
-  useEffect(() => {
+  const loadAreas = useCallback(() => {
     let live = true;
     api.get('/support/areas')
-      .then((res) => { if (live) setAreas(res.data.areas || []); })
-      .catch(() => { if (live) { setAreas([]); setAreasError(true); } });
+      .then((res) => { if (live) { setAreas(res.data.areas || []); setAreasError(false); } })
+      // D-3152: staffing truth failure warns with exact retry and keeps
+      // stale area rows; it never reads as no staffed areas.
+      .catch(() => { if (live) setAreasError(true); });
     return () => { live = false; };
   }, []);
+  useEffect(() => loadAreas(), [loadAreas]);
 
   const truth = (areas || []).find((area) => area.id === selected) || null;
   const set = (key) => (event) => setForm((prev) => ({ ...prev, [key]: event.target.value }));
@@ -149,9 +153,10 @@ export default function SupportTicketForm({ user, initialArea = '', initialMessa
         <p className="mt-4 text-sm text-fg-slate" role="status">{t('support.hub.loading')}</p>
       )}
       {areasError && (
-        <p className="mt-4 rounded-2xl border border-line-slate-700 bg-surf-slate-900 p-4 text-sm text-fg-slate-strong" role="status">
-          {t('support.hub.areasUnavailable')}
-        </p>
+        <div className="mt-4">
+          <p className="mb-2 text-sm text-fg-slate-strong" role="status">{t('support.hub.areasUnavailable')}</p>
+          <SectionLoadError compact onRetry={loadAreas} />
+        </div>
       )}
       {truth && (
         <div className="mt-4 rounded-2xl border border-line-slate-700 bg-surf-slate-900 p-4 text-sm text-fg-slate-strong" aria-live="polite">

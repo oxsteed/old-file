@@ -1782,7 +1782,7 @@ private fun StationSessionCard(
     var kind by remember(station.id) { mutableStateOf("cash_in") }
     var amount by remember(station.id) { mutableStateOf("") }
     var currency by remember(station.id) {
-        mutableStateOf(workspace.inventory.firstOrNull()?.currencyCode ?: "USD")
+        mutableStateOf(workspace.inventory.firstOrNull()?.currencyCode ?: "")
     }
     var created by remember(station.id) { mutableStateOf<StationSessionCreated?>(null) }
     var error by remember(station.id) { mutableStateOf<String?>(null) }

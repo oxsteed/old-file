@@ -170,7 +170,7 @@ data class RunnerTask(
                 tipCents = o.optLong("tip_cents"),
                 payoutCents = o.longOrNull("payout_cents"),
                 totalCents = o.longOrNull("total_cents"),
-                currencyCode = o.str("currency_code") ?: "USD",
+                currencyCode = o.str("currency_code") ?: "",
                 paymentStatus = o.str("payment_status"),
                 requiresProof = o.optBoolean("requires_proof"),
                 assignedTo = if (o.has("assigned_to") && !o.isNull("assigned_to")) {
@@ -270,7 +270,7 @@ data class LedgerBalance(
 ) {
     companion object {
         fun fromJson(o: JSONObject): LedgerBalance = LedgerBalance(
-            currencyCode = o.str("currency_code") ?: "USD",
+            currencyCode = o.str("currency_code") ?: "",
             cashOwedCents = o.optLong("cash_owed_cents"),
             earningsCents = o.optLong("earnings_cents"),
             pendingEarningsCents = o.optLong("pending_earnings_cents"),
@@ -588,7 +588,7 @@ data class StationTransaction(
                 kind = o.str("kind") ?: "unknown",
                 amountMinor = o.optLong("amount_minor"),
                 feeMinor = o.optLong("fee_minor"),
-                currencyCode = o.str("currency_code") ?: "USD",
+                currencyCode = o.str("currency_code") ?: "",
                 status = o.str("status") ?: "unknown",
                 createdAt = o.str("created_at"),
             )
@@ -646,7 +646,7 @@ data class StationSessionCreated(
                 expiresAt = o.str("expiresAt"),
                 kind = o.str("kind") ?: "unknown",
                 amountMinor = o.optLong("amountMinor"),
-                currencyCode = o.str("currencyCode") ?: "USD",
+                currencyCode = o.str("currencyCode") ?: "",
                 feeMinor = o.optLong("feeMinor"),
                 cashMinor = o.optLong("cashMinor"),
                 direction = o.str("direction"),
@@ -678,7 +678,7 @@ data class StationConsent(
                 kind = facts.str("kind") ?: "unknown",
                 direction = facts.str("direction"),
                 amountMinor = facts.optLong("amountMinor"),
-                currencyCode = facts.str("currencyCode") ?: "USD",
+                currencyCode = facts.str("currencyCode") ?: "",
                 feeMinor = facts.optLong("feeMinor"),
                 cashMinor = facts.optLong("cashMinor"),
                 expiresAt = facts.str("expiresAt"),
