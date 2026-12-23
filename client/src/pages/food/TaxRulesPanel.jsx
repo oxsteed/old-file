@@ -6,6 +6,7 @@ import {
   deleteTaxRule,
 } from '../../api/food';
 import toast from 'react-hot-toast';
+import SectionLoadError from '../../components/SectionLoadError';
 
 // F-19: per-store tax rules manager. Rendered inside the locations panel
 // while a store is being edited. Shows the rules that apply to the store
@@ -20,12 +21,15 @@ export default function TaxRulesPanel({ restaurant, locationId, t }) {
   const [category, setCategory] = useState('');
   const [scope, setScope] = useState('store');
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   const load = useCallback(() => {
     setLoading(true);
+    // D-3150: failed read warns with exact retry, stale rules stay,
+    // and adding a rule blocks while the current rules are unknown.
     listTaxRules(restaurant.id, { locationId })
-      .then(setRules)
-      .catch(() => setRules([]))
+      .then((rows) => { setRules(rows); setLoadError(false); })
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   }, [restaurant.id, locationId]);
 
@@ -83,7 +87,8 @@ export default function TaxRulesPanel({ restaurant, locationId, t }) {
     <div className="fd-card" style={{ marginTop: '0.75rem' }}>
       <h4>{t('food.merchant.taxRulesTitle')}</h4>
       <p className="fd-card-meta">{t('food.merchant.taxRulesHint')}</p>
-      {loading ? null : (
+      {loadError && <SectionLoadError compact onRetry={load} />}
+      {loading && rules.length === 0 ? null : (
         <ul className="fd-setup-steps">
           {rules.map((rule) => (
             <li key={rule.id} className="fd-setup-step fd-complete">
@@ -94,10 +99,10 @@ export default function TaxRulesPanel({ restaurant, locationId, t }) {
                 {' · '}{rule.is_active ? t('food.merchant.taxRuleActive') : t('food.merchant.taxRuleInactive')}
               </span>
               <span style={{ display: 'flex', gap: '0.5rem' }}>
-                <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" onClick={() => toggle(rule)} data-track="ui.256f7a03cf.1">
+                <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" disabled={loadError} onClick={() => toggle(rule)} data-track="ui.256f7a03cf.1">
                   {rule.is_active ? t('food.merchant.taxRuleInactive') : t('food.merchant.taxRuleActive')}
                 </button>
-                <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" onClick={() => remove(rule)} data-track="ui.256f7a03cf.2">
+                <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" disabled={loadError} onClick={() => remove(rule)} data-track="ui.256f7a03cf.2">
                   {t('food.merchant.taxRuleDelete')}
                 </button>
               </span>
@@ -135,7 +140,7 @@ export default function TaxRulesPanel({ restaurant, locationId, t }) {
             </select>
           </div>
           <div className="fd-field" style={{ flex: '0 1 120px', justifyContent: 'flex-end' }}>
-            <button type="submit" className="fd-btn fd-btn-primary fd-btn-sm" disabled={saving} data-track="ui.256f7a03cf.4">
+            <button type="submit" className="fd-btn fd-btn-primary fd-btn-sm" disabled={saving || loadError} data-track="ui.256f7a03cf.4">
               {t('food.merchant.taxRuleAdd')}
             </button>
           </div>

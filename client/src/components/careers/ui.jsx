@@ -15,7 +15,9 @@ export function useCareerErrors() {
   return useCallback((err, fallbackKey = 'careers.errors.generic') => {
     const code = err?.response?.data?.code;
     if (code && i18n.exists(`careers.errors.${code}`)) return t(`careers.errors.${code}`);
-    return err?.response?.data?.error || t(fallbackKey);
+    // D-3141: known codes localize; unknown failures use translated
+    // copy, never raw server English.
+    return t(fallbackKey);
   }, [t, i18n]);
 }
 

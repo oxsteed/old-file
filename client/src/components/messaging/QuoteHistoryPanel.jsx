@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import QuoteCard from '../helperProfile/chat/QuoteCard';
 import { formatCents } from '../helperProfile/chat/messengerQuotes.js';
+import SectionLoadError from '../SectionLoadError';
 
 export default function QuoteHistoryPanel({
   mode = 'provider',
@@ -23,6 +24,7 @@ export default function QuoteHistoryPanel({
   const [quotes, setQuotes] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
   // Slice E (item 48): per-quote price-change history, loaded on demand.
   const [priceHistory, setPriceHistory] = useState({});
 
@@ -37,6 +39,11 @@ export default function QuoteHistoryPanel({
       setPriceHistory((prev) => ({ ...prev, [key]: { ...prev[key], open: true } }));
       return;
     }
+    await loadPriceHistory(quote);
+  };
+
+  const loadPriceHistory = async (quote) => {
+    const key = `${quote.kind}:${quote.id}`;
     setPriceHistory((prev) => ({ ...prev, [key]: { open: true, loading: true, history: null, error: null } }));
     try {
       const { data } = await api.get(`/chat/quotes/${quote.kind}/${quote.id}/price-history`);
@@ -79,12 +86,12 @@ export default function QuoteHistoryPanel({
     request.then(({ data }) => {
       if (!cancelled) setQuotes(Array.isArray(data?.quotes) ? data.quotes : []);
     }).catch((err) => {
-      if (!cancelled) setError(err?.response?.data?.error || t('messages.quoteHistory.failed'));
+      if (!cancelled) setError(t('messages.quoteHistory.failed'));
     }).finally(() => {
       if (!cancelled) setLoading(false);
     });
     return () => { cancelled = true; };
-  }, [open, mode, kind, businessId, guestSessionId, stableGuestAuthHeaders, t]);
+  }, [open, mode, kind, businessId, guestSessionId, stableGuestAuthHeaders, t, retry]);
 
   if (!open) return null;
 
@@ -109,11 +116,10 @@ export default function QuoteHistoryPanel({
       </header>
 
       <div className="quote-history-body">
-        {loading ? (
+        {error ? <SectionLoadError compact onRetry={() => setRetry((n) => n + 1)} /> : null}
+        {loading && !quotes.length ? (
           <p className="quote-history-state" role="status"><Loader2 size={16} className="animate-spin" aria-hidden /> {t('messages.quoteHistory.loading')}</p>
-        ) : error ? (
-          <p className="quote-history-state is-error" role="alert">{error}</p>
-        ) : quotes.length === 0 ? (
+        ) : quotes.length === 0 && !error ? (
           <p className="quote-history-state">{t('messages.quoteHistory.empty')}</p>
         ) : quotes.map((quote) => (
           <article className="quote-history-item" key={`${quote.kind}:${quote.id}`}>
@@ -153,7 +159,7 @@ export default function QuoteHistoryPanel({
                   priceHistory[`${quote.kind}:${quote.id}`]?.loading ? (
                     <p className="msg-money-note">{t('common.loading')}</p>
                   ) : priceHistory[`${quote.kind}:${quote.id}`]?.error ? (
-                    <p className="msg-money-error" role="alert">{priceHistory[`${quote.kind}:${quote.id}`].error}</p>
+                    <SectionLoadError compact onRetry={() => loadPriceHistory(quote)} />
                   ) : (
                     <ul className="msg-money-price-history-list">
                       {priceHistory[`${quote.kind}:${quote.id}`].history.map((entry) => (

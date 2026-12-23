@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import SectionLoadError from './SectionLoadError';
 import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
 import { formatDate } from '../lib/format';
@@ -20,14 +21,20 @@ export default function HelperJobSupport({ jobId }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [tickets, setTickets] = useState([]);
+  const [ticketsError, setTicketsError] = useState(false);
+  const [loadNonce, setLoadNonce] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     api.get(`/helpers/me/jobs/${encodeURIComponent(jobId)}/support`, { signal: controller.signal })
-      .then(({ data }) => { if (!controller.signal.aborted) setTickets(data.tickets || []); })
-      .catch(() => {});
+      .then(({ data }) => {
+        if (!controller.signal.aborted) { setTickets(data.tickets || []); setTicketsError(false); }
+      })
+      // D-3152: history failure warns with exact retry; stale tickets
+      // stay and never read as no prior support requests.
+      .catch(() => { if (!controller.signal.aborted) setTicketsError(true); });
     return () => controller.abort();
-  }, [jobId]);
+  }, [jobId, loadNonce]);
 
   async function submit(event) {
     event.preventDefault();
@@ -59,6 +66,7 @@ export default function HelperJobSupport({ jobId }) {
       <button type="submit" className="jdp-btn-ghost" disabled={busy || !message.trim()} data-track="ui.helperG4.jobSupport.submit" data-track-private>{c('submit')}</button>
     </form>
     {notice && <p role="status">{notice}</p>}
+    {ticketsError && <SectionLoadError compact onRetry={() => setLoadNonce((n) => n + 1)} />}
     {tickets.length > 0 && <>
       <h4>{c('history')}</h4>
       <ul>{tickets.map((tk) => <li key={tk.id}>

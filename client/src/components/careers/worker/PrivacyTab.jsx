@@ -31,6 +31,7 @@ export default function PrivacyTab() {
 
       <section className="ox-careers-panel">
         <h2>{t('careers.privacy.disputesTitle')}</h2>
+        <LoadError error={profile.error} onRetry={profile.reload} />
         {profile.data?.disputes?.length ? (
           <table className="ox-careers-table">
             <thead><tr><th>{t('careers.profile.fact')}</th><th>{t('careers.privacy.status')}</th><th>{t('careers.privacy.due')}</th><th>{t('careers.privacy.resolution')}</th></tr></thead>
@@ -45,7 +46,7 @@ export default function PrivacyTab() {
               ))}
             </tbody>
           </table>
-        ) : <Empty>{t('careers.privacy.noDisputes')}</Empty>}
+        ) : !profile.error ? <Empty>{t('careers.privacy.noDisputes')}</Empty> : null}
       </section>
 
       <section className="ox-careers-panel">
@@ -56,7 +57,7 @@ export default function PrivacyTab() {
             <span>{m.business_name}</span>
             <ActionButton onClick={async () => { await unmuteCareerBusiness(m.business_id); profile.reload(); }}>{t('careers.privacy.unmute')}</ActionButton>
           </div>
-        )) : <Empty>{t('careers.privacy.noMutes')}</Empty>}
+        )) : !profile.error ? <Empty>{t('careers.privacy.noMutes')}</Empty> : null}
       </section>
 
       <section className="ox-careers-panel">

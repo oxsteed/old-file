@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import { quoteSnippet } from './msgThreadHelpers';
+import SectionLoadError from '../SectionLoadError';
 
 /**
  * Starred slot for the list pane (mobile refactor v2): the viewer's
@@ -13,6 +14,7 @@ export default function MessagesStarredList({ onOpen }) {
   const [starred, setStarred] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -29,13 +31,14 @@ export default function MessagesStarredList({ onOpen }) {
         if (!cancelled) setLoading(false);
       });
     return () => { cancelled = true; };
-  }, []);
+  }, [retry]);
 
-  if (loading) return <p className="msg-starred-slot-note">{t('common.loading')}</p>;
-  if (loadError) return <p className="msg-starred-slot-note" role="alert">{t('msgShell.starredLoadFailed')}</p>;
+  if (loading && !starred.length) return <p className="msg-starred-slot-note">{t('common.loading')}</p>;
+  if (loadError && !starred.length) return <SectionLoadError compact onRetry={() => setRetry((n) => n + 1)} />;
   if (starred.length === 0) return <p className="msg-starred-slot-note">{t('msgShell.starredEmptyAll')}</p>;
 
-  return (
+  return (<>
+    {loadError ? <SectionLoadError compact onRetry={() => setRetry((n) => n + 1)} /> : null}
     <ul className="msg-starred-slot-list">
       {starred.map((item) => (
         <li key={item.id}>
@@ -54,5 +57,5 @@ export default function MessagesStarredList({ onOpen }) {
         </li>
       ))}
     </ul>
-  );
+  </>);
 }

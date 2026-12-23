@@ -193,15 +193,15 @@ export default function RestaurantCreditPage() {
     if (!quiet) setLoading(true);
     try {
       const [walletResult, transferResult, requestResult, holdResult, restaurantResult, topupEligibilityResult] = await Promise.all([
-        getMyFoodRestaurantWallet(restaurantId).catch(() => null),
+        getMyFoodRestaurantWallet(restaurantId),
         listFoodWalletTransfers(restaurantId),
         listFoodWalletCreditRequests(restaurantId),
         listFoodWalletHolds(restaurantId),
-        getFoodRestaurant(restaurantId).catch(() => null),
+        getFoodRestaurant(restaurantId),
         // D-1571: keep loadOptions with the eligibility record. The
         // server returns it beside eligibility, not inside it; dropping
         // it here would leave the load-policy gating dead.
-        getRestaurantTopupEligibility(restaurantId).then((data) => (data?.eligibility ? { ...data.eligibility, loadOptions: data.loadOptions } : null)).catch(() => null),
+        getRestaurantTopupEligibility(restaurantId).then((data) => (data?.eligibility ? { ...data.eligibility, loadOptions: data.loadOptions } : null)),
       ]);
       setWallet(walletResult);
       setTransfers(transferResult);

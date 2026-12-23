@@ -27,7 +27,7 @@ export default function ReportMessageModal({ conversationId, messageId, messageP
       onSuccess?.();
       onClose();
     } catch (error) {
-      toast.error(error.response?.data?.error || t('msgTrust.report.failed'));
+      toast.error(t('msgTrust.report.failed'));
     } finally {
       setSaving(false);
     }

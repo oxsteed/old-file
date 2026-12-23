@@ -539,3 +539,381 @@ test('tool owner, payment layers, logistics remainder, media: secondary reads fa
   }
   assert.match(media, /!communities\.length && !sectionErrors\.communities/);
 });
+
+test('restaurant panels, switcher, palette, support: secondary reads fail named (D-3150..D-3153)', () => {
+  const owned = {
+    locations: read('src/pages/food/FoodLocationsPanel.jsx'),
+    promotions: read('src/pages/food/FoodPromotionsPanel.jsx'),
+    discounts: read('src/pages/food/RestaurantDiscountsPanel.jsx'),
+    tax: read('src/pages/food/TaxRulesPanel.jsx'),
+    ops: read('src/pages/food/RestaurantOpsPanels.jsx'),
+    reports: read('src/pages/food/RestaurantReportsPanel.jsx'),
+    switcher: read('src/components/BusinessSwitcher.jsx'),
+    palette: read('src/components/CommandPalette.jsx'),
+    paletteItems: read('src/components/commandPaletteItems.js'),
+    helperSupport: read('src/components/HelperJobSupport.jsx'),
+    widget: read('src/components/SupportWidget.jsx'),
+    workspace: read('src/components/support/SupportConversationWorkspace.jsx'),
+    ticketForm: read('src/components/support/SupportTicketForm.jsx'),
+    customer360: read('src/components/support/Customer360Panel.jsx'),
+    escalation: read('src/pages/SupportEscalationPage.jsx'),
+    myTickets: read('src/pages/SupportMyTicketsPage.jsx'),
+    ticketDetail: read('src/pages/SupportTicketDetailPage.jsx'),
+    report: read('src/pages/SupportReportPage.jsx'),
+    agentPortal: read('src/pages/SupportAgentPortalPage.jsx'),
+    merchantSupport: read('src/pages/RestaurantMerchantSupport.jsx'),
+    supportCases: read('src/pages/RestaurantSupportCases.jsx'),
+    supportCase: read('src/pages/RestaurantSupportCasePage.jsx'),
+  };
+  for (const [name, source] of Object.entries(owned)) {
+    // Deleted failure class: silent secondary catches and raw server
+    // English reaching the user on owned surfaces. Coded fields
+    // (status/code) may still branch; message text may not render.
+    assert.doesNotMatch(source, /\.catch\(\(\) => (?:\{\}|\[\]|null|set\w+\(\[\]\))\)/, name);
+    assert.doesNotMatch(source, /response\?\.data\?\.error(?!\?\.code)/, name);
+    assert.doesNotMatch(source, /response\?\.data\?\.message/, name);
+  }
+  for (const name of ['locations', 'promotions', 'discounts', 'tax', 'ops', 'reports',
+    'palette', 'helperSupport', 'widget', 'workspace', 'ticketForm', 'escalation',
+    'ticketDetail', 'agentPortal', 'merchantSupport', 'supportCase']) {
+    assert.match(owned[name], /SectionLoadError/, name);
+  }
+  // Restaurant panels: sections named, stale kept, blind actions block.
+  assert.match(owned.locations, /sectionErrors\.locations/);
+  assert.match(owned.locations, /sectionErrors\.regions/);
+  assert.match(owned.promotions, /disabled=\{saving \|\| loadError\}/);
+  assert.match(owned.discounts, /definitions\.length === 0 && !loadError/);
+  assert.match(owned.tax, /disabled=\{saving \|\| loadError\}/);
+  assert.match(owned.ops, /actionsError/);
+  assert.match(owned.ops, /disabled=\{busy \|\| !linkActionId \|\| actionsError\}/);
+  for (const section of ['prime', 'schedules', 'deliveries', 'policies', 'erasure', 'brands', 'attestations']) {
+    assert.match(owned.reports, new RegExp(`markSectionError\\('${section}'\\)|settle\\(\\w+, '${section}'`), section);
+    assert.match(owned.reports, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  assert.match(owned.reports, /schedules\.length === 0 && !sectionErrors\.schedules/);
+  // Shared food error helper: translated fallback only.
+  const foodShared = read('src/pages/food/foodShared.jsx');
+  assert.doesNotMatch(foodShared, /data\?\.error\?\.message/);
+  assert.match(foodShared, /common\.sectionLoadFailed/);
+  // Switcher: named retry, same-user stale kept, wrong-context cleared,
+  // tenant name still leads; workspace-context write failure is named.
+  assert.match(owned.switcher, /nav\.businessesLoadFailed/);
+  assert.match(owned.switcher, /loadedUserRef\.current !== userId/);
+  assert.match(owned.switcher, /Promise\.allSettled/);
+  assert.match(owned.switcher, /nav\.workspaceContextSaveFailed/);
+  assert.doesNotMatch(owned.switcher, /setBusinesses\(\[\]\);\n      \} finally/);
+  // Palette: module, live, recents, and Discover failures named with
+  // exact retry; no-results suppresses while unknown.
+  assert.match(owned.paletteItems, /failedSections/);
+  assert.match(owned.paletteItems, /settleSections/);
+  assert.match(owned.palette, /discoverError/);
+  assert.match(owned.palette, /!loading && !loadError && !discoverError && visibleItems\.length === 0/);
+  assert.match(owned.palette, /retryDynamic/);
+  // Support: workspace sections named, false zero/empty suppressed,
+  // blind external send and reassignment block while unknown.
+  for (const section of ['detail', 'customer360', 'lifecycle', 'followUps', 'channelDeliveries',
+    'exceptions', 'escalationHistory', 'channelCapabilities', 'agents', 'agentEmployment',
+    'templates', 'knowledge', 'markRead']) {
+    assert.match(owned.workspace, new RegExp(`markSectionError\\('${section}'\\)`), section);
+    assert.match(owned.workspace, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  assert.match(owned.workspace, /queueError && conversations\.length === 0 \? '—'/);
+  assert.match(owned.workspace, /escalationHistory\.length === 0 && !sectionErrors\.escalationHistory/);
+  assert.match(owned.workspace, /knowledgeArticles\.length === 0 && !sectionErrors\.knowledge/);
+  assert.match(owned.workspace, /isExternalChannel && sectionErrors\.channelCapabilities/);
+  assert.match(owned.customer360, /resolution\.failedGeneric/);
+  assert.match(owned.widget, /threadError/);
+  assert.match(owned.widget, /supportWidget\.clearFailed/);
+  assert.match(owned.escalation, /refreshError/);
+  assert.match(owned.escalation, /routingError/);
+  assert.match(owned.escalation, /agentsOnline \?\? '—'/);
+  assert.match(owned.myTickets, /tickets\.length === 0 && !error/);
+  assert.doesNotMatch(owned.myTickets, /setTickets\(null\)/);
+  assert.match(owned.report, /warranty_claim_required/);
+  assert.match(owned.report, /supportReport\.warrantyClaimRequired/);
+  for (const section of ['employments', 'opportunities', 'applications', 'managedBusinesses']) {
+    assert.match(owned.agentPortal, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  assert.match(owned.agentPortal, /sectionErrors\.employments && employments\.length === 0 \? '—'/);
+  assert.match(owned.merchantSupport, /restaurantsError/);
+  assert.doesNotMatch(owned.supportCases, /setCases\(\[\]\)/);
+});
+
+test('credit and wallet secondary: sections fail named, never false-zero (D-3140)', () => {
+  const credit = read('src/pages/food/OxsteedCreditPage.jsx');
+  const wallet = read('src/pages/food/WalletPage.jsx');
+  const cards = read('src/pages/food/OxsteedCreditCardsPage.jsx');
+  const topup = read('src/components/credit/OxsteedCreditTopupPanel.jsx');
+  const identity = read('src/components/credit/IdentityVerificationPanel.jsx');
+  const restaurantWallets = read('src/pages/food/WalletRestaurantWallets.jsx');
+  const reconciliation = read('src/components/credit/LocationReconciliationSection.jsx');
+  for (const [name, source] of [['credit', credit], ['wallet', wallet], ['cards', cards], ['topup', topup]]) {
+    assert.doesNotMatch(source, /\.catch\(\(\) => (null|\[\])\)/, name);
+    assert.match(source, /SectionLoadError/, name);
+    assert.doesNotMatch(source, /response\?\.data\?\.error/, name);
+  }
+  // Credit page: every secondary section settles and warns by name;
+  // stale rows stay because failures only mark the section.
+  for (const section of ['home', 'partners', 'holds', 'rail', 'statement', 'disputes', 'eligibility', 'periods', 'consent', 'cards', 'pendingTopups', 'failedTopups', 'attentionTopups', 'issuedStatements', 'accountDetails']) {
+    assert.match(credit, new RegExp(`sectionErrors\\.${section}|markSectionError\\('${section}'\\)|'${section}'`), section);
+  }
+  assert.doesNotMatch(credit, /setIssuedStatements\(\{\}\)\s*;\s*\} finally|Non-critical: the drawer shows the empty state/);
+  assert.doesNotMatch(credit, /top-ups are non-critical|Held top-ups are non-critical/);
+  for (const guard of ['!transactions.length && !sectionErrors.statement',
+    'sectionErrors.consent && !consentHistory',
+    'sectionErrors.accountDetails ? (',
+    'evidenceErrors[dispute.id] ? <SectionLoadError']) {
+    assert.ok(credit.includes(guard), guard);
+  }
+  // Blind money actions block while their state is unknown.
+  assert.match(credit, /disabled=\{railStatus\?\.enabled === false \|\| Boolean\(sectionErrors\.rail\)\}/);
+  assert.match(credit, /isFromRestaurantDirection && Boolean\(sectionErrors\.eligibility\)/);
+  assert.match(credit, /disabled=\{holdSubmitting \|\| Boolean\(sectionErrors\.partners\)\}/);
+  // Wallet: failed account never renders zero/active; rail unknown
+  // blocks top-up and identity panels; details warn with retry.
+  for (const section of ['accounts', 'home', 'account', 'rail', 'details']) {
+    assert.match(wallet, new RegExp(`markSectionError\\('${section}'\\)`), section);
+    assert.match(wallet, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  assert.match(wallet, /\(loadError \|\| sectionErrors\.account\) && !account/);
+  assert.match(wallet, /!sectionErrors\.rail && railStatus\?\.enabled !== false/);
+  // Cards: failed funded-account read never reads as no funded balance.
+  assert.match(cards, /fundedAccounts\.length === 0 && !sectionErrors\.accounts/);
+  assert.match(cards, /disabled=\{issuing \|\| !form\.currencyCode \|\| sectionErrors\.accounts\}/);
+  assert.doesNotMatch(cards, /defaultValue: status/);
+  // Top-up panel: saved/business methods and resolved currency named;
+  // submit blocks while business methods or currency are unknown.
+  for (const section of ['savedMethods', 'paymentMethods', 'currency']) {
+    assert.match(topup, new RegExp(`markSectionError\\('${section}'\\)`), section);
+    assert.match(topup, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  assert.doesNotMatch(topup, /setSavedMethods\(\[\]\)/);
+  assert.doesNotMatch(topup, /fall back to the wallet currency/);
+  assert.match(topup, /paymentMethods\.length === 0 && !sectionErrors\.paymentMethods/);
+  // Identity: unknown tier never renders tier 0 or a blind request.
+  assert.match(identity, /loadError && <SectionLoadError compact onRetry=\{load\}/);
+  assert.match(identity, /showRequestForm = !loading && !loadError/);
+  assert.doesNotMatch(identity, /catch \{\s*setStatus\(null\)/);
+  // Restaurant wallets: translated copy only, stale kept.
+  assert.doesNotMatch(restaurantWallets, /err\?\.message/);
+  assert.doesNotMatch(restaurantWallets, /setWallets\(\[\]\)/);
+  assert.match(restaurantWallets, /error && wallets\?\.length/);
+  // Reconciliation checklist named; stale summary kept.
+  assert.match(reconciliation, /checklistError \? <SectionLoadError compact onRetry=\{load\}/);
+  assert.doesNotMatch(reconciliation, /getChecklist\(params\)\.catch\(\(\) => null\)/);
+  assert.doesNotMatch(reconciliation, /setSummary\(null\)/);
+});
+
+test('careers marketplace: secondary useLoad errors render, never false-empty (D-3141)', () => {
+  const ui = read('src/components/careers/ui.jsx');
+  // No raw server English from the shared careers error helper.
+  assert.doesNotMatch(ui, /response\?\.data\?\.error/);
+  const board = read('src/components/careers/HiringPipelineBoard.jsx');
+  assert.doesNotMatch(board, /getCareerSettings\(businessId\)\.catch/);
+  assert.match(board, /settings\.error \? <SectionLoadError compact onRetry=\{settings\.reload\}/);
+  assert.match(board, /deepLinkError \? <SectionLoadError/);
+  assert.match(board, /tab === 'paid' && !settings\.error/);
+  const files = {
+    alerts: 'src/components/careers/marketplace/AlertsTab.jsx',
+    settingsTab: 'src/components/careers/marketplace/CareerSettingsTab.jsx',
+    company: 'src/components/careers/marketplace/CompanyPagePanel.jsx',
+    extras: 'src/components/careers/marketplace/EmployerApplicationExtras.jsx',
+    candidate: 'src/components/careers/marketplace/CandidateInterviews.jsx',
+    inbox: 'src/components/careers/marketplace/TeamInboxPanel.jsx',
+    thread: 'src/components/careers/marketplace/MessageThread.jsx',
+    sourcing: 'src/components/careers/marketplace/SourcingPanel.jsx',
+    screeners: 'src/components/careers/marketplace/ScreenersEditor.jsx',
+    applications: 'src/components/careers/worker/ApplicationsTab.jsx',
+    privacy: 'src/components/careers/worker/PrivacyTab.jsx',
+  };
+  for (const [name, path] of Object.entries(files)) {
+    const source = read(path);
+    assert.doesNotMatch(source, /\.catch\(\(\) => (null|\[\]|\(\{ slots)/, name);
+  }
+  const settingsTab = read(files.settingsTab);
+  assert.match(settingsTab, /defaults\.error/);
+  assert.match(settingsTab, /referrals\.error/);
+  assert.match(settingsTab, /disabled=\{Boolean\(defaults\.error\)\}/);
+  const company = read(files.company);
+  assert.match(company, /reviews\.error/);
+  assert.match(company, /questions\.error/);
+  assert.match(company, /!reviews\.error \? <Empty>|reviews\.data && !reviews\.data\.reviews\.length && !reviews\.error/);
+  const extras = read(files.extras);
+  for (const section of ['suggestions', 'notes', 'proposals']) {
+    assert.match(extras, new RegExp(`${section}\\.error`), section);
+  }
+  assert.match(extras, /disabled=\{!groups\.length \|\| Boolean\(suggestions\.error\)\}/);
+  assert.match(extras, /!active\.length && !openProposal && !proposals\.error/);
+  const sourcing = read(files.sourcing);
+  for (const section of ['lists', 'members', 'alerts']) {
+    assert.match(sourcing, new RegExp(`${section}\\.error`), section);
+  }
+  const screeners = read(files.screeners);
+  // Blind screener save would replace questions with an empty list.
+  assert.match(screeners, /data\.error && !data\.data/);
+  assert.match(screeners, /disabled=\{Boolean\(data\.error\)\}/);
+  const applications = read(files.applications);
+  assert.match(applications, /status\.error/);
+  assert.match(applications, /tracker\.error/);
+  const privacy = read(files.privacy);
+  assert.match(privacy, /profile\.error/);
+  assert.match(privacy, /!profile\.error \? <Empty>\{t\('careers\.privacy\.noDisputes'\)\}/);
+  const jobs = read('src/components/careers/JobsForYouStrip.jsx');
+  const banner = read('src/components/careers/WorkProfileBanner.jsx');
+  const counts = read('src/components/careers/useDepartmentCounts.js');
+  const careersPage = read('src/pages/CareersPage.jsx');
+  for (const [name, source] of [['jobs', jobs], ['banner', banner], ['counts', counts]]) {
+    assert.match(source, /loadError|setError\(true\)/, name);
+  }
+  assert.doesNotMatch(jobs, /setState\(\{ rows: \[\], needsPostal: false \}\); \}\)/);
+  assert.doesNotMatch(counts, /setCounts\(\{\}\)/);
+  assert.match(careersPage, /countsError && counts\[d\] == null \? '—'/);
+  assert.match(careersPage, /countsError \? <SectionLoadError compact onRetry=\{retryCounts\}/);
+});
+
+test('messaging secondary: panels fail named, stale kept, no raw English (D-3142)', () => {
+  const owned = [
+    'ConversationComposer.jsx', 'ConversationContactDrawer.jsx', 'ConversationListSearch.jsx',
+    'ConversationSearch.jsx', 'ConversationThread.jsx', 'MessageContextPanel.jsx',
+    'SharedFilesPanel.jsx', 'ThreadGallery.jsx', 'MessagesStarredList.jsx', 'MessageStarView.jsx',
+    'JobChecklistCard.jsx', 'MessageTemplates.jsx', 'QuoteHistoryPanel.jsx',
+    'NotificationSettingsPanel.jsx', 'MessageSettingsPanel.jsx', 'MsgBlockForm.jsx',
+    'MsgTrustPanel.jsx', 'ReportMessageModal.jsx', 'GuestInquiryPanel.jsx',
+  ];
+  for (const file of owned) {
+    const source = read(`src/components/messaging/${file}`);
+    assert.doesNotMatch(source, /response\?\.data\?\.error/, file);
+  }
+  const money = read('src/components/messaging/useMoneyContext.js');
+  assert.doesNotMatch(money, /response\?\.data\?\.error/);
+  assert.match(money, /wrong-context/);
+  const composer = read('src/components/messaging/ConversationComposer.jsx');
+  assert.match(composer, /scheduledError \? <SectionLoadError compact onRetry=\{loadScheduled\}/);
+  assert.match(composer, /membersError \? <SectionLoadError compact onRetry=\{loadMembers\}/);
+  assert.doesNotMatch(composer, /setScheduled\(\[\]\);\s*\}\s*\n  \}, \[conversationId\]\);/);
+  const drawer = read('src/components/messaging/ConversationContactDrawer.jsx');
+  assert.match(drawer, /trustError \? <SectionLoadError/);
+  assert.match(drawer, /disabled=\{trustError && !trust\}/);
+  assert.doesNotMatch(drawer, /trust actions degrade silently|keep the last known block state/);
+  const listSearch = read('src/components/messaging/ConversationListSearch.jsx');
+  assert.match(listSearch, /savedSearchesError \? <SectionLoadError/);
+  assert.doesNotMatch(listSearch, /saved searches are optional/);
+  assert.doesNotMatch(listSearch, /notify\(\{ active: true, conversationIds: \[\], total: 0 \}\)/);
+  const thread = read('src/components/messaging/ConversationThread.jsx');
+  for (const section of ['trust', 'translatePrefs', 'replyStats', 'blocked']) {
+    assert.match(thread, new RegExp(`markSectionError\\('${section}'\\)`), section);
+  }
+  assert.match(thread, /disabled=\{Boolean\(sectionErrors\.blocked\)\}/);
+  assert.doesNotMatch(thread, /Trust features degrade silently|menu keeps offering Block/);
+  const context = read('src/components/messaging/MessageContextPanel.jsx');
+  assert.match(context, /filesError \? <SectionLoadError/);
+  assert.match(context, /replyStatsError \? <SectionLoadError/);
+  assert.doesNotMatch(context, /setFiles\(\[\]\)/);
+  const shared = read('src/components/messaging/SharedFilesPanel.jsx');
+  assert.doesNotMatch(shared, /setItems\(\[\]\)/);
+  assert.match(shared, /loadError && !items\.length \? '—'/);
+  const gallery = read('src/components/messaging/ThreadGallery.jsx');
+  assert.match(gallery, /loadError \? <SectionLoadError compact onRetry/);
+  assert.match(gallery, /loadError && !item\.count \? '—'/);
+  const checklist = read('src/components/messaging/JobChecklistCard.jsx');
+  assert.match(checklist, /loadError \? <SectionLoadError compact onRetry=\{load\}/);
+  assert.match(checklist, /items\.length === 0 && !loadError/);
+  const templates = read('src/components/messaging/MessageTemplates.jsx');
+  assert.match(templates, /loadError \? <SectionLoadError compact onRetry=\{load\}/);
+  assert.match(templates, /!loadError && templates\.length === 0/);
+  const notify = read('src/components/messaging/NotificationSettingsPanel.jsx');
+  assert.match(notify, /loadError \? <SectionLoadError/);
+  assert.match(notify, /loadError && isConversation \? null/);
+  const settings = read('src/components/messaging/MessageSettingsPanel.jsx');
+  assert.match(settings, /translateLoadError \? <SectionLoadError/);
+  assert.match(settings, /displayPrefsError \? <SectionLoadError/);
+  const prefs = read('src/components/messaging/useMessageDisplayPrefs.js');
+  assert.match(prefs, /loadError/);
+  assert.doesNotMatch(prefs, /defaults apply/);
+});
+
+test('admin secondary reads: notices, operations, warehouse, credit stations, lender, skills, sector, refunds fail named (D-3130..D-3133)', () => {
+  const owned = {
+    notices: read('src/admin/components/AdminOperationalNotices.jsx'),
+    operations: read('src/admin/pages/OperationsOverview.jsx'),
+    warehouse: read('src/admin/pages/logistics/WarehouseOpsDashboard.jsx'),
+    creditAdmin: read('src/admin/pages/CreditCashbackStationsAdmin.jsx'),
+    lender: read('src/admin/pages/LenderOversight.jsx'),
+    skills: read('src/admin/pages/SkillsManager.jsx'),
+    sector: read('src/admin/components/accessControl/SectorDetail.jsx'),
+    refunds: read('src/admin/pages/logistics/RefundsAdmin.jsx'),
+  };
+  for (const [name, source] of Object.entries(owned)) {
+    assert.match(source, /SectionLoadError/, name);
+    // Deleted failure class: silent secondary catches and raw server
+    // English reaching the user on owned admin surfaces.
+    assert.doesNotMatch(source, /\.catch\(\(\) => \{\}\)/, name);
+    assert.doesNotMatch(source, /\.catch\(\(\) => (null|\[\])\)/, name);
+    assert.doesNotMatch(source, /catch \{ \/\*/, name);
+    assert.doesNotMatch(source, /response\?\.data\?\.error/, name);
+    assert.doesNotMatch(source, /response\?\.data\?\.message/, name);
+  }
+  // D-3130 shell/overview: notices and ack named, heartbeats and
+  // warehouse counts settle alone, unknown totals never capped lengths.
+  assert.match(owned.notices, /markSectionError\('notices'\)/);
+  assert.match(owned.notices, /markSectionError\('ack'\)/);
+  assert.match(owned.notices, /onRetry=\{loadNotices\}/);
+  assert.match(owned.operations, /heartbeats: true/);
+  assert.match(owned.operations, /heartbeats\.length === 0 && !heartbeatsError/);
+  assert.match(owned.operations, /onRetryHeartbeats=\{loadHeartbeats\}/);
+  assert.match(owned.warehouse, /counts: true/);
+  assert.match(owned.warehouse, /onRetry=\{loadCounts\}/);
+  assert.match(owned.warehouse, /totalOrUnknown\(counts\?\.totalWarehouses\)/);
+  assert.doesNotMatch(owned.warehouse, /totalOrLength/);
+  // D-3131 credit stations admin: liquidity, mystery, retail payables
+  // named; kill switch and station actions block while unknown.
+  for (const section of ['liquidity', 'mystery', 'retailPayables', 'primary']) {
+    assert.match(owned.creditAdmin, new RegExp(`markSectionError\\('${section}'\\)`), section);
+    assert.match(owned.creditAdmin, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  assert.match(owned.creditAdmin, /disabled=\{!report \|\| sectionErrors\.primary\}/);
+  assert.match(owned.creditAdmin, /disabled=\{sectionErrors\.mystery\}/);
+  // D-3132 lender oversight: directory, audit, sweep named; empty and
+  // all-clear copy suppresses on error; stale snapshot stays.
+  for (const section of ['lenders', 'audit', 'sweep', 'primary']) {
+    assert.match(owned.lender, new RegExp(`markSectionError\\('${section}'\\)`), section);
+    assert.match(owned.lender, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  assert.match(owned.lender, /shownLenders\.length === 0 && !sectionErrors\.lenders/);
+  assert.match(owned.lender, /audit\.length === 0 && !sectionErrors\.audit/);
+  assert.match(owned.lender, /sweepFailures\.length === 0 && !sectionErrors\.sweep/);
+  assert.match(owned.lender, /error && !snapshot/);
+  // D-3133 skills, sector, refunds: categories, detail/invites, and
+  // refund detail/decisions named; blind actions block while unknown.
+  assert.match(owned.skills, /categoriesError/);
+  assert.match(owned.skills, /onRetry=\{fetchCategories\}/);
+  assert.doesNotMatch(owned.skills, /\/\* silent \*\//);
+  for (const section of ['detail', 'invites']) {
+    assert.match(owned.sector, new RegExp(`markSectionError\\('${section}'\\)`), section);
+    assert.match(owned.sector, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  assert.match(owned.sector, /if \(sectionErrors\.detail\) return;/);
+  assert.match(owned.sector, /!sectionErrors\.invites \? <p/);
+  assert.match(owned.refunds, /detail: true/);
+  assert.match(owned.refunds, /decisions: true/);
+  assert.match(owned.refunds, /disabled=\{busy \|\| sectionErrors\.detail \|\| sectionErrors\.decisions\}/);
+  assert.doesNotMatch(owned.refunds, /keep the row snapshot/);
+});
+
+test('remaining silent reads: access, bookings, restaurant credit, invest, disputes fail named (D-3196)', () => {
+  const access = read('src/admin/pages/AccessControl.jsx');
+  assert.match(access, /loadError \? <div className="mt-6"><SectionLoadError onRetry=\{load\}/);
+  const participant = read('src/components/booking/BookingParticipantView.jsx');
+  assert.match(participant, /errors\.push\('sponsorCharges'\)/);
+  assert.match(participant, /errors\.push\('sponsorReceipt'\)/);
+  const myBookings = read('src/pages/MyBookingsPage.tsx');
+  assert.doesNotMatch(myBookings, /\.catch\(\(\) => \[\]\)/);
+  assert.match(myBookings, /Promise\.allSettled/);
+  const restaurantCredit = read('src/pages/food/RestaurantCreditPage.jsx');
+  assert.doesNotMatch(restaurantCredit, /\.catch\(\(\) => null\)/);
+  const invest = read('src/pages/invest/InvestEntityRaisePage.jsx');
+  assert.doesNotMatch(invest, /listManagedBusinesses\(\)\.catch/);
+  const disputes = read('src/components/RentalDisputesPanel.tsx');
+  assert.match(disputes, /SectionLoadError compact onRetry=\{load\}/);
+  assert.doesNotMatch(disputes, /panel stays empty/);
+});

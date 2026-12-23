@@ -15,7 +15,7 @@ export default function CareerSettingsTab() {
   const errorText = useCareerErrors();
   const prefs = useLoad(() => getCareerPreferences(), []);
   const defaults = useLoad(() => getScreenerDefaults(), []);
-  const referrals = useLoad(() => getMyReferrals().catch(() => null), []);
+  const referrals = useLoad(() => getMyReferrals(), []);
   const [answers, setAnswers] = useState({});
   useEffect(() => { if (defaults.data) setAnswers(defaults.data); }, [defaults.data]);
 
@@ -52,14 +52,16 @@ export default function CareerSettingsTab() {
       <section className="ox-careers-section">
         <h2>{t('careers.mk.settings.defaultsTitle')}</h2>
         <p className="ox-careers-subtle">{t('careers.mk.settings.defaultsHint')}</p>
+        <LoadError error={defaults.error} onRetry={defaults.reload} />
         <ScreenerFields questions={questions} answers={answers} onChange={setAnswers} />
-        <ActionButton primary onClick={async () => {
+        <ActionButton primary disabled={Boolean(defaults.error)} onClick={async () => {
           const body = Object.fromEntries(DEFAULTABLE.map((c) => [c, answers[c] === undefined || (Array.isArray(answers[c]) && !answers[c].length) ? '' : answers[c]]));
           defaults.setData(await saveScreenerDefaults(body));
           toast.success(t('careers.mk.settings.saved'));
         }}
         >{t('careers.mk.common.save')}</ActionButton>
       </section>
+      {referrals.error ? <section className="ox-careers-section"><LoadError error={referrals.error} onRetry={referrals.reload} /></section> : null}
       {referrals.data?.enabled ? (
         <section className="ox-careers-section">
           <h2>{t('careers.mk.referrals.title')}</h2>

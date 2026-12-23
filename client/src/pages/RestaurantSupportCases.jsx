@@ -11,11 +11,9 @@ const PAGE_LIMIT = 50;
 const ISSUE_TYPES = ['missing_item', 'wrong_item', 'food_quality', 'late_order', 'payment_problem', 'restaurant_closed', 'delivery_issue', 'other'];
 const RESOLUTIONS = ['', 'refund', 'partial_refund', 'store_credit', 'apology_only', 'replacement'];
 
-function serverErrorMessage(err, fallback) {
-  const serverError = err?.response?.data?.error;
-  if (typeof serverError === 'string' && serverError) return serverError;
-  if (serverError?.message) return serverError.message;
-  return err?.message || fallback;
+// D-3152: translated fallback only; raw server English never renders.
+function serverErrorMessage(_err, fallback) {
+  return fallback;
 }
 
 export default function RestaurantSupportCases() {
@@ -49,7 +47,7 @@ export default function RestaurantSupportCases() {
       setTotal(response.data?.total ?? 0);
     } catch (err) {
       setLoadError(serverErrorMessage(err, t('restaurantSupport.loadFailed')));
-      setCases([]);
+      // D-3152: stale cases stay under the load warning.
     } finally {
       setLoading(false);
     }
@@ -142,7 +140,7 @@ export default function RestaurantSupportCases() {
             </div>
           )}
           {!loading && !loadError && cases.length === 0 && <p className="mt-3 text-sm text-fg-slate-muted">{t('restaurantSupport.empty')}</p>}
-          {!loading && !loadError && cases.length > 0 && (
+          {!loading && cases.length > 0 && (
             <div className="mt-3 space-y-3">
               {cases.map((supportCase) => (
                 <Link key={supportCase.id} to={`/restaurants/support/cases/${supportCase.id}`} className="block rounded-xl border border-veil/10 bg-surf-slate-900 p-4 hover:border-line-orange-500/85">
@@ -155,7 +153,7 @@ export default function RestaurantSupportCases() {
               ))}
             </div>
           )}
-          {!loading && !loadError && total > 0 && (
+          {!loading && total > 0 && (
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <span className="text-sm text-fg-slate-muted">{t('restaurantSupport.showing', { from, to, total })}</span>
               <button type="button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_LIMIT))} className="rounded-lg bg-surf-slate-800 px-3 py-1.5 text-sm font-semibold disabled:opacity-85">{t('common.previous')}</button>

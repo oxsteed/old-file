@@ -32,6 +32,7 @@ import { useAuth } from '../hooks/useAuth';
 import './SupportEscalationPage.css';
 import { readSupportEscalationHandoff } from '../components/helperProfile/chat/supportEscalationHandoff.js';
 import SessionRecoveryPanel from '../components/SessionRecoveryPanel';
+import SectionLoadError from '../components/SectionLoadError';
 import { readSessionStorage, writeSessionStorage } from '../utils/sessionStorage';
 
 const OXSTEED_SUPPORT_PHONE = '+1 (937) 408-5169';
@@ -102,6 +103,7 @@ function PublicGuestSupport({ t, handoff }) {
   const [now, setNow] = useState(Date.now());
   const [showNewMessages, setShowNewMessages] = useState(false);
   const [realtimeState, setRealtimeState] = useState('connecting');
+  const [refreshError, setRefreshError] = useState(false);
   const messageListRef = useRef(null);
   const messagesEndRef = useRef(null);
   const socketRef = useRef(null);
@@ -112,13 +114,21 @@ function PublicGuestSupport({ t, handoff }) {
 
   const load = useCallback(async () => {
     if (!conversationId || !token) return;
-    const response = await api.get(`/support/public/conversations/${conversationId}`, { headers: { Authorization: `Guest ${token}` } });
-    setMessages(normalizeSupportMessages(response.data.data?.messages || []));
-    setConversationStatus(response.data.data?.status || '');
-    setResolutionSummary(response.data.data?.resolution_summary || response.data.data?.resolutionSummary || '');
-    setReview(response.data.data?.review || null);
-    const state = response.data.data?.waiting;
-    if (state) setWaiting({ ...state, localDeadline: Date.now() + state.remainingSeconds * 1000 });
+    try {
+      const response = await api.get(`/support/public/conversations/${conversationId}`, { headers: { Authorization: `Guest ${token}` } });
+      setMessages(normalizeSupportMessages(response.data.data?.messages || []));
+      setConversationStatus(response.data.data?.status || '');
+      setResolutionSummary(response.data.data?.resolution_summary || response.data.data?.resolutionSummary || '');
+      setReview(response.data.data?.review || null);
+      const state = response.data.data?.waiting;
+      if (state) setWaiting({ ...state, localDeadline: Date.now() + state.remainingSeconds * 1000 });
+      setRefreshError(false);
+    } catch (err) {
+      // D-3152: poll/socket refresh failure warns with exact retry and
+      // keeps stale messages; it is never silent.
+      setRefreshError(true);
+      throw err;
+    }
   }, [conversationId, token]);
 
   useEffect(() => { if (token) { setStep('chat'); load().catch(() => setError(t('support.escalation.sessionExpired', { defaultValue: 'This support session has expired. Please start a new request.' }))); } }, [token, load, t]);
@@ -130,9 +140,9 @@ function PublicGuestSupport({ t, handoff }) {
     // to visible, and stops at a terminal status (the socket still
     // delivers live updates while the conversation is open).
     if (['resolved', 'closed'].includes(conversationStatus)) return undefined;
-    const tick = () => { if (document.visibilityState !== 'hidden') load().catch(() => {}); };
+    const tick = () => { if (document.visibilityState !== 'hidden') load().catch(() => { /* refreshError banner owns it */ }); };
     const poll = window.setInterval(tick, 5000);
-    const onVisible = () => { if (document.visibilityState === 'visible') load().catch(() => {}); };
+    const onVisible = () => { if (document.visibilityState === 'visible') load().catch(() => { /* refreshError banner owns it */ }); };
     document.addEventListener('visibilitychange', onVisible);
     return () => { window.clearInterval(poll); document.removeEventListener('visibilitychange', onVisible); };
   }, [token, conversationId, load, conversationStatus]);
@@ -145,16 +155,16 @@ function PublicGuestSupport({ t, handoff }) {
       setRealtimeState('connected');
       socket.emit('customer:join', { visitorName: name, visitorEmail: email });
       socket.emit('ticket:join', { ticketId: conversationId });
-      load().catch(() => {});
+      load().catch(() => { /* refreshError banner owns it */ });
     });
     socket.on('disconnect', () => setRealtimeState('reconnecting'));
     socket.on('connect_error', () => setRealtimeState('unavailable'));
-    socket.on('ticket:assigned', () => load().catch(() => {}));
+    socket.on('ticket:assigned', () => load().catch(() => { /* refreshError banner owns it */ }));
     socket.on('message:new', (data) => {
-      if (data.ticketId === conversationId) load().catch(() => {});
+      if (data.ticketId === conversationId) load().catch(() => { /* refreshError banner owns it */ });
     });
     socket.on('message:updated', (data) => {
-      if (data.ticketId === conversationId) load().catch(() => {});
+      if (data.ticketId === conversationId) load().catch(() => { /* refreshError banner owns it */ });
     });
     socket.on('messages:read', (data) => {
       if (data.ticketId !== conversationId) return;
@@ -201,7 +211,7 @@ function PublicGuestSupport({ t, handoff }) {
       const response = await api.post('/support/public/conversations', { visitorName: name, visitorEmail: email, message, clientRequestId });
       pendingRequestIdRef.current = null;
       setConversationId(response.data.conversationId); writeSessionStorage('oxs:guest-support-id', response.data.conversationId); setStep('verify');
-    } catch (err) { setError(err.response?.data?.error || t('support.escalation.ticketError', { defaultValue: 'Could not start support.' })); }
+    } catch (err) { setError(t('support.escalation.ticketError', { defaultValue: 'Could not start support.' })); }
     finally { setBusy(false); }
   };
 
@@ -210,14 +220,14 @@ function PublicGuestSupport({ t, handoff }) {
     try {
       const response = await api.post(`/support/public/conversations/${conversationId}/verify`, { visitorEmail: email, code });
       setToken(response.data.guestToken); writeSessionStorage('oxs:guest-support-token', response.data.guestToken); setStep('chat');
-    } catch (err) { setError(err.response?.data?.error || t('support.escalation.invalidCode', { defaultValue: 'That code is invalid or expired.' })); }
+    } catch (err) { setError(t('support.escalation.invalidCode', { defaultValue: 'That code is invalid or expired.' })); }
     finally { setBusy(false); }
   };
 
   const resend = async () => {
     setBusy(true); setError('');
     try { await api.post(`/support/public/conversations/${conversationId}/resend-code`, { visitorEmail: email }); }
-    catch (err) { setError(err.response?.data?.error || t('support.escalation.resendFailed', { defaultValue: 'Could not resend the code yet.' })); }
+    catch (err) { setError(t('support.escalation.resendFailed', { defaultValue: 'Could not resend the code yet.' })); }
     finally { setBusy(false); }
   };
 
@@ -234,7 +244,7 @@ function PublicGuestSupport({ t, handoff }) {
       pendingMessageIdRef.current = null;
       setReply(''); setReplyFile(null); await load();
     }
-    catch (err) { setError(err.response?.data?.error || t('support.escalation.ticketError', { defaultValue: 'Could not send your message.' })); }
+    catch (err) { setError(t('support.escalation.ticketError', { defaultValue: 'Could not send your message.' })); }
     finally { setBusy(false); }
   };
 
@@ -264,7 +274,7 @@ function PublicGuestSupport({ t, handoff }) {
       link.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setError(err.response?.data?.error || t('support.escalation.downloadError', { defaultValue: 'Could not download this conversation.' }));
+      setError(t('support.escalation.downloadError', { defaultValue: 'Could not download this conversation.' }));
     } finally { setDownloadBusy(false); }
   };
 
@@ -276,7 +286,7 @@ function PublicGuestSupport({ t, handoff }) {
       await api.put(`/support/public/conversations/${conversationId}/messages/${messageId}`, { content }, { headers: { Authorization: `Guest ${token}` } });
       setEditingMessageId(null); setEditingContent(''); await load();
     } catch (err) {
-      setError(err.response?.data?.error || t('support.escalation.editError', { defaultValue: 'This message can no longer be edited.' }));
+      setError(t('support.escalation.editError', { defaultValue: 'This message can no longer be edited.' }));
     } finally { setBusy(false); }
   };
 
@@ -288,7 +298,7 @@ function PublicGuestSupport({ t, handoff }) {
       const response = await api.post(`/support/public/conversations/${conversationId}/review`, { rating: reviewRating, npsScore: reviewNpsScore, comment: reviewComment }, { headers: { Authorization: `Guest ${token}` } });
       setReview(response.data.data); setReviewComment('');
     } catch (err) {
-      setError(err.response?.data?.error || t('support.escalation.reviewError', { defaultValue: 'Could not save your review.' }));
+      setError(t('support.escalation.reviewError', { defaultValue: 'Could not save your review.' }));
     } finally { setReviewBusy(false); }
   };
 
@@ -299,7 +309,7 @@ function PublicGuestSupport({ t, handoff }) {
       await api.post(`/support/public/conversations/${conversationId}/reopen`, {}, { headers: { Authorization: `Guest ${token}` } });
       await load();
     } catch (err) {
-      setError(err.response?.data?.error || t('support.escalation.reopenError', { defaultValue: 'Could not reopen this conversation.' }));
+      setError(t('support.escalation.reopenError', { defaultValue: 'Could not reopen this conversation.' }));
     } finally { setReopenBusy(false); }
   };
 
@@ -445,6 +455,7 @@ function PublicGuestSupport({ t, handoff }) {
       </div>
       {['resolved', 'closed'].includes(conversationStatus) && <ResolutionSummary t={t} summary={resolutionSummary} />}
       {['resolved', 'closed'].includes(conversationStatus) && <ConversationReviewForm t={t} review={review} rating={reviewRating} setRating={setReviewRating} npsScore={reviewNpsScore} setNpsScore={setReviewNpsScore} comment={reviewComment} setComment={setReviewComment} busy={reviewBusy} onSubmit={submitReview} />}
+      {refreshError && <div className="mb-3"><SectionLoadError compact onRetry={() => load().catch(() => { /* refreshError banner owns it */ })} /></div>}
       {error && <p className="mb-3 text-fg-red">{error}</p>}
       {agentTyping && <p className="mb-2 text-xs text-fg-slate-muted" role="status">{t('support.escalation.agentTyping', { defaultValue: 'A support agent is typing…' })}</p>}
       {replyFile && <p className="mb-2 text-sm text-fg-orange-strong">{replyFile.name}</p>}
@@ -566,6 +577,8 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
   const [reopenBusy, setReopenBusy] = useState(false);
   const [assignedAgent, setAssignedAgent] = useState(null);
   const [connectionState, setConnectionState] = useState('checking');
+  const [routingError, setRoutingError] = useState(false);
+  const [routingNonce, setRoutingNonce] = useState(0);
   const [waiting, setWaiting] = useState(null);
   const [now, setNow] = useState(Date.now());
   const [showNewMessages, setShowNewMessages] = useState(false);
@@ -705,6 +718,7 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
         const nextWaiting = localizeWaitingState(response.data.waiting);
         setWaiting(connected ? null : nextWaiting);
         if (!connected) setAgentsOnline(0);
+        setRoutingError(false);
         setConnectionState(connected ? 'connected' : 'queued');
         setPhase(connected || nextWaiting?.state === 'waiting' ? 'live-chat' : 'ticket');
         socket.emit('ticket:join', {
@@ -712,11 +726,11 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
           userId: user.id,
         });
       } catch (err) {
-        console.error('Failed to establish live support session:', err);
         if (active) {
-          // The availability check is only a snapshot. If connection fails,
-          // never leave its old count beside the ticket fallback state.
-          setAgentsOnline(0);
+          // D-3152: routing failure is named; agent count is unknown
+          // (dash), never a false zero beside the ticket fallback.
+          setRoutingError(true);
+          setAgentsOnline(null);
           setWaiting(null);
           setConnectionState('failed');
           setPhase('ticket');
@@ -730,7 +744,7 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
       socket.disconnect();
       if (socketRef.current === socket) socketRef.current = null;
     };
-  }, [profileEmail, profileName, t, user.id]);
+  }, [profileEmail, profileName, t, user.id, routingNonce]);
 
   useEffect(() => {
     if (phase !== 'live-chat' || connectionState !== 'queued') return undefined;
@@ -916,7 +930,7 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
       link.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      toast.error(err.response?.data?.error || t('support.escalation.downloadError', { defaultValue: 'Could not download this conversation.' }));
+      toast.error(t('support.escalation.downloadError', { defaultValue: 'Could not download this conversation.' }));
     } finally { setDownloadBusy(false); }
   };
 
@@ -934,7 +948,7 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
       } : message));
       setEditingMessageId(null); setEditingContent('');
     } catch (err) {
-      toast.error(err.response?.data?.error || t('support.escalation.editError', { defaultValue: 'This message can no longer be edited.' }));
+      toast.error(t('support.escalation.editError', { defaultValue: 'This message can no longer be edited.' }));
     } finally { setLiveSending(false); }
   };
 
@@ -957,7 +971,7 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
       setConversationStatus(response.data.data?.status || 'reopened');
       setWaiting(null);
     } catch (err) {
-      toast.error(err.response?.data?.error || t('support.escalation.reopenError', { defaultValue: 'Could not reopen this conversation.' }));
+      toast.error(t('support.escalation.reopenError', { defaultValue: 'Could not reopen this conversation.' }));
     } finally { setReopenBusy(false); }
   };
 
@@ -969,7 +983,7 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
       const response = await api.post(`/support/conversations/${ticketId}/review`, { rating: reviewRating, npsScore: reviewNpsScore, comment: reviewComment });
       setReview(response.data.data); setReviewComment('');
     } catch (err) {
-      toast.error(err.response?.data?.error || t('support.escalation.reviewError', { defaultValue: 'Could not save your review.' }));
+      toast.error(t('support.escalation.reviewError', { defaultValue: 'Could not save your review.' }));
     } finally { setReviewBusy(false); }
   };
 
@@ -1080,7 +1094,7 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
             />
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <StatPill icon={Users} label={t('support.escalation.availableForLiveChat', { defaultValue: 'Available for live chat' })} value={agentsOnline} />
+              <StatPill icon={Users} label={t('support.escalation.availableForLiveChat', { defaultValue: 'Available for live chat' })} value={agentsOnline ?? '—'} />
               <StatPill icon={Clock} label={t('support.escalation.escalationMode')} value={t('support.escalation.autoRoute')} />
               <StatPill icon={ShieldCheck} label={t('support.escalation.coverage')} value={t('support.escalation.liveOrTicket')} />
             </div>
@@ -1095,7 +1109,7 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
               body={connectionState === 'queued' ? t('support.liveWait.body') : t('support.escalation.liveBody')}
               right={(
                 <div className="grid gap-3">
-                  <StatPill icon={Users} label={t('support.escalation.availableForLiveChat', { defaultValue: 'Available for live chat' })} value={agentsOnline} />
+                  <StatPill icon={Users} label={t('support.escalation.availableForLiveChat', { defaultValue: 'Available for live chat' })} value={agentsOnline ?? '—'} />
                   <StatPill icon={MessageSquare} label={t('support.escalation.conversationType')} value={t('support.escalation.liveChat')} />
                   <StatPill icon={ShieldCheck} label={t('support.escalation.supportMode')} value={supportModeLabel} />
                 </div>
@@ -1258,13 +1272,14 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
 
         {phase === 'ticket' && (
           <PageFrame>
+            {routingError && <div className="mb-4"><SectionLoadError onRetry={() => setRoutingNonce((n) => n + 1)} /></div>}
             <Hero
               eyebrow={t('support.escalation.ticketEyebrow')}
-              title={t('support.escalation.noAgentsTitle')}
-              body={t('support.escalation.noAgentsMessage')}
+              title={routingError ? t('common.sectionLoadFailed') : t('support.escalation.noAgentsTitle')}
+              body={routingError ? t('support.escalation.noAgentsMessage') : t('support.escalation.noAgentsMessage')}
               right={(
                 <div className="grid gap-3">
-                  <StatPill icon={Users} label={t('support.escalation.availableForLiveChat', { defaultValue: 'Available for live chat' })} value={agentsOnline} />
+                  <StatPill icon={Users} label={t('support.escalation.availableForLiveChat', { defaultValue: 'Available for live chat' })} value={agentsOnline ?? '—'} />
                   <StatPill icon={Clock} label={t('support.escalation.routingMode')} value={t('support.escalation.ticketFallback')} />
                   <StatPill icon={Mail} label={t('support.escalation.responseChannel')} value={t('support.escalation.emailUpdates')} />
                 </div>

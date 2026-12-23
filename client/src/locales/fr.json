@@ -3621,6 +3621,8 @@
     "workspace": "Espace de travail",
     "businessWorkspace": "Espace professionnel",
     "businessWorkspaceNamed": "{{name}} · Espace professionnel",
+    "businessesLoadFailed": "Les entreprises n'ont pas pu se charger",
+    "workspaceContextSaveFailed": "Votre choix d'entreprise n'a pas pu être enregistré pour la prochaine fois.",
     "foodOrders": "Commandes de repas",
     "myApplications": "Mes demandes",
     "account": "Compte",
@@ -9662,6 +9664,7 @@
         "reasonRequired": "Un motif est requis pour continuer.",
         "success": "Terminé. L'action a été enregistrée.",
         "failed": "Échec de l'action : {{error}}",
+        "failedGeneric": "L'action a échoué. Rien n'a été modifié; réessayez.",
         "cancelBooking": "Annuler la réservation",
         "cancelBookingPrompt": "Annuler la réservation « {{service}} » (n° {{id}}) ? Le client et le prestataire seront notifiés. Saisissez le motif puis choisissez OK pour confirmer :",
         "cancelJob": "Annuler la mission",
@@ -15029,6 +15032,7 @@
     "callbackSubmitting": "Envoi…",
     "callbackDone": "Votre demande a été envoyée. Un agent vous contactera dans la fenêtre demandée.",
     "callbackFailed": "Impossible d’envoyer la demande.",
+    "clearFailed": "La conversation sur cet appareil a été effacée, mais la copie enregistrée n'a pas pu être supprimée. Réessayez.",
     "callbackInvalid": "Ajoutez un numéro de téléphone et une fenêtre horaire."
   },
   "errorBoundary": {
@@ -57663,6 +57667,7 @@
     "backToSupport": "Retour à l’aide",
     "safetyCta": "Centre de sécurité",
     "errorGeneric": "Nous n’avons pas pu envoyer votre signalement. Veuillez réessayer.",
+    "warrantyClaimRequired": "Ce travail a un accord signé. Déposez d’abord une demande de garantie sur l’accord.",
     "disputeNote": "S’il s’agit d’un travail couvert par un accord de travail signé, déposez d’abord une réclamation de garantie sur l’accord ; le support vous y orientera si cela s’applique."
   },
   "safety": {

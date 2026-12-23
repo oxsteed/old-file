@@ -13,6 +13,7 @@ import useAccessProjection from '../hooks/useAccessProjection';
 import { useFeatureAccess } from './featureAccess/FeatureAccessContext';
 import { isAdminRole } from '../utils/pageVisibilityMatch';
 import './CommandPalette.css';
+import SectionLoadError from './SectionLoadError';
 
 // PWA startup budget (2026-11-05): commandPaletteItems pulls in the admin
 // layout (AdminLayout + adminRouteManifest, ~36KB) for the admin nav
@@ -21,14 +22,19 @@ import './CommandPalette.css';
 // of riding the startup bundle.
 export function usePaletteItemsModule() {
   const [module, setModule] = useState(null);
+  // D-3151: a failed module load is named with retry instead of an
+  // endless loading state that reads as an empty palette.
+  const [loadError, setLoadError] = useState(false);
+  const [loadNonce, setLoadNonce] = useState(0);
   useEffect(() => {
     let active = true;
     import('./commandPaletteItems')
-      .then((loaded) => { if (active) setModule(loaded); })
-      .catch(() => { /* Palette stays in its loading state. */ });
+      .then((loaded) => { if (active) { setModule(loaded); setLoadError(false); } })
+      .catch(() => { if (active) setLoadError(true); });
     return () => { active = false; };
-  }, []);
-  return module;
+  }, [loadNonce]);
+  const retryLoad = useCallback(() => setLoadNonce((n) => n + 1), []);
+  return { module, loadError, retryLoad };
 }
 
 const MAX_VISIBLE = 30;
@@ -60,13 +66,15 @@ export function usePaletteHotkey(onToggle) {
   }, [onToggle]);
 }
 
-export function PaletteDialog({ open, onClose, items, loading, itemsApi, fetchDiscover }) {
+export function PaletteDialog({ open, onClose, items, loading, itemsApi, fetchDiscover, loadError = false, onRetryLoad = null }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [recentIds, setRecentIds] = useState([]);
   const [discoverItems, setDiscoverItems] = useState([]);
+  const [discoverError, setDiscoverError] = useState(false);
+  const [discoverNonce, setDiscoverNonce] = useState(0);
   const inputRef = useRef(null);
   const listRef = useRef(null);
   const activeRef = useRef(null);
@@ -93,17 +101,24 @@ export function PaletteDialog({ open, onClose, items, loading, itemsApi, fetchDi
   // setter never re-renders on its own (same guard class as the live
   // fetch below: a fresh [] every run would loop if a dep ever churned).
   useEffect(() => {
-    if (!open || !fetchDiscover) { setDiscoverItems((prev) => (prev.length === 0 ? prev : [])); return undefined; }
+    if (!open || !fetchDiscover) { setDiscoverItems((prev) => (prev.length === 0 ? prev : [])); setDiscoverError(false); return undefined; }
     const q = query.trim();
-    if (!q) { setDiscoverItems((prev) => (prev.length === 0 ? prev : [])); return undefined; }
+    if (!q) { setDiscoverItems((prev) => (prev.length === 0 ? prev : [])); setDiscoverError(false); return undefined; }
     let active = true;
     const timer = setTimeout(() => {
       fetchDiscover(q)
-        .then((found) => { if (active) setDiscoverItems(found); })
-        .catch(() => { if (active) setDiscoverItems([]); });
+        .then((found) => {
+          if (!active) return;
+          const rows = Array.isArray(found) ? found : (found?.items || []);
+          const failed = !Array.isArray(found) && (found?.failedSections || []).length > 0;
+          // D-3151: stale Discover rows stay under the warning.
+          if (!failed || rows.length > 0) setDiscoverItems(rows);
+          setDiscoverError(failed);
+        })
+        .catch(() => { if (active) setDiscoverError(true); });
     }, 300);
     return () => { active = false; clearTimeout(timer); };
-  }, [open, query, fetchDiscover]);
+  }, [open, query, fetchDiscover, discoverNonce]);
 
   const visibleItems = useMemo(() => {
     if (!itemsApi) return [];
@@ -189,10 +204,18 @@ export function PaletteDialog({ open, onClose, items, loading, itemsApi, fetchDi
         </div>
 
         <div id="cmdk-list" ref={listRef} className="cmdk-list" role="listbox" aria-label={t('commandPalette.title')}>
-          {loading && visibleItems.length === 0 && (
+          {(loadError || discoverError) && (
+            <div className="cmdk-empty">
+              <SectionLoadError
+                compact
+                onRetry={loadError ? onRetryLoad : () => setDiscoverNonce((n) => n + 1)}
+              />
+            </div>
+          )}
+          {loading && !loadError && visibleItems.length === 0 && (
             <div className="cmdk-empty" role="status">{t('commandPalette.loading')}</div>
           )}
-          {!loading && visibleItems.length === 0 && (
+          {!loading && !loadError && !discoverError && visibleItems.length === 0 && (
             <div className="cmdk-empty">{t('commandPalette.noResults')}</div>
           )}
           {visibleItems.map((item, index) => {
@@ -242,7 +265,9 @@ function ClientCommandPalette({initialOpen = false}) {
   const [open, setOpen] = useState(initialOpen);
   const [dynamicItems, setDynamicItems] = useState([]);
   const [dynamicLoading, setDynamicLoading] = useState(false);
-  const itemsModule = usePaletteItemsModule();
+  const [dynamicError, setDynamicError] = useState(false);
+  const [dynamicNonce, setDynamicNonce] = useState(0);
+  const { module: itemsModule, loadError: moduleLoadError, retryLoad: retryModuleLoad } = usePaletteItemsModule();
 
   const toggle = useCallback(() => setOpen((value) => !value), []);
   usePaletteHotkey(toggle);
@@ -279,29 +304,53 @@ function ClientCommandPalette({initialOpen = false}) {
       itemsModule.fetchLiveItems(t),
       itemsModule.fetchDynamicRecents(t),
     ])
-      .then(([live, recents]) => {
+      .then(([liveResult, recentsResult]) => {
         if (!fetchedForOpenRef.current) return;
+        const live = Array.isArray(liveResult) ? liveResult : (liveResult?.items || []);
+        const recents = Array.isArray(recentsResult) ? recentsResult : (recentsResult?.items || []);
+        const failed = [liveResult, recentsResult]
+          .some((result) => !Array.isArray(result) && (result?.failedSections || []).length > 0);
         const seen = new Set();
-        setDynamicItems([...live, ...recents].filter((item) => {
+        const merged = [...live, ...recents].filter((item) => {
           if (seen.has(item.id)) return false;
           seen.add(item.id);
           return true;
-        }));
+        });
+        // D-3151: stale live rows stay under the warning on failure.
+        if (!failed || merged.length > 0) setDynamicItems(merged);
+        setDynamicError(failed);
       })
+      .catch(() => { if (fetchedForOpenRef.current) setDynamicError(true); })
       .finally(() => { if (fetchedForOpenRef.current) setDynamicLoading(false); });
     return undefined;
-  }, [open, user, t, itemsModule]);
+  }, [open, user, t, itemsModule, dynamicNonce]);
+
+  const retryDynamic = useCallback(() => {
+    fetchedForOpenRef.current = false;
+    setDynamicNonce((n) => n + 1);
+  }, []);
 
   const items = useMemo(() => [...dynamicItems, ...staticItems], [dynamicItems, staticItems]);
 
   // Palette item 4 (D-724): the client palette also searches Discover live.
   // The admin palette passes no fetcher and stays tabs-only.
   const fetchDiscover = useCallback(
-    (q) => (itemsModule ? itemsModule.fetchDiscoverItems(t, q) : Promise.resolve([])),
+    (q) => (itemsModule ? itemsModule.fetchDiscoverItems(t, q) : Promise.resolve({ items: [], failedSections: ['discover'] })),
     [itemsModule, t],
   );
 
-  return <PaletteDialog open={open} onClose={close} items={items} loading={dynamicLoading || !itemsModule} itemsApi={itemsModule} fetchDiscover={fetchDiscover} />;
+  return (
+    <PaletteDialog
+      open={open}
+      onClose={close}
+      items={items}
+      loading={dynamicLoading || (!itemsModule && !moduleLoadError)}
+      itemsApi={itemsModule}
+      fetchDiscover={fetchDiscover}
+      loadError={moduleLoadError || dynamicError}
+      onRetryLoad={moduleLoadError ? retryModuleLoad : retryDynamic}
+    />
+  );
 }
 
 const AdminCommandPalette = lazy(() => import('./AdminCommandPalette'));

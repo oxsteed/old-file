@@ -1,6 +1,11 @@
 const db          = require('../db');
 const logger      = require('../utils/logger');
 const webPush     = require('../services/webPushService');
+const { isValidPushEndpoint, isValidPushKeys } = require('../utils/pushEndpoint');
+
+// Per-user active-subscription cap: fan-out already reads at most 50,
+// and junk rows must not evict a user's real devices (audit HIGH2).
+const MAX_ACTIVE_SUBSCRIPTIONS = 20;
 
 // ─── GET /api/notifications/webpush/public-key ───────────────
 // Public endpoint - the browser needs this BEFORE it can call
@@ -25,8 +30,17 @@ exports.subscribe = async (req, res) => {
     if (!endpoint || !p256dh || !auth) {
       return res.status(400).json({ error: 'endpoint, keys.p256dh, and keys.auth are required.' });
     }
-    if (typeof endpoint !== 'string' || endpoint.length > 2048) {
+    if (!isValidPushEndpoint(endpoint) || !isValidPushKeys(p256dh, auth)) {
       return res.status(400).json({ error: 'invalid endpoint.' });
+    }
+    const { rows: capRows } = await db.query(
+      `SELECT count(*) FILTER (WHERE active = TRUE)::int AS active,
+              bool_or(endpoint = $2) AS known
+         FROM push_subscriptions WHERE user_id = $1`,
+      [userId, endpoint]
+    );
+    if (!capRows[0]?.known && (capRows[0]?.active || 0) >= MAX_ACTIVE_SUBSCRIPTIONS) {
+      return res.status(429).json({ error: 'Too many push subscriptions for this account.' });
     }
 
     const userAgent = (req.headers['user-agent'] || '').slice(0, 500);
@@ -37,8 +51,7 @@ exports.subscribe = async (req, res) => {
          (user_id, endpoint, p256dh, auth, user_agent, expiration_time, device_label, active, last_used_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, now())
        ON CONFLICT (endpoint) DO UPDATE
-          SET user_id        = EXCLUDED.user_id,
-              p256dh         = EXCLUDED.p256dh,
+          SET p256dh         = EXCLUDED.p256dh,
               auth           = EXCLUDED.auth,
               user_agent     = EXCLUDED.user_agent,
               expiration_time= EXCLUDED.expiration_time,
@@ -47,10 +60,15 @@ exports.subscribe = async (req, res) => {
               failure_count  = 0,
               last_failure_at= NULL,
               last_used_at   = now()
+        WHERE push_subscriptions.user_id = EXCLUDED.user_id
        RETURNING id, created_at`,
       [userId, endpoint, p256dh, auth, userAgent, expirationTime, label]
     );
 
+    if (!rows[0]) {
+      // Endpoint already belongs to another account: never reassign it.
+      return res.status(409).json({ error: 'This push endpoint is registered to another account.' });
+    }
     return res.status(201).json({ subscription: rows[0] });
   } catch (err) {
     logger.error('[WebPush] subscribe failed', { userId: req.user?.id, error: err.message });
@@ -71,7 +89,7 @@ exports.rotate = async (req, res) => {
     if (!valid(oldEndpoint) || !valid(endpoint) || !valid(p256dh) || !valid(auth)) {
       return res.status(400).json({ error: 'oldEndpoint, endpoint, keys.p256dh, and keys.auth are required.' });
     }
-    if (!/^https:\/\//.test(endpoint)) {
+    if (!isValidPushEndpoint(endpoint) || !isValidPushKeys(p256dh, auth)) {
       return res.status(400).json({ error: 'invalid endpoint.' });
     }
     if (oldEndpoint === endpoint) {

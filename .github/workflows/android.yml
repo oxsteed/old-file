@@ -42,6 +42,8 @@ jobs:
           if grep -rn "PlaceholderScreen\|coming_next" app/src/main; then
             echo "Placeholder surface found; customer core must ship real surfaces"; exit 1
           fi
-      - run: ./gradlew lintDebug testDebugUnitTest assembleDebug bundleDebug --stacktrace
+      - run: ./gradlew lintDebug testDebugUnitTest assembleDebug bundleDebug assembleRelease bundleRelease --stacktrace
+      - name: Release size report
+        run: ls -lh app/build/outputs/apk/release/ app/build/outputs/bundle/release/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: oxsteed-debug-aab, path: android/app/build/outputs/bundle/debug/*.aab }

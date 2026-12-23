@@ -9,6 +9,7 @@ import TimezoneSelect, { DETECTED_TIMEZONE } from './TimezoneSelect.jsx';
 import StoreMenuPanel from './StoreMenuPanel.jsx';
 import TaxRulesPanel from './TaxRulesPanel.jsx';
 import RestaurantLocationAccessPanel from './RestaurantLocationAccessPanel.jsx';
+import SectionLoadError from '../../components/SectionLoadError';
 
 const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const DEFAULT_OPEN_TIME = '11:00';
@@ -98,14 +99,22 @@ export default function LocationsPanel({ t, restaurant, onChanged, bare }) {
   const [hoursDirty, setHoursDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [geocoding, setGeocoding] = useState(false);
+  const [sectionErrors, setSectionErrors] = useState({});
 
   const load = useCallback(() => {
-    Promise.all([
+    // D-3150: locations and regions settle apart; a failure warns with
+    // exact retry and keeps stale rows instead of reading as none.
+    Promise.allSettled([
       listFoodLocations(restaurant.id),
-      listRestaurantHQRegions(restaurant.id).catch(() => []),
-    ])
-      .then(([storeRows, regionRows]) => { setLocations(storeRows); setRegions(regionRows); })
-      .catch(() => { setLocations([]); setRegions([]); });
+      listRestaurantHQRegions(restaurant.id),
+    ]).then(([storeResult, regionResult]) => {
+      const nextErrors = {};
+      if (storeResult.status === 'fulfilled') setLocations(storeResult.value);
+      else nextErrors.locations = true;
+      if (regionResult.status === 'fulfilled') setRegions(regionResult.value);
+      else nextErrors.regions = true;
+      setSectionErrors(nextErrors);
+    });
   }, [restaurant.id]);
 
   useEffect(() => { load(); }, [load]);
@@ -303,6 +312,7 @@ export default function LocationsPanel({ t, restaurant, onChanged, bare }) {
           <p className="fd-card-meta">{t('food.merchant.locationsHint')}</p>
         </>
       )}
+      {(sectionErrors.locations || sectionErrors.regions) && <SectionLoadError compact onRetry={load} />}
       {locations.length > 0 && (
         <ul className="fd-setup-steps">
           {locations.map((loc) => (
@@ -369,7 +379,7 @@ export default function LocationsPanel({ t, restaurant, onChanged, bare }) {
           </div>
           <div className="fd-field" style={{ flex: '1 1 180px' }}>
             <label htmlFor="fd-loc-region">{t('restaurants.ops.hq.regionParent')}</label>
-            <select id="fd-loc-region" value={form.regionId} onChange={(e) => setForm((f) => ({ ...f, regionId: e.target.value }))}>
+            <select id="fd-loc-region" disabled={Boolean(sectionErrors.regions)} value={form.regionId} onChange={(e) => setForm((f) => ({ ...f, regionId: e.target.value }))}>
               <option value="">{t('restaurants.ops.hq.regionRoot')}</option>
               {regions.filter((region) => region.status === 'active').map((region) => (
                 <option key={region.id} value={region.id}>{region.name}</option>
@@ -521,7 +531,7 @@ export default function LocationsPanel({ t, restaurant, onChanged, bare }) {
           <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" onClick={resolveCoordinates} disabled={geocoding} data-track="ui.dbbd615872.2">
             {geocoding ? t('food.common.loading') : t('food.merchant.findCoordinates')}
           </button>
-          <button type="submit" className="fd-btn fd-btn-sm" disabled={saving} data-track="ui.dbbd615872.3">
+          <button type="submit" className="fd-btn fd-btn-sm" disabled={saving || sectionErrors.locations || sectionErrors.regions} data-track="ui.dbbd615872.3">
             {saving
               ? t('food.common.saving')
               : editingId ? t('food.merchant.locationSaveChanges') : t('food.merchant.addLocation')}

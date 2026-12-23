@@ -293,7 +293,7 @@ fun RestaurantScreen(
     LaunchedEffect(cart) { store.saveCart(userId, restaurantId, cart) }
 
     val menu = (menuState as? LoadState.Content)?.data
-    val currency = menu?.restaurant?.currencyCode ?: "USD"
+    val currency = menu?.restaurant?.currencyCode ?: ""
     val tipCents = parseTipToMinor(tipText, currency)
     val inputs = CheckoutInputs(
         restaurantId = restaurantId,

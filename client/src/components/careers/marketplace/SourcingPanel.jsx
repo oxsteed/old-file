@@ -5,14 +5,15 @@ import {
   addShortlistMember, createCandidateAlert, createShortlist, deleteCandidateAlert, deleteShortlist, listCandidateAlerts, listShortlistMembers,
   listShortlists, removeShortlistMember, updateCandidateAlert,
 } from '../../../api/careers';
-import { ActionButton, Check, Empty, Field, Loading, useCareerErrors, useLoad } from '../ui';
+import { ActionButton, Check, Empty, Field, Loading, LoadError, useCareerErrors, useLoad } from '../ui';
 
 /** Add a talent-search result to one of the business's shortlists. */
 export function ShortlistAdd({ businessId, userId }) {
   const { t } = useTranslation();
   const errorText = useCareerErrors();
-  const lists = useLoad(() => listShortlists(businessId).catch(() => []), [businessId]);
+  const lists = useLoad(() => listShortlists(businessId), [businessId]);
   const [target, setTarget] = useState('');
+  if (lists.error) return <LoadError error={lists.error} onRetry={lists.reload} />;
   if (!(lists.data || []).length) return null;
   return (
     <div className="ox-careers-actions">
@@ -32,6 +33,7 @@ function Members({ businessId, shortlist }) {
   const { t } = useTranslation();
   const members = useLoad(() => listShortlistMembers(businessId, shortlist.id), [businessId, shortlist.id]);
   if (members.loading && !members.data) return <Loading />;
+  if (members.error) return <LoadError error={members.error} onRetry={members.reload} />;
   if (!(members.data || []).length) return <Empty>{t('careers.mk.sourcing.emptyList')}</Empty>;
   return members.data.map((m) => (
     <div key={m.user_id} className="ox-careers-row ox-careers-app">
@@ -61,6 +63,7 @@ export default function SourcingPanel({ ctx, openings = [], locations = [] }) {
       <section className="ox-careers-section">
         <h3>{t('careers.mk.sourcing.alertsTitle')}</h3>
         <p className="ox-careers-subtle">{t('careers.mk.sourcing.alertsHint')}</p>
+        <LoadError error={alerts.error} onRetry={alerts.reload} />
         {(alerts.data || []).map((a) => (
           <div key={a.id} className="ox-careers-row ox-careers-app">
             <div><strong>{a.name}</strong><p className="ox-careers-subtle">{t('careers.filters.withinKm', { km: a.criteria?.radius_km })}{a.criteria?.available_now ? ` · ${t('careers.mk.badges.availableNow')}` : ''}{(a.criteria?.skills || []).length ? ` · ${a.criteria.skills.join(', ')}` : ''}</p></div>
@@ -109,6 +112,7 @@ export default function SourcingPanel({ ctx, openings = [], locations = [] }) {
       <section className="ox-careers-section">
         <h3>{t('careers.mk.sourcing.shortlistsTitle')}</h3>
         <p className="ox-careers-subtle">{t('careers.mk.sourcing.shortlistsHint')}</p>
+        <LoadError error={lists.error} onRetry={lists.reload} />
         {(lists.data || []).map((s) => (
           <article key={s.id} className="ox-careers-app">
             <div className="ox-careers-row">
