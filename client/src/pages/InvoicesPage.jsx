@@ -301,7 +301,7 @@ export default function InvoicesPage() {
                           onClick={() => setSelectedInvoice(invoice)}
                           className="invoices-pay-link"
                           title={t('invoices.viewAndPay', { defaultValue: 'View & pay' })}
-                          aria-label={t('invoices.viewAndPay', { defaultValue: 'View & pay' })}
+                          aria-label={t('invoices.viewAndPay', { defaultValue: 'View & pay' })} data-track="ui.f6cb26e4c5.8"
                         >
                           <CreditCard size={16} />
                         </button>
