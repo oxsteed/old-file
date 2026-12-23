@@ -127,7 +127,7 @@ function RestaurantCard({ r, t, locale }) {
         {(r.accepting_online_source === 'channel_pause' || r.accepting_online_source === 'legacy_pause' || (!r.accepting_online_source && r.is_accepting_orders_now === false)) && <span className="fd-card-meta">{t('food.home.discovery.ordersPaused')}</span>}
         {notOrderable && <span className="fd-tag">{t('food.home.discovery.notAcceptingOrders')}</span>}
         {cityLine && <span className="fd-card-meta">{cityLine}</span>}
-        {r.distance_km != null && Number.isFinite(Number(r.distance_km)) && Number(r.distance_km) >= 0 && (
+        {r.distance_km != null && Number.isFinite(Number(r.distance_km)) && Number(r.distance_km) >= 0.1 && (
           <span className="fd-card-meta">
             {t('food.home.kmAway', { km: Number(r.distance_km).toFixed(1) })}
           </span>
