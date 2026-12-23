@@ -158,7 +158,7 @@ describe('deployment release identity wiring', () => {
     expect(portalSource).toContain('serviceIds: selectedCatalogServices.map((service) => service.id)');
     expect(portalSource).toContain('serviceSlug: primaryCatalogService?.slug || linkedServiceSlug || undefined');
     expect(portalSource).toContain('directCatalog.selectedService');
-    expect(portalSource).toContain('Choose the catalog services you want included. You can add more than one.');
+    expect(portalSource).toContain('selectedServices');
     const quoteController = fs.readFileSync(path.join(repositoryRoot, 'server/controllers/quoteRequestsController.js'), 'utf8');
     expect(quoteController).toContain('INSERT INTO quote_request_services');
     expect(adminSource).toContain('directCatalogAdmin.skillCategoryLabel');

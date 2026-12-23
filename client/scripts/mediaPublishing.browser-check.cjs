@@ -4,6 +4,8 @@ const http = require('node:http');
 const path = require('node:path');
 const { build } = require('esbuild');
 const { chromium } = require('playwright-core');
+const enCatalog = require('../src/locales/en.json');
+const fixtureStrings = { media: enCatalog.media, common: enCatalog.common };
 
 const mocks = {
   'react-i18next': `export const useTranslation = () => ({ t: window.translate,
@@ -64,7 +66,16 @@ async function fixture() {
       import Compose from './src/pages/media/MediaComposePage.jsx';
       import Card from './src/pages/media/MediaPostCard.jsx';
       import { MediaGuestGateProvider } from './src/pages/media/MediaGuestGate.jsx';
-      window.calls = []; window.translate = (key, options = {}) => options.defaultValue || key;
+      window.calls = []; window.strings = ${JSON.stringify(fixtureStrings)};
+      window.translate = (key, options = {}) => {
+        let node = window.strings; let rest = key;
+        while (node && typeof node === 'object') {
+          if (Object.prototype.hasOwnProperty.call(node, rest)) return node[rest];
+          const dot = rest.indexOf('.'); if (dot === -1) break;
+          node = node[rest.slice(0, dot)]; rest = rest.slice(dot + 1);
+        }
+        return options.defaultValue || key;
+      };
       window.signedIn = location.pathname.includes('compose') || location.search.includes('actions');
       window.deferUpdate = location.search.includes('delayed');
       window.failCreate = location.search.includes('lost-create');
