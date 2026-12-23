@@ -58448,7 +58448,8 @@
       "booked": "تم الحجز",
       "inProgress": "العمل جارٍ"
     },
-    "detailsExceptions": "التفاصيل، {{count}} تحتاج إلى انتباه",
+    "dealTools": "أدوات الصفقة",
+    "writingTools": "الكتابة",    "detailsExceptions": "التفاصيل، {{count}} تحتاج إلى انتباه",
     "jobsFilter": "الوظائف",
     "gestureHint": "اضغط زر الخيارات في صف أو رسالة لعرض الإجراءات. يعمل التمرير والضغط المطول أيضًا.",
     "dismissHint": "تجاهل التلميح",

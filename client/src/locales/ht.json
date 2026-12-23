@@ -58290,7 +58290,8 @@
       "booked": "Rezève",
       "inProgress": "Travay la ap fèt"
     },
-    "detailsExceptions": "Detay, {{count}} bezwen atansyon",
+    "dealTools": "Zouti kontra a",
+    "writingTools": "Ekriti",    "detailsExceptions": "Detay, {{count}} bezwen atansyon",
     "jobsFilter": "Travay",
     "gestureHint": "Peze bouton opsyon an sou yon liy oswa yon mesaj pou aksyon yo. Glise ak peze lontan mache tou.",
     "dismissHint": "Fèmen konsèy la",

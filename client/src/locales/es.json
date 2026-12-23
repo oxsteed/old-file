@@ -58290,7 +58290,8 @@
       "booked": "Reservado",
       "inProgress": "Trabajo en curso"
     },
-    "detailsExceptions": "Detalles, {{count}} necesitan atención",
+    "dealTools": "Herramientas del trato",
+    "writingTools": "Escritura",    "detailsExceptions": "Detalles, {{count}} necesitan atención",
     "jobsFilter": "Trabajos",
     "gestureHint": "Toca el botón de opciones en una fila o mensaje para ver acciones. Deslizar y mantener pulsado también funciona.",
     "dismissHint": "Descartar aviso",

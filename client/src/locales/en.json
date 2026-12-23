@@ -58290,7 +58290,8 @@
       "booked": "Booked",
       "inProgress": "Job in progress"
     },
-    "detailsExceptions": "Details, {{count}} need attention",
+    "dealTools": "Deal tools",
+    "writingTools": "Writing",    "detailsExceptions": "Details, {{count}} need attention",
     "jobsFilter": "Jobs",
     "gestureHint": "Tap the overflow button on a row or message for actions. Swipe and long press work too.",
     "dismissHint": "Dismiss hint",
