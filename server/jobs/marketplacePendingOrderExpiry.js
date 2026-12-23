@@ -73,7 +73,7 @@ async function runMarketplacePendingOrderExpiry({ stripe = null } = {}) {
                 SET status = 'cancelled', refund_reason = 'Checkout expired',
                     updated_at = CURRENT_TIMESTAMP
               WHERE id = $1 AND status = 'pending'
-              RETURNING id, customer_id, bonus_paid_minor`,
+              RETURNING id, customer_id, bonus_paid_minor, credit_paid_minor`,
             [row.id]
           );
           if (!cancelled.length) return false;
@@ -87,6 +87,12 @@ async function runMarketplacePendingOrderExpiry({ stripe = null } = {}) {
           await require('../services/bonusTenderService').restoreBonusTenderFull({
             userId: moved.customer_id, currencyCode: 'USD',
             referenceType: 'marketplace_order', referenceId: String(row.id),
+            reason: 'checkout_expired',
+          });
+        }
+        if (moved && Math.max(0, Number(moved.credit_paid_minor) || 0) > 0) {
+          await require('../services/marketplaceCreditTender').restoreCreditTender({
+            orderId: row.id, creditPaidMinor: Number(moved.credit_paid_minor),
             reason: 'checkout_expired',
           });
         }
@@ -115,7 +121,8 @@ async function runManualProofPromoExpiry() {
     `SELECT id FROM main_app_payment_requests
       WHERE status IN ('requested', 'viewed')
         AND expires_at IS NOT NULL AND expires_at < NOW()
-        AND metadata->>'promoCode' IS NOT NULL
+        AND (metadata->>'promoCode' IS NOT NULL
+          OR metadata->>'checkoutCart' = 'true')
       ORDER BY expires_at ASC LIMIT $1`, [BATCH_SIZE]);
   let expired = 0;
   for (const row of rows) {

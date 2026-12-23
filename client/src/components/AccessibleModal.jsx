@@ -5,7 +5,7 @@ import './AccessibleModal.css';
 // D-3162: one modal shell. Every dialog gets a visible close button,
 // Escape, focus trap with restore, body scroll lock, and a panel that
 // never exceeds the viewport, so actions cannot fall below the fold.
-export default function AccessibleModal({ isOpen, onClose, labelledBy, children, maxWidth = 560 }) {
+export default function AccessibleModal({ isOpen, onClose, labelledBy, children, maxWidth = 560, closeDisabled = false }) {
   const { t } = useTranslation();
   const panelRef = useRef(null);
   const closeRef = useRef(null);
@@ -19,7 +19,7 @@ export default function AccessibleModal({ isOpen, onClose, labelledBy, children,
     const onKeyDown = (event) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose?.();
+        if (!closeDisabled) onClose?.();
         return;
       }
       if (event.key !== 'Tab' || !panelRef.current) return;
@@ -44,11 +44,11 @@ export default function AccessibleModal({ isOpen, onClose, labelledBy, children,
       document.body.style.overflow = previousOverflow;
       if (previouslyFocused?.focus) previouslyFocused.focus();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, closeDisabled]);
 
   if (!isOpen) return null;
   return (
-    <div className="ox-modal-overlay" onClick={onClose}>
+    <div className="ox-modal-overlay" onClick={closeDisabled ? undefined : onClose}>
       <div
         ref={panelRef}
         className="ox-modal-panel"
@@ -63,6 +63,7 @@ export default function AccessibleModal({ isOpen, onClose, labelledBy, children,
           type="button"
           className="ox-modal-close"
           aria-label={t('common.close')}
+          disabled={closeDisabled}
           onClick={onClose}
           data-track-private
         >

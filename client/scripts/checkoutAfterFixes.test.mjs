@@ -182,7 +182,7 @@ test('D-3161: typing spaces in checkout text fields preserves them until submit'
   const payload = m.shippingAddressPayload({
     address: { street: ' 1525  E Home Rd ', city: ' Springfield ', state: ' oh ', zip: ' 45503 ', country: ' us ' },
   });
-  assert.deepEqual(payload, { shippingAddress: { street: '1525 E Home Rd', city: 'Springfield', state: 'OH', zip: '45503', country: 'US' } });
+  assert.deepEqual(payload, { shippingAddress: { street: '1525 E Home Rd', unit: '', city: 'Springfield', state: 'OH', zip: '45503', country: 'US' } });
   assert.equal(
     m.checkoutSnapshotHash({ address: { ...completeAddress, street: '1200 Main Street ' } }),
     m.checkoutSnapshotHash({ address: completeAddress }),
@@ -227,7 +227,7 @@ test('D-3164 pickup location truth: known, unknown, multi-seller', async () => {
   const { createRequire } = await import('node:module');
   const require = createRequire(import.meta.url);
   const { buildPickupLocations } = require('../../server/services/checkoutPickupLocations.js');
-  const known = { source_business_id: 7, name: 'A', pickup_business_name: 'All Car', pickup_street: '1525 E Home Rd', pickup_city: 'Springfield', pickup_state: 'OH', pickup_zip: '45503', pickup_country: 'US', pickup_phone: '555', pickup_hours: [] };
+  const known = { source_business_id: 7, name: 'A', pickup_business_name: 'All Car', pickup_street: '1525 E Home Rd', unit: '', pickup_city: 'Springfield', pickup_state: 'OH', pickup_zip: '45503', pickup_country: 'US', pickup_phone: '555', pickup_hours: [] };
   assert.equal(buildPickupLocations([known]).pickupAvailable, true);
   assert.equal(buildPickupLocations([{ ...known, pickup_street: null }]).pickupAvailable, false);
   assert.equal(buildPickupLocations([{ source_business_id: null, name: 'X' }]).pickupAvailable, false);
@@ -275,4 +275,39 @@ test('D-3166 main Credit tender: partial/full, single-seller, restore', async ()
   const page = read('../src/pages/CheckoutPage.jsx');
   assert.match(page, /creditTenderTitle/);
   assert.match(page, /useCredit: credit\.useCredit/);
+});
+
+test('D-3172 deep review: persistence, unavailable block, past pickup, honest wallets', async () => {
+  const m = await import('../src/utils/checkoutSession.js');
+  const session = m.createCheckoutSession({
+    cartId: 'c9', address: completeAddress,
+    bonus: { useBonus: false, appliedMinor: 0 },
+    credit: { useCredit: true },
+  });
+  const restored = m.restoreCheckoutInputs(m.serializeCheckoutInputs(session), 'c9');
+  assert.equal(restored.bonus.useBonus, false, 'bonus opt-out survives reload');
+  assert.equal(restored.credit.useCredit, true);
+  assert.equal(m.restoreCheckoutInputs(m.serializeCheckoutInputs(session), 'other'), null);
+  const state = m.deriveCheckoutState(
+    m.createCheckoutSession({ cartId: 'c9', address: completeAddress }),
+    { items, unavailableCount: 1 });
+  assert.equal(state.canPrepare, false);
+  assert.equal(state.canRecordManual, false);
+  const past = m.checkoutPrerequisites({
+    fulfillmentMethod: 'pickup',
+    pickupWindow: {
+      start: new Date(Date.now() - 7200e3).toISOString().slice(0, 16),
+      end: new Date(Date.now() - 3600e3).toISOString().slice(0, 16),
+    },
+  });
+  assert.equal(past.complete, false);
+  const page = read('../src/pages/CheckoutPage.jsx');
+  assert.doesNotMatch(page, /APPLE PAY|GOOGLE PAY/);
+  assert.match(page, /payment-intent\/cancel/);
+  assert.match(page, /cardPayConfirmRetryButton/);
+  assert.match(page, /checkoutCart/);
+  assert.doesNotMatch(page, /intent\?\.pickupCode/);
+  const modal = read('../src/components/DirectPaymentRecordModal.jsx');
+  assert.match(modal, /closeDisabled=\{loading \|\| uploadingProof\}/);
+  assert.match(modal, /manualProofRequired/);
 });

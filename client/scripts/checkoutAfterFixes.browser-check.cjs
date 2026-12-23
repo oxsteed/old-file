@@ -159,7 +159,8 @@ test('checkout after-fixes: gating, invalidation, truth rows, mobile and dark', 
     await page.getByLabel(/^City/).fill('Springfield');
     await page.getByLabel(/State or region/).fill('OH');
     await page.getByLabel(/ZIP or postal code/).fill('45501');
-    await page.getByLabel(/^Country/).fill('US');
+    await page.getByLabel(/^Country/).selectOption('US');
+    assert.doesNotMatch(await page.locator('body').textContent(), /APPLE PAY|GOOGLE PAY/, 'wallets not advertised when not offered');
     await page.waitForFunction(() => !document.querySelector('.ox-checkout__pay-btn')?.disabled);
     await prepare.click();
     await page.waitForTimeout(1500);
