@@ -22,6 +22,7 @@ import { formatCreditMinorUnits } from '../lib/creditCurrency';
 import '../styles/Dashboard.css';
 import { QuickPostHomeEntry } from '../components/quick/QuickPostFlow';
 import { settleSections } from '../lib/asyncState';
+import SectionLoadError from '../components/SectionLoadError';
 
 // ── Icons ─────────────────────────────────────────────────────────────────
 const Ico = ({ children, size = 18, cls = 'text-fg-gray-muted' }) => (
@@ -373,6 +374,22 @@ export default function Dashboard() {
   const [oxsteedCreditAccount, setOxsteedCreditAccount] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  // Shared async honest state (D-2480, extended D-2971): secondary
+  // section fetches record failure by name. A failed section renders
+  // SectionLoadError with retry and keeps stale rows; it never reads
+  // as an empty list the user then tries to refill.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const markSectionError = useCallback((section) => {
+    setSectionErrors((prev) => (prev[section] ? prev : { ...prev, [section]: true }));
+  }, []);
+  const clearSectionError = useCallback((section) => {
+    setSectionErrors((prev) => {
+      if (!prev[section]) return prev;
+      const next = { ...prev };
+      delete next[section];
+      return next;
+    });
+  }, []);
   const [tab, setTab] = useState(() => {
     const urlTab = searchParams.get('tab');
     return DASHBOARD_TABS.has(urlTab) ? urlTab : 'pulse';
@@ -446,17 +463,18 @@ export default function Dashboard() {
     try { return localStorage.getItem(`oxsteed.setupChecklistDismissed.${user?.id || 'anon'}`) === '1'; } catch { return false; }
   });
 
-  useEffect(() => {
+  const fetchNotifPrefs = useCallback(async () => {
     if (!user?.id) return;
-    let cancelled = false;
-    api.get('/notifications/preferences').then((r) => {
-      if (cancelled) return;
+    try {
+      const r = await api.get('/notifications/preferences');
       const p = r.data?.preferences;
       setNotifPrefsSet(Boolean(p && p.updated_at && p.created_at
         && new Date(p.updated_at).getTime() > new Date(p.created_at).getTime()));
-    }).catch(() => {});
-    return () => { cancelled = true; };
-  }, [user?.id]);
+      clearSectionError('notifPrefs');
+    } catch { markSectionError('notifPrefs'); }
+  }, [user?.id, markSectionError, clearSectionError]);
+
+  useEffect(() => { fetchNotifPrefs(); }, [fetchNotifPrefs]);
 
   // ── Skills & Tools state ──────────────────────────────────────────────────
   const [mySkills, setMySkills] = useState([]);
@@ -535,70 +553,81 @@ export default function Dashboard() {
     try {
       const res = await api.get('/user-skills/me');
       setMySkills(res.data?.skills || []);
-    } catch { /* silent */ }
+      clearSectionError('skills');
+    } catch { markSectionError('skills'); }
     finally { setSkillsLoading(false); }
-  }, []);
+  }, [markSectionError, clearSectionError]);
 
   const fetchMyTools = useCallback(async () => {
     setToolsLoading(true);
     try {
       const res = await api.get('/tool-rentals/me');
       setMyTools(res.data?.tools || []);
-    } catch { /* silent */ }
+      clearSectionError('tools');
+    } catch { markSectionError('tools'); }
     finally { setToolsLoading(false); }
-  }, []);
+  }, [markSectionError, clearSectionError]);
 
   const searchSkillLookup = useCallback(async (q) => {
     try {
       const res = await api.get('/user-skills/lookup', { params: { q, limit: 15 } });
       setSkillLookup(res.data?.skills || []);
-    } catch { setSkillLookup([]); }
-  }, []);
+      clearSectionError('lookup');
+    } catch { setSkillLookup([]); markSectionError('lookup'); }
+  }, [markSectionError, clearSectionError]);
 
   const searchCatLookup = useCallback(async (q) => {
     if (!q || q.length < 1) { setCatLookup([]); return; }
     try {
       const res = await api.get('/user-skills/categories', { params: { q, limit: 10 } });
       setCatLookup(res.data?.categories || []);
-    } catch { setCatLookup([]); }
-  }, []);
+      clearSectionError('lookup');
+    } catch { setCatLookup([]); markSectionError('lookup'); }
+  }, [markSectionError, clearSectionError]);
 
   const searchToolCatLookup = useCallback(async (q) => {
     if (!q || q.length < 1) { setToolCatLookup([]); return; }
     try {
       const res = await api.get('/tool-rentals/categories', { params: { q, limit: 10 } });
       setToolCatLookup(res.data?.categories || []);
-    } catch { setToolCatLookup([]); }
-  }, []);
+      clearSectionError('lookup');
+    } catch { setToolCatLookup([]); markSectionError('lookup'); }
+  }, [markSectionError, clearSectionError]);
 
   const fetchPersonalCareTasks = useCallback(async () => {
     setPcLoading(true);
     try {
       const res = await api.get('/life/home-tasks', { params: { section: 'personal_care', completed: 'false' } });
       setPersonalCareTasks(res.data?.home_tasks || []);
-    } catch { /* silent */ }
+      clearSectionError('personalCare');
+    } catch { markSectionError('personalCare'); }
     finally { setPcLoading(false); }
-  }, []);
+  }, [markSectionError, clearSectionError]);
 
   const fetchCarCareTasks = useCallback(async () => {
     setCcLoading(true);
     try {
       const res = await api.get('/life/home-tasks', { params: { section: 'car_care', completed: 'false' } });
       setCarCareTasks(res.data?.home_tasks || []);
-    } catch { /* silent */ }
+      clearSectionError('carCare');
+    } catch { markSectionError('carCare'); }
     finally { setCcLoading(false); }
-  }, []);
+  }, [markSectionError, clearSectionError]);
+
+  const fetchPlannedNeeds = useCallback(async () => {
+    try {
+      const r = await api.get('/planned-needs', { params: { status: 'planned,funding,activating_soon', limit: 10 } });
+      setMoneyPlannedNeeds(r.data?.planned_needs || []);
+      clearSectionError('plannedNeeds');
+    } catch { markSectionError('plannedNeeds'); }
+  }, [markSectionError, clearSectionError]);
 
   // Fetch tab-specific data when tab opens
   useEffect(() => {
     if (tab === 'skills') { fetchMySkills(); fetchMyTools(); }
     if (tab === 'personalcare') fetchPersonalCareTasks();
     if (tab === 'carcare') { fetchCarCareTasks(); if (!garageFetched) fetchGarage(); }
-    if (tab === 'money') {
-      api.get('/planned-needs', { params: { status: 'planned,funding,activating_soon', limit: 10 } })
-        .then(r => setMoneyPlannedNeeds(r.data?.planned_needs || []))
-        .catch(() => {});
-    }
+    if (tab === 'money') fetchPlannedNeeds();
   }, [tab]);
 
   const openAddSkill = () => {
@@ -781,9 +810,10 @@ export default function Dashboard() {
       const res = await api.get('/vehicles/my');
       setGarage(res.data || []);
       setGarageFetched(true);
-    } catch { /* silent */ }
+      clearSectionError('garage');
+    } catch { markSectionError('garage'); }
     finally { setGarageLoading(false); }
-  }, []);
+  }, [markSectionError, clearSectionError]);
 
   const loadMakesForGarage = useCallback(async () => {
     if (makesFetched) return;
@@ -791,8 +821,9 @@ export default function Dashboard() {
       const res = await api.get('/vehicles/makes');
       setAllMakes(res.data || []);
       setMakesFetched(true);
-    } catch { /* silent */ }
-  }, [makesFetched]);
+      clearSectionError('lookup');
+    } catch { markSectionError('lookup'); }
+  }, [makesFetched, markSectionError, clearSectionError]);
 
   const loadModelsForGarage = useCallback(async (makeName) => {
     if (!makeName) { setGarageModels([]); return; }
@@ -800,9 +831,10 @@ export default function Dashboard() {
     try {
       const res = await api.get('/vehicles/models', { params: { make: makeName } });
       setGarageModels(res.data || []);
-    } catch { setGarageModels([]); }
+      clearSectionError('lookup');
+    } catch { setGarageModels([]); markSectionError('lookup'); }
     finally { setGarageModelsLoading(false); }
-  }, []);
+  }, [markSectionError, clearSectionError]);
 
   const addToGarage = async () => {
     const { selectedMake, selectedModel, year, nickname } = garageForm;
@@ -966,23 +998,21 @@ export default function Dashboard() {
       if ('foodOrders' in settled.values) setFoodOrders(settled.values.foodOrders?.orders || []);
       if ('wallets' in settled.values) setRestaurantWallets(settled.values.wallets || []);
       if ('credit' in settled.values) setOxsteedCreditAccount(settled.values.credit || null);
+      if (SHOW_PERSONAL_LIFE_DASHBOARD_WIDGETS) {
+        const snapshot = await life.fetchDashboardSnapshot();
+        if (!snapshot) setError(true);
+        else if (Array.isArray(snapshot.homes)) setHomes(snapshot.homes);
+      }
     } catch (e) { console.error(e); setError(true); }
     finally { setLoading(false); }
-  }, [user?.id]);
+  }, [user?.id, life.fetchDashboardSnapshot]);
 
-  useEffect(() => {
-    retryLoad();
-    if (SHOW_PERSONAL_LIFE_DASHBOARD_WIDGETS) {
-      // Cost audit follow-up: one snapshot call replaces the 10 life
-      // fetches on cold mount; the hook fans the sections out and seeds
-      // the per-URL cache so a re-mount or /life-dashboard hop within 5s
-      // stays free. Homes live in this page's state, so take them from
-      // the returned payload.
-      life.fetchDashboardSnapshot().then((data) => {
-        if (Array.isArray(data?.homes)) setHomes(data.homes);
-      }).catch(() => {});
-    }
-  }, []);
+  // One load path (D-2972): retryLoad settles the main sections and
+  // the life snapshot together, so a snapshot failure raises the same
+  // banner with the same retry instead of silently emptying every
+  // life section. The snapshot still replaces the 10 life fetches on
+  // cold mount and seeds the per-URL cache in the hook.
+  useEffect(() => { retryLoad(); }, []);
 
   // ── Derived ───────────────────────────────────────────────────────
   const displayName = (() => {
@@ -1584,6 +1614,9 @@ export default function Dashboard() {
 
         {/* ═══════ MONEY TAB ═══════ */}
         {tab==='money' && (<>
+          {(life.sectionErrors.expenses || life.sectionErrors.budgets || life.sectionErrors.goals) && (
+            <div className="mb-4"><SectionLoadError onRetry={() => { life.fetchExpenses(); life.fetchBudgets(); life.fetchGoals(); }} /></div>
+          )}
           {/* Monthly summary */}
           <Card className="mb-6">
             <CardHeader icon={IcoDollar} title={monthYearLabel()} right={<Btn onClick={()=>setShowExpenseModal(true)}>{t('dashboard.money.logTransaction')}</Btn>}/>
@@ -1664,7 +1697,10 @@ export default function Dashboard() {
           {/* Planned Needs – sinking funds */}
           <Card className="mb-6">
             <CardHeader icon={IcoClock} title={t('dashboard.money.sinkingFunds')} />
-            {moneyPlannedNeeds.length === 0 ? (
+            {sectionErrors.plannedNeeds && (
+              <div className="mb-3"><SectionLoadError onRetry={fetchPlannedNeeds} /></div>
+            )}
+            {moneyPlannedNeeds.length === 0 && !sectionErrors.plannedNeeds ? (
               <div className="flex items-center justify-between p-3 bg-surf-gray-800/30 rounded-xl">
                 <p className="text-sm text-fg-gray-muted">{t('dashboard.plannedNeeds.noPlannedNeeds')}</p>
               </div>
@@ -1695,11 +1731,17 @@ export default function Dashboard() {
 
         {/* ═══════ HOME TAB ═══════ */}
         {tab==='home' && (<>
+          {(life.sectionErrors.homeTasks || life.sectionErrors.checklist || life.sectionErrors.savedHelpers) && (
+            <div className="mb-4"><SectionLoadError onRetry={() => { life.fetchHomeTasks({ completed: 'false', section: 'home' }); life.fetchChecklist(); life.fetchSavedHelpers(); }} /></div>
+          )}
           {/* G1-B9: first-run setup checklist. Dismissible only once every
               item is done; until then it stays as the nudge to finish setup. */}
           {!setupDismissed && (
             <Card className="mb-5">
               <CardHeader icon={IcoCheck} title={t('dashboard.home.setupChecklistTitle')} right={<span className="text-xs text-fg-gray-muted">{t('dashboard.home.setupProgress', { done: [Boolean(user?.email_verified), homes.length > 0, notifPrefsSet, (life.savedHelpers || []).length > 0].filter(Boolean).length, total: 4 })}</span>}/>
+              {sectionErrors.notifPrefs && (
+                <div className="mb-3"><SectionLoadError compact onRetry={fetchNotifPrefs} /></div>
+              )}
               {(() => {
                 const items = [
                   { key: 'email', done: Boolean(user?.email_verified), to: '/verify-email', label: t('dashboard.home.setupVerifyEmail'), action: t('dashboard.home.setupVerifyEmailAction') },
@@ -2086,6 +2128,9 @@ export default function Dashboard() {
                 <Btn onClick={openAddSkill}><IcoPlus size={14} cls="text-fg-white inline mr-1"/>{t('dashboard.skillsTools.addSkill')}</Btn>
               </div>
 
+              {sectionErrors.skills && (
+                <div className="mb-3"><SectionLoadError onRetry={fetchMySkills} /></div>
+              )}
               {skillsLoading ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {[1,2,3,4].map(i=>(
@@ -2094,7 +2139,7 @@ export default function Dashboard() {
                     </div>
                   ))}
                 </div>
-              ) : mySkills.length === 0 ? (
+              ) : mySkills.length === 0 && !sectionErrors.skills ? (
                 <Card className="p-12 text-center">
                   <IcoZap size={36} cls="text-gray-700 mx-auto mb-3"/>
                   <p className="text-fg-gray-muted mb-1 font-medium">{t('dashboard.skillsTools.noSkills')}</p>
@@ -2141,6 +2186,9 @@ export default function Dashboard() {
                 <Btn onClick={openAddTool}><IcoPlus size={14} cls="text-fg-white inline mr-1"/>{t('dashboard.skillsTools.addTool')}</Btn>
               </div>
 
+              {sectionErrors.tools && (
+                <div className="mb-3"><SectionLoadError onRetry={fetchMyTools} /></div>
+              )}
               {toolsLoading ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {[1,2,3].map(i=>(
@@ -2149,7 +2197,7 @@ export default function Dashboard() {
                     </div>
                   ))}
                 </div>
-              ) : myTools.length === 0 ? (
+              ) : myTools.length === 0 && !sectionErrors.tools ? (
                 <Card className="p-12 text-center">
                   <IcoSettings size={36} cls="text-gray-700 mx-auto mb-3"/>
                   <p className="text-fg-gray-muted mb-1 font-medium">{t('dashboard.skillsTools.noTools')}</p>
@@ -2246,9 +2294,12 @@ export default function Dashboard() {
             {/* Appointment list */}
             <Card>
               <CardHeader icon={IcoHeart} title={t('dashboard.personalCare.title')} right={<Btn onClick={()=>setShowPcModal(true)}>{t('dashboard.personalCare.addAppointment')}</Btn>}/>
+              {sectionErrors.personalCare && (
+                <div className="mb-3"><SectionLoadError onRetry={fetchPersonalCareTasks} /></div>
+              )}
               {pcLoading ? (
                 <div className="space-y-2">{[1,2,3].map(i=><div key={i} className="h-14 bg-surf-gray-800 rounded-xl animate-pulse"/>)}</div>
-              ) : personalCareTasks.length===0 ? (
+              ) : personalCareTasks.length===0 && !sectionErrors.personalCare ? (
                 <div className="text-center py-10">
                   <p className="text-4xl mb-3">💆</p>
                   <p className="text-fg-gray-muted text-sm mb-1">{t('dashboard.personalCare.noAppointments')}</p>
@@ -2320,6 +2371,9 @@ export default function Dashboard() {
                 </button>
               </div>
 
+              {sectionErrors.lookup && garageMode === 'search' && (
+                <div className="mb-3"><SectionLoadError compact onRetry={() => { loadMakesForGarage(); if (garageForm.selectedMake) loadModelsForGarage(garageForm.selectedMake.name); }} /></div>
+              )}
               {garageMode === 'search' ? (
                 /* ── Search mode: make → model typeahead ─────────────── */
                 <div className="flex flex-wrap gap-2 mb-3">
@@ -2428,9 +2482,12 @@ export default function Dashboard() {
               )}
 
               {/* Saved vehicles */}
+              {sectionErrors.garage && (
+                <div className="mb-3"><SectionLoadError onRetry={fetchGarage} /></div>
+              )}
               {garageLoading ? (
                 <div className="space-y-2">{[1,2].map(i=><div key={i} className="h-10 bg-surf-gray-800 rounded-xl animate-pulse"/>)}</div>
-              ) : garage.length === 0 ? (
+              ) : garage.length === 0 && !sectionErrors.garage ? (
                 <p className="text-xs text-fg-gray text-center py-3">{t('dashboard.carCare.noVehicles')}</p>
               ) : (
                 <div className="flex flex-wrap gap-2">
@@ -2484,9 +2541,12 @@ export default function Dashboard() {
             {/* Maintenance log */}
             <Card>
               <CardHeader icon={IcoWrench} title={t('dashboard.carCare.maintenanceLog')} right={<Btn onClick={()=>setShowCcModal(true)}>{t('dashboard.carCare.addService')}</Btn>}/>
+              {sectionErrors.carCare && (
+                <div className="mb-3"><SectionLoadError onRetry={fetchCarCareTasks} /></div>
+              )}
               {ccLoading ? (
                 <div className="space-y-2">{[1,2,3].map(i=><div key={i} className="h-14 bg-surf-gray-800 rounded-xl animate-pulse"/>)}</div>
-              ) : carCareTasks.length===0 ? (
+              ) : carCareTasks.length===0 && !sectionErrors.carCare ? (
                 <div className="text-center py-10">
                   <p className="text-4xl mb-3">🚗</p>
                   <p className="text-fg-gray-muted text-sm mb-1">{t('dashboard.carCare.noServices')}</p>
@@ -2756,6 +2816,9 @@ export default function Dashboard() {
       {/* ── Add / Edit Skill Modal ── */}
       <Modal open={showSkillModal} onClose={()=>setShowSkillModal(false)} title={editingSkill ? t('dashboard.skillsTools.modalEditSkill') : t('dashboard.skillsTools.modalAddSkill')}>
         <form onSubmit={handleSaveSkill} className="space-y-4" data-track="ui.f7da0d332b.55">
+          {sectionErrors.lookup && (
+            <SectionLoadError compact onRetry={() => { if (skillSearch.length >= 2) searchSkillLookup(skillSearch); if (skillForm.category) searchCatLookup(skillForm.category); }} />
+          )}
           <div>
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-fg-gray-muted mb-1.5">{t('dashboard.skillsTools.skillNameLabel')}</label>
             <input
@@ -2831,6 +2894,9 @@ export default function Dashboard() {
       {/* ── Add / Edit Tool Modal ── */}
       <Modal open={showToolModal} onClose={()=>setShowToolModal(false)} title={editingTool ? t('dashboard.skillsTools.modalEditTool') : t('dashboard.skillsTools.modalAddTool')}>
         <form onSubmit={handleSaveTool} className="space-y-4" data-track="ui.f7da0d332b.59">
+          {sectionErrors.lookup && (
+            <SectionLoadError compact onRetry={() => { if (toolForm.category) searchToolCatLookup(toolForm.category); }} />
+          )}
           <Input label={t('dashboard.skillsTools.toolNameLabel')} required placeholder={t('dashboard.skillsTools.toolNamePlaceholder')} value={toolForm.name} onChange={e=>setToolForm(p=>({...p,name:e.target.value}))}/>
           <div className="grid grid-cols-2 gap-3">
             <Input label={t('dashboard.skillsTools.brandLabel')} placeholder={t('dashboard.skillsTools.brandPlaceholder')} value={toolForm.brand} onChange={e=>setToolForm(p=>({...p,brand:e.target.value}))}/>

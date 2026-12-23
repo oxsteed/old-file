@@ -30,6 +30,7 @@ import ReviewsList from '../components/reviews/ReviewsList';
 import { formatDate, formatMoney, formatNumber } from '../lib/format';
 import { LAUNCH_VISIBILITY } from '../utils/launchScope';
 import DashboardQuickLinks, { DASHBOARD_QUICK_LINKS } from '../components/DashboardQuickLinks';
+import SectionLoadError from '../components/SectionLoadError';
 import HelperCapabilitiesCatalog from '../components/HelperCapabilitiesCatalog';
 import QuoteHistoryPanel from '../components/messaging/QuoteHistoryPanel';
 import { listAssignedMaintenanceRequests } from '../api/maintenanceRequests';
@@ -137,6 +138,21 @@ export default function HelperDashboard() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  // Shared async honest state (D-2480, extended D-2971): secondary
+  // section fetches record failure by name, render SectionLoadError
+  // with retry, and keep stale rows instead of reading as empty.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const markSectionError = useCallback((section) => {
+    setSectionErrors((prev) => (prev[section] ? prev : { ...prev, [section]: true }));
+  }, []);
+  const clearSectionError = useCallback((section) => {
+    setSectionErrors((prev) => {
+      if (!prev[section]) return prev;
+      const next = { ...prev };
+      delete next[section];
+      return next;
+    });
+  }, []);
   const [welcomeMsg] = useState(location.state?.message||null);
   const [searchParams, setSearchParams] = useSearchParams();
   const [tab, setTab] = useState(() => {
@@ -196,7 +212,8 @@ export default function HelperDashboard() {
     try {
       const res = await api.get('/helper-products/me');
       setMyProducts(res.data?.products || []);
-    } catch { /* silent */ }
+      clearSectionError('products');
+    } catch { markSectionError('products'); }
     finally { setProductsLoading(false); }
   }, []);
 
@@ -260,7 +277,8 @@ export default function HelperDashboard() {
     try {
       const res = await api.get('/helpers/invoices');
       setMyInvoices(res.data?.invoices || []);
-    } catch { /* silent */ }
+      clearSectionError('invoices');
+    } catch { markSectionError('invoices'); }
     finally { setInvoicesLoading(false); }
   }, []);
 
@@ -441,7 +459,8 @@ export default function HelperDashboard() {
     try {
       const res = await api.get('/user-skills/me');
       setMySkills(res.data?.skills || []);
-    } catch { /* silent */ }
+      clearSectionError('skills');
+    } catch { markSectionError('skills'); }
     finally { setSkillsLoading(false); }
   }, []);
 
@@ -453,7 +472,8 @@ export default function HelperDashboard() {
       const res = await api.get('/tool-rentals/me', { params: { limit: 30 } });
       setMyTools(res.data?.tools || []);
       setToolsHasMore(res.data?.hasMore === true);
-    } catch { /* silent */ }
+      clearSectionError('tools');
+    } catch { markSectionError('tools'); }
     finally { setToolsLoading(false); }
   }, []);
 
@@ -462,7 +482,8 @@ export default function HelperDashboard() {
       const res = await api.get('/tool-rentals/me', { params: { limit: 30, offset: myTools.length } });
       setMyTools((prev) => [...prev, ...(res.data?.tools || [])]);
       setToolsHasMore(res.data?.hasMore === true);
-    } catch { /* silent */ }
+      clearSectionError('tools');
+    } catch { markSectionError('tools'); }
   }, [myTools.length]);
 
   const searchSkillLookup = useCallback(async (q) => {
@@ -801,7 +822,8 @@ export default function HelperDashboard() {
     try {
       const res = await api.get('/life/home-tasks', { params: { section: 'personal_care', completed: 'false' } });
       setPersonalCareTasks(res.data?.home_tasks || []);
-    } catch { /* silent */ }
+      clearSectionError('personalCare');
+    } catch { markSectionError('personalCare'); }
     finally { setPcLoading(false); }
   }, []);
 
@@ -881,7 +903,8 @@ export default function HelperDashboard() {
       const res = await api.get('/vehicles/my');
       setGarage(res.data || []);
       setGarageFetched(true);
-    } catch { /* silent */ }
+      clearSectionError('garage');
+    } catch { markSectionError('garage'); }
     finally { setGarageLoading(false); }
   }, []);
 
@@ -891,7 +914,8 @@ export default function HelperDashboard() {
       const res = await api.get('/vehicles/makes');
       setAllMakes(res.data || []);
       setMakesFetched(true);
-    } catch { /* silent */ }
+      clearSectionError('lookup');
+    } catch { markSectionError('lookup'); }
   }, [makesFetched]);
 
   const loadModelsForGarage = useCallback(async (makeName) => {
@@ -979,7 +1003,8 @@ export default function HelperDashboard() {
     try {
       const res = await api.get('/life/home-tasks', { params: { section: 'car_care', completed: 'false' } });
       setCarCareTasks(res.data?.home_tasks || []);
-    } catch { /* silent */ }
+      clearSectionError('carCare');
+    } catch { markSectionError('carCare'); }
     finally { setCcLoading(false); }
   }, []);
 
@@ -1111,6 +1136,8 @@ export default function HelperDashboard() {
     const refreshMessages = () => {
       clearTimeout(refreshTimer);
       refreshTimer = setTimeout(() => {
+        // Background refresh only: failure keeps the last known counts
+        // (never a false zero) and the next socket event retries.
         api.get('/messages/conversations')
           .then(({ data }) => setUnreadMessages(unreadConversationCount(data))).catch(() => {});
         api.get('/messages/guest-inquiries')
@@ -1138,7 +1165,7 @@ export default function HelperDashboard() {
     api.post('/notifications/mark-read', { ids })
       .then(() => setNotifications((current) => current.map((notification) =>
         ids.includes(notification.id) ? { ...notification, is_read: true } : notification)))
-      .catch(() => {});
+      .catch(() => toast.error(t('common.sectionLoadFailed')));
   }, [notifications]);
 
   useEffect(() => {
@@ -1165,10 +1192,18 @@ export default function HelperDashboard() {
         // Cost audit 2026-11-13 item 3: /house/my goes through the shared
         // lifeSnapshot cache so a Dashboard mount and a /life-dashboard hop
         // within 5s pay for it once.
-        getLifeSnapshot(user?.id, '/house/my').then(r => { setHomes(r.data || []); setHomesLoaded(true); }).catch(() => {});
+        getLifeSnapshot(user?.id, '/house/my').then(r => { setHomes(r.data || []); setHomesLoaded(true); clearSectionError('homes'); }).catch(() => markSectionError('homes'));
       }
     }
   }, [initialized, user, isOnboardingComplete, fetchSummary, fetchFinancialPulse, fetchCommunity, fetchExpenses, fetchBudgets, fetchGoals, fetchChecklist, fetchSavedHelpers, fetchHomeTasks, homesLoaded]);
+
+  const fetchPlannedNeeds = useCallback(async () => {
+    try {
+      const r = await api.get('/planned-needs', { params: { status: 'planned,funding,activating_soon', limit: 5 } });
+      setMoneyPlannedNeeds(r.data?.planned_needs || []);
+      clearSectionError('plannedNeeds');
+    } catch { markSectionError('plannedNeeds'); }
+  }, [markSectionError, clearSectionError]);
 
   // Fetch tab-specific data on tab switch
   useEffect(() => {
@@ -1180,11 +1215,7 @@ export default function HelperDashboard() {
     if (tab === 'invoices') fetchMyInvoices();
     if (tab === 'personalcare') fetchPersonalCareTasks();
     if (tab === 'carcare') { fetchCarCareTasks(); if (!garageFetched) fetchGarage(); }
-    if (tab === 'money') {
-      api.get('/planned-needs', { params: { status: 'planned,funding,activating_soon', limit: 5 } })
-        .then(r => setMoneyPlannedNeeds(r.data?.planned_needs || []))
-        .catch(() => {});
-    }
+    if (tab === 'money') fetchPlannedNeeds();
   }, [tab]);
 
   const startBackgroundCheck = async () => {
@@ -1939,6 +1970,9 @@ export default function HelperDashboard() {
 
         {/* ═══════ MONEY ═══════ */}
         {tab==='money'&&(<>
+          {(life.sectionErrors.expenses || life.sectionErrors.budgets || life.sectionErrors.goals) && (
+            <div className="mb-4"><SectionLoadError onRetry={() => { life.fetchExpenses(); life.fetchBudgets(); life.fetchGoals(); }} /></div>
+          )}
           {/* Monthly summary */}
           <Card className="mb-6">
             <CardHeader icon={IcoDollar} title={monthYearLabel()} right={<Btn onClick={()=>setShowExpenseModal(true)}>{t('dashboard.money.logTransaction')}</Btn>}/>
@@ -2014,7 +2048,10 @@ export default function HelperDashboard() {
           {/* Sinking funds */}
           <Card className="mb-6">
             <CardHeader icon={IcoClock} title={t('dashboard.money.sinkingFunds')} />
-            {moneyPlannedNeeds.length===0?(
+            {sectionErrors.plannedNeeds && (
+              <div className="mb-3"><SectionLoadError onRetry={fetchPlannedNeeds} /></div>
+            )}
+            {moneyPlannedNeeds.length===0 && !sectionErrors.plannedNeeds?(
               <div className="flex items-center justify-between p-3 bg-[var(--color-surface-2)] rounded-xl">
                 <p className="text-sm text-[var(--color-text-faint)]">{t('dashboard.plannedNeeds.noPlannedNeeds')}</p>
               </div>
@@ -2101,7 +2138,10 @@ export default function HelperDashboard() {
               </div>
             )}
 
-            {homes.length===0?(
+            {sectionErrors.homes && (
+              <div className="mb-3"><SectionLoadError onRetry={() => getLifeSnapshot(user?.id, '/house/my').then(r => { setHomes(r.data || []); setHomesLoaded(true); clearSectionError('homes'); }).catch(() => markSectionError('homes'))} /></div>
+            )}
+            {homes.length===0 && !sectionErrors.homes?(
               <p className="text-xs text-[var(--color-text-faint)] text-center py-2">{t('dashboard.home.noProperties')}</p>
             ):(
               <div className="flex flex-wrap gap-2">
@@ -2262,8 +2302,11 @@ export default function HelperDashboard() {
                 ))}
               </div>
             </div>
+            {sectionErrors.personalCare && (
+              <div className="mb-3"><SectionLoadError onRetry={fetchPersonalCareTasks} /></div>
+            )}
             {pcLoading?<div className="flex justify-center py-8"><div className="w-6 h-6 border-2 border-line-orange-500/55 border-t-orange-500 rounded-full animate-spin"/></div>
-            :personalCareTasks.length===0?<Card className="p-12 text-center"><IcoHeart size={36} cls="text-[var(--color-text-faint)] mx-auto mb-4"/><p className="text-[var(--color-text-faint)]">{t('dashboard.personalCare.noAppointments')}</p></Card>
+            :personalCareTasks.length===0 && !sectionErrors.personalCare?<Card className="p-12 text-center"><IcoHeart size={36} cls="text-[var(--color-text-faint)] mx-auto mb-4"/><p className="text-[var(--color-text-faint)]">{t('dashboard.personalCare.noAppointments')}</p></Card>
             :<div className="space-y-2">{personalCareTasks.map(task=>{const overdue=task.due_date&&new Date(task.due_date)<new Date()&&!task.is_completed;return(
               <div key={task.id} className={`flex items-center gap-3 p-4 border rounded-2xl transition ${overdue?'border-line-red-500/65 bg-red-500/5':'border-[var(--color-border)] hover:border-[var(--color-border)]'}`}>
                 <button onClick={()=>togglePcTask(task)} className={`w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 border transition ${task.is_completed?'bg-emerald-500 border-line-emerald-500':'border-[var(--color-border)] hover:border-line-orange-500'}`} data-track="ui.2144c8cfa1.21">{task.is_completed&&<IcoCheck size={12} cls="text-gray-950"/>}</button>
@@ -2277,6 +2320,9 @@ export default function HelperDashboard() {
         {/* ═══════ CAR CARE ═══════ */}
         {tab==='carcare'&&(
           <div className="space-y-6">
+            {(sectionErrors.carCare || sectionErrors.garage || sectionErrors.lookup) && (
+              <SectionLoadError onRetry={() => { fetchCarCareTasks(); fetchGarage(); loadMakesForGarage(); }} />
+            )}
             {/* My Garage */}
             <Card>
               <CardHeader icon={IcoCar} title={t('dashboard.carCare.myGarage')} right={<span className="text-[10px] text-[var(--color-text-faint)]">{t('dashboard.carCare.nhtsaData')}</span>}/>
@@ -2380,7 +2426,7 @@ export default function HelperDashboard() {
               </div>
             </div>
             {ccLoading?<div className="flex justify-center py-8"><div className="w-6 h-6 border-2 border-line-orange-500/55 border-t-orange-500 rounded-full animate-spin"/></div>
-            :carCareTasks.length===0?<Card className="p-12 text-center"><IcoCar size={36} cls="text-[var(--color-text-faint)] mx-auto mb-4"/><p className="text-[var(--color-text-faint)]">{t('dashboard.carCare.noTasksYet')}</p></Card>
+            :carCareTasks.length===0 && !sectionErrors.carCare?<Card className="p-12 text-center"><IcoCar size={36} cls="text-[var(--color-text-faint)] mx-auto mb-4"/><p className="text-[var(--color-text-faint)]">{t('dashboard.carCare.noTasksYet')}</p></Card>
             :<div className="space-y-2">{carCareTasks.map(task=>{const overdue=task.due_date&&new Date(task.due_date)<new Date()&&!task.is_completed;return(
               <div key={task.id} className={`flex items-center gap-3 p-4 border rounded-2xl transition ${overdue?'border-line-red-500/65 bg-red-500/5':'border-[var(--color-border)] hover:border-[var(--color-border)]'}`}>
                 <button onClick={()=>toggleCcTask(task)} className={`w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 border transition ${task.is_completed?'bg-emerald-500 border-line-emerald-500':'border-[var(--color-border)] hover:border-line-orange-500'}`} data-track="ui.2144c8cfa1.33">{task.is_completed&&<IcoCheck size={12} cls="text-gray-950"/>}</button>
@@ -2392,7 +2438,10 @@ export default function HelperDashboard() {
         )}
 
         {/* ═══════ SKILLS & TOOLS ═══════ */}
-        {tab==='skills' && (
+        {tab==='skills' && (<>
+          {(sectionErrors.skills || sectionErrors.tools) && (
+            <div className="mb-4"><SectionLoadError onRetry={() => { fetchMySkills(); fetchMyTools(); }} /></div>
+          )}
           <HelperCapabilitiesCatalog
             skills={mySkills}
             tools={myTools}
@@ -2400,6 +2449,8 @@ export default function HelperDashboard() {
             onLoadMoreTools={loadMoreTools}
             skillsLoading={skillsLoading}
             toolsLoading={toolsLoading}
+            skillsError={Boolean(sectionErrors.skills)}
+            toolsError={Boolean(sectionErrors.tools)}
             showTools={SHOW_HELPER_TOOL_RENTALS}
             onAddSkill={openAddSkill}
             onEditSkill={openEditSkill}
@@ -2410,7 +2461,7 @@ export default function HelperDashboard() {
             onViewTool={(tool) => navigate(`/tool-rentals/${tool.id}`)}
             onViewProfile={() => navigate(`/helpers/${user?.id}`)}
           />
-        )}
+        </>)}
         {/* ═══════ MY PRODUCTS ═══════ */}
         {tab==='products'&&(
           <div>
@@ -2421,9 +2472,12 @@ export default function HelperDashboard() {
               </div>
               <Btn onClick={openAddProduct}>{t('dashboard.products.listProductBtn')}</Btn>
             </div>
+            {sectionErrors.products && (
+              <div className="mb-3"><SectionLoadError onRetry={fetchMyProducts} /></div>
+            )}
             {productsLoading
               ? <div className="flex justify-center py-8"><div className="w-6 h-6 border-2 border-line-orange-500/55 border-t-orange-500 rounded-full animate-spin"/></div>
-              : myProducts.length === 0
+              : myProducts.length === 0 && !sectionErrors.products
                 ? <Card className="p-16 text-center"><p className="text-[var(--color-text-faint)] mb-4">{t('dashboard.products.noProducts')}</p><Btn onClick={openAddProduct}>{t('dashboard.products.listProductTitle')}</Btn></Card>
                 : <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {myProducts.map(p => (
@@ -2463,9 +2517,12 @@ export default function HelperDashboard() {
               </div>
               <Btn onClick={openAddInvoice}>{t('helperDashboard.invoices.createNew')}</Btn>
             </div>
+            {sectionErrors.invoices && (
+              <div className="mb-3"><SectionLoadError onRetry={fetchMyInvoices} /></div>
+            )}
             {invoicesLoading
               ? <div className="flex justify-center py-8"><div className="w-6 h-6 border-2 border-line-orange-500/55 border-t-orange-500 rounded-full animate-spin"/></div>
-              : myInvoices.length === 0
+              : myInvoices.length === 0 && !sectionErrors.invoices
                 ? <Card className="p-16 text-center"><p className="text-[var(--color-text-faint)] mb-4">{t('helperDashboard.invoices.none')}</p><Btn onClick={openAddInvoice}>{t('helperDashboard.invoices.createNew')}</Btn></Card>
                 : <div className="space-y-3">
                     {myInvoices.map(inv => (

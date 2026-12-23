@@ -4122,6 +4122,7 @@
     "addressPlaceholder": "Commencez à saisir une adresse",
     "send": "Envoyer",
     "retry": "Réessayer",
+    "sectionLoadFailed": "Cette section n'a pas pu se charger. Rien n'a été supprimé; réessayez.",
     "learnMore": "En savoir plus",
     "getStarted": "Démarrer",
     "saving": "Enregistrement...",
