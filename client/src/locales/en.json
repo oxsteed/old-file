@@ -1279,6 +1279,7 @@
     }
   },
   "pwaExperience": {
+    "updateAvailable": "Update ready",
     "serverUpdated": "Newer draft text was synced. Review the photos kept on this device.",
     "searchUnavailable": "Search could not load. Reconnect and try again.",
     "online": "Online",
@@ -5993,7 +5994,32 @@
       }
     }
   },
+  "workList": {
+    "empty": "Nothing here yet.",
+    "each": "each",
+    "increase": "Increase quantity",
+    "decrease": "Decrease quantity",
+    "remove": "Remove",
+    "undo": "Undo",
+    "summary": "Summary",
+    "unknown": "Not known yet"
+  },
   "partsList": {
+    "checkout": "Checkout",
+    "saveTemplate": "Save as template",
+    "templateSaved": "Template saved.",
+    "removedItem": "Removed {{name}}.",
+    "required": "Required",
+    "available": "Available",
+    "unavailable": "Unavailable",
+    "suppliedBy": "Supplied by {{seller}}",
+    "inStock": "{{count}} in stock",
+    "lowStock": "Only {{count}} left",
+    "approvalPending": "Customer approval pending",
+    "taxUnknown": "Tax calculated at checkout",
+    "returnsNote": "Returns follow the seller policy shown at checkout.",
+    "itemsCount": "Items",
+    "subtotal": "Subtotal",
     "toolbarLabel": "Parts list",
     "title": "Build a parts list",
     "pickKit": "Pick a job kit",

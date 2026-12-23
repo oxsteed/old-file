@@ -1279,6 +1279,7 @@
     }
   },
   "pwaExperience": {
+    "updateAvailable": "Actualización lista",
     "serverUpdated": "Se sincronizó un texto más reciente. Revisa las fotos guardadas en este dispositivo.",
     "searchUnavailable": "No se pudo cargar la búsqueda. Reconecta e inténtalo de nuevo.",
     "online": "En línea",
@@ -5993,7 +5994,32 @@
       }
     }
   },
+  "workList": {
+    "empty": "Aún no hay nada aquí.",
+    "each": "cada uno",
+    "increase": "Aumentar cantidad",
+    "decrease": "Reducir cantidad",
+    "remove": "Quitar",
+    "undo": "Deshacer",
+    "summary": "Resumen",
+    "unknown": "Aún no se sabe"
+  },
   "partsList": {
+    "checkout": "Pagar",
+    "saveTemplate": "Guardar como plantilla",
+    "templateSaved": "Plantilla guardada.",
+    "removedItem": "Se quitó {{name}}.",
+    "required": "Obligatorio",
+    "available": "Disponible",
+    "unavailable": "No disponible",
+    "suppliedBy": "Suministrado por {{seller}}",
+    "inStock": "{{count}} en existencia",
+    "lowStock": "Solo quedan {{count}}",
+    "approvalPending": "Aprobación del cliente pendiente",
+    "taxUnknown": "Impuestos calculados al pagar",
+    "returnsNote": "Las devoluciones siguen la política del vendedor mostrada al pagar.",
+    "itemsCount": "Artículos",
+    "subtotal": "Subtotal",
     "toolbarLabel": "Lista de materiales",
     "title": "Crear lista de materiales",
     "pickKit": "Elige un kit de trabajo",

@@ -831,12 +831,19 @@ const getMessages = async (req, res, next) => {
     firstUnreadId = unreadResult.rows[0]?.id || null;
 
     if (shouldMarkRead) {
+      // Mark only the page being returned: a truncated fetch must not
+      // mark unseen messages read (Mobile/PWA audit MED19).
       const readResult = await pool.query(
         `UPDATE messages
          SET is_read = TRUE, read_at = NOW()
-         WHERE conversation_id = $1 AND sender_id != $2 AND is_read = FALSE
+         WHERE id IN (
+           SELECT id FROM messages
+           WHERE conversation_id = $1 AND deleted_at IS NULL
+           ${orderClause.replaceAll('m.', '')}
+           LIMIT $3 OFFSET $4
+         ) AND sender_id != $2 AND is_read = FALSE
          RETURNING id`,
-        [conversationId, userId]
+        [conversationId, userId, limit, offset]
       );
 
       // Notify the sender that their messages were seen

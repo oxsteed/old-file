@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Loader2, Minus, Plus, Search, Send, ShoppingCart, Trash2, X } from 'lucide-react';
+import { Loader2, Plus, Search, ShoppingCart, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import WorkList from '../workList/WorkList';
 import { cartApi, jobKitsApi, marketplaceApi, shareApi } from '../../api/marketplaceApi';
 import { createMessageRequestId } from '../../lib/messageRequestId';
 import { SuggestDropdown } from '../SuggestDropdown';
@@ -35,6 +37,7 @@ export default function PartsListPanel({
   onShared,
 }) {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
   const locale = i18n.language || 'en';
   const [step, setStep] = useState('pick'); // pick | review
   const [kits, setKits] = useState([]);
@@ -49,6 +52,9 @@ export default function PartsListPanel({
   const [addingId, setAddingId] = useState(null);
   const [mutating, setMutating] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [removedItem, setRemovedItem] = useState(null);
+  const [savingTemplate, setSavingTemplate] = useState(false);
+  const [templateSaved, setTemplateSaved] = useState(false);
 
   const loadKits = useCallback(async () => {
     setLoading(true);
@@ -112,6 +118,7 @@ export default function PartsListPanel({
     setError(null);
     try {
       await cartApi.removeItem(draft.cartId, item.id);
+      setRemovedItem(item);
       setDraft((d) => (d ? { ...d, items: d.items.filter((it) => it.id !== item.id) } : d));
     } catch {
       setError(t('partsList.buildFailed'));
@@ -236,6 +243,35 @@ export default function PartsListPanel({
     }
   };
 
+  const undoRemove = async () => {
+    if (!removedItem || !draft?.cartId) return;
+    const item = removedItem;
+    setRemovedItem(null);
+    await addProduct({ id: item.productId, name: item.name, price_cents: item.unitPriceCents, product_image_url: item.imageUrl });
+    if ((Number(item.quantity) || 1) > 1) {
+      // Re-add lands at quantity 1; restore the removed quantity.
+      setDraft((d) => (d ? {
+        ...d,
+        items: d.items.map((it) => (String(it.productId) === String(item.productId)
+          ? refreshLine(it, Number(item.quantity) || 1) : it)),
+      } : d));
+    }
+  };
+
+  const saveTemplate = async () => {
+    if (!draft?.cartId || savingTemplate) return;
+    setSavingTemplate(true);
+    setError(null);
+    try {
+      await cartApi.saveAsTemplate(draft.cartId, draft.name);
+      setTemplateSaved(true);
+    } catch {
+      setError(t('partsList.buildFailed'));
+    } finally {
+      setSavingTemplate(false);
+    }
+  };
+
   if (!open) return null;
 
   const subtotalCents = draft
@@ -305,59 +341,69 @@ export default function PartsListPanel({
                 {t('partsList.omittedNote', { count: draft.omitted.length })}
               </p>
             )}
-            {!draft || draft.items.length === 0 ? (
-              <p className="quote-share-panel__muted">{t('partsList.empty')}</p>
-            ) : (
-              <ul className="parts-list-panel__items">
-                {draft.items.map((item) => (
-                  <li key={item.id} className="parts-list-panel__item">
-                    {item.imageUrl ? (
-                      <img src={item.imageUrl} alt="" className="parts-list-panel__thumb" />
-                    ) : null}
-                    <div className="parts-list-panel__item-main">
-                      <strong>{item.name}</strong>
-                      <small>{formatMoney(item.unitPriceCents, draft.currency, locale)}</small>
-                    </div>
-                    <div className="parts-list-panel__qty">
-                      <button
-                        type="button"
-                        onClick={() => updateQuantity(item, -1)}
-                        disabled={mutating}
-                        aria-label={t('partsList.decrease')} data-track="ui.36964654c6.3"
-                      >
-                        <Minus className="w-3.5 h-3.5" />
-                      </button>
-                      <span aria-live="polite">{item.quantity}</span>
-                      <button
-                        type="button"
-                        onClick={() => updateQuantity(item, 1)}
-                        disabled={mutating}
-                        aria-label={t('partsList.increase')} data-track="ui.36964654c6.4"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                    <strong className="parts-list-panel__line-total">
-                      {formatMoney(item.lineTotalCents, draft.currency, locale)}
-                    </strong>
-                    <button
-                      type="button"
-                      className="parts-list-panel__remove"
-                      onClick={() => removeItem(item)}
-                      disabled={mutating}
-                      aria-label={t('partsList.remove')} data-track="ui.36964654c6.5"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {draft && (
-              <p className="parts-list-panel__subtotal">
-                {t('helperProfile.messenger.quoteTotal')}: <strong>{formatMoney(subtotalCents, draft.currency, locale)}</strong>
-              </p>
-            )}
+            <WorkList
+              title={draft?.name || t('partsList.reviewTitle')}
+              subtitle={t('partsList.approvalPending')}
+              rows={[
+                ...(draft?.items || []).map((item) => ({
+                  id: item.id,
+                  imageUrl: item.imageUrl,
+                  title: item.name,
+                  statusLabel: t('partsList.available'),
+                  statusTone: 'good',
+                  note: item.notes || null,
+                  requiredLabel: item.notes ? t('partsList.required') : null,
+                  supplierLabel: item.source ? t('partsList.suppliedBy', { seller: item.source }) : null,
+                  stockLabel: item.stockQuantity != null
+                    ? t(item.stockQuantity <= 5 ? 'partsList.lowStock' : 'partsList.inStock', { count: item.stockQuantity })
+                    : null,
+                  contextLabel: item.category || null,
+                  approvalLabel: t('partsList.approvalPending'),
+                  quantity: item.quantity,
+                  unitLabel: formatMoney(item.unitPriceCents, draft.currency, locale),
+                  lineLabel: formatMoney(item.lineTotalCents, draft.currency, locale),
+                  raw: item,
+                })),
+                ...(draft?.omitted || []).map((item, index) => ({
+                  id: `omitted-${item.sku || index}`,
+                  title: item.productName || item.sku,
+                  statusLabel: t('partsList.unavailable'),
+                  statusTone: 'bad',
+                  requiredLabel: t('partsList.required'),
+                  quantity: item.quantity,
+                  editable: false,
+                })),
+              ]}
+              emptyLabel={t('partsList.empty')}
+              onQuantity={(row, delta) => updateQuantity(row.raw, delta)}
+              onRemove={(row) => removeItem(row.raw)}
+              removedLabel={removedItem ? t('partsList.removedItem', { name: removedItem.name }) : null}
+              onUndoRemove={undoRemove}
+              mutating={mutating}
+              rail={draft ? {
+                lines: [
+                  { label: t('partsList.itemsCount'), value: String(draft.items.reduce((n, it) => n + (Number(it.quantity) || 0), 0)) },
+                  { label: t('partsList.subtotal'), value: formatMoney(subtotalCents, draft.currency, locale), emphasis: true },
+                  { label: t('partsList.taxUnknown'), unknown: true },
+                ],
+                note: templateSaved ? t('partsList.templateSaved') : t('partsList.returnsNote'),
+                primary: {
+                  label: t('partsList.checkout'),
+                  disabled: draft.items.length === 0,
+                  onClick: () => { onClose?.(); navigate(`/cart/${draft.cartId}`); },
+                },
+                secondary: {
+                  label: sharing ? t('partsList.sharing') : t('partsList.share'),
+                  disabled: sharing || draft.items.length === 0,
+                  onClick: share,
+                },
+                quiet: {
+                  label: t('partsList.saveTemplate'),
+                  disabled: savingTemplate || draft.items.length === 0,
+                  onClick: saveTemplate,
+                },
+              } : null}
+            />
             <div className="parts-list-panel__add">
               <div className="parts-list-panel__search-row">
                 <SuggestDropdown
@@ -415,17 +461,7 @@ export default function PartsListPanel({
             {building ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShoppingCart className="w-4 h-4" />}
             {t('partsList.build')}
           </button>
-        ) : (
-          <button
-            type="button"
-            className="quote-share-panel__send"
-            onClick={share}
-            disabled={sharing || !draft || draft.items.length === 0} data-track="ui.36964654c6.10"
-          >
-            {sharing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            {sharing ? t('partsList.sharing') : t('partsList.share')}
-          </button>
-        )}
+        ) : null}
       </footer>
     </div>
   );

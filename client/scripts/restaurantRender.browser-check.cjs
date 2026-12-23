@@ -117,7 +117,7 @@ test('restaurant survives loading, deduplicates dish suggestions, and recovers f
     await page.getByRole('link', { name: 'Missing fixture', exact: true }).click();
     await page.getByText('food.restaurant.loadingMenu', { exact: true }).waitFor();
     await page.waitForFunction(() => window.restaurantRequests.missing);
-    await page.evaluate(() => window.restaurantRequests.missing.reject(new Error('Not found')));
+    await page.evaluate(() => window.restaurantRequests.missing.reject(Object.assign(new Error('Not found'), { response: { status: 404 } })));
     await page.getByText('food.restaurant.notFoundTitle', { exact: true }).waitFor();
     await page.evaluate(() => { delete window.restaurantRequests['2']; });
     await page.getByRole('link', { name: 'Valid fixture', exact: true }).click();

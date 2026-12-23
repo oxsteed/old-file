@@ -361,7 +361,7 @@ data class OrderQuote(
                     null
                 }
             }
-        } ?: return false
+        } ?: return true // missing/unparseable expiry: requote, never place on faith
         return !expiry.isAfter(now)
     }
 

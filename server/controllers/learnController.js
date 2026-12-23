@@ -175,7 +175,7 @@ exports.getGuideStats = async (req, res, next) => {
 
     res.json({ stats });
   } catch (err) {
-    next(new AppError('Failed to fetch guide stats', 500, 'fetch_stats_failed'));
+    next(new AppError('Failed to fetch guide stats', 500, 'fetch_stats_failed', { cause: err }));
   }
 };
 
@@ -217,7 +217,7 @@ exports.getCompletions = async (req, res, next) => {
     );
     res.json({ completions: rows });
   } catch (err) {
-    next(new AppError('Failed to fetch completions', 500, 'fetch_completions_failed'));
+    next(new AppError('Failed to fetch completions', 500, 'fetch_completions_failed', { cause: err }));
   }
 };
 
@@ -283,7 +283,7 @@ async function listPrograms(req, res, next) {
     }
     return res.json({ programs });
   } catch (err) {
-    return next(new AppError('Failed to list programs', 500, 'list_programs_failed'));
+    return next(new AppError('Failed to list programs', 500, 'list_programs_failed', { cause: err }));
   }
 }
 
@@ -347,7 +347,7 @@ async function enrollInProgram(req, res, next) {
       },
     });
   } catch (err) {
-    return next(new AppError('Failed to enroll', 500, 'enroll_failed'));
+    return next(new AppError('Failed to enroll', 500, 'enroll_failed', { cause: err }));
   }
 }
 
@@ -378,7 +378,7 @@ async function listMyEnrollments(req, res, next) {
     }
     return res.json({ enrollments });
   } catch (err) {
-    return next(new AppError('Failed to list enrollments', 500, 'list_enrollments_failed'));
+    return next(new AppError('Failed to list enrollments', 500, 'list_enrollments_failed', { cause: err }));
   }
 }
 
@@ -568,7 +568,7 @@ exports.recordCompletion = async (req, res, next) => {
     });
   } catch (err) {
     await client.query('ROLLBACK');
-    next(new AppError('Failed to record completion', 500, 'record_completion_failed'));
+    next(new AppError('Failed to record completion', 500, 'record_completion_failed', { cause: err }));
   } finally {
     client.release();
   }
@@ -651,7 +651,7 @@ exports.submitGuide = async (req, res, next) => {
 
     res.status(201).json({ ok: true, success: true, submission: rows[0] });
   } catch (err) {
-    next(new AppError('Failed to submit guide', 500, 'submit_guide_failed'));
+    next(new AppError('Failed to submit guide', 500, 'submit_guide_failed', { cause: err }));
   }
 };
 
@@ -670,7 +670,7 @@ exports.getMySubmissions = async (req, res, next) => {
     );
     res.json({ submissions: rows });
   } catch (err) {
-    next(new AppError('Failed to fetch submissions', 500, 'fetch_submissions_failed'));
+    next(new AppError('Failed to fetch submissions', 500, 'fetch_submissions_failed', { cause: err }));
   }
 };
 
@@ -719,7 +719,7 @@ exports.adminListSubmissions = async (req, res, next) => {
 
     res.json({ submissions: rows, total: parseInt(countRows[0].count, 10), limit, offset });
   } catch (err) {
-    next(new AppError('Failed to fetch submissions', 500, 'fetch_submissions_failed'));
+    next(new AppError('Failed to fetch submissions', 500, 'fetch_submissions_failed', { cause: err }));
   }
 };
 
@@ -743,7 +743,7 @@ exports.adminGetSubmission = async (req, res, next) => {
     if (!rows.length) return next(new AppError('Submission not found', 404, 'not_found'));
     res.json({ submission: rows[0] });
   } catch (err) {
-    next(new AppError('Failed to fetch submission', 500, 'fetch_submission_failed'));
+    next(new AppError('Failed to fetch submission', 500, 'fetch_submission_failed', { cause: err }));
   }
 };
 
@@ -802,7 +802,7 @@ exports.adminReviewSubmission = async (req, res, next) => {
     res.json({ success: true, submission: rows[0], published_guide_id: publishedGuideId });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
-    next(new AppError('Failed to review submission', 500, 'review_failed'));
+    next(new AppError('Failed to review submission', 500, 'review_failed', { cause: err }));
   } finally {
     client.release();
   }
@@ -934,7 +934,7 @@ exports.adminListProductLinks = async (req, res, next) => {
     );
     res.json({ products: rows });
   } catch (err) {
-    next(new AppError('Failed to list product links', 500, 'list_failed'));
+    next(new AppError('Failed to list product links', 500, 'list_failed', { cause: err }));
   }
 };
 
@@ -979,7 +979,7 @@ exports.adminCreateProductLink = async (req, res, next) => {
     );
     res.status(201).json({ product: rows[0] });
   } catch (err) {
-    next(new AppError('Failed to create product link', 500, 'create_failed'));
+    next(new AppError('Failed to create product link', 500, 'create_failed', { cause: err }));
   }
 };
 
@@ -1028,7 +1028,7 @@ exports.adminUpdateProductLink = async (req, res, next) => {
     if (!rows.length) return next(new AppError('Product link not found', 404, 'not_found'));
     res.json({ product: rows[0] });
   } catch (err) {
-    next(new AppError('Failed to update product link', 500, 'update_failed'));
+    next(new AppError('Failed to update product link', 500, 'update_failed', { cause: err }));
   }
 };
 
@@ -1056,7 +1056,7 @@ exports.adminDeleteProductLink = async (req, res, next) => {
     if (!rows.length) return next(new AppError('Product link not found', 404, 'not_found'));
     res.json({ success: true, product: rows[0] });
   } catch (err) {
-    next(new AppError('Failed to delete product link', 500, 'delete_failed'));
+    next(new AppError('Failed to delete product link', 500, 'delete_failed', { cause: err }));
   }
 };
 
@@ -1129,7 +1129,7 @@ exports.adminListGuides = async (_req, res, next) => {
     // published guides, like the prerequisite editor, can filter.
     res.json({ guides: rows.map((row) => ({ ...dbRowToGuide(row), status: row.status })) });
   } catch (err) {
-    next(new AppError('Failed to list guides', 500, 'list_guides_failed'));
+    next(new AppError('Failed to list guides', 500, 'list_guides_failed', { cause: err }));
   }
 };
 
@@ -1158,7 +1158,7 @@ exports.adminCreateGuide = async (req, res, next) => {
     res.status(201).json({ success: true, guide: dbRowToGuide(rows[0]) });
   } catch (err) {
     if (err.code === '23505') return next(new AppError('A guide with this id already exists', 409, 'duplicate_guide_id'));
-    next(new AppError('Failed to create guide', 500, 'create_guide_failed'));
+    next(new AppError('Failed to create guide', 500, 'create_guide_failed', { cause: err }));
   }
 };
 
@@ -1229,7 +1229,7 @@ exports.adminUpdateGuide = async (req, res, next) => {
     await invalidateGuideCaches(req.params.id);
     res.json({ success: true, guide: dbRowToGuide(rows[0]) });
   } catch (err) {
-    next(new AppError('Failed to update guide', 500, 'update_guide_failed'));
+    next(new AppError('Failed to update guide', 500, 'update_guide_failed', { cause: err }));
   }
 };
 
@@ -1246,7 +1246,7 @@ exports.adminDeleteGuide = async (req, res, next) => {
     await invalidateGuideCaches(req.params.id);
     res.json({ success: true, deleted: true, id: req.params.id });
   } catch (err) {
-    next(new AppError('Failed to delete guide', 500, 'delete_guide_failed'));
+    next(new AppError('Failed to delete guide', 500, 'delete_guide_failed', { cause: err }));
   }
 };
 
@@ -1307,7 +1307,7 @@ exports.adminListGuideTranslations = async (req, res, next) => {
     );
     res.json({ translations: rows.map(serializeTranslation) });
   } catch (err) {
-    next(new AppError('Failed to list guide translations', 500, 'list_guide_translations_failed'));
+    next(new AppError('Failed to list guide translations', 500, 'list_guide_translations_failed', { cause: err }));
   }
 };
 
@@ -1347,7 +1347,7 @@ exports.adminGuideTranslationCoverage = async (req, res, next) => {
       }),
     });
   } catch (err) {
-    next(new AppError('Failed to load translation coverage', 500, 'translation_coverage_failed'));
+    next(new AppError('Failed to load translation coverage', 500, 'translation_coverage_failed', { cause: err }));
   }
 };
 
@@ -1385,7 +1385,7 @@ exports.adminUpsertGuideTranslation = async (req, res, next) => {
     await invalidateGuideCaches(req.params.id);
     res.json({ success: true, translation: serializeTranslation(rows[0]) });
   } catch (err) {
-    next(new AppError('Failed to save guide translation', 500, 'save_guide_translation_failed'));
+    next(new AppError('Failed to save guide translation', 500, 'save_guide_translation_failed', { cause: err }));
   }
 };
 
@@ -1407,7 +1407,7 @@ exports.adminDeleteGuideTranslation = async (req, res, next) => {
     await invalidateGuideCaches(req.params.id);
     res.json({ success: true, deleted: true, guide_id: req.params.id, locale });
   } catch (err) {
-    next(new AppError('Failed to delete guide translation', 500, 'delete_guide_translation_failed'));
+    next(new AppError('Failed to delete guide translation', 500, 'delete_guide_translation_failed', { cause: err }));
   }
 };
 
@@ -1425,7 +1425,7 @@ exports.adminTagGuide = async (req, res, next) => {
     const result = await tagGuideWithAI(req.params.id);
     res.json({ success: true, guide_id: req.params.id, ...result });
   } catch (err) {
-    next(new AppError('Failed to tag guide', 500, 'tag_guide_failed'));
+    next(new AppError('Failed to tag guide', 500, 'tag_guide_failed', { cause: err }));
   }
 };
 
@@ -1454,7 +1454,7 @@ exports.adminListAiSuggestions = async (req, res, next) => {
     );
     res.json({ success: true, suggestions: rows });
   } catch (err) {
-    next(new AppError('Failed to list AI suggestions', 500, 'list_suggestions_failed'));
+    next(new AppError('Failed to list AI suggestions', 500, 'list_suggestions_failed', { cause: err }));
   }
 };
 
@@ -1535,7 +1535,7 @@ exports.adminApproveSuggestion = async (req, res, next) => {
     res.json({ success: true, approved: true, id: sug.id, guide_id: sug.guide_id });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
-    next(new AppError('Failed to approve suggestion', 500, 'approve_suggestion_failed'));
+    next(new AppError('Failed to approve suggestion', 500, 'approve_suggestion_failed', { cause: err }));
   } finally {
     client.release();
   }
@@ -1556,7 +1556,7 @@ exports.adminRejectSuggestion = async (req, res, next) => {
     if (!rowCount) return next(new AppError('Suggestion not found or not pending', 404, 'not_found'));
     res.json({ success: true, rejected: true, id: req.params.id });
   } catch (err) {
-    next(new AppError('Failed to reject suggestion', 500, 'reject_suggestion_failed'));
+    next(new AppError('Failed to reject suggestion', 500, 'reject_suggestion_failed', { cause: err }));
   }
 };
 
@@ -1590,7 +1590,7 @@ exports.trackMarketplaceClick = async (req, res, next) => {
     );
     res.json({ success: true, tracked: true });
   } catch (err) {
-    next(new AppError('Failed to track click', 500, 'track_click_failed'));
+    next(new AppError('Failed to track click', 500, 'track_click_failed', { cause: err }));
   }
 };
 
@@ -1610,7 +1610,7 @@ exports.adminMarketplaceStats = async (req, res, next) => {
     );
     res.json({ success: true, stats: rows });
   } catch (err) {
-    next(new AppError('Failed to load marketplace stats', 500, 'marketplace_stats_failed'));
+    next(new AppError('Failed to load marketplace stats', 500, 'marketplace_stats_failed', { cause: err }));
   }
 };
 
@@ -1754,7 +1754,7 @@ exports.submitGuideVideo = async (req, res, next) => {
   } catch (err) {
     if (err instanceof AppError) return next(err);
     if (err.code === '23505') return next(new AppError('This video is already pending review for this guide.',409,'video_duplicate'));
-    next(new AppError('Failed to submit video', 500, 'video_submit_failed'));
+    next(new AppError('Failed to submit video', 500, 'video_submit_failed', { cause: err }));
   }
 };
 
@@ -1786,7 +1786,7 @@ exports.adminListVideoSubmissions = async (req, res, next) => {
     res.json({ success: true, submissions: page.rows, has_more: page.has_more, next_cursor: page.next_cursor });
   } catch (err) {
     if (err instanceof AppError) return next(err);
-    next(new AppError('Failed to load video submissions', 500, 'video_submissions_failed'));
+    next(new AppError('Failed to load video submissions', 500, 'video_submissions_failed', { cause: err }));
   }
 };
 
@@ -1802,7 +1802,7 @@ exports.adminApproveVideoSubmission = async (req, res, next) => {
     if (r.error === 'moderated') return next(new AppError(moderatedMessage(req),409,'video_moderated'));
     res.json({ success: true });
   } catch (err) {
-    next(new AppError('Failed to approve video submission', 500, 'video_approve_failed'));
+    next(new AppError('Failed to approve video submission', 500, 'video_approve_failed', { cause: err }));
   }
 };
 
@@ -1813,7 +1813,7 @@ exports.adminBlockVideoSubmission = async (req, res, next) => {
     if (r.error === 'already_decided') return next(new AppError('Submission was already decided.', 409, 'video_already_decided'));
     res.json({ success: true });
   } catch (err) {
-    next(new AppError('Failed to block video submission', 500, 'video_block_failed'));
+    next(new AppError('Failed to block video submission', 500, 'video_block_failed', { cause: err }));
   }
 };
 
@@ -1911,7 +1911,7 @@ exports.toggleVideoVote = async (req, res, next) => {
     );
     res.json({ success: true, voted, votes: rows[0].votes });
   } catch (err) {
-    next(new AppError('Failed to record vote', 500, 'video_vote_failed'));
+    next(new AppError('Failed to record vote', 500, 'video_vote_failed', { cause: err }));
   }
 };
 
@@ -1956,7 +1956,7 @@ exports.flagVideo = async (req, res, next) => {
     }
     res.status(201).json({ success: true });
   } catch (err) {
-    next(new AppError('Failed to flag video', 500, 'video_flag_failed'));
+    next(new AppError('Failed to flag video', 500, 'video_flag_failed', { cause: err }));
   }
 };
 
@@ -1991,7 +1991,7 @@ exports.adminListVideoFlags = async (req, res, next) => {
     res.json({ success: true, flags: page.rows, has_more: page.has_more, next_cursor: page.next_cursor });
   } catch (err) {
     if (err instanceof AppError) return next(err);
-    next(new AppError('Failed to load video flags', 500, 'video_flags_failed'));
+    next(new AppError('Failed to load video flags', 500, 'video_flags_failed', { cause: err }));
   }
 };
 
@@ -2014,7 +2014,7 @@ exports.adminDismissVideoFlag = async (req, res, next) => {
     if (r.error) return videoFlagDecisionError(r, next, req);
     res.json({ success: true });
   } catch (err) {
-    next(new AppError('Failed to dismiss video flag', 500, 'video_flag_decision_failed'));
+    next(new AppError('Failed to dismiss video flag', 500, 'video_flag_decision_failed', { cause: err }));
   }
 };
 
@@ -2028,7 +2028,7 @@ exports.adminMoveVideoFlag = async (req, res, next) => {
     if (r.error) return videoFlagDecisionError(r, next, req);
     res.json({ success: true });
   } catch (err) {
-    next(new AppError('Failed to move video', 500, 'video_flag_decision_failed'));
+    next(new AppError('Failed to move video', 500, 'video_flag_decision_failed', { cause: err }));
   }
 };
 
@@ -2039,6 +2039,6 @@ exports.adminDeleteVideoFlag = async (req, res, next) => {
     if (r.error) return videoFlagDecisionError(r, next, req);
     res.json({ success: true });
   } catch (err) {
-    next(new AppError('Failed to delete video', 500, 'video_flag_decision_failed'));
+    next(new AppError('Failed to delete video', 500, 'video_flag_decision_failed', { cause: err }));
   }
 };
