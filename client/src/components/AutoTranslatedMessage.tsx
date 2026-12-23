@@ -206,14 +206,14 @@ export default function AutoTranslatedMessage({
         </span>
       )}
       {loading && (
-        <span className={`text-xs opacity-80 ${compact ? 'text-inherit' : 'text-gray-500 dark:text-gray-400'}`}>
+        <span className={`text-xs opacity-80 ${compact ? 'text-inherit' : 'text-fg-gray-muted dark:text-gray-400'}`}>
           {t('messages.translating')}
         </span>
       )}
       {hasTranslation && !loading && (
         <span
           className={`inline-flex flex-wrap items-center gap-1.5 mt-0.5 ${
-            compact ? 'text-[11px] opacity-90' : 'text-xs text-gray-500 dark:text-gray-400'
+            compact ? 'text-[11px] opacity-90' : 'text-xs text-fg-gray-muted dark:text-gray-400'
           }`}
         >
           <Globe className="w-3 h-3 flex-shrink-0 opacity-80" aria-hidden />

@@ -109,16 +109,16 @@ const DisputeSubmissionModal: React.FC<DisputeSubmissionModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto">
+      <div className="bg-surf-gray-900 border border-line-gray-800 rounded-2xl w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto">
         {/* Header */}
-        <div className="sticky top-0 px-6 py-4 border-b border-gray-800 flex items-center justify-between bg-gray-900/95">
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2">
+        <div className="sticky top-0 px-6 py-4 border-b border-line-gray-800 flex items-center justify-between bg-surf-gray-900/95">
+          <h2 className="text-lg font-semibold text-fg-white flex items-center gap-2">
             <AlertTriangle className="w-5 h-5 text-fg-amber-muted" />
             {t('dispute.submitTitle')}
           </h2>
           <button
             onClick={onClose}
-            className="p-1 hover:bg-gray-800 rounded-lg transition-colors"
+            className="p-1 hover:bg-surf-gray-800 rounded-lg transition-colors"
             aria-label={t('common.close')} data-track-private
           >
             <X className="w-5 h-5 text-fg-gray-muted" />
@@ -129,15 +129,15 @@ const DisputeSubmissionModal: React.FC<DisputeSubmissionModalProps> = ({
         <form onSubmit={handleSubmit} className="p-6 space-y-6" data-track-private>
           {/* Job info */}
           {jobData?.data && (
-            <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-4">
+            <div className="bg-surf-gray-800/50 border border-line-gray-700 rounded-lg p-4">
               <p className="text-sm text-fg-gray-muted mb-1">{t('dispute.jobInfo')}</p>
-              <p className="text-white font-semibold">{jobData.data.title}</p>
+              <p className="text-fg-white font-semibold">{jobData.data.title}</p>
             </div>
           )}
 
           {/* Reason selector */}
           <div>
-            <label className="block text-sm font-semibold text-white mb-3">
+            <label className="block text-sm font-semibold text-fg-white mb-3">
               {t('dispute.reasonLabel')}
               <span className="text-fg-red-muted ms-1">*</span>
             </label>
@@ -145,7 +145,7 @@ const DisputeSubmissionModal: React.FC<DisputeSubmissionModalProps> = ({
               {DISPUTE_REASONS.map((reason) => (
                 <label
                   key={reason}
-                  className="flex items-center gap-3 p-3 rounded-lg border border-gray-700 hover:border-gray-600 cursor-pointer transition-colors"
+                  className="flex items-center gap-3 p-3 rounded-lg border border-line-gray-700 hover:border-line-gray-600 cursor-pointer transition-colors"
                 >
                   <input
                     type="radio"
@@ -165,7 +165,7 @@ const DisputeSubmissionModal: React.FC<DisputeSubmissionModalProps> = ({
 
           {/* Description */}
           <div>
-            <label className="block text-sm font-semibold text-white mb-2">
+            <label className="block text-sm font-semibold text-fg-white mb-2">
               {t('dispute.descriptionLabel')}
               <span className="text-fg-red-muted ms-1">*</span>
             </label>
@@ -174,17 +174,17 @@ const DisputeSubmissionModal: React.FC<DisputeSubmissionModalProps> = ({
               onChange={(e) => setDescription(e.target.value)}
               placeholder={t('dispute.descriptionPlaceholder')}
               rows={6}
-              className="w-full px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:border-brand-500 focus:outline-none transition-colors resize-none"
+              className="w-full px-4 py-3 bg-surf-gray-800 border border-line-gray-700 rounded-lg text-fg-white placeholder:text-fg-gray-muted focus:border-brand-500 focus:outline-none transition-colors resize-none"
               minLength={20}
             />
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-xs text-fg-gray-muted mt-1">
               {description.length} / 20 {t('dispute.characterMinimum')}
             </p>
           </div>
 
           {/* Error message */}
           {error && (
-            <div className="p-4 bg-red-900/30 border border-red-700 rounded-lg flex items-gap-3">
+            <div className="p-4 bg-red-500/12 border border-line-red-700 rounded-lg flex items-gap-3">
               <AlertTriangle className="w-5 h-5 text-fg-red-muted flex-shrink-0" />
               <div className="flex-1">
                 <p className="text-sm text-fg-red-strong">{error}</p>
@@ -201,7 +201,7 @@ const DisputeSubmissionModal: React.FC<DisputeSubmissionModalProps> = ({
           )}
 
           {/* Info box */}
-          <div className="bg-blue-900/20 border border-blue-800/50 rounded-lg p-4 flex items-start gap-3">
+          <div className="bg-blue-500/11 border border-blue-800/50 rounded-lg p-4 flex items-start gap-3">
             <FileText className="w-5 h-5 text-fg-blue-muted flex-shrink-0 mt-0.5" />
             <div className="text-xs text-fg-blue-strong space-y-1">
               <p className="font-semibold">{t('dispute.info.title')}</p>
@@ -210,23 +210,23 @@ const DisputeSubmissionModal: React.FC<DisputeSubmissionModalProps> = ({
           </div>
 
           {/* Actions */}
-          <div className="flex gap-3 justify-end pt-4 border-t border-gray-800">
+          <div className="flex gap-3 justify-end pt-4 border-t border-line-gray-800">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2 rounded-lg border border-gray-700 text-fg-gray hover:bg-gray-800 transition-colors disabled:opacity-50" data-track-private
+              className="px-4 py-2 rounded-lg border border-line-gray-700 text-fg-gray hover:bg-surf-gray-800 transition-colors disabled:opacity-85" data-track-private
             >
               {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={isSubmitting || !selectedReason || description.trim().length < 20}
-              className="px-4 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white font-semibold transition-colors disabled:opacity-50 flex items-center gap-2" data-track-private
+              className="px-4 py-2 rounded-lg bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-semibold transition-colors disabled:opacity-85 flex items-center gap-2" data-track-private
             >
               {isSubmitting ? (
                 <>
-                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  <div className="w-4 h-4 border-2 border-veil/30 border-t-white rounded-full animate-spin" />
                   {t('dispute.submitting')}
                 </>
               ) : (

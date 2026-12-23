@@ -25,7 +25,7 @@ export default function HelperCard({ helper }: HelperCardProps) {
   return (
     <Link
       to={helper.profileUrl ?? helperProfilePath({ id: helper.id, profileSlug: (helper as any).profileSlug })}
-      className="group block bg-white dark:bg-gray-800 rounded-lg overflow-hidden shadow-sm hover:shadow-lg transition-all duration-200 h-full border border-gray-200 dark:border-gray-700 hover:border-teal-400 dark:hover:border-teal-500"
+      className="group block bg-white dark:bg-gray-800 rounded-lg overflow-hidden shadow-sm hover:shadow-lg transition-all duration-200 h-full border border-gray-200 dark:border-gray-700 hover:border-line-teal-400 dark:hover:border-teal-500"
       aria-label={t('helpers.viewProfileAria', {
         name: displayName,
         defaultValue: `View ${displayName}'s profile`,
@@ -44,7 +44,7 @@ export default function HelperCard({ helper }: HelperCardProps) {
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-teal-400 to-cyan-500">
-            <span className="text-3xl font-bold text-white">{initials || 'H'}</span>
+            <span className="text-3xl font-bold text-fg-white">{initials || 'H'}</span>
           </div>
         )}
 
@@ -52,7 +52,7 @@ export default function HelperCard({ helper }: HelperCardProps) {
         {helper.availableToday && (
           <div className="absolute top-2 end-2 flex items-center gap-1 bg-emerald-500 dark:bg-emerald-400 px-2 py-1 rounded-full shadow-sm">
             <div className="w-2 h-2 bg-white dark:bg-emerald-950 rounded-full animate-pulse" />
-            <span className="text-xs font-semibold text-white dark:text-emerald-950">
+            <span className="text-xs font-semibold text-fg-white dark:text-emerald-950">
               {t('liveHelpers.availableNow', 'Available now')}
             </span>
           </div>
@@ -84,7 +84,7 @@ export default function HelperCard({ helper }: HelperCardProps) {
           <h3 className="text-base font-semibold text-gray-900 dark:text-white line-clamp-2">
             {displayName}
           </h3>
-          <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5 flex items-center gap-1">
+          <p className="text-xs text-fg-gray dark:text-gray-300 mt-0.5 flex items-center gap-1">
             <MapPin className="w-3 h-3 flex-shrink-0" />
             {location}
           </p>
@@ -100,7 +100,7 @@ export default function HelperCard({ helper }: HelperCardProps) {
                   className={`w-4 h-4 ${
                     i < Math.round(helper.rating || 0)
                       ? 'fill-yellow-400 dark:fill-amber-300 text-fg-yellow-muted dark:text-amber-300'
-                      : 'text-fg-gray dark:text-gray-600'
+                      : 'text-fg-gray dark:text-gray-400'
                   }`}
                   aria-hidden="true"
                 />
@@ -110,7 +110,7 @@ export default function HelperCard({ helper }: HelperCardProps) {
               {helper.rating?.toFixed(1)}
             </span>
             {helper.reviewCount > 0 && (
-              <span className="text-xs text-gray-600 dark:text-gray-400">
+              <span className="text-xs text-fg-gray dark:text-gray-400">
                 ({helper.reviewCount})
               </span>
             )}
@@ -129,7 +129,7 @@ export default function HelperCard({ helper }: HelperCardProps) {
               </span>
             ))}
             {helper.categories.length > 2 && (
-              <span className="text-xs text-gray-600 dark:text-gray-400 self-center px-1">
+              <span className="text-xs text-fg-gray dark:text-gray-400 self-center px-1">
                 +{helper.categories.length - 2}
               </span>
             )}
@@ -144,7 +144,7 @@ export default function HelperCard({ helper }: HelperCardProps) {
         )}
 
         {/* Price + Response Time */}
-        <div className="flex items-center gap-3 text-xs text-gray-600 dark:text-gray-400 mb-3 flex-wrap">
+        <div className="flex items-center gap-3 text-xs text-fg-gray dark:text-gray-400 mb-3 flex-wrap">
           {helper.startingPrice > 0 && (
             <span className="whitespace-nowrap">
               ${helper.startingPrice}
@@ -163,14 +163,14 @@ export default function HelperCard({ helper }: HelperCardProps) {
 
         {/* Jobs Completed */}
         {helper.jobsCompleted > 0 && (
-          <div className="text-xs text-gray-600 dark:text-gray-400 mb-3">
+          <div className="text-xs text-fg-gray dark:text-gray-400 mb-3">
             {helper.jobsCompleted} job{helper.jobsCompleted !== 1 ? 's' : ''} completed
           </div>
         )}
 
         {/* View Profile CTA */}
         <button
-          className="w-full mt-auto px-4 py-2.5 bg-teal-600 hover:bg-teal-700 dark:bg-teal-500 dark:hover:bg-teal-600 text-white font-medium text-sm rounded-lg transition-colors shadow-sm hover:shadow-md flex items-center justify-center gap-2"
+          className="w-full mt-auto px-4 py-2.5 bg-solid-teal hover:bg-solid-teal-hover dark:bg-teal-500 dark:hover:bg-teal-600 text-on-solid font-medium text-sm rounded-lg transition-colors shadow-sm hover:shadow-md flex items-center justify-center gap-2"
           onClick={(e) => {
             e.preventDefault();
             window.location.href = helper.profileUrl ?? helperProfilePath({ id: helper.id, profileSlug: (helper as any).profileSlug });

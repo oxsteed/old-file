@@ -16,15 +16,15 @@ const SortControls: React.FC<SortControlsProps> = ({ value, onChange, resultCoun
   return (
     <div className="flex items-center justify-between gap-3">
       <p className="text-sm text-fg-gray-muted flex-shrink-0">
-        <span className="font-semibold text-white">{resultCount}</span>{' '}
+        <span className="font-semibold text-fg-white">{resultCount}</span>{' '}
         {t('toolRentalsDir.toolsLabel', { count: resultCount })}
       </p>
       <div className="relative flex items-center gap-2">
-        <ArrowUpDown className="w-4 h-4 text-gray-500 flex-shrink-0" aria-hidden="true" />
+        <ArrowUpDown className="w-4 h-4 text-fg-gray-muted flex-shrink-0" aria-hidden="true" />
         <select
           value={value}
           onChange={(e) => onChange(e.target.value as ToolSortOption)}
-          className="appearance-none bg-gray-800 border border-gray-700 text-white text-sm rounded-xl ps-3 pe-8 py-2 focus:outline-none focus:ring-1 focus:ring-brand-500 cursor-pointer"
+          className="appearance-none bg-surf-gray-800 border border-line-gray-700 text-fg-white text-sm rounded-xl ps-3 pe-8 py-2 focus:outline-none focus:ring-1 focus:ring-brand-500 cursor-pointer"
           aria-label={t('toolRentalsDir.sortByAria')}
         >
           {TOOL_SORT_OPTIONS.map((opt) => (
@@ -35,7 +35,7 @@ const SortControls: React.FC<SortControlsProps> = ({ value, onChange, resultCoun
         </select>
         {/* Custom caret */}
         <svg
-          className="absolute end-2.5 w-3.5 h-3.5 text-gray-500 pointer-events-none"
+          className="absolute end-2.5 w-3.5 h-3.5 text-fg-gray-muted pointer-events-none"
           viewBox="0 0 20 20"
           fill="currentColor"
           aria-hidden="true"

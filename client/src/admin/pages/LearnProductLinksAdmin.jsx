@@ -164,7 +164,7 @@ function ProductLinkModal({ initial, onSave, onClose }) {
       <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between p-6 border-b border-zinc-200 dark:border-zinc-700">
           <h2 className="text-base font-bold">{t(editing ? 'adminLearnProductLinks.modal.editTitle' : 'adminLearnProductLinks.modal.addTitle')}</h2>
-          <button onClick={onClose} aria-label={t('adminLearnProductLinks.modal.close')} className="text-fg-zinc-muted hover:text-zinc-600 dark:hover:text-zinc-200">
+          <button onClick={onClose} aria-label={t('adminLearnProductLinks.modal.close')} className="text-fg-zinc-muted hover:text-fg-zinc dark:hover:text-zinc-200">
             <X size={18} />
           </button>
         </div>
@@ -172,7 +172,7 @@ function ProductLinkModal({ initial, onSave, onClose }) {
         <div className="p-6 space-y-4">
           {/* Tool name */}
           <div>
-            <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-1.5">
+            <label className="block text-xs font-semibold text-fg-zinc-muted dark:text-zinc-400 mb-1.5">
               {t('adminLearnProductLinks.form.toolName')} <span className="text-fg-red-muted">*</span>
             </label>
             <input
@@ -180,14 +180,14 @@ function ProductLinkModal({ initial, onSave, onClose }) {
               value={form.tool_name}
               onChange={e => set('tool_name', e.target.value)}
               placeholder={t('adminLearnProductLinks.form.toolNamePlaceholder')}
-              className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-orange-400"
+              className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-line-orange-400"
             />
             <p className="text-xs text-fg-zinc-muted mt-1">{t('adminLearnProductLinks.form.toolNameHelp')}</p>
           </div>
 
           {/* Guide scope */}
           <div>
-            <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-1.5">
+            <label className="block text-xs font-semibold text-fg-zinc-muted dark:text-zinc-400 mb-1.5">
               {t('adminLearnProductLinks.form.guideScope')}
             </label>
             <input
@@ -195,7 +195,7 @@ function ProductLinkModal({ initial, onSave, onClose }) {
               value={form.guide_id}
               onChange={e => set('guide_id', e.target.value)}
               placeholder={t('adminLearnProductLinks.form.guideScopePlaceholder')}
-              className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-orange-400"
+              className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-line-orange-400"
             />
             <p className="text-xs text-fg-zinc-muted mt-1">
               {t('adminLearnProductLinks.form.guideScopeHelpPrefix')} <code className="bg-zinc-100 dark:bg-zinc-800 px-1 rounded">fix-leaky-faucet</code>{t('adminLearnProductLinks.form.guideScopeHelpSuffix')}
@@ -204,13 +204,13 @@ function ProductLinkModal({ initial, onSave, onClose }) {
 
           {/* Link type */}
           <div>
-            <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-1.5">
+            <label className="block text-xs font-semibold text-fg-zinc-muted dark:text-zinc-400 mb-1.5">
               {t('adminLearnProductLinks.form.linkType')} <span className="text-fg-red-muted">*</span>
             </label>
             <select
               value={form.link_type}
               onChange={e => set('link_type', e.target.value)}
-              className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-orange-400"
+              className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-line-orange-400"
             >
               {LINK_TYPES.map(lt => <option key={lt.value} value={lt.value}>{t(`adminLearnProductLinks.linkType.${lt.i18nKey}`)}</option>)}
             </select>
@@ -223,7 +223,7 @@ function ProductLinkModal({ initial, onSave, onClose }) {
 
           {/* Buy URL */}
           <div>
-            <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-1.5">
+            <label className="block text-xs font-semibold text-fg-zinc-muted dark:text-zinc-400 mb-1.5">
               {t('adminLearnProductLinks.form.buyUrl')}
             </label>
             <input
@@ -233,8 +233,8 @@ function ProductLinkModal({ initial, onSave, onClose }) {
               placeholder={isAmazon ? 'https://www.amazon.com/s?k=...&tag=oxsteed-20' : 'https://shop.oxsteed.com/...'}
               className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none bg-zinc-50 dark:bg-zinc-800
                 ${isAmazon && form.buy_url && !compliance.ok
-                  ? 'border-amber-400 focus:border-amber-500'
-                  : 'border-zinc-200 dark:border-zinc-700 focus:border-orange-400'}`}
+                  ? 'border-line-amber-400 focus:border-line-amber-500'
+                  : 'border-zinc-200 dark:border-zinc-700 focus:border-line-orange-400'}`}
             />
             {isAmazon && (
               <p className="text-xs text-fg-zinc-muted mt-1">
@@ -245,13 +245,13 @@ function ProductLinkModal({ initial, onSave, onClose }) {
 
           {/* Rent URL */}
           <div>
-            <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-1.5">{t('adminLearnProductLinks.form.rentUrl')}</label>
+            <label className="block text-xs font-semibold text-fg-zinc-muted dark:text-zinc-400 mb-1.5">{t('adminLearnProductLinks.form.rentUrl')}</label>
             <input
               type="text"
               value={form.rent_url}
               onChange={e => set('rent_url', e.target.value)}
               placeholder="/tool-rentals?category=hand-tools"
-              className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-orange-400"
+              className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-line-orange-400"
             />
             <p className="text-xs text-fg-zinc-muted mt-1">{t('adminLearnProductLinks.form.rentUrlHelp')}</p>
           </div>
@@ -259,20 +259,20 @@ function ProductLinkModal({ initial, onSave, onClose }) {
           {/* Affiliate tag — Amazon / partner only */}
           {(isAmazon || isPartner) && (
             <div>
-              <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-1.5">{t('adminLearnProductLinks.form.affiliateTag')}</label>
+              <label className="block text-xs font-semibold text-fg-zinc-muted dark:text-zinc-400 mb-1.5">{t('adminLearnProductLinks.form.affiliateTag')}</label>
               <input
                 type="text"
                 value={form.affiliate_tag}
                 onChange={e => set('affiliate_tag', e.target.value)}
                 placeholder={DEFAULT_TAG}
-                className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-orange-400"
+                className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-line-orange-400"
               />
             </div>
           )}
 
           {/* Live compliance check for Amazon */}
           {isAmazon && form.buy_url && !compliance.ok && (
-            <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 p-3">
+            <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-line-amber-200 dark:border-amber-700 p-3">
               <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300 font-semibold text-xs mb-1">
                 <AlertTriangle size={13} /> {t('adminLearnProductLinks.compliance.title')}
               </div>
@@ -301,7 +301,7 @@ function ProductLinkModal({ initial, onSave, onClose }) {
           </div>
 
           {err && (
-            <div className="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-3 text-xs text-red-700 dark:text-red-400 whitespace-pre-line">
+            <div className="rounded-lg bg-red-50 dark:bg-red-900/20 border border-line-red-200 dark:border-red-800 p-3 text-xs text-red-700 dark:text-red-400 whitespace-pre-line">
               {err}
             </div>
           )}
@@ -314,7 +314,7 @@ function ProductLinkModal({ initial, onSave, onClose }) {
           <button
             onClick={handleSave}
             disabled={saving}
-            className="px-4 py-2 rounded-lg text-sm font-semibold bg-orange-500 hover:bg-orange-600 text-white disabled:opacity-50"
+            className="px-4 py-2 rounded-lg text-sm font-semibold bg-solid-orange hover:bg-solid-orange-hover text-on-solid disabled:opacity-85"
           >
             {saving ? t('adminLearnProductLinks.form.saving') : editing ? t('adminLearnProductLinks.form.saveChanges') : t('adminLearnProductLinks.form.addLink')}
           </button>
@@ -396,20 +396,20 @@ export default function LearnProductLinksAdmin() {
             <Link2 size={20} className="text-fg-orange-muted" />
             {t('adminLearnProductLinks.title')}
           </h1>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
+          <p className="text-sm text-fg-zinc-muted dark:text-zinc-400 mt-0.5">
             {t('adminLearnProductLinks.subtitle')}
           </p>
         </div>
         <button
           onClick={() => setModal({ initial: null })}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold"
         >
           <Plus size={15} /> {t('adminLearnProductLinks.addProductLink')}
         </button>
       </div>
 
       {/* Compliance banner */}
-      <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 p-4 text-sm">
+      <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-line-amber-200 dark:border-amber-700 p-4 text-sm">
         <div className="font-semibold text-amber-800 dark:text-amber-300 mb-1 flex items-center gap-1.5">
           <AlertTriangle size={14} /> {t('adminLearnProductLinks.banner.title')}
         </div>
@@ -470,7 +470,7 @@ export default function LearnProductLinksAdmin() {
         <button
           onClick={load}
           disabled={loading}
-          className="p-2 rounded-lg border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-500"
+          className="p-2 rounded-lg border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-fg-zinc-muted"
           title={t('adminLearnProductLinks.toolbar.refresh')}
           aria-label={t('adminLearnProductLinks.toolbar.refresh')}
         >
@@ -490,12 +490,12 @@ export default function LearnProductLinksAdmin() {
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-zinc-50 dark:bg-zinc-800/60 border-b border-zinc-200 dark:border-zinc-700">
-              <th className="text-left px-4 py-3 text-xs font-semibold text-zinc-500 uppercase tracking-wide">{t('adminLearnProductLinks.table.tool')}</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-zinc-500 uppercase tracking-wide">{t('adminLearnProductLinks.table.type')}</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-zinc-500 uppercase tracking-wide">{t('adminLearnProductLinks.table.buyUrl')}</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-zinc-500 uppercase tracking-wide hidden lg:table-cell">{t('adminLearnProductLinks.table.tag')}</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-zinc-500 uppercase tracking-wide">{t('adminLearnProductLinks.table.status')}</th>
-              <th className="text-left px-4 py-3 text-xs font-semibold text-zinc-500 uppercase tracking-wide">{t('adminLearnProductLinks.table.compliant')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-fg-zinc-muted uppercase tracking-wide">{t('adminLearnProductLinks.table.tool')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-fg-zinc-muted uppercase tracking-wide">{t('adminLearnProductLinks.table.type')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-fg-zinc-muted uppercase tracking-wide">{t('adminLearnProductLinks.table.buyUrl')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-fg-zinc-muted uppercase tracking-wide hidden lg:table-cell">{t('adminLearnProductLinks.table.tag')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-fg-zinc-muted uppercase tracking-wide">{t('adminLearnProductLinks.table.status')}</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-fg-zinc-muted uppercase tracking-wide">{t('adminLearnProductLinks.table.compliant')}</th>
               <th className="px-4 py-3" />
             </tr>
           </thead>
@@ -530,7 +530,7 @@ export default function LearnProductLinksAdmin() {
                 <td className="px-4 py-3 max-w-xs">
                   {link.buy_url
                     ? <a href={link.buy_url} target="_blank" rel="noopener noreferrer"
-                         className="text-xs text-zinc-500 hover:text-fg-orange-muted truncate block max-w-[220px]"
+                         className="text-xs text-fg-zinc-muted hover:text-fg-orange-muted truncate block max-w-[220px]"
                          title={link.buy_url}>
                         {link.buy_url}
                       </a>
@@ -544,7 +544,7 @@ export default function LearnProductLinksAdmin() {
                   <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${
                     link.is_active
                       ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300'
-                      : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
+                      : 'bg-zinc-100 text-fg-zinc-muted dark:bg-zinc-800 dark:text-zinc-400'
                   }`}>
                     <span className={`w-1.5 h-1.5 rounded-full ${link.is_active ? 'bg-green-500' : 'bg-zinc-400'}`} />
                     {t(link.is_active ? 'adminLearnProductLinks.status.active' : 'adminLearnProductLinks.status.inactive')}
@@ -582,7 +582,7 @@ export default function LearnProductLinksAdmin() {
       {/* How it works */}
       <div className="rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/40 p-5 text-sm space-y-2">
         <div className="font-semibold flex items-center gap-2"><Tag size={14} className="text-fg-orange-muted" /> {t('adminLearnProductLinks.how.title')}</div>
-        <ul className="text-zinc-500 dark:text-zinc-400 space-y-1 list-disc list-inside text-xs">
+        <ul className="text-fg-zinc-muted dark:text-zinc-400 space-y-1 list-disc list-inside text-xs">
           <li>{t('adminLearnProductLinks.how.item1a')}<code className="bg-zinc-100 dark:bg-zinc-800 px-1 rounded">GET /api/learn/product-links</code>{t('adminLearnProductLinks.how.item1b')}</li>
           <li>{t('adminLearnProductLinks.how.item2')}</li>
           <li>{t('adminLearnProductLinks.how.item3a')}<strong>{t('adminLearnProductLinks.how.item3scoped')}</strong>{t('adminLearnProductLinks.how.item3b')}<strong>{t('adminLearnProductLinks.how.item3global')}</strong>{t('adminLearnProductLinks.how.item3c')}</li>

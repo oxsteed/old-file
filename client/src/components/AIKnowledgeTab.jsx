@@ -101,7 +101,7 @@ export default function AIKnowledgeTab({ profileType, profileId }) {
   return (
     <div className="max-w-3xl space-y-6">
       <div>
-        <h2 className="text-xl font-bold text-white">{t('aiKnowledge.heading')}</h2>
+        <h2 className="text-xl font-bold text-fg-white">{t('aiKnowledge.heading')}</h2>
         <p className="text-sm text-fg-gray-muted mt-1">{t('aiKnowledge.subheading')}</p>
       </div>
 
@@ -116,18 +116,18 @@ export default function AIKnowledgeTab({ profileType, profileId }) {
           rows={12}
           maxLength={MAX}
           placeholder={t('aiKnowledge.placeholder')}
-          className="w-full rounded-xl bg-gray-900 border border-gray-700 text-fg-gray-strong p-4 text-sm focus:ring-2 focus:ring-orange-500/40 focus:border-orange-500/50"
+          className="w-full rounded-xl bg-surf-gray-900 border border-line-gray-700 text-fg-gray-strong p-4 text-sm focus:ring-2 focus:ring-line-orange-500/75 focus:border-line-orange-500/85"
           aria-label={t('aiKnowledge.label')}
         />
         <div className="flex justify-between items-center mt-2">
-          <span className="text-xs text-gray-500" aria-live="polite" aria-atomic="true" aria-label={t('aiKnowledge.charCountAria', { count: charCount })}>
+          <span className="text-xs text-fg-gray-muted" aria-live="polite" aria-atomic="true" aria-label={t('aiKnowledge.charCountAria', { count: charCount })}>
             {t('aiKnowledge.charCount', { count: charCount })}
           </span>
           <button
             type="button"
             onClick={save}
             disabled={saving || !dirty}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 text-white text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed" data-track="ui.d93b1488cf.1"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-solid-orange text-on-solid text-sm font-semibold disabled:opacity-85 disabled:cursor-not-allowed" data-track="ui.d93b1488cf.1"
           >
             {savedFlash
               ? <><IcoCheck size={14} className="text-green-800" /> {t('aiKnowledge.saved')}</>
@@ -147,10 +147,10 @@ export default function AIKnowledgeTab({ profileType, profileId }) {
 
       {error && <p className="text-sm text-fg-red-muted" role="alert">{error}</p>}
 
-      <div className="bg-gray-900/40 border border-gray-700/30 rounded-xl p-5">
+      <div className="bg-surf-gray-900/40 border border-line-gray-700/60 rounded-xl p-5">
         <div className="flex items-center gap-2 mb-3">
           <IcoLightbulb size={14} className="text-fg-orange-muted" />
-          <span className="text-xs font-semibold uppercase tracking-widest text-gray-500">{t('aiKnowledge.tips')}</span>
+          <span className="text-xs font-semibold uppercase tracking-widest text-fg-gray-muted">{t('aiKnowledge.tips')}</span>
         </div>
         <ul className="space-y-1.5">
           {['tip1', 'tip2', 'tip3', 'tip4'].map(tip => (

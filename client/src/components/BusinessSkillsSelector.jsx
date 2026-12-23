@@ -142,11 +142,11 @@ export default function BusinessSkillsSelector({
             {skills.map((skill) => (
               <div
                 key={skill.skill_id}
-                className="flex items-center justify-between bg-gray-800 border border-gray-700 rounded-lg p-3"
+                className="flex items-center justify-between bg-surf-gray-800 border border-line-gray-700 rounded-lg p-3"
               >
                 <div className="flex-1">
-                  <div className="font-medium text-white">{skill.skill_name}</div>
-                  <div className="text-xs text-gray-500">{skill.category}</div>
+                  <div className="font-medium text-fg-white">{skill.skill_name}</div>
+                  <div className="text-xs text-fg-gray-muted">{skill.category}</div>
                   {editingSkillId === skill.skill_id ? (
                     <div className="mt-2 flex items-center gap-2">
                       <input
@@ -156,17 +156,17 @@ export default function BusinessSkillsSelector({
                         value={editingMinExp}
                         onChange={(e) => setEditingMinExp(e.target.value)}
                         placeholder={t('businessSkills.yearsOptional', { defaultValue: 'Years (optional)' })}
-                        className="w-32 px-2 py-1 bg-gray-700 border border-gray-600 rounded text-sm text-white"
+                        className="w-32 px-2 py-1 bg-surf-gray-700 border border-line-gray-600 rounded text-sm text-fg-white"
                       />
                       <button
                         onClick={() => handleSaveMinExp(skill.skill_id, editingMinExp)}
-                        className="px-2 py-1 bg-brand-500 hover:bg-brand-600 text-white text-xs rounded" data-track="ui.885dac7b2d.1"
+                        className="px-2 py-1 bg-solid-brand hover:bg-solid-brand-hover text-on-solid text-xs rounded" data-track="ui.885dac7b2d.1"
                       >
                         {t('common.save')}
                       </button>
                       <button
                         onClick={() => setEditingSkillId(null)}
-                        className="px-2 py-1 bg-gray-700 hover:bg-gray-600 text-fg-gray text-xs rounded" data-track="ui.885dac7b2d.2"
+                        className="px-2 py-1 bg-surf-gray-700 hover:bg-surf-gray-600 text-fg-gray text-xs rounded" data-track="ui.885dac7b2d.2"
                       >
                         {t('common.cancel')}
                       </button>
@@ -183,7 +183,7 @@ export default function BusinessSkillsSelector({
                             setEditingSkillId(skill.skill_id);
                             setEditingMinExp(skill.min_years_experience || '');
                           }}
-                          className="text-xs text-gray-500 hover:text-fg-gray-muted" data-track="ui.885dac7b2d.3"
+                          className="text-xs text-fg-gray-muted hover:text-fg-gray-muted" data-track="ui.885dac7b2d.3"
                         >
                           {t('businessSkills.addExperience') || 'Add experience requirement'}
                         </button>
@@ -210,7 +210,7 @@ export default function BusinessSkillsSelector({
       {!readOnly && skills.length < maxSkills && (
         <button
           onClick={() => setShowSearch(!showSearch)}
-          className="flex items-center gap-2 w-full px-4 py-3 bg-gray-800 border border-dashed border-gray-600 hover:border-brand-500 rounded-lg text-sm text-fg-gray-muted hover:text-fg-brand-muted transition-colors" data-track="ui.885dac7b2d.5"
+          className="flex items-center gap-2 w-full px-4 py-3 bg-surf-gray-800 border border-dashed border-line-gray-600 hover:border-brand-500 rounded-lg text-sm text-fg-gray-muted hover:text-fg-brand-muted transition-colors" data-track="ui.885dac7b2d.5"
         >
           <Plus className="w-4 h-4" />
           {t('businessSkills.addSkill') || 'Add skill'}
@@ -239,7 +239,7 @@ export default function BusinessSkillsSelector({
           )}
 
           {!searching && searchQuery && searchResults.length === 0 && (
-            <p className="text-sm text-gray-500">{t('businessSkills.noResults') || 'No skills found'}</p>
+            <p className="text-sm text-fg-gray-muted">{t('businessSkills.noResults') || 'No skills found'}</p>
           )}
         </div>
       )}

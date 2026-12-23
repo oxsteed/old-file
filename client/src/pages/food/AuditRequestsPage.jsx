@@ -83,7 +83,7 @@ export default function AuditRequestsPage() {
       <header>
         <p className="text-xs font-semibold uppercase tracking-wide text-orange-600">{text('eyebrow')}</p>
         <h1 className="mt-1 text-2xl font-bold text-gray-900 dark:text-white">{text('title')}</h1>
-        <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{text('description')}</p>
+        <p className="mt-1 text-sm text-fg-gray dark:text-gray-400">{text('description')}</p>
         <p className="mt-2 text-sm"><Link className="font-semibold text-sky-600 hover:underline dark:text-sky-400" to="/statements">{text('backToStatements')}</Link></p>
       </header>
       {notice && <p role="status" className="mt-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">{notice}</p>}
@@ -116,22 +116,22 @@ export default function AuditRequestsPage() {
             <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">{text('auditorEmailLabel')}
               <input type="email" value={auditorEmail} onChange={(event) => setAuditorEmail(event.target.value)}
                 className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-900" />
-              <span className="mt-1 block font-normal text-gray-500">{text('auditorEmailHelp')}</span>
+              <span className="mt-1 block font-normal text-fg-gray-muted">{text('auditorEmailHelp')}</span>
             </label>
-            <button type="submit" disabled={busy || !title.trim() || !scope.trim()} className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{text('create')}</button>
+            <button type="submit" disabled={busy || !title.trim() || !scope.trim()} className="rounded-lg bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid disabled:opacity-85">{text('create')}</button>
           </form>
         </section>
         <section aria-labelledby="audit-queue-heading" className="mt-6 rounded-xl border border-gray-200 p-4 dark:border-gray-800">
           <h2 id="audit-queue-heading" className="text-sm font-bold text-gray-900 dark:text-white">{text('queueTitle')}</h2>
-          {status === 'loading' && <p role="status" className="mt-3 text-sm text-gray-500">{text('loading')}</p>}
+          {status === 'loading' && <p role="status" className="mt-3 text-sm text-fg-gray-muted">{text('loading')}</p>}
           {status === 'error' && <button type="button" onClick={load} className="mt-3 rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold dark:border-gray-700">{text('retry')}</button>}
-          {status === 'ready' && !requests.length && <p className="mt-3 text-sm text-gray-500">{text('noRequests')}</p>}
+          {status === 'ready' && !requests.length && <p className="mt-3 text-sm text-fg-gray-muted">{text('noRequests')}</p>}
           {status === 'ready' && requests.length > 0 && <ul className="mt-3 space-y-2">
             {requests.map((item) => <li key={item.id}>
               <button type="button" onClick={() => setSelectedId(item.id)}
                 className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-3 text-left text-sm hover:bg-gray-100 dark:bg-gray-900 dark:hover:bg-gray-800">
-                <span><strong><bdi>{item.title}</bdi></strong><span className="block text-xs text-gray-500">{text(`type${item.auditType.charAt(0).toUpperCase()}${item.auditType.slice(1)}`)} · {formatDate(item.createdAt)}{item.viaGrant ? ` · ${text('viaGrant')}` : ''}</span></span>
-                <span className="text-xs text-gray-500">{statusLabel(item.status)} · {item.approvedCount}/{item.evidenceCount} {text('evidenceApprovedShort')}</span>
+                <span><strong><bdi>{item.title}</bdi></strong><span className="block text-xs text-fg-gray-muted">{text(`type${item.auditType.charAt(0).toUpperCase()}${item.auditType.slice(1)}`)} · {formatDate(item.createdAt)}{item.viaGrant ? ` · ${text('viaGrant')}` : ''}</span></span>
+                <span className="text-xs text-fg-gray-muted">{statusLabel(item.status)} · {item.approvedCount}/{item.evidenceCount} {text('evidenceApprovedShort')}</span>
               </button>
             </li>)}
           </ul>}

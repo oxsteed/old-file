@@ -55,7 +55,7 @@ export default function OTPInput({ value, onChange, onComplete, disabled, classN
       onPaste={handlePaste}
       placeholder="000000"
       autoFocus
-      className={className || 'w-full h-11 text-center text-xl font-semibold tracking-[0.4em] border border-gray-700 rounded-lg bg-gray-800/50 text-white placeholder-gray-600 caret-orange-500 transition-all focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 disabled:opacity-50'}
+      className={className || 'w-full h-11 text-center text-xl font-semibold tracking-[0.4em] border border-line-gray-700 rounded-lg bg-surf-gray-800/50 text-fg-white placeholder:text-fg-gray-muted caret-orange-500 transition-all focus:outline-none focus:border-line-orange-500 focus:ring-2 focus:ring-line-orange-500/55 disabled:opacity-85'}
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
       aria-label={t('register.otpInputAria')}

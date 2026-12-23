@@ -68,7 +68,7 @@ export default function ResetPasswordPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-4 py-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] rounded-xl text-[var(--color-text)] placeholder-[var(--color-text-faint)] focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition pr-12"
+                  className="w-full px-4 py-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] rounded-xl text-[var(--color-text)] placeholder-[var(--color-text-faint)] focus:outline-none focus:ring-2 focus:ring-line-orange-500 focus:border-transparent transition pr-12"
                   placeholder={t('resetPassword.passwordPlaceholder')}
                 />
                 <button
@@ -90,14 +90,14 @@ export default function ResetPasswordPage() {
                 required
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full px-4 py-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] rounded-xl text-[var(--color-text)] placeholder-[var(--color-text-faint)] focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition"
+                className="w-full px-4 py-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] rounded-xl text-[var(--color-text)] placeholder-[var(--color-text-faint)] focus:outline-none focus:ring-2 focus:ring-line-orange-500 focus:border-transparent transition"
                 placeholder={t('resetPassword.confirmPlaceholder')}
               />
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-xl shadow-lg shadow-orange-500/25 disabled:opacity-50 transition"
+              className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold rounded-xl shadow-lg shadow-orange-500/25 disabled:opacity-85 transition"
             >
               {loading ? t('resetPassword.resetting') : (<><Lock size={18} /> {t('resetPassword.resetButton')}</>)}
             </button>

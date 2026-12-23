@@ -80,18 +80,18 @@ const JobCard: React.FC<JobCardProps> = ({ job, highlightCategory }) => {
 
   return (
     <article
-      className={`bg-gray-900 border rounded-2xl overflow-hidden hover:border-brand-500/40 transition-colors flex flex-col h-full ${
-        isExactMatch ? 'border-brand-500/40 ring-1 ring-brand-500/20' : 'border-gray-800'
+      className={`bg-surf-gray-900 border rounded-2xl overflow-hidden hover:border-brand-500/40 transition-colors flex flex-col h-full ${
+        isExactMatch ? 'border-brand-500/40 ring-1 ring-brand-500/20' : 'border-line-gray-800'
       }`}
     >
       {/* Top strip - category + urgency */}
       <div className="px-4 pt-4 pb-2 flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gray-800 border border-gray-700 text-xs font-medium text-fg-gray">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surf-gray-800 border border-line-gray-700 text-xs font-medium text-fg-gray">
           <Briefcase className="w-3.5 h-3.5 text-fg-brand-muted" aria-hidden="true" />
           {job.category ? translateJobCategory(t, job.category) : t('jobsDir.generalCategory')}
         </span>
         {job.isUrgent && (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-900/40 border border-amber-700/40 text-fg-amber-strong text-[10px] font-semibold uppercase tracking-wide">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/14 border border-amber-700/40 text-fg-amber-strong text-[10px] font-semibold uppercase tracking-wide">
             <AlertTriangle className="w-3 h-3" aria-hidden="true" />
             {t('jobsDir.urgentBadge')}
           </span>
@@ -100,7 +100,7 @@ const JobCard: React.FC<JobCardProps> = ({ job, highlightCategory }) => {
 
       {/* Title + description */}
       <div className="px-4 pt-1 pb-3">
-        <h3 className="text-base font-semibold text-white leading-snug line-clamp-2">
+        <h3 className="text-base font-semibold text-fg-white leading-snug line-clamp-2">
           {job.title || t('jobsDir.untitledJob')}
         </h3>
         <p className="text-sm text-fg-gray-muted mt-1.5 line-clamp-3 leading-relaxed">
@@ -109,7 +109,7 @@ const JobCard: React.FC<JobCardProps> = ({ job, highlightCategory }) => {
       </div>
 
       {/* Meta row */}
-      <div className="px-4 pb-3 flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-gray-500">
+      <div className="px-4 pb-3 flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-fg-gray-muted">
         <span className="flex items-center gap-1">
           <MapPin className="w-3 h-3" aria-hidden="true" />
           {formatLocation(job.city, job.state, t)}
@@ -134,18 +134,18 @@ const JobCard: React.FC<JobCardProps> = ({ job, highlightCategory }) => {
       )}
 
       {/* Footer - budget + CTA */}
-      <div className="mt-auto px-4 py-3 border-t border-gray-800 flex items-center justify-between gap-3 bg-gray-900/40">
+      <div className="mt-auto px-4 py-3 border-t border-line-gray-800 flex items-center justify-between gap-3 bg-surf-gray-900/40">
         <div>
-          <p className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
+          <p className="text-[10px] uppercase tracking-wider text-fg-gray-muted font-semibold">
             {t('jobsDir.budgetLabel')}
           </p>
-          <p className="text-sm font-semibold text-white tabular-nums">
+          <p className="text-sm font-semibold text-fg-white tabular-nums">
             {formatBudget(job.budgetMin, job.budgetMax, t)}
           </p>
         </div>
         <Link
           to={`/jobs/${job.id}`}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold transition-colors"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid text-xs font-semibold transition-colors"
           aria-label={t('jobsDir.viewJobAria', { title: job.title })}
         >
           {t('jobsDir.viewJob')}

@@ -88,7 +88,7 @@ function ReviewCard({ review, onSaved }) {
             <h3 className="font-semibold text-gray-900 dark:text-white">{review.subject || t('adminSupportQA.defaultSubject')}</h3>
             <SupportTag tone={review.priority === 'urgent' ? 'red' : 'blue'}>{review.priority || t('adminSupportQA.priorityNormal')}</SupportTag>
           </div>
-          <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+          <p className="mt-1 text-sm text-fg-gray dark:text-gray-400">
             {t('adminSupportQA.reviewMeta', {
               customer: review.customer_name,
               agent: review.agent_name,
@@ -104,7 +104,7 @@ function ReviewCard({ review, onSaved }) {
           type="button"
           onClick={toggleTranscript}
           aria-expanded={transcriptOpen}
-          className="text-sm font-medium text-fg-orange-muted underline-offset-2 hover:underline focus:outline-none focus:ring-2 focus:ring-orange-400"
+          className="text-sm font-medium text-fg-orange-muted underline-offset-2 hover:underline focus:outline-none focus:ring-2 focus:ring-line-orange-400"
         >
           {transcriptOpen ? t('adminSupportQA.hideConversation') : t('adminSupportQA.viewConversation')}
         </button>
@@ -119,12 +119,12 @@ function ReviewCard({ review, onSaved }) {
               </p>
             )}
             {transcriptLoading ? (
-              <p className="text-sm text-gray-500">{t('adminSupportQA.conversationLoading')}</p>
+              <p className="text-sm text-fg-gray-muted">{t('adminSupportQA.conversationLoading')}</p>
             ) : !transcript || transcript.length === 0 ? (
-              <p className="text-sm text-gray-500">{t('adminSupportQA.conversationEmpty')}</p>
+              <p className="text-sm text-fg-gray-muted">{t('adminSupportQA.conversationEmpty')}</p>
             ) : transcript.map((message) => (
               <div key={message.id} >
-                <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-fg-gray-muted">
                   <span className="font-semibold text-gray-700 dark:text-gray-300">
                     {message.sender_name || (message.is_agent ? t('adminSupportQA.senderAgent') : t('adminSupportQA.senderCustomer'))}
                   </span>
@@ -135,7 +135,7 @@ function ReviewCard({ review, onSaved }) {
                 </div>
                 <p className="mt-0.5 whitespace-pre-wrap text-sm text-gray-800 dark:text-gray-200">{message.content}</p>
                 {message.attachment_name && (
-                  <p className="mt-0.5 text-xs text-gray-500">{message.attachment_name}</p>
+                  <p className="mt-0.5 text-xs text-fg-gray-muted">{message.attachment_name}</p>
                 )}
               </div>
             ))}
@@ -145,7 +145,7 @@ function ReviewCard({ review, onSaved }) {
 
       {transcriptOpen && reviewHistory.length > 0 && (
         <div className="mt-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+          <p className="text-xs font-semibold uppercase tracking-wider text-fg-gray-muted">
             {t('adminSupportQA.historyTitle')}
           </p>
           {reviewHistoryTruncated && (
@@ -164,7 +164,7 @@ function ReviewCard({ review, onSaved }) {
                   reviewer: entry.reviewer_name || t('adminSupportQA.notAvailable'),
                   date: formatDate(entry.created_at, t('adminSupportQA.notAvailable')),
                 })}
-                {entry.notes ? <span className="block text-xs text-gray-500 whitespace-pre-wrap">{entry.notes}</span> : null}
+                {entry.notes ? <span className="block text-xs text-fg-gray-muted whitespace-pre-wrap">{entry.notes}</span> : null}
               </li>
             ))}
           </ul>
@@ -172,7 +172,7 @@ function ReviewCard({ review, onSaved }) {
       )}
 
       <form onSubmit={save} className="mt-4 grid gap-4 md:grid-cols-[140px_1fr_auto] md:items-end">
-        <label className="text-xs font-medium uppercase tracking-wider text-gray-500">
+        <label className="text-xs font-medium uppercase tracking-wider text-fg-gray-muted">
           {t('adminSupportQA.labelQaScore')}
           <input
             type="number"
@@ -181,10 +181,10 @@ function ReviewCard({ review, onSaved }) {
             required
             value={score}
             onChange={(event) => setScore(event.target.value)}
-            className="mt-1 w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2.5 text-sm text-gray-900 dark:text-white focus:border-orange-500 focus:outline-none"
+            className="mt-1 w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2.5 text-sm text-gray-900 dark:text-white focus:border-line-orange-500 focus:outline-none"
           />
         </label>
-        <label className="text-xs font-medium uppercase tracking-wider text-gray-500">
+        <label className="text-xs font-medium uppercase tracking-wider text-fg-gray-muted">
           {t('adminSupportQA.labelNotes')}
           <textarea
             maxLength={2000}
@@ -192,13 +192,13 @@ function ReviewCard({ review, onSaved }) {
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
             placeholder={t('adminSupportQA.notesPlaceholder')}
-            className="mt-1 w-full resize-y rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2.5 text-sm text-gray-900 dark:text-white focus:border-orange-500 focus:outline-none"
+            className="mt-1 w-full resize-y rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2.5 text-sm text-gray-900 dark:text-white focus:border-line-orange-500 focus:outline-none"
           />
         </label>
         <button
           type="submit"
           disabled={saving || score === ''}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-500 disabled:opacity-40"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-solid-orange px-4 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:opacity-85"
         >
           {saving ? <RefreshCw size={15} className="animate-spin" /> : <ClipboardCheck size={15} />}
           {completed ? t('adminSupportQA.updateReview') : t('adminSupportQA.reviewConversation')}
@@ -261,16 +261,16 @@ export default function SupportQAReviews() {
           <div>
             <div className="flex items-center gap-2 text-sm font-medium text-fg-orange"><ClipboardCheck size={16} /> {t('adminSupportQA.eyebrow')}</div>
             <h1 className="mt-2 text-3xl font-semibold text-gray-900 dark:text-white">{t('adminSupportQA.title')}</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600 dark:text-gray-400">{t('adminSupportQA.description')}</p>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-fg-gray dark:text-gray-400">{t('adminSupportQA.description')}</p>
           </div>
-          <button type="button" onClick={loadReviews} disabled={loading} className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 dark:border-gray-700 px-4 py-2.5 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:border-orange-500 disabled:opacity-50">
+          <button type="button" onClick={loadReviews} disabled={loading} className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 dark:border-gray-700 px-4 py-2.5 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:border-line-orange-500 disabled:opacity-85">
             <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> {t('common.refresh')}
           </button>
         </div>
 
         <SupportPanel title={t('adminSupportQA.panelTitle')} subtitle={t('adminSupportQA.panelSubtitle')}>
           <div className="mb-5 grid gap-3 md:grid-cols-[180px_1fr]">
-            <select value={status} onChange={(event) => setStatus(event.target.value)} className="rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2.5 text-sm text-gray-900 dark:text-white focus:border-orange-500 focus:outline-none">
+            <select value={status} onChange={(event) => setStatus(event.target.value)} className="rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2.5 text-sm text-gray-900 dark:text-white focus:border-line-orange-500 focus:outline-none">
               <option value="pending">{t('adminSupportQA.statusPending')}</option>
               <option value="completed">{t('adminSupportQA.statusCompleted')}</option>
               <option value="all">{t('adminSupportQA.statusAll')}</option>

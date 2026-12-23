@@ -9,9 +9,9 @@ const PAGE_SIZE = 20;
 
 function statusTone(status) {
   const s = String(status || '').toLowerCase();
-  if (['completed', 'delivered'].includes(s)) return 'border-emerald-800/60 bg-emerald-950/40 text-fg-emerald';
-  if (['cancelled', 'refunded', 'failed'].includes(s)) return 'border-red-800/60 bg-red-950/40 text-fg-red';
-  if (['preparing', 'accepted'].includes(s)) return 'border-amber-800/60 bg-amber-950/40 text-fg-amber';
+  if (['completed', 'delivered'].includes(s)) return 'border-emerald-800/60 bg-emerald-500/14 text-fg-emerald';
+  if (['cancelled', 'refunded', 'failed'].includes(s)) return 'border-line-red-800/90 bg-red-500/14 text-fg-red';
+  if (['preparing', 'accepted'].includes(s)) return 'border-amber-800/60 bg-amber-500/14 text-fg-amber';
   return 'border-gray-300 dark:border-gray-700 bg-white/60 dark:bg-gray-900/60 text-gray-700 dark:text-gray-300';
 }
 
@@ -50,10 +50,10 @@ export default function AdminFoodOrders() {
     <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3 mb-4">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-gray-500">{t('admin.foodOrders.kicker')}</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-fg-gray-muted">{t('admin.foodOrders.kicker')}</p>
           <h1 className="mt-1 text-xl font-semibold text-fg-gray-strong">{t('admin.foodOrders.title')}</h1>
         </div>
-        <span className="text-sm text-gray-600 dark:text-gray-400">{t('admin.foodOrders.count', '{{count}} orders', { count: total })}</span>
+        <span className="text-sm text-fg-gray dark:text-gray-400">{t('admin.foodOrders.count', '{{count}} orders', { count: total })}</span>
       </div>
 
       <div className="mb-4">
@@ -76,18 +76,18 @@ export default function AdminFoodOrders() {
             type="button"
             disabled={page === 0}
             onClick={() => setPage(p => Math.max(0, p - 1))}
-            className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-40"
+            className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85"
           >
             {t('admin.foodOrders.prevPage')}
           </button>
-          <span className="text-sm text-gray-600 dark:text-gray-400">
+          <span className="text-sm text-fg-gray dark:text-gray-400">
             {t('admin.foodOrders.pageOf', { page: page + 1, pages: pageCount })}
           </span>
           <button
             type="button"
             disabled={page + 1 >= pageCount}
             onClick={() => setPage(p => Math.min(pageCount - 1, p + 1))}
-            className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-40"
+            className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85"
           >
             {t('admin.foodOrders.nextPage')}
           </button>
@@ -103,7 +103,7 @@ export default function AdminFoodOrders() {
       )}
 
       {error && !loading && (
-        <div className="rounded-xl border border-red-800/60 bg-red-950/40 p-4">
+        <div className="rounded-xl border border-line-red-800/90 bg-red-500/14 p-4">
           <p className="text-sm text-fg-red">{error}</p>
           <button type="button" onClick={load} className="mt-2 rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800">
             {t('common.retry', 'Retry')}
@@ -116,7 +116,7 @@ export default function AdminFoodOrders() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-[10px] font-bold uppercase tracking-[0.14em] text-gray-500">
+                <tr className="text-left text-[10px] font-bold uppercase tracking-[0.14em] text-fg-gray-muted">
                   <th className="pb-2 pr-3">ID</th>
                   <th className="pb-2 pr-3">{t('admin.foodOrders.restaurant')}</th>
                   <th className="pb-2 pr-3">{t('admin.foodOrders.status')}</th>
@@ -127,7 +127,7 @@ export default function AdminFoodOrders() {
               </thead>
               <tbody>
                 {orders.map(o => (
-                  <tr key={o.id} className="border-t border-gray-800/60 hover:bg-white/40 dark:hover:bg-gray-900/40">
+                  <tr key={o.id} className="border-t border-line-gray-800/80 hover:bg-white/40 dark:hover:bg-gray-900/40">
                     <td className="py-2.5 pr-3">
                       <Link to={`/admin/food-orders/${o.id}`} className="font-medium text-fg-blue-muted hover:text-fg-blue">#{o.id}</Link>
                     </td>
@@ -138,15 +138,15 @@ export default function AdminFoodOrders() {
                       </span>
                     </td>
                     <td className="py-2.5 pr-3 text-gray-700 dark:text-gray-200">${(Number(o.total_cents || 0) / 100).toFixed(2)}</td>
-                    <td className="py-2.5 pr-3 text-gray-600 dark:text-gray-400">{o.payment_status || '—'}</td>
-                    <td className="py-2.5 text-gray-600 dark:text-gray-400">{o.created_at ? new Date(o.created_at).toLocaleString() : '—'}</td>
+                    <td className="py-2.5 pr-3 text-fg-gray dark:text-gray-400">{o.payment_status || '—'}</td>
+                    <td className="py-2.5 text-fg-gray dark:text-gray-400">{o.created_at ? new Date(o.created_at).toLocaleString() : '—'}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           {orders.length === 0 && (
-            <p className="py-8 text-center text-sm text-gray-500">{t('admin.foodOrders.empty')}</p>
+            <p className="py-8 text-center text-sm text-fg-gray-muted">{t('admin.foodOrders.empty')}</p>
           )}
         </>
       )}

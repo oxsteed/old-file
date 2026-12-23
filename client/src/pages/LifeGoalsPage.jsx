@@ -111,7 +111,7 @@ export default function LifeGoalsPage() {
 
         <div>
           {!showForm && (
-            <button type="button" onClick={startCreate} className="text-sm font-semibold text-white bg-orange-500 hover:bg-orange-600 rounded-xl px-4 py-2" data-track="ui.life.goals.create">{t('lifePages.goals.createGoal')}</button>
+            <button type="button" onClick={startCreate} className="text-sm font-semibold text-on-solid bg-solid-orange hover:bg-solid-orange-hover rounded-xl px-4 py-2" data-track="ui.life.goals.create">{t('lifePages.goals.createGoal')}</button>
           )}
           {showForm && (
             <form onSubmit={submitForm} className="rounded-xl border p-5 flex flex-col gap-4 life-goals-bordered">
@@ -178,7 +178,7 @@ export default function LifeGoalsPage() {
               </div>
               {formError && <p role="alert" className="text-sm life-goals-error-text">{formError}</p>}
               <div className="flex gap-3">
-                <button type="submit" disabled={saving} className="text-sm font-semibold text-white bg-orange-500 hover:bg-orange-600 disabled:opacity-50 rounded-xl px-4 py-2" data-track="ui.life.goals.save">{saving ? t('common.saving') : t('common.save')}</button>
+                <button type="submit" disabled={saving} className="text-sm font-semibold text-on-solid bg-solid-orange hover:bg-solid-orange-hover disabled:opacity-85 rounded-xl px-4 py-2" data-track="ui.life.goals.save">{saving ? t('common.saving') : t('common.save')}</button>
                 <button type="button" onClick={() => { setShowForm(false); setEditingId(null); setForm(EMPTY_FORM); setFormError(''); }} className="text-sm font-medium rounded-xl px-4 py-2 border life-goals-bordered" data-track="ui.life.goals.cancel">{t('common.cancel')}</button>
               </div>
             </form>

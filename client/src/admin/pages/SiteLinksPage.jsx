@@ -76,7 +76,7 @@ export default function SiteLinksPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen">
-        <div className="animate-spin w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full" />
+        <div className="animate-spin w-8 h-8 border-4 border-line-orange-500 border-t-transparent rounded-full" />
       </div>
     );
   }
@@ -97,7 +97,7 @@ export default function SiteLinksPage() {
     <div className="p-6 max-w-5xl mx-auto">
       <div className="flex items-start justify-between mb-8">
         <div>
-          <h1 className="text-white font-bold text-3xl mb-2 flex items-center gap-2">
+          <h1 className="text-fg-white font-bold text-3xl mb-2 flex items-center gap-2">
             <Link2 size={28} className="text-fg-orange-muted" />
             {t('siteLinks.pageTitle')}
           </h1>
@@ -106,7 +106,7 @@ export default function SiteLinksPage() {
         </div>
       </div>
 
-      <div className="bg-gray-800 border border-gray-700 rounded-xl p-6 space-y-6">
+      <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6 space-y-6">
         {LINK_FIELDS.map((field) => {
           const status = fieldStatus[field.key] || 'idle';
           return (
@@ -118,14 +118,14 @@ export default function SiteLinksPage() {
                   value={links[field.key]}
                   onChange={(e) => setLinks({ ...links, [field.key]: e.target.value })}
                   placeholder={field.placeholder}
-                  className="flex-1 px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white
-                             focus:outline-none focus:border-orange-500 text-sm"
+                  className="flex-1 px-4 py-2 bg-surf-gray-700 border border-line-gray-600 rounded-lg text-fg-white
+                             focus:outline-none focus:border-line-orange-500 text-sm"
                 />
                 <button
                   onClick={() => handleSaveField(field.key)}
                   disabled={status === 'saving'}
-                  className="flex items-center gap-2 px-4 py-2 bg-orange-600 hover:bg-orange-700
-                             text-white rounded-lg transition font-medium disabled:opacity-50 shrink-0"
+                  className="flex items-center gap-2 px-4 py-2 bg-orange-600 hover:bg-surf-orange-700
+                             text-fg-white rounded-lg transition font-medium disabled:opacity-85 shrink-0"
                 >
                   {status === 'saved' ? <CheckCircle size={16} /> : <Save size={16} />}
                   {status === 'saving' ? t('siteLinks.saving') : t('siteLinks.save')}

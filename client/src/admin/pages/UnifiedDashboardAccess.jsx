@@ -94,7 +94,7 @@ function warningsText(didit, t) {
 function DiditCard({ userId, t, language }) {
   const didit = useIdentitySummary(userId);
   if (didit === undefined) {
-    return <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{t(`${K}.didit.loading`)}</p>;
+    return <p className="mt-2 text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.didit.loading`)}</p>;
   }
   const verified = didit?.status === 'verified';
   const fresh = verified && didit.freshness === 'fresh';
@@ -107,13 +107,13 @@ function DiditCard({ userId, t, language }) {
         </span>
       </div>
       <dl className="mt-2 space-y-1">
-        <div className="flex justify-between gap-2"><dt className="text-gray-500 dark:text-gray-400">{t(`${K}.didit.nameMatches`)}</dt><dd className="font-semibold text-gray-900 dark:text-white">{didit?.nameMatchesAccount === true ? t('common.yes') : didit?.nameMatchesAccount === false ? t('common.no') : t(`${K}.didit.notAvailable`)}</dd></div>
-        <div className="flex justify-between gap-2"><dt className="text-gray-500 dark:text-gray-400">{t(`${K}.didit.documentType`)}</dt><dd className="font-semibold text-gray-900 dark:text-white">{didit?.documentType && didit.documentType !== 'not_available' ? didit.documentType : t(`${K}.didit.notAvailable`)}</dd></div>
-        <div className="flex justify-between gap-2"><dt className="text-gray-500 dark:text-gray-400">{t(`${K}.didit.verifiedAt`)}</dt><dd className="font-semibold text-gray-900 dark:text-white">{didit?.verifiedAt ? formatDate(didit.verifiedAt, language) : t(`${K}.didit.notAvailable`)}</dd></div>
-        <div className="flex justify-between gap-2"><dt className="text-gray-500 dark:text-gray-400">{t(`${K}.didit.warnings`)}</dt><dd className="text-right font-semibold text-gray-900 dark:text-white">{warningsText(didit, t)}</dd></div>
-        <div className="flex justify-between gap-2"><dt className="text-gray-500 dark:text-gray-400">{t(`${K}.didit.duplicate`)}</dt><dd className="font-semibold text-gray-900 dark:text-white">{didit?.duplicate === true ? t(`${K}.didit.duplicateYes`) : didit?.duplicate === false ? t(`${K}.didit.duplicateNo`) : t(`${K}.didit.notAvailable`)}</dd></div>
+        <div className="flex justify-between gap-2"><dt className="text-fg-gray-muted dark:text-gray-400">{t(`${K}.didit.nameMatches`)}</dt><dd className="font-semibold text-gray-900 dark:text-white">{didit?.nameMatchesAccount === true ? t('common.yes') : didit?.nameMatchesAccount === false ? t('common.no') : t(`${K}.didit.notAvailable`)}</dd></div>
+        <div className="flex justify-between gap-2"><dt className="text-fg-gray-muted dark:text-gray-400">{t(`${K}.didit.documentType`)}</dt><dd className="font-semibold text-gray-900 dark:text-white">{didit?.documentType && didit.documentType !== 'not_available' ? didit.documentType : t(`${K}.didit.notAvailable`)}</dd></div>
+        <div className="flex justify-between gap-2"><dt className="text-fg-gray-muted dark:text-gray-400">{t(`${K}.didit.verifiedAt`)}</dt><dd className="font-semibold text-gray-900 dark:text-white">{didit?.verifiedAt ? formatDate(didit.verifiedAt, language) : t(`${K}.didit.notAvailable`)}</dd></div>
+        <div className="flex justify-between gap-2"><dt className="text-fg-gray-muted dark:text-gray-400">{t(`${K}.didit.warnings`)}</dt><dd className="text-right font-semibold text-gray-900 dark:text-white">{warningsText(didit, t)}</dd></div>
+        <div className="flex justify-between gap-2"><dt className="text-fg-gray-muted dark:text-gray-400">{t(`${K}.didit.duplicate`)}</dt><dd className="font-semibold text-gray-900 dark:text-white">{didit?.duplicate === true ? t(`${K}.didit.duplicateYes`) : didit?.duplicate === false ? t(`${K}.didit.duplicateNo`) : t(`${K}.didit.notAvailable`)}</dd></div>
       </dl>
-      <p className="mt-2 text-[11px] text-gray-500 dark:text-gray-400">{t(`${K}.didit.minimalVisibility`)}</p>
+      <p className="mt-2 text-[11px] text-fg-gray-muted dark:text-gray-400">{t(`${K}.didit.minimalVisibility`)}</p>
     </div>
   );
 }
@@ -161,11 +161,11 @@ function InviteRequestRow({ r, t, language, currentAdminId, onDone, featureName 
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-[12rem] flex-1">
           <p className="font-semibold text-gray-900 dark:text-white">{r.name || r.email}</p>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
+          <p className="text-xs text-fg-gray-muted dark:text-gray-400">
             {featureName(r.feature_key)} · {formatDate(r.created_at, language)}
             {r.note ? ` · “${r.note}”` : ''}
           </p>
-          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          <p className="mt-1 text-xs text-fg-gray-muted dark:text-gray-400">
             {r.invite_status ? t(`${K}.queue.inviteStatus.${r.invite_status}`, { defaultValue: r.invite_status }) : t(`${K}.queue.noInvite`)}
           </p>
           <p className="mt-1 text-xs font-semibold text-gray-900 dark:text-white">
@@ -193,7 +193,7 @@ function InviteRequestRow({ r, t, language, currentAdminId, onDone, featureName 
         <div className="flex flex-col items-end gap-2">
           <button
             type="button"
-            className="rounded-lg bg-orange-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-45"
+            className="rounded-lg bg-solid-orange px-3 py-1.5 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85"
             disabled={approveDisabled || busy}
             title={alreadyApproved ? t(`${K}.queue.alreadyApproved`) : ownRequest ? t(`${K}.queue.ownRequest`) : undefined}
             onClick={() => run(
@@ -207,7 +207,7 @@ function InviteRequestRow({ r, t, language, currentAdminId, onDone, featureName 
           </button>
           <button
             type="button"
-            className="rounded-lg border border-red-200 px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-900/20"
+            className="rounded-lg border border-line-red-200 px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-900/20"
             disabled={busy}
             onClick={() => setConfirm({ kind: 'deny', title: t(`${K}.queue.denyTitle`), message: t(`${K}.queue.denyBody`), cta: t(`${K}.queue.deny`) })}
           >
@@ -301,22 +301,22 @@ export default function UnifiedDashboardAccess({ features, requests, onReload })
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{t(`${K}.stats.pendingApprovals`)}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-fg-gray-muted dark:text-gray-400">{t(`${K}.stats.pendingApprovals`)}</p>
           <p className="mt-1 text-2xl font-extrabold text-gray-900 dark:text-white">{requests?.length ?? '—'}</p>
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{t(`${K}.stats.pendingInvites`)}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-fg-gray-muted dark:text-gray-400">{t(`${K}.stats.pendingInvites`)}</p>
           <p className="mt-1 text-2xl font-extrabold text-gray-900 dark:text-white">{invites === null ? '—' : invites.length}</p>
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{t(`${K}.stats.featuresByTier`)}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-fg-gray-muted dark:text-gray-400">{t(`${K}.stats.featuresByTier`)}</p>
           <p className="mt-1 text-2xl font-extrabold text-gray-900 dark:text-white">{summary.invite_only} / {summary.pro} / {summary.public}</p>
-          <p className="text-xs text-gray-500 dark:text-gray-400">{t(`${K}.stats.tierNote`, { inviteOnly: summary.invite_only, pro: summary.pro, public: summary.public, off: summary.off })}</p>
+          <p className="text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.stats.tierNote`, { inviteOnly: summary.invite_only, pro: summary.pro, public: summary.public, off: summary.off })}</p>
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{t(`${K}.stats.legalHolds`)}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-fg-gray-muted dark:text-gray-400">{t(`${K}.stats.legalHolds`)}</p>
           <p className="mt-1 text-2xl font-extrabold text-gray-900 dark:text-white">{held.length}</p>
-          <p className="text-xs text-gray-500 dark:text-gray-400">{t(`${K}.stats.legalHoldsNote`)}</p>
+          <p className="text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.stats.legalHoldsNote`)}</p>
         </div>
       </div>
 
@@ -327,13 +327,13 @@ export default function UnifiedDashboardAccess({ features, requests, onReload })
           its tier is shown, including the tier table below. */}
       <section className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900" aria-labelledby="ud-legal-hold-title">
         <h2 id="ud-legal-hold-title" className="text-base font-bold text-gray-900 dark:text-white">{t(`${K}.legalHold.title`)}</h2>
-        <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{t(`${K}.legalHold.hint`)}</p>
+        <p className="mt-0.5 text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.legalHold.hint`)}</p>
         {held.length === 0 ? (
-          <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">{t(`${K}.legalHold.none`)}</p>
+          <p className="mt-3 text-sm text-fg-gray-muted dark:text-gray-400">{t(`${K}.legalHold.none`)}</p>
         ) : (
           <ul className="mt-3 space-y-3">
             {held.map((f) => (
-              <li key={f.key} className="rounded-lg border border-orange-200 bg-orange-50 p-3 dark:border-orange-900 dark:bg-orange-900/10">
+              <li key={f.key} className="rounded-lg border border-line-orange-200 bg-orange-50 p-3 dark:border-orange-900 dark:bg-orange-900/10">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold text-gray-900 dark:text-white">{featureName(f.key)}</span>
                   <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${levelPill(f.effectiveLevel || f.level)}`}>{f.effectiveLevel || f.level}</span>
@@ -360,10 +360,10 @@ export default function UnifiedDashboardAccess({ features, requests, onReload })
       <section className="rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900" aria-labelledby="ud-queue-title">
         <div className="p-4 pb-0">
           <h2 id="ud-queue-title" className="text-base font-bold text-gray-900 dark:text-white">{t(`${K}.queue.title`)}</h2>
-          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{t(`${K}.queue.hint`)}</p>
+          <p className="mt-0.5 text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.queue.hint`)}</p>
         </div>
-        {requests === null ? <p className="p-4 text-sm text-gray-500 dark:text-gray-400">{t('common.loading')}</p> : null}
-        {requests && !requests.length ? <p className="p-4 text-sm text-gray-500 dark:text-gray-400">{t(`${K}.queue.none`)}</p> : null}
+        {requests === null ? <p className="p-4 text-sm text-fg-gray-muted dark:text-gray-400">{t('common.loading')}</p> : null}
+        {requests && !requests.length ? <p className="p-4 text-sm text-fg-gray-muted dark:text-gray-400">{t(`${K}.queue.none`)}</p> : null}
         {(requests || []).map((r) => (
           <InviteRequestRow key={r.id} r={r} t={t} language={language} currentAdminId={user?.id} onDone={onReload} featureName={featureName} />
         ))}
@@ -376,14 +376,14 @@ export default function UnifiedDashboardAccess({ features, requests, onReload })
       <section className="rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900" aria-labelledby="ud-provisioning-title">
         <div className="p-4 pb-0">
           <h2 id="ud-provisioning-title" className="text-base font-bold text-gray-900 dark:text-white">{t(`${K}.provisioning.title`)}</h2>
-          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{t(`${K}.provisioning.hint`)}</p>
+          <p className="mt-0.5 text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.provisioning.hint`)}</p>
         </div>
-        {provisioning === null ? <p className="p-4 text-sm text-gray-500 dark:text-gray-400">{t('common.loading')}</p> : null}
-        {provisioning && !provisioning.length ? <p className="p-4 text-sm text-gray-500 dark:text-gray-400">{t(`${K}.provisioning.none`)}</p> : null}
+        {provisioning === null ? <p className="p-4 text-sm text-fg-gray-muted dark:text-gray-400">{t('common.loading')}</p> : null}
+        {provisioning && !provisioning.length ? <p className="p-4 text-sm text-fg-gray-muted dark:text-gray-400">{t(`${K}.provisioning.none`)}</p> : null}
         {(provisioning || []).map((p) => (
           <div key={p.id} className="border-t border-gray-200 px-4 py-3 first:border-t-0 dark:border-gray-800">
             <p className="font-semibold text-gray-900 dark:text-white">{p.applicantName || p.applicantEmail || p.id}</p>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
+            <p className="text-xs text-fg-gray-muted dark:text-gray-400">
               {p.kind} · {p.intent || p.status} · {formatDate(p.createdAt, language)}
             </p>
           </div>
@@ -398,7 +398,7 @@ export default function UnifiedDashboardAccess({ features, requests, onReload })
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900" aria-labelledby="ud-invites-title">
           <h2 id="ud-invites-title" className="text-base font-bold text-gray-900 dark:text-white">{t(`${K}.invites.title`)}</h2>
-          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{t(`${K}.invites.hint`)}</p>
+          <p className="mt-0.5 text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.invites.hint`)}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <label className="sr-only" htmlFor="ud-invite-email">{t(`${K}.invites.email`)}</label>
             <input id="ud-invite-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="person@example.com" className="min-w-[11rem] flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white" />
@@ -410,13 +410,13 @@ export default function UnifiedDashboardAccess({ features, requests, onReload })
             <select id="ud-invite-expiry" value={inviteDays} onChange={(e) => setInviteDays(Number(e.target.value))} className="rounded-lg border border-gray-300 px-2 py-2 text-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white">
               {[7, 14, 30].map((d) => <option key={d} value={d}>{t(`${K}.invites.days`, { count: d })}</option>)}
             </select>
-            <button type="button" className="rounded-lg bg-orange-600 px-3 py-2 text-sm font-semibold text-white hover:bg-orange-700" onClick={sendInvite}>{t(`${K}.invites.send`)}</button>
+            <button type="button" className="rounded-lg bg-solid-orange px-3 py-2 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover" onClick={sendInvite}>{t(`${K}.invites.send`)}</button>
           </div>
-          {invites === null ? <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">{t('common.loading')}</p> : null}
-          {invites && !invites.length ? <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">{t(`${K}.invites.none`)}</p> : null}
+          {invites === null ? <p className="mt-3 text-sm text-fg-gray-muted dark:text-gray-400">{t('common.loading')}</p> : null}
+          {invites && !invites.length ? <p className="mt-3 text-sm text-fg-gray-muted dark:text-gray-400">{t(`${K}.invites.none`)}</p> : null}
           {(invites || []).length ? (
             <table className="mt-3 w-full text-sm">
-              <thead><tr className="text-left text-xs uppercase text-gray-500 dark:text-gray-400"><th className="py-1 pr-2">{t(`${K}.invites.email`)}</th><th className="py-1 pr-2">{t(`${K}.invites.feature`)}</th><th className="py-1 pr-2">{t(`${K}.invites.expires`)}</th><th className="py-1" /></tr></thead>
+              <thead><tr className="text-left text-xs uppercase text-fg-gray-muted dark:text-gray-400"><th className="py-1 pr-2">{t(`${K}.invites.email`)}</th><th className="py-1 pr-2">{t(`${K}.invites.feature`)}</th><th className="py-1 pr-2">{t(`${K}.invites.expires`)}</th><th className="py-1" /></tr></thead>
               <tbody>
                 {(invites || []).map((inv) => (
                   <tr key={inv.id} className="border-t border-gray-200 dark:border-gray-800">
@@ -429,14 +429,14 @@ export default function UnifiedDashboardAccess({ features, requests, onReload })
               </tbody>
             </table>
           ) : null}
-          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{t(`${K}.invites.revokeNote`)}</p>
+          <p className="mt-2 text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.invites.revokeNote`)}</p>
         </section>
 
         <section className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900" aria-labelledby="ud-tiers-title">
           <h2 id="ud-tiers-title" className="text-base font-bold text-gray-900 dark:text-white">{t(`${K}.tiers.title`)}</h2>
-          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{t(`${K}.tiers.hint`)}</p>
+          <p className="mt-0.5 text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.tiers.hint`)}</p>
           <table className="mt-3 w-full text-sm">
-            <thead><tr className="text-left text-xs uppercase text-gray-500 dark:text-gray-400"><th className="py-1 pr-2">{t(`${K}.tiers.feature`)}</th><th className="py-1 pr-2">{t(`${K}.tiers.tier`)}</th><th className="py-1">{t(`${K}.tiers.change`)}</th></tr></thead>
+            <thead><tr className="text-left text-xs uppercase text-fg-gray-muted dark:text-gray-400"><th className="py-1 pr-2">{t(`${K}.tiers.feature`)}</th><th className="py-1 pr-2">{t(`${K}.tiers.tier`)}</th><th className="py-1">{t(`${K}.tiers.change`)}</th></tr></thead>
             <tbody>
               {(features || []).map((f) => {
                 const level = f.effectiveLevel || f.level;
@@ -449,7 +449,7 @@ export default function UnifiedDashboardAccess({ features, requests, onReload })
                   <tr key={f.key} className="border-t border-gray-200 align-top dark:border-gray-800">
                     <td className="py-2 pr-2">
                       <span className="font-semibold text-gray-900 dark:text-white">{featureName(f.key)}</span>
-                      <span className="block text-xs text-gray-500 dark:text-gray-400">{t(`${K}.tiers.pendingRequests`, { count: f.counts?.pendingRequests || 0 })}</span>
+                      <span className="block text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.tiers.pendingRequests`, { count: f.counts?.pendingRequests || 0 })}</span>
                       {heldNow ? <span className="mt-1 block text-xs font-semibold text-orange-700 dark:text-orange-300">{t(`${K}.legalHold.reason`, { reason: f.legalHold.reason || '' })}</span> : null}
                     </td>
                     <td className="py-2 pr-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${levelPill(level)}`}>{level}</span></td>
@@ -457,15 +457,15 @@ export default function UnifiedDashboardAccess({ features, requests, onReload })
                       {f.pendingChange ? (
                         <span className="block text-xs">
                           <span className="font-semibold text-gray-900 dark:text-white">{t(`${K}.tiers.pendingChange`, { count: f.pendingChange.approvals || 1, total: 2 })}</span>
-                          <span className="block text-gray-500 dark:text-gray-400">{t(`${K}.tiers.pendingChangeDetail`, { from: f.pendingChange.fromLevel, to: f.pendingChange.toLevel })}</span>
+                          <span className="block text-fg-gray-muted dark:text-gray-400">{t(`${K}.tiers.pendingChangeDetail`, { from: f.pendingChange.fromLevel, to: f.pendingChange.toLevel })}</span>
                           <span className="mt-1 flex gap-2">
-                            <button type="button" className="rounded-lg bg-orange-600 px-2 py-1 text-xs font-semibold text-white" onClick={() => run(() => approveAccessChange(f.pendingChange.id), t(`${K}.toast.tierApproved`))}>{t(`${K}.tiers.approve`)}</button>
+                            <button type="button" className="rounded-lg bg-solid-orange px-2 py-1 text-xs font-semibold text-on-solid" onClick={() => run(() => approveAccessChange(f.pendingChange.id), t(`${K}.toast.tierApproved`))}>{t(`${K}.tiers.approve`)}</button>
                             <button type="button" className="rounded-lg border border-gray-300 px-2 py-1 text-xs font-semibold dark:border-gray-700" onClick={() => setConfirm({ kind: 'rejectChange', id: f.pendingChange.id, title: t(`${K}.tiers.rejectTitle`), message: t(`${K}.tiers.rejectBody`), cta: t(`${K}.tiers.reject`) })}>{t(`${K}.tiers.reject`)}</button>
                           </span>
                         </span>
                       ) : (
                         <span className="flex flex-wrap gap-2">
-                          {up ? <button type="button" className="rounded-lg border border-gray-300 px-2 py-1 text-xs font-semibold disabled:opacity-45 dark:border-gray-700" disabled={upBlocked} title={upBlocked ? t(`${K}.tiers.heldBlocksGraduation`) : undefined} onClick={() => setConfirm({ kind: 'level', key: f.key, level: up, title: t(`${K}.tiers.proposeTitle`, { name: featureName(f.key) }), message: t(`${K}.tiers.proposeBody`, { from: level, to: up }), cta: t(`${K}.tiers.propose`) })}>{t(`${K}.tiers.graduateTo`, { level: up })}</button> : null}
+                          {up ? <button type="button" className="rounded-lg border border-gray-300 px-2 py-1 text-xs font-semibold disabled:opacity-85 dark:border-gray-700" disabled={upBlocked} title={upBlocked ? t(`${K}.tiers.heldBlocksGraduation`) : undefined} onClick={() => setConfirm({ kind: 'level', key: f.key, level: up, title: t(`${K}.tiers.proposeTitle`, { name: featureName(f.key) }), message: t(`${K}.tiers.proposeBody`, { from: level, to: up }), cta: t(`${K}.tiers.propose`) })}>{t(`${K}.tiers.graduateTo`, { level: up })}</button> : null}
                           {down ? <button type="button" className="rounded-lg border border-gray-300 px-2 py-1 text-xs font-semibold dark:border-gray-700" onClick={() => setConfirm({ kind: 'level', key: f.key, level: down, title: t(`${K}.tiers.proposeTitle`, { name: featureName(f.key) }), message: t(`${K}.tiers.proposeBody`, { from: level, to: down }), cta: t(`${K}.tiers.propose`) })}>{t(`${K}.tiers.demoteTo`, { level: down })}</button> : null}
                           {heldNow ? null : (
                             <button type="button" className="rounded-lg border border-gray-300 px-2 py-1 text-xs font-semibold dark:border-gray-700" onClick={() => setConfirm({ kind: 'setHold', key: f.key, title: t(`${K}.legalHold.setTitle`, { name: featureName(f.key) }), message: t(`${K}.legalHold.setBody`), cta: t(`${K}.legalHold.set`) })}>{t(`${K}.legalHold.set`)}</button>
@@ -478,25 +478,25 @@ export default function UnifiedDashboardAccess({ features, requests, onReload })
               })}
             </tbody>
           </table>
-          <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{t(`${K}.tiers.footnote`)}</p>
+          <p className="mt-2 text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.tiers.footnote`)}</p>
         </section>
       </div>
 
       <section className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900" aria-labelledby="ud-audit-title">
         <h2 id="ud-audit-title" className="text-base font-bold text-gray-900 dark:text-white">{t(`${K}.audit.title`)}</h2>
-        <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{t(`${K}.audit.hint`)}</p>
-        {audit === null ? <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">{t('common.loading')}</p> : null}
-        {audit && !audit.length ? <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">{t(`${K}.audit.none`)}</p> : null}
+        <p className="mt-0.5 text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.audit.hint`)}</p>
+        {audit === null ? <p className="mt-3 text-sm text-fg-gray-muted dark:text-gray-400">{t('common.loading')}</p> : null}
+        {audit && !audit.length ? <p className="mt-3 text-sm text-fg-gray-muted dark:text-gray-400">{t(`${K}.audit.none`)}</p> : null}
         {(audit || []).length ? (
           <table className="mt-3 w-full text-sm">
-            <thead><tr className="text-left text-xs uppercase text-gray-500 dark:text-gray-400"><th className="py-1 pr-2">{t(`${K}.audit.when`)}</th><th className="py-1 pr-2">{t(`${K}.audit.admin`)}</th><th className="py-1 pr-2">{t(`${K}.audit.feature`)}</th><th className="py-1">{t(`${K}.audit.action`)}</th></tr></thead>
+            <thead><tr className="text-left text-xs uppercase text-fg-gray-muted dark:text-gray-400"><th className="py-1 pr-2">{t(`${K}.audit.when`)}</th><th className="py-1 pr-2">{t(`${K}.audit.admin`)}</th><th className="py-1 pr-2">{t(`${K}.audit.feature`)}</th><th className="py-1">{t(`${K}.audit.action`)}</th></tr></thead>
             <tbody>
               {(audit || []).map((e) => (
                 <tr key={e.id} className="border-t border-gray-200 dark:border-gray-800">
-                  <td className="whitespace-nowrap py-2 pr-2 text-xs text-gray-500 dark:text-gray-400">{formatDate(e.created_at, language)}</td>
+                  <td className="whitespace-nowrap py-2 pr-2 text-xs text-fg-gray-muted dark:text-gray-400">{formatDate(e.created_at, language)}</td>
                   <td className="py-2 pr-2 text-xs text-gray-900 dark:text-white">{e.admin_name || '—'}</td>
                   <td className="py-2 pr-2 text-xs text-gray-900 dark:text-white">{e.feature_key ? featureName(e.feature_key) : '—'}</td>
-                  <td className="py-2 text-xs"><span className="font-semibold text-gray-900 dark:text-white">{t(`${K}.audit.actions.${String(e.action).replace('access_control.', '')}`, { defaultValue: e.action })}</span><span className="block text-gray-500 dark:text-gray-400">{e.description}</span></td>
+                  <td className="py-2 text-xs"><span className="font-semibold text-gray-900 dark:text-white">{t(`${K}.audit.actions.${String(e.action).replace('access_control.', '')}`, { defaultValue: e.action })}</span><span className="block text-fg-gray-muted dark:text-gray-400">{e.description}</span></td>
                 </tr>
               ))}
             </tbody>

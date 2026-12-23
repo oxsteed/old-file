@@ -87,15 +87,15 @@ export default function RegionForm({ region, onSaved, onCancel }) {
   };
 
   const inputCls =
-    'w-full px-3 py-2 rounded-md bg-gray-900 border border-gray-700 ' +
-    'text-fg-gray-strong placeholder-gray-500 focus:outline-none ' +
-    'focus:border-orange-500 focus:ring-1 focus:ring-orange-500';
+    'w-full px-3 py-2 rounded-md bg-surf-gray-900 border border-line-gray-700 ' +
+    'text-fg-gray-strong placeholder:text-fg-gray-muted focus:outline-none ' +
+    'focus:border-line-orange-500 focus:ring-1 focus:ring-line-orange-500';
   const labelCls = 'block text-xs font-medium text-fg-gray-muted mb-1';
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       {serverError && (
-        <div className="flex items-start gap-2 p-3 rounded-md bg-red-950 border border-red-800 text-fg-red text-sm">
+        <div className="flex items-start gap-2 p-3 rounded-md bg-surf-red-950 border border-line-red-800 text-fg-red text-sm">
           <AlertCircle size={16} className="flex-shrink-0 mt-0.5" />
           <span>{serverError}</span>
         </div>
@@ -122,7 +122,7 @@ export default function RegionForm({ region, onSaved, onCancel }) {
             includeBlank
             className={inputCls}
           />
-          <p className="text-xs text-gray-500 mt-1">{t('regionForm.countryHint')}</p>
+          <p className="text-xs text-fg-gray-muted mt-1">{t('regionForm.countryHint')}</p>
         </div>
         <div>
           <label className={labelCls}>{t('regionForm.boundaryType')}</label>
@@ -163,13 +163,13 @@ export default function RegionForm({ region, onSaved, onCancel }) {
         <CountryOnlyEditor boundary={boundary} setBoundary={setBoundary} t={t} />
       )}
 
-      <div className="flex items-center justify-end gap-3 pt-2 border-t border-gray-800">
+      <div className="flex items-center justify-end gap-3 pt-2 border-t border-line-gray-800">
         {onCancel && (
           <button
             type="button"
             onClick={onCancel}
             disabled={submitting}
-            className="px-4 py-2 rounded-md text-sm text-fg-gray hover:text-white"
+            className="px-4 py-2 rounded-md text-sm text-fg-gray hover:text-fg-white"
           >
             {t('regionForm.cancel')}
           </button>
@@ -177,7 +177,7 @@ export default function RegionForm({ region, onSaved, onCancel }) {
         <button
           type="submit"
           disabled={submitting}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium bg-orange-600 hover:bg-orange-500 text-white disabled:opacity-50"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium bg-solid-orange hover:bg-solid-orange-hover text-on-solid disabled:opacity-85"
         >
           {submitting && <Loader2 size={16} className="animate-spin" />}
           {submitting ? t('regionForm.saving') : (editing ? t('regionForm.updateRegion') : t('regionForm.createRegion'))}
@@ -221,15 +221,15 @@ function ZipRangeEditor({ boundary, setBoundary, t }) {
           <div key={i} className="flex items-center gap-2">
             <input
               type="number"
-              className="flex-1 px-2 py-1.5 rounded bg-gray-900 border border-gray-700 text-fg-gray-strong text-sm"
+              className="flex-1 px-2 py-1.5 rounded bg-surf-gray-900 border border-line-gray-700 text-fg-gray-strong text-sm"
               value={r.start}
               onChange={e => update(i, 'start', e.target.value)}
               placeholder={t('regionForm.start')}
             />
-            <span className="text-gray-500">–</span>
+            <span className="text-fg-gray-muted">–</span>
             <input
               type="number"
-              className="flex-1 px-2 py-1.5 rounded bg-gray-900 border border-gray-700 text-fg-gray-strong text-sm"
+              className="flex-1 px-2 py-1.5 rounded bg-surf-gray-900 border border-line-gray-700 text-fg-gray-strong text-sm"
               value={r.end}
               onChange={e => update(i, 'end', e.target.value)}
               placeholder={t('regionForm.end')}
@@ -237,7 +237,7 @@ function ZipRangeEditor({ boundary, setBoundary, t }) {
             <button
               type="button"
               onClick={() => remove(i)}
-              className="p-1.5 rounded text-gray-500 hover:text-fg-red-muted hover:bg-red-950"
+              className="p-1.5 rounded text-fg-gray-muted hover:text-fg-red-muted hover:bg-surf-red-950"
               disabled={boundary.ranges.length === 1}
             >
               <Trash2 size={14} />
@@ -284,14 +284,14 @@ function CityStateEditor({ boundary, setBoundary, t }) {
           <div key={i} className="flex items-center gap-2">
             <input
               type="text"
-              className="flex-1 px-2 py-1.5 rounded bg-gray-900 border border-gray-700 text-fg-gray-strong text-sm"
+              className="flex-1 px-2 py-1.5 rounded bg-surf-gray-900 border border-line-gray-700 text-fg-gray-strong text-sm"
               value={e.city}
               onChange={ev => update(i, 'city', ev.target.value)}
               placeholder={t('regionForm.city')}
             />
             <input
               type="text"
-              className="w-20 px-2 py-1.5 rounded bg-gray-900 border border-gray-700 text-fg-gray-strong text-sm"
+              className="w-20 px-2 py-1.5 rounded bg-surf-gray-900 border border-line-gray-700 text-fg-gray-strong text-sm"
               value={e.state}
               onChange={ev => update(i, 'state', ev.target.value)}
               maxLength={2}
@@ -300,7 +300,7 @@ function CityStateEditor({ boundary, setBoundary, t }) {
             <button
               type="button"
               onClick={() => remove(i)}
-              className="p-1.5 rounded text-gray-500 hover:text-fg-red-muted hover:bg-red-950"
+              className="p-1.5 rounded text-fg-gray-muted hover:text-fg-red-muted hover:bg-surf-red-950"
               disabled={boundary.entries.length === 1}
             >
               <Trash2 size={14} />
@@ -332,8 +332,8 @@ function CountryRegionEditor({ boundary, setBoundary, t }) {
   });
 
   const cellCls =
-    'w-full px-2 py-1.5 rounded bg-gray-900 border border-gray-700 ' +
-    'text-fg-gray-strong text-sm focus:outline-none focus:border-orange-500';
+    'w-full px-2 py-1.5 rounded bg-surf-gray-900 border border-line-gray-700 ' +
+    'text-fg-gray-strong text-sm focus:outline-none focus:border-line-orange-500';
 
   return (
     <section>
@@ -370,7 +370,7 @@ function CountryRegionEditor({ boundary, setBoundary, t }) {
             <button
               type="button"
               onClick={() => remove(i)}
-              className="p-1.5 rounded text-gray-500 hover:text-fg-red-muted hover:bg-red-950"
+              className="p-1.5 rounded text-fg-gray-muted hover:text-fg-red-muted hover:bg-surf-red-950"
               disabled={boundary.entries.length === 1}
             >
               <Trash2 size={14} />
@@ -398,8 +398,8 @@ function CountryOnlyEditor({ boundary, setBoundary, t }) {
   });
 
   const cellCls =
-    'w-full px-2 py-1.5 rounded bg-gray-900 border border-gray-700 ' +
-    'text-fg-gray-strong text-sm focus:outline-none focus:border-orange-500';
+    'w-full px-2 py-1.5 rounded bg-surf-gray-900 border border-line-gray-700 ' +
+    'text-fg-gray-strong text-sm focus:outline-none focus:border-line-orange-500';
 
   return (
     <section>
@@ -427,7 +427,7 @@ function CountryOnlyEditor({ boundary, setBoundary, t }) {
             <button
               type="button"
               onClick={() => remove(i)}
-              className="p-1.5 rounded text-gray-500 hover:text-fg-red-muted hover:bg-red-950"
+              className="p-1.5 rounded text-fg-gray-muted hover:text-fg-red-muted hover:bg-surf-red-950"
               disabled={boundary.countries.length === 1}
             >
               <Trash2 size={14} />
@@ -442,8 +442,8 @@ function CountryOnlyEditor({ boundary, setBoundary, t }) {
 function GeoRadiusEditor({ boundary, setBoundary, t }) {
   const labelCls = 'block text-xs font-medium text-fg-gray-muted mb-1';
   const inputCls =
-    'w-full px-3 py-2 rounded-md bg-gray-900 border border-gray-700 ' +
-    'text-fg-gray-strong focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500';
+    'w-full px-3 py-2 rounded-md bg-surf-gray-900 border border-line-gray-700 ' +
+    'text-fg-gray-strong focus:outline-none focus:border-line-orange-500 focus:ring-1 focus:ring-line-orange-500';
 
   return (
     <section className="grid grid-cols-1 md:grid-cols-3 gap-4">

@@ -41,7 +41,7 @@ function TableHead({ columns }) {
     <thead>
       <tr className="border-b border-gray-200 dark:border-gray-800">
         {columns.map((c) => (
-          <th key={c} className="px-5 py-2.5 text-left text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wide">{c}</th>
+          <th key={c} className="px-5 py-2.5 text-left text-xs font-semibold text-fg-gray dark:text-gray-400 uppercase tracking-wide">{c}</th>
         ))}
       </tr>
     </thead>
@@ -51,10 +51,10 @@ function TableHead({ columns }) {
 function StatusBadge({ status }) {
   const { t } = useTranslation();
   const styles = {
-    deployed:   'bg-green-900 text-fg-green',
-    rolled_back: 'bg-yellow-900 text-fg-yellow',
-    failed:     'bg-red-900 text-fg-red',
-    applied:    'bg-green-900 text-fg-green',
+    deployed:   'bg-surf-green-900 text-fg-green',
+    rolled_back: 'bg-surf-yellow-900 text-fg-yellow',
+    failed:     'bg-surf-red-900 text-fg-red',
+    applied:    'bg-surf-green-900 text-fg-green',
   };
   return (
     <span className={`px-2 py-0.5 text-xs rounded-full font-medium ${styles[status] || 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'}`}>
@@ -86,19 +86,19 @@ function CurrentReleasePanel() {
       <PanelTitle>{t('wsReliability.currentRelease.title')}</PanelTitle>
       <dl className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2 text-sm">
         <div>
-          <dt className="text-xs font-semibold text-gray-600 dark:text-gray-400">{t('wsReliability.currentRelease.release')}</dt>
+          <dt className="text-xs font-semibold text-fg-gray dark:text-gray-400">{t('wsReliability.currentRelease.release')}</dt>
           <dd className="text-gray-900 dark:text-white font-mono">{current?.release || '-'}</dd>
         </div>
         <div>
-          <dt className="text-xs font-semibold text-gray-600 dark:text-gray-400">{t('wsReliability.currentRelease.gitSha')}</dt>
+          <dt className="text-xs font-semibold text-fg-gray dark:text-gray-400">{t('wsReliability.currentRelease.gitSha')}</dt>
           <dd className="text-gray-900 dark:text-white font-mono">{shortSha(current?.gitSha)}</dd>
         </div>
         <div>
-          <dt className="text-xs font-semibold text-gray-600 dark:text-gray-400">{t('wsReliability.currentRelease.deploymentId')}</dt>
+          <dt className="text-xs font-semibold text-fg-gray dark:text-gray-400">{t('wsReliability.currentRelease.deploymentId')}</dt>
           <dd className="text-gray-900 dark:text-white font-mono">{current?.deploymentId || '-'}</dd>
         </div>
         <div>
-          <dt className="text-xs font-semibold text-gray-600 dark:text-gray-400">{t('wsReliability.currentRelease.lastRecorded')}</dt>
+          <dt className="text-xs font-semibold text-fg-gray dark:text-gray-400">{t('wsReliability.currentRelease.lastRecorded')}</dt>
           <dd className="text-gray-900 dark:text-white">
             {lastRecorded
               ? `${lastRecorded.version || ''} (${shortSha(lastRecorded.commit_sha)}) · ${lastRecorded.status} · ${ts(lastRecorded.deployed_at)}`
@@ -107,7 +107,7 @@ function CurrentReleasePanel() {
         </div>
       </dl>
       {lastKnownGood && (mismatch ? (
-        <p role="alert" className="flex items-start gap-2 text-sm text-fg-amber bg-amber-950/40 border border-amber-900/60 rounded-md px-3 py-2">
+        <p role="alert" className="flex items-start gap-2 text-sm text-fg-amber bg-amber-500/14 border border-amber-900/60 rounded-md px-3 py-2">
           <AlertTriangle size={16} className="shrink-0 mt-0.5" />
           {t('wsReliability.currentRelease.mismatch', {
             recorded: shortSha(lastKnownGood.commit_sha),
@@ -158,11 +158,11 @@ function ReleasesTab() {
     <div className="space-y-4">
       <CurrentReleasePanel />
       <div className="flex items-center justify-between">
-        <p className="text-sm text-gray-600 dark:text-gray-400">{t('wsReliability.releases.manualNote')}</p>
+        <p className="text-sm text-fg-gray dark:text-gray-400">{t('wsReliability.releases.manualNote')}</p>
         <button
           type="button"
           onClick={() => setShowForm((v) => !v)}
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium text-white bg-purple-600 hover:bg-purple-500"
+          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium text-on-solid bg-solid-purple hover:bg-solid-purple-hover"
         >
           <Plus size={15} /> {t('wsReliability.releases.record')}
         </button>
@@ -172,29 +172,29 @@ function ReleasesTab() {
         <Panel className="p-5">
           <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">{t('wsReliability.releases.version')}</label>
+              <label className="block text-xs font-semibold text-fg-gray dark:text-gray-400 mb-1.5">{t('wsReliability.releases.version')}</label>
               <input
                 value={form.version}
                 onChange={(e) => setForm({ ...form, version: e.target.value })}
                 placeholder="v2.14.0"
-                className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
+                className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-purple-500"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">{t('wsReliability.releases.commitSha')}</label>
+              <label className="block text-xs font-semibold text-fg-gray dark:text-gray-400 mb-1.5">{t('wsReliability.releases.commitSha')}</label>
               <input
                 value={form.commit_sha}
                 onChange={(e) => setForm({ ...form, commit_sha: e.target.value })}
                 placeholder="a1b2c3d4..."
-                className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
+                className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-purple-500"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">{t('wsReliability.releases.statusLabel')}</label>
+              <label className="block text-xs font-semibold text-fg-gray dark:text-gray-400 mb-1.5">{t('wsReliability.releases.statusLabel')}</label>
               <select
                 value={form.status}
                 onChange={(e) => setForm({ ...form, status: e.target.value })}
-                className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-purple-500"
+                className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-line-purple-500"
               >
                 {['deployed', 'rolled_back', 'failed'].map((s) => (
                   <option key={s} value={s}>{t(`wsReliability.status.${s}`)}</option>
@@ -202,13 +202,13 @@ function ReleasesTab() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">
-                {t('wsReliability.releases.notes')} <span className="text-gray-600">({t('common.optional')})</span>
+              <label className="block text-xs font-semibold text-fg-gray dark:text-gray-400 mb-1.5">
+                {t('wsReliability.releases.notes')} <span className="text-fg-gray">({t('common.optional')})</span>
               </label>
               <input
                 value={form.notes}
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
+                className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-purple-500"
               />
             </div>
             {formError && (
@@ -225,7 +225,7 @@ function ReleasesTab() {
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium text-white bg-purple-600 hover:bg-purple-500 disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium text-on-solid bg-solid-purple hover:bg-solid-purple-hover disabled:opacity-85"
               >
                 {saving && <Loader2 size={15} className="animate-spin" />}
                 {t('wsReliability.releases.save')}
@@ -235,7 +235,7 @@ function ReleasesTab() {
         </Panel>
       )}
 
-      {loading && <p className="text-sm text-gray-500">{t('common.loading')}</p>}
+      {loading && <p className="text-sm text-fg-gray-muted">{t('common.loading')}</p>}
       {error && <AdminErrorState onRetry={reload} />}
       {!loading && !error && (
         <Panel>
@@ -255,18 +255,18 @@ function ReleasesTab() {
                     <td className="px-5 py-3 font-medium text-gray-900 dark:text-white">{r.version}</td>
                     <td className="px-5 py-3 font-mono text-gray-700 dark:text-gray-300" title={r.commit_sha}>{shortSha(r.commit_sha)}</td>
                     <td className="px-5 py-3"><StatusBadge status={r.status} /></td>
-                    <td className="px-5 py-3 text-gray-600 dark:text-gray-400">{ts(r.deployed_at)}</td>
+                    <td className="px-5 py-3 text-fg-gray dark:text-gray-400">{ts(r.deployed_at)}</td>
                     {/* Slice C item 32 (Q6): auto-recorded at startup vs manual. */}
-                    <td className="px-5 py-3 text-gray-600 dark:text-gray-400">
+                    <td className="px-5 py-3 text-fg-gray dark:text-gray-400">
                       {r.source === 'auto'
                         ? t('wsReliability.releases.sourceAuto')
                         : t('wsReliability.releases.sourceManual')}
                     </td>
-                    <td className="px-5 py-3 text-gray-600 dark:text-gray-400 max-w-xs truncate">{r.notes || '-'}</td>
+                    <td className="px-5 py-3 text-fg-gray dark:text-gray-400 max-w-xs truncate">{r.notes || '-'}</td>
                   </tr>
                 ))}
                 {(!data || data.length === 0) && (
-                  <tr><td colSpan={6} className="px-5 py-8 text-center text-gray-500">{t('wsReliability.releases.empty')}</td></tr>
+                  <tr><td colSpan={6} className="px-5 py-8 text-center text-fg-gray-muted">{t('wsReliability.releases.empty')}</td></tr>
                 )}
               </tbody>
             </table>
@@ -289,7 +289,7 @@ function MigrationsTab() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-gray-600 dark:text-gray-400">{t('wsReliability.migrations.note')}</p>
+        <p className="text-sm text-fg-gray dark:text-gray-400">{t('wsReliability.migrations.note')}</p>
         <button
           type="button"
           onClick={reload}
@@ -298,7 +298,7 @@ function MigrationsTab() {
           <RefreshCw size={15} /> {t('common.refresh')}
         </button>
       </div>
-      {loading && <p className="text-sm text-gray-500">{t('common.loading')}</p>}
+      {loading && <p className="text-sm text-fg-gray-muted">{t('common.loading')}</p>}
       {error && <AdminErrorState onRetry={reload} />}
       {!loading && !error && (
         <Panel>
@@ -314,11 +314,11 @@ function MigrationsTab() {
                   <tr key={m.filename} className="border-b border-gray-200 dark:border-gray-800 last:border-0">
                     <td className="px-5 py-3 font-mono text-gray-700 dark:text-gray-200">{m.filename}</td>
                     <td className="px-5 py-3"><StatusBadge status={m.status} /></td>
-                    <td className="px-5 py-3 text-gray-600 dark:text-gray-400">{ts(m.applied_at)}</td>
+                    <td className="px-5 py-3 text-fg-gray dark:text-gray-400">{ts(m.applied_at)}</td>
                   </tr>
                 ))}
                 {(!data || data.length === 0) && (
-                  <tr><td colSpan={3} className="px-5 py-8 text-center text-gray-500">{t('wsReliability.migrations.empty')}</td></tr>
+                  <tr><td colSpan={3} className="px-5 py-8 text-center text-fg-gray-muted">{t('wsReliability.migrations.empty')}</td></tr>
                 )}
               </tbody>
             </table>
@@ -338,7 +338,7 @@ function HealthSummary() {
     return body;
   }, []);
 
-  if (loading) return <p className="text-sm text-gray-500">{t('common.loading')}</p>;
+  if (loading) return <p className="text-sm text-fg-gray-muted">{t('common.loading')}</p>;
   if (error) return <AdminErrorState title={t('wsReliability.integrations.healthFailed')} onRetry={reload} />;
   if (!data) return null;
 
@@ -353,7 +353,7 @@ function HealthSummary() {
           <p className="text-sm font-semibold text-gray-900 dark:text-white">
             {t(healthy ? 'wsReliability.integrations.healthy' : 'wsReliability.integrations.degraded')}
           </p>
-          <p className="text-xs text-gray-500">{t('wsReliability.integrations.healthCheckedAt', { when: ts(data.timestamp) })}</p>
+          <p className="text-xs text-fg-gray-muted">{t('wsReliability.integrations.healthCheckedAt', { when: ts(data.timestamp) })}</p>
         </div>
       </div>
       {(data.alerts || []).length > 0 && (
@@ -404,7 +404,7 @@ function DeadLetterPanel() {
         <select
           value={queue}
           onChange={(e) => setQueue(e.target.value)}
-          className="px-3 py-1.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-purple-500"
+          className="px-3 py-1.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-line-purple-500"
         >
           {QUEUE_KEYS.map((q) => <option key={q} value={q}>{q}</option>)}
         </select>
@@ -416,7 +416,7 @@ function DeadLetterPanel() {
           <RefreshCw size={14} /> {t('common.refresh')}
         </button>
       </div>
-      {loading && <p className="px-5 pb-5 text-sm text-gray-500">{t('common.loading')}</p>}
+      {loading && <p className="px-5 pb-5 text-sm text-fg-gray-muted">{t('common.loading')}</p>}
       {error && <div className="px-5 pb-5"><AdminErrorState onRetry={reload} /></div>}
       {!loading && !error && (
         <div className="overflow-x-auto">
@@ -430,13 +430,13 @@ function DeadLetterPanel() {
               {(data || []).map((job) => (
                 <tr key={job.id || job.jobId} className="border-b border-gray-200 dark:border-gray-800 last:border-0">
                   <td className="px-5 py-3 font-mono text-gray-700 dark:text-gray-200 text-xs">{job.id || job.jobId}</td>
-                  <td className="px-5 py-3 text-gray-600 dark:text-gray-400 max-w-md truncate">{job.error || job.reason || '-'}</td>
+                  <td className="px-5 py-3 text-fg-gray dark:text-gray-400 max-w-md truncate">{job.error || job.reason || '-'}</td>
                   <td className="px-5 py-3">
                     <button
                       type="button"
                       disabled={busy === (job.id || job.jobId)}
                       onClick={() => requeue(job.id || job.jobId)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium text-white bg-purple-600 hover:bg-purple-500 disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium text-on-solid bg-solid-purple hover:bg-solid-purple-hover disabled:opacity-85"
                     >
                       {busy === (job.id || job.jobId)
                         ? <Loader2 size={13} className="animate-spin" />
@@ -447,7 +447,7 @@ function DeadLetterPanel() {
                 </tr>
               ))}
               {(!data || data.length === 0) && (
-                <tr><td colSpan={3} className="px-5 py-8 text-center text-gray-500">{t('wsReliability.integrations.noDeadLetter')}</td></tr>
+                <tr><td colSpan={3} className="px-5 py-8 text-center text-fg-gray-muted">{t('wsReliability.integrations.noDeadLetter')}</td></tr>
               )}
             </tbody>
           </table>
@@ -481,18 +481,18 @@ function WebhookRetryPanel() {
   return (
     <Panel className="p-5">
       <PanelTitle>{t('wsReliability.integrations.webhookRetry')}</PanelTitle>
-      <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 mb-4">{t('wsReliability.integrations.webhookRetryNote')}</p>
+      <p className="text-sm text-fg-gray dark:text-gray-400 mt-1 mb-4">{t('wsReliability.integrations.webhookRetryNote')}</p>
       <form onSubmit={retry} className="flex flex-col sm:flex-row gap-2">
         <input
           value={deliveryId}
           onChange={(e) => setDeliveryId(e.target.value)}
           placeholder="delivery UUID"
-          className="flex-1 px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 font-mono focus:outline-none focus:border-purple-500"
+          className="flex-1 px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted font-mono focus:outline-none focus:border-line-purple-500"
         />
         <button
           type="submit"
           disabled={busy || !deliveryId.trim()}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium text-white bg-purple-600 hover:bg-purple-500 disabled:opacity-50"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium text-on-solid bg-solid-purple hover:bg-solid-purple-hover disabled:opacity-85"
         >
           {busy ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
           {t('wsReliability.integrations.retry')}
@@ -527,7 +527,7 @@ function BudgetsTab() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-gray-600 dark:text-gray-400">{t('wsReliability.budgets.note')}</p>
+        <p className="text-sm text-fg-gray dark:text-gray-400">{t('wsReliability.budgets.note')}</p>
         <button
           type="button"
           onClick={reload}
@@ -536,7 +536,7 @@ function BudgetsTab() {
           <RefreshCw size={15} /> {t('common.refresh')}
         </button>
       </div>
-      {loading && <p className="text-sm text-gray-500">{t('common.loading')}</p>}
+      {loading && <p className="text-sm text-fg-gray-muted">{t('common.loading')}</p>}
       {error && <AdminErrorState onRetry={reload} />}
       {!loading && !error && (
         <Panel>
@@ -558,15 +558,15 @@ function BudgetsTab() {
                     <td className="px-5 py-3">
                       <span className={`px-2 py-0.5 text-xs rounded-full font-medium ${
                         (b.state?.active ?? 0) >= (b.config?.maxConcurrent ?? Infinity)
-                          ? 'bg-red-900 text-fg-red'
+                          ? 'bg-surf-red-900 text-fg-red'
                           : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'
                       }`}>
                         {b.state?.active ?? '-'}
                       </span>
                     </td>
                     <td className="px-5 py-3 text-gray-700 dark:text-gray-300">{b.state?.queued ?? '-'}</td>
-                    <td className="px-5 py-3 text-gray-600 dark:text-gray-400">{b.config?.queueTimeoutMs != null ? `${b.config.queueTimeoutMs} ms` : '-'}</td>
-                    <td className="px-5 py-3 text-gray-600 dark:text-gray-400">{b.config?.statementTimeoutMs != null ? `${b.config.statementTimeoutMs} ms` : '-'}</td>
+                    <td className="px-5 py-3 text-fg-gray dark:text-gray-400">{b.config?.queueTimeoutMs != null ? `${b.config.queueTimeoutMs} ms` : '-'}</td>
+                    <td className="px-5 py-3 text-fg-gray dark:text-gray-400">{b.config?.statementTimeoutMs != null ? `${b.config.statementTimeoutMs} ms` : '-'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -595,7 +595,7 @@ function WorkersTab() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-gray-600 dark:text-gray-400">{t('wsReliability.workers.note')}</p>
+        <p className="text-sm text-fg-gray dark:text-gray-400">{t('wsReliability.workers.note')}</p>
         <button
           type="button"
           onClick={reload}
@@ -604,10 +604,10 @@ function WorkersTab() {
           <RefreshCw size={15} /> {t('common.refresh')}
         </button>
       </div>
-      {loading && <p className="text-sm text-gray-500">{t('common.loading')}</p>}
+      {loading && <p className="text-sm text-fg-gray-muted">{t('common.loading')}</p>}
       {error && <AdminErrorState onRetry={reload} />}
       {!loading && !error && workers.length === 0 && (
-        <p className="text-sm text-gray-500">{t('wsReliability.workers.empty')}</p>
+        <p className="text-sm text-fg-gray-muted">{t('wsReliability.workers.empty')}</p>
       )}
       {!loading && !error && workers.length > 0 && (
         <Panel>
@@ -631,7 +631,7 @@ function WorkersTab() {
                     <td className="px-5 py-3 text-gray-700 dark:text-gray-300">{w.lastOutcome || '-'}</td>
                     <td className="px-5 py-3 text-gray-700 dark:text-gray-300">{w.consecutiveSkips ?? '-'}</td>
                     <td className="px-5 py-3 text-gray-700 dark:text-gray-300">{w.consecutiveFailures ?? '-'}</td>
-                    <td className="px-5 py-3 text-gray-600 dark:text-gray-400">{w.intervalMs != null ? `${Math.round(w.intervalMs / 1000)}s` : '-'}</td>
+                    <td className="px-5 py-3 text-fg-gray dark:text-gray-400">{w.intervalMs != null ? `${Math.round(w.intervalMs / 1000)}s` : '-'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -677,14 +677,14 @@ function EncryptionTab() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <p className="text-sm text-gray-600 dark:text-gray-400">{t('wsReliability.encryption.note')}</p>
+        <p className="text-sm text-fg-gray dark:text-gray-400">{t('wsReliability.encryption.note')}</p>
         <div className="flex gap-2">
           <button type="button" disabled={Boolean(busy)} onClick={() => runSweep(true)}
-            className="px-3 py-1.5 rounded-md text-sm text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50">
+            className="px-3 py-1.5 rounded-md text-sm text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-85">
             {busy === 'dry' ? t('wsReliability.encryption.running') : t('wsReliability.encryption.dryRun')}
           </button>
           <button type="button" disabled={Boolean(busy)} onClick={() => runSweep(false)}
-            className="px-3 py-1.5 rounded-md text-sm text-white bg-purple-600 hover:bg-purple-700 disabled:opacity-50">
+            className="px-3 py-1.5 rounded-md text-sm text-on-solid bg-solid-purple hover:bg-solid-purple-hover disabled:opacity-85">
             {busy === 'sweep' ? t('wsReliability.encryption.running') : t('wsReliability.encryption.runSweep')}
           </button>
           <button type="button" onClick={reload}
@@ -693,7 +693,7 @@ function EncryptionTab() {
           </button>
         </div>
       </div>
-      {loading && <p className="text-sm text-gray-500">{t('common.loading')}</p>}
+      {loading && <p className="text-sm text-fg-gray-muted">{t('common.loading')}</p>}
       {error && <AdminErrorState onRetry={reload} />}
       {!loading && !error && data && (
         <>
@@ -750,12 +750,12 @@ function EncryptionTab() {
           </Panel>
         </>
       )}
-      {remainder.loading && <p className="text-sm text-gray-500">{t('common.loading')}</p>}
+      {remainder.loading && <p className="text-sm text-fg-gray-muted">{t('common.loading')}</p>}
       {remainder.error && <AdminErrorState onRetry={remainder.reload} />}
       {!remainder.loading && !remainder.error && remainder.data && (
         <Panel>
           <PanelTitle>{t('wsReliability.encryption.remainderTitle')}</PanelTitle>
-          <p className="px-5 pt-1 text-sm text-gray-600 dark:text-gray-400">
+          <p className="px-5 pt-1 text-sm text-fg-gray dark:text-gray-400">
             {t('wsReliability.encryption.remainderNote')}
             {' '}{t('wsReliability.encryption.remainderDebt')}:{' '}
             <span className="font-medium">{remainder.data.totals?.plaintextDebtColumns ?? '-'}</span>
@@ -811,7 +811,7 @@ export default function ReliabilityPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-xl font-bold text-gray-900 dark:text-white">{t('wsReliability.title')}</h1>
-        <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{t('wsReliability.subtitle')}</p>
+        <p className="text-sm text-fg-gray dark:text-gray-400 mt-1">{t('wsReliability.subtitle')}</p>
       </div>
 
       <div className="flex gap-1 border-b border-gray-200 dark:border-gray-800">
@@ -825,8 +825,8 @@ export default function ReliabilityPage() {
               onClick={() => setTab(key)}
               className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition ${
                 active
-                  ? 'border-purple-500 text-gray-900 dark:text-white'
-                  : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                  ? 'border-line-purple-500 text-gray-900 dark:text-white'
+                  : 'border-transparent text-fg-gray dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
               }`}
             >
               <Icon size={16} /> {t(labelKey)}

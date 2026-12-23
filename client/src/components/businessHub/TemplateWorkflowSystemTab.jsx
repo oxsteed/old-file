@@ -20,14 +20,14 @@ import { getTemplateWorkflowSystem } from '../profileTemplates/templateWorkflowS
 
 function MetricCard({ label, value, hint, icon: Icon }) {
   return (
-    <div className="rounded-3xl border border-gray-800 bg-gray-950/80 p-4 shadow-[0_12px_32px_rgba(0,0,0,0.16)]">
+    <div className="rounded-3xl border border-line-gray-800 bg-surf-gray-950/80 p-4 shadow-[0_12px_32px_rgba(0,0,0,0.16)]">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{label}</p>
-          <p className="mt-2 text-3xl font-semibold text-white">{value}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{label}</p>
+          <p className="mt-2 text-3xl font-semibold text-fg-white">{value}</p>
           {hint && <p className="mt-1 text-sm text-fg-gray-muted">{hint}</p>}
         </div>
-        <div className="rounded-2xl border border-gray-800 bg-gray-900 p-3 text-fg-gray">
+        <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-3 text-fg-gray">
           <Icon size={18} />
         </div>
       </div>
@@ -37,13 +37,13 @@ function MetricCard({ label, value, hint, icon: Icon }) {
 
 function SectionCard({ title, subtitle, icon: Icon, children }) {
   return (
-    <section className="rounded-[28px] border border-gray-800 bg-gray-900/95 p-5 shadow-[0_16px_40px_rgba(0,0,0,0.18)] sm:p-6">
+    <section className="rounded-[28px] border border-line-gray-800 bg-surf-gray-900/95 p-5 shadow-[0_16px_40px_rgba(0,0,0,0.18)] sm:p-6">
       <div className="mb-5 flex items-start gap-4">
-        <div className="rounded-2xl border border-gray-800 bg-gray-950 p-3 text-fg-gray">
+        <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 p-3 text-fg-gray">
           <Icon size={18} />
         </div>
         <div>
-          <h3 className="text-lg font-semibold text-white">{title}</h3>
+          <h3 className="text-lg font-semibold text-fg-white">{title}</h3>
           {subtitle && <p className="mt-1 text-sm leading-6 text-fg-gray-muted">{subtitle}</p>}
         </div>
       </div>
@@ -58,7 +58,7 @@ function ChipList({ items = [] }) {
       {items.map((item) => (
         <span
           key={item}
-          className="rounded-full border border-gray-800 bg-gray-950 px-3 py-1.5 text-xs font-medium text-fg-gray"
+          className="rounded-full border border-line-gray-800 bg-surf-gray-950 px-3 py-1.5 text-xs font-medium text-fg-gray"
         >
           {item}
         </span>
@@ -236,13 +236,13 @@ export default function TemplateWorkflowSystemTab({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-[32px] border border-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(251,146,60,0.14),_transparent_36%),linear-gradient(135deg,rgba(17,24,39,0.98),rgba(15,23,42,0.96))] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.24)] sm:p-8">
+      <section className="rounded-[32px] border border-line-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(251,146,60,0.14),_transparent_36%),linear-gradient(135deg,var(--surf-gray-900),var(--surf-slate-900))] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.24)] sm:p-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
-            <span className="inline-flex items-center rounded-full border border-orange-400/20 bg-orange-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-orange-strong">
+            <span className="inline-flex items-center rounded-full border border-line-orange-400/55 bg-orange-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-orange-strong">
               {t('businessHub.templateWorkflow.badge')}
             </span>
-            <h2 className="mt-4 text-3xl font-semibold text-white">
+            <h2 className="mt-4 text-3xl font-semibold text-fg-white">
               {t('businessHub.templateWorkflow.internalWorkflow', { name: registryEntry.name })}
             </h2>
             <p className="mt-3 text-sm leading-7 text-fg-gray">
@@ -283,14 +283,14 @@ export default function TemplateWorkflowSystemTab({
           subtitle={t('businessHub.templateWorkflow.sections.readiness.subtitle')}
           icon={CheckCircle2}
         >
-          <div className="mb-5 flex items-center justify-between gap-4 rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3">
+          <div className="mb-5 flex items-center justify-between gap-4 rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessHub.templateWorkflow.checklistCompletion')}</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessHub.templateWorkflow.checklistCompletion')}</p>
               <p className="mt-1 text-sm text-fg-gray">
                 {t('businessHub.templateWorkflow.checklistProgress', { completed: completedChecklist, total: checklist.length })}
               </p>
             </div>
-            <div className="text-2xl font-semibold text-white">{Math.round((completedChecklist / checklist.length) * 100)}%</div>
+            <div className="text-2xl font-semibold text-fg-white">{Math.round((completedChecklist / checklist.length) * 100)}%</div>
           </div>
           <div className="space-y-3">
             {checklist.map((item) => (
@@ -298,7 +298,7 @@ export default function TemplateWorkflowSystemTab({
                 key={item.key}
                 type="button"
                 onClick={() => onJumpTab?.(item.tab)}
-                className="w-full rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3 text-start transition hover:border-orange-400/25 hover:bg-gray-900" data-track="ui.1001e0a577.1"
+                className="w-full rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3 text-start transition hover:border-line-orange-400/60 hover:bg-surf-gray-900" data-track="ui.1001e0a577.1"
               >
                 <div className="flex items-start gap-3">
                   <div className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${item.done ? 'bg-emerald-400/15 text-fg-emerald' : 'bg-orange-400/15 text-fg-orange'}`}>
@@ -306,7 +306,7 @@ export default function TemplateWorkflowSystemTab({
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-3">
-                      <p className="text-sm font-semibold text-white">{item.title}</p>
+                      <p className="text-sm font-semibold text-fg-white">{item.title}</p>
                       <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${item.done ? 'bg-emerald-400/10 text-fg-emerald' : 'bg-orange-400/10 text-fg-orange'}`}>
                         {item.done ? t('businessHub.templateWorkflow.ready') : t('businessHub.templateWorkflow.needsWork')}
                       </span>
@@ -330,17 +330,17 @@ export default function TemplateWorkflowSystemTab({
                 key={item.id}
                 type="button"
                 onClick={() => onJumpTab?.(item.tab)}
-                className="w-full rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4 text-start transition hover:border-orange-400/25 hover:bg-gray-900" data-track="ui.1001e0a577.2"
+                className="w-full rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-4 text-start transition hover:border-line-orange-400/60 hover:bg-surf-gray-900" data-track="ui.1001e0a577.2"
               >
                 <div className="flex items-start gap-3">
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-400 text-sm font-semibold text-gray-950">
                     {item.order}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-white">{item.title}</p>
+                    <p className="text-sm font-semibold text-fg-white">{item.title}</p>
                     <p className="mt-1 text-sm leading-6 text-fg-gray-muted">{item.detail}</p>
                   </div>
-                  <ArrowRight size={16} className="mt-1 shrink-0 text-gray-500" />
+                  <ArrowRight size={16} className="mt-1 shrink-0 text-fg-gray-muted" />
                 </div>
               </button>
             ))}
@@ -356,8 +356,8 @@ export default function TemplateWorkflowSystemTab({
         >
           <ChipList items={workflow.primaryDemand} />
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <div className="rounded-2xl border border-gray-800 bg-gray-950 p-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessHub.templateWorkflow.intakeRequirements')}</p>
+            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 p-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessHub.templateWorkflow.intakeRequirements')}</p>
               <ul className="mt-3 space-y-2">
                 {workflow.intakeRequirements.map((item) => (
                   <li key={item} className="flex items-start gap-2 text-sm text-fg-gray">
@@ -367,8 +367,8 @@ export default function TemplateWorkflowSystemTab({
                 ))}
               </ul>
             </div>
-            <div className="rounded-2xl border border-gray-800 bg-gray-950 p-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessHub.templateWorkflow.qualityControls')}</p>
+            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 p-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessHub.templateWorkflow.qualityControls')}</p>
               <ul className="mt-3 space-y-2">
                 {workflow.qualityControls.map((item) => (
                   <li key={item} className="flex items-start gap-2 text-sm text-fg-gray">
@@ -392,14 +392,14 @@ export default function TemplateWorkflowSystemTab({
                 key={`${item.tab}-${item.label}`}
                 type="button"
                 onClick={() => onJumpTab?.(item.tab)}
-                className="w-full rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3 text-start transition hover:border-orange-400/30 hover:bg-gray-900" data-track="ui.1001e0a577.3"
+                className="w-full rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3 text-start transition hover:border-line-orange-400/65 hover:bg-surf-gray-900" data-track="ui.1001e0a577.3"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-sm font-semibold text-white">{item.label}</p>
+                    <p className="text-sm font-semibold text-fg-white">{item.label}</p>
                     <p className="mt-1 text-sm leading-6 text-fg-gray-muted">{item.reason}</p>
                   </div>
-                  <ArrowRight size={16} className="mt-1 shrink-0 text-gray-500" />
+                  <ArrowRight size={16} className="mt-1 shrink-0 text-fg-gray-muted" />
                 </div>
               </button>
             ))}
@@ -434,7 +434,7 @@ export default function TemplateWorkflowSystemTab({
             {workflow.records.map((record) => (
               <div
                 key={record}
-                className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3 text-sm text-fg-gray"
+                className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3 text-sm text-fg-gray"
               >
                 {record}
               </div>
@@ -500,7 +500,7 @@ export default function TemplateWorkflowSystemTab({
             {workflow.monetization.map((item) => (
               <div
                 key={item}
-                className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3 text-sm text-fg-gray"
+                className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3 text-sm text-fg-gray"
               >
                 {item}
               </div>

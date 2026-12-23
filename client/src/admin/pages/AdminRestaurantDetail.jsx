@@ -53,12 +53,12 @@ export default function AdminRestaurantDetail() {
         </div>
       )}
       {!loading && !loadError && !restaurant && (
-        <p className="mt-4 text-gray-500">{t('adminRestaurantDetail.empty')}</p>
+        <p className="mt-4 text-fg-gray-muted">{t('adminRestaurantDetail.empty')}</p>
       )}
       {!loading && !loadError && restaurant && (
         <div className="mt-4 space-y-6">
           <div>
-            <h1 className="text-xl font-bold text-white">{restaurant.display_name}</h1>
+            <h1 className="text-xl font-bold text-fg-white">{restaurant.display_name}</h1>
             <p className="mt-1 text-sm text-fg-gray-muted">
               {restaurant.status}
               {restaurant.is_verified ? ` · ${t('adminRestaurantDetail.verified')}` : ` · ${t('adminRestaurantDetail.unverified')}`}
@@ -76,31 +76,31 @@ export default function AdminRestaurantDetail() {
           </div>
 
           {actionError && (
-            <div className="rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{actionError}</div>
+            <div className="rounded border border-line-red-500/65 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{actionError}</div>
           )}
           {notice && (
-            <div className="rounded border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">{notice}</div>
+            <div className="rounded border border-line-emerald-500/65 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">{notice}</div>
           )}
 
-          <section className="rounded-xl border border-slate-800 bg-slate-900 p-4">
-            <h2 className="mb-3 font-semibold text-white">{t('adminRestaurantDetail.actionsTitle')}</h2>
+          <section className="rounded-xl border border-line-slate-800 bg-surf-slate-900 p-4">
+            <h2 className="mb-3 font-semibold text-fg-white">{t('adminRestaurantDetail.actionsTitle')}</h2>
             <div className="flex flex-wrap gap-2">
-              <button type="button" disabled={busy} onClick={() => setConfirm({ path: '/suspend', title: t('adminRestaurantDetail.suspend'), body: {}, success: 'adminRestaurantDetail.suspended' })} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
+              <button type="button" disabled={busy} onClick={() => setConfirm({ path: '/suspend', title: t('adminRestaurantDetail.suspend'), body: {}, success: 'adminRestaurantDetail.suspended' })} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
                 {t('adminRestaurantDetail.suspend')}
               </button>
-              <button type="button" disabled={busy} onClick={() => setConfirm({ path: '/restore', title: t('adminRestaurantDetail.restore'), body: {}, success: 'adminRestaurantDetail.restored' })} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
+              <button type="button" disabled={busy} onClick={() => setConfirm({ path: '/restore', title: t('adminRestaurantDetail.restore'), body: {}, success: 'adminRestaurantDetail.restored' })} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
                 {t('adminRestaurantDetail.restore')}
               </button>
-              <button type="button" disabled={busy} onClick={() => setConfirm({ path: '/verify', title: t(restaurant.is_verified ? 'adminRestaurantDetail.unverify' : 'adminRestaurantDetail.verify'), body: { verified: !restaurant.is_verified }, success: 'adminRestaurantDetail.verifyDone' })} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
+              <button type="button" disabled={busy} onClick={() => setConfirm({ path: '/verify', title: t(restaurant.is_verified ? 'adminRestaurantDetail.unverify' : 'adminRestaurantDetail.verify'), body: { verified: !restaurant.is_verified }, success: 'adminRestaurantDetail.verifyDone' })} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
                 {restaurant.is_verified ? t('adminRestaurantDetail.unverify') : t('adminRestaurantDetail.verify')}
               </button>
             </div>
-            <p className="mt-2 text-xs text-gray-500">{t('adminRestaurantDetail.restoreNote')}</p>
-            <p className="mt-1 text-xs text-gray-500">{t('adminRestaurantDetail.suspendNote')}</p>
+            <p className="mt-2 text-xs text-fg-gray-muted">{t('adminRestaurantDetail.restoreNote')}</p>
+            <p className="mt-1 text-xs text-fg-gray-muted">{t('adminRestaurantDetail.suspendNote')}</p>
           </section>
 
-          <section className="rounded-xl border border-slate-800 bg-slate-900 p-4">
-            <h2 className="mb-3 font-semibold text-white">{t('adminRestaurantDetail.relatedTitle')}</h2>
+          <section className="rounded-xl border border-line-slate-800 bg-surf-slate-900 p-4">
+            <h2 className="mb-3 font-semibold text-fg-white">{t('adminRestaurantDetail.relatedTitle')}</h2>
             <div className="flex flex-wrap gap-4 text-sm">
               <Link to={`/admin/restaurants/support?restaurantId=${restaurant.id}`} className="text-fg-orange-muted hover:underline">
                 {t('adminRestaurantDetail.supportLink')}

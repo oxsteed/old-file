@@ -289,7 +289,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
 
   // ── Shared input classes ──────────────────────────────
   const inputBase =
-    'w-full py-3 bg-gray-800/50 border border-gray-700 rounded-lg text-white text-sm placeholder-gray-500 transition-all hover:border-gray-600 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20';
+    'w-full py-3 bg-surf-gray-800/50 border border-line-gray-700 rounded-lg text-fg-white text-sm placeholder:text-fg-gray-muted transition-all hover:border-line-gray-600 focus:outline-none focus:border-line-orange-500 focus:ring-2 focus:ring-line-orange-500/55';
   const inputWithIcon = `${inputBase} ps-10 pe-3`;
 
   return (
@@ -297,7 +297,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
       {/* Heading */}
       <div className="pt-5 px-6">
         <h1
-          className="text-2xl md:text-3xl font-bold text-white"
+          className="text-2xl md:text-3xl font-bold text-fg-white"
           style={{ fontFamily: "'Instrument Serif', Georgia, serif", letterSpacing: '-0.02em' }}
         >
           {t('register.createAccount')}
@@ -310,7 +310,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
       <div className="px-6 pb-6">
         {/* General error */}
         {errors.general && (
-          <div className="mb-4 p-3 bg-red-900/30 border border-red-700/60 rounded-lg text-fg-red text-sm" role="alert">
+          <div className="mb-4 p-3 bg-red-500/12 border border-line-red-700/90 rounded-lg text-fg-red text-sm" role="alert">
             {errors.general}
           </div>
         )}
@@ -330,7 +330,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
                 type="text"
                 value={form.firstName}
                 onChange={(e) => set('firstName', e.target.value)}
-                className={`${inputBase} px-3 ${errors.firstName ? 'border-red-500 bg-red-900/20' : ''}`}
+                className={`${inputBase} px-3 ${errors.firstName ? 'border-line-red-500 bg-red-500/11' : ''}`}
                 placeholder={t('register.firstNamePlaceholder')}
                 autoComplete="given-name"
                 required
@@ -348,7 +348,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
                 type="text"
                 value={form.lastName}
                 onChange={(e) => set('lastName', e.target.value)}
-                className={`${inputBase} px-3 ${errors.lastName ? 'border-red-500 bg-red-900/20' : ''}`}
+                className={`${inputBase} px-3 ${errors.lastName ? 'border-line-red-500 bg-red-500/11' : ''}`}
                 placeholder={t('register.lastNamePlaceholder')}
                 autoComplete="family-name"
                 required
@@ -362,10 +362,10 @@ export default function AccountForm({ role, onSuccess }: Props) {
           {/* ── Business name (optional) ─────────────── */}
           <div className="flex flex-col gap-1">
             <label htmlFor="bizName" className="text-[11px] font-semibold tracking-wide uppercase text-fg-gray-muted">
-              {t('register.businessName')} <span className="font-normal text-gray-500 normal-case tracking-normal ms-1">{t('register.optional')}</span>
+              {t('register.businessName')} <span className="font-normal text-fg-gray-muted normal-case tracking-normal ms-1">{t('register.optional')}</span>
             </label>
             <div className="relative">
-              <span className="absolute start-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none">
+              <span className="absolute start-3 top-1/2 -translate-y-1/2 text-fg-gray-muted pointer-events-none">
                 <Briefcase size={16} />
               </span>
               <input
@@ -386,7 +386,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
               {t('register.emailAddress')}
             </label>
             <div className="relative">
-              <span className="absolute start-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none">
+              <span className="absolute start-3 top-1/2 -translate-y-1/2 text-fg-gray-muted pointer-events-none">
                 <Mail size={16} />
               </span>
               <input
@@ -395,7 +395,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
                 value={form.email}
                 onChange={(e) => set('email', e.target.value)}
                 onBlur={checkEmail}
-                className={`${inputWithIcon} ${errors.email ? 'border-red-500 bg-red-900/20' : ''}`}
+                className={`${inputWithIcon} ${errors.email ? 'border-line-red-500 bg-red-500/11' : ''}`}
                 placeholder="you@example.com"
                 autoComplete="email"
                 required
@@ -418,7 +418,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
 
           {/* ── Email verification ────────────────────── */}
           {otpSent && !otpVerified && (
-            <div className="px-3 py-3 rounded-lg bg-gray-800/40 border border-gray-700/50 space-y-2">
+            <div className="px-3 py-3 rounded-lg bg-surf-gray-800/40 border border-line-gray-700/80 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs text-fg-green-muted font-medium flex items-center gap-1.5">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12" /></svg>
@@ -433,7 +433,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
           )}
 
           {otpVerified && (
-            <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-green-900/20 border border-green-700/30 text-xs text-fg-green-muted font-medium">
+            <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-green-500/11 border border-line-green-700/65 text-xs text-fg-green-muted font-medium">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12" /></svg>
               {t('register.emailVerified')}
             </div>
@@ -445,7 +445,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
               {t('register.phone')}
             </label>
             <div className="relative">
-              <span className="absolute start-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none">
+              <span className="absolute start-3 top-1/2 -translate-y-1/2 text-fg-gray-muted pointer-events-none">
                 <Phone size={16} />
               </span>
               <input
@@ -453,7 +453,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
                 type="tel"
                 value={form.phone}
                 onChange={(e) => set('phone', e.target.value)}
-                className={`${inputWithIcon} ${errors.phone ? 'border-red-500 bg-red-900/20' : ''}`}
+                className={`${inputWithIcon} ${errors.phone ? 'border-line-red-500 bg-red-500/11' : ''}`}
                 placeholder="+1 (555) 000-0000"
                 autoComplete="tel"
                 required
@@ -482,7 +482,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
                   setForm((prev) => ({ ...prev, country: c, state: '', zipCode: '' }));
                   setErrors((prev) => ({ ...prev, country: '', state: '', zipCode: '' }));
                 }}
-                className={`${inputBase} px-3 ${errors.country ? 'border-red-500 bg-red-900/20' : ''}`}
+                className={`${inputBase} px-3 ${errors.country ? 'border-line-red-500 bg-red-500/11' : ''}`}
                 aria-invalid={!!errors.country}
               />
               <FieldError id="err-country" msg={errors.country} />
@@ -506,7 +506,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
                   }));
                   setErrors((prev) => ({ ...prev, addressLine1: '', city: '', state: '', zipCode: '', country: '' }));
                 }}
-                inputClassName={`${inputWithIcon} ${errors.addressLine1 ? 'border-red-500 bg-red-900/20' : ''}`}
+                inputClassName={`${inputWithIcon} ${errors.addressLine1 ? 'border-line-red-500 bg-red-500/11' : ''}`}
                 placeholder={t('register.streetPlaceholder')}
                 autoComplete="address-line1"
                 required
@@ -525,7 +525,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
                   type="text"
                   value={form.city}
                   onChange={(e) => set('city', e.target.value)}
-                  className={`${inputBase} px-3 ${errors.city ? 'border-red-500 bg-red-900/20' : ''}`}
+                  className={`${inputBase} px-3 ${errors.city ? 'border-line-red-500 bg-red-500/11' : ''}`}
                   placeholder={t('register.cityPlaceholder')}
                   autoComplete="address-level2"
                   required
@@ -543,7 +543,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
                   country={form.country}
                   value={form.state}
                   onChange={(v) => set('state', v)}
-                  className={`${inputBase} px-3 ${errors.state ? 'border-red-500 bg-red-900/20' : ''}`}
+                  className={`${inputBase} px-3 ${errors.state ? 'border-line-red-500 bg-red-500/11' : ''}`}
                   required
                   aria-invalid={!!errors.state}
                   aria-describedby={errors.state ? 'err-state' : undefined}
@@ -561,7 +561,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
                   country={form.country}
                   value={form.zipCode}
                   onChange={(v) => set('zipCode', v)}
-                  className={`${inputBase} px-3 ${errors.zipCode ? 'border-red-500 bg-red-900/20' : ''}`}
+                  className={`${inputBase} px-3 ${errors.zipCode ? 'border-line-red-500 bg-red-500/11' : ''}`}
                   required
                   aria-invalid={!!errors.zipCode}
                   aria-describedby={errors.zipCode ? 'err-zipCode' : undefined}
@@ -587,8 +587,8 @@ export default function AccountForm({ role, onSuccess }: Props) {
               onClick={() => set('termsAccepted', !form.termsAccepted)}
               className={`w-[18px] h-[18px] rounded border-[1.5px] shrink-0 mt-0.5 flex items-center justify-center transition-all ${
                 form.termsAccepted
-                  ? 'bg-orange-500 border-orange-500'
-                  : 'bg-gray-800 border-gray-600 hover:border-gray-500'
+                  ? 'bg-orange-500 border-line-orange-500'
+                  : 'bg-surf-gray-800 border-line-gray-600 hover:border-gray-500'
               }`}
             >
               {form.termsAccepted && (
@@ -612,7 +612,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
         <button
           type="submit"
           disabled={submitting}
-          className="w-full flex items-center justify-center gap-2 py-3 mt-5 bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-white font-semibold rounded-lg shadow-lg shadow-orange-500/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full flex items-center justify-center gap-2 py-3 mt-5 bg-solid-orange hover:bg-solid-orange-hover active:bg-orange-700 text-on-solid font-semibold rounded-lg shadow-lg shadow-orange-500/20 transition-all disabled:opacity-85 disabled:cursor-not-allowed"
         >
           {submitting ? (
             <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">

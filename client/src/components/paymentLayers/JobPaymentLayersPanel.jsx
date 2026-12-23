@@ -51,7 +51,7 @@ function RailSwitchSection({ job, onChanged }) {
                 <label className="flex gap-2"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} data-track-private />{t('paymentRail.offlineAck')}</label>
               )}
               <div className="flex gap-2">
-                <button type="button" className="px-3 py-2 bg-orange-500 text-white rounded" disabled={busy || (pending.to_rail === 'offline' && !ack)}
+                <button type="button" className="px-3 py-2 bg-solid-orange text-on-solid rounded" disabled={busy || (pending.to_rail === 'offline' && !ack)}
                   onClick={() => run(() => api.post(`/payment-layers/jobs/${job.id}/rail-switch/${pending.id}/respond`, { accept: true, offline_ack: ack }))} data-track-private>
                   {t('paymentRail.switch.accept')}
                 </button>

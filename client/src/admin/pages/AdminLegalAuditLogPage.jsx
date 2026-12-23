@@ -84,7 +84,7 @@ function DetailsRow({ event, isExpanded, onToggle }) {
           {event.error_message && (
             <div>
               <h4 className="text-fg-red-muted font-semibold text-sm mb-2">{t(`${NS}.errorMessage`)}</h4>
-              <p className="text-fg-red text-xs bg-red-500/10 border border-red-500/30 rounded p-2">{event.error_message}</p>
+              <p className="text-fg-red text-xs bg-red-500/10 border border-line-red-500/65 rounded p-2">{event.error_message}</p>
             </div>
           )}
         </div>
@@ -198,13 +198,13 @@ export default function AdminLegalAuditLogPage() {
       <div className="flex items-start justify-between">
         <div>
           <h1 className="text-gray-900 dark:text-white font-bold text-3xl mb-2">{t(`${NS}.title`)}</h1>
-          <p className="text-gray-600 dark:text-gray-400 text-sm">{t(`${NS}.subtitle`)}</p>
+          <p className="text-fg-gray dark:text-gray-400 text-sm">{t(`${NS}.subtitle`)}</p>
         </div>
         <button
           onClick={reload}
           disabled={loading}
           aria-label={t('common.refresh')}
-          className="p-2.5 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 rounded-lg hover:text-gray-900 dark:hover:text-white transition disabled:opacity-50"
+          className="p-2.5 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-fg-gray dark:text-gray-400 rounded-lg hover:text-gray-900 dark:hover:text-white transition disabled:opacity-85"
         >
           <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
         </button>
@@ -215,7 +215,7 @@ export default function AdminLegalAuditLogPage() {
         <AdminErrorState onRetry={reload} />
       )}
       {exportError && (
-        <div className="bg-red-500/20 border border-red-500/50 text-fg-red px-4 py-3 rounded-lg text-sm flex items-start gap-2">
+        <div className="bg-red-500/20 border border-line-red-500/85 text-fg-red px-4 py-3 rounded-lg text-sm flex items-start gap-2">
           <AlertTriangle size={16} className="shrink-0 mt-0.5" />
           <span>{exportError}</span>
         </div>
@@ -225,22 +225,22 @@ export default function AdminLegalAuditLogPage() {
       {stats && (
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-6">
-            <p className="text-gray-600 dark:text-gray-400 text-sm mb-2">{t(`${NS}.statTotal`)}</p>
+            <p className="text-fg-gray dark:text-gray-400 text-sm mb-2">{t(`${NS}.statTotal`)}</p>
             <p className="text-gray-900 dark:text-white text-3xl font-bold">{stats.total_entries}</p>
           </div>
 
           <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-6">
-            <p className="text-gray-600 dark:text-gray-400 text-sm mb-2">{t(`${NS}.statThisWeek`)}</p>
+            <p className="text-fg-gray dark:text-gray-400 text-sm mb-2">{t(`${NS}.statThisWeek`)}</p>
             <p className="text-gray-900 dark:text-white text-3xl font-bold">{stats.this_week}</p>
           </div>
 
           <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-6">
-            <p className="text-gray-600 dark:text-gray-400 text-sm mb-2">{t(`${NS}.statFailed`)}</p>
+            <p className="text-fg-gray dark:text-gray-400 text-sm mb-2">{t(`${NS}.statFailed`)}</p>
             <p className="text-fg-red-muted text-3xl font-bold">{stats.failed_actions}</p>
           </div>
 
           <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-6">
-            <p className="text-gray-600 dark:text-gray-400 text-sm mb-2">{t(`${NS}.statAdminActions`)}</p>
+            <p className="text-fg-gray dark:text-gray-400 text-sm mb-2">{t(`${NS}.statAdminActions`)}</p>
             <p className="text-gray-900 dark:text-white text-3xl font-bold">{stats.admin_actions}</p>
           </div>
         </div>
@@ -249,14 +249,14 @@ export default function AdminLegalAuditLogPage() {
       {/* Filters */}
       <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-4 space-y-4">
         <div className="flex items-center gap-2 mb-3">
-          <Filter size={16} className="text-gray-600 dark:text-gray-400" />
+          <Filter size={16} className="text-fg-gray dark:text-gray-400" />
           <span className="text-gray-700 dark:text-gray-300 font-semibold">{t(`${NS}.filtersTitle`)}</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {/* Search */}
           <div>
-            <label className="block text-gray-600 dark:text-gray-400 text-sm mb-2">{t(`${NS}.searchLabel`)}</label>
+            <label className="block text-fg-gray dark:text-gray-400 text-sm mb-2">{t(`${NS}.searchLabel`)}</label>
             <SuggestDropdown
               id="legal-audit-log-search"
               items={legalAuditSuggestItems}
@@ -272,14 +272,14 @@ export default function AdminLegalAuditLogPage() {
 
           {/* Action Type */}
           <div>
-            <label className="block text-gray-600 dark:text-gray-400 text-sm mb-2">{t(`${NS}.actionLabel`)}</label>
+            <label className="block text-fg-gray dark:text-gray-400 text-sm mb-2">{t(`${NS}.actionLabel`)}</label>
             <select
               value={actionType}
               onChange={(e) => {
                 setActionType(e.target.value);
                 setPage(1);
               }}
-              className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-orange-500"
+              className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-line-orange-500"
             >
               {ACTION_TYPES.map(opt => (
                 <option key={opt.value} value={opt.value}>{t(`${NS}.${opt.labelKey}`)}</option>
@@ -289,14 +289,14 @@ export default function AdminLegalAuditLogPage() {
 
           {/* Document Type */}
           <div>
-            <label className="block text-gray-600 dark:text-gray-400 text-sm mb-2">{t(`${NS}.documentLabel`)}</label>
+            <label className="block text-fg-gray dark:text-gray-400 text-sm mb-2">{t(`${NS}.documentLabel`)}</label>
             <select
               value={documentType}
               onChange={(e) => {
                 setDocumentType(e.target.value);
                 setPage(1);
               }}
-              className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-orange-500"
+              className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-line-orange-500"
             >
               {DOCUMENT_TYPES.map(opt => (
                 <option key={opt.value} value={opt.value}>{t(`${NS}.${opt.labelKey}`)}</option>
@@ -306,14 +306,14 @@ export default function AdminLegalAuditLogPage() {
 
           {/* Actor Type */}
           <div>
-            <label className="block text-gray-600 dark:text-gray-400 text-sm mb-2">{t(`${NS}.actorLabel`)}</label>
+            <label className="block text-fg-gray dark:text-gray-400 text-sm mb-2">{t(`${NS}.actorLabel`)}</label>
             <select
               value={actorType}
               onChange={(e) => {
                 setActorType(e.target.value);
                 setPage(1);
               }}
-              className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-orange-500"
+              className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-line-orange-500"
             >
               {ACTOR_TYPES.map(opt => (
                 <option key={opt.value} value={opt.value}>{t(`${NS}.${opt.labelKey}`)}</option>
@@ -323,14 +323,14 @@ export default function AdminLegalAuditLogPage() {
 
           {/* Status */}
           <div>
-            <label className="block text-gray-600 dark:text-gray-400 text-sm mb-2">{t(`${NS}.statusFilterLabel`)}</label>
+            <label className="block text-fg-gray dark:text-gray-400 text-sm mb-2">{t(`${NS}.statusFilterLabel`)}</label>
             <select
               value={status}
               onChange={(e) => {
                 setStatus(e.target.value);
                 setPage(1);
               }}
-              className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-orange-500"
+              className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-line-orange-500"
             >
               {STATUS_TYPES.map(opt => (
                 <option key={opt.value} value={opt.value}>{t(`${NS}.${opt.labelKey}`)}</option>
@@ -340,7 +340,7 @@ export default function AdminLegalAuditLogPage() {
 
           {/* Start Date */}
           <div>
-            <label className="block text-gray-600 dark:text-gray-400 text-sm mb-2">{t(`${NS}.fromDate`)}</label>
+            <label className="block text-fg-gray dark:text-gray-400 text-sm mb-2">{t(`${NS}.fromDate`)}</label>
             <input
               type="date"
               value={startDate}
@@ -348,13 +348,13 @@ export default function AdminLegalAuditLogPage() {
                 setStartDate(e.target.value);
                 setPage(1);
               }}
-              className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-orange-500"
+              className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-line-orange-500"
             />
           </div>
 
           {/* End Date */}
           <div>
-            <label className="block text-gray-600 dark:text-gray-400 text-sm mb-2">{t(`${NS}.toDate`)}</label>
+            <label className="block text-fg-gray dark:text-gray-400 text-sm mb-2">{t(`${NS}.toDate`)}</label>
             <input
               type="date"
               value={endDate}
@@ -362,7 +362,7 @@ export default function AdminLegalAuditLogPage() {
                 setEndDate(e.target.value);
                 setPage(1);
               }}
-              className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-orange-500"
+              className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-line-orange-500"
             />
           </div>
         </div>
@@ -370,7 +370,7 @@ export default function AdminLegalAuditLogPage() {
         <div className="flex gap-2 pt-2">
           <button
             onClick={handleExportCSV}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm transition"
+            className="flex items-center gap-2 px-4 py-2 bg-solid-blue hover:bg-solid-blue-hover text-on-solid rounded-lg text-sm transition"
           >
             <Download size={16} />
             {t(`${NS}.exportCsv`)}
@@ -384,14 +384,14 @@ export default function AdminLegalAuditLogPage() {
           <table className="w-full text-sm">
             <thead className="bg-white dark:bg-gray-900 border-b border-gray-300 dark:border-gray-700">
               <tr>
-                <th className="px-6 py-4 text-left text-gray-600 dark:text-gray-400 font-semibold">{t(`${NS}.thTimestamp`)}</th>
-                <th className="px-6 py-4 text-left text-gray-600 dark:text-gray-400 font-semibold">{t(`${NS}.thAction`)}</th>
-                <th className="px-6 py-4 text-left text-gray-600 dark:text-gray-400 font-semibold">{t(`${NS}.thDocument`)}</th>
-                <th className="px-6 py-4 text-left text-gray-600 dark:text-gray-400 font-semibold">{t(`${NS}.thActor`)}</th>
-                <th className="px-6 py-4 text-left text-gray-600 dark:text-gray-400 font-semibold">{t(`${NS}.thResource`)}</th>
-                <th className="px-6 py-4 text-left text-gray-600 dark:text-gray-400 font-semibold">{t(`${NS}.thIpAddress`)}</th>
-                <th className="px-6 py-4 text-left text-gray-600 dark:text-gray-400 font-semibold">{t(`${NS}.thStatus`)}</th>
-                <th className="px-6 py-4 text-center text-gray-600 dark:text-gray-400 font-semibold">{t(`${NS}.thDetails`)}</th>
+                <th className="px-6 py-4 text-left text-fg-gray dark:text-gray-400 font-semibold">{t(`${NS}.thTimestamp`)}</th>
+                <th className="px-6 py-4 text-left text-fg-gray dark:text-gray-400 font-semibold">{t(`${NS}.thAction`)}</th>
+                <th className="px-6 py-4 text-left text-fg-gray dark:text-gray-400 font-semibold">{t(`${NS}.thDocument`)}</th>
+                <th className="px-6 py-4 text-left text-fg-gray dark:text-gray-400 font-semibold">{t(`${NS}.thActor`)}</th>
+                <th className="px-6 py-4 text-left text-fg-gray dark:text-gray-400 font-semibold">{t(`${NS}.thResource`)}</th>
+                <th className="px-6 py-4 text-left text-fg-gray dark:text-gray-400 font-semibold">{t(`${NS}.thIpAddress`)}</th>
+                <th className="px-6 py-4 text-left text-fg-gray dark:text-gray-400 font-semibold">{t(`${NS}.thStatus`)}</th>
+                <th className="px-6 py-4 text-center text-fg-gray dark:text-gray-400 font-semibold">{t(`${NS}.thDetails`)}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
@@ -399,13 +399,13 @@ export default function AdminLegalAuditLogPage() {
                 <tr>
                   <td colSpan="8" className="px-6 py-12 text-center">
                     <div className="flex justify-center">
-                      <div className="animate-spin w-6 h-6 border-2 border-orange-500 border-t-transparent rounded-full" />
+                      <div className="animate-spin w-6 h-6 border-2 border-line-orange-500 border-t-transparent rounded-full" />
                     </div>
                   </td>
                 </tr>
               ) : error ? null : events.length === 0 ? (
                 <tr>
-                  <td colSpan="8" className="px-6 py-12 text-center text-gray-600 dark:text-gray-400">
+                  <td colSpan="8" className="px-6 py-12 text-center text-fg-gray dark:text-gray-400">
                     {t(`${NS}.noEntries`)}
                   </td>
                 </tr>
@@ -423,7 +423,7 @@ export default function AdminLegalAuditLogPage() {
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-full bg-blue-500 flex items-center justify-center text-white text-xs">
+                        <div className="w-6 h-6 rounded-full bg-solid-blue flex items-center justify-center text-on-solid text-xs">
                           {event.actor_type?.charAt(0).toUpperCase()}
                         </div>
                         <span className="text-gray-700 dark:text-gray-300 text-xs">{event.actor_name}</span>
@@ -432,10 +432,10 @@ export default function AdminLegalAuditLogPage() {
                     <td className="px-6 py-4">
                       <div className="text-gray-700 dark:text-gray-300 text-xs">
                         <p>{event.resource_email}</p>
-                        {event.resource_title && <p className="text-gray-500">{event.resource_title}</p>}
+                        {event.resource_title && <p className="text-fg-gray-muted">{event.resource_title}</p>}
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-gray-600 dark:text-gray-400 text-xs font-mono">
+                    <td className="px-6 py-4 text-fg-gray dark:text-gray-400 text-xs font-mono">
                       {event.ip_address}
                     </td>
                     <td className="px-6 py-4">
@@ -448,7 +448,7 @@ export default function AdminLegalAuditLogPage() {
                       >
                         <ChevronDown
                           size={16}
-                          className={`text-gray-600 dark:text-gray-400 transition ${expandedRows[event.id] ? 'rotate-180' : ''}`}
+                          className={`text-fg-gray dark:text-gray-400 transition ${expandedRows[event.id] ? 'rotate-180' : ''}`}
                         />
                       </button>
                     </td>
@@ -467,14 +467,14 @@ export default function AdminLegalAuditLogPage() {
 
         {/* Pagination */}
         <div className="bg-white dark:bg-gray-900 border-t border-gray-300 dark:border-gray-700 px-6 py-4 flex items-center justify-between">
-          <p className="text-gray-600 dark:text-gray-400 text-sm">
+          <p className="text-fg-gray dark:text-gray-400 text-sm">
             {t(`${NS}.pagination`, { from: (page - 1) * limit + 1, to: Math.min(page * limit, totalCount), total: totalCount })}
           </p>
           <div className="flex gap-2">
             <button
               onClick={() => setPage(p => Math.max(1, p - 1))}
               disabled={page === 1}
-              className="px-3 py-1 bg-gray-200 dark:bg-gray-700 hover:bg-gray-600 text-gray-700 dark:text-gray-300 rounded text-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-3 py-1 bg-gray-200 dark:bg-gray-700 hover:bg-surf-gray-600 text-gray-700 dark:text-gray-300 rounded text-sm transition disabled:opacity-85 disabled:cursor-not-allowed"
             >
               {t(`${NS}.previous`)}
             </button>
@@ -487,20 +487,20 @@ export default function AdminLegalAuditLogPage() {
                     onClick={() => setPage(pageNum)}
                     className={`w-8 h-8 rounded text-sm transition ${
                       pageNum === page
-                        ? 'bg-orange-600 text-white'
-                        : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-600'
+                        ? 'bg-solid-orange text-on-solid'
+                        : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-surf-gray-600'
                     }`}
                   >
                     {pageNum}
                   </button>
                 ) : null;
               })}
-              {pages > 5 && <span className="text-gray-600 dark:text-gray-400">...</span>}
+              {pages > 5 && <span className="text-fg-gray dark:text-gray-400">...</span>}
             </div>
             <button
               onClick={() => setPage(p => Math.min(pages, p + 1))}
               disabled={page === pages}
-              className="px-3 py-1 bg-gray-200 dark:bg-gray-700 hover:bg-gray-600 text-gray-700 dark:text-gray-300 rounded text-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-3 py-1 bg-gray-200 dark:bg-gray-700 hover:bg-surf-gray-600 text-gray-700 dark:text-gray-300 rounded text-sm transition disabled:opacity-85 disabled:cursor-not-allowed"
             >
               {t(`${NS}.next`)}
             </button>

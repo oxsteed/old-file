@@ -333,7 +333,7 @@ function RequestAttachments({ t, language, request, onChanged }) {
                   {a.createdAt ? ` · ${formatDate(a.createdAt, language)}` : ''}
                 </span>
               </span>
-              <button type="button" disabled={removing === a.id} onClick={() => remove(a.id)} className="ox-text-error text-sm hover:underline disabled:opacity-50" data-track="ui.access.applications.attachment_remove">
+              <button type="button" disabled={removing === a.id} onClick={() => remove(a.id)} className="ox-text-error text-sm hover:underline disabled:opacity-85" data-track="ui.access.applications.attachment_remove">
                 {t('progressiveAccess.attachments.remove', { ns: NS })}
               </button>
             </li>
@@ -345,7 +345,7 @@ function RequestAttachments({ t, language, request, onChanged }) {
           {t('progressiveAccess.attachments.choose', { ns: NS })}
           <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.csv,.doc,.docx,.xls,.xlsx" onChange={(e) => setFile(e.target.files?.[0] || null)} className="mt-1 block text-sm text-content" />
         </label>
-        <button type="button" disabled={!file || busy} onClick={upload} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-solid hover:opacity-90 disabled:opacity-50" data-track="ui.access.applications.attachment_upload">
+        <button type="button" disabled={!file || busy} onClick={upload} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-solid hover:opacity-90 disabled:opacity-85" data-track="ui.access.applications.attachment_upload">
           {t('progressiveAccess.attachments.upload', { ns: NS })}
         </button>
       </div>
@@ -756,7 +756,7 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
                             {pendingPartnerRequest ? (
                               <p className="mt-3 text-sm font-medium text-content">{t('progressiveAccess.resumes.partnerPending', { ns: NS })}</p>
                             ) : (
-                              <button type="button" disabled={partnerRequestBusy} onClick={requestPartnerAccess} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-solid hover:opacity-90 disabled:opacity-50" data-track="ui.access.applications.partner_request">
+                              <button type="button" disabled={partnerRequestBusy} onClick={requestPartnerAccess} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-solid hover:opacity-90 disabled:opacity-85" data-track="ui.access.applications.partner_request">
                                 {t('progressiveAccess.resumes.partnerRequest', { ns: NS })}
                               </button>
                             )}
@@ -792,10 +792,10 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
                           <p className="text-sm font-medium text-content">{inv.business_name}</p>
                           <p className="text-xs text-muted">{t('progressiveAccess.invitations.role', { ns: NS, role: inv.role })}</p>
                           <div className="mt-2 flex flex-wrap gap-3">
-                            <button type="button" disabled={invitationBusy === inv.id} onClick={() => decideInvitation(inv, 'accept')} className="text-sm font-medium text-primary hover:underline disabled:opacity-50" data-track="ui.access.applications.invitation_accept">
+                            <button type="button" disabled={invitationBusy === inv.id} onClick={() => decideInvitation(inv, 'accept')} className="text-sm font-medium text-primary hover:underline disabled:opacity-85" data-track="ui.access.applications.invitation_accept">
                               {t('progressiveAccess.invitations.accept', { ns: NS })}
                             </button>
-                            <button type="button" disabled={invitationBusy === inv.id} onClick={() => decideInvitation(inv, 'decline')} className="text-sm hover:underline disabled:opacity-50" style={{ color: 'var(--color-error)' }} data-track="ui.access.applications.invitation_decline">
+                            <button type="button" disabled={invitationBusy === inv.id} onClick={() => decideInvitation(inv, 'decline')} className="text-sm hover:underline disabled:opacity-85" style={{ color: 'var(--color-error)' }} data-track="ui.access.applications.invitation_decline">
                               {t('progressiveAccess.invitations.decline', { ns: NS })}
                             </button>
                           </div>
@@ -837,7 +837,7 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
                                   type="button"
                                   disabled={provisioningStepBusy === `${req.id}:owner`}
                                   onClick={() => acknowledgeProvisioningReceipt(req)}
-                                  className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-content disabled:opacity-50"
+                                  className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-content disabled:opacity-85"
                                   data-track="ui.access.applications.provisioning_acknowledge_receipt"
                                 >
                                   {t('progressiveAccess.provisioning.ownerAck.acknowledge', { ns: NS })}
@@ -851,7 +851,7 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
                                   type="button"
                                   disabled={provisioningStepBusy === `${req.id}:activation`}
                                   onClick={() => verifyProvisioningActivationStep(req)}
-                                  className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-content disabled:opacity-50"
+                                  className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-content disabled:opacity-85"
                                   data-track="ui.access.applications.provisioning_verify_activation"
                                 >
                                   {t('progressiveAccess.provisioning.activation.verify', { ns: NS })}
@@ -1093,7 +1093,7 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
                             <p className="text-sm font-medium text-content">{capabilityLabel(t, p.capability)}</p>
                             <p className="text-xs text-muted">{t(`progressiveAccess.capabilityHelp.${p.capability}`, { ns: NS, defaultValue: '' })}</p>
                           </div>
-                          <button type="button" disabled={busy} onClick={() => startApplication(p.capability)} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-solid hover:opacity-90 disabled:opacity-50" data-track="ui.access.applications.apply">
+                          <button type="button" disabled={busy} onClick={() => startApplication(p.capability)} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-solid hover:opacity-90 disabled:opacity-85" data-track="ui.access.applications.apply">
                             {t(p.capability === resumeCapability ? 'progressiveAccess.actions.continue' : 'progressiveAccess.actions.apply', { ns: NS })}
                           </button>
                         </li>
@@ -1115,10 +1115,10 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
             <h2 id="access-withdraw-title" className="text-lg font-semibold text-content">{t('progressiveAccess.withdrawTitle', { ns: NS })}</h2>
             <p className="mt-2 text-sm text-muted">{t('progressiveAccess.withdrawConfirm', { ns: NS, capability: capabilityLabel(t, withdrawTarget.capability) })}</p>
             <div className="mt-5 flex gap-3">
-              <button type="button" disabled={busy} onClick={() => setWithdrawTarget(null)} className="flex-1 rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-content hover:bg-surface-2 disabled:opacity-50" data-track="ui.access.applications.withdraw_cancel">
+              <button type="button" disabled={busy} onClick={() => setWithdrawTarget(null)} className="flex-1 rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-content hover:bg-surface-2 disabled:opacity-85" data-track="ui.access.applications.withdraw_cancel">
                 {t('progressiveAccess.actions.cancel', { ns: NS })}
               </button>
-              <button type="button" disabled={busy} onClick={confirmWithdraw} className="flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold text-on-solid hover:opacity-90 disabled:opacity-50" style={{ background: 'var(--color-error)' }} data-track="ui.access.applications.withdraw_confirm">
+              <button type="button" disabled={busy} onClick={confirmWithdraw} className="flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold text-on-solid hover:opacity-90 disabled:opacity-85" style={{ background: 'var(--color-error)' }} data-track="ui.access.applications.withdraw_confirm">
                 {t('progressiveAccess.actions.confirmWithdraw', { ns: NS })}
               </button>
             </div>

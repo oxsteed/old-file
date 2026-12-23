@@ -316,7 +316,7 @@ export default function AdminMessages() {
           <h1 className="text-base font-semibold flex-1">{t('adminMessages.title')}</h1>
           <button
             onClick={() => setShowNewModal(true)}
-            className="px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-medium transition"
+            className="px-3 py-1.5 rounded-lg bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-xs font-medium transition"
           >
             + {t('adminMessages.new')}
           </button>
@@ -334,14 +334,14 @@ export default function AdminMessages() {
             className="sd-admin-dark"
           />
           {conversationTotal > 0 && (
-            <p className="mt-1 px-1 text-[11px] text-gray-500" aria-live="polite">
+            <p className="mt-1 px-1 text-[11px] text-fg-gray-muted" aria-live="polite">
               {t('adminMessages.showingCount', { count: conversations.length, total: conversationTotal })}
             </p>
           )}
         </div>
         <div className="flex-1 overflow-y-auto">
           {listLoading && (
-            <p className="text-sm text-gray-500 text-center py-6" role="status">{t('adminMessages.loading')}</p>
+            <p className="text-sm text-fg-gray-muted text-center py-6" role="status">{t('adminMessages.loading')}</p>
           )}
           {!listLoading && listError && (
             <div className="p-3">
@@ -349,14 +349,14 @@ export default function AdminMessages() {
             </div>
           )}
           {!listLoading && !listError && conversations.length === 0 && (
-            <p className="text-sm text-gray-500 text-center py-6">{t('adminMessages.empty')}</p>
+            <p className="text-sm text-fg-gray-muted text-center py-6">{t('adminMessages.empty')}</p>
           )}
           {conversations.map(conv => (
             <button
               key={conv.id ?? conv.user_id}
               onClick={() => openThread(conv)}
               aria-label={t('adminMessages.openConversation', { name: `${conv.user_first_name || ''} ${conv.user_last_name || ''}`.trim() })}
-              className={`w-full text-left px-4 py-3 border-b border-gray-800/50 hover:bg-gray-100 dark:hover:bg-gray-800 transition flex gap-3 items-start ${
+              className={`w-full text-left px-4 py-3 border-b border-line-gray-800/72 hover:bg-gray-100 dark:hover:bg-gray-800 transition flex gap-3 items-start ${
                 selected?.userId === conv.user_id ? 'bg-gray-100 dark:bg-gray-800' : ''
               }`}
             >
@@ -369,16 +369,16 @@ export default function AdminMessages() {
                     {conv.user_first_name} {conv.user_last_name}
                   </span>
                   {conv.last_message_at && (
-                    <span className="text-[11px] text-gray-500 flex-shrink-0">{formatTime(conv.last_message_at, i18n.resolvedLanguage || i18n.language, t)}</span>
+                    <span className="text-[11px] text-fg-gray-muted flex-shrink-0">{formatTime(conv.last_message_at, i18n.resolvedLanguage || i18n.language, t)}</span>
                   )}
                 </div>
-                <p className="text-xs text-gray-500 truncate">{conv.user_email}</p>
+                <p className="text-xs text-fg-gray-muted truncate">{conv.user_email}</p>
                 {conv.last_message && (
-                  <p className="text-xs text-gray-600 dark:text-gray-400 truncate mt-0.5">{conv.last_message}</p>
+                  <p className="text-xs text-fg-gray dark:text-gray-400 truncate mt-0.5">{conv.last_message}</p>
                 )}
               </div>
               {conv.unread_count > 0 && (
-                <span className="flex-shrink-0 w-4 h-4 rounded-full bg-orange-500 text-white text-[10px] font-bold flex items-center justify-center">
+                <span className="flex-shrink-0 w-4 h-4 rounded-full bg-solid-orange text-on-solid text-[10px] font-bold flex items-center justify-center">
                   {conv.unread_count}
                 </span>
               )}
@@ -399,7 +399,7 @@ export default function AdminMessages() {
       {/* Right pane - thread */}
       <div className={`flex-1 flex flex-col ${selected ? 'flex' : 'hidden sm:flex'}`}>
         {!selected ? (
-          <div className="flex-1 flex items-center justify-center text-gray-600 text-sm">
+          <div className="flex-1 flex items-center justify-center text-fg-gray text-sm">
             {t('adminMessages.selectPrompt')}
           </div>
         ) : (
@@ -408,7 +408,7 @@ export default function AdminMessages() {
             <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center gap-3">
               <button
                 onClick={() => setSelected(null)}
-                className="sm:hidden p-1 rounded text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
+                className="sm:hidden p-1 rounded text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"
                 aria-label={t('adminMessages.back')}
               >
                 ←
@@ -420,28 +420,28 @@ export default function AdminMessages() {
                 <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">
                   {selected.user.user_first_name} {selected.user.user_last_name}
                 </p>
-                <p className="text-xs text-gray-500 truncate">{selected.user.user_email}</p>
+                <p className="text-xs text-fg-gray-muted truncate">{selected.user.user_email}</p>
               </div>
-              <span className="text-[11px] text-gray-600 bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded uppercase">
+              <span className="text-[11px] text-fg-gray bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded uppercase">
                 {selected.user.user_role}
               </span>
             </div>
 
             {/* Notice */}
-            <div className="px-4 py-2 bg-yellow-900/20 border-b border-yellow-800/30 text-xs text-fg-yellow/80">
+            <div className="px-4 py-2 bg-yellow-500/11 border-b border-yellow-800/30 text-xs text-fg-yellow/80">
               ⚠️ {t('adminMessages.auditNotice')}
             </div>
 
             {/* Messages */}
             <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
-              {threadLoading && <p className="text-center text-sm text-gray-500" role="status">{t('adminMessages.loading')}</p>}
+              {threadLoading && <p className="text-center text-sm text-fg-gray-muted" role="status">{t('adminMessages.loading')}</p>}
               {!threadLoading && threadError && (
                 <div className="max-w-md mx-auto">
                   <AdminErrorState onRetry={() => selected && loadThread(selected.userId, selected.conversation_id)} />
                 </div>
               )}
               {!threadLoading && !threadError && thread.length === 0 && (
-                <p className="text-center text-sm text-gray-600">{t('adminMessages.noMessages')}</p>
+                <p className="text-center text-sm text-fg-gray">{t('adminMessages.noMessages')}</p>
               )}
               {thread.map(msg => {
                 const isAdmin = ['admin', 'super_admin'].includes(msg.sender_role);
@@ -452,11 +452,11 @@ export default function AdminMessages() {
                   <div key={msg.id} className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}>
                     <div className={`max-w-[75%] px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed ${
                       isMine
-                        ? 'bg-orange-600 text-white rounded-br-sm'
+                        ? 'bg-solid-orange text-on-solid rounded-br-sm'
                         : 'bg-gray-200/80 dark:bg-gray-700/80 text-fg-gray-strong rounded-bl-sm'
                     }`}>
                       {!isMine && (
-                        <p className="text-[10px] font-medium text-gray-600 dark:text-gray-400 mb-1">
+                        <p className="text-[10px] font-medium text-fg-gray dark:text-gray-400 mb-1">
                           {msg.sender_first_name} {msg.sender_last_name}
                         </p>
                       )}
@@ -466,7 +466,7 @@ export default function AdminMessages() {
                           {t('adminMessages.sendFailed', { defaultValue: 'Message failed to send. Please try again.' })}
                         </p>
                       )}
-                      <p className={`text-[10px] mt-1 ${isMine ? 'text-fg-orange-strong/70' : 'text-gray-500'}`}>
+                      <p className={`text-[10px] mt-1 ${isMine ? 'text-fg-orange-strong/70' : 'text-fg-gray-muted'}`}>
                         {formatTime(msg.created_at, i18n.resolvedLanguage || i18n.language, t)}
                         {isAdmin && (
                           <span className="ml-1.5">
@@ -493,12 +493,12 @@ export default function AdminMessages() {
                 maxLength={4000}
                 disabled={sending}
                 rows={2}
-                className="flex-1 rounded-xl bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white placeholder-gray-500 text-sm px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-orange-500 disabled:opacity-50"
+                className="flex-1 rounded-xl bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white placeholder:text-fg-gray-muted text-sm px-3 py-2 resize-none focus:outline-none focus:ring-1 focus:ring-line-orange-500 disabled:opacity-85"
               />
               <button
                 type="submit"
                 disabled={!message.trim() || sending}
-                className="flex-shrink-0 px-4 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:bg-gray-200 dark:disabled:bg-gray-700 disabled:text-gray-500 text-white text-sm font-semibold transition self-end pb-2 pt-2"
+                className="flex-shrink-0 px-4 rounded-xl bg-solid-orange hover:bg-solid-orange-hover disabled:bg-gray-200 dark:disabled:bg-gray-700 disabled:text-fg-gray-muted text-on-solid text-sm font-semibold transition self-end pb-2 pt-2"
               >
                 {t('adminMessages.send')}
               </button>
@@ -519,7 +519,7 @@ export default function AdminMessages() {
               onChange={e => searchNewUser(e.target.value)}
               placeholder={t('adminMessages.newUserPlaceholder')}
               aria-label={t('adminMessages.newUserPlaceholder')}
-              className="w-full rounded-xl bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 mb-3"
+              className="w-full rounded-xl bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 mb-3"
             />
             <div className="space-y-1 max-h-48 overflow-y-auto">
               {newUserResults.map(u => (
@@ -534,14 +534,14 @@ export default function AdminMessages() {
                   </div>
                   <div>
                     <p className="text-sm text-gray-900 dark:text-white">{u.first_name} {u.last_name}</p>
-                    <p className="text-xs text-gray-500">{u.email} · {u.role}</p>
+                    <p className="text-xs text-fg-gray-muted">{u.email} · {u.role}</p>
                   </div>
                 </button>
               ))}
               {newUserSearchError ? (
                 <p className="text-xs text-fg-red-muted text-center py-2" role="alert">{t('adminMessages.searchFailed')}</p>
               ) : newUserSearch.length >= 2 && newUserResults.length === 0 && (
-                <p className="text-xs text-gray-500 text-center py-2">{t('adminMessages.noUsers')}</p>
+                <p className="text-xs text-fg-gray-muted text-center py-2">{t('adminMessages.noUsers')}</p>
               )}
             </div>
             <button

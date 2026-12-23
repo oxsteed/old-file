@@ -8,7 +8,7 @@ import api from '../../../lib/adminApi';
 // offers go out in-app and by push only, never by email.
 const input =
   'w-full rounded border border-gray-300 bg-white p-2 text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100';
-const button = 'rounded bg-orange-700 px-4 py-2 text-white disabled:opacity-50';
+const button = 'rounded bg-solid-orange px-4 py-2 text-on-solid disabled:opacity-85';
 
 export default function AmazonAssociatesPanel({ canPartners }) {
   const { t } = useTranslation();
@@ -87,7 +87,7 @@ export default function AmazonAssociatesPanel({ canPartners }) {
         <ul className="divide-y divide-gray-200 dark:divide-gray-700">
           {items.map((item) => (
             <li key={item.asin} className="flex flex-wrap items-center gap-3 py-2">
-              <span className="flex-1"><bdi>{item.title}</bdi> <span className="text-sm text-gray-600 dark:text-gray-400">({item.asin}{item.price != null ? ` · ${item.price} ${item.currency || ''}` : ''})</span></span>
+              <span className="flex-1"><bdi>{item.title}</bdi> <span className="text-sm text-fg-gray dark:text-gray-400">({item.asin}{item.price != null ? ` · ${item.price} ${item.currency || ''}` : ''})</span></span>
               <button type="button" className={button} disabled={busy || !offerId} onClick={() => pin(item.asin)} data-track="growth_amazon_pin">
                 {label('pin')}
               </button>

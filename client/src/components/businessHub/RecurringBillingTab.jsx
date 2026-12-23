@@ -165,27 +165,27 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
   };
 
   return (
-    <div className="p-4 text-white">
+    <div className="p-4 text-fg-white">
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-xl font-bold">{tRecurring('title')}</h2>
         <button
           onClick={openNew}
-          className="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-lg font-medium"
+          className="bg-solid-orange hover:bg-solid-orange-hover text-on-solid px-4 py-2 rounded-lg font-medium"
         >
           + {tRecurring('createRecurring')}
         </button>
       </div>
 
       <div className="grid grid-cols-3 gap-3 mb-5">
-        <div className="bg-gray-800 border border-gray-700 rounded-lg p-3">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-lg p-3">
           <div className="text-xs text-fg-gray-muted mb-1">{tRecurring('activeContracts')}</div>
-          <div className="text-2xl font-bold text-white">{activeContracts.length}</div>
+          <div className="text-2xl font-bold text-fg-white">{activeContracts.length}</div>
         </div>
-        <div className="bg-gray-800 border border-gray-700 rounded-lg p-3">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-lg p-3">
           <div className="text-xs text-fg-gray-muted mb-1">{tRecurring('monthlyRecurringRevenue')}</div>
           <div className="text-lg font-bold text-fg-orange-muted">{fmtCents(mrr, currency)}</div>
         </div>
-        <div className="bg-gray-800 border border-gray-700 rounded-lg p-3">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-lg p-3">
           <div className="text-xs text-fg-gray-muted mb-1">{tRecurring('dueThisMonth')}</div>
           <div className="text-2xl font-bold text-fg-yellow-muted">{upcomingCount}</div>
         </div>
@@ -198,10 +198,10 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
             {upcoming.map((contract) => (
               <div
                 key={contract.id}
-                className="bg-yellow-900/20 border border-yellow-700/40 rounded-lg p-3 flex items-center justify-between"
+                className="bg-yellow-500/11 border border-yellow-700/40 rounded-lg p-3 flex items-center justify-between"
               >
                 <div>
-                  <span className="font-medium text-white">{contract.client_name}</span>
+                  <span className="font-medium text-fg-white">{contract.client_name}</span>
                   <span className="text-fg-gray-muted text-sm ms-2">- {contract.description}</span>
                 </div>
                 <div className="flex items-center gap-3">
@@ -209,7 +209,7 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
                   <span className="text-fg-gray-muted text-xs">{contract.next_billing_date?.split('T')[0]}</span>
                   <button
                     onClick={() => handleGenerate(contract)}
-                    className="text-xs bg-orange-500 hover:bg-orange-600 text-white px-3 py-1 rounded"
+                    className="text-xs bg-solid-orange hover:bg-solid-orange-hover text-on-solid px-3 py-1 rounded"
                   >
                     {tRecurring('generateInvoice')}
                   </button>
@@ -226,7 +226,7 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
             key={status}
             onClick={() => setStatusFilter(status)}
             className={`px-3 py-1 rounded-full text-xs font-medium capitalize ${
-              statusFilter === status ? 'bg-orange-500 text-white' : 'bg-gray-800 text-fg-gray hover:bg-gray-700'
+              statusFilter === status ? 'bg-solid-orange text-on-solid' : 'bg-surf-gray-800 text-fg-gray hover:bg-surf-gray-700'
             }`}
           >
             {status === '' ? tRecurring('all') : statusLabel(status)}
@@ -235,7 +235,7 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
       </div>
 
       {showForm && (
-        <div className="bg-gray-800 border border-orange-500/30 rounded-xl p-4 mb-4">
+        <div className="bg-surf-gray-800 border border-line-orange-500/65 rounded-xl p-4 mb-4">
           <h3 className="font-semibold text-fg-orange-muted mb-3">{editContract ? tRecurring('editRecurring') : tRecurring('createRecurring')}</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {[
@@ -250,7 +250,7 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
                   type={type}
                   value={form[key]}
                   onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
-                  className="w-full bg-gray-700 border border-gray-600 text-white rounded px-3 py-2 text-sm"
+                  className="w-full bg-surf-gray-700 border border-line-gray-600 text-fg-white rounded px-3 py-2 text-sm"
                 />
               </div>
             ))}
@@ -259,7 +259,7 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
               <select
                 value={form.frequency}
                 onChange={(e) => setForm((f) => ({ ...f, frequency: e.target.value }))}
-                className="w-full bg-gray-700 border border-gray-600 text-white rounded px-3 py-2 text-sm capitalize"
+                className="w-full bg-surf-gray-700 border border-line-gray-600 text-fg-white rounded px-3 py-2 text-sm capitalize"
               >
                 {FREQUENCIES.map((freq) => (
                   <option key={freq} value={freq} className="capitalize">
@@ -274,7 +274,7 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
                 type="text"
                 value={form.description}
                 onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-                className="w-full bg-gray-700 border border-gray-600 text-white rounded px-3 py-2 text-sm"
+                className="w-full bg-surf-gray-700 border border-line-gray-600 text-fg-white rounded px-3 py-2 text-sm"
                 placeholder={tRecurring('descriptionPlaceholder')}
               />
             </div>
@@ -284,7 +284,7 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
             <input
               value={form.notes}
               onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-              className="w-full bg-gray-700 border border-gray-600 text-white rounded px-3 py-2 text-sm"
+              className="w-full bg-surf-gray-700 border border-line-gray-600 text-fg-white rounded px-3 py-2 text-sm"
               placeholder={tRecurring('notesPlaceholder')}
             />
           </div>
@@ -292,7 +292,7 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
             <button
               onClick={handleSave}
               disabled={saving}
-              className="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded text-sm font-medium disabled:opacity-50"
+              className="bg-solid-orange hover:bg-solid-orange-hover text-on-solid px-4 py-2 rounded text-sm font-medium disabled:opacity-85"
             >
               {saving ? t('businessHub.btnSaving') : editContract ? t('businessHub.btnSaveChanges') : tRecurring('createRecurring')}
             </button>
@@ -301,7 +301,7 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
                 setShowForm(false);
                 setEditContract(null);
               }}
-              className="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded text-sm"
+              className="bg-surf-gray-700 hover:bg-surf-gray-600 text-fg-white px-4 py-2 rounded text-sm"
             >
               {t('businessHub.btnCancel')}
             </button>
@@ -320,7 +320,7 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-gray-700 text-fg-gray-muted text-start">
+              <tr className="border-b border-line-gray-700 text-fg-gray-muted text-start">
                 <th className="pb-2 pe-4">{tRecurring('tableClient')}</th>
                 <th className="pb-2 pe-4">{tRecurring('tableDescription')}</th>
                 <th className="pb-2 pe-4">{tRecurring('amount')}</th>
@@ -332,8 +332,8 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
             </thead>
             <tbody>
               {contracts.map((contract) => (
-                <tr key={contract.id} className="border-b border-gray-800 hover:bg-gray-800/40">
-                  <td className="py-3 pe-4 font-medium text-white">{contract.client_name}</td>
+                <tr key={contract.id} className="border-b border-line-gray-800 hover:bg-surf-gray-800/40">
+                  <td className="py-3 pe-4 font-medium text-fg-white">{contract.client_name}</td>
                   <td className="py-3 pe-4 text-fg-gray max-w-xs truncate">{contract.description}</td>
                   <td className="py-3 pe-4 text-fg-orange-muted font-medium">{fmtCents(contract.amount_cents, currency)}</td>
                   <td className="py-3 pe-4 text-fg-gray capitalize">{frequencyLabel(contract.frequency)}</td>

@@ -42,32 +42,32 @@ const TONE_STYLES: Record<DayTone, { dot: string; chip: string; card: string }> 
   open: {
     dot: 'bg-emerald-400',
     chip: 'bg-emerald-500/15 text-fg-emerald border-emerald-700/60',
-    card: 'border-emerald-800/60 bg-emerald-950/20',
+    card: 'border-emerald-800/60 bg-emerald-500/11',
   },
   limited: {
     dot: 'bg-amber-400',
     chip: 'bg-amber-500/15 text-fg-amber border-amber-700/60',
-    card: 'border-amber-800/60 bg-amber-950/20',
+    card: 'border-amber-800/60 bg-amber-500/11',
   },
   booked: {
     dot: 'bg-sky-400',
     chip: 'bg-sky-500/15 text-fg-sky border-sky-700/60',
-    card: 'border-gray-800 bg-gray-900/60',
+    card: 'border-line-gray-800 bg-surf-gray-900/60',
   },
   off: {
     dot: 'bg-rose-400',
     chip: 'bg-rose-500/15 text-fg-rose border-rose-700/60',
-    card: 'border-gray-800 bg-gray-900/40',
+    card: 'border-line-gray-800 bg-surf-gray-900/40',
   },
   closed: {
-    dot: 'bg-gray-600',
-    chip: 'bg-gray-800 text-gray-500 border-gray-700',
-    card: 'border-gray-800/70 bg-gray-900/30',
+    dot: 'bg-surf-gray-600',
+    chip: 'bg-surf-gray-800 text-fg-gray-muted border-line-gray-700',
+    card: 'border-line-gray-800/90 bg-surf-gray-900/30',
   },
   unset: {
-    dot: 'bg-gray-600',
-    chip: 'bg-gray-800 text-gray-500 border-gray-700 border-dashed',
-    card: 'border-gray-800/70 bg-gray-900/30 border-dashed',
+    dot: 'bg-surf-gray-600',
+    chip: 'bg-surf-gray-800 text-fg-gray-muted border-line-gray-700 border-dashed',
+    card: 'border-line-gray-800/90 bg-surf-gray-900/30 border-dashed',
   },
 };
 
@@ -114,10 +114,10 @@ const AvailabilitySection: React.FC<AvailabilitySectionProps> = ({ helperId, bar
     return (
       <SectionCard id="availability" title={t('helperProfile.availability.title')} bare={bare}>
         <div className="space-y-3" aria-label={t('helperProfile.availability.loading')}>
-          <div className="h-6 bg-gray-800 rounded-full w-48 animate-pulse" />
+          <div className="h-6 bg-surf-gray-800 rounded-full w-48 animate-pulse" />
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
             {Array.from({ length: 7 }).map((_, i) => (
-              <div key={i} className="h-24 bg-gray-800/60 rounded-xl animate-pulse" />
+              <div key={i} className="h-24 bg-surf-gray-800/60 rounded-xl animate-pulse" />
             ))}
           </div>
         </div>
@@ -178,10 +178,10 @@ const AvailabilitySection: React.FC<AvailabilitySectionProps> = ({ helperId, bar
   }
 
   const headlineStyles: Record<typeof headlineTone, string> = {
-    open: 'bg-emerald-900/40 text-fg-emerald border-emerald-800',
-    limited: 'bg-amber-900/40 text-fg-amber border-amber-800',
-    off: 'bg-rose-900/40 text-fg-rose border-rose-900',
-    closed: 'bg-gray-800/60 text-fg-gray-muted border-gray-700',
+    open: 'bg-emerald-500/14 text-fg-emerald border-emerald-800',
+    limited: 'bg-amber-500/14 text-fg-amber border-amber-800',
+    off: 'bg-rose-500/14 text-fg-rose border-rose-900',
+    closed: 'bg-surf-gray-800/60 text-fg-gray-muted border-line-gray-700',
   };
 
   return (
@@ -194,13 +194,13 @@ const AvailabilitySection: React.FC<AvailabilitySectionProps> = ({ helperId, bar
         <CalendarCheck className="w-4 h-4" aria-hidden="true" />
         {headline}
       </div>
-      {subline && <p className="text-sm text-gray-500 mb-4">{subline}</p>}
+      {subline && <p className="text-sm text-fg-gray-muted mb-4">{subline}</p>}
 
       {/* Presence line */}
       <div className="flex items-center gap-3 mb-5 text-sm">
         <span className="flex items-center gap-1.5">
           <span
-            className={`w-2.5 h-2.5 rounded-full ${data.isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-gray-600'}`}
+            className={`w-2.5 h-2.5 rounded-full ${data.isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-surf-gray-600'}`}
             aria-hidden="true"
           />
           <span className="text-fg-gray">
@@ -210,7 +210,7 @@ const AvailabilitySection: React.FC<AvailabilitySectionProps> = ({ helperId, bar
           </span>
         </span>
         {data.responseTime && String(data.responseTime).toLowerCase() !== 'varies' && (
-          <span className="flex items-center gap-1 text-xs text-gray-500">
+          <span className="flex items-center gap-1 text-xs text-fg-gray-muted">
             <Zap className="w-3 h-3" aria-hidden="true" />
             {t('helperProfile.chat.respondsIn', { time: data.responseTime })}
           </span>
@@ -249,7 +249,7 @@ const AvailabilitySection: React.FC<AvailabilitySectionProps> = ({ helperId, bar
                   </span>
                   <span className={`w-2 h-2 rounded-full ${styles.dot}`} aria-hidden="true" />
                 </div>
-                <div className="text-xs text-gray-500 mb-1.5">
+                <div className="text-xs text-fg-gray-muted mb-1.5">
                   {dateObj.toLocaleDateString(locale, { month: 'numeric', day: 'numeric' })}
                 </div>
                 <div
@@ -265,7 +265,7 @@ const AvailabilitySection: React.FC<AvailabilitySectionProps> = ({ helperId, bar
                       </li>
                     ))}
                     {day.windows.length > 3 && (
-                      <li className="text-[11px] text-gray-600">
+                      <li className="text-[11px] text-fg-gray">
                         +{day.windows.length - 3}
                       </li>
                     )}

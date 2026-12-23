@@ -39,7 +39,7 @@ export default function MessageOutboxFailures() {
   if (!data.total) return null;
 
   return (
-    <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm" role="status">
+    <div className="mt-3 rounded-lg border border-line-amber-500/75 bg-amber-500/10 p-3 text-sm" role="status">
       <div className="flex items-center justify-between gap-2">
         <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
           className="flex items-center gap-2 text-fg-amber font-medium text-start">
@@ -47,7 +47,7 @@ export default function MessageOutboxFailures() {
           {t('superConversations.outboxFailedCount', { count: data.total })}
         </button>
         <button type="button" disabled={busy} onClick={() => retry({ all: true })}
-          className="flex items-center gap-1 rounded-md bg-amber-500/20 px-2 py-1 text-fg-amber-strong disabled:opacity-50">
+          className="flex items-center gap-1 rounded-md bg-amber-500/20 px-2 py-1 text-fg-amber-strong disabled:opacity-85">
           <RefreshCw size={14} aria-hidden="true" />
           {t('superConversations.outboxRetryAll')}
         </button>
@@ -60,7 +60,7 @@ export default function MessageOutboxFailures() {
                 {t('superConversations.outboxRowLabel', { attempts: row.attempts, error: row.last_error || '-' })}
               </span>
               <button type="button" disabled={busy} onClick={() => retry({ ids: [row.id] })}
-                className="shrink-0 text-fg-amber underline disabled:opacity-50">
+                className="shrink-0 text-fg-amber underline disabled:opacity-85">
                 {t('superConversations.outboxRetryOne')}
               </button>
             </li>

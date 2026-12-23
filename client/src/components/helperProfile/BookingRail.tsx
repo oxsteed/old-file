@@ -96,7 +96,7 @@ const BookingRail: React.FC<BookingRailProps> = ({
         <div>
           <p className="text-lg font-bold text-gray-900 dark:text-white">{priceLine.main}</p>
           {priceLine.sub && (
-            <p className="text-xs text-gray-500 dark:text-gray-400">{priceLine.sub}</p>
+            <p className="text-xs text-fg-gray-muted dark:text-gray-400">{priceLine.sub}</p>
           )}
         </div>
 
@@ -104,7 +104,7 @@ const BookingRail: React.FC<BookingRailProps> = ({
           <button
             type="button"
             onClick={onMessageHelper}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-600" data-track="ui.08eb9952b6.1"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-solid-brand px-4 py-2.5 text-sm font-semibold text-on-solid transition-colors hover:bg-solid-brand-hover" data-track="ui.08eb9952b6.1"
           >
             <MessageCircle className="h-4 w-4" aria-hidden />
             {t('helperProfile.header.message')}
@@ -124,7 +124,7 @@ const BookingRail: React.FC<BookingRailProps> = ({
             onClick={onToggleSaved}
             disabled={savingHelper}
             aria-pressed={isSaved}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800" data-track="ui.08eb9952b6.3"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 disabled:opacity-85 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800" data-track="ui.08eb9952b6.3"
           >
             <Heart className={`h-4 w-4 ${isSaved ? 'fill-red-500 text-fg-red-muted' : ''}`} aria-hidden />
             {isSaved ? t('helperProfile.header.savedHelper') : t('helperProfile.header.saveHelper')}
@@ -145,12 +145,12 @@ const BookingRail: React.FC<BookingRailProps> = ({
             <li
               key={row.text}
               className={`flex items-start gap-2 text-sm ${
-                row.muted ? 'text-fg-gray-muted dark:text-gray-500' : 'text-gray-600 dark:text-gray-300'
+                row.muted ? 'text-fg-gray-muted dark:text-gray-400' : 'text-fg-gray dark:text-gray-300'
               }`}
             >
               <Check
                 className={`mt-0.5 h-4 w-4 flex-shrink-0 ${
-                  row.muted ? 'text-fg-gray-muted dark:text-gray-500' : 'text-fg-emerald-muted'
+                  row.muted ? 'text-fg-gray-muted dark:text-gray-400' : 'text-fg-emerald-muted'
                 }`}
                 aria-hidden
               />
@@ -163,7 +163,7 @@ const BookingRail: React.FC<BookingRailProps> = ({
           <ProfileShareControls shareUrl={shareUrl} shareTitle={shareTitle} qrImageUrl={qrImageUrl} />
         </div>
 
-        <p className="mt-3 flex items-start gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+        <p className="mt-3 flex items-start gap-1.5 text-xs text-fg-gray-muted dark:text-gray-400">
           <ShieldCheck className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" aria-hidden />
           {t('helperProfile.cta.securePayments')}
         </p>
@@ -173,7 +173,7 @@ const BookingRail: React.FC<BookingRailProps> = ({
         <h2 className="text-base font-semibold text-gray-900 dark:text-white">
           {t('helperProfile.redesign.rail.otherWayTitle')}
         </h2>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <p className="mt-1 text-sm text-fg-gray-muted dark:text-gray-400">
           {t('helperProfile.redesign.rail.otherWayBody')}
         </p>
         <button

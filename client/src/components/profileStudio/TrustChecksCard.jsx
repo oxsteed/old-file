@@ -17,8 +17,8 @@ export default function TrustChecksCard({ idVerified = false, bgChecked = false 
   });
 
   return (
-    <div className="mb-5 rounded-xl border border-gray-800 bg-gray-900/60 p-4">
-      <p className="text-sm font-semibold text-white mb-3">{t('profileStudio.trustTitle')}</p>
+    <div className="mb-5 rounded-xl border border-line-gray-800 bg-surf-gray-900/60 p-4">
+      <p className="text-sm font-semibold text-fg-white mb-3">{t('profileStudio.trustTitle')}</p>
       <ul className="space-y-2 text-sm">
         <li className="flex items-center justify-between gap-3">
           <span className="text-fg-gray">

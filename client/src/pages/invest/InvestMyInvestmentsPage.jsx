@@ -24,7 +24,7 @@ function MoneyList({ items, emptyTitle, emptyCopy, renderItem }) {
   return (
     <ul className="flex flex-col gap-2">
       {items.map((item) => (
-        <li key={item.id} className="rounded-xl border border-gray-800 bg-gray-800/50 px-4 py-3">
+        <li key={item.id} className="rounded-xl border border-line-gray-800 bg-surf-gray-800/50 px-4 py-3">
           {renderItem(item)}
         </li>
       ))}
@@ -114,7 +114,7 @@ export default function InvestMyInvestmentsPage() {
   return (
     <PageShell>
       <div className="mx-auto max-w-5xl px-4 py-8">
-        <h1 className="text-2xl font-bold text-white">{t('invest.my.title')}</h1>
+        <h1 className="text-2xl font-bold text-fg-white">{t('invest.my.title')}</h1>
         <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{t('invest.my.intro')}</p>
 
         {loading ? <InvestLoading label={t('invest.common.loading')} /> : null}
@@ -135,7 +135,7 @@ export default function InvestMyInvestmentsPage() {
             {(data.reconfirmationRequired || []).length > 0 ? (
               <InvestSection title={t('invest.my.reconfirmation.title')} hint={t('invest.my.reconfirmation.hint')}>
                 {data.reconfirmationRequired.map((item) => (
-                  <div key={`${item.amendmentId}-${item.commitmentId}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3">
+                  <div key={`${item.amendmentId}-${item.commitmentId}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line-amber-500/75 bg-amber-500/10 px-4 py-3">
                     <p className="text-sm text-fg-amber-strong">{t('invest.my.reconfirmation.item')}</p>
                     <button
                       type="button"
@@ -158,13 +158,13 @@ export default function InvestMyInvestmentsPage() {
                 renderItem={(item) => (
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <p className="text-sm font-medium text-white">{item.opportunityTitle}</p>
+                      <p className="text-sm font-medium text-fg-white">{item.opportunityTitle}</p>
                       <p className="mt-1 text-sm text-fg-gray">
                         {formatInvestCents(item.amountCents, item.currencyCode || 'USD')}
                         {' - '}
                         {t('invest.my.pending.status')}
                       </p>
-                      <p className="mt-1 text-xs text-gray-500">
+                      <p className="mt-1 text-xs text-fg-gray-muted">
                         {t('invest.my.agreementVersion', { version: item.agreementVersionNumber })}
                       </p>
                     </div>
@@ -185,14 +185,14 @@ export default function InvestMyInvestmentsPage() {
                 emptyCopy={t('invest.my.completed.empty.copy')}
                 renderItem={(item) => (
                   <div>
-                    <p className="text-sm font-medium text-white">{item.opportunityTitle}</p>
+                    <p className="text-sm font-medium text-fg-white">{item.opportunityTitle}</p>
                     <p className="mt-1 text-sm text-fg-gray">
                       {formatInvestCents(item.amountCents, item.currencyCode || 'USD')}
                       {' - '}
                       {t('invest.my.completed.status')}
                     </p>
                     {item.acquiredAt ? (
-                      <p className="mt-1 text-xs text-gray-500">{formatInvestDate(item.acquiredAt)}</p>
+                      <p className="mt-1 text-xs text-fg-gray-muted">{formatInvestDate(item.acquiredAt)}</p>
                     ) : null}
                   </div>
                 )}
@@ -206,9 +206,9 @@ export default function InvestMyInvestmentsPage() {
                 emptyCopy={t('invest.my.cancelled.empty.copy')}
                 renderItem={(item) => (
                   <div>
-                    <p className="text-sm font-medium text-white">{item.opportunityTitle}</p>
+                    <p className="text-sm font-medium text-fg-white">{item.opportunityTitle}</p>
                     <p className="mt-1 text-sm text-fg-gray">{formatInvestCents(item.amountCents, item.currencyCode || 'USD')}</p>
-                    {item.cancellationReason ? <p className="mt-1 text-xs text-gray-500">{item.cancellationReason}</p> : null}
+                    {item.cancellationReason ? <p className="mt-1 text-xs text-fg-gray-muted">{item.cancellationReason}</p> : null}
                   </div>
                 )}
               />
@@ -222,7 +222,7 @@ export default function InvestMyInvestmentsPage() {
                 renderItem={(item) => (
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <p className="text-sm font-medium text-white">{item.opportunityTitle}</p>
+                      <p className="text-sm font-medium text-fg-white">{item.opportunityTitle}</p>
                       <p className="mt-1 text-sm text-fg-gray">{applicationStatusLabel(item.status, t)}</p>
                       {item.reviewNote ? <p className="mt-1 text-xs text-fg-amber-strong">{item.reviewNote}</p> : null}
                     </div>
@@ -241,9 +241,9 @@ export default function InvestMyInvestmentsPage() {
                 emptyCopy={t('invest.my.updates.empty.copy')}
                 renderItem={(item) => (
                   <div>
-                    <p className="text-sm font-medium text-white">{item.title}</p>
+                    <p className="text-sm font-medium text-fg-white">{item.title}</p>
                     <p className="mt-1 text-sm text-fg-gray leading-relaxed">{item.body}</p>
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs text-fg-gray-muted">
                       {item.status === 'overdue' ? t('invest.my.updates.overdue') : formatInvestDate(item.dueAt) || formatInvestDate(item.publishedAt) || ''}
                     </p>
                   </div>
@@ -258,7 +258,7 @@ export default function InvestMyInvestmentsPage() {
                 emptyCopy={t('invest.my.distributions.empty.copy')}
                 renderItem={(item) => (
                   <div>
-                    <p className="text-sm font-medium text-white">{item.opportunityTitle}</p>
+                    <p className="text-sm font-medium text-fg-white">{item.opportunityTitle}</p>
                     <p className="mt-1 text-sm text-fg-gray">
                       {formatInvestCents(item.amountCents, item.currencyCode || 'USD')}
                       {' - '}
@@ -276,11 +276,11 @@ export default function InvestMyInvestmentsPage() {
                 emptyCopy={t('invest.my.agreements.empty.copy')}
                 renderItem={(item) => (
                   <div>
-                    <p className="text-sm font-medium text-white">
+                    <p className="text-sm font-medium text-fg-white">
                       {t('invest.my.agreementVersion', { version: item.versionNumber })}
                     </p>
                     <p className="mt-1 break-all font-mono text-xs text-fg-gray-muted">{item.contentHash}</p>
-                    {item.createdAt ? <p className="mt-1 text-xs text-gray-500">{formatInvestDate(item.createdAt)}</p> : null}
+                    {item.createdAt ? <p className="mt-1 text-xs text-fg-gray-muted">{formatInvestDate(item.createdAt)}</p> : null}
                   </div>
                 )}
               />
@@ -315,7 +315,7 @@ export default function InvestMyInvestmentsPage() {
                 emptyCopy={t('invest.my.support.empty.copy')}
                 renderItem={(item) => (
                   <div>
-                    <p className="text-sm font-medium text-white">{item.subject}</p>
+                    <p className="text-sm font-medium text-fg-white">{item.subject}</p>
                     <p className="mt-1 text-sm text-fg-gray">
                       {t('invest.my.support.ticket', { number: item.ticketNumber, status: item.status })}
                     </p>

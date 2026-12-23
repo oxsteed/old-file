@@ -47,11 +47,11 @@ const iconMap: Record<string, React.ElementType> = {
 };
 
 const badgeColorMap: Record<Badge['variant'], string> = {
-  verified: 'bg-emerald-100 text-emerald-700 border border-emerald-300 dark:bg-emerald-900/40 dark:text-emerald-400 dark:border-emerald-800',
-  top_rated: 'bg-orange-100 text-orange-700 border border-orange-300 dark:bg-orange-900/40 dark:text-orange-400 dark:border-orange-800',
-  fast_responder: 'bg-sky-100 text-sky-700 border border-sky-300 dark:bg-sky-900/40 dark:text-sky-400 dark:border-sky-800',
-  trusted: 'bg-violet-100 text-violet-700 border border-violet-300 dark:bg-violet-900/40 dark:text-violet-400 dark:border-violet-800',
-  new: 'bg-gray-100 text-gray-600 border border-gray-300 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-700',
+  verified: 'bg-emerald-100 text-emerald-700 border border-line-emerald-300 dark:bg-emerald-900/40 dark:text-emerald-400 dark:border-emerald-800',
+  top_rated: 'bg-orange-100 text-orange-700 border border-line-orange-300 dark:bg-orange-900/40 dark:text-orange-400 dark:border-orange-800',
+  fast_responder: 'bg-sky-100 text-sky-700 border border-line-sky-300 dark:bg-sky-900/40 dark:text-sky-400 dark:border-sky-800',
+  trusted: 'bg-violet-100 text-violet-700 border border-line-violet-300 dark:bg-violet-900/40 dark:text-violet-400 dark:border-violet-800',
+  new: 'bg-gray-100 text-fg-gray border border-gray-300 dark:bg-gray-800 dark:text-gray-400 dark:border-gray-700',
 };
 
 const BusinessHeader: React.FC<BusinessHeaderProps> = ({
@@ -107,7 +107,7 @@ const BusinessHeader: React.FC<BusinessHeaderProps> = ({
   const btnSecondary =
     `${btnBase} border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800`;
   const btnPrimary =
-    `${btnBase} px-5 bg-brand-500 hover:bg-brand-600 text-white font-semibold shadow-lg shadow-brand-500/20`;
+    `${btnBase} px-5 bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-semibold shadow-lg shadow-brand-500/20`;
 
   const actions = (
     <div className="pph-actions">
@@ -207,21 +207,21 @@ const BusinessHeader: React.FC<BusinessHeaderProps> = ({
           {helper.reviewCount > 0 ? (
             <p className="text-xl font-bold text-gray-900 dark:text-white">{helper.rating.toFixed(1)}</p>
           ) : (
-            <p className="text-xl font-bold text-fg-gray-muted dark:text-gray-500">-</p>
+            <p className="text-xl font-bold text-fg-gray-muted dark:text-gray-400">-</p>
           )}
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{t('helperProfile.header.rating')}</p>
+          <p className="text-xs text-fg-gray-muted dark:text-gray-400 mt-0.5">{t('helperProfile.header.rating')}</p>
         </div>
         <div className="bg-gray-100 dark:bg-gray-800/60 rounded-xl p-3 text-center border border-gray-200 dark:border-gray-700/50">
           <p className="text-xl font-bold text-gray-900 dark:text-white">{helper.jobsCompleted}</p>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{t('helperProfile.header.jobsDoneLabel')}</p>
+          <p className="text-xs text-fg-gray-muted dark:text-gray-400 mt-0.5">{t('helperProfile.header.jobsDoneLabel')}</p>
         </div>
         <div className="bg-gray-100 dark:bg-gray-800/60 rounded-xl p-3 text-center border border-gray-200 dark:border-gray-700/50">
           {helper.jobsCompleted > 0 ? (
             <p className="text-xl font-bold text-gray-900 dark:text-white">{helper.responseRate}%</p>
           ) : (
-            <p className="text-xl font-bold text-fg-gray-muted dark:text-gray-500">{t('helperProfile.header.newHelper')}</p>
+            <p className="text-xl font-bold text-fg-gray-muted dark:text-gray-400">{t('helperProfile.header.newHelper')}</p>
           )}
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{t('helperProfile.header.response')}</p>
+          <p className="text-xs text-fg-gray-muted dark:text-gray-400 mt-0.5">{t('helperProfile.header.response')}</p>
         </div>
       </div>
 

@@ -38,17 +38,17 @@ import {
 } from 'lucide-react';
 
 const STATUS_META = {
-  open: { i18nKey: 'status.open', color: 'bg-blue-500/15 text-fg-blue border-blue-500/25' },
-  assigned: { i18nKey: 'status.assigned', color: 'bg-yellow-500/15 text-fg-yellow border-yellow-500/25' },
-  in_progress: { i18nKey: 'status.inProgress', color: 'bg-orange-500/15 text-fg-orange border-orange-500/25' },
-  waiting_user: { i18nKey: 'status.waitingUser', color: 'bg-purple-500/15 text-fg-purple border-purple-500/25' },
-  resolved: { i18nKey: 'status.resolved', color: 'bg-green-500/15 text-fg-green border-green-500/25' },
-  closed: { i18nKey: 'status.closed', color: 'bg-gray-500/15 text-gray-600 dark:text-gray-400 border-gray-500/20' },
+  open: { i18nKey: 'status.open', color: 'bg-blue-500/15 text-fg-blue border-line-blue-500/60' },
+  assigned: { i18nKey: 'status.assigned', color: 'bg-yellow-500/15 text-fg-yellow border-line-yellow-500/60' },
+  in_progress: { i18nKey: 'status.inProgress', color: 'bg-orange-500/15 text-fg-orange border-line-orange-500/60' },
+  waiting_user: { i18nKey: 'status.waitingUser', color: 'bg-purple-500/15 text-fg-purple border-line-purple-500/60' },
+  resolved: { i18nKey: 'status.resolved', color: 'bg-green-500/15 text-fg-green border-line-green-500/60' },
+  closed: { i18nKey: 'status.closed', color: 'bg-gray-500/15 text-fg-gray dark:text-gray-400 border-gray-500/20' },
 };
 
 const PRIORITY_META = {
-  urgent: { i18nKey: 'priority.urgent', color: 'bg-red-500/15 text-fg-red border-red-500/25' },
-  high: { i18nKey: 'priority.high', color: 'bg-orange-500/15 text-fg-orange border-orange-500/25' },
+  urgent: { i18nKey: 'priority.urgent', color: 'bg-red-500/15 text-fg-red border-line-red-500/60' },
+  high: { i18nKey: 'priority.high', color: 'bg-orange-500/15 text-fg-orange border-line-orange-500/60' },
   normal: { i18nKey: 'priority.normal', color: 'bg-gray-500/15 text-gray-700 dark:text-gray-300 border-gray-500/20' },
   low: { i18nKey: 'priority.low', color: 'bg-slate-500/15 text-fg-slate-muted border-slate-500/20' },
 };
@@ -85,7 +85,7 @@ function SupportToolLinks({ onNavigate, className }) {
           <button
             key={item.to}
             onClick={() => onNavigate(item.to)}
-            className="flex items-center justify-between rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70 px-4 py-3 text-left transition hover:border-orange-500/40 hover:bg-white dark:hover:bg-gray-900"
+            className="flex items-center justify-between rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70 px-4 py-3 text-left transition hover:border-line-orange-500/75 hover:bg-white dark:hover:bg-gray-900"
           >
             <div className="flex items-center gap-3">
               <div className="rounded-xl bg-gray-100 dark:bg-gray-800 p-2 text-gray-700 dark:text-gray-300">
@@ -93,7 +93,7 @@ function SupportToolLinks({ onNavigate, className }) {
               </div>
               <div className="text-sm font-medium text-gray-700 dark:text-gray-200">{t(`adminSupportTickets.${item.i18nKey}`)}</div>
             </div>
-            <ChevronRight size={14} className="text-gray-600" />
+            <ChevronRight size={14} className="text-fg-gray" />
           </button>
         );
       })}
@@ -103,7 +103,7 @@ function SupportToolLinks({ onNavigate, className }) {
 
 function Badge({ map, value }) {
   const { t } = useTranslation();
-  const cfg = map[value] || { i18nKey: null, color: 'bg-gray-500/15 text-gray-600 dark:text-gray-400 border-gray-500/20' };
+  const cfg = map[value] || { i18nKey: null, color: 'bg-gray-500/15 text-fg-gray dark:text-gray-400 border-gray-500/20' };
   return (
     <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium ${cfg.color}`}>
       {cfg.i18nKey ? t(`adminSupportTickets.${cfg.i18nKey}`) : value}
@@ -125,22 +125,22 @@ function StatCard({ icon: Icon, label, value, tone = 'text-gray-700 dark:text-gr
   return (
     <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/85 dark:bg-gray-900/85 p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.01)]">
       <div className="mb-3 flex items-center justify-between">
-        <div className="text-[11px] uppercase tracking-[0.2em] text-gray-500">{label}</div>
+        <div className="text-[11px] uppercase tracking-[0.2em] text-fg-gray-muted">{label}</div>
         <div className={`rounded-xl bg-gray-100 dark:bg-gray-800 p-2 ${tone}`}>
           <Icon size={16} />
         </div>
       </div>
       <div className={`text-2xl font-semibold ${tone}`}>{value ?? '–'}</div>
-      <div className="mt-1 text-sm text-gray-500">{detail}</div>
+      <div className="mt-1 text-sm text-fg-gray-muted">{detail}</div>
     </div>
   );
 }
 
-function MiniStat({ label, value, tone = 'text-white' }) {
+function MiniStat({ label, value, tone = 'text-fg-white' }) {
   return (
     <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70 px-4 py-3">
       <div className={`text-lg font-semibold ${tone}`}>{value ?? '–'}</div>
-      <div className="mt-1 text-xs uppercase tracking-[0.16em] text-gray-500">{label}</div>
+      <div className="mt-1 text-xs uppercase tracking-[0.16em] text-fg-gray-muted">{label}</div>
     </div>
   );
 }
@@ -148,11 +148,11 @@ function MiniStat({ label, value, tone = 'text-white' }) {
 function EmptyState({ title, body, icon: Icon = Inbox }) {
   return (
     <div className="flex h-full flex-col items-center justify-center px-6 text-center">
-      <div className="mb-4 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 text-gray-500">
+      <div className="mb-4 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 text-fg-gray-muted">
         <Icon size={28} />
       </div>
       <div className="text-base font-medium text-gray-700 dark:text-gray-200">{title}</div>
-      <div className="mt-2 max-w-md text-sm leading-6 text-gray-500">{body}</div>
+      <div className="mt-2 max-w-md text-sm leading-6 text-fg-gray-muted">{body}</div>
     </div>
   );
 }
@@ -160,7 +160,7 @@ function EmptyState({ title, body, icon: Icon = Inbox }) {
 function DetailPlaceholder({ total, unassigned, mine, onNavigate }) {
   const { t } = useTranslation();
   return (
-    <div className="flex min-h-0 flex-1 flex-col rounded-[28px] border border-gray-200 dark:border-gray-800 bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950 p-6">
+    <div className="flex min-h-0 flex-1 flex-col rounded-[28px] border border-gray-200 dark:border-gray-800 bg-gradient-to-br from-surf-gray-950 via-surf-gray-900 to-surf-gray-950 p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl">
           <div className="flex items-center gap-2 text-sm font-medium text-fg-orange">
@@ -168,7 +168,7 @@ function DetailPlaceholder({ total, unassigned, mine, onNavigate }) {
             {t('adminSupportTickets.placeholder.eyebrow')}
           </div>
           <h2 className="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">{t('adminSupportTickets.placeholder.title')}</h2>
-          <p className="mt-3 text-sm leading-6 text-gray-600 dark:text-gray-400">
+          <p className="mt-3 text-sm leading-6 text-fg-gray dark:text-gray-400">
             {t('adminSupportTickets.placeholder.body')}
           </p>
         </div>
@@ -189,7 +189,7 @@ function DetailPlaceholder({ total, unassigned, mine, onNavigate }) {
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-orange-500/15 text-sm font-semibold text-fg-orange">
                   {index + 1}
                 </div>
-                <div className="text-sm leading-6 text-gray-600 dark:text-gray-400">{t(`adminSupportTickets.${key}`)}</div>
+                <div className="text-sm leading-6 text-fg-gray dark:text-gray-400">{t(`adminSupportTickets.${key}`)}</div>
               </div>
             ))}
           </div>
@@ -197,7 +197,7 @@ function DetailPlaceholder({ total, unassigned, mine, onNavigate }) {
 
         <div className="rounded-[24px] border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 p-5">
           <div className="text-sm font-medium text-gray-900 dark:text-white">{t('adminSupportTickets.placeholder.routesTitle')}</div>
-          <div className="mt-1 text-xs text-gray-500">{t('adminSupportTickets.placeholder.routesSubtitle')}</div>
+          <div className="mt-1 text-xs text-fg-gray-muted">{t('adminSupportTickets.placeholder.routesSubtitle')}</div>
           <SupportToolLinks onNavigate={onNavigate} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" />
         </div>
       </div>
@@ -215,7 +215,7 @@ function TicketRow({ ticket, selected, onClick }) {
       onClick={onClick}
       className={`w-full rounded-2xl border p-4 text-left transition ${
         selected
-          ? 'border-orange-500/50 bg-orange-500/8 shadow-[0_0_0_1px_rgba(249,115,22,0.15)]'
+          ? 'border-line-orange-500/85 bg-orange-500/8 shadow-[0_0_0_1px_rgba(249,115,22,0.15)]'
           : 'border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70 hover:border-gray-300 dark:hover:border-gray-700 hover:bg-white dark:hover:bg-gray-900'
       }`}
     >
@@ -225,14 +225,14 @@ function TicketRow({ ticket, selected, onClick }) {
             {hasUnread && <span className="h-2.5 w-2.5 rounded-full bg-orange-500 shadow-[0_0_12px_rgba(249,115,22,0.55)]" />}
             <span className="truncate text-sm font-semibold text-gray-900 dark:text-white">{ticket.subject}</span>
           </div>
-          <div className="mt-1 text-xs text-gray-500">
+          <div className="mt-1 text-xs text-fg-gray-muted">
             #{ticket.ticket_number} · {ticket.name || ticket.email}
           </div>
         </div>
         <div className="shrink-0 text-right">
-          <div className="text-xs text-gray-500">{timeAgo(ticket.created_at, t)}</div>
+          <div className="text-xs text-fg-gray-muted">{timeAgo(ticket.created_at, t)}</div>
           {ticket.assignee_id && (
-            <div className="mt-1 text-[11px] text-gray-600">
+            <div className="mt-1 text-[11px] text-fg-gray">
               {ticket.assignee_first} {ticket.assignee_last}
             </div>
           )}
@@ -240,7 +240,7 @@ function TicketRow({ ticket, selected, onClick }) {
       </div>
 
       {preview && (
-        <div className="mb-3 max-h-[3.2rem] overflow-hidden text-sm leading-6 text-gray-600 dark:text-gray-400">
+        <div className="mb-3 max-h-[3.2rem] overflow-hidden text-sm leading-6 text-fg-gray dark:text-gray-400">
           {preview}
         </div>
       )}
@@ -249,7 +249,7 @@ function TicketRow({ ticket, selected, onClick }) {
         <Badge map={STATUS_META} value={ticket.status} />
         <Badge map={PRIORITY_META} value={ticket.priority} />
         {ticket.category && (
-          <span className="rounded-full border border-gray-300 dark:border-gray-700 bg-gray-100/70 dark:bg-gray-800/70 px-2.5 py-1 text-xs text-gray-600 dark:text-gray-400">
+          <span className="rounded-full border border-gray-300 dark:border-gray-700 bg-gray-100/70 dark:bg-gray-800/70 px-2.5 py-1 text-xs text-fg-gray dark:text-gray-400">
             {ticket.category}
           </span>
         )}
@@ -382,8 +382,8 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
 
   if (loading) {
     return (
-      <div className="flex flex-1 items-center justify-center text-gray-500">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-orange-500 border-t-transparent" />
+      <div className="flex flex-1 items-center justify-center text-fg-gray-muted">
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-line-orange-500 border-t-transparent" />
       </div>
     );
   }
@@ -404,29 +404,29 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden rounded-[28px] border border-gray-200 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-950/80">
-      <div className="border-b border-gray-200 dark:border-gray-800 bg-gradient-to-r from-gray-950 via-gray-900 to-gray-950 px-6 py-5">
+      <div className="border-b border-gray-200 dark:border-gray-800 bg-gradient-to-r from-surf-gray-950 via-surf-gray-900 to-surf-gray-950 px-6 py-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <Badge map={STATUS_META} value={ticket.status} />
               <Badge map={PRIORITY_META} value={ticket.priority} />
               {ticket.category && (
-                <span className="rounded-full border border-gray-300 dark:border-gray-700 bg-gray-100/70 dark:bg-gray-800/70 px-2.5 py-1 text-xs text-gray-600 dark:text-gray-400">
+                <span className="rounded-full border border-gray-300 dark:border-gray-700 bg-gray-100/70 dark:bg-gray-800/70 px-2.5 py-1 text-xs text-fg-gray dark:text-gray-400">
                   {ticket.category}
                 </span>
               )}
             </div>
             <h2 className="mt-3 text-xl font-semibold text-gray-900 dark:text-white">{ticket.subject}</h2>
-            <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+            <p className="mt-2 text-sm text-fg-gray dark:text-gray-400">
               {detailHref ? <Link to={detailHref} className="text-fg-orange-muted hover:text-fg-orange">#{ticket.ticket_number}</Link> : <>#{ticket.ticket_number}</>} · {ticket.name} &lt;{ticket.email}&gt;
               {ticket.user_first && <> · {t('adminSupportTickets.detail.registeredAs', { first: ticket.user_first, last: ticket.user_last })}</>}
             </p>
             {ticket.metadata?.information_request?.requested_at && !ticket.metadata.information_request.cleared_at && (
-              <p className="mt-3 inline-block rounded-full border border-purple-500/30 bg-purple-500/10 px-2.5 py-1 text-xs text-fg-purple" role="status">
+              <p className="mt-3 inline-block rounded-full border border-line-purple-500/65 bg-purple-500/10 px-2.5 py-1 text-xs text-fg-purple" role="status">
                 {t('adminSupportTickets.detail.informationRequested')}
               </p>
             )}
-            <div className="mt-3 flex flex-wrap gap-4 text-xs text-gray-500">
+            <div className="mt-3 flex flex-wrap gap-4 text-xs text-fg-gray-muted">
               <span>{t('adminSupportTickets.detail.opened', { time: timeAgo(ticket.created_at, t) })}</span>
               {ticket.first_response_at && <span>{t('adminSupportTickets.detail.firstResponse', { time: timeAgo(ticket.first_response_at, t) })}</span>}
               {ticket.assignee_id && <span>{t('adminSupportTickets.detail.assignedTo', { first: ticket.assignee_first, last: ticket.assignee_last })}</span>}
@@ -442,7 +442,7 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
                     <img
                       src={data.handoff_image_url}
                       alt={t('adminSupportTickets.detail.handoffImageAlt')}
-                      className="h-12 w-auto rounded border border-gray-700 object-cover"
+                      className="h-12 w-auto rounded border border-line-gray-700 object-cover"
                     />
                     {t('adminSupportTickets.detail.handoffImage')}
                   </a>
@@ -456,7 +456,7 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
               <button
                 onClick={handleClaim}
                 disabled={actionBusy}
-                className="flex items-center gap-1.5 rounded-xl bg-orange-600 px-3 py-2 text-xs font-medium text-white transition hover:bg-orange-700 disabled:opacity-50"
+                className="flex items-center gap-1.5 rounded-xl bg-solid-orange px-3 py-2 text-xs font-medium text-on-solid transition hover:bg-solid-orange-hover disabled:opacity-85"
               >
                 <Lock size={12} /> {t('adminSupportTickets.detail.claim')}
               </button>
@@ -465,7 +465,7 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
               <button
                 onClick={handleUnclaim}
                 disabled={actionBusy}
-                className="flex items-center gap-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-200 transition hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50"
+                className="flex items-center gap-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-200 transition hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-85"
               >
                 <Unlock size={12} /> {t('adminSupportTickets.detail.unclaim')}
               </button>
@@ -474,14 +474,14 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
               <button
                 onClick={handleClaim}
                 disabled={actionBusy}
-                className="flex items-center gap-1.5 rounded-xl bg-purple-700 px-3 py-2 text-xs font-medium text-white transition hover:bg-purple-600 disabled:opacity-50"
+                className="flex items-center gap-1.5 rounded-xl bg-solid-purple px-3 py-2 text-xs font-medium text-on-solid transition hover:bg-solid-purple-hover disabled:opacity-85"
               >
                 <Lock size={12} /> {t('adminSupportTickets.detail.takeOver')}
               </button>
             )}
             <button
               onClick={load}
-              className="rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 p-2 text-gray-600 dark:text-gray-400 transition hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-white"
+              className="rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 p-2 text-fg-gray dark:text-gray-400 transition hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-white"
             >
               <RefreshCw size={14} />
             </button>
@@ -494,21 +494,21 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
               <button
                 onClick={() => handleStatus('waiting_user')}
                 disabled={actionBusy || ticket.status === 'waiting_user'}
-                className="rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-xs text-gray-700 dark:text-gray-300 transition hover:border-gray-300 dark:hover:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-40"
+                className="rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-xs text-gray-700 dark:text-gray-300 transition hover:border-gray-300 dark:hover:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85"
               >
                 {t('adminSupportTickets.status.waitingUser')}
               </button>
               <button
                 onClick={() => openCloseDialog('resolved')}
                 disabled={actionBusy}
-                className="flex items-center gap-1 rounded-xl bg-green-500/15 px-3 py-2 text-xs text-fg-green transition hover:bg-green-500/20 disabled:opacity-40"
+                className="flex items-center gap-1 rounded-xl bg-green-500/15 px-3 py-2 text-xs text-fg-green transition hover:bg-green-500/20 disabled:opacity-85"
               >
                 <CheckCircle size={11} /> {t('adminSupportTickets.detail.resolve')}
               </button>
               <button
                 onClick={() => openCloseDialog('closed')}
                 disabled={actionBusy}
-                className="flex items-center gap-1 rounded-xl bg-gray-100 dark:bg-gray-800 px-3 py-2 text-xs text-gray-600 dark:text-gray-400 transition hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-40"
+                className="flex items-center gap-1 rounded-xl bg-gray-100 dark:bg-gray-800 px-3 py-2 text-xs text-fg-gray dark:text-gray-400 transition hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-85"
               >
                 <X size={11} /> {t('adminSupportTickets.detail.close')}
               </button>
@@ -519,7 +519,7 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
             <button
               onClick={() => handleStatus('open')}
               disabled={actionBusy}
-              className="rounded-xl bg-blue-500/15 px-3 py-2 text-xs text-fg-blue transition hover:bg-blue-500/20 disabled:opacity-40"
+              className="rounded-xl bg-blue-500/15 px-3 py-2 text-xs text-fg-blue transition hover:bg-blue-500/20 disabled:opacity-85"
             >
               {t('adminSupportTickets.detail.reopen')}
             </button>
@@ -529,7 +529,7 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
             value={ticket.priority}
             onChange={(event) => handlePriority(event.target.value)}
             disabled={actionBusy}
-            className="rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-xs text-gray-700 dark:text-gray-300 focus:border-orange-500 focus:outline-none disabled:opacity-40"
+            className="rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-xs text-gray-700 dark:text-gray-300 focus:border-line-orange-500 focus:outline-none disabled:opacity-85"
           >
             <option value="low">{t('adminSupportTickets.detail.priorityLow')}</option>
             <option value="normal">{t('adminSupportTickets.detail.priorityNormal')}</option>
@@ -550,10 +550,10 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
               )}
 
               <div className={`max-w-[82%] ${msg.is_from_admin ? 'items-end' : 'items-start'} flex flex-col`}>
-                <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-fg-gray-muted">
                   <span>{msg.sender_name || t('adminSupportTickets.detail.unknownSender')}</span>
                   {msg.is_internal && (
-                    <span className="rounded-full border border-yellow-500/30 bg-yellow-500/10 px-2 py-0.5 text-fg-yellow">
+                    <span className="rounded-full border border-line-yellow-500/65 bg-yellow-500/10 px-2 py-0.5 text-fg-yellow">
                       {t('adminSupportTickets.detail.internalNote')}
                     </span>
                   )}
@@ -563,9 +563,9 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
                 <div
                   className={`whitespace-pre-wrap rounded-3xl px-4 py-3 text-sm leading-7 ${
                     msg.is_internal
-                      ? 'border border-yellow-800/40 bg-yellow-900/20 text-fg-yellow-strong'
+                      ? 'border border-yellow-800/40 bg-yellow-500/11 text-fg-yellow-strong'
                       : msg.is_from_admin
-                        ? 'rounded-tr-md bg-orange-600 text-white'
+                        ? 'rounded-tr-md bg-solid-orange text-on-solid'
                         : 'rounded-tl-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200'
                   }`}
                 >
@@ -574,7 +574,7 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
               </div>
 
               {msg.is_from_admin && (
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-orange-600 text-xs font-bold text-white">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-solid-orange text-xs font-bold text-on-solid">
                   {msg.sender_name?.[0]?.toUpperCase() || 'A'}
                 </div>
               )}
@@ -585,7 +585,7 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
       </div>
 
       {isClosed && (
-        <div className="border-t border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 px-6 py-5 text-sm text-gray-600 dark:text-gray-400" role="status">
+        <div className="border-t border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 px-6 py-5 text-sm text-fg-gray dark:text-gray-400" role="status">
           {t('adminSupportTickets.detail.closedNotice')}
         </div>
       )}
@@ -595,7 +595,7 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
             <button
               onClick={() => setIsInternal(false)}
               className={`rounded-xl px-3 py-2 text-xs font-medium transition ${
-                !isInternal ? 'bg-orange-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                !isInternal ? 'bg-solid-orange text-on-solid' : 'bg-gray-100 dark:bg-gray-800 text-fg-gray dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
               }`}
             >
               <MessageSquare size={11} className="mr-1 inline" />
@@ -604,7 +604,7 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
             <button
               onClick={() => setIsInternal(true)}
               className={`rounded-xl px-3 py-2 text-xs font-medium transition ${
-                isInternal ? 'bg-yellow-600 text-white' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                isInternal ? 'bg-solid-yellow text-on-solid' : 'bg-gray-100 dark:bg-gray-800 text-fg-gray dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
               }`}
             >
               <FileText size={11} className="mr-1 inline" />
@@ -630,8 +630,8 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
               placeholder={isInternal ? t('adminSupportTickets.detail.notePlaceholder') : t('adminSupportTickets.detail.replyPlaceholder')}
               rows={4}
               style={{ resize: 'none' }}
-              className={`flex-1 rounded-2xl border bg-white dark:bg-gray-900 px-4 py-3 text-sm text-gray-900 dark:text-white placeholder:text-gray-500 focus:outline-none ${
-                isInternal ? 'border-yellow-700 focus:border-yellow-500' : 'border-gray-300 dark:border-gray-700 focus:border-orange-500'
+              className={`flex-1 rounded-2xl border bg-white dark:bg-gray-900 px-4 py-3 text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none ${
+                isInternal ? 'border-yellow-700 focus:border-line-yellow-500' : 'border-gray-300 dark:border-gray-700 focus:border-line-orange-500'
               }`}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) handleSend(event);
@@ -640,7 +640,7 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
             <button
               type="submit"
               disabled={sending || !reply.trim()}
-              className="self-end rounded-2xl bg-orange-600 px-4 py-3 text-white transition hover:bg-orange-700 disabled:opacity-50"
+              className="self-end rounded-2xl bg-solid-orange px-4 py-3 text-on-solid transition hover:bg-solid-orange-hover disabled:opacity-85"
             >
               {sending ? (
                 <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
@@ -649,7 +649,7 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
               )}
             </button>
           </form>
-          <div className="mt-2 text-xs text-gray-600">{t('adminSupportTickets.detail.sendHint')}</div>
+          <div className="mt-2 text-xs text-fg-gray">{t('adminSupportTickets.detail.sendHint')}</div>
         </div>
       )}
       {closeStatus && (
@@ -667,11 +667,11 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
                 ? 'adminSupportTickets.closeDialog.titleResolved'
                 : 'adminSupportTickets.closeDialog.titleClosed')}
             </h3>
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-1 text-xs text-fg-gray-muted dark:text-gray-400">
               {t('adminSupportTickets.closeDialog.requirements')}
             </p>
             {['billing', 'dispute', 'account', 'verification'].includes(ticket.category) && (
-              <p className="mt-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+              <p className="mt-2 rounded-xl border border-line-amber-500/65 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
                 {t('adminSupportTickets.closeDialog.secondPersonHint')}
               </p>
             )}
@@ -683,7 +683,7 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
                 rows={3}
                 maxLength={2000}
                 placeholder={t('adminSupportTickets.closeDialog.notePlaceholder')}
-                className="mt-1 w-full resize-none rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-500 focus:border-orange-500 focus:outline-none dark:border-gray-700 dark:bg-gray-950 dark:text-white"
+                className="mt-1 w-full resize-none rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none dark:border-gray-700 dark:bg-gray-950 dark:text-white"
               />
             </label>
             <label className="mt-3 block text-xs font-medium text-gray-700 dark:text-gray-300">
@@ -694,7 +694,7 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
                 onChange={(event) => setRootCause(event.target.value)}
                 maxLength={2000}
                 placeholder={t('adminSupportTickets.closeDialog.rootCausePlaceholder')}
-                className="mt-1 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-500 focus:border-orange-500 focus:outline-none dark:border-gray-700 dark:bg-gray-950 dark:text-white"
+                className="mt-1 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none dark:border-gray-700 dark:bg-gray-950 dark:text-white"
               />
             </label>
             {['billing', 'dispute'].includes(ticket.category) && (
@@ -706,9 +706,9 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
                   onChange={(event) => setMoneyReference(event.target.value)}
                   maxLength={200}
                   placeholder={t('adminSupportTickets.closeDialog.moneyReferencePlaceholder')}
-                  className="mt-1 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-500 focus:border-orange-500 focus:outline-none dark:border-gray-700 dark:bg-gray-950 dark:text-white"
+                  className="mt-1 w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none dark:border-gray-700 dark:bg-gray-950 dark:text-white"
                 />
-                <span className="mt-1 block text-xs font-normal text-gray-500 dark:text-gray-400">
+                <span className="mt-1 block text-xs font-normal text-fg-gray-muted dark:text-gray-400">
                   {t('adminSupportTickets.closeDialog.moneyReferenceHint')}
                 </span>
               </label>
@@ -718,7 +718,7 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
                 type="button"
                 onClick={() => setCloseStatus(null)}
                 disabled={actionBusy}
-                className="rounded-xl border border-gray-300 bg-white px-4 py-2 text-xs font-medium text-gray-700 transition hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"
+                className="rounded-xl border border-gray-300 bg-white px-4 py-2 text-xs font-medium text-gray-700 transition hover:bg-gray-100 disabled:opacity-85 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800"
               >
                 {t('adminSupportTickets.closeDialog.cancel')}
               </button>
@@ -726,7 +726,7 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
                 type="button"
                 onClick={submitClose}
                 disabled={actionBusy || !closeFormValid}
-                className="rounded-xl bg-orange-600 px-4 py-2 text-xs font-medium text-white transition hover:bg-orange-700 disabled:opacity-50"
+                className="rounded-xl bg-solid-orange px-4 py-2 text-xs font-medium text-on-solid transition hover:bg-solid-orange-hover disabled:opacity-85"
               >
                 {t(closeStatus === 'resolved'
                   ? 'adminSupportTickets.closeDialog.confirmResolved'
@@ -889,11 +889,11 @@ export default function SupportTickets() {
   const activeFilterCount = [search, status, priority, assigned, area].filter(Boolean).length;
 
   return (
-    <div className="min-h-full overflow-visible bg-[radial-gradient(circle_at_top_left,rgba(249,115,22,0.07),transparent_22%),linear-gradient(180deg,#030712_0%,#0b1120_100%)] p-4 md:p-6">
+    <div className="min-h-full overflow-visible bg-[radial-gradient(circle_at_top_left,rgba(249,115,22,0.07),transparent_22%),linear-gradient(180deg,var(--surf-gray-950)_0%,var(--surf-hex-0b1120)_100%)] p-4 md:p-6">
       <div className="flex min-h-full flex-col gap-4">
         <AiChatMetricsPanel />
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.55fr_0.75fr]">
-          <div className="rounded-[28px] border border-gray-200 dark:border-gray-800 bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950 p-6">
+          <div className="rounded-[28px] border border-gray-200 dark:border-gray-800 bg-gradient-to-br from-surf-gray-950 via-surf-gray-900 to-surf-gray-950 p-6">
             <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
               <div className="max-w-3xl">
                 <div className="flex items-center gap-2 text-sm font-medium text-fg-orange">
@@ -901,10 +901,10 @@ export default function SupportTickets() {
                   {t('adminSupportTickets.header.eyebrow')}
                 </div>
                 <h1 className="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">{t('adminSupportTickets.title')}</h1>
-                <p className="mt-3 text-sm leading-6 text-gray-600 dark:text-gray-400">
+                <p className="mt-3 text-sm leading-6 text-fg-gray dark:text-gray-400">
                   {t('adminSupportTickets.subtitle')}
                 </p>
-                <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-blue-500/25 bg-blue-500/5 p-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-line-blue-500/60 bg-blue-500/5 p-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-start gap-3">
                     <MessageSquare size={16} className="mt-0.5 shrink-0 text-fg-blue" />
                     <div>
@@ -915,7 +915,7 @@ export default function SupportTickets() {
                   <button
                     type="button"
                     onClick={() => navigate('/admin/support/chat')}
-                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-blue-400/30 bg-blue-500/10 px-3 py-2 text-xs font-semibold text-fg-blue-strong transition hover:bg-blue-500/20"
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-line-blue-400/65 bg-blue-500/10 px-3 py-2 text-xs font-semibold text-fg-blue-strong transition hover:bg-blue-500/20"
                   >
                     {t('adminSupportTickets.banner.open')}
                     <ChevronRight size={14} />
@@ -934,17 +934,17 @@ export default function SupportTickets() {
               <button
                 onClick={toggleAvailability}
                 disabled={availabilityBusy || availability === null}
-                className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition disabled:opacity-50 ${
+                className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition disabled:opacity-85 ${
                   availability
                     ? 'border-green-600/40 bg-green-500/15 text-fg-green hover:bg-green-500/20'
-                    : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-white'
+                    : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-fg-gray dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-white'
                 }`}
               >
-                <span className={`h-2 w-2 rounded-full ${availability ? 'bg-green-400' : 'bg-gray-600'}`} />
+                <span className={`h-2 w-2 rounded-full ${availability ? 'bg-green-400' : 'bg-surf-gray-600'}`} />
                 {availability ? t('adminSupportTickets.availability.availableShort') : t('adminSupportTickets.availability.unavailableShort')}
               </button>
                 {stats?.unassigned > 0 && (
-                  <div className="rounded-full bg-orange-500 px-3 py-1 text-xs font-medium text-white">
+                  <div className="rounded-full bg-solid-orange px-3 py-1 text-xs font-medium text-on-solid">
                     {t('adminSupportTickets.unassignedBadge', { count: stats.unassigned })}
                   </div>
                 )}
@@ -956,7 +956,7 @@ export default function SupportTickets() {
                 icon={Inbox}
                 label={t('adminSupportTickets.stats.openQueue')}
                 value={totalOpen}
-                tone="text-white"
+                tone="text-fg-white"
                 detail={t('adminSupportTickets.stats.openQueueDetail')}
               />
               <StatCard
@@ -987,9 +987,9 @@ export default function SupportTickets() {
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <div className="text-sm font-medium text-gray-900 dark:text-white">{t('adminSupportTickets.quickRoutes.title')}</div>
-                <div className="mt-1 text-xs text-gray-500">{t('adminSupportTickets.quickRoutes.subtitle')}</div>
+                <div className="mt-1 text-xs text-fg-gray-muted">{t('adminSupportTickets.quickRoutes.subtitle')}</div>
               </div>
-              <Flag size={15} className="text-gray-600" />
+              <Flag size={15} className="text-fg-gray" />
             </div>
             <SupportToolLinks onNavigate={(to) => navigate(to)} className="grid grid-cols-1 gap-2 sm:grid-cols-2" />
           </div>
@@ -1001,12 +1001,12 @@ export default function SupportTickets() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="text-lg font-semibold text-gray-900 dark:text-white">{t('adminSupportTickets.inbox.title')}</div>
-                  <div className="mt-1 text-sm text-gray-500">
+                  <div className="mt-1 text-sm text-fg-gray-muted">
                     {t('adminSupportTickets.inbox.count', { count: total })}
                   </div>
-                  {lastUpdated && <div className="mt-1 text-xs text-gray-600">{t('adminSupportTickets.inbox.updated', { time: lastUpdated.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) })}</div>}
+                  {lastUpdated && <div className="mt-1 text-xs text-fg-gray">{t('adminSupportTickets.inbox.updated', { time: lastUpdated.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) })}</div>}
                 </div>
-                <div className="rounded-full border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-1 text-xs text-gray-600 dark:text-gray-400">
+                <div className="rounded-full border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-1 text-xs text-fg-gray dark:text-gray-400">
                   {t('adminSupportTickets.inbox.filters', { count: activeFilterCount })}
                 </div>
               </div>
@@ -1024,7 +1024,7 @@ export default function SupportTickets() {
                   className="sd-admin-dark"
                 />
 
-                <div className="mt-3 flex items-center gap-2 text-xs text-gray-500">
+                <div className="mt-3 flex items-center gap-2 text-xs text-fg-gray-muted">
                   <Filter size={12} />
                   {t('adminSupportTickets.inbox.filterHint')}
                 </div>
@@ -1033,7 +1033,7 @@ export default function SupportTickets() {
                   <select
                     value={status}
                     onChange={(event) => { setStatus(event.target.value); setPage(1); }}
-                    className="rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-xs text-gray-700 dark:text-gray-300 focus:border-orange-500 focus:outline-none"
+                    className="rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-xs text-gray-700 dark:text-gray-300 focus:border-line-orange-500 focus:outline-none"
                   >
                     <option value="">{t('adminSupportTickets.filters.allStatuses')}</option>
                     <option value="open">{t('adminSupportTickets.status.open')}</option>
@@ -1046,7 +1046,7 @@ export default function SupportTickets() {
                   <select
                     value={priority}
                     onChange={(event) => { setPriority(event.target.value); setPage(1); }}
-                    className="rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-xs text-gray-700 dark:text-gray-300 focus:border-orange-500 focus:outline-none"
+                    className="rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-xs text-gray-700 dark:text-gray-300 focus:border-line-orange-500 focus:outline-none"
                   >
                     <option value="">{t('adminSupportTickets.filters.allPriorities')}</option>
                     <option value="urgent">{t('adminSupportTickets.priority.urgent')}</option>
@@ -1057,7 +1057,7 @@ export default function SupportTickets() {
                   <select
                     value={assigned}
                     onChange={(event) => { setAssigned(event.target.value); setPage(1); }}
-                    className="rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-xs text-gray-700 dark:text-gray-300 focus:border-orange-500 focus:outline-none"
+                    className="rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-xs text-gray-700 dark:text-gray-300 focus:border-line-orange-500 focus:outline-none"
                   >
                     <option value="">{t('adminSupportTickets.filters.allAgents')}</option>
                     <option value="me">{t('adminSupportTickets.filters.mine')}</option>
@@ -1066,7 +1066,7 @@ export default function SupportTickets() {
                   <select
                     value={area}
                     onChange={(event) => { setArea(event.target.value); setPage(1); }}
-                    className="rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-xs text-gray-700 dark:text-gray-300 focus:border-orange-500 focus:outline-none"
+                    className="rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-xs text-gray-700 dark:text-gray-300 focus:border-line-orange-500 focus:outline-none"
                   >
                     <option value="">{t('adminSupportTickets.filters.allAreas')}</option>
                     {SUPPORT_AREAS.map((entry) => (
@@ -1079,23 +1079,23 @@ export default function SupportTickets() {
 
             <div className="min-h-0 flex-1 overflow-y-auto p-4">
               {loadError && (
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line-red-500/65 bg-red-500/10 px-4 py-3 text-sm text-fg-red">
                   <span>{loadError}</span>
-                  <button type="button" onClick={loadTickets} disabled={loading} className="rounded-lg border border-red-400/30 px-3 py-1.5 text-xs font-semibold hover:bg-red-500/10 disabled:opacity-50">{t('adminSupportTickets.inbox.tryAgain')}</button>
+                  <button type="button" onClick={loadTickets} disabled={loading} className="rounded-lg border border-line-red-400/65 px-3 py-1.5 text-xs font-semibold hover:bg-red-500/10 disabled:opacity-85">{t('adminSupportTickets.inbox.tryAgain')}</button>
                 </div>
               )}
               {loading && !tickets.length ? (
-                <div className="flex h-32 items-center justify-center text-sm text-gray-500">
-                  <div className="mr-2 h-5 w-5 animate-spin rounded-full border-2 border-orange-500 border-t-transparent" />
+                <div className="flex h-32 items-center justify-center text-sm text-fg-gray-muted">
+                  <div className="mr-2 h-5 w-5 animate-spin rounded-full border-2 border-line-orange-500 border-t-transparent" />
                   {t('adminSupportTickets.inbox.loading')}
                 </div>
               ) : tickets.length === 0 ? (
                 <div className="flex h-full min-h-[260px] flex-col items-center justify-center rounded-[24px] border border-dashed border-gray-200 dark:border-gray-800 bg-white/40 dark:bg-gray-900/40 px-6 text-center">
-                  <div className="mb-4 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 text-gray-500">
+                  <div className="mb-4 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 text-fg-gray-muted">
                     <CheckCircle size={28} />
                   </div>
                   <div className="text-base font-medium text-gray-700 dark:text-gray-200">{loadError ? t('adminSupportTickets.empty.unavailableTitle') : t('adminSupportTickets.empty.noMatchTitle')}</div>
-                  <div className="mt-2 max-w-sm text-sm leading-6 text-gray-500">
+                  <div className="mt-2 max-w-sm text-sm leading-6 text-fg-gray-muted">
                     {loadError ? t('adminSupportTickets.detail.unavailableBody') : t('adminSupportTickets.empty.noMatchBody')}
                   </div>
                 </div>
@@ -1119,17 +1119,17 @@ export default function SupportTickets() {
                 <button
                   onClick={() => setPage(p => Math.max(1, p - 1))}
                   disabled={page <= 1}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50"
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-85"
                 >
                   {t('common.previous', { defaultValue: 'Previous' })}
                 </button>
-                <span className="text-xs text-gray-600 dark:text-gray-400">
+                <span className="text-xs text-fg-gray dark:text-gray-400">
                   {t('adminSupportTickets.pageOf', { defaultValue: 'Page {{page}} of {{total}}', page, total: Math.ceil(total / PAGE_SIZE) })}
                 </span>
                 <button
                   onClick={() => setPage(p => Math.min(Math.ceil(total / PAGE_SIZE), p + 1))}
                   disabled={page >= Math.ceil(total / PAGE_SIZE)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50"
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-85"
                 >
                   {t('common.next', { defaultValue: 'Next' })}
                 </button>
@@ -1143,7 +1143,7 @@ export default function SupportTickets() {
                 <div className="mb-3 xl:hidden">
                   <button
                     onClick={closeTicketDetail}
-                    className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-sm text-gray-600 dark:text-gray-400 transition hover:text-gray-900 dark:hover:text-white"
+                    className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-sm text-fg-gray dark:text-gray-400 transition hover:text-gray-900 dark:hover:text-white"
                   >
                     ← {t('adminSupportTickets.detail.backToInbox')}
                   </button>

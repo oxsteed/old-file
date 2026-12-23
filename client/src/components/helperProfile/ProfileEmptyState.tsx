@@ -19,12 +19,12 @@ const ProfileEmptyState: React.FC<ProfileEmptyStateProps> = ({
 }) => (
   <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50 px-4 py-5 text-center dark:border-gray-700 dark:bg-gray-900/50">
     <p className="font-medium text-gray-900 dark:text-gray-200">{title}</p>
-    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{body}</p>
+    <p className="mt-1 text-sm text-fg-gray-muted dark:text-gray-400">{body}</p>
     {actionLabel && onAction && (
       <button
         type="button"
         onClick={onAction}
-        className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-brand-500 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-600" data-track="ui.fe5c758171.1"
+        className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-solid-brand px-4 py-2 text-sm font-semibold text-on-solid transition-colors hover:bg-solid-brand-hover" data-track="ui.fe5c758171.1"
       >
         {actionLabel}
       </button>

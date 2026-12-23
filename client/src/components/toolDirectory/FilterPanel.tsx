@@ -44,25 +44,25 @@ const FilterSection: React.FC<{
   const [open, setOpen] = useState(defaultOpen);
 
   return (
-    <div className="border-b border-gray-800 last:border-0">
+    <div className="border-b border-line-gray-800 last:border-0">
       <button
         onClick={() => setOpen((p) => !p)}
         className="w-full flex items-center justify-between py-3.5 px-1 text-start group"
         aria-expanded={open} data-track="ui.5fb231fcea.1"
       >
-        <span className="flex items-center gap-2 text-sm font-semibold text-fg-gray-strong group-hover:text-white transition-colors">
-          <Icon className="w-4 h-4 text-gray-500" aria-hidden="true" />
+        <span className="flex items-center gap-2 text-sm font-semibold text-fg-gray-strong group-hover:text-fg-white transition-colors">
+          <Icon className="w-4 h-4 text-fg-gray-muted" aria-hidden="true" />
           {title}
           {badge && badge > 0 ? (
-            <span className="w-4 h-4 rounded-full bg-brand-500 text-white text-xs flex items-center justify-center font-bold">
+            <span className="w-4 h-4 rounded-full bg-solid-brand text-on-solid text-xs flex items-center justify-center font-bold">
               {badge}
             </span>
           ) : null}
         </span>
         {open ? (
-          <ChevronUp className="w-4 h-4 text-gray-500" aria-hidden="true" />
+          <ChevronUp className="w-4 h-4 text-fg-gray-muted" aria-hidden="true" />
         ) : (
-          <ChevronDown className="w-4 h-4 text-gray-500" aria-hidden="true" />
+          <ChevronDown className="w-4 h-4 text-fg-gray-muted" aria-hidden="true" />
         )}
       </button>
       {open && <div className="pb-4 space-y-1.5">{children}</div>}
@@ -81,12 +81,12 @@ const CheckboxRow: React.FC<{
       type="checkbox"
       checked={checked}
       onChange={(e) => onChange(e.target.checked)}
-      className="w-4 h-4 rounded border-gray-600 bg-gray-800 text-fg-brand-muted focus:ring-brand-500 focus:ring-offset-gray-900 cursor-pointer"
+      className="w-4 h-4 rounded border-line-gray-600 bg-surf-gray-800 text-fg-brand-muted focus:ring-brand-500 focus:ring-offset-gray-900 cursor-pointer"
       aria-label={label} data-track="ui.5fb231fcea.2"
     />
     <span
-      className={`text-sm flex-1 leading-snug group-hover:text-white transition-colors ${
-        checked ? 'text-white' : 'text-fg-gray-muted'
+      className={`text-sm flex-1 leading-snug group-hover:text-fg-white transition-colors ${
+        checked ? 'text-fg-white' : 'text-fg-gray-muted'
       }`}
     >
       {label}
@@ -110,13 +110,13 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
   };
 
   return (
-    <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden">
+    <div className="bg-surf-gray-900 border border-line-gray-800 rounded-2xl overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3.5 border-b border-gray-800">
-        <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+      <div className="flex items-center justify-between px-4 py-3.5 border-b border-line-gray-800">
+        <h2 className="text-sm font-semibold text-fg-white flex items-center gap-2">
           {t('toolRentalsDir.filters')}
           {activeCount > 0 && (
-            <span className="px-1.5 py-0.5 bg-brand-500 text-white text-xs rounded-full font-bold">
+            <span className="px-1.5 py-0.5 bg-solid-brand text-on-solid text-xs rounded-full font-bold">
               {activeCount}
             </span>
           )}
@@ -136,8 +136,8 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
       <div className="px-4 py-2">
 
         {/* ── Quick toggles ─────────────────────────────────── */}
-        <div className="py-3 border-b border-gray-800 space-y-2">
-          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">{t('toolRentalsDir.quickFilters')}</p>
+        <div className="py-3 border-b border-line-gray-800 space-y-2">
+          <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-wider mb-2">{t('toolRentalsDir.quickFilters')}</p>
           <label className="flex items-center justify-between cursor-pointer">
             <span className="text-sm text-fg-gray flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
@@ -148,7 +148,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
               aria-checked={filters.availableNow}
               onClick={() => onChange({ availableNow: !filters.availableNow })}
               className={`relative w-9 h-5 rounded-full transition-colors ${
-                filters.availableNow ? 'bg-brand-500' : 'bg-gray-700'
+                filters.availableNow ? 'bg-brand-500' : 'bg-surf-gray-700'
               }`} data-track="ui.5fb231fcea.4"
             >
               <span
@@ -168,7 +168,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
               aria-checked={filters.deliveryAvailable}
               onClick={() => onChange({ deliveryAvailable: !filters.deliveryAvailable })}
               className={`relative w-9 h-5 rounded-full transition-colors ${
-                filters.deliveryAvailable ? 'bg-brand-500' : 'bg-gray-700'
+                filters.deliveryAvailable ? 'bg-brand-500' : 'bg-surf-gray-700'
               }`} data-track="ui.5fb231fcea.5"
             >
               <span
@@ -184,7 +184,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
         <FilterSection title={t('toolRentalsDir.rentalDates')} icon={Calendar}>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label htmlFor="tool-start-date" className="text-xs text-gray-500 mb-1.5 block">
+              <label htmlFor="tool-start-date" className="text-xs text-fg-gray-muted mb-1.5 block">
                 {t('toolRentalsDir.startDateLabel')}
               </label>
               <input
@@ -192,11 +192,11 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                 type="date"
                 value={filters.startDate}
                 onChange={(e) => onChange({ startDate: e.target.value })}
-                className="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-brand-500"
+                className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-xl px-3 py-2 text-sm text-fg-white focus:outline-none focus:ring-1 focus:ring-brand-500"
               />
             </div>
             <div>
-              <label htmlFor="tool-end-date" className="text-xs text-gray-500 mb-1.5 block">
+              <label htmlFor="tool-end-date" className="text-xs text-fg-gray-muted mb-1.5 block">
                 {t('toolRentalsDir.endDateLabel')}
               </label>
               <input
@@ -205,7 +205,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                 value={filters.endDate}
                 min={filters.startDate || undefined}
                 onChange={(e) => onChange({ endDate: e.target.value })}
-                className="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-brand-500"
+                className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-xl px-3 py-2 text-sm text-fg-white focus:outline-none focus:ring-1 focus:ring-brand-500"
               />
             </div>
           </div>
@@ -213,7 +213,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
             <p className="text-xs text-fg-rose-muted mt-1.5">{t('toolRentalsDir.dateInvalid')}</p>
           )}
           {(filters.startDate || filters.endDate) && !(filters.startDate && filters.endDate) && (
-            <p className="text-xs text-gray-600 mt-1.5">{t('toolRentalsDir.dateBothRequired')}</p>
+            <p className="text-xs text-fg-gray mt-1.5">{t('toolRentalsDir.dateBothRequired')}</p>
           )}
         </FilterSection>
 
@@ -222,7 +222,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
           <div className="space-y-3">
             <div className="flex gap-2">
               <div className="flex-1">
-                <label htmlFor="tool-capacity-min" className="text-xs text-gray-500 mb-1.5 block">
+                <label htmlFor="tool-capacity-min" className="text-xs text-fg-gray-muted mb-1.5 block">
                   {t('toolRentalsDir.capacityMinLabel')}
                 </label>
                 <input
@@ -232,18 +232,18 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                   value={filters.capacityMin ?? ''}
                   onChange={(e) => onChange({ capacityMin: e.target.value === '' ? null : Number(e.target.value) })}
                   placeholder="0"
-                  className="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-xl px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-1 focus:ring-brand-500"
                 />
               </div>
               <div className="flex-1">
-                <label htmlFor="tool-capacity-unit" className="text-xs text-gray-500 mb-1.5 block">
+                <label htmlFor="tool-capacity-unit" className="text-xs text-fg-gray-muted mb-1.5 block">
                   {t('toolRentalsDir.capacityUnitLabel')}
                 </label>
                 <select
                   id="tool-capacity-unit"
                   value={filters.capacityUnit}
                   onChange={(e) => onChange({ capacityUnit: e.target.value })}
-                  className="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-xl px-3 py-2 text-sm text-fg-white focus:outline-none focus:ring-1 focus:ring-brand-500"
                 >
                   <option value="">{t('toolRentalsDir.capacityAnyUnit')}</option>
                   {TOOL_CAPACITY_UNITS.map((u) => (
@@ -256,7 +256,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
               <p className="text-xs text-fg-amber-muted">{t('toolRentalsDir.capacityUnitRequired')}</p>
             )}
             <div>
-              <label htmlFor="tool-weight-max" className="text-xs text-gray-500 mb-1.5 block">
+              <label htmlFor="tool-weight-max" className="text-xs text-fg-gray-muted mb-1.5 block">
                 {t('toolRentalsDir.weightMaxLabel')}
               </label>
               <input
@@ -266,7 +266,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                 value={filters.weightMax ?? ''}
                 onChange={(e) => onChange({ weightMax: e.target.value === '' ? null : Number(e.target.value) })}
                 placeholder="0"
-                className="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-xl px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-1 focus:ring-brand-500"
               />
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -276,7 +276,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                 { key: 'heightMax', label: t('toolRentalsDir.heightMaxLabel') },
               ] as const).map(({ key, label }) => (
                 <div key={key}>
-                  <label htmlFor={`tool-${key}`} className="text-xs text-gray-500 mb-1.5 block">
+                  <label htmlFor={`tool-${key}`} className="text-xs text-fg-gray-muted mb-1.5 block">
                     {label}
                   </label>
                   <input
@@ -286,7 +286,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                     value={filters[key] ?? ''}
                     onChange={(e) => onChange({ [key]: e.target.value === '' ? null : Number(e.target.value) } as Partial<ToolDirectoryFilters>)}
                     placeholder="0"
-                    className="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                    className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-xl px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-1 focus:ring-brand-500"
                   />
                 </div>
               ))}
@@ -298,7 +298,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
         <FilterSection title={t('toolRentalsDir.location')} icon={MapPin}>
           <div className="space-y-3">
             <div>
-              <label htmlFor="tool-city-filter" className="text-xs text-gray-500 mb-1.5 block">
+              <label htmlFor="tool-city-filter" className="text-xs text-fg-gray-muted mb-1.5 block">
                 {t('toolRentalsDir.city')}
               </label>
               <input
@@ -307,12 +307,12 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                 value={filters.city}
                 onChange={(e) => onChange({ city: e.target.value })}
                 placeholder={t('toolRentalsDir.cityPlaceholder')}
-                className="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-xl px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-1 focus:ring-brand-500"
               />
             </div>
             {/* Distance radius */}
             <div>
-              <label className="text-xs text-gray-500 mb-1.5 flex items-center gap-1">
+              <label className="text-xs text-fg-gray-muted mb-1.5 flex items-center gap-1">
                 <Navigation className="w-3 h-3" aria-hidden="true" />
                 {t('toolRentalsDir.radius')}
               </label>
@@ -321,8 +321,8 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                   onClick={() => onChange({ radius: null })}
                   className={`px-2.5 py-1 rounded-xl text-xs font-medium transition-colors ${
                     filters.radius === null
-                      ? 'bg-brand-500 text-white'
-                      : 'bg-gray-800 text-fg-gray-muted hover:bg-gray-700 border border-gray-700'
+                      ? 'bg-solid-brand text-on-solid'
+                      : 'bg-surf-gray-800 text-fg-gray-muted hover:bg-surf-gray-700 border border-line-gray-700'
                   }`}
                   aria-pressed={filters.radius === null} data-track="ui.5fb231fcea.6"
                 >
@@ -334,8 +334,8 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                     onClick={() => onChange({ radius: r as DistanceRadius })}
                     className={`px-2.5 py-1 rounded-xl text-xs font-medium transition-colors ${
                       filters.radius === r
-                        ? 'bg-brand-500 text-white'
-                        : 'bg-gray-800 text-fg-gray-muted hover:bg-gray-700 border border-gray-700'
+                        ? 'bg-solid-brand text-on-solid'
+                        : 'bg-surf-gray-800 text-fg-gray-muted hover:bg-surf-gray-700 border border-line-gray-700'
                     }`}
                     aria-pressed={filters.radius === r} data-track="ui.5fb231fcea.7"
                   >
@@ -344,7 +344,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                 ))}
               </div>
               {filters.radius !== null && (
-                <p className="text-xs text-gray-600 mt-1.5">{t('toolRentalsDir.radiusNote')}</p>
+                <p className="text-xs text-fg-gray mt-1.5">{t('toolRentalsDir.radiusNote')}</p>
               )}
               {/* 564: the renter's point for the distance filter. The radius
                   buttons above were dead UI until now: the radius is only
@@ -365,7 +365,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                       { timeout: 10000 },
                     );
                   }}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-gray-800 text-fg-gray hover:bg-gray-700 border border-gray-700 transition-colors" data-track="ui.5fb231fcea.10"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-surf-gray-800 text-fg-gray hover:bg-surf-gray-700 border border-line-gray-700 transition-colors" data-track="ui.5fb231fcea.10"
                 >
                   <Navigation className="w-3 h-3" aria-hidden="true" />
                   {t('toolRentalsDir.useMyLocation')}
@@ -373,14 +373,14 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                 {(filters.lat !== null || filters.lng !== null) && (
                   <button
                     onClick={() => onChange({ lat: null, lng: null })}
-                    className="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-gray-800 text-fg-gray-muted hover:bg-gray-700 border border-gray-700 transition-colors" data-track="ui.5fb231fcea.11"
+                    className="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-surf-gray-800 text-fg-gray-muted hover:bg-surf-gray-700 border border-line-gray-700 transition-colors" data-track="ui.5fb231fcea.11"
                   >
                     {t('toolRentalsDir.clearLocation')}
                   </button>
                 )}
               </div>
               {filters.lat !== null && filters.lng !== null && (
-                <p className="text-xs text-gray-500 mt-1.5">
+                <p className="text-xs text-fg-gray-muted mt-1.5">
                   {t('toolRentalsDir.locationSet', { lat: filters.lat.toFixed(4), lng: filters.lng.toFixed(4) })}
                 </p>
               )}
@@ -389,7 +389,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
               )}
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label htmlFor="tool-lat-filter" className="text-xs text-gray-500 mb-1.5 block">
+                  <label htmlFor="tool-lat-filter" className="text-xs text-fg-gray-muted mb-1.5 block">
                     {t('toolRentalsDir.locationLatShort')}
                   </label>
                   <input
@@ -401,11 +401,11 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                     value={filters.lat ?? ''}
                     onChange={(e) => onChange({ lat: e.target.value === '' ? null : Number(e.target.value) })}
                     placeholder="30.27"
-                    className="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                    className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-xl px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-1 focus:ring-brand-500"
                   />
                 </div>
                 <div>
-                  <label htmlFor="tool-lng-filter" className="text-xs text-gray-500 mb-1.5 block">
+                  <label htmlFor="tool-lng-filter" className="text-xs text-fg-gray-muted mb-1.5 block">
                     {t('toolRentalsDir.locationLngShort')}
                   </label>
                   <input
@@ -417,7 +417,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                     value={filters.lng ?? ''}
                     onChange={(e) => onChange({ lng: e.target.value === '' ? null : Number(e.target.value) })}
                     placeholder="-97.74"
-                    className="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                    className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-xl px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-1 focus:ring-brand-500"
                   />
                 </div>
               </div>
@@ -475,8 +475,8 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                 onClick={() => onChange({ requiresDeposit: opt.value })}
                 className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-colors ${
                   filters.requiresDeposit === opt.value
-                    ? 'bg-brand-500 text-white'
-                    : 'bg-gray-800 text-fg-gray-muted hover:bg-gray-700 border border-gray-700'
+                    ? 'bg-solid-brand text-on-solid'
+                    : 'bg-surf-gray-800 text-fg-gray-muted hover:bg-surf-gray-700 border border-line-gray-700'
                 }`}
                 aria-pressed={filters.requiresDeposit === opt.value} data-track="ui.5fb231fcea.8"
               >
@@ -489,12 +489,12 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
         {/* ── Price range ───────────────────────────────────── */}
         <FilterSection title={t('toolRentalsDir.pricePerDay')} icon={DollarSign}>
           <div className="space-y-3">
-            <label className="text-xs text-gray-500 block">
+            <label className="text-xs text-fg-gray-muted block">
               {t('toolRentalsDir.priceCurrency')}
               <select
                 value={filters.priceCurrency}
                 onChange={(e) => onChange({ priceCurrency: e.target.value })}
-                className="mt-1 w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-brand-500"
+                className="mt-1 w-full bg-surf-gray-800 border border-line-gray-700 rounded-xl px-3 py-2 text-sm text-fg-white focus:outline-none focus:ring-1 focus:ring-brand-500"
                 data-track="ui.tool-price-currency"
               >
                 {TOOL_PRICE_CURRENCIES.map((code) => (
@@ -504,7 +504,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
             </label>
             <div className="flex gap-2 items-center">
               <div className="flex-1">
-                <label className="text-xs text-gray-500 block mb-1">{t('toolRentalsDir.priceMin')}</label>
+                <label className="text-xs text-fg-gray-muted block mb-1">{t('toolRentalsDir.priceMin')}</label>
                 <input
                   type="number"
                   min={0}
@@ -516,12 +516,12 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                     onChange({ priceRange: min > 0 || max < 1000 ? [min, max] : null });
                   }}
                   placeholder="0"
-                  className="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-xl px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-1 focus:ring-brand-500"
                 />
               </div>
-              <span className="text-gray-600 mt-5">-</span>
+              <span className="text-fg-gray mt-5">-</span>
               <div className="flex-1">
-                <label className="text-xs text-gray-500 block mb-1">{t('toolRentalsDir.priceMax')}</label>
+                <label className="text-xs text-fg-gray-muted block mb-1">{t('toolRentalsDir.priceMax')}</label>
                 <input
                   type="number"
                   min={0}
@@ -533,7 +533,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                     onChange({ priceRange: max > 0 ? [min, max] : null });
                   }}
                   placeholder={t('toolRentalsDir.priceAny')}
-                  className="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-xl px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-1 focus:ring-brand-500"
                 />
               </div>
             </div>
@@ -543,7 +543,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                 <button
                   key={key}
                   onClick={() => onChange({ priceRange: range })}
-                  className="px-2.5 py-1 rounded-lg text-xs bg-gray-800 text-fg-gray-muted hover:bg-gray-700 border border-gray-700 transition-colors" data-track="ui.5fb231fcea.9"
+                  className="px-2.5 py-1 rounded-lg text-xs bg-surf-gray-800 text-fg-gray-muted hover:bg-surf-gray-700 border border-line-gray-700 transition-colors" data-track="ui.5fb231fcea.9"
                 >
                   {t(`toolRentalsDir.${key}`)}
                 </button>

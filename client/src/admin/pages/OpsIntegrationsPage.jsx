@@ -15,9 +15,9 @@ import { useAbortableFetch } from '../lib/useAbortableFetch';
 // A test that cannot run reports untestable, never a pass.
 
 const STATUS_TONE = {
-  connected: 'border-emerald-700/60 bg-emerald-950/40 text-fg-emerald',
-  pending: 'border-amber-700/60 bg-amber-950/40 text-fg-amber',
-  disabled: 'border-gray-300 dark:border-gray-700 bg-white/60 dark:bg-gray-900/60 text-gray-600 dark:text-gray-400',
+  connected: 'border-emerald-700/60 bg-emerald-500/14 text-fg-emerald',
+  pending: 'border-amber-700/60 bg-amber-500/14 text-fg-amber',
+  disabled: 'border-gray-300 dark:border-gray-700 bg-white/60 dark:bg-gray-900/60 text-fg-gray dark:text-gray-400',
 };
 
 const STATUS_ICON = {
@@ -27,9 +27,9 @@ const STATUS_ICON = {
 };
 
 const TEST_TONE = {
-  passed: 'border-emerald-700/60 bg-emerald-950/40 text-fg-emerald',
-  failed: 'border-red-700/60 bg-red-950/40 text-fg-red',
-  untestable: 'border-amber-700/60 bg-amber-950/40 text-fg-amber',
+  passed: 'border-emerald-700/60 bg-emerald-500/14 text-fg-emerald',
+  failed: 'border-line-red-700/90 bg-red-500/14 text-fg-red',
+  untestable: 'border-amber-700/60 bg-amber-500/14 text-fg-amber',
 };
 
 const TEST_ICON = {
@@ -55,7 +55,7 @@ function StatusPill({ status, t }) {
 }
 
 function TestPill({ status, t }) {
-  if (!status) return <span className="text-xs text-gray-500">{t('adminOpsIntegrations.testNever')}</span>;
+  if (!status) return <span className="text-xs text-fg-gray-muted">{t('adminOpsIntegrations.testNever')}</span>;
   const Icon = TEST_ICON[status] || Activity;
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${TEST_TONE[status] || TEST_TONE.untestable}`}>
@@ -69,8 +69,8 @@ function EnvironmentBadge({ environment, t }) {
   return (
     <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium ${
       environment === 'test'
-        ? 'border-sky-700/60 bg-sky-950/40 text-fg-sky'
-        : 'border-emerald-700/60 bg-emerald-950/40 text-fg-emerald'
+        ? 'border-sky-700/60 bg-sky-500/14 text-fg-sky'
+        : 'border-emerald-700/60 bg-emerald-500/14 text-fg-emerald'
     }`}>
       {t(`adminOpsIntegrations.environment.${environment}`)}
     </span>
@@ -87,27 +87,27 @@ function TestRunsPanel({ integrationId, t }) {
   );
   const runs = useMemo(() => data?.tests || [], [data]);
   if (loading && runs.length === 0) {
-    return <p className="px-4 py-3 text-xs text-gray-500">{t('adminOpsIntegrations.loading')}</p>;
+    return <p className="px-4 py-3 text-xs text-fg-gray-muted">{t('adminOpsIntegrations.loading')}</p>;
   }
   if (runs.length === 0) {
-    return <p className="px-4 py-3 text-xs text-gray-500">{t('adminOpsIntegrations.testsEmpty')}</p>;
+    return <p className="px-4 py-3 text-xs text-fg-gray-muted">{t('adminOpsIntegrations.testsEmpty')}</p>;
   }
   return (
     <ul className="divide-y divide-gray-200 dark:divide-gray-800">
       {runs.map((run) => (
         <li key={run.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-xs">
           <TestPill status={run.status} t={t} />
-          <span className="text-gray-600 dark:text-gray-400">
+          <span className="text-fg-gray dark:text-gray-400">
             {run.created_at ? new Date(run.created_at).toLocaleString() : ''}
           </span>
           {run.detail?.error && (
             <span className="font-mono text-fg-red">{String(run.detail.error).slice(0, 200)}</span>
           )}
           {run.detail?.reason && (
-            <span className="text-gray-600 dark:text-gray-400">{String(run.detail.reason)}</span>
+            <span className="text-fg-gray dark:text-gray-400">{String(run.detail.reason)}</span>
           )}
           {run.detail?.account_id && (
-            <span className="font-mono text-gray-600 dark:text-gray-400">{String(run.detail.account_id)}</span>
+            <span className="font-mono text-fg-gray dark:text-gray-400">{String(run.detail.account_id)}</span>
           )}
         </li>
       ))}
@@ -207,13 +207,13 @@ export default function OpsIntegrationsPage() {
             <h1 id="ops-integrations-title" className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
               {t('adminOpsIntegrations.title')}
             </h1>
-            <p className="mt-2 max-w-3xl text-sm text-gray-600 dark:text-gray-400">{t('adminOpsIntegrations.subtitle')}</p>
+            <p className="mt-2 max-w-3xl text-sm text-fg-gray dark:text-gray-400">{t('adminOpsIntegrations.subtitle')}</p>
           </div>
           <button
             type="button"
             onClick={() => reload()}
             disabled={loading}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-orange-400 disabled:cursor-wait disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-line-orange-400 disabled:cursor-wait disabled:opacity-85"
           >
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
             {t('adminOpsIntegrations.refresh')}
@@ -221,7 +221,7 @@ export default function OpsIntegrationsPage() {
         </div>
 
         <div className="mt-6 flex flex-wrap items-end gap-3">
-          <label className="flex flex-col gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
+          <label className="flex flex-col gap-1 text-xs font-medium text-fg-gray dark:text-gray-400">
             {t('adminOpsIntegrations.filters.status')}
             <select
               value={filters.status}
@@ -234,7 +234,7 @@ export default function OpsIntegrationsPage() {
               <option value="disabled">{t('adminOpsIntegrations.status.disabled')}</option>
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
+          <label className="flex flex-col gap-1 text-xs font-medium text-fg-gray dark:text-gray-400">
             {t('adminOpsIntegrations.filters.type')}
             <select
               value={filters.type}
@@ -247,7 +247,7 @@ export default function OpsIntegrationsPage() {
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
+          <label className="flex flex-col gap-1 text-xs font-medium text-fg-gray dark:text-gray-400">
             {t('adminOpsIntegrations.filters.environment')}
             <select
               value={filters.environment}
@@ -259,7 +259,7 @@ export default function OpsIntegrationsPage() {
               <option value="test">{t('adminOpsIntegrations.environment.test')}</option>
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
+          <label className="flex flex-col gap-1 text-xs font-medium text-fg-gray dark:text-gray-400">
             {t('adminOpsIntegrations.filters.businessId')}
             <input
               type="text"
@@ -270,15 +270,15 @@ export default function OpsIntegrationsPage() {
               className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-900 dark:text-gray-100"
             />
           </label>
-          <span className="pb-2 text-xs text-gray-500">
+          <span className="pb-2 text-xs text-fg-gray-muted">
             {t('adminOpsIntegrations.total', { count: total })}
           </span>
         </div>
 
         {error && (
-          <div role="alert" className="mt-6 flex items-center justify-between gap-3 rounded-xl border border-red-700/50 bg-red-950/30 px-4 py-3 text-sm text-fg-red-strong">
+          <div role="alert" className="mt-6 flex items-center justify-between gap-3 rounded-xl border border-line-red-700/85 bg-red-500/12 px-4 py-3 text-sm text-fg-red-strong">
             <span>{error.message || t('adminOpsIntegrations.loadError')}</span>
-            <button type="button" onClick={() => reload()} className="rounded px-2 py-1 font-medium underline focus:outline-none focus:ring-2 focus:ring-red-300">
+            <button type="button" onClick={() => reload()} className="rounded px-2 py-1 font-medium underline focus:outline-none focus:ring-2 focus:ring-line-red-300">
               {t('adminOpsIntegrations.retryButton')}
             </button>
           </div>
@@ -289,14 +289,14 @@ export default function OpsIntegrationsPage() {
             {[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-950/60" />)}
           </div>
         ) : integrations.length === 0 ? (
-          <p className="mt-8 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 p-5 text-sm text-gray-600 dark:text-gray-400">
+          <p className="mt-8 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 p-5 text-sm text-fg-gray dark:text-gray-400">
             {t('adminOpsIntegrations.empty')}
           </p>
         ) : (
           <div className="mt-6 overflow-x-auto rounded-2xl border border-gray-200 dark:border-gray-800">
             <table className="w-full min-w-[960px] text-left text-sm text-gray-700 dark:text-gray-300">
               <thead>
-                <tr className="text-xs uppercase tracking-wide text-gray-500">
+                <tr className="text-xs uppercase tracking-wide text-fg-gray-muted">
                   <th scope="col" className="px-4 py-3">{t('adminOpsIntegrations.columns.business')}</th>
                   <th scope="col" className="px-4 py-3">{t('adminOpsIntegrations.columns.integration')}</th>
                   <th scope="col" className="px-4 py-3">{t('adminOpsIntegrations.columns.environment')}</th>
@@ -314,11 +314,11 @@ export default function OpsIntegrationsPage() {
                     <tr key={integration.id} className="border-t border-gray-200 dark:border-gray-800 align-top">
                       <td className="px-4 py-3">
                         <div className="font-medium text-gray-900 dark:text-white">{integration.business_name}</div>
-                        <div className="font-mono text-xs text-gray-500">#{integration.business_id}</div>
+                        <div className="font-mono text-xs text-fg-gray-muted">#{integration.business_id}</div>
                       </td>
                       <td className="px-4 py-3">
                         <div className="font-medium text-gray-900 dark:text-white">{integration.integration_type}</div>
-                        <div className="text-xs text-gray-500">{integration.integration_name}</div>
+                        <div className="text-xs text-fg-gray-muted">{integration.integration_name}</div>
                       </td>
                       <td className="px-4 py-3"><EnvironmentBadge environment={integration.environment} t={t} /></td>
                       <td className="px-4 py-3"><StatusPill status={integration.status} t={t} /></td>
@@ -326,10 +326,10 @@ export default function OpsIntegrationsPage() {
                         {integration.production_owner_id ? (
                           <>
                             <div className="font-mono">{integration.production_owner_email || integration.production_owner_id}</div>
-                            <div className="text-gray-500">{t('adminOpsIntegrations.ownerRole', { role: integration.production_owner_role })}</div>
+                            <div className="text-fg-gray-muted">{t('adminOpsIntegrations.ownerRole', { role: integration.production_owner_role })}</div>
                           </>
                         ) : (
-                          <span className="text-gray-500">{t('adminOpsIntegrations.ownerNotSet')}</span>
+                          <span className="text-fg-gray-muted">{t('adminOpsIntegrations.ownerNotSet')}</span>
                         )}
                       </td>
                       <td className={`px-4 py-3 ${integration.failed_deliveries_24h > 0 ? 'font-semibold text-fg-red' : ''}`}>
@@ -338,7 +338,7 @@ export default function OpsIntegrationsPage() {
                       <td className="px-4 py-3">
                         <TestPill status={integration.last_test?.status} t={t} />
                         {integration.last_test?.tested_at && (
-                          <div className="mt-1 text-xs text-gray-500">{new Date(integration.last_test.tested_at).toLocaleString()}</div>
+                          <div className="mt-1 text-xs text-fg-gray-muted">{new Date(integration.last_test.tested_at).toLocaleString()}</div>
                         )}
                         {result && (
                           <div className="mt-2 max-w-xs text-xs">
@@ -360,14 +360,14 @@ export default function OpsIntegrationsPage() {
                             type="button"
                             onClick={() => handleTest(integration.id)}
                             disabled={testingId === integration.id}
-                            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-orange-400 disabled:cursor-wait disabled:opacity-60"
+                            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-line-orange-400 disabled:cursor-wait disabled:opacity-85"
                           >
                             {testingId === integration.id ? t('adminOpsIntegrations.testing') : t('adminOpsIntegrations.testButton')}
                           </button>
                           <button
                             type="button"
                             onClick={() => setExpandedTestsId(expandedTestsId === integration.id ? null : integration.id)}
-                            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-orange-400"
+                            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-line-orange-400"
                           >
                             {expandedTestsId === integration.id ? t('adminOpsIntegrations.hideTests') : t('adminOpsIntegrations.showTests')}
                           </button>
@@ -376,7 +376,7 @@ export default function OpsIntegrationsPage() {
                               type="button"
                               onClick={() => handleReconnect(integration)}
                               disabled={reconnectingId === integration.id}
-                              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-orange-400 disabled:cursor-wait disabled:opacity-60"
+                              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-line-orange-400 disabled:cursor-wait disabled:opacity-85"
                             >
                               {confirmingReconnectId === integration.id
                                 ? t('adminOpsIntegrations.confirmReconnect')
@@ -394,7 +394,7 @@ export default function OpsIntegrationsPage() {
             </table>
             {integrations.some((integration) => expandedTestsId === integration.id) && (
               <div className="border-t border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-950/60">
-                <h2 className="px-4 pt-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                <h2 className="px-4 pt-3 text-xs font-semibold uppercase tracking-wide text-fg-gray-muted">
                   {t('adminOpsIntegrations.testsTitle')}
                 </h2>
                 <TestRunsPanel integrationId={expandedTestsId} t={t} />
@@ -409,16 +409,16 @@ export default function OpsIntegrationsPage() {
               type="button"
               disabled={page <= 0 || loading}
               onClick={() => setPage((current) => Math.max(0, current - 1))}
-              className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-orange-400 disabled:opacity-50"
+              className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-line-orange-400 disabled:opacity-85"
             >
               {t('adminOpsIntegrations.prevPage')}
             </button>
-            <span className="text-xs text-gray-500">{t('adminOpsIntegrations.pageLabel', { page: page + 1 })}</span>
+            <span className="text-xs text-fg-gray-muted">{t('adminOpsIntegrations.pageLabel', { page: page + 1 })}</span>
             <button
               type="button"
               disabled={(page + 1) * 50 >= total || loading}
               onClick={() => setPage((current) => current + 1)}
-              className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-orange-400 disabled:opacity-50"
+              className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-line-orange-400 disabled:opacity-85"
             >
               {t('adminOpsIntegrations.nextPage')}
             </button>

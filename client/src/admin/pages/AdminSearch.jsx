@@ -55,13 +55,13 @@ function UserResults({ users }) {
             <p className="text-sm font-medium text-gray-900 dark:text-white truncate group-hover:text-fg-orange transition">
               {u.first_name} {u.last_name}
             </p>
-            <p className="text-xs text-gray-600 dark:text-gray-400 truncate">{u.email}</p>
+            <p className="text-xs text-fg-gray dark:text-gray-400 truncate">{u.email}</p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <Badge text={u.role} colorClass="bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300" />
-            {u.is_banned  && <Badge text={t('adminSearch.badgeBanned')}   colorClass="bg-red-900 text-fg-red" />}
-            {!u.is_active && <Badge text={t('adminSearch.badgeInactive')} colorClass="bg-yellow-900 text-fg-yellow" />}
-            <span className="text-xs text-gray-500">{ts(u.created_at)}</span>
+            {u.is_banned  && <Badge text={t('adminSearch.badgeBanned')}   colorClass="bg-surf-red-900 text-fg-red" />}
+            {!u.is_active && <Badge text={t('adminSearch.badgeInactive')} colorClass="bg-surf-yellow-900 text-fg-yellow" />}
+            <span className="text-xs text-fg-gray-muted">{ts(u.created_at)}</span>
           </div>
         </Link>
       ))}
@@ -73,10 +73,10 @@ function JobResults({ jobs }) {
   const { t } = useTranslation();
   if (!jobs?.length) return <Empty />;
   const STATUS_COLOR = {
-    published:   'bg-green-900 text-fg-green',
-    in_progress: 'bg-blue-900 text-fg-blue',
+    published:   'bg-surf-green-900 text-fg-green',
+    in_progress: 'bg-surf-blue-900 text-fg-blue',
     completed:   'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300',
-    cancelled:   'bg-red-900 text-fg-red',
+    cancelled:   'bg-surf-red-900 text-fg-red',
   };
   return (
     <div className="divide-y divide-gray-200 dark:divide-gray-800">
@@ -89,16 +89,16 @@ function JobResults({ jobs }) {
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-gray-900 dark:text-white truncate group-hover:text-fg-orange transition">{j.title}</p>
-              <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
+              <p className="text-xs text-fg-gray dark:text-gray-400 mt-0.5">
                 {j.client_name} · {j.location_city}{j.location_state ? `, ${j.location_state}` : ''}
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <Badge text={t(`adminJobs.status.${j.status || 'unknown'}`, { defaultValue: (j.status || 'unknown').replace(/_/g, ' ') })} colorClass={STATUS_COLOR[j.status] || 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'} />
-              <span className="text-xs text-gray-500">{ts(j.created_at)}</span>
+              <span className="text-xs text-fg-gray-muted">{ts(j.created_at)}</span>
             </div>
           </div>
-          <p className="text-xs text-gray-500 mt-1">
+          <p className="text-xs text-fg-gray-muted mt-1">
             {j.category_name && <span className="mr-2">{j.category_name}</span>}
             {j.budget_min != null && <span>{money(j.budget_min)}–{money(j.budget_max)}</span>}
           </p>
@@ -117,9 +117,9 @@ function MessageResults({ messages }) {
           <div className="flex items-start justify-between gap-3 mb-1">
             <p className="text-xs font-medium text-gray-700 dark:text-gray-300">
               {m.sender_name}
-              <span className="text-gray-500 ml-1">({m.sender_email})</span>
+              <span className="text-fg-gray-muted ml-1">({m.sender_email})</span>
             </p>
-            <span className="text-xs text-gray-500 shrink-0">{ts(m.created_at)}</span>
+            <span className="text-xs text-fg-gray-muted shrink-0">{ts(m.created_at)}</span>
           </div>
           <p className="text-sm text-gray-700 dark:text-gray-300 line-clamp-2">{m.content}</p>
         </div>
@@ -132,12 +132,12 @@ function DisputeResults({ disputes }) {
   const { t } = useTranslation();
   if (!disputes?.length) return <Empty />;
   const STATUS_COLOR = {
-    open:         'bg-yellow-900 text-fg-yellow',
-    under_review: 'bg-blue-900 text-fg-blue',
-    escalated:    'bg-orange-900 text-fg-orange',
-    resolved_poster: 'bg-green-900 text-fg-green',
-    resolved_helper: 'bg-green-900 text-fg-green',
-    closed:       'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400',
+    open:         'bg-surf-yellow-900 text-fg-yellow',
+    under_review: 'bg-surf-blue-900 text-fg-blue',
+    escalated:    'bg-surf-orange-900 text-fg-orange',
+    resolved_poster: 'bg-surf-green-900 text-fg-green',
+    resolved_helper: 'bg-surf-green-900 text-fg-green',
+    closed:       'bg-gray-200 dark:bg-gray-700 text-fg-gray dark:text-gray-400',
   };
   return (
     <div className="divide-y divide-gray-200 dark:divide-gray-800">
@@ -152,16 +152,16 @@ function DisputeResults({ disputes }) {
               <p className="text-sm font-medium text-gray-900 dark:text-white truncate group-hover:text-fg-orange transition">
                 {d.job_title}
               </p>
-              <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
+              <p className="text-xs text-fg-gray dark:text-gray-400 mt-0.5">
                 {d.raised_by_name} vs {d.against_name}
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <Badge text={d.status} colorClass={STATUS_COLOR[d.status] || 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'} />
-              <span className="text-xs text-gray-500">{ts(d.created_at)}</span>
+              <span className="text-xs text-fg-gray-muted">{ts(d.created_at)}</span>
             </div>
           </div>
-          <p className="text-xs text-gray-500 mt-1 line-clamp-1">
+          <p className="text-xs text-fg-gray-muted mt-1 line-clamp-1">
             <span className="capitalize mr-1">{d.reason}</span>·{' '}
             {d.description}
           </p>
@@ -177,13 +177,13 @@ function DisputeResults({ disputes }) {
 function PaymentResults({ payments }) {
   if (!payments?.length) return <Empty />;
   const STATUS_COLOR = {
-    pending:    'bg-yellow-900 text-fg-yellow',
-    authorized: 'bg-blue-900 text-fg-blue',
-    captured:   'bg-green-900 text-fg-green',
-    released:   'bg-green-900 text-fg-green',
-    refunded:   'bg-orange-900 text-fg-orange',
-    disputed:   'bg-red-900 text-fg-red',
-    failed:     'bg-red-900 text-fg-red-muted',
+    pending:    'bg-surf-yellow-900 text-fg-yellow',
+    authorized: 'bg-surf-blue-900 text-fg-blue',
+    captured:   'bg-surf-green-900 text-fg-green',
+    released:   'bg-surf-green-900 text-fg-green',
+    refunded:   'bg-surf-orange-900 text-fg-orange',
+    disputed:   'bg-surf-red-900 text-fg-red',
+    failed:     'bg-surf-red-900 text-fg-red-muted',
   };
   return (
     <div className="divide-y divide-gray-200 dark:divide-gray-800">
@@ -192,22 +192,22 @@ function PaymentResults({ payments }) {
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{p.job_title}</p>
-              <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
+              <p className="text-xs text-fg-gray dark:text-gray-400 mt-0.5">
                 {p.payer_name} → {p.payee_name}
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <span className="text-sm font-semibold text-gray-900 dark:text-white">{money(p.amount)}</span>
               <Badge text={p.status} colorClass={STATUS_COLOR[p.status] || 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'} />
-              <span className="text-xs text-gray-500">{ts(p.created_at)}</span>
+              <span className="text-xs text-fg-gray-muted">{ts(p.created_at)}</span>
             </div>
           </div>
           {p.stripe_payment_intent_id && (
-            <p className="text-xs text-gray-600 font-mono mt-1 truncate">
+            <p className="text-xs text-fg-gray font-mono mt-1 truncate">
               {p.stripe_payment_intent_id}
             </p>
           )}
-          <p className="text-xs text-gray-500 mt-0.5">
+          <p className="text-xs text-fg-gray-muted mt-0.5">
             Fee: {money(p.platform_fee)} · Payout: {money(p.helper_payout)}
           </p>
         </div>
@@ -227,18 +227,18 @@ function SupportResults({ tickets }) {
     waiting_user: 'status.waitingUser', resolved: 'status.resolved', closed: 'status.closed',
   };
   const PRIORITY_COLOR = {
-    low:    'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400',
-    normal: 'bg-blue-900 text-fg-blue',
-    high:   'bg-orange-900 text-fg-orange',
-    urgent: 'bg-red-900 text-fg-red',
+    low:    'bg-gray-200 dark:bg-gray-700 text-fg-gray dark:text-gray-400',
+    normal: 'bg-surf-blue-900 text-fg-blue',
+    high:   'bg-surf-orange-900 text-fg-orange',
+    urgent: 'bg-surf-red-900 text-fg-red',
   };
   const STATUS_COLOR = {
-    open:         'bg-yellow-900 text-fg-yellow',
-    assigned:     'bg-blue-900 text-fg-blue',
-    in_progress:  'bg-blue-900 text-fg-blue',
-    waiting_user: 'bg-purple-900 text-fg-purple',
-    resolved:     'bg-green-900 text-fg-green',
-    closed:       'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400',
+    open:         'bg-surf-yellow-900 text-fg-yellow',
+    assigned:     'bg-surf-blue-900 text-fg-blue',
+    in_progress:  'bg-surf-blue-900 text-fg-blue',
+    waiting_user: 'bg-surf-purple-900 text-fg-purple',
+    resolved:     'bg-surf-green-900 text-fg-green',
+    closed:       'bg-gray-200 dark:bg-gray-700 text-fg-gray dark:text-gray-400',
   };
   return (
     <div className="divide-y divide-gray-200 dark:divide-gray-800">
@@ -253,17 +253,17 @@ function SupportResults({ tickets }) {
               <p className="text-sm font-medium text-gray-900 dark:text-white truncate group-hover:text-fg-orange transition">
                 #{t.ticket_number} · {t.subject}
               </p>
-              <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
+              <p className="text-xs text-fg-gray dark:text-gray-400 mt-0.5">
                 {t.name} ({t.email})
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <Badge text={tt(`adminSupportTickets.${PRIORITY_KEY[t.priority] || 'priority.normal'}`, { defaultValue: t.priority })} colorClass={PRIORITY_COLOR[t.priority] || 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'} />
               <Badge text={tt(`adminSupportTickets.${STATUS_KEY[t.status] || 'status.open'}`, { defaultValue: t.status })} colorClass={STATUS_COLOR[t.status]     || 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'} />
-              <span className="text-xs text-gray-500">{ts(t.created_at)}</span>
+              <span className="text-xs text-fg-gray-muted">{ts(t.created_at)}</span>
             </div>
           </div>
-          <p className="text-xs text-gray-500 mt-0.5 capitalize">{t.category}</p>
+          <p className="text-xs text-fg-gray-muted mt-0.5 capitalize">{t.category}</p>
         </Link>
       ))}
     </div>
@@ -280,18 +280,18 @@ function ReviewResults({ reviews }) {
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{r.job_title}</p>
-              <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
+              <p className="text-xs text-fg-gray dark:text-gray-400 mt-0.5">
                 {r.reviewer_name} → {r.reviewee_name}
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <span className="text-fg-yellow-muted text-xs font-semibold">{'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}</span>
-              {!r.is_public && <Badge text={t('adminSearch.badgeHidden')} colorClass="bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400" />}
-              <span className="text-xs text-gray-500">{ts(r.created_at)}</span>
+              {!r.is_public && <Badge text={t('adminSearch.badgeHidden')} colorClass="bg-gray-200 dark:bg-gray-700 text-fg-gray dark:text-gray-400" />}
+              <span className="text-xs text-fg-gray-muted">{ts(r.created_at)}</span>
             </div>
           </div>
           {r.comment && (
-            <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 line-clamp-2">{r.comment}</p>
+            <p className="text-xs text-fg-gray dark:text-gray-400 mt-1 line-clamp-2">{r.comment}</p>
           )}
         </div>
       ))}
@@ -302,11 +302,11 @@ function ReviewResults({ reviews }) {
 function BidResults({ bids }) {
   if (!bids?.length) return <Empty />;
   const STATUS_COLOR = {
-    pending:   'bg-yellow-900 text-fg-yellow',
-    accepted:  'bg-green-900 text-fg-green',
-    rejected:  'bg-red-900 text-fg-red',
-    withdrawn: 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400',
-    expired:   'bg-gray-200 dark:bg-gray-700 text-gray-500',
+    pending:   'bg-surf-yellow-900 text-fg-yellow',
+    accepted:  'bg-surf-green-900 text-fg-green',
+    rejected:  'bg-surf-red-900 text-fg-red',
+    withdrawn: 'bg-gray-200 dark:bg-gray-700 text-fg-gray dark:text-gray-400',
+    expired:   'bg-gray-200 dark:bg-gray-700 text-fg-gray-muted',
   };
   return (
     <div className="divide-y divide-gray-200 dark:divide-gray-800">
@@ -315,16 +315,16 @@ function BidResults({ bids }) {
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{b.job_title}</p>
-              <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">{b.helper_name} ({b.helper_email})</p>
+              <p className="text-xs text-fg-gray dark:text-gray-400 mt-0.5">{b.helper_name} ({b.helper_email})</p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <span className="text-sm font-semibold text-gray-900 dark:text-white">{money(b.amount)}</span>
               <Badge text={b.status} colorClass={STATUS_COLOR[b.status] || 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'} />
-              <span className="text-xs text-gray-500">{ts(b.created_at)}</span>
+              <span className="text-xs text-fg-gray-muted">{ts(b.created_at)}</span>
             </div>
           </div>
           {b.message && (
-            <p className="text-xs text-gray-500 mt-1 line-clamp-1">{b.message}</p>
+            <p className="text-xs text-fg-gray-muted mt-1 line-clamp-1">{b.message}</p>
           )}
         </div>
       ))}
@@ -334,7 +334,7 @@ function BidResults({ bids }) {
 
 function Empty() {
   const { t } = useTranslation();
-  return <p className="text-sm text-gray-500 py-4 text-center">{t('adminSearch.empty')}</p>;
+  return <p className="text-sm text-fg-gray-muted py-4 text-center">{t('adminSearch.empty')}</p>;
 }
 
 // ── Pagination control ────────────────────────────────────────────────────────
@@ -344,7 +344,7 @@ function Pagination({ type, page, total, limit, onPage }) {
   const pages = Math.ceil(total / limit);
   if (pages <= 1) return null;
   return (
-    <div className="flex items-center justify-between px-4 py-2 border-t border-gray-200 dark:border-gray-800 text-xs text-gray-500">
+    <div className="flex items-center justify-between px-4 py-2 border-t border-gray-200 dark:border-gray-800 text-xs text-fg-gray-muted">
       <span>
         {t('adminSearch.pagination', { page, pages, total })}
       </span>
@@ -352,14 +352,14 @@ function Pagination({ type, page, total, limit, onPage }) {
         <button
           onClick={() => onPage(type, page - 1)}
           disabled={page <= 1}
-          className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-30 transition"
+          className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-85 transition"
         >
           <ChevronLeft size={14} />
         </button>
         <button
           onClick={() => onPage(type, page + 1)}
           disabled={page >= pages}
-          className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-30 transition"
+          className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-85 transition"
         >
           <ChevronRight size={14} />
         </button>
@@ -678,7 +678,7 @@ export default function AdminSearch() {
     <div className="p-4 sm:p-8 max-w-4xl">
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('adminSearch.title')}</h1>
-        <p className="text-gray-600 dark:text-gray-400 text-sm mt-1">
+        <p className="text-fg-gray dark:text-gray-400 text-sm mt-1">
           {t('adminSearch.description')}
         </p>
       </div>
@@ -701,7 +701,7 @@ export default function AdminSearch() {
         <button
           type="submit"
           disabled={loading || input.trim().length < 2}
-          className="px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold rounded-lg transition disabled:opacity-40 disabled:cursor-not-allowed"
+          className="px-4 py-2 bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold rounded-lg transition disabled:opacity-85 disabled:cursor-not-allowed"
         >
           {t('adminSearch.submit')}
         </button>
@@ -719,13 +719,13 @@ export default function AdminSearch() {
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
                 active
                   ? 'bg-gray-200 dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white'
-                  : 'bg-transparent border-gray-300 dark:border-gray-700 text-gray-500 hover:border-gray-500'
+                  : 'bg-transparent border-gray-300 dark:border-gray-700 text-fg-gray-muted hover:border-gray-500'
               }`}
             >
               <Icon size={12} />
               {label}
               {results?.totals?.[t] > 0 && active && (
-                <span className="ml-1 bg-gray-600 text-gray-700 dark:text-gray-300 rounded-full px-1.5 py-0.5 text-[10px] font-semibold">
+                <span className="ml-1 bg-surf-gray-600 text-gray-700 dark:text-gray-300 rounded-full px-1.5 py-0.5 text-[10px] font-semibold">
                   {results.totals[t]}
                 </span>
               )}
@@ -752,11 +752,11 @@ export default function AdminSearch() {
       {/* Results */}
       {!loading && results && (
         <>
-          <p className="text-xs text-gray-500 mb-4">
+          <p className="text-xs text-fg-gray-muted mb-4">
             {t('adminSearch.resultsFor', { count: results.total, query: results.query })}
           </p>
           {unavailableSources.length > 0 && (
-            <p className="mb-4 rounded-lg border border-yellow-700/50 bg-yellow-900/20 px-3 py-2 text-xs text-fg-yellow-strong" role="alert">
+            <p className="mb-4 rounded-lg border border-yellow-700/50 bg-yellow-500/11 px-3 py-2 text-xs text-fg-yellow-strong" role="alert">
               {t('adminSearch.sourcesUnavailable', { sources: unavailableSources.join(', ') })}
             </p>
           )}
@@ -771,7 +771,7 @@ export default function AdminSearch() {
                 <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-200 dark:border-gray-800">
                   <Icon size={14} className={color} />
                   <h2 className="text-sm font-semibold text-gray-900 dark:text-white">{label}</h2>
-                  <span className="ml-auto text-xs text-gray-500">
+                  <span className="ml-auto text-xs text-fg-gray-muted">
                     {t('adminSearch.rowsOf', { shown: rows.length, total })}
                   </span>
                 </div>
@@ -790,7 +790,7 @@ export default function AdminSearch() {
           {results.total === 0 && (
             <div className="py-16 text-center">
               <Search size={36} className="mx-auto mb-3 text-gray-700" />
-              <p className="text-gray-500 text-sm">{t('adminSearch.noResultsFor', { query: results.query })}</p>
+              <p className="text-fg-gray-muted text-sm">{t('adminSearch.noResultsFor', { query: results.query })}</p>
             </div>
           )}
         </>
@@ -800,7 +800,7 @@ export default function AdminSearch() {
       {!loading && !results && !error && (
         <div className="py-16 text-center">
           <Search size={36} className="mx-auto mb-3 text-gray-700" />
-          <p className="text-gray-500 text-sm">{t('adminSearch.emptyHint')}</p>
+          <p className="text-fg-gray-muted text-sm">{t('adminSearch.emptyHint')}</p>
         </div>
       )}
     </div>

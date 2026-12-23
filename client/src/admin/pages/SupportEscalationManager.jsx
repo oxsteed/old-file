@@ -15,17 +15,17 @@ function EscalationRuleCard({ rule, onEdit, onDelete, onToggle }) {
   const [expanded, setExpanded] = useState(false);
 
   const getPriorityColor = (priority) => {
-    if (priority === 'critical') return 'text-fg-red-muted bg-red-900/20';
-    if (priority === 'high') return 'text-fg-orange-muted bg-orange-900/20';
-    if (priority === 'medium') return 'text-fg-yellow-muted bg-yellow-900/20';
-    return 'text-fg-blue-muted bg-blue-900/20';
+    if (priority === 'critical') return 'text-fg-red-muted bg-red-500/11';
+    if (priority === 'high') return 'text-fg-orange-muted bg-orange-500/11';
+    if (priority === 'medium') return 'text-fg-yellow-muted bg-yellow-500/11';
+    return 'text-fg-blue-muted bg-blue-500/11';
   };
 
   return (
-    <div className="bg-gray-800 border border-gray-700 rounded-xl p-5 hover:border-gray-600 transition">
+    <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-5 hover:border-line-gray-600 transition">
       <div className="flex items-start justify-between mb-3">
         <div className="flex-1">
-          <h3 className="text-white font-semibold text-lg">{rule.rule_name}</h3>
+          <h3 className="text-fg-white font-semibold text-lg">{rule.rule_name}</h3>
           <p className="text-fg-gray-muted text-sm mt-1">{rule.description}</p>
         </div>
         <div className="flex items-center gap-2">
@@ -36,12 +36,12 @@ function EscalationRuleCard({ rule, onEdit, onDelete, onToggle }) {
             onClick={() => onToggle(rule.id)}
             aria-label={t('adminSupportEscalation.toggleRuleAria', { defaultValue: 'Toggle rule: {{name}}', name: rule.rule_name })}
             title={t('adminSupportEscalation.toggleRuleAria', { defaultValue: 'Toggle rule: {{name}}', name: rule.rule_name })}
-            className="p-2 hover:bg-gray-700 rounded-lg transition"
+            className="p-2 hover:bg-surf-gray-700 rounded-lg transition"
           >
             {rule.is_active ? (
               <CheckCircle size={18} className="text-fg-green-muted" />
             ) : (
-              <XCircle size={18} className="text-gray-500" />
+              <XCircle size={18} className="text-fg-gray-muted" />
             )}
           </button>
         </div>
@@ -56,32 +56,32 @@ function EscalationRuleCard({ rule, onEdit, onDelete, onToggle }) {
       </button>
 
       {expanded && (
-        <div className="bg-gray-700/30 rounded-lg p-4 mb-4 space-y-2 text-sm">
+        <div className="bg-surf-gray-700/30 rounded-lg p-4 mb-4 space-y-2 text-sm">
           <div>
             <p className="text-fg-gray-muted">{t('adminSupportEscalation.triggerConditionLabel')}</p>
-            <p className="text-white">{rule.trigger_condition}</p>
+            <p className="text-fg-white">{rule.trigger_condition}</p>
           </div>
           <div>
             <p className="text-fg-gray-muted">{t('adminSupportEscalation.escalateToLabel')}</p>
-            <p className="text-white">{rule.escalate_to}</p>
+            <p className="text-fg-white">{rule.escalate_to}</p>
           </div>
           <div>
             <p className="text-fg-gray-muted">{t('adminSupportEscalation.afterMinutesLabel')}</p>
-            <p className="text-white">{t('adminSupportEscalation.minutesValue', { minutes: rule.escalate_after_minutes })}</p>
+            <p className="text-fg-white">{t('adminSupportEscalation.minutesValue', { minutes: rule.escalate_after_minutes })}</p>
           </div>
           {rule.notify_managers && (
             <div>
               <p className="text-fg-gray-muted">{t('adminSupportEscalation.managerNotificationLabel')}</p>
-              <p className="text-white">{t('adminSupportEscalation.managerNotificationEnabled')}</p>
+              <p className="text-fg-white">{t('adminSupportEscalation.managerNotificationEnabled')}</p>
             </div>
           )}
         </div>
       )}
 
-      <div className="flex items-center gap-2 border-t border-gray-700 pt-3">
+      <div className="flex items-center gap-2 border-t border-line-gray-700 pt-3">
         <button
           onClick={() => onEdit(rule)}
-          className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-gray-700 hover:bg-gray-600
+          className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-surf-gray-700 hover:bg-surf-gray-600
                      text-fg-gray rounded-lg transition text-sm"
         >
           <Edit2 size={14} />
@@ -89,7 +89,7 @@ function EscalationRuleCard({ rule, onEdit, onDelete, onToggle }) {
         </button>
         <button
           onClick={() => onDelete(rule.id)}
-          className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-red-900/30 hover:bg-red-900/50
+          className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-red-500/12 hover:bg-red-500/15
                      text-fg-red-muted rounded-lg transition text-sm"
         >
           <Trash2 size={14} />
@@ -121,12 +121,12 @@ function EscalationRuleModal({ rule, onClose, onSave }) {
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div className="bg-gray-800 border border-gray-700 rounded-xl max-w-lg w-full mx-4 max-h-[90vh] overflow-y-auto">
-        <div className="border-b border-gray-700 p-6 flex items-center justify-between sticky top-0 bg-gray-800">
-          <h2 className="text-white font-bold text-xl">
+      <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl max-w-lg w-full mx-4 max-h-[90vh] overflow-y-auto">
+        <div className="border-b border-line-gray-700 p-6 flex items-center justify-between sticky top-0 bg-surf-gray-800">
+          <h2 className="text-fg-white font-bold text-xl">
             {rule ? t('adminSupportEscalation.modalEditTitle') : t('adminSupportEscalation.modalCreateTitle')}
           </h2>
-          <button onClick={onClose} className="text-gray-500 hover:text-white text-2xl">×</button>
+          <button onClick={onClose} className="text-fg-gray-muted hover:text-fg-white text-2xl">×</button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
@@ -136,8 +136,8 @@ function EscalationRuleModal({ rule, onClose, onSave }) {
               type="text"
               value={formData.rule_name}
               onChange={e => setFormData({ ...formData, rule_name: e.target.value })}
-              className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white
-                         focus:outline-none focus:border-orange-500"
+              className="w-full px-3 py-2 bg-surf-gray-700 border border-line-gray-600 rounded-lg text-fg-white
+                         focus:outline-none focus:border-line-orange-500"
               placeholder={t('adminSupportEscalation.placeholderRuleName')}
               required
             />
@@ -148,8 +148,8 @@ function EscalationRuleModal({ rule, onClose, onSave }) {
             <textarea
               value={formData.description}
               onChange={e => setFormData({ ...formData, description: e.target.value })}
-              className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white
-                         focus:outline-none focus:border-orange-500 resize-none"
+              className="w-full px-3 py-2 bg-surf-gray-700 border border-line-gray-600 rounded-lg text-fg-white
+                         focus:outline-none focus:border-line-orange-500 resize-none"
               placeholder={t('adminSupportEscalation.placeholderDescription')}
               rows="2"
             />
@@ -161,8 +161,8 @@ function EscalationRuleModal({ rule, onClose, onSave }) {
               <select
                 value={formData.priority}
                 onChange={e => setFormData({ ...formData, priority: e.target.value })}
-                className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white
-                           focus:outline-none focus:border-orange-500"
+                className="w-full px-3 py-2 bg-surf-gray-700 border border-line-gray-600 rounded-lg text-fg-white
+                           focus:outline-none focus:border-line-orange-500"
               >
                 <option value="critical">{t('adminSupportEscalation.priorityCritical')}</option>
                 <option value="high">{t('adminSupportEscalation.priorityHigh')}</option>
@@ -177,8 +177,8 @@ function EscalationRuleModal({ rule, onClose, onSave }) {
                 type="number"
                 value={formData.escalate_after_minutes}
                 onChange={e => setFormData({ ...formData, escalate_after_minutes: parseInt(e.target.value) })}
-                className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white
-                           focus:outline-none focus:border-orange-500"
+                className="w-full px-3 py-2 bg-surf-gray-700 border border-line-gray-600 rounded-lg text-fg-white
+                           focus:outline-none focus:border-line-orange-500"
                 min="1"
                 required
               />
@@ -191,8 +191,8 @@ function EscalationRuleModal({ rule, onClose, onSave }) {
               type="text"
               value={formData.trigger_condition}
               onChange={e => setFormData({ ...formData, trigger_condition: e.target.value })}
-              className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white
-                         focus:outline-none focus:border-orange-500"
+              className="w-full px-3 py-2 bg-surf-gray-700 border border-line-gray-600 rounded-lg text-fg-white
+                         focus:outline-none focus:border-line-orange-500"
               placeholder={t('adminSupportEscalation.placeholderTriggerCondition')}
               required
             />
@@ -203,8 +203,8 @@ function EscalationRuleModal({ rule, onClose, onSave }) {
             <select
               value={formData.escalate_to}
               onChange={e => setFormData({ ...formData, escalate_to: e.target.value })}
-              className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white
-                         focus:outline-none focus:border-orange-500"
+              className="w-full px-3 py-2 bg-surf-gray-700 border border-line-gray-600 rounded-lg text-fg-white
+                         focus:outline-none focus:border-line-orange-500"
               required
             >
               <option value="">{t('adminSupportEscalation.selectEscalationTarget')}</option>
@@ -237,17 +237,17 @@ function EscalationRuleModal({ rule, onClose, onSave }) {
             </label>
           </div>
 
-          <div className="flex gap-3 pt-4 border-t border-gray-700">
+          <div className="flex gap-3 pt-4 border-t border-line-gray-700">
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition"
+              className="flex-1 px-4 py-2 bg-surf-gray-700 hover:bg-surf-gray-600 text-fg-white rounded-lg transition"
             >
               {t('adminSupportEscalation.cancelButton')}
             </button>
             <button
               type="submit"
-              className="flex-1 px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg transition font-medium"
+              className="flex-1 px-4 py-2 bg-solid-orange hover:bg-solid-orange-hover text-on-solid rounded-lg transition font-medium"
             >
               {rule ? t('adminSupportEscalation.updateRuleButton') : t('adminSupportEscalation.createRuleButton')}
             </button>
@@ -337,7 +337,7 @@ export default function SupportEscalationManager() {
   if (loading && !data) {
     return (
       <div className="flex items-center justify-center h-screen">
-        <div className="animate-spin w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full" />
+        <div className="animate-spin w-8 h-8 border-4 border-line-orange-500 border-t-transparent rounded-full" />
       </div>
     );
   }
@@ -354,15 +354,15 @@ export default function SupportEscalationManager() {
       {/* Header */}
       <div className="flex items-start justify-between mb-8">
         <div>
-          <h1 className="text-white font-bold text-3xl mb-2">{t('adminSupportEscalation.title')}</h1>
+          <h1 className="text-fg-white font-bold text-3xl mb-2">{t('adminSupportEscalation.title')}</h1>
           <p className="text-fg-gray-muted text-sm">{t('adminSupportEscalation.subtitle')}</p>
         </div>
         <div className="flex items-center gap-3">
           <button
             onClick={loadData}
             disabled={loading}
-            className="p-2.5 bg-gray-700 border border-gray-600 text-fg-gray-muted rounded-lg
-                       hover:text-white transition disabled:opacity-50"
+            className="p-2.5 bg-surf-gray-700 border border-line-gray-600 text-fg-gray-muted rounded-lg
+                       hover:text-fg-white transition disabled:opacity-85"
           >
             <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
           </button>
@@ -371,8 +371,8 @@ export default function SupportEscalationManager() {
               setEditingRule(null);
               setShowForm(true);
             }}
-            className="flex items-center gap-2 px-4 py-2.5 bg-orange-600 hover:bg-orange-700
-                       text-white rounded-lg transition font-medium"
+            className="flex items-center gap-2 px-4 py-2.5 bg-orange-600 hover:bg-surf-orange-700
+                       text-fg-white rounded-lg transition font-medium"
           >
             <Plus size={18} />
             {t('adminSupportEscalation.newRuleButton')}
@@ -382,39 +382,39 @@ export default function SupportEscalationManager() {
 
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
           <p className="text-fg-gray-muted text-sm mb-2">{t('adminSupportEscalation.statsTotalRules')}</p>
-          <p className="text-white text-3xl font-bold">{stats.total_rules || 0}</p>
-          <p className="text-gray-500 text-xs mt-2">{t('adminSupportEscalation.activeRulesCount', { count: stats.active_rules || 0 })}</p>
+          <p className="text-fg-white text-3xl font-bold">{stats.total_rules || 0}</p>
+          <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportEscalation.activeRulesCount', { count: stats.active_rules || 0 })}</p>
         </div>
 
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
           <p className="text-fg-gray-muted text-sm mb-2">{t('adminSupportEscalation.statsEscalationsWeek')}</p>
-          <p className="text-white text-3xl font-bold">{stats.escalations_this_week || 0}</p>
-          <p className="text-gray-500 text-xs mt-2">{t('adminSupportEscalation.last7DaysCaption')}</p>
+          <p className="text-fg-white text-3xl font-bold">{stats.escalations_this_week || 0}</p>
+          <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportEscalation.last7DaysCaption')}</p>
         </div>
 
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
           <p className="text-fg-gray-muted text-sm mb-2">{t('adminSupportEscalation.statsAvgTime')}</p>
-          <p className="text-white text-3xl font-bold">{t('adminSupportEscalation.avgEscalationValue', { value: stats.avg_escalation_minutes || '–' })}</p>
-          <p className="text-gray-500 text-xs mt-2">{t('adminSupportEscalation.avgTimeCaption')}</p>
+          <p className="text-fg-white text-3xl font-bold">{t('adminSupportEscalation.avgEscalationValue', { value: stats.avg_escalation_minutes || '–' })}</p>
+          <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportEscalation.avgTimeCaption')}</p>
         </div>
       </div>
 
       {/* Rules List */}
       <div>
-        <h2 className="text-white font-bold text-xl mb-4 flex items-center gap-2">
+        <h2 className="text-fg-white font-bold text-xl mb-4 flex items-center gap-2">
           <AlertTriangle size={20} className="text-fg-orange-muted" />
           {t('adminSupportEscalation.rulesSectionTitle')}
         </h2>
 
         {rules.length === 0 ? (
-          <div className="text-center py-12 bg-gray-800 border border-gray-700 rounded-xl">
-            <AlertTriangle size={40} className="mx-auto mb-3 text-gray-600" />
+          <div className="text-center py-12 bg-surf-gray-800 border border-line-gray-700 rounded-xl">
+            <AlertTriangle size={40} className="mx-auto mb-3 text-fg-gray" />
             <p className="text-fg-gray-muted">{t('adminSupportEscalation.emptyState')}</p>
             <button
               onClick={() => setShowForm(true)}
-              className="mt-4 px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg transition"
+              className="mt-4 px-4 py-2 bg-solid-orange hover:bg-solid-orange-hover text-on-solid rounded-lg transition"
             >
               {t('adminSupportEscalation.createFirstRuleButton')}
             </button>

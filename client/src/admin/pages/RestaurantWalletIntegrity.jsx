@@ -73,20 +73,20 @@ export default function RestaurantWalletIntegrity() {
 
   return (
     <div className="p-6">
-      <h1 className="mb-1 text-xl font-bold text-white">{t('adminWalletIntegrity.title')}</h1>
+      <h1 className="mb-1 text-xl font-bold text-fg-white">{t('adminWalletIntegrity.title')}</h1>
       <p className="mb-4 text-sm text-fg-gray-muted">{t('adminWalletIntegrity.subtitle')}</p>
 
       <div className="mb-4 flex flex-wrap gap-2">
-        <input value={restaurantId} onChange={(event) => setRestaurantId(event.target.value)} placeholder={t('adminWalletIntegrity.restaurantIdPlaceholder')} inputMode="numeric" className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white" />
-        <input value={customerEmail} onChange={(event) => setCustomerEmail(event.target.value)} placeholder={t('adminWalletIntegrity.customerEmailPlaceholder')} className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white" />
-        <input value={customerId} onChange={(event) => setCustomerId(event.target.value)} placeholder={t('adminWalletIntegrity.customerIdPlaceholder')} className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white" />
-        <button type="button" disabled={loading} onClick={() => run('integrity')} className="rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
+        <input value={restaurantId} onChange={(event) => setRestaurantId(event.target.value)} placeholder={t('adminWalletIntegrity.restaurantIdPlaceholder')} inputMode="numeric" className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" />
+        <input value={customerEmail} onChange={(event) => setCustomerEmail(event.target.value)} placeholder={t('adminWalletIntegrity.customerEmailPlaceholder')} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" />
+        <input value={customerId} onChange={(event) => setCustomerId(event.target.value)} placeholder={t('adminWalletIntegrity.customerIdPlaceholder')} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" />
+        <button type="button" disabled={loading} onClick={() => run('integrity')} className="rounded-lg bg-solid-orange px-3 py-2 text-sm font-semibold text-on-solid disabled:opacity-85">
           {t('adminWalletIntegrity.runIntegrity')}
         </button>
-        <button type="button" disabled={loading} onClick={() => run('reconciliation')} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong disabled:opacity-50">
+        <button type="button" disabled={loading} onClick={() => run('reconciliation')} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong disabled:opacity-85">
           {t('adminWalletIntegrity.runReconciliation')}
         </button>
-        <button type="button" onClick={downloadCsv} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
+        <button type="button" onClick={downloadCsv} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
           {t('adminWalletIntegrity.downloadCsv')}
         </button>
       </div>
@@ -94,15 +94,15 @@ export default function RestaurantWalletIntegrity() {
       {loading && <p className="text-fg-gray-muted">{t('common.loading')}</p>}
       {loadError && !loading && <AdminErrorState message={loadError} onRetry={() => run('integrity')} />}
       {actionError && (
-        <div className="mb-4 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{actionError}</div>
+        <div className="mb-4 rounded border border-line-red-500/65 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{actionError}</div>
       )}
       {notice && (
-        <div className="mb-4 rounded border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">{notice}</div>
+        <div className="mb-4 rounded border border-line-emerald-500/65 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">{notice}</div>
       )}
 
       {integrity && (
-        <section className="mb-6 rounded-xl border border-slate-800 bg-slate-900 p-4">
-          <h2 className="mb-2 font-semibold text-white">{t('adminWalletIntegrity.integrityTitle')}</h2>
+        <section className="mb-6 rounded-xl border border-line-slate-800 bg-surf-slate-900 p-4">
+          <h2 className="mb-2 font-semibold text-fg-white">{t('adminWalletIntegrity.integrityTitle')}</h2>
           <p className="text-sm text-fg-gray">
             {t('adminWalletIntegrity.integrityValid', { valid: String(integrity.audit?.valid ?? integrity.valid ?? '') })}
             {integrity.locked ? ` · ${t('adminWalletIntegrity.locked')}` : ''}
@@ -117,8 +117,8 @@ export default function RestaurantWalletIntegrity() {
       )}
 
       {reconciliation && (
-        <section className="rounded-xl border border-slate-800 bg-slate-900 p-4">
-          <h2 className="mb-2 font-semibold text-white">{t('adminWalletIntegrity.reconciliationTitle')}</h2>
+        <section className="rounded-xl border border-line-slate-800 bg-surf-slate-900 p-4">
+          <h2 className="mb-2 font-semibold text-fg-white">{t('adminWalletIntegrity.reconciliationTitle')}</h2>
           {(reconciliation.balances || []).length > 0 || (reconciliation.variances || []).length > 0 ? (
             <div className="space-y-2">
               {(reconciliation.balances || []).map((row, index) => (
@@ -139,12 +139,12 @@ export default function RestaurantWalletIntegrity() {
               ))}
             </div>
           ) : (
-            <p className="text-sm text-gray-500">{t('adminWalletIntegrity.reconciliationEmpty')}</p>
+            <p className="text-sm text-fg-gray-muted">{t('adminWalletIntegrity.reconciliationEmpty')}</p>
           )}
         </section>
       )}
       {!integrity && !reconciliation && !loading && !loadError && (
-        <p className="text-gray-500">{t('adminWalletIntegrity.empty')}</p>
+        <p className="text-fg-gray-muted">{t('adminWalletIntegrity.empty')}</p>
       )}
     </div>
   );

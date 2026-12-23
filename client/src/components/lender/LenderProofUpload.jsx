@@ -37,13 +37,13 @@ export default function LenderProofUpload({ commitmentId, onSubmitted, onError }
           required
         />
       </label>
-      <p className="text-xs text-gray-500">{t('lender.proof.fileHint')}</p>
+      <p className="text-xs text-fg-gray-muted">{t('lender.proof.fileHint')}</p>
       <label className="block text-sm text-fg-gray-strong">
         {t('lender.proof.referenceLabel')}
         <input
           type="text"
           maxLength={200}
-          className="mt-2 w-full max-w-md rounded-lg border border-gray-600 bg-gray-800 px-3 py-2 text-white"
+          className="mt-2 w-full max-w-md rounded-lg border border-line-gray-600 bg-surf-gray-800 px-3 py-2 text-fg-white"
           value={reference}
           onChange={(e) => setReference(e.target.value)}
           placeholder={t('lender.proof.referencePlaceholder')}
@@ -51,7 +51,7 @@ export default function LenderProofUpload({ commitmentId, onSubmitted, onError }
       </label>
       <button
         type="submit"
-        className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+        className="rounded-lg bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid disabled:opacity-85"
         disabled={busy || !file}
       >
         {busy ? t('lender.common.loading') : t('lender.proof.submit')}

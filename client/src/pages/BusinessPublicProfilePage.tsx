@@ -461,8 +461,8 @@ export default function BusinessPublicProfilePage({ customerSnapshot = null } = 
           aria-modal="true"
           aria-labelledby="biz-guest-signin-title"
         >
-          <div className="w-full max-w-md rounded-2xl border border-gray-700 bg-gray-900 p-6 shadow-xl">
-            <h2 id="biz-guest-signin-title" className="text-lg font-semibold text-white mb-2">
+          <div className="w-full max-w-md rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-6 shadow-xl">
+            <h2 id="biz-guest-signin-title" className="text-lg font-semibold text-fg-white mb-2">
               {t('helperProfile.guestSignInTitle', { name: business.name || business.business_name })}
             </h2>
             <p className="text-sm text-fg-gray-muted mb-6">
@@ -471,13 +471,13 @@ export default function BusinessPublicProfilePage({ customerSnapshot = null } = 
             <div className="flex flex-col sm:flex-row gap-3">
               <Link
                 to="/login"
-                className="flex-1 text-center py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold text-sm transition-colors"
+                className="flex-1 text-center py-2.5 rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-semibold text-sm transition-colors"
               >
                 {t('auth.signIn')}
               </Link>
               <Link
                 to="/join"
-                className="flex-1 text-center py-2.5 rounded-xl border border-gray-600 text-fg-gray-strong font-semibold text-sm hover:bg-gray-800 transition-colors"
+                className="flex-1 text-center py-2.5 rounded-xl border border-line-gray-600 text-fg-gray-strong font-semibold text-sm hover:bg-surf-gray-800 transition-colors"
               >
                 {t('nav.register')}
               </Link>
@@ -485,7 +485,7 @@ export default function BusinessPublicProfilePage({ customerSnapshot = null } = 
             <button
               type="button"
               onClick={() => setGuestSignInModalOpen(false)}
-              className="mt-4 w-full text-sm text-gray-500 hover:text-fg-gray"
+              className="mt-4 w-full text-sm text-fg-gray-muted hover:text-fg-gray"
             >
               {t('common.cancel')}
             </button>

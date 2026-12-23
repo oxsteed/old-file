@@ -42,14 +42,14 @@ export default function WindDownSection() {
     <div className="space-y-4">
       <Notices notice={action.notice} error={action.error || status.error} />
       <Panel title={t('adminLicence.windDownTitle')} detail={t('adminLicence.windDownDetail')}>
-        {status.loading ? <p role="status" className="text-sm text-gray-500">{t('adminLoading')}</p> : plan ? (
+        {status.loading ? <p role="status" className="text-sm text-fg-gray-muted">{t('adminLoading')}</p> : plan ? (
           <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
-            <div><dt className="text-xs text-gray-500">{t('adminLicence.col.status')}</dt><dd>{t(`adminLicence.status.${plan.status}`, { defaultValue: plan.status })}</dd></div>
-            <div><dt className="text-xs text-gray-500">{t('adminLicence.col.deadline')}</dt><dd>{String(plan.redemption_deadline || '').slice(0, 10)}</dd></div>
-            <div><dt className="text-xs text-gray-500">{t('adminLicence.col.holders')}</dt><dd>{plan.holder_count}</dd></div>
-            <div><dt className="text-xs text-gray-500">{t('adminLicence.col.reason')}</dt><dd>{plan.reason}</dd></div>
+            <div><dt className="text-xs text-fg-gray-muted">{t('adminLicence.col.status')}</dt><dd>{t(`adminLicence.status.${plan.status}`, { defaultValue: plan.status })}</dd></div>
+            <div><dt className="text-xs text-fg-gray-muted">{t('adminLicence.col.deadline')}</dt><dd>{String(plan.redemption_deadline || '').slice(0, 10)}</dd></div>
+            <div><dt className="text-xs text-fg-gray-muted">{t('adminLicence.col.holders')}</dt><dd>{plan.holder_count}</dd></div>
+            <div><dt className="text-xs text-fg-gray-muted">{t('adminLicence.col.reason')}</dt><dd>{plan.reason}</dd></div>
           </dl>
-        ) : <p className="text-sm text-gray-500">{t('adminLicence.windDownNone')}</p>}
+        ) : <p className="text-sm text-fg-gray-muted">{t('adminLicence.windDownNone')}</p>}
         {active && (
           <div className="flex flex-wrap gap-2">
             <ActionButton disabled={action.busy} onClick={notify}>{t('adminLicence.notifyHolders')}</ActionButton>

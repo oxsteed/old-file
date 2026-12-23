@@ -11,7 +11,7 @@ import AmazonAssociatesPanel from './AmazonAssociatesPanel';
 const LOCALES = ['en', 'es', 'fr', 'ht', 'ar'];
 const input =
   'w-full rounded border border-gray-300 bg-white p-2 text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100';
-const button = 'rounded bg-orange-700 px-4 py-2 text-white disabled:opacity-50';
+const button = 'rounded bg-solid-orange px-4 py-2 text-on-solid disabled:opacity-85';
 const csv = (value) =>
   String(value || '')
     .split(',')

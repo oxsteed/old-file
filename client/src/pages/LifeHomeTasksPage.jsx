@@ -51,7 +51,7 @@ export default function LifeHomeTasksPage() {
               key={f}
               type="button"
               onClick={() => setFilter(f)}
-              className={`px-3 py-1.5 rounded-full text-sm font-semibold ${filter === f ? 'bg-orange-500 text-white' : 'border'}`}
+              className={`px-3 py-1.5 rounded-full text-sm font-semibold ${filter === f ? 'bg-solid-orange text-on-solid' : 'border'}`}
               style={filter === f ? undefined : { borderColor: 'var(--color-border, #1f2937)' }}
             >
               {t(`lifePages.homeTasks.filter.${f}`)}
@@ -64,7 +64,7 @@ export default function LifeHomeTasksPage() {
               type="button"
               onClick={() => setView(v)}
               aria-pressed={view === v}
-              className={`px-3 py-1.5 rounded-full text-sm font-semibold ${view === v ? 'bg-orange-500 text-white' : 'border border-border'}`}
+              className={`px-3 py-1.5 rounded-full text-sm font-semibold ${view === v ? 'bg-solid-orange text-on-solid' : 'border border-border'}`}
             >
               {t(`lifePages.homeTasks.view.${v}`)}
             </button>

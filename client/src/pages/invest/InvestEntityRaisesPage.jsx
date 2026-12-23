@@ -46,7 +46,7 @@ export default function InvestEntityRaisesPage() {
   return (
     <PageShell>
       <div className="mx-auto max-w-5xl px-4 py-8">
-        <h1 className="text-2xl font-bold text-white">{t('invest.entity.raises.title')}</h1>
+        <h1 className="text-2xl font-bold text-fg-white">{t('invest.entity.raises.title')}</h1>
         <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{t('invest.entity.raises.intro')}</p>
 
         {!projection && loading ? <InvestLoading label={t('invest.common.loading')} /> : null}
@@ -79,7 +79,7 @@ export default function InvestEntityRaisesPage() {
                     {' - '}
                     {t('invest.entity.raises.card.progress', { percent: progress.percent })}
                   </p>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-fg-gray-muted">
                     {t('invest.entity.raises.card.deadline', { date: formatInvestDate(opportunity.deadlineAt) || t('invest.common.notSet') })}
                   </p>
                   <div className="flex flex-wrap gap-2">

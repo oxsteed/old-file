@@ -145,7 +145,7 @@ function ToolOwnerDashboardContent() {
           </div>
           <Link
             to="/dashboard?tab=skills"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold transition"
           >
             <Plus size={16} /> {t('dashboards.toolOwner.listTool', { defaultValue: 'List a new tool' })}
           </Link>
@@ -225,7 +225,7 @@ function ToolOwnerDashboardContent() {
                       </div>
                       <Link
                         to={"/dashboard?tab=skills"}
-                        className="text-xs px-2.5 py-1.5 rounded-md bg-orange-500 hover:bg-orange-600 text-white font-semibold flex-shrink-0"
+                        className="text-xs px-2.5 py-1.5 rounded-md bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold flex-shrink-0"
                       >
                         {t('common.review', { defaultValue: 'Review' })}
                       </Link>
@@ -326,7 +326,7 @@ function ToolOwnerDashboardContent() {
                     </div>
                     {/* G11R-A7: the exact reason browse hides it. */}
                     {activationReasonLabelKey(l.activation_reason) && (
-                      <p className="mt-0.5 text-[11px] text-gray-500">
+                      <p className="mt-0.5 text-[11px] text-fg-gray-muted">
                         {t(activationReasonLabelKey(l.activation_reason))}
                       </p>
                     )}

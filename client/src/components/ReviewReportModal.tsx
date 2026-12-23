@@ -80,16 +80,16 @@ const ReviewReportModal: React.FC<ReviewReportModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-gray-900 border border-gray-800 rounded-2xl w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto">
+      <div className="bg-surf-gray-900 border border-line-gray-800 rounded-2xl w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto">
         {/* Header */}
-        <div className="sticky top-0 px-6 py-4 border-b border-gray-800 flex items-center justify-between bg-gray-900/95">
-          <h2 className="text-lg font-semibold text-white flex items-center gap-2">
+        <div className="sticky top-0 px-6 py-4 border-b border-line-gray-800 flex items-center justify-between bg-surf-gray-900/95">
+          <h2 className="text-lg font-semibold text-fg-white flex items-center gap-2">
             <Flag className="w-5 h-5 text-fg-red-muted" />
             {t('reviewReport.title')}
           </h2>
           <button
             onClick={onClose}
-            className="p-1 hover:bg-gray-800 rounded-lg transition-colors"
+            className="p-1 hover:bg-surf-gray-800 rounded-lg transition-colors"
             aria-label={t('common.close')} data-track="ui.0a07536313.1"
           >
             <X className="w-5 h-5 text-fg-gray-muted" />
@@ -99,7 +99,7 @@ const ReviewReportModal: React.FC<ReviewReportModalProps> = ({
         {/* Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-6" data-track="ui.0a07536313.2">
           {/* Info box */}
-          <div className="bg-blue-900/20 border border-blue-800/50 rounded-lg p-4">
+          <div className="bg-blue-500/11 border border-blue-800/50 rounded-lg p-4">
             <p className="text-sm text-fg-blue-strong">
               {t('reviewReport.info')}
             </p>
@@ -107,7 +107,7 @@ const ReviewReportModal: React.FC<ReviewReportModalProps> = ({
 
           {/* Reason selector */}
           <div>
-            <label className="block text-sm font-semibold text-white mb-3">
+            <label className="block text-sm font-semibold text-fg-white mb-3">
               {t('reviewReport.reasonLabel')}
               <span className="text-fg-red-muted ms-1">*</span>
             </label>
@@ -115,7 +115,7 @@ const ReviewReportModal: React.FC<ReviewReportModalProps> = ({
               {REPORT_REASONS.map((reason) => (
                 <label
                   key={reason}
-                  className="flex items-center gap-3 p-3 rounded-lg border border-gray-700 hover:border-gray-600 cursor-pointer transition-colors"
+                  className="flex items-center gap-3 p-3 rounded-lg border border-line-gray-700 hover:border-line-gray-600 cursor-pointer transition-colors"
                 >
                   <input
                     type="radio"
@@ -135,7 +135,7 @@ const ReviewReportModal: React.FC<ReviewReportModalProps> = ({
 
           {/* Description */}
           <div>
-            <label className="block text-sm font-semibold text-white mb-2">
+            <label className="block text-sm font-semibold text-fg-white mb-2">
               {t('reviewReport.descriptionLabel')}
               <span className="text-fg-red-muted ms-1">*</span>
             </label>
@@ -144,47 +144,47 @@ const ReviewReportModal: React.FC<ReviewReportModalProps> = ({
               onChange={(e) => setDescription(e.target.value)}
               placeholder={t('reviewReport.descriptionPlaceholder')}
               rows={6}
-              className="w-full px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:border-red-500 focus:outline-none transition-colors resize-none"
+              className="w-full px-4 py-3 bg-surf-gray-800 border border-line-gray-700 rounded-lg text-fg-white placeholder:text-fg-gray-muted focus:border-line-red-500 focus:outline-none transition-colors resize-none"
               minLength={10}
             />
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-xs text-fg-gray-muted mt-1">
               {description.length} / 10 {t('reviewReport.characterMinimum')}
             </p>
           </div>
 
           {/* Error message */}
           {error && (
-            <div className="p-4 bg-red-900/30 border border-red-700 rounded-lg flex items-start gap-3">
+            <div className="p-4 bg-red-500/12 border border-line-red-700 rounded-lg flex items-start gap-3">
               <AlertTriangle className="w-5 h-5 text-fg-red-muted flex-shrink-0 mt-0.5" />
               <p className="text-sm text-fg-red-strong">{error}</p>
             </div>
           )}
 
           {/* Warning */}
-          <div className="bg-amber-900/20 border border-amber-800/50 rounded-lg p-4">
+          <div className="bg-amber-500/11 border border-amber-800/50 rounded-lg p-4">
             <p className="text-xs text-fg-amber-strong">
               {t('reviewReport.warning')}
             </p>
           </div>
 
           {/* Actions */}
-          <div className="flex gap-3 justify-end pt-4 border-t border-gray-800">
+          <div className="flex gap-3 justify-end pt-4 border-t border-line-gray-800">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2 rounded-lg border border-gray-700 text-fg-gray hover:bg-gray-800 transition-colors disabled:opacity-50" data-track="ui.0a07536313.4"
+              className="px-4 py-2 rounded-lg border border-line-gray-700 text-fg-gray hover:bg-surf-gray-800 transition-colors disabled:opacity-85" data-track="ui.0a07536313.4"
             >
               {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={isSubmitting || !selectedReason || description.trim().length < 10}
-              className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold transition-colors disabled:opacity-50 flex items-center gap-2" data-track="ui.0a07536313.5"
+              className="px-4 py-2 rounded-lg bg-solid-red hover:bg-solid-red-hover text-on-solid font-semibold transition-colors disabled:opacity-85 flex items-center gap-2" data-track="ui.0a07536313.5"
             >
               {isSubmitting ? (
                 <>
-                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  <div className="w-4 h-4 border-2 border-veil/30 border-t-white rounded-full animate-spin" />
                   {t('reviewReport.submitting')}
                 </>
               ) : (

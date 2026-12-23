@@ -38,8 +38,8 @@ const HoursSection: React.FC<HoursSectionProps> = ({ hours, bare = false }) => {
       <div
         className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium mb-4 ${
           todayOpen
-            ? 'bg-emerald-900/40 text-fg-emerald-muted border border-emerald-800'
-            : 'bg-red-900/30 text-fg-red-muted border border-red-900'
+            ? 'bg-emerald-500/14 text-fg-emerald-muted border border-emerald-800'
+            : 'bg-red-500/12 text-fg-red-muted border border-red-900'
         }`}
         aria-live="polite"
       >
@@ -59,21 +59,21 @@ const HoursSection: React.FC<HoursSectionProps> = ({ hours, bare = false }) => {
             <li
               key={entry.day}
               className={`flex items-center justify-between py-2 px-3 rounded-lg text-sm ${
-                isToday ? 'bg-gray-800 text-white' : 'text-fg-gray-muted'
+                isToday ? 'bg-surf-gray-800 text-fg-white' : 'text-fg-gray-muted'
               }`}
               aria-current={isToday ? 'date' : undefined}
             >
-              <span className={`font-medium w-28 ${isToday ? 'text-white' : 'text-fg-gray'}`}>
+              <span className={`font-medium w-28 ${isToday ? 'text-fg-white' : 'text-fg-gray'}`}>
                 {getDayDisplayName(entry.day)}
                 {isToday && (
                   <span className="ms-2 text-xs text-fg-brand-muted font-normal">{t('helperProfile.hours.today')}</span>
                 )}
               </span>
               {entry.closed ? (
-                <span className="text-gray-600">{t('helperProfile.hours.closed')}</span>
+                <span className="text-fg-gray">{t('helperProfile.hours.closed')}</span>
               ) : (
                 <span className="flex items-center gap-1 text-end">
-                  <Clock className="w-3.5 h-3.5 text-gray-500" aria-hidden="true" />
+                  <Clock className="w-3.5 h-3.5 text-fg-gray-muted" aria-hidden="true" />
                   {entry.open} – {entry.close}
                 </span>
               )}

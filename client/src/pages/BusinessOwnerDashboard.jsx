@@ -224,7 +224,7 @@ function BusinessCard({ biz, currency, signals, t }) {
             <span className="flex-1">{label}</span>
             {signalKey && signalCount(signals, signalKey) > 0 && (
               <span
-                className="inline-flex min-w-5 h-5 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white"
+                className="inline-flex min-w-5 h-5 items-center justify-center rounded-full px-1 text-[10px] font-bold text-fg-white"
                 style={{ background: accent }}
                 aria-label={`${signalCount(signals, signalKey)} ${label}`}
               >
@@ -478,7 +478,7 @@ export default function BusinessOwnerDashboard() {
           <div className="flex justify-center gap-3 flex-wrap">
             <Link
               to="/business-hub?create=service"
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition"
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold transition"
             >
               {t('dashboards.businessOwner.createFirst', { defaultValue: 'Create a business' })} <ArrowRight size={16} />
             </Link>
@@ -511,7 +511,7 @@ export default function BusinessOwnerDashboard() {
           </TenantIdentity>
           <Link
             to="/business-hub?create=service"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold transition"
           >
             <Plus size={16} /> {t('dashboards.businessOwner.addBusiness', { defaultValue: 'Add a business' })}
           </Link>

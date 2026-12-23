@@ -78,7 +78,7 @@ class OrderErrorBoundary extends Component {
             <div className="flex gap-3">
               <button
                 onClick={this.handleReset}
-                className="flex-1 bg-primary text-white py-2 rounded-lg hover:bg-primary-dark font-medium" data-track="ui.da32bf48eb.1"
+                className="flex-1 bg-primary text-fg-white py-2 rounded-lg hover:bg-primary-dark font-medium" data-track="ui.da32bf48eb.1"
               >
                 {t('orderErrorBoundary.tryAgain')}
               </button>
@@ -91,7 +91,7 @@ class OrderErrorBoundary extends Component {
             </div>
 
             {this.state.errorCount > 3 && (
-              <p className="mt-4 text-sm text-gray-500 text-center">
+              <p className="mt-4 text-sm text-fg-gray-muted text-center">
                 {t('orderErrorBoundary.persistentErrors')}
               </p>
             )}

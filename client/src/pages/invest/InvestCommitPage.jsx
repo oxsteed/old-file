@@ -151,7 +151,7 @@ export default function InvestCommitPage() {
   return (
     <PageShell>
       <div className="mx-auto max-w-5xl px-4 py-8">
-        <h1 className="text-2xl font-bold text-white">{t('invest.commit.title')}</h1>
+        <h1 className="text-2xl font-bold text-fg-white">{t('invest.commit.title')}</h1>
         <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{t('invest.commit.intro')}</p>
 
         {loading ? <InvestLoading label={t('invest.common.loading')} /> : null}
@@ -177,21 +177,21 @@ export default function InvestCommitPage() {
                 <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                   <div>
                     <dt className="text-fg-gray-muted">{t('invest.commit.review.amount')}</dt>
-                    <dd className="mt-1 font-semibold text-white">{formatInvestCents(receipt.commitment.amountCents, receipt.commitment.currencyCode || 'USD')}</dd>
+                    <dd className="mt-1 font-semibold text-fg-white">{formatInvestCents(receipt.commitment.amountCents, receipt.commitment.currencyCode || 'USD')}</dd>
                   </div>
                   <div>
                     <dt className="text-fg-gray-muted">{t('invest.commit.review.status')}</dt>
-                    <dd className="mt-1 font-semibold text-white">{t('invest.commit.review.statusPending')}</dd>
+                    <dd className="mt-1 font-semibold text-fg-white">{t('invest.commit.review.statusPending')}</dd>
                   </div>
                   <div>
                     <dt className="text-fg-gray-muted">{t('invest.commit.review.referenceValue')}</dt>
-                    <dd className="mt-1 font-semibold text-white">
+                    <dd className="mt-1 font-semibold text-fg-white">
                       {referenceCents === null ? t('invest.common.notSet') : formatInvestCents(referenceCents, receipt.commitment.currencyCode || 'USD')}
                     </dd>
                   </div>
                   <div>
                     <dt className="text-fg-gray-muted">{t('invest.commit.review.agreementVersion')}</dt>
-                    <dd className="mt-1 font-semibold text-white">
+                    <dd className="mt-1 font-semibold text-fg-white">
                       {t('invest.commit.review.agreementVersionValue', {
                         version: receipt.commitment.agreementVersionNumber,
                         hash: (receipt.review?.agreementVersion?.contentHash || '').slice(0, 16),
@@ -256,7 +256,7 @@ export default function InvestCommitPage() {
                 <dl className="flex flex-col gap-4 text-sm">
                   <div>
                     <dt className="text-fg-gray-muted">{t('invest.commit.review.amount')}</dt>
-                    <dd className="mt-1 font-semibold text-white">{formatInvestCents(reviewRows.amountCents, 'USD')}</dd>
+                    <dd className="mt-1 font-semibold text-fg-white">{formatInvestCents(reviewRows.amountCents, 'USD')}</dd>
                   </div>
                   <div>
                     <dt className="text-fg-gray-muted">{t('invest.commit.review.valuationRule')}</dt>
@@ -279,7 +279,7 @@ export default function InvestCommitPage() {
                   </div>
                   <div>
                     <dt className="text-fg-gray-muted">{t('invest.commit.review.status')}</dt>
-                    <dd className="mt-1 font-semibold text-white">{t('invest.commit.review.statusPending')}</dd>
+                    <dd className="mt-1 font-semibold text-fg-white">{t('invest.commit.review.statusPending')}</dd>
                     <dd className="mt-1 text-fg-gray-muted leading-relaxed">{reviewRows.statusNote}</dd>
                   </div>
                   <div>
@@ -292,7 +292,7 @@ export default function InvestCommitPage() {
                   </div>
                   <div>
                     <dt className="text-fg-gray-muted">{t('invest.commit.review.agreementVersion')}</dt>
-                    <dd className="mt-1 font-semibold text-white">
+                    <dd className="mt-1 font-semibold text-fg-white">
                       {reviewRows.agreementVersion
                         ? t('invest.commit.review.agreementVersionValue', { version: reviewRows.agreementVersion.versionNumber, hash: reviewRows.agreementVersion.contentHash.slice(0, 16) })
                         : t('invest.common.notSet')}

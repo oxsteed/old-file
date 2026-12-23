@@ -140,22 +140,22 @@ function applySort(helpers: HelperCardData[], sort: SortOption, boostedCategory?
 
 // ── Card skeleton ─────────────────────────────────────────────────────────────
 const CardSkeleton: React.FC = () => (
-  <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden animate-pulse">
-    <div className="h-20 bg-gray-800" />
+  <div className="bg-surf-gray-900 border border-line-gray-800 rounded-2xl overflow-hidden animate-pulse">
+    <div className="h-20 bg-surf-gray-800" />
     <div className="px-4 pt-2 pb-4 space-y-3">
       <div className="flex items-end justify-between -mt-6">
-        <div className="w-16 h-16 rounded-2xl bg-gray-700 border-4 border-gray-900" />
-        <div className="w-20 h-6 bg-gray-800 rounded" />
+        <div className="w-16 h-16 rounded-2xl bg-surf-gray-700 border-4 border-line-gray-900" />
+        <div className="w-20 h-6 bg-surf-gray-800 rounded" />
       </div>
       <div className="space-y-2">
-        <div className="h-4 bg-gray-800 rounded w-3/4" />
-        <div className="h-3 bg-gray-800 rounded w-1/2" />
+        <div className="h-4 bg-surf-gray-800 rounded w-3/4" />
+        <div className="h-3 bg-surf-gray-800 rounded w-1/2" />
       </div>
-      <div className="h-3 bg-gray-800 rounded w-full" />
-      <div className="h-3 bg-gray-800 rounded w-5/6" />
+      <div className="h-3 bg-surf-gray-800 rounded w-full" />
+      <div className="h-3 bg-surf-gray-800 rounded w-5/6" />
       <div className="flex gap-2 mt-2">
-        <div className="h-8 bg-gray-800 rounded-xl flex-1" />
-        <div className="h-8 bg-gray-800 rounded-xl flex-[2]" />
+        <div className="h-8 bg-surf-gray-800 rounded-xl flex-1" />
+        <div className="h-8 bg-surf-gray-800 rounded-xl flex-[2]" />
       </div>
     </div>
   </div>
@@ -186,24 +186,24 @@ const FilterDrawer: React.FC<{
   return (
     <div className="fixed inset-0 z-50 flex flex-col" role="dialog" aria-modal="true" aria-label={t('helpersDir.filters')}>
       <div className="absolute inset-0 bg-black/70" onClick={onClose} aria-hidden="true" />
-      <div className="relative mt-auto bg-gray-950 rounded-t-2xl flex flex-col max-h-[90vh] shadow-2xl">
+      <div className="relative mt-auto bg-surf-gray-950 rounded-t-2xl flex flex-col max-h-[90vh] shadow-2xl">
         {/* Handle */}
         <div className="flex justify-center pt-3 pb-1 flex-shrink-0">
-          <div className="w-10 h-1 rounded-full bg-gray-700" aria-hidden="true" />
+          <div className="w-10 h-1 rounded-full bg-surf-gray-700" aria-hidden="true" />
         </div>
         {/* Drawer header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800 flex-shrink-0">
-          <h2 className="font-semibold text-white flex items-center gap-2">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-line-gray-800 flex-shrink-0">
+          <h2 className="font-semibold text-fg-white flex items-center gap-2">
             {t('helpersDir.filters')}
             {activeCount > 0 && (
-              <span className="w-5 h-5 rounded-full bg-brand-500 text-white text-xs flex items-center justify-center font-bold">
+              <span className="w-5 h-5 rounded-full bg-solid-brand text-on-solid text-xs flex items-center justify-center font-bold">
                 {activeCount}
               </span>
             )}
           </h2>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-fg-gray-muted hover:text-white hover:bg-gray-800 transition-colors"
+            className="p-1.5 rounded-lg text-fg-gray-muted hover:text-fg-white hover:bg-surf-gray-800 transition-colors"
             aria-label={t('common.close')} data-track="ui.184cdf1d7c.1"
           >
             <X className="w-5 h-5" aria-hidden="true" />
@@ -212,10 +212,10 @@ const FilterDrawer: React.FC<{
         <div className="overflow-y-auto flex-1 p-4">
           {children}
         </div>
-        <div className="px-4 py-3 border-t border-gray-800 flex-shrink-0">
+        <div className="px-4 py-3 border-t border-line-gray-800 flex-shrink-0">
           <button
             onClick={onClose}
-            className="w-full py-3 bg-brand-500 hover:bg-brand-600 text-white font-semibold rounded-xl transition-colors" data-track="ui.184cdf1d7c.2"
+            className="w-full py-3 bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-semibold rounded-xl transition-colors" data-track="ui.184cdf1d7c.2"
           >
             {t('helpersDir.showResults')}
           </button>
@@ -233,9 +233,9 @@ const SkillTileGrid: React.FC<{
 }> = ({ tiles, selectedId, onSelect }) => {
   const { t } = useTranslation();
   return (
-  <section className="bg-gray-900 border-b border-gray-800" aria-label={t('helpersDir.browseBySkill')}>
+  <section className="bg-surf-gray-900 border-b border-line-gray-800" aria-label={t('helpersDir.browseBySkill')}>
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-      <p className="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-4">
+      <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-widest mb-4">
         {t('helpersDir.browseBySkill')}
       </p>
       <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2">
@@ -251,7 +251,7 @@ const SkillTileGrid: React.FC<{
                 flex flex-col items-center gap-1.5 px-2 py-3 rounded-xl border text-center transition-all
                 ${active
                   ? 'bg-brand-500/20 border-brand-500 text-fg-brand shadow-sm shadow-brand-500/20'
-                  : 'bg-gray-800/60 border-gray-700 text-fg-gray-muted hover:bg-gray-800 hover:border-gray-600 hover:text-fg-gray-strong'
+                  : 'bg-surf-gray-800/60 border-line-gray-700 text-fg-gray-muted hover:bg-surf-gray-800 hover:border-line-gray-600 hover:text-fg-gray-strong'
                 }
               `} data-track="ui.184cdf1d7c.3"
             >
@@ -277,14 +277,14 @@ const SubSkillStrip: React.FC<{
   const rawTile = SKILL_TILES.find((tt) => tt.id === tile.id);
   const englishSubSkills = rawTile?.subSkills ?? [];
   return (
-  <div className="bg-gray-950 border-b border-gray-800">
+  <div className="bg-surf-gray-950 border-b border-line-gray-800">
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center gap-3 flex-wrap">
       <span className="text-xs font-semibold text-fg-brand-muted whitespace-nowrap flex items-center gap-1.5">
         <span aria-hidden="true">{tile.icon}</span>
         {tile.label}
       </span>
       <span className="text-gray-700 text-xs" aria-hidden="true">-</span>
-      <p className="text-xs text-gray-500">{t('helpersDir.filterByJob')}</p>
+      <p className="text-xs text-fg-gray-muted">{t('helpersDir.filterByJob')}</p>
       <div className="flex flex-wrap gap-2">
         {englishSubSkills.map((skEn, idx) => {
           const displayLabel = tile.subSkills[idx] ?? skEn;
@@ -297,8 +297,8 @@ const SubSkillStrip: React.FC<{
               className={`
                 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors
                 ${active
-                  ? 'bg-brand-500 border-brand-500 text-white'
-                  : 'bg-gray-800 border-gray-700 text-fg-gray-muted hover:border-gray-500 hover:text-fg-gray-strong'
+                  ? 'bg-solid-brand border-brand-500 text-on-solid'
+                  : 'bg-surf-gray-800 border-line-gray-700 text-fg-gray-muted hover:border-gray-500 hover:text-fg-gray-strong'
                 }
               `} data-track="ui.184cdf1d7c.4"
             >
@@ -309,7 +309,7 @@ const SubSkillStrip: React.FC<{
       </div>
       <button
         onClick={onClearTile}
-        className="ml-auto text-xs text-gray-600 hover:text-fg-gray-muted flex items-center gap-1 transition-colors whitespace-nowrap"
+        className="ml-auto text-xs text-fg-gray hover:text-fg-gray-muted flex items-center gap-1 transition-colors whitespace-nowrap"
         aria-label={t('helpersDir.clearFilter')} data-track="ui.184cdf1d7c.5"
       >
         <X className="w-3 h-3" aria-hidden="true" />
@@ -339,7 +339,7 @@ const DirectoryHero: React.FC<{
   const { t } = useTranslation();
   const isDirect = entryPoint === 'direct';
   return (
-  <div className="relative bg-gray-900 border-b border-gray-800 overflow-hidden">
+  <div className="relative bg-surf-gray-900 border-b border-line-gray-800 overflow-hidden">
     {/* BG texture */}
     <div className="absolute inset-0 opacity-5" aria-hidden="true">
       <svg width="100%" height="100%">
@@ -361,7 +361,7 @@ const DirectoryHero: React.FC<{
             {isDirect ? t('directCatalog.skillsDirectoryEyebrow', { defaultValue: 'OxSteed Direct' }) : t('helpersDir.heroEyebrow')}
           </span>
         </div>
-        <h1 className="text-3xl sm:text-4xl font-bold text-white leading-tight">
+        <h1 className="text-3xl sm:text-4xl font-bold text-fg-white leading-tight">
           {isDirect ? t('directCatalog.skillsDirectoryTitle', { defaultValue: 'Find the right skills and helpers' }) : t('helpersDir.heroTitle')}
         </h1>
         <p className="text-fg-gray-muted mt-2 text-base leading-relaxed">
@@ -395,7 +395,7 @@ const DirectoryHero: React.FC<{
               key={key}
               type="button"
               onClick={() => onSearch(key)}
-              className="min-h-[44px] px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-full text-xs text-fg-gray hover:text-white transition-colors" data-track="ui.184cdf1d7c.6"
+              className="min-h-[44px] px-3 py-1.5 bg-surf-gray-800 hover:bg-surf-gray-700 border border-line-gray-700 rounded-full text-xs text-fg-gray hover:text-fg-white transition-colors" data-track="ui.184cdf1d7c.6"
             >
               {label}
             </button>
@@ -754,7 +754,7 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
   }, [navigate]);
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white">
+    <div className="min-h-screen bg-surf-gray-950 text-fg-white">
       <PageMeta
         title={isDirect ? t('directCatalog.skillsDirectoryTitle', { defaultValue: 'Find the right skills and helpers' }) : t('helpersDir.heroTitle')}
         description={isDirect ? t('directCatalog.skillsDirectorySubtitle', { defaultValue: 'Browse trusted helper skills connected to Direct work.' }) : t('helpersDir.metaDescription')}
@@ -796,8 +796,8 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
 
       {/* ZIP notice - shown when a skill is selected but no zip is entered */}
       {selectedTile && !filters.zipCode && (
-        <div className="bg-gray-900/60 border-b border-gray-800">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center gap-2 text-xs text-gray-500">
+        <div className="bg-surf-gray-900/60 border-b border-line-gray-800">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center gap-2 text-xs text-fg-gray-muted">
             <MapPin className="w-3.5 h-3.5 text-fg-brand-muted flex-shrink-0" aria-hidden="true" />
             {t('helpersDir.addZipHint')}
           </div>
@@ -805,10 +805,10 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
       )}
 
       {/* Mobile filter bar */}
-      <div className="lg:hidden sticky top-[3.75rem] z-20 min-w-0 bg-gray-950/95 backdrop-blur border-b border-gray-800 px-4 py-2.5 flex items-center gap-3">
+      <div className="lg:hidden sticky top-[3.75rem] z-20 min-w-0 bg-surf-gray-950/95 backdrop-blur border-b border-line-gray-800 px-4 py-2.5 flex items-center gap-3">
         <button
           onClick={() => setDrawerOpen(true)}
-          className="flex min-h-[44px] shrink-0 items-center gap-2 px-4 py-2 rounded-xl bg-gray-800 border border-gray-700 text-sm text-fg-gray-strong hover:bg-gray-700 transition-colors"
+          className="flex min-h-[44px] shrink-0 items-center gap-2 px-4 py-2 rounded-xl bg-surf-gray-800 border border-line-gray-700 text-sm text-fg-gray-strong hover:bg-surf-gray-700 transition-colors"
           aria-label={
             activeFilterCount > 0
               ? t('helpersDir.openFiltersAria', {
@@ -820,7 +820,7 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
           <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
           {t('helpersDir.filters')}
           {activeFilterCount > 0 && (
-            <span className="w-4 h-4 rounded-full bg-brand-500 text-white text-xs flex items-center justify-center font-bold">
+            <span className="w-4 h-4 rounded-full bg-solid-brand text-on-solid text-xs flex items-center justify-center font-bold">
               {activeFilterCount}
             </span>
           )}
@@ -875,7 +875,7 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
 
             {/* Group 1, items 4-5: shortlist strip + side-by-side comparison */}
             {Object.keys(savedByHelper).length > 0 && (
-              <div className="rounded-xl border border-rose-900/50 bg-rose-950/30 px-4 py-3 text-sm text-fg-rose-strong">
+              <div className="rounded-xl border border-rose-900/50 bg-rose-500/12 px-4 py-3 text-sm text-fg-rose-strong">
                 {t('helpersDir.shortlistCount', { count: Object.keys(savedByHelper).length })}
                 {' · '}
                 <Link to="/dashboard" className="underline">
@@ -884,23 +884,23 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
               </div>
             )}
             {compareIds.length > 0 && (
-              <div className="rounded-xl border border-gray-800 bg-gray-900/60 px-4 py-3">
+              <div className="rounded-xl border border-line-gray-800 bg-surf-gray-900/60 px-4 py-3">
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="text-sm font-medium text-white">
+                  <span className="text-sm font-medium text-fg-white">
                     {t('helpersDir.comparingCount', { count: compareIds.length })}
                   </span>
                   <button
                     type="button"
                     disabled={compareIds.length < 2}
                     onClick={() => setShowComparison((v) => !v)}
-                    className="px-3 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium disabled:opacity-50" data-track="ui.184cdf1d7c.10"
+                    className="px-3 py-1.5 rounded-lg bg-solid-brand hover:bg-solid-brand-hover text-on-solid text-sm font-medium disabled:opacity-85" data-track="ui.184cdf1d7c.10"
                   >
                     {showComparison ? t('helpersDir.hideComparison') : t('helpersDir.showComparison')}
                   </button>
                   <button
                     type="button"
                     onClick={() => { setCompareIds([]); setShowComparison(false); }}
-                    className="px-3 py-1.5 rounded-lg border border-gray-700 text-fg-gray text-sm hover:bg-gray-800" data-track="ui.184cdf1d7c.11"
+                    className="px-3 py-1.5 rounded-lg border border-line-gray-700 text-fg-gray text-sm hover:bg-surf-gray-800" data-track="ui.184cdf1d7c.11"
                   >
                     {t('helpersDir.clearComparison')}
                   </button>
@@ -909,17 +909,17 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
                   <div className="overflow-x-auto mt-3">
                     <table className="w-full text-sm">
                       <thead>
-                        <tr className="border-b border-gray-800">
+                        <tr className="border-b border-line-gray-800">
                           <th className="text-left p-2 font-semibold text-fg-gray-muted">{t('helpersDir.compareField')}</th>
                           {displayed.filter((h) => compareIds.includes(h.id)).map((h) => (
-                            <th key={h.id} className="text-left p-2 font-semibold text-white">
+                            <th key={h.id} className="text-left p-2 font-semibold text-fg-white">
                               {h.businessName || h.ownerName}
                             </th>
                           ))}
                         </tr>
                       </thead>
                       <tbody>
-                        <tr className="border-b border-gray-800">
+                        <tr className="border-b border-line-gray-800">
                           <td className="p-2 text-fg-gray-muted">{t('helpersDir.compareRating')}</td>
                           {displayed.filter((h) => compareIds.includes(h.id)).map((h) => (
                             <td key={h.id} className="p-2">
@@ -927,19 +927,19 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
                             </td>
                           ))}
                         </tr>
-                        <tr className="border-b border-gray-800">
+                        <tr className="border-b border-line-gray-800">
                           <td className="p-2 text-fg-gray-muted">{t('helpersDir.compareJobs')}</td>
                           {displayed.filter((h) => compareIds.includes(h.id)).map((h) => (
                             <td key={h.id} className="p-2">{h.jobsCompleted ?? '—'}</td>
                           ))}
                         </tr>
-                        <tr className="border-b border-gray-800">
+                        <tr className="border-b border-line-gray-800">
                           <td className="p-2 text-fg-gray-muted">{t('helpersDir.comparePrice')}</td>
                           {displayed.filter((h) => compareIds.includes(h.id)).map((h) => (
                             <td key={h.id} className="p-2">{h.startingPrice != null ? `$${h.startingPrice}` : '—'}</td>
                           ))}
                         </tr>
-                        <tr className="border-b border-gray-800">
+                        <tr className="border-b border-line-gray-800">
                           <td className="p-2 text-fg-gray-muted">{t('helpersDir.compareServices')}</td>
                           {displayed.filter((h) => compareIds.includes(h.id)).map((h) => (
                             <td key={h.id} className="p-2">{(h.topServices || []).slice(0, 3).join(', ') || '—'}</td>
@@ -971,11 +971,11 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
               </div>
             ) : loadState === 'error' ? (
               <div className="text-center py-16 text-fg-gray-muted">
-                <p className="text-lg font-medium text-white mb-2">{t('errors.generic')}</p>
+                <p className="text-lg font-medium text-fg-white mb-2">{t('errors.generic')}</p>
                 <p className="text-sm mb-4">{t('helpersDir.loadError')}</p>
                 <button
                   onClick={() => load(filters, sort, 1)}
-                  className="px-6 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-medium text-sm transition-colors" data-track="ui.184cdf1d7c.8"
+                  className="px-6 py-2.5 rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-medium text-sm transition-colors" data-track="ui.184cdf1d7c.8"
                 >
                   {t('common.retry')}
                 </button>
@@ -1018,14 +1018,14 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
                     <button
                       onClick={handleShowMore}
                       disabled={loadState === 'loading'}
-                      className="flex items-center gap-2 px-8 py-3 rounded-xl border border-gray-700 text-fg-gray hover:bg-gray-800 hover:text-white transition-colors text-sm font-medium disabled:opacity-50"
+                      className="flex items-center gap-2 px-8 py-3 rounded-xl border border-line-gray-700 text-fg-gray hover:bg-surf-gray-800 hover:text-fg-white transition-colors text-sm font-medium disabled:opacity-85"
                       aria-label={t('helpersDir.loadMoreHelpersAria', {
                         count: total - displayed.length,
                       })} data-track="ui.184cdf1d7c.9"
                     >
                       {loadState === 'loading' ? t('common.loading') : t('helpersDir.showMore')}
                       <ChevronDown className="w-4 h-4" aria-hidden="true" />
-                      <span className="text-gray-500 text-xs">
+                      <span className="text-fg-gray-muted text-xs">
                         {t('helpersDir.moreCount', { count: total - displayed.length })}
                       </span>
                     </button>
@@ -1034,7 +1034,7 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
 
                 {/* All loaded indicator */}
                 {!hasMore && displayed.length > PAGE_SIZE && (
-                  <p className="text-center text-xs text-gray-600 pt-2">
+                  <p className="text-center text-xs text-fg-gray pt-2">
                     {t('helpersDir.allShown', { count: displayed.length })}
                   </p>
                 )}
@@ -1049,8 +1049,8 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
       {/* G1-A5: save-with-note dialog */}
       {saveNoteTarget && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="save-helper-note-title">
-          <div className="w-full max-w-md rounded-2xl border border-gray-800 bg-gray-900 p-5">
-            <h2 id="save-helper-note-title" className="text-base font-semibold text-white">
+          <div className="w-full max-w-md rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-5">
+            <h2 id="save-helper-note-title" className="text-base font-semibold text-fg-white">
               {t('helpersDir.saveNoteTitle', { name: saveNoteTarget.name })}
             </h2>
             <p className="mt-1 text-sm text-fg-gray-muted">{t('helpersDir.saveNoteHelp')}</p>
@@ -1065,7 +1065,7 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
               rows={3}
               autoFocus
               placeholder={t('dashboard.home.savedHelperNotePlaceholder')}
-              className="mt-1 w-full rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-brand-500 focus:outline-none resize-none"
+              className="mt-1 w-full rounded-lg border border-line-gray-700 bg-surf-gray-800 px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted focus:border-brand-500 focus:outline-none resize-none"
             />
             {saveNoteError && (
               <p role="alert" className="mt-2 text-sm text-fg-red-muted">{t('helpersDir.saveNoteFailed')}</p>
@@ -1075,7 +1075,7 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
                 type="button"
                 disabled={saveNoteBusy}
                 onClick={() => setSaveNoteTarget(null)}
-                className="px-4 py-2 rounded-lg border border-gray-700 text-fg-gray text-sm font-medium hover:bg-gray-800 disabled:opacity-50"
+                className="px-4 py-2 rounded-lg border border-line-gray-700 text-fg-gray text-sm font-medium hover:bg-surf-gray-800 disabled:opacity-85"
                 data-track="ui.184cdf1d7c.12"
               >
                 {t('common.cancel')}
@@ -1084,7 +1084,7 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
                 type="button"
                 disabled={saveNoteBusy}
                 onClick={confirmSaveHelper}
-                className="px-4 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium disabled:opacity-50"
+                className="px-4 py-2 rounded-lg bg-solid-brand hover:bg-solid-brand-hover text-on-solid text-sm font-medium disabled:opacity-85"
                 data-track="ui.184cdf1d7c.13"
               >
                 {saveNoteBusy ? t('common.saving') : t('helpersDir.saveHelperConfirm')}

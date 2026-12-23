@@ -155,11 +155,11 @@ export default function OrderManagement() {
       <div className="mb-6 flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold text-gray-900 dark:text-white">{t('adminOrderManagement.heading')}</h1>
-          <p className="text-gray-600 dark:text-gray-400">{t('adminOrderManagement.subheading')}</p>
+          <p className="text-fg-gray dark:text-gray-400">{t('adminOrderManagement.subheading')}</p>
         </div>
         <button
           onClick={handleRefresh}
-          className="rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 transition"
+          className="rounded-lg bg-solid-blue px-4 py-2 text-on-solid hover:bg-solid-blue-hover transition"
         >
           {t('adminOrderManagement.refresh')}
         </button>
@@ -181,13 +181,13 @@ export default function OrderManagement() {
       <div className="mb-4 flex gap-2">
         <button
           onClick={() => setActiveTab('orders')}
-          className={`rounded-lg px-4 py-2 text-sm font-medium transition ${activeTab === 'orders' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200'}`}
+          className={`rounded-lg px-4 py-2 text-sm font-medium transition ${activeTab === 'orders' ? 'bg-solid-blue text-on-solid' : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200'}`}
         >
           {t('adminOrderManagement.ordersTab')}
         </button>
         <button
           onClick={() => setActiveTab('returns')}
-          className={`rounded-lg px-4 py-2 text-sm font-medium transition ${activeTab === 'returns' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200'}`}
+          className={`rounded-lg px-4 py-2 text-sm font-medium transition ${activeTab === 'returns' ? 'bg-solid-blue text-on-solid' : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200'}`}
         >
           {t('adminOrderManagement.returnsTab')}
         </button>
@@ -203,10 +203,10 @@ export default function OrderManagement() {
             {isLoading ? (
               <div className="p-8 text-center">
                 <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600"></div>
-                <p className="mt-2 text-gray-600 dark:text-gray-400">{t('adminOrderManagement.loadingOrders')}</p>
+                <p className="mt-2 text-fg-gray dark:text-gray-400">{t('adminOrderManagement.loadingOrders')}</p>
               </div>
             ) : !data?.data || data?.data?.length === 0 ? (
-              <div className="p-8 text-center text-gray-500 dark:text-gray-400">
+              <div className="p-8 text-center text-fg-gray-muted dark:text-gray-400">
                 <p>{t('adminOrderManagement.noOrders')}</p>
               </div>
             ) : (
@@ -281,14 +281,14 @@ export default function OrderManagement() {
                     <button
                       disabled={decidingId === row.id}
                       onClick={() => handleDecide(row, 'approved')}
-                      className="rounded bg-green-600 px-3 py-1 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
+                      className="rounded bg-solid-green px-3 py-1 text-sm font-medium text-on-solid hover:bg-solid-green-hover disabled:opacity-85"
                     >
                       {t('marketplaceReturns.approve')}
                     </button>
                     <button
                       disabled={decidingId === row.id}
                       onClick={() => handleDecide(row, 'declined')}
-                      className="rounded bg-red-600 px-3 py-1 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                      className="rounded bg-solid-red px-3 py-1 text-sm font-medium text-on-solid hover:bg-solid-red-hover disabled:opacity-85"
                     >
                       {t('marketplaceReturns.decline')}
                     </button>
@@ -345,7 +345,7 @@ function Pagination({ pagination, onPageChange }) {
 
   return (
     <div className="flex items-center justify-between border-t border-gray-200 bg-gray-50 px-6 py-4 dark:border-gray-700 dark:bg-gray-700">
-      <div className="text-sm text-gray-600 dark:text-gray-400">
+      <div className="text-sm text-fg-gray dark:text-gray-400">
         {t('adminOrderManagement.paginationShowing', {
           from: pagination.skip + 1,
           to: Math.min(pagination.skip + pagination.limit, pagination.total),
@@ -356,7 +356,7 @@ function Pagination({ pagination, onPageChange }) {
         <button
           disabled={pagination.skip === 0}
           onClick={() => onPageChange(Math.max(0, pagination.skip - pagination.limit))}
-          className="rounded px-3 py-1 text-sm font-medium disabled:opacity-50 hover:bg-gray-200 dark:hover:bg-gray-600"
+          className="rounded px-3 py-1 text-sm font-medium disabled:opacity-85 hover:bg-gray-200 dark:hover:bg-gray-600"
         >
           {t('adminOrderManagement.previous')}
         </button>
@@ -366,7 +366,7 @@ function Pagination({ pagination, onPageChange }) {
         <button
           disabled={!pagination.hasMore}
           onClick={() => onPageChange(pagination.skip + pagination.limit)}
-          className="rounded px-3 py-1 text-sm font-medium disabled:opacity-50 hover:bg-gray-200 dark:hover:bg-gray-600"
+          className="rounded px-3 py-1 text-sm font-medium disabled:opacity-85 hover:bg-gray-200 dark:hover:bg-gray-600"
         >
           {t('adminOrderManagement.next')}
         </button>

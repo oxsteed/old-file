@@ -148,7 +148,7 @@ export default function AffiliateQueues() {
           onChange={(e) => setNote(row.id, e.target.value)}
           maxLength={500}
           placeholder={t('affiliateQueues.notePlaceholder')}
-          className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white placeholder:text-gray-500"
+          className="w-full bg-surf-slate-800 border border-line-slate-700 rounded-lg px-3 py-1.5 text-sm text-fg-white placeholder:text-fg-gray-muted"
         />
         <div className="flex gap-2">
           {buttons.map((b) => (
@@ -156,7 +156,7 @@ export default function AffiliateQueues() {
               key={b.decision}
               onClick={() => setConfirm({ queue, row, decision: b.decision, note })}
               disabled={busyId === row.id || (queue === 'held' && !note.trim())}
-              className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-orange-500 text-white disabled:opacity-50"
+              className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-solid-orange text-on-solid disabled:opacity-85"
             >
               {b.label}
             </button>
@@ -184,12 +184,12 @@ export default function AffiliateQueues() {
     }
     const raisedBy = row.raised_by_first_name || row.raisedBy || null;
     return (
-      <div key={row.id} className="bg-slate-900 border border-slate-700 rounded-xl p-4">
+      <div key={row.id} className="bg-surf-slate-900 border border-line-slate-700 rounded-xl p-4">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-white font-semibold">{title}</p>
+            <p className="text-fg-white font-semibold">{title}</p>
             <p className="text-fg-gray-muted text-sm">{detail}</p>
-            <p className="text-gray-500 text-xs mt-1">
+            <p className="text-fg-gray-muted text-xs mt-1">
               {queue === 'held' && row.decision
                 ? t(`affiliateQueues.status.${row.decision}`)
                 : t(`affiliateQueues.status.${row.status}`)}
@@ -208,7 +208,7 @@ export default function AffiliateQueues() {
 
   return (
     <div className="p-6">
-      <h1 className="text-white text-xl font-bold mb-1">
+      <h1 className="text-fg-white text-xl font-bold mb-1">
         {t('affiliateQueues.title')}
       </h1>
       <p className="text-fg-gray-muted text-sm mb-4">
@@ -220,7 +220,7 @@ export default function AffiliateQueues() {
           <button
             key={key}
             onClick={() => switchQueue(key)}
-            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${queue === key ? 'bg-orange-500 text-white' : 'bg-slate-800 text-fg-gray hover:bg-slate-700'}`}
+            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${queue === key ? 'bg-solid-orange text-on-solid' : 'bg-surf-slate-800 text-fg-gray hover:bg-surf-slate-700'}`}
           >
             {t(`affiliateQueues.tab.${key}`)}
           </button>
@@ -228,7 +228,7 @@ export default function AffiliateQueues() {
         <select
           value={status}
           onChange={(e) => setStatus(e.target.value)}
-          className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-800 text-fg-gray"
+          className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-surf-slate-800 text-fg-gray"
         >
           <option value="all">{t('affiliateQueues.filter.all')}</option>
           {queueDef.statuses.map((s) => (
@@ -242,17 +242,17 @@ export default function AffiliateQueues() {
         <AdminErrorState message={loadError?.message || t('affiliateQueues.loadFailed')} onRetry={reload} />
       )}
       {actionError && (
-        <div className="mb-4 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">
+        <div className="mb-4 rounded border border-line-red-500/65 bg-red-500/10 px-4 py-3 text-sm text-fg-red">
           {actionError}
         </div>
       )}
       {notice && (
-        <div className="mb-4 rounded border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-fg-amber">
+        <div className="mb-4 rounded border border-line-amber-500/65 bg-amber-500/10 px-4 py-3 text-sm text-fg-amber">
           {notice}
         </div>
       )}
       {!loading && !loadError && rows.length === 0 && (
-        <p className="text-gray-500">{t('affiliateQueues.empty')}</p>
+        <p className="text-fg-gray-muted">{t('affiliateQueues.empty')}</p>
       )}
 
       {!loading && !loadError && rows.length > 0 && (

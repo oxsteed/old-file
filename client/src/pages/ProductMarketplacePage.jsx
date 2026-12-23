@@ -74,18 +74,18 @@ const normalizeProductsPayload = (payload) => ({
 
 // ── Card skeleton ─────────────────────────────────────────────────────────────
 const CardSkeleton = () => (
-  <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden animate-pulse">
-    <div className="h-40 bg-gray-800" />
+  <div className="bg-surf-gray-900 border border-line-gray-800 rounded-2xl overflow-hidden animate-pulse">
+    <div className="h-40 bg-surf-gray-800" />
     <div className="px-4 pt-4 pb-4 space-y-3">
-      <div className="h-4 bg-gray-800 rounded w-3/4" />
-      <div className="h-3 bg-gray-800 rounded w-1/2" />
+      <div className="h-4 bg-surf-gray-800 rounded w-3/4" />
+      <div className="h-3 bg-surf-gray-800 rounded w-1/2" />
       <div className="flex gap-2 justify-between mt-4">
-        <div className="h-3 bg-gray-800 rounded flex-1" />
-        <div className="h-3 bg-gray-800 rounded w-16" />
+        <div className="h-3 bg-surf-gray-800 rounded flex-1" />
+        <div className="h-3 bg-surf-gray-800 rounded w-16" />
       </div>
       <div className="flex gap-2 pt-2">
-        <button className="flex-1 h-9 bg-gray-800 rounded-xl" disabled data-track="ui.038c715468.1" />
-        <button className="flex-1 h-9 bg-gray-800 rounded-xl" disabled data-track="ui.038c715468.2" />
+        <button className="flex-1 h-9 bg-surf-gray-800 rounded-xl" disabled data-track="ui.038c715468.1" />
+        <button className="flex-1 h-9 bg-surf-gray-800 rounded-xl" disabled data-track="ui.038c715468.2" />
       </div>
     </div>
   </div>
@@ -112,22 +112,22 @@ const FilterDrawer = ({ open, onClose, children, activeCount }) => {
   return (
     <div className="fixed inset-0 z-50 flex flex-col" role="dialog" aria-modal="true">
       <div className="absolute inset-0 bg-black/70" onClick={onClose} aria-hidden="true" />
-      <div className="relative mt-auto bg-gray-950 rounded-t-2xl flex flex-col max-h-[90vh] shadow-2xl">
+      <div className="relative mt-auto bg-surf-gray-950 rounded-t-2xl flex flex-col max-h-[90vh] shadow-2xl">
         <div className="flex justify-center pt-3 pb-1 flex-shrink-0">
-          <div className="w-10 h-1 rounded-full bg-gray-700" aria-hidden="true" />
+          <div className="w-10 h-1 rounded-full bg-surf-gray-700" aria-hidden="true" />
         </div>
-        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800 flex-shrink-0">
-          <h2 className="font-semibold text-white flex items-center gap-2">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-line-gray-800 flex-shrink-0">
+          <h2 className="font-semibold text-fg-white flex items-center gap-2">
             {t('marketplace.filters')}
             {activeCount > 0 && (
-              <span className="w-5 h-5 rounded-full bg-orange-500 text-white text-xs flex items-center justify-center font-bold">
+              <span className="w-5 h-5 rounded-full bg-solid-orange text-on-solid text-xs flex items-center justify-center font-bold">
                 {activeCount}
               </span>
             )}
           </h2>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-fg-gray-muted hover:text-white hover:bg-gray-800 transition-colors"
+            className="p-1.5 rounded-lg text-fg-gray-muted hover:text-fg-white hover:bg-surf-gray-800 transition-colors"
             aria-label={t('common.close')} data-track="ui.038c715468.3"
           >
             <X className="w-5 h-5" />
@@ -136,10 +136,10 @@ const FilterDrawer = ({ open, onClose, children, activeCount }) => {
         <div className="overflow-y-auto flex-1 p-4">
           {children}
         </div>
-        <div className="px-4 py-3 border-t border-gray-800 flex-shrink-0">
+        <div className="px-4 py-3 border-t border-line-gray-800 flex-shrink-0">
           <button
             onClick={onClose}
-            className="w-full py-3 bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-xl transition-colors" data-track="ui.038c715468.4"
+            className="w-full py-3 bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold rounded-xl transition-colors" data-track="ui.038c715468.4"
           >
             {t('marketplace.showResults')}
           </button>
@@ -153,9 +153,9 @@ const FilterDrawer = ({ open, onClose, children, activeCount }) => {
 const CategoryTileGrid = ({ selectedCategory, onSelect }) => {
   const { t } = useTranslation();
   return (
-    <section className="bg-gray-900 border-b border-gray-800">
+    <section className="bg-surf-gray-900 border-b border-line-gray-800">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <p className="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-4">
+        <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-widest mb-4">
           {t('marketplace.browseByCategory')}
         </p>
         <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2">
@@ -170,8 +170,8 @@ const CategoryTileGrid = ({ selectedCategory, onSelect }) => {
                 className={`
                   flex flex-col items-center gap-1.5 px-2 py-3 rounded-xl border text-center transition-all
                   ${active
-                    ? 'bg-orange-500/20 border-orange-500 text-fg-orange shadow-sm shadow-orange-500/20'
-                    : 'bg-gray-800/60 border-gray-700 text-fg-gray-muted hover:bg-gray-800 hover:border-gray-600 hover:text-fg-gray-strong'
+                    ? 'bg-orange-500/20 border-line-orange-500 text-fg-orange shadow-sm shadow-orange-500/20'
+                    : 'bg-surf-gray-800/60 border-line-gray-700 text-fg-gray-muted hover:bg-surf-gray-800 hover:border-line-gray-600 hover:text-fg-gray-strong'
                   }
                 `} data-track="ui.038c715468.5"
               >
@@ -190,7 +190,7 @@ const CategoryTileGrid = ({ selectedCategory, onSelect }) => {
 const DirectoryHero = ({ searchValue, onSearch }) => {
   const { t } = useTranslation();
   return (
-    <div className="relative bg-gray-900 border-b border-gray-800 overflow-hidden">
+    <div className="relative bg-surf-gray-900 border-b border-line-gray-800 overflow-hidden">
       <div className="absolute inset-0 opacity-5" aria-hidden="true">
         <svg width="100%" height="100%">
           <defs>
@@ -211,7 +211,7 @@ const DirectoryHero = ({ searchValue, onSearch }) => {
               {t('marketplace.browseProducts')}
             </span>
           </div>
-          <h1 className="text-3xl sm:text-4xl font-bold text-white leading-tight">
+          <h1 className="text-3xl sm:text-4xl font-bold text-fg-white leading-tight">
             {t('marketplace.title')}
           </h1>
           <p className="text-fg-gray-muted mt-2 text-base leading-relaxed">
@@ -239,7 +239,7 @@ const DirectoryHero = ({ searchValue, onSearch }) => {
                 key={cat.id}
                 type="button"
                 onClick={() => onSearch(cat.id)}
-                className="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-full text-xs text-fg-gray hover:text-white transition-colors" data-track="ui.038c715468.6"
+                className="px-3 py-1.5 bg-surf-gray-800 hover:bg-surf-gray-700 border border-line-gray-700 rounded-full text-xs text-fg-gray hover:text-fg-white transition-colors" data-track="ui.038c715468.6"
               >
                 {marketplaceCategoryLabel(t, cat.id)}
               </button>
@@ -257,12 +257,12 @@ const SkillFilterStrip = ({ skills, selectedSkillId, onSelectSkill, showingRecom
   if (!skills.length) return null;
 
   return (
-    <section className="bg-gray-900 border-b border-gray-800">
+    <section className="bg-surf-gray-900 border-b border-line-gray-800">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div>
-              <p className="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-1">
+              <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-widest mb-1">
                 {t('marketplace.browseBySkill', { defaultValue: 'Browse by Skill' })}
               </p>
               <p className="text-sm text-fg-gray-muted">
@@ -291,8 +291,8 @@ const SkillFilterStrip = ({ skills, selectedSkillId, onSelectSkill, showingRecom
                   onClick={() => onSelectSkill(active ? '' : String(skill.skill_id))}
                   className={`px-3 py-1.5 rounded-full text-sm border transition-colors ${
                     active
-                      ? 'bg-orange-500/20 border-orange-500 text-fg-orange-strong'
-                      : 'bg-gray-800 border-gray-700 text-fg-gray hover:bg-gray-700 hover:text-white'
+                      ? 'bg-orange-500/20 border-line-orange-500 text-fg-orange-strong'
+                      : 'bg-surf-gray-800 border-line-gray-700 text-fg-gray hover:bg-surf-gray-700 hover:text-fg-white'
                   }`} data-track="ui.038c715468.8"
                 >
                   {skill.skill_name}
@@ -319,15 +319,15 @@ const FilterPanel = ({ selectedCategory, selectedMinPrice, selectedMaxPrice, onC
         </h3>
         <div className="space-y-2">
           <label className="flex items-center gap-3 cursor-pointer group">
-            <input type="checkbox" className="w-4 h-4 rounded border-gray-600 bg-gray-800 accent-orange-500" data-track="ui.038c715468.9" />
+            <input type="checkbox" className="w-4 h-4 rounded border-line-gray-600 bg-surf-gray-800 accent-orange-500" data-track="ui.038c715468.9" />
             <span className="text-sm text-fg-gray-muted group-hover:text-fg-gray">{t('marketplace.inStock')}</span>
           </label>
           <label className="flex items-center gap-3 cursor-pointer group">
-            <input type="checkbox" className="w-4 h-4 rounded border-gray-600 bg-gray-800 accent-orange-500" data-track="ui.038c715468.10" />
+            <input type="checkbox" className="w-4 h-4 rounded border-line-gray-600 bg-surf-gray-800 accent-orange-500" data-track="ui.038c715468.10" />
             <span className="text-sm text-fg-gray-muted group-hover:text-fg-gray">{t('marketplace.discounted')}</span>
           </label>
           <label className="flex items-center gap-3 cursor-pointer group">
-            <input type="checkbox" className="w-4 h-4 rounded border-gray-600 bg-gray-800 accent-orange-500" data-track="ui.038c715468.11" />
+            <input type="checkbox" className="w-4 h-4 rounded border-line-gray-600 bg-surf-gray-800 accent-orange-500" data-track="ui.038c715468.11" />
             <span className="text-sm text-fg-gray-muted group-hover:text-fg-gray">{t('marketplace.onSale')}</span>
           </label>
         </div>
@@ -345,7 +345,7 @@ const FilterPanel = ({ selectedCategory, selectedMinPrice, selectedMaxPrice, onC
                 type="checkbox"
                 checked={selectedCategory === cat.id}
                 onChange={(e) => onCategoryChange(e.target.checked ? cat.id : '')}
-                className="w-4 h-4 rounded border-gray-600 bg-gray-800 accent-orange-500" data-track="ui.038c715468.12"
+                className="w-4 h-4 rounded border-line-gray-600 bg-surf-gray-800 accent-orange-500" data-track="ui.038c715468.12"
               />
               <span className="text-sm text-fg-gray-muted group-hover:text-fg-gray">{marketplaceCategoryLabel(t, cat.id)}</span>
             </label>
@@ -360,23 +360,23 @@ const FilterPanel = ({ selectedCategory, selectedMinPrice, selectedMaxPrice, onC
         </h3>
         <div className="space-y-3">
           <div>
-            <label className="text-xs text-gray-500 block mb-1">{t('marketplace.minPrice')}</label>
+            <label className="text-xs text-fg-gray-muted block mb-1">{t('marketplace.minPrice')}</label>
             <input
               type="number"
               placeholder="0"
               value={selectedMinPrice}
               onChange={(e) => onMinPriceChange(e.target.value)}
-              className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-600 focus:outline-none focus:border-orange-500 transition-colors"
+              className="w-full px-3 py-2 bg-surf-gray-800 border border-line-gray-700 rounded-lg text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 transition-colors"
             />
           </div>
           <div>
-            <label className="text-xs text-gray-500 block mb-1">{t('marketplace.maxPrice')}</label>
+            <label className="text-xs text-fg-gray-muted block mb-1">{t('marketplace.maxPrice')}</label>
             <input
               type="number"
               placeholder={t('marketplace.anyPrice')}
               value={selectedMaxPrice}
               onChange={(e) => onMaxPriceChange(e.target.value)}
-              className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-600 focus:outline-none focus:border-orange-500 transition-colors"
+              className="w-full px-3 py-2 bg-surf-gray-800 border border-line-gray-700 rounded-lg text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 transition-colors"
             />
           </div>
         </div>
@@ -390,7 +390,7 @@ const FilterPanel = ({ selectedCategory, selectedMinPrice, selectedMaxPrice, onC
         <select
           value={sortBy}
           onChange={(e) => onSortChange(e.target.value)}
-          className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:border-orange-500 transition-colors"
+          className="w-full px-3 py-2 bg-surf-gray-800 border border-line-gray-700 rounded-lg text-fg-white focus:outline-none focus:border-line-orange-500 transition-colors"
         >
           {Object.entries(SORT_OPTIONS).map(([key, labelKey]) => (
             <option key={key} value={key}>{t(labelKey)}</option>
@@ -406,12 +406,12 @@ const EmptyState = ({ onReset }) => {
   const { t } = useTranslation();
   return (
     <div className="text-center py-16">
-      <ShoppingCart className="w-12 h-12 text-gray-600 mx-auto mb-4" />
-      <h3 className="text-xl font-semibold text-white mb-2">{t('marketplace.noProducts')}</h3>
+      <ShoppingCart className="w-12 h-12 text-fg-gray mx-auto mb-4" />
+      <h3 className="text-xl font-semibold text-fg-white mb-2">{t('marketplace.noProducts')}</h3>
       <p className="text-fg-gray-muted mb-6">{t('marketplace.tryDifferentFilters')}</p>
       <button
         onClick={onReset}
-        className="px-6 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-medium text-sm transition-colors" data-track="ui.038c715468.13"
+        className="px-6 py-2.5 rounded-xl bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-medium text-sm transition-colors" data-track="ui.038c715468.13"
       >
         {t('marketplace.clearAll')}
       </button>
@@ -641,15 +641,15 @@ export default function ProductMarketplacePage() {
       <CategoryTileGrid selectedCategory={selectedCategory} onSelect={setSelectedCategory} />
 
       {/* Mobile filter bar */}
-      <div className="lg:hidden sticky top-0 z-20 bg-gray-950/95 backdrop-blur border-b border-gray-800 px-4 py-2.5 flex items-center gap-3">
+      <div className="lg:hidden sticky top-0 z-20 bg-surf-gray-950/95 backdrop-blur border-b border-line-gray-800 px-4 py-2.5 flex items-center gap-3">
         <button
           onClick={() => setShowFilterDrawer(true)}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gray-800 border border-gray-700 text-sm text-fg-gray-strong hover:bg-gray-700 transition-colors" data-track="ui.038c715468.14"
+          className="flex items-center gap-2 px-4 py-2 rounded-xl bg-surf-gray-800 border border-line-gray-700 text-sm text-fg-gray-strong hover:bg-surf-gray-700 transition-colors" data-track="ui.038c715468.14"
         >
           <SlidersHorizontal className="w-4 h-4" />
           {t('marketplace.filters')}
           {activeFilterCount > 0 && (
-            <span className="w-4 h-4 rounded-full bg-orange-500 text-white text-xs flex items-center justify-center font-bold">
+            <span className="w-4 h-4 rounded-full bg-solid-orange text-on-solid text-xs flex items-center justify-center font-bold">
               {activeFilterCount}
             </span>
           )}
@@ -726,26 +726,26 @@ export default function ProductMarketplacePage() {
       {/* Create Cart Modal */}
       {showNewCartModal && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70">
-          <div className="bg-gray-950 border border-gray-800 rounded-2xl shadow-2xl p-6 max-w-sm w-full mx-4">
-            <h2 className="text-xl font-bold text-white mb-4">{t('marketplace.createNewCart')}</h2>
+          <div className="bg-surf-gray-950 border border-line-gray-800 rounded-2xl shadow-2xl p-6 max-w-sm w-full mx-4">
+            <h2 className="text-xl font-bold text-fg-white mb-4">{t('marketplace.createNewCart')}</h2>
             <input
               type="text"
               placeholder={t('marketplace.cartNamePlaceholder')}
               value={newCartName}
               onChange={(e) => setNewCartName(e.target.value)}
-              className="w-full px-4 py-2 bg-gray-800 border border-gray-700 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 mb-6"
+              className="w-full px-4 py-2 bg-surf-gray-800 border border-line-gray-700 rounded-xl text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 mb-6"
               autoFocus
             />
             <div className="flex gap-3">
               <button
                 onClick={() => setShowNewCartModal(false)}
-                className="flex-1 py-2 rounded-xl border border-gray-700 text-fg-gray hover:bg-gray-800 transition-colors font-medium" data-track="ui.038c715468.15"
+                className="flex-1 py-2 rounded-xl border border-line-gray-700 text-fg-gray hover:bg-surf-gray-800 transition-colors font-medium" data-track="ui.038c715468.15"
               >
                 {t('common.cancel')}
               </button>
               <button
                 onClick={handleCreateCart}
-                className="flex-1 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white transition-colors font-medium" data-track="ui.038c715468.16"
+                className="flex-1 py-2 rounded-xl bg-solid-orange hover:bg-solid-orange-hover text-on-solid transition-colors font-medium" data-track="ui.038c715468.16"
               >
                 {t('common.create')}
               </button>

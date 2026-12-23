@@ -191,41 +191,41 @@ export default function InternalWorkspaceLoginPage() {
   }
 
   return (
-    <div data-surface="inverse" className="min-h-screen bg-slate-950 text-white">
+    <div data-surface="inverse" className="min-h-screen bg-surf-slate-950 text-fg-white">
       <div className="mx-auto flex min-h-screen max-w-6xl flex-col justify-center gap-10 px-6 py-12 lg:flex-row lg:items-stretch">
-        <section className="flex-1 rounded-[2rem] border border-white/10 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 p-8 shadow-2xl shadow-black/30">
+        <section className="flex-1 rounded-[2rem] border border-veil/10 bg-gradient-to-br from-surf-slate-900 via-surf-slate-900 to-surf-slate-950 p-8 shadow-2xl shadow-black/30">
           <div className={`inline-flex rounded-full bg-gradient-to-r ${meta.accent} px-4 py-1 text-xs font-semibold uppercase tracking-[0.28em] text-slate-950`}>
             OxSteed Internal
           </div>
-          <h1 className="mt-6 max-w-xl text-4xl font-semibold tracking-tight text-white">
+          <h1 className="mt-6 max-w-xl text-4xl font-semibold tracking-tight text-fg-white">
             {meta.label} dashboard access
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-7 text-fg-slate">
             {meta.mission}
           </p>
           <div className="mt-8 grid gap-4 md:grid-cols-3">
-            <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
+            <div className="rounded-3xl border border-veil/10 bg-veil/5 p-5">
               <Building2 className="mb-3 h-5 w-5 text-fg-slate-strong" />
-              <div className="text-sm font-medium text-white">Department route</div>
+              <div className="text-sm font-medium text-fg-white">Department route</div>
               <div className="mt-2 text-sm text-fg-slate-muted">{meta.dashboardPath}</div>
             </div>
-            <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
+            <div className="rounded-3xl border border-veil/10 bg-veil/5 p-5">
               <KeyRound className="mb-3 h-5 w-5 text-fg-slate-strong" />
-              <div className="text-sm font-medium text-white">Access pattern</div>
+              <div className="text-sm font-medium text-fg-white">Access pattern</div>
               <div className="mt-2 text-sm text-fg-slate-muted">Assigned internal name + security key, then password / 2FA.</div>
             </div>
-            <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
+            <div className="rounded-3xl border border-veil/10 bg-veil/5 p-5">
               <ShieldCheck className="mb-3 h-5 w-5 text-fg-slate-strong" />
-              <div className="text-sm font-medium text-white">Routing rule</div>
+              <div className="text-sm font-medium text-fg-white">Routing rule</div>
               <div className="mt-2 text-sm text-fg-slate-muted">Department titles unlock department dashboards. Admin roles stay separate.</div>
             </div>
           </div>
         </section>
 
-        <section className="w-full max-w-xl rounded-[2rem] border border-white/10 bg-slate-900/90 p-8 shadow-2xl shadow-black/30 backdrop-blur">
+        <section className="w-full max-w-xl rounded-[2rem] border border-veil/10 bg-surf-slate-900/90 p-8 shadow-2xl shadow-black/30 backdrop-blur">
           <div className="mb-6">
-            <div className="text-sm uppercase tracking-[0.28em] text-slate-500">Secure sign-in</div>
-            <h2 className="mt-3 text-2xl font-semibold text-white">{meta.label} workspace login</h2>
+            <div className="text-sm uppercase tracking-[0.28em] text-fg-slate-muted">Secure sign-in</div>
+            <h2 className="mt-3 text-2xl font-semibold text-fg-white">{meta.label} workspace login</h2>
             <p className="mt-3 text-sm leading-6 text-fg-slate-muted">
               Use the internal identity assigned to your department workspace before your account password.
             </p>
@@ -238,7 +238,7 @@ export default function InternalWorkspaceLoginPage() {
                 <input
                   value={internalName}
                   onChange={(event) => setInternalName(event.target.value)}
-                  className="w-full rounded-2xl border border-white/10 bg-slate-950 px-4 py-3 text-white outline-none transition focus:border-white/30"
+                  className="w-full rounded-2xl border border-veil/10 bg-surf-slate-950 px-4 py-3 text-fg-white outline-none transition focus:border-veil/30"
                   placeholder="Assigned internal identity"
                 />
               </div>
@@ -248,22 +248,22 @@ export default function InternalWorkspaceLoginPage() {
                   type="password"
                   value={securityKey}
                   onChange={(event) => setSecurityKey(event.target.value)}
-                  className="w-full rounded-2xl border border-white/10 bg-slate-950 px-4 py-3 text-white outline-none transition focus:border-white/30"
+                  className="w-full rounded-2xl border border-veil/10 bg-surf-slate-950 px-4 py-3 text-fg-white outline-none transition focus:border-veil/30"
                   placeholder="Internal access key"
                 />
               </div>
-              {error && <div className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-fg-red-strong">{error}</div>}
+              {error && <div className="rounded-2xl border border-line-red-500/55 bg-red-500/10 px-4 py-3 text-sm text-fg-red-strong">{error}</div>}
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-slate-200 disabled:opacity-60"
+                className="w-full rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-slate-200 disabled:opacity-85"
               >
                 {loading ? 'Verifying…' : 'Verify internal access'}
               </button>
             </form>
           ) : requires2FA ? (
             <form onSubmit={handle2FASubmit} className="space-y-4">
-              <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald-strong">
+              <div className="rounded-2xl border border-line-emerald-500/55 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald-strong">
                 Internal access approved for {approvedIdentity.email_masked || approvedIdentity.email}.
               </div>
               <div>
@@ -271,22 +271,22 @@ export default function InternalWorkspaceLoginPage() {
                 <input
                   value={twoFACode}
                   onChange={(event) => setTwoFACode(event.target.value)}
-                  className="w-full rounded-2xl border border-white/10 bg-slate-950 px-4 py-3 text-white outline-none transition focus:border-white/30"
+                  className="w-full rounded-2xl border border-veil/10 bg-surf-slate-950 px-4 py-3 text-fg-white outline-none transition focus:border-veil/30"
                   placeholder="Authenticator or backup code"
                 />
               </div>
-              {error && <div className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-fg-red-strong">{error}</div>}
+              {error && <div className="rounded-2xl border border-line-red-500/55 bg-red-500/10 px-4 py-3 text-sm text-fg-red-strong">{error}</div>}
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-slate-200 disabled:opacity-60"
+                className="w-full rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-slate-200 disabled:opacity-85"
               >
                 {loading ? 'Checking…' : 'Complete sign-in'}
               </button>
             </form>
           ) : (
             <form onSubmit={handlePasswordSubmit} className="space-y-4">
-              <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald-strong">
+              <div className="rounded-2xl border border-line-emerald-500/55 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald-strong">
                 Internal identity approved for {approvedIdentity.email_masked || approvedIdentity.email}.
               </div>
               <div>
@@ -295,22 +295,22 @@ export default function InternalWorkspaceLoginPage() {
                   type="password"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  className="w-full rounded-2xl border border-white/10 bg-slate-950 px-4 py-3 text-white outline-none transition focus:border-white/30"
+                  className="w-full rounded-2xl border border-veil/10 bg-surf-slate-950 px-4 py-3 text-fg-white outline-none transition focus:border-veil/30"
                   placeholder="OxSteed account password"
                 />
               </div>
-              {error && <div className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-fg-red-strong">{error}</div>}
+              {error && <div className="rounded-2xl border border-line-red-500/55 bg-red-500/10 px-4 py-3 text-sm text-fg-red-strong">{error}</div>}
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-slate-200 disabled:opacity-60"
+                className="w-full rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-slate-200 disabled:opacity-85"
               >
                 {loading ? 'Signing in…' : 'Continue to dashboard'}
               </button>
             </form>
           )}
 
-          <div className="mt-6 text-sm text-slate-500">
+          <div className="mt-6 text-sm text-fg-slate-muted">
             Global control staff still use <Link to="/admin/login" className="text-fg-slate underline underline-offset-4">/admin/login</Link>.
           </div>
         </section>

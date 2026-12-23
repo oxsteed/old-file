@@ -101,12 +101,12 @@ export default function AuditLogUserActions() {
     <div className="max-w-7xl mx-auto px-4 py-6">
       <div className="flex items-start justify-between mb-6">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-md bg-orange-900/40 border border-orange-800">
+          <div className="p-2 rounded-md bg-orange-500/14 border border-orange-800">
             <ScrollText size={20} className="text-fg-orange-muted" />
           </div>
           <div>
             <h1 className="text-xl font-semibold text-fg-gray-strong">{t('adminUserActionsAuditTitle')}</h1>
-            <p className="text-sm text-gray-600 dark:text-gray-400">
+            <p className="text-sm text-fg-gray dark:text-gray-400">
               {t('adminUserActionsAuditSubtitle')}
             </p>
           </div>
@@ -114,7 +114,7 @@ export default function AuditLogUserActions() {
         <button
           onClick={handleExport}
           disabled={exporting || logs.length === 0}
-          className="inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-fg-gray-strong disabled:opacity-50"
+          className="inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-fg-gray-strong disabled:opacity-85"
         >
           {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
           {t('adminLegal.audit.exportCsv')}
@@ -132,19 +132,19 @@ export default function AuditLogUserActions() {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center py-12 text-gray-600 dark:text-gray-400">
+        <div className="flex items-center justify-center py-12 text-fg-gray dark:text-gray-400">
           <Loader2 size={20} className="animate-spin mr-2" />
           {t('common.loading')}
         </div>
       ) : error ? null : logs.length === 0 ? (
-        <div className="text-center py-12 rounded-lg border border-dashed border-gray-200 dark:border-gray-800 text-gray-500">
+        <div className="text-center py-12 rounded-lg border border-dashed border-gray-200 dark:border-gray-800 text-fg-gray-muted">
           {t('adminUserActionsAuditEmpty')}
         </div>
       ) : (
         <div className="rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-white dark:bg-gray-900 text-xs uppercase text-gray-600 dark:text-gray-400">
+              <thead className="bg-white dark:bg-gray-900 text-xs uppercase text-fg-gray dark:text-gray-400">
                 <tr>
                   <th className="text-left px-4 py-3">{t('adminUserActionsAuditColWhen')}</th>
                   <th className="text-left px-4 py-3">{t('adminUserActionsAuditColAdmin')}</th>
@@ -164,11 +164,11 @@ export default function AuditLogUserActions() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="text-fg-gray-strong">{l.admin_name || '-'}</div>
-                      <div className="text-xs text-gray-500">{l.admin_email}</div>
+                      <div className="text-xs text-fg-gray-muted">{l.admin_email}</div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="text-fg-gray-strong">{l.target_name || '-'}</div>
-                      <div className="text-xs text-gray-500">{l.target_email}</div>
+                      <div className="text-xs text-fg-gray-muted">{l.target_email}</div>
                     </td>
                     <td className="px-4 py-3">
                       <span className="px-2 py-0.5 text-xs rounded-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-mono">
@@ -186,16 +186,16 @@ export default function AuditLogUserActions() {
                         {l.new_value ?? '-'}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-gray-600 dark:text-gray-400">
+                    <td className="px-4 py-3 text-fg-gray dark:text-gray-400">
                       {l.region_name || (l.region_id ? `#${l.region_id}` : '-')}
                     </td>
                     <td className="px-4 py-3">
                       {l.user_notified ? (
-                        <span className="px-2 py-0.5 text-xs rounded-full bg-green-900 text-fg-green">
+                        <span className="px-2 py-0.5 text-xs rounded-full bg-surf-green-900 text-fg-green">
                           {t('common.yes')}
                         </span>
                       ) : (
-                        <span className="text-xs text-gray-500">{t('common.no')}</span>
+                        <span className="text-xs text-fg-gray-muted">{t('common.no')}</span>
                       )}
                     </td>
                   </tr>
@@ -205,7 +205,7 @@ export default function AuditLogUserActions() {
           </div>
 
           {/* Pagination */}
-          <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 dark:border-gray-800 text-xs text-gray-600 dark:text-gray-400">
+          <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200 dark:border-gray-800 text-xs text-fg-gray dark:text-gray-400">
             <span>
               {t('adminUserActionsAuditShowing', { from: page * PAGE_SIZE + 1, to: Math.min((page + 1) * PAGE_SIZE, total), total })}
             </span>
@@ -214,7 +214,7 @@ export default function AuditLogUserActions() {
                 onClick={() => setPage(p => Math.max(0, p - 1))}
                 disabled={page === 0}
                 aria-label={t('common.previous')}
-                className="p-1.5 rounded text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-30"
+                className="p-1.5 rounded text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85"
               >
                 <ChevronLeft size={14} />
               </button>
@@ -225,7 +225,7 @@ export default function AuditLogUserActions() {
                 onClick={() => setPage(p => Math.min(totalPages - 1, p + 1))}
                 disabled={page >= totalPages - 1}
                 aria-label={t('common.next')}
-                className="p-1.5 rounded text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-30"
+                className="p-1.5 rounded text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85"
               >
                 <ChevronRight size={14} />
               </button>

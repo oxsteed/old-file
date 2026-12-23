@@ -52,13 +52,13 @@ export default function AdminGrowthErasureParkedPage() {
       <div className="flex items-start justify-between">
         <div>
           <h1 className="text-gray-900 dark:text-white font-bold text-3xl mb-2">{t('adminGrowthErasureParked.title')}</h1>
-          <p className="text-gray-600 dark:text-gray-400 text-sm">{t('adminGrowthErasureParked.subtitle')}</p>
+          <p className="text-fg-gray dark:text-gray-400 text-sm">{t('adminGrowthErasureParked.subtitle')}</p>
         </div>
         <button
           onClick={reload}
           disabled={loading}
           aria-label={t('common.refresh')}
-          className="p-2.5 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 rounded-lg hover:text-gray-900 dark:hover:text-white transition disabled:opacity-50"
+          className="p-2.5 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-fg-gray dark:text-gray-400 rounded-lg hover:text-gray-900 dark:hover:text-white transition disabled:opacity-85"
         >
           <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
         </button>
@@ -70,7 +70,7 @@ export default function AdminGrowthErasureParkedPage() {
         <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
           <table className="w-full">
             <thead>
-              <tr className="border-b border-gray-200 dark:border-gray-700 text-left text-xs text-gray-500 dark:text-gray-400">
+              <tr className="border-b border-gray-200 dark:border-gray-700 text-left text-xs text-fg-gray-muted dark:text-gray-400">
                 <th className="px-4 py-3">{t('adminGrowthErasureParked.table.id')}</th>
                 <th className="px-4 py-3">{t('adminGrowthErasureParked.table.subjectKey')}</th>
                 <th className="px-4 py-3">{t('adminGrowthErasureParked.table.reason')}</th>
@@ -81,10 +81,10 @@ export default function AdminGrowthErasureParkedPage() {
             </thead>
             <tbody>
               {loading && (
-                <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-500">{t('adminGrowthErasureParked.loading')}</td></tr>
+                <tr><td colSpan={6} className="px-4 py-6 text-center text-fg-gray-muted">{t('adminGrowthErasureParked.loading')}</td></tr>
               )}
               {!loading && rows.length === 0 && (
-                <tr><td colSpan={6} className="px-4 py-6 text-center text-gray-500">{t('adminGrowthErasureParked.table.empty')}</td></tr>
+                <tr><td colSpan={6} className="px-4 py-6 text-center text-fg-gray-muted">{t('adminGrowthErasureParked.table.empty')}</td></tr>
               )}
               {rows.map((row) => (
                 <tr key={row.id} className="border-b border-gray-100 dark:border-gray-700/50">
@@ -97,7 +97,7 @@ export default function AdminGrowthErasureParkedPage() {
                     <button
                       onClick={() => handleReset(row.id)}
                       disabled={resetting === row.id}
-                      className="px-3 py-1.5 rounded-lg bg-orange-500 text-white text-sm font-semibold disabled:opacity-50"
+                      className="px-3 py-1.5 rounded-lg bg-solid-orange text-on-solid text-sm font-semibold disabled:opacity-85"
                     >
                       {resetting === row.id ? t('adminGrowthErasureParked.resetting') : t('adminGrowthErasureParked.reset')}
                     </button>
@@ -110,27 +110,27 @@ export default function AdminGrowthErasureParkedPage() {
       )}
 
       {!error && pagination.total > 0 && (
-        <div className="flex items-center justify-between text-sm text-gray-600 dark:text-gray-400">
+        <div className="flex items-center justify-between text-sm text-fg-gray dark:text-gray-400">
           <span>{t('adminGrowthErasureParked.pagination', { from: pagination.offset + 1, to: pagination.offset + rows.length, total: pagination.total })}</span>
           <span className="flex gap-2">
             <button
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page <= 1}
-              className="px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 disabled:opacity-50"
+              className="px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 disabled:opacity-85"
             >
               {t('adminGrowthErasureParked.pagination.previous')}
             </button>
             <button
               onClick={() => setPage((p) => p + 1)}
               disabled={!pagination.hasMore}
-              className="px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 disabled:opacity-50"
+              className="px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 disabled:opacity-85"
             >
               {t('adminGrowthErasureParked.pagination.next')}
             </button>
           </span>
         </div>
       )}
-      <p className="text-xs text-gray-500 dark:text-gray-400">{t('adminGrowthErasureParked.note')}</p>
+      <p className="text-xs text-fg-gray-muted dark:text-gray-400">{t('adminGrowthErasureParked.note')}</p>
     </div>
   );
 }

@@ -97,11 +97,11 @@ export default function GovernedKpiPanel({ metrics, period = '30d', customerId =
         <ShieldCheck size={15} className="text-fg-emerald-muted" aria-hidden="true" />
         <h2 id="governed-kpis-title" className="text-sm font-semibold text-gray-900 dark:text-white">{t(titleKey)}</h2>
       </div>
-      <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">{t('governedKpis.help', { period: t(`governedKpis.period.${period}`) })}</p>
+      <p className="text-xs text-fg-gray-muted dark:text-gray-400 mb-3">{t('governedKpis.help', { period: t(`governedKpis.period.${period}`) })}</p>
       {state.status === 'ready' && state.kpis.some((kpi) => kpi.userCountry?.unconfirmed > 0) && (
         <p className="text-xs text-amber-600 dark:text-amber-400 mb-3">{t('governedKpis.userCountryHelp')}</p>
       )}
-      {state.status === 'loading' && <p role="status" className="text-xs text-gray-500">{t('governedKpis.loading')}</p>}
+      {state.status === 'loading' && <p role="status" className="text-xs text-fg-gray-muted">{t('governedKpis.loading')}</p>}
       {state.status === 'error' && <p role="alert" className="text-xs text-fg-red-muted">{t('governedKpis.loadError')}</p>}
       {state.status === 'ready' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">{cards}</div>

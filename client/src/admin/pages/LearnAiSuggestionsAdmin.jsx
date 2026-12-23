@@ -100,7 +100,7 @@ function ExpandedSuggestion({ suggestion, onReview }) {
       {/* Why this fits */}
       {suggestion.detail && (
         <div>
-          <p className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">
+          <p className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400 mb-1">
             {t('adminLearnAi.detailLabel', { defaultValue: 'Why this fits' })}
           </p>
           <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">{suggestion.detail}</p>
@@ -110,7 +110,7 @@ function ExpandedSuggestion({ suggestion, onReview }) {
       {/* Meta row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
         <div>
-          <p className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-0.5">
+          <p className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400 mb-0.5">
             {t('adminLearnAi.confidenceLabel', { defaultValue: 'Confidence' })}
           </p>
           <p className="font-700 text-gray-800 dark:text-gray-200">
@@ -118,19 +118,19 @@ function ExpandedSuggestion({ suggestion, onReview }) {
           </p>
         </div>
         <div>
-          <p className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-0.5">
+          <p className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400 mb-0.5">
             {t('adminLearnAi.matchedRental', { defaultValue: 'Matched rental' })}
           </p>
           <p className="font-600 text-gray-800 dark:text-gray-200">{suggestion.matched_rental_slug ?? '—'}</p>
         </div>
         <div>
-          <p className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-0.5">
+          <p className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400 mb-0.5">
             {t('adminLearnAi.matchedDirect', { defaultValue: 'Matched Direct service' })}
           </p>
           <p className="font-600 text-gray-800 dark:text-gray-200">{suggestion.matched_direct_category ?? '—'}</p>
         </div>
         <div>
-          <p className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-0.5">
+          <p className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400 mb-0.5">
             {t('adminLearnAi.suggestedLabel', { defaultValue: 'Suggested on' })}
           </p>
           <p className="font-600 text-gray-800 dark:text-gray-200">
@@ -146,7 +146,7 @@ function ExpandedSuggestion({ suggestion, onReview }) {
         <div className="space-y-1.5">
           {suggestion.suggested_rent_url && (
             <div className="flex items-center gap-2 text-sm">
-              <span className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400 w-28">
+              <span className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400 w-28">
                 {t('adminLearnAi.suggestedRent', { defaultValue: 'Rent link' })}
               </span>
               <a href={suggestion.suggested_rent_url} target="_blank" rel="noopener noreferrer"
@@ -158,7 +158,7 @@ function ExpandedSuggestion({ suggestion, onReview }) {
           )}
           {suggestion.suggested_buy_url && (
             <div className="flex items-center gap-2 text-sm">
-              <span className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400 w-28">
+              <span className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400 w-28">
                 {t('adminLearnAi.suggestedBuy', { defaultValue: 'Buy link' })}
               </span>
               <a href={suggestion.suggested_buy_url} target="_blank" rel="noopener noreferrer"
@@ -182,7 +182,7 @@ function ExpandedSuggestion({ suggestion, onReview }) {
               disabled={loading}
               onClick={() => submit('approve')}
               className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-green-600
-                hover:bg-green-700 text-white text-sm font-700 transition-colors disabled:opacity-50">
+                hover:bg-surf-green-700 text-fg-white text-sm font-700 transition-colors disabled:opacity-85">
               <CheckCircle size={14} />
               {loading
                 ? t('adminLearnAi.saving', { defaultValue: 'Saving…' })
@@ -192,7 +192,7 @@ function ExpandedSuggestion({ suggestion, onReview }) {
               disabled={loading}
               onClick={() => submit('reject')}
               className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-red-600
-                hover:bg-red-700 text-white text-sm font-700 transition-colors disabled:opacity-50">
+                hover:bg-surf-red-700 text-fg-white text-sm font-700 transition-colors disabled:opacity-85">
               <XCircle size={14} />
               {loading
                 ? t('adminLearnAi.saving', { defaultValue: 'Saving…' })
@@ -290,7 +290,7 @@ export default function LearnAiSuggestionsAdmin() {
             <Sparkles size={22} className="text-fg-orange-muted" />
             {t('adminLearnAi.title', { defaultValue: 'AI Suggestions' })}
           </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+          <p className="text-sm text-fg-gray-muted dark:text-gray-400 mt-0.5">
             {t('adminLearnAi.description', {
               defaultValue: 'Review AI-generated tool, material, and service suggestions before they appear on Learn guides.',
             })}
@@ -301,8 +301,8 @@ export default function LearnAiSuggestionsAdmin() {
           onClick={reload}
           disabled={loading}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300
-            dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-400
-            text-sm font-600 hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors disabled:opacity-50">
+            dark:border-gray-600 bg-white dark:bg-gray-800 text-fg-gray dark:text-gray-400
+            text-sm font-600 hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors disabled:opacity-85">
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           {t('common.refresh')}
         </button>
@@ -315,7 +315,7 @@ export default function LearnAiSuggestionsAdmin() {
             <Sparkles size={14} className="text-fg-orange-muted" />
             {t('adminLearnAi.analyzeTitle', { defaultValue: 'Analyze a guide with AI' })}
           </h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+          <p className="text-sm text-fg-gray-muted dark:text-gray-400 mt-0.5">
             {t('adminLearnAi.analyzeDescription', {
               defaultValue: 'Pick a guide and let the AI suggest tools, materials, and matching services.',
             })}
@@ -331,7 +331,7 @@ export default function LearnAiSuggestionsAdmin() {
             onChange={(e) => setAnalyzeGuideId(e.target.value)}
             className="flex-1 min-w-[200px] px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600
               bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-200 text-sm
-              focus:outline-none focus:border-orange-500">
+              focus:outline-none focus:border-line-orange-500">
             <option value="">
               {t('adminLearnAi.guidePlaceholder', { defaultValue: 'Select a guide…' })}
             </option>
@@ -343,7 +343,7 @@ export default function LearnAiSuggestionsAdmin() {
             onClick={handleAnalyze}
             disabled={!analyzeGuideId || analyzing}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-orange-500
-              hover:bg-orange-600 text-white text-sm font-700 transition-colors disabled:opacity-50">
+              hover:bg-orange-600 text-fg-white text-sm font-700 transition-colors disabled:opacity-85">
             <Sparkles size={14} className={analyzing ? 'animate-pulse' : ''} />
             {analyzing
               ? t('adminLearnAi.analyzing', { defaultValue: 'Analyzing…' })
@@ -367,8 +367,8 @@ export default function LearnAiSuggestionsAdmin() {
             onClick={() => { setStatus(s); setExpanded(null); }}
             className={`px-3 py-1 rounded-full text-xs font-700 capitalize transition-colors ${
               status === s
-                ? 'bg-orange-500 text-white'
-                : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                ? 'bg-solid-orange text-on-solid'
+                : 'bg-gray-100 dark:bg-gray-800 text-fg-gray dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
             }`}>
             {statusLabels[s] ?? s}
           </button>
@@ -378,8 +378,8 @@ export default function LearnAiSuggestionsAdmin() {
           onChange={(e) => { setGuideFilter(e.target.value); setExpanded(null); }}
           aria-label={t('adminLearnAi.filterGuide', { defaultValue: 'Filter by guide' })}
           className="ml-2 px-2.5 py-1 rounded-full text-xs font-700 bg-gray-100 dark:bg-gray-800
-            text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700
-            border-0 focus:outline-none focus:ring-1 focus:ring-orange-500 max-w-[220px]">
+            text-fg-gray dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700
+            border-0 focus:outline-none focus:ring-1 focus:ring-line-orange-500 max-w-[220px]">
           <option value="all">{t('adminLearnAi.allGuides', { defaultValue: 'All guides' })}</option>
           {guides.map((g) => (
             <option key={g.id} value={g.id}>{g.title}</option>
@@ -423,7 +423,7 @@ export default function LearnAiSuggestionsAdmin() {
           {/* Table header */}
           <div className="grid grid-cols-[2fr_1fr_1fr_1fr_auto] gap-x-4 px-5 py-2.5
             bg-gray-50 dark:bg-gray-800/50 border-b border-gray-200 dark:border-gray-700
-            text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400">
             <span>{t('adminLearnAi.colName', { defaultValue: 'Suggestion' })}</span>
             <span>{t('adminLearnAi.colKind', { defaultValue: 'Type' })}</span>
             <span>{t('adminLearnAi.colConfidence', { defaultValue: 'Confidence' })}</span>
@@ -450,7 +450,7 @@ export default function LearnAiSuggestionsAdmin() {
                   {/* Name + guide */}
                   <div className="min-w-0">
                     <p className="text-sm font-700 text-gray-900 dark:text-white truncate">{sug.name}</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                    <p className="text-xs text-fg-gray-muted dark:text-gray-400 truncate">
                       {sug.guide_title ?? sug.guide_id}
                     </p>
                   </div>

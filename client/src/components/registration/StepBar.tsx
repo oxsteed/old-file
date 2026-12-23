@@ -23,7 +23,7 @@ export default function StepBar({ current, labels }: Props) {
         />
         <div
           className={`flex-1 h-[3px] rounded-full transition-all duration-400 ${
-            current === 2 ? 'bg-orange-500' : 'bg-gray-700'
+            current === 2 ? 'bg-orange-500' : 'bg-surf-gray-700'
           }`}
         />
       </div>
@@ -33,7 +33,7 @@ export default function StepBar({ current, labels }: Props) {
         <span className="text-[11px] font-medium tracking-widest uppercase text-fg-gray-muted">
           {resolvedLabels[current - 1]}
         </span>
-        <span className="text-[11px] text-gray-500">
+        <span className="text-[11px] text-fg-gray-muted">
           {t('register.stepOf', { current })}
         </span>
       </div>

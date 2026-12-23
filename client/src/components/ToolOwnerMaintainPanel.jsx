@@ -211,7 +211,7 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
                       </div>
                       {event.status === 'scheduled' && (
                         <div className="flex gap-2">
-                          <button type="button" onClick={() => handleCompleteEvent(event, false)} className="text-xs px-2.5 py-1.5 rounded-md bg-orange-500 hover:bg-orange-600 text-white font-semibold" data-track="ui.e3cded4fbe.1">
+                          <button type="button" onClick={() => handleCompleteEvent(event, false)} className="text-xs px-2.5 py-1.5 rounded-md bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold" data-track="ui.e3cded4fbe.1">
                             {t('toolRentals.maintenanceComplete') || 'Mark done'}
                           </button>
                           <button type="button" onClick={() => handleCompleteEvent(event, true)} className="text-xs px-2.5 py-1.5 rounded-md border font-semibold" data-track="ui.e3cded4fbe.2">
@@ -230,7 +230,7 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
                 <input type="text" maxLength={200} placeholder={t('toolRentals.maintenanceTitlePlaceholder') || 'What needs doing?'} value={eventDraft.title} onChange={(e) => setEventDraft((prev) => ({ ...prev, title: e.target.value }))} />
                 <input type="date" value={eventDraft.date} onChange={(e) => setEventDraft((prev) => ({ ...prev, date: e.target.value }))} />
                 <input type="text" maxLength={2000} placeholder={t('toolRentals.maintenanceNotesPlaceholder') || 'Notes (optional)'} value={eventDraft.notes} onChange={(e) => setEventDraft((prev) => ({ ...prev, notes: e.target.value }))} />
-                <button type="button" onClick={handleCreateEvent} className="text-xs px-2.5 py-1.5 rounded-md bg-orange-500 hover:bg-orange-600 text-white font-semibold" data-track="ui.e3cded4fbe.4">
+                <button type="button" onClick={handleCreateEvent} className="text-xs px-2.5 py-1.5 rounded-md bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold" data-track="ui.e3cded4fbe.4">
                   {t('toolRentals.maintenanceSchedule') || 'Schedule maintenance'}
                 </button>
               </div>
@@ -255,7 +255,7 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
               <div className="flex gap-2 flex-wrap mt-2">
                 <input type="text" maxLength={200} placeholder={t('toolRentals.safetyDocTitlePlaceholder') || 'Document title'} value={docTitle} onChange={(e) => setDocTitle(e.target.value)} />
                 <input type="file" accept="application/pdf,image/*" onChange={(e) => setDocFile(e.target.files?.[0] || null)} />
-                <button type="button" disabled={!docFile || !docTitle.trim()} onClick={handleUploadDoc} className="text-xs px-2.5 py-1.5 rounded-md bg-orange-500 hover:bg-orange-600 text-white font-semibold" data-track="ui.e3cded4fbe.7">
+                <button type="button" disabled={!docFile || !docTitle.trim()} onClick={handleUploadDoc} className="text-xs px-2.5 py-1.5 rounded-md bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold" data-track="ui.e3cded4fbe.7">
                   {t('toolRentals.safetyDocUpload') || 'Upload safety document'}
                 </button>
               </div>
@@ -279,7 +279,7 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
                 <button
                   type="button"
                   onClick={handleFlipAvailability}
-                  className="mt-2 text-xs px-2.5 py-1.5 rounded-md bg-orange-500 hover:bg-orange-600 text-white font-semibold" data-track="ui.e3cded4fbe.9"
+                  className="mt-2 text-xs px-2.5 py-1.5 rounded-md bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold" data-track="ui.e3cded4fbe.9"
                 >
                   {t('toolRentals.checklistRestore') || 'Make available again'}
                 </button>
@@ -311,7 +311,7 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
                       value={followupDraft[renter.renter_id] || ''}
                       onChange={(e) => setFollowupDraft((prev) => ({ ...prev, [renter.renter_id]: e.target.value }))}
                     />
-                    <button type="button" onClick={() => handleFollowup(renter)} className="text-xs px-2.5 py-1.5 rounded-md bg-orange-500 hover:bg-orange-600 text-white font-semibold" data-track="ui.e3cded4fbe.10">
+                    <button type="button" onClick={() => handleFollowup(renter)} className="text-xs px-2.5 py-1.5 rounded-md bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold" data-track="ui.e3cded4fbe.10">
                       {t('toolRentals.followupRecord') || 'Record follow-up'}
                     </button>
                     <Link to={`/messages?helperId=${encodeURIComponent(renter.renter_id)}`} className="text-xs px-2.5 py-1.5 rounded-md border font-semibold">

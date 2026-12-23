@@ -32,10 +32,10 @@ function ToggleRow({ label, checked, onChange, hint, disabled }) {
     >
       {checked
         ? <ToggleRight size={26} className="text-fg-orange-muted flex-shrink-0 mt-0.5" />
-        : <ToggleLeft size={26} className="text-gray-600 flex-shrink-0 mt-0.5" />}
+        : <ToggleLeft size={26} className="text-fg-gray flex-shrink-0 mt-0.5" />}
       <div className="flex-1 min-w-0">
         <div className="text-sm font-semibold text-gray-900 dark:text-white">{label}</div>
-        {hint && <div className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">{hint}</div>}
+        {hint && <div className="text-xs text-fg-gray dark:text-gray-400 mt-0.5">{hint}</div>}
       </div>
     </button>
   );
@@ -146,7 +146,7 @@ function PolicyCard({ policy, onChange }) {
             <ShieldCheck size={16} className="text-fg-orange-muted" />
             {policy.mode}
           </h3>
-          <div className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
+          <div className="text-xs text-fg-gray dark:text-gray-400 mt-0.5">
             {t('superModePolicies.updated', { date: policy.updated_at ? new Date(policy.updated_at).toLocaleString() : '—' })}
           </div>
         </div>
@@ -154,7 +154,7 @@ function PolicyCard({ policy, onChange }) {
           type="button"
           onClick={handleSave}
           disabled={!dirty || saving}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold disabled:opacity-85"
         >
           {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
           {dirty ? t('superModePolicies.saveChanges') : t('superModePolicies.saved')}
@@ -178,15 +178,15 @@ function PolicyCard({ policy, onChange }) {
       </div>
 
       <div className="flex flex-col gap-1">
-        <label className="text-[11px] font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-400">{t('superModePolicies.gatedLabel')}</label>
+        <label className="text-[11px] font-semibold uppercase tracking-wide text-fg-gray dark:text-gray-400">{t('superModePolicies.gatedLabel')}</label>
         <input
           type="text"
           value={gatedActions}
           onChange={(e) => setGatedActions(e.target.value)}
           placeholder="e.g. accept_paying_booking, publish_listing"
-          className="w-full py-2 px-3 bg-gray-100/50 dark:bg-gray-800/50 border border-gray-300 dark:border-gray-700 rounded-md text-gray-900 dark:text-white text-sm placeholder-gray-500 focus:outline-none focus:border-orange-500"
+          className="w-full py-2 px-3 bg-gray-100/50 dark:bg-gray-800/50 border border-gray-300 dark:border-gray-700 rounded-md text-gray-900 dark:text-white text-sm placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500"
         />
-        <p className="text-[11px] text-gray-500">{t('superModePolicies.gatedHint')}</p>
+        <p className="text-[11px] text-fg-gray-muted">{t('superModePolicies.gatedHint')}</p>
       </div>
 
       <div className="border-t border-gray-200 dark:border-gray-800 pt-3">
@@ -195,15 +195,15 @@ function PolicyCard({ policy, onChange }) {
         </button>
         {revisions && (
           <div className="mt-3 space-y-2" aria-live="polite">
-            {!revisions.length && <p className="text-xs text-gray-500">{t('superModePolicies.noHistory', { defaultValue: 'No saved revisions yet.' })}</p>}
+            {!revisions.length && <p className="text-xs text-fg-gray-muted">{t('superModePolicies.noHistory', { defaultValue: 'No saved revisions yet.' })}</p>}
             {revisions.map((revision) => (
-              <div key={revision.id} className="rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50/40 dark:bg-gray-950/40 p-2 text-xs text-gray-600 dark:text-gray-400">
+              <div key={revision.id} className="rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50/40 dark:bg-gray-950/40 p-2 text-xs text-fg-gray dark:text-gray-400">
                 <div className="flex flex-wrap justify-between gap-2 items-center"><span>{revision.policy_updated_at || revision.created_at}</span><span>{revision.change_reason || t('superModePolicies.noReason', { defaultValue: 'No reason recorded' })}</span><button type="button" className="text-fg-orange hover:text-fg-orange-strong" onClick={() => { setRollbackRevision(revision); setRollbackReason(''); }}>{t('superModePolicies.rollback', { defaultValue: 'Rollback' })}</button></div>
-                <div className="mt-1 text-gray-500">{revision.gated_actions?.join(', ') || t('superModePolicies.noGates', { defaultValue: 'No gated actions' })}</div>
+                <div className="mt-1 text-fg-gray-muted">{revision.gated_actions?.join(', ') || t('superModePolicies.noGates', { defaultValue: 'No gated actions' })}</div>
                 {rollbackRevision?.id === revision.id && (
                   <div className="mt-2 flex flex-wrap gap-2 items-center">
                     <input value={rollbackReason} onChange={(e) => setRollbackReason(e.target.value)} maxLength={1000} placeholder={t('superModePolicies.rollbackReason', { defaultValue: 'Why is this rollback needed?' })} aria-label={t('superModePolicies.rollbackReason', { defaultValue: 'Why is this rollback needed?' })} className="flex-1 min-w-[16rem] py-1.5 px-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded text-gray-900 dark:text-white" />
-                    <button type="button" onClick={rollback} disabled={rollingBack || rollbackReason.trim().length < 3} className="px-2 py-1.5 rounded bg-orange-500 text-white disabled:opacity-50">{rollingBack ? t('superModePolicies.rollingBack', { defaultValue: 'Rolling back…' }) : t('superModePolicies.confirmRollback', { defaultValue: 'Confirm rollback' })}</button>
+                    <button type="button" onClick={rollback} disabled={rollingBack || rollbackReason.trim().length < 3} className="px-2 py-1.5 rounded bg-solid-orange text-on-solid disabled:opacity-85">{rollingBack ? t('superModePolicies.rollingBack', { defaultValue: 'Rolling back…' }) : t('superModePolicies.confirmRollback', { defaultValue: 'Confirm rollback' })}</button>
                   </div>
                 )}
               </div>
@@ -213,15 +213,15 @@ function PolicyCard({ policy, onChange }) {
       </div>
 
       <div className="flex flex-col gap-1">
-        <label className="text-[11px] font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-400">{t('superModePolicies.schemaLabel')}</label>
+        <label className="text-[11px] font-semibold uppercase tracking-wide text-fg-gray dark:text-gray-400">{t('superModePolicies.schemaLabel')}</label>
         <textarea
           value={schemaText}
           onChange={(e) => { setSchemaText(e.target.value); setSchemaError(null); }}
           rows={12}
-          className={`w-full py-2 px-3 bg-gray-100/50 dark:bg-gray-800/50 border rounded-md text-gray-900 dark:text-white text-xs font-mono placeholder-gray-500 focus:outline-none focus:border-orange-500 ${schemaError ? 'border-red-500' : 'border-gray-300 dark:border-gray-700'}`}
+          className={`w-full py-2 px-3 bg-gray-100/50 dark:bg-gray-800/50 border rounded-md text-gray-900 dark:text-white text-xs font-mono placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 ${schemaError ? 'border-line-red-500' : 'border-gray-300 dark:border-gray-700'}`}
         />
         {schemaError && <span className="text-[11px] text-fg-red-muted">{schemaError}</span>}
-        <p className="text-[11px] text-gray-500">
+        <p className="text-[11px] text-fg-gray-muted">
           Shape: <code className="px-1 bg-gray-100 dark:bg-gray-800 rounded">{'{ "fields": [{ "name", "type", "label", "required", "hint?", "minLength?", "maxLength?", "min?", "max?" }] }'}</code>
         </p>
       </div>
@@ -261,7 +261,7 @@ export default function ModePolicies() {
     <div className="space-y-6">
       <header>
         <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">{t('superModePolicies.title')}</h1>
-        <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+        <p className="text-sm text-fg-gray dark:text-gray-400 mt-1">
           {t('superModePolicies.subtitle')}
         </p>
       </header>
@@ -276,8 +276,8 @@ export default function ModePolicies() {
         <>
           <section className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white/40 dark:bg-gray-900/40 p-5">
             <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t('superModePolicies.coverageTitle', { defaultValue: 'Enforcement coverage' })}</h2>
-            <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">{t('superModePolicies.coverageHint', { defaultValue: 'Every registered gated action must be represented by a persisted policy. Missing or unknown actions are shown before release.' })}</p>
-            {coverageLoading ? <p className="text-xs text-gray-500 mt-3">{t('superModePolicies.loadingCoverage', { defaultValue: 'Loading coverage…' })}</p> : (
+            <p className="text-xs text-fg-gray dark:text-gray-400 mt-1">{t('superModePolicies.coverageHint', { defaultValue: 'Every registered gated action must be represented by a persisted policy. Missing or unknown actions are shown before release.' })}</p>
+            {coverageLoading ? <p className="text-xs text-fg-gray-muted mt-3">{t('superModePolicies.loadingCoverage', { defaultValue: 'Loading coverage…' })}</p> : (
               <div className="mt-3 grid gap-2">
                 {coverage.map((item) => (
                   <div key={item.mode} className="flex flex-wrap items-center gap-2 text-xs">

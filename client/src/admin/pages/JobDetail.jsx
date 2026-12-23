@@ -38,20 +38,20 @@ function jobStatusLabel(status, t) {
 }
 
 const STATUS_COLOR = {
-  published:   'bg-blue-900 text-fg-blue',
-  accepted:    'bg-orange-900 text-fg-orange',
-  in_progress: 'bg-yellow-900 text-fg-yellow',
-  completed:   'bg-green-900 text-fg-green',
-  cancelled:   'bg-red-900 text-fg-red',
-  disputed:    'bg-purple-900 text-fg-purple',
+  published:   'bg-surf-blue-900 text-fg-blue',
+  accepted:    'bg-surf-orange-900 text-fg-orange',
+  in_progress: 'bg-surf-yellow-900 text-fg-yellow',
+  completed:   'bg-surf-green-900 text-fg-green',
+  cancelled:   'bg-surf-red-900 text-fg-red',
+  disputed:    'bg-surf-purple-900 text-fg-purple',
 };
 
 const BID_COLOR = {
-  pending:   'bg-blue-900 text-fg-blue',
-  accepted:  'bg-green-900 text-fg-green',
-  rejected:  'bg-red-900 text-fg-red',
-  withdrawn: 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400',
-  removed:   'bg-red-900 text-fg-red-muted',
+  pending:   'bg-surf-blue-900 text-fg-blue',
+  accepted:  'bg-surf-green-900 text-fg-green',
+  rejected:  'bg-surf-red-900 text-fg-red',
+  withdrawn: 'bg-gray-200 dark:bg-gray-700 text-fg-gray dark:text-gray-400',
+  removed:   'bg-surf-red-900 text-fg-red-muted',
 };
 
 function Badge({ text, colorClass }) {
@@ -83,19 +83,19 @@ function ActionModal({ title, description, danger = false, confirmLabel, onConfi
       <div className="bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-2xl p-6 w-full max-w-md shadow-2xl"
         onClick={e => e.stopPropagation()}>
         <h3 className="font-bold text-gray-900 dark:text-white text-base mb-1">{title}</h3>
-        {description && <p className="text-gray-600 dark:text-gray-400 text-sm mb-4">{description}</p>}
+        {description && <p className="text-fg-gray dark:text-gray-400 text-sm mb-4">{description}</p>}
         {children}
         {error && <p className="text-fg-red-muted text-xs mt-2">{error}</p>}
         <div className="flex gap-3 mt-4">
           <button onClick={onClose} disabled={loading}
-            className="flex-1 px-4 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm font-medium hover:bg-gray-200 dark:hover:bg-gray-700 transition disabled:opacity-50">
+            className="flex-1 px-4 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm font-medium hover:bg-gray-200 dark:hover:bg-gray-700 transition disabled:opacity-85">
             {t('common.cancel')}
           </button>
           <button onClick={onConfirm} disabled={loading}
-            className={`flex-1 px-4 py-2 rounded-lg text-sm font-semibold transition disabled:opacity-50 ${
+            className={`flex-1 px-4 py-2 rounded-lg text-sm font-semibold transition disabled:opacity-85 ${
               danger
-                ? 'bg-red-600 hover:bg-red-700 text-white'
-                : 'bg-orange-500 hover:bg-orange-600 text-white'
+                ? 'bg-solid-red hover:bg-solid-red-hover text-on-solid'
+                : 'bg-solid-orange hover:bg-solid-orange-hover text-on-solid'
             }`}>
             {loading ? t('adminConfirmDialog.working') : confirmLabel}
           </button>
@@ -231,13 +231,13 @@ export default function JobDetail() {
 
       {/* Back link */}
       <Link to="/admin/jobs"
-        className="inline-flex items-center gap-1.5 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white mb-6 transition">
+        className="inline-flex items-center gap-1.5 text-sm text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white mb-6 transition">
         <ArrowLeft size={14} /> {t('adminJobDetail.backToJobs')}
       </Link>
 
       {/* ADM-016: refund queued for second-admin approval */}
       {refundNotice && (
-        <div className="mb-6 rounded border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-fg-amber">
+        <div className="mb-6 rounded border border-line-amber-500/65 bg-amber-500/10 px-4 py-3 text-sm text-fg-amber">
           {refundNotice}
         </div>
       )}
@@ -251,10 +251,10 @@ export default function JobDetail() {
               text={jobStatusLabel(job.status, t)}
               colorClass={STATUS_COLOR[job.status] || 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'}
             />
-            {isFlagged && <Badge text={t('adminJobDetail.flagged')} colorClass="bg-yellow-900 text-fg-yellow" />}
-            {job.dispute_status === 'open' && <Badge text={t('adminJobDetail.disputed')} colorClass="bg-purple-900 text-fg-purple" />}
+            {isFlagged && <Badge text={t('adminJobDetail.flagged')} colorClass="bg-surf-yellow-900 text-fg-yellow" />}
+            {job.dispute_status === 'open' && <Badge text={t('adminJobDetail.disputed')} colorClass="bg-surf-purple-900 text-fg-purple" />}
           </div>
-          <p className="text-gray-500 text-xs mt-1 font-mono">{job.id}</p>
+          <p className="text-fg-gray-muted text-xs mt-1 font-mono">{job.id}</p>
         </div>
 
         {/* Admin action buttons */}
@@ -276,7 +276,7 @@ export default function JobDetail() {
           )}
           {(isSuper || canRefund) && payment?.status === 'captured' && (
             <button onClick={() => openModal('refund')}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-orange-500 hover:text-fg-orange-muted rounded-lg text-xs font-medium transition">
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-line-orange-500 hover:text-fg-orange-muted rounded-lg text-xs font-medium transition">
               <DollarSign size={13} /> {t('adminJobDetail.refund')}
             </button>
           )}
@@ -284,7 +284,7 @@ export default function JobDetail() {
               hide the button for other statuses instead of 400ing on click. */}
           {(isSuper || canDelete) && ['published', 'cancelled', 'closed'].includes(job.status) && (
             <button onClick={() => openModal('delete')}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-red-950 border border-red-900 text-fg-red-muted hover:bg-red-900 rounded-lg text-xs font-medium transition">
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-surf-red-950 border border-red-900 text-fg-red-muted hover:bg-surf-red-900 rounded-lg text-xs font-medium transition">
               <Trash2 size={13} /> {t('adminJobDetail.delete')}
             </button>
           )}
@@ -312,7 +312,7 @@ export default function JobDetail() {
           {/* Bids */}
           <Section title={t('adminJobDetail.sections.bids', { count: bids.length })}>
             {bids.length === 0 ? (
-              <p className="text-sm text-gray-500 text-center py-4">{t('adminJobDetail.noBids')}</p>
+              <p className="text-sm text-fg-gray-muted text-center py-4">{t('adminJobDetail.noBids')}</p>
             ) : (
               <div className="divide-y divide-gray-200 dark:divide-gray-800 -m-4">
                 {bids.map(b => (
@@ -324,10 +324,10 @@ export default function JobDetail() {
                             className="text-sm font-medium text-gray-900 dark:text-white hover:text-fg-orange transition truncate">
                             {b.helper_name}
                           </Link>
-                          <span className="text-xs text-gray-500 truncate">{b.helper_email}</span>
+                          <span className="text-xs text-fg-gray-muted truncate">{b.helper_email}</span>
                         </div>
                         {b.message && (
-                          <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 line-clamp-2">{b.message}</p>
+                          <p className="text-xs text-fg-gray dark:text-gray-400 mt-1 line-clamp-2">{b.message}</p>
                         )}
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
@@ -338,7 +338,7 @@ export default function JobDetail() {
                         />
                       </div>
                     </div>
-                    <p className="text-xs text-gray-600 mt-1">{ts(b.created_at, locale)}</p>
+                    <p className="text-xs text-fg-gray mt-1">{ts(b.created_at, locale)}</p>
                   </div>
                 ))}
               </div>
@@ -356,11 +356,11 @@ export default function JobDetail() {
                   [t('adminJobDetail.paymentFields.platformFee'), payment.platform_fee != null ? money(payment.platform_fee, locale) : '-'],
                   [t('adminJobDetail.paymentFields.date'), ts(payment.created_at, locale)],
                   [t('adminJobDetail.paymentFields.stripePI'), payment.stripe_payment_intent_id
-                    ? <span key="pi" className="font-mono text-xs text-gray-600 dark:text-gray-400 truncate">{payment.stripe_payment_intent_id}</span>
+                    ? <span key="pi" className="font-mono text-xs text-fg-gray dark:text-gray-400 truncate">{payment.stripe_payment_intent_id}</span>
                     : '-'],
                 ].map(([label, val]) => (
                   <div key={label}>
-                    <dt className="text-gray-500 text-xs">{label}</dt>
+                    <dt className="text-fg-gray-muted text-xs">{label}</dt>
                     <dd className="text-gray-900 dark:text-white mt-0.5">{val}</dd>
                   </div>
                 ))}
@@ -376,22 +376,22 @@ export default function JobDetail() {
           <Section title={t('adminJobDetail.sections.details')}>
             <dl className="space-y-3 text-sm">
               {[
-                [<MapPin key="loc" size={13} className="text-gray-500" />, t('adminJobDetail.detailFields.location'),
+                [<MapPin key="loc" size={13} className="text-fg-gray-muted" />, t('adminJobDetail.detailFields.location'),
                   [job.location_city, job.location_state].filter(Boolean).join(', ') || '-'],
-                [<DollarSign key="bud" size={13} className="text-gray-500" />, t('adminJobDetail.detailFields.budget'),
+                [<DollarSign key="bud" size={13} className="text-fg-gray-muted" />, t('adminJobDetail.detailFields.budget'),
                   job.budget_min != null
                     ? `${money(job.budget_min, locale)}${job.budget_max ? ` – ${money(job.budget_max, locale)}` : ''}`
                     : '-'],
-                [<Tag key="cat" size={13} className="text-gray-500" />, t('adminJobDetail.detailFields.category'), job.category_name || '-'],
-                [<Briefcase key="val" size={13} className="text-gray-500" />, t('adminJobDetail.detailFields.jobValue'),
+                [<Tag key="cat" size={13} className="text-fg-gray-muted" />, t('adminJobDetail.detailFields.category'), job.category_name || '-'],
+                [<Briefcase key="val" size={13} className="text-fg-gray-muted" />, t('adminJobDetail.detailFields.jobValue'),
                   job.job_value != null ? money(job.job_value, locale) : '-'],
-                [<Calendar key="cr" size={13} className="text-gray-500" />, t('adminJobDetail.detailFields.created'), ts(job.created_at, locale)],
-                [<Calendar key="up" size={13} className="text-gray-500" />, t('adminJobDetail.detailFields.updated'), ts(job.updated_at, locale)],
+                [<Calendar key="cr" size={13} className="text-fg-gray-muted" />, t('adminJobDetail.detailFields.created'), ts(job.created_at, locale)],
+                [<Calendar key="up" size={13} className="text-fg-gray-muted" />, t('adminJobDetail.detailFields.updated'), ts(job.updated_at, locale)],
               ].map(([icon, label, val]) => (
                 <div key={label} className="flex items-start gap-2">
                   <span className="mt-0.5 shrink-0">{icon}</span>
                   <div className="flex-1 min-w-0">
-                    <dt className="text-gray-500 text-xs">{label}</dt>
+                    <dt className="text-fg-gray-muted text-xs">{label}</dt>
                     <dd className="text-gray-900 dark:text-white">{val}</dd>
                   </div>
                 </div>
@@ -403,14 +403,14 @@ export default function JobDetail() {
           <Section title={t('adminJobDetail.sections.client')}>
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center shrink-0">
-                <User size={16} className="text-gray-600 dark:text-gray-400" />
+                <User size={16} className="text-fg-gray dark:text-gray-400" />
               </div>
               <div className="min-w-0">
                 <Link to={`/admin/users/${job.client_id}`}
                   className="text-sm font-medium text-gray-900 dark:text-white hover:text-fg-orange transition block truncate">
                   {job.client_name}
                 </Link>
-                <p className="text-xs text-gray-600 dark:text-gray-400 truncate">{job.client_email}</p>
+                <p className="text-xs text-fg-gray dark:text-gray-400 truncate">{job.client_email}</p>
               </div>
             </div>
           </Section>
@@ -420,18 +420,18 @@ export default function JobDetail() {
             {job.helper_user_id ? (
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center shrink-0">
-                  <User size={16} className="text-gray-600 dark:text-gray-400" />
+                  <User size={16} className="text-fg-gray dark:text-gray-400" />
                 </div>
                 <div className="min-w-0">
                   <Link to={`/admin/users/${job.helper_user_id}`}
                     className="text-sm font-medium text-gray-900 dark:text-white hover:text-fg-orange transition block truncate">
                     {job.helper_name}
                   </Link>
-                  <p className="text-xs text-gray-600 dark:text-gray-400 truncate">{job.helper_email}</p>
+                  <p className="text-xs text-fg-gray dark:text-gray-400 truncate">{job.helper_email}</p>
                 </div>
               </div>
             ) : (
-              <p className="text-sm text-gray-500 italic">{t('adminJobDetail.unassigned')}</p>
+              <p className="text-sm text-fg-gray-muted italic">{t('adminJobDetail.unassigned')}</p>
             )}
           </Section>
         </div>
@@ -452,7 +452,7 @@ export default function JobDetail() {
         >
           <textarea rows={3} value={modalReason} onChange={e => setModalReason(e.target.value)}
             placeholder={t('adminJobDetail.modals.reasonOptional')}
-            className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm p-2.5 placeholder-gray-500 focus:border-orange-500 focus:outline-none resize-none" />
+            className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm p-2.5 placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none resize-none" />
         </ActionModal>
       )}
 
@@ -468,7 +468,7 @@ export default function JobDetail() {
         >
           <textarea rows={3} value={modalReason} onChange={e => setModalReason(e.target.value)}
             placeholder={t('adminJobDetail.modals.reasonOptional')}
-            className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm p-2.5 placeholder-gray-500 focus:border-orange-500 focus:outline-none resize-none" />
+            className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm p-2.5 placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none resize-none" />
         </ActionModal>
       )}
 
@@ -499,7 +499,7 @@ export default function JobDetail() {
         >
           <textarea rows={3} value={modalReason} onChange={e => { setModalReason(e.target.value); setModalErr(''); }}
             placeholder={t('adminJobDetail.modals.delete.reasonPlaceholder')}
-            className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm p-2.5 placeholder-gray-500 focus:border-red-500 focus:outline-none resize-none" />
+            className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm p-2.5 placeholder:text-fg-gray-muted focus:border-line-red-500 focus:outline-none resize-none" />
         </ActionModal>
       )}
     </div>

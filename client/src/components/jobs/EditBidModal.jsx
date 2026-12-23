@@ -40,25 +40,25 @@ export default function EditBidModal({ bid, onClose, onSaved }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="presentation">
       <form role="dialog" aria-modal="true" aria-labelledby={`${fieldId}-title`} onSubmit={submit}
-        className="w-full max-w-md rounded-2xl border border-gray-700 bg-gray-900 p-5 space-y-3" data-track="ui.9c8c00d3d2.1">
-        <h2 id={`${fieldId}-title`} className="text-lg font-semibold text-white">{t('myBids.editTitle')}</h2>
+        className="w-full max-w-md rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-5 space-y-3" data-track="ui.9c8c00d3d2.1">
+        <h2 id={`${fieldId}-title`} className="text-lg font-semibold text-fg-white">{t('myBids.editTitle')}</h2>
         <label className="block text-sm text-fg-gray" htmlFor={`${fieldId}-amount`}>{t('myBids.editAmount')}</label>
         <input id={`${fieldId}-amount`} type="number" min="1" step="0.01" inputMode="decimal" value={amount}
           onChange={(e) => setAmount(e.target.value)} aria-invalid={Boolean(errors.amount)}
-          className="w-full rounded-lg bg-gray-800 px-3 py-2 text-white" />
+          className="w-full rounded-lg bg-surf-gray-800 px-3 py-2 text-fg-white" />
         {errors.amount && <p role="alert" className="text-xs text-fg-red-muted">{t(errors.amount)}</p>}
         <label className="block text-sm text-fg-gray" htmlFor={`${fieldId}-eta`}>{t('myBids.editEta')}</label>
         <input id={`${fieldId}-eta`} type="number" min="0.5" step="0.5" value={etaHours}
           onChange={(e) => setEtaHours(e.target.value)} aria-invalid={Boolean(errors.etaHours)}
-          className="w-full rounded-lg bg-gray-800 px-3 py-2 text-white" />
+          className="w-full rounded-lg bg-surf-gray-800 px-3 py-2 text-fg-white" />
         {errors.etaHours && <p role="alert" className="text-xs text-fg-red-muted">{t(errors.etaHours)}</p>}
         <label className="block text-sm text-fg-gray" htmlFor={`${fieldId}-message`}>{t('myBids.editMessage')}</label>
         <textarea id={`${fieldId}-message`} rows={4} maxLength={2000} value={message}
-          onChange={(e) => setMessage(e.target.value)} className="w-full rounded-lg bg-gray-800 px-3 py-2 text-white" />
+          onChange={(e) => setMessage(e.target.value)} className="w-full rounded-lg bg-surf-gray-800 px-3 py-2 text-fg-white" />
         {errors.message && <p role="alert" className="text-xs text-fg-red-muted">{t(errors.message)}</p>}
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className="rounded-lg px-3 py-2 text-sm text-fg-gray" data-track="ui.9c8c00d3d2.2">{t('myBids.editCancel')}</button>
-          <button type="submit" disabled={saving} className="rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" data-track="ui.9c8c00d3d2.3">
+          <button type="submit" disabled={saving} className="rounded-lg bg-solid-orange px-3 py-2 text-sm font-semibold text-on-solid disabled:opacity-85" data-track="ui.9c8c00d3d2.3">
             {saving ? t('myBids.editSaving') : t('myBids.editSave')}
           </button>
         </div>

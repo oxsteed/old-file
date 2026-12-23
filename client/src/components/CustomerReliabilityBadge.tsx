@@ -52,17 +52,17 @@ const CustomerReliabilityBadge: React.FC<CustomerReliabilityBadgeProps> = ({
   const getBadgeColor = () => {
     switch (reliability.reliabilityLevel) {
       case 'excellent':
-        return 'bg-green-900/40 border-green-700/40 text-fg-green-strong';
+        return 'bg-green-500/14 border-line-green-700/75 text-fg-green-strong';
       case 'good':
-        return 'bg-emerald-900/40 border-emerald-700/40 text-fg-emerald-strong';
+        return 'bg-emerald-500/14 border-emerald-700/40 text-fg-emerald-strong';
       case 'fair':
-        return 'bg-blue-900/40 border-blue-700/40 text-fg-blue-strong';
+        return 'bg-blue-500/14 border-blue-700/40 text-fg-blue-strong';
       case 'caution':
-        return 'bg-yellow-900/40 border-yellow-700/40 text-fg-yellow-strong';
+        return 'bg-yellow-500/14 border-yellow-700/40 text-fg-yellow-strong';
       case 'warning':
-        return 'bg-red-900/40 border-red-700/40 text-fg-red-strong';
+        return 'bg-red-500/14 border-line-red-700/75 text-fg-red-strong';
       default:
-        return 'bg-gray-800 border-gray-700 text-fg-gray';
+        return 'bg-surf-gray-800 border-line-gray-700 text-fg-gray';
     }
   };
 
@@ -111,8 +111,8 @@ const CustomerReliabilityBadge: React.FC<CustomerReliabilityBadgeProps> = ({
         </button>
 
         {showTooltip && (
-          <div className="absolute bottom-full start-0 mb-2 bg-gray-950 border border-gray-700 rounded-lg p-3 text-xs text-fg-gray z-10 whitespace-nowrap">
-            <div className="font-semibold text-white mb-1">{getLabel()}</div>
+          <div className="absolute bottom-full start-0 mb-2 bg-surf-gray-950 border border-line-gray-700 rounded-lg p-3 text-xs text-fg-gray z-10 whitespace-nowrap">
+            <div className="font-semibold text-fg-white mb-1">{getLabel()}</div>
             <div className="space-y-0.5">
               <div>{t('customerReliability.completionRate')}: {reliability.completionRate}%</div>
               <div>{t('customerReliability.cancellationRate')}: {reliability.cancellationRate}%</div>

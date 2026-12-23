@@ -1184,7 +1184,7 @@ export default function SettingsPage() {
               <label className="flex items-center gap-3 cursor-pointer select-none">
                 <input
                   type="checkbox"
-                  className="w-4 h-4 rounded border-gray-600"
+                  className="w-4 h-4 rounded border-line-gray-600"
                   checked={allowGuestContact}
                   disabled={privacySaving === 'allow_guest_contact'}
                   onChange={(e) => savePrivacySetting('allow_guest_contact', e.target.checked)} data-track="ui.9d994c4cb4.18"
@@ -1206,7 +1206,7 @@ export default function SettingsPage() {
               <label className="flex items-center gap-3 cursor-pointer select-none">
                 <input
                   type="checkbox"
-                  className="w-4 h-4 rounded border-gray-600"
+                  className="w-4 h-4 rounded border-line-gray-600"
                   checked={allowLiveChat}
                   disabled={privacySaving === 'allow_live_chat'}
                   onChange={(e) => savePrivacySetting('allow_live_chat', e.target.checked)} data-track="ui.9d994c4cb4.19"
@@ -1236,7 +1236,7 @@ export default function SettingsPage() {
               <label className="flex items-center gap-3 cursor-pointer select-none">
                 <input
                   type="checkbox"
-                  className="w-4 h-4 rounded border-gray-600"
+                  className="w-4 h-4 rounded border-line-gray-600"
                   checked={allowBooking}
                   disabled={privacySaving === 'allow_booking'}
                   onChange={(e) => savePrivacySetting('allow_booking', e.target.checked)} data-track="ui.9d994c4cb4.20"
@@ -1258,7 +1258,7 @@ export default function SettingsPage() {
               <label className="flex items-center gap-3 cursor-pointer select-none">
                 <input
                   type="checkbox"
-                  className="w-4 h-4 rounded border-gray-600"
+                  className="w-4 h-4 rounded border-line-gray-600"
                   checked={allowScheduling}
                   disabled={privacySaving === 'allow_scheduling'}
                   onChange={(e) => savePrivacySetting('allow_scheduling', e.target.checked)} data-track="ui.9d994c4cb4.21"

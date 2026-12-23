@@ -51,31 +51,31 @@ export default function Revenue() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-white">{t('superRevenue.title')}</h1>
+          <h1 className="text-2xl font-bold text-fg-white">{t('superRevenue.title')}</h1>
           <p className="text-fg-gray-muted text-sm">{t('superRevenue.subtitle')}</p>
         </div>
         <div className="flex gap-2">
           {['7d','30d','90d','1y'].map(p => (
             <button key={p} onClick={() => setPeriod(p)}
               className={`px-3 py-1.5 rounded-full text-sm font-medium ${
-                period === p ? 'bg-orange-500 text-white' : 'bg-slate-800 text-fg-gray-muted border border-slate-700'
+                period === p ? 'bg-solid-orange text-on-solid' : 'bg-surf-slate-800 text-fg-gray-muted border border-line-slate-700'
               }`}>{t('superDashboard.period' + p)}</button>
           ))}
           <button onClick={exportCSV}
-            className="flex items-center gap-2 bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg text-sm ml-2">
+            className="flex items-center gap-2 bg-surf-slate-700 hover:bg-surf-slate-600 text-fg-white px-3 py-1.5 rounded-lg text-sm ml-2">
             <Download size={14} /> {t('superRevenue.export')}
           </button>
         </div>
       </div>
 
       {exportError && (
-        <div className="mb-6 px-4 py-3 bg-red-900/30 border border-red-700/60 rounded-xl text-fg-red text-sm">
+        <div className="mb-6 px-4 py-3 bg-red-500/12 border border-line-red-700/90 rounded-xl text-fg-red text-sm">
           <span>{exportError}</span>
         </div>
       )}
 
       {exportTruncated && !exportError && (
-        <div className="mb-6 px-4 py-3 bg-yellow-900/30 border border-yellow-700/60 rounded-xl text-fg-yellow text-sm">
+        <div className="mb-6 px-4 py-3 bg-yellow-500/12 border border-yellow-700/60 rounded-xl text-fg-yellow text-sm">
           <span>{t('superRevenue.exportTruncated')}</span>
         </div>
       )}
@@ -91,18 +91,18 @@ export default function Revenue() {
           { key: 'fees', label: t('superRevenue.cardJobFees'), value: stats?.jobFeeRevenue, icon: DollarSign, fgClass: 'text-fg-blue-muted' },
           { key: 'refunds', label: t('superRevenue.cardRefunds'), value: stats?.refunds, icon: ArrowDownRight, fgClass: 'text-fg-red-muted' },
         ].map(card => (
-          <div key={card.key} className="bg-slate-800/50 border border-slate-700 rounded-xl p-5">
+          <div key={card.key} className="bg-surf-slate-800/50 border border-line-slate-700 rounded-xl p-5">
             <div className="flex items-center justify-between mb-2">
               <span className="text-fg-gray-muted text-sm">{card.label}</span>
               <card.icon size={18} className={card.fgClass} />
             </div>
-            <p className="text-2xl font-bold text-white">{loading ? '...' : fmt(card.value)}</p>
+            <p className="text-2xl font-bold text-fg-white">{loading ? '...' : fmt(card.value)}</p>
           </div>
         ))}
       </div>
 
       {stats?.growth !== undefined && (
-        <div className="bg-slate-800/50 border border-slate-700 rounded-xl p-5 mb-6">
+        <div className="bg-surf-slate-800/50 border border-line-slate-700 rounded-xl p-5 mb-6">
           <div className="flex items-center gap-2">
             <span className="text-fg-gray-muted">{t('superRevenue.growthLabel')}</span>
             <span className={`flex items-center font-bold ${
@@ -115,14 +115,14 @@ export default function Revenue() {
         </div>
       )}
 
-      <div className="bg-slate-800/50 border border-slate-700 rounded-xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-700">
-          <h2 className="text-white font-medium">{t('superRevenue.recentTransactions')}</h2>
+      <div className="bg-surf-slate-800/50 border border-line-slate-700 rounded-xl overflow-hidden">
+        <div className="px-4 py-3 border-b border-line-slate-700">
+          <h2 className="text-fg-white font-medium">{t('superRevenue.recentTransactions')}</h2>
         </div>
         <div className="overflow-x-auto">
         <table className="w-full min-w-[720px] text-sm">
           <thead>
-            <tr className="border-b border-slate-700">
+            <tr className="border-b border-line-slate-700">
               <th className="text-left text-fg-gray-muted font-medium px-4 py-3">{t('superRevenue.colDate')}</th>
               <th className="text-left text-fg-gray-muted font-medium px-4 py-3">{t('superRevenue.colType')}</th>
               <th className="text-left text-fg-gray-muted font-medium px-4 py-3">{t('superRevenue.colUser')}</th>
@@ -136,11 +136,11 @@ export default function Revenue() {
             ) : !error && transactions.length === 0 ? (
               <tr><td colSpan={5} className="text-center text-fg-gray-muted py-12">{t('superRevenue.empty')}</td></tr>
             ) : transactions.map(tx => (
-              <tr key={tx._id} className="border-b border-slate-700/50 hover:bg-slate-700/30">
+              <tr key={tx._id} className="border-b border-line-slate-700/70 hover:bg-surf-slate-700/30">
                 <td className="px-4 py-3 text-fg-gray-muted">{new Date(tx.createdAt).toLocaleDateString()}</td>
-                <td className="px-4 py-3 text-white capitalize">{t(`superRevenue.type.${tx.type}`, { defaultValue: String(tx.type || '').replace(/_/g, ' ') || 'N/A' })}</td>
+                <td className="px-4 py-3 text-fg-white capitalize">{t(`superRevenue.type.${tx.type}`, { defaultValue: String(tx.type || '').replace(/_/g, ' ') || 'N/A' })}</td>
                 <td className="px-4 py-3 text-fg-gray">{tx.user?.name || tx.userEmail || 'N/A'}</td>
-                <td className="px-4 py-3 text-white">{fmt(tx.amount)}</td>
+                <td className="px-4 py-3 text-fg-white">{fmt(tx.amount)}</td>
                 <td className="px-4 py-3">
                   <span className={`px-2 py-1 rounded-full text-xs font-medium ${
                     tx.status === 'completed' ? 'bg-green-500/20 text-fg-green-muted' :

@@ -36,7 +36,7 @@ export default function SupportMetricsDashboard() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen">
-        <div className="animate-spin w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full" />
+        <div className="animate-spin w-8 h-8 border-4 border-line-orange-500 border-t-transparent rounded-full" />
       </div>
     );
   }
@@ -56,7 +56,7 @@ export default function SupportMetricsDashboard() {
   if (!data) {
     return (
       <div className="flex items-center justify-center h-screen">
-        <div className="animate-spin w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full" />
+        <div className="animate-spin w-8 h-8 border-4 border-line-orange-500 border-t-transparent rounded-full" />
       </div>
     );
   }
@@ -74,7 +74,7 @@ export default function SupportMetricsDashboard() {
       <SupportSubNav />
       <div className="flex items-start justify-between mb-8">
         <div>
-          <h1 className="text-white font-bold text-3xl mb-2">{t('adminSupportMetrics.title')}</h1>
+          <h1 className="text-fg-white font-bold text-3xl mb-2">{t('adminSupportMetrics.title')}</h1>
           <p className="text-fg-gray-muted text-sm">{t('adminSupportMetrics.subtitle')}</p>
         </div>
         <button
@@ -83,7 +83,7 @@ export default function SupportMetricsDashboard() {
           disabled={loading}
           aria-label={t('adminSupportMetrics.refresh')}
           title={t('adminSupportMetrics.refresh')}
-          className="p-2.5 bg-gray-700 border border-gray-600 text-fg-gray-muted rounded-lg hover:text-white transition"
+          className="p-2.5 bg-surf-gray-700 border border-line-gray-600 text-fg-gray-muted rounded-lg hover:text-fg-white transition"
         >
           <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
         </button>
@@ -91,48 +91,48 @@ export default function SupportMetricsDashboard() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-5 mb-8">
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
           <p className="text-fg-gray-muted text-sm mb-2 flex items-center gap-2">
             <MessageSquare size={14} />
             {t('adminSupportMetrics.conversations')}
           </p>
-          <p className="text-white text-3xl font-bold">{stats.total_conversations || 0}</p>
-          <p className="text-gray-500 text-xs mt-2">{t('adminSupportMetrics.total')}</p>
+          <p className="text-fg-white text-3xl font-bold">{stats.total_conversations || 0}</p>
+          <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportMetrics.total')}</p>
         </div>
 
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
           <p className="text-fg-gray-muted text-sm mb-2 flex items-center gap-2">
             <CheckCircle size={14} />
             {t('adminSupportMetrics.resolved')}
           </p>
-          <p className="text-white text-3xl font-bold">{stats.resolved_conversations || 0}</p>
-          <p className="text-gray-500 text-xs mt-2">{t('adminSupportMetrics.resolutionRate', { value: stats.resolution_rate || 0 })}</p>
+          <p className="text-fg-white text-3xl font-bold">{stats.resolved_conversations || 0}</p>
+          <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportMetrics.resolutionRate', { value: stats.resolution_rate || 0 })}</p>
         </div>
 
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
           <p className="text-fg-gray-muted text-sm mb-2 flex items-center gap-2">
             <Clock size={14} />
             {t('adminSupportMetrics.avgResponseTime')}
           </p>
-          <p className="text-white text-3xl font-bold">{t('adminSupportMetrics.seconds', { value: stats.avg_response_time_seconds || 0 })}</p>
-          <p className="text-gray-500 text-xs mt-2">{t('adminSupportMetrics.teamAverage')}</p>
+          <p className="text-fg-white text-3xl font-bold">{t('adminSupportMetrics.seconds', { value: stats.avg_response_time_seconds || 0 })}</p>
+          <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportMetrics.teamAverage')}</p>
         </div>
 
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
           <p className="text-fg-gray-muted text-sm mb-2 flex items-center gap-2">
             <TrendingUp size={14} />
             {t('adminSupportMetrics.activeAgents')}
           </p>
-          <p className="text-white text-3xl font-bold">{stats.active_agents || 0}</p>
-          <p className="text-gray-500 text-xs mt-2">{t('adminSupportMetrics.onlineNow')}</p>
+          <p className="text-fg-white text-3xl font-bold">{stats.active_agents || 0}</p>
+          <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportMetrics.onlineNow')}</p>
         </div>
       </div>
 
       {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
         {/* Trend Chart */}
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
-          <h2 className="text-white font-bold text-lg mb-4">{t('adminSupportMetrics.trendTitle')}</h2>
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
+          <h2 className="text-fg-white font-bold text-lg mb-4">{t('adminSupportMetrics.trendTitle')}</h2>
           {trendData.length > 0 ? (
             <ResponsiveContainer width="100%" height={300}>
               <LineChart data={trendData}>
@@ -160,8 +160,8 @@ export default function SupportMetricsDashboard() {
         </div>
 
         {/* Category Distribution */}
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
-          <h2 className="text-white font-bold text-lg mb-4">{t('adminSupportMetrics.issuesByCategory')}</h2>
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
+          <h2 className="text-fg-white font-bold text-lg mb-4">{t('adminSupportMetrics.issuesByCategory')}</h2>
           {categoryData.length > 0 ? (
             <ResponsiveContainer width="100%" height={300}>
               <PieChart>
@@ -192,8 +192,8 @@ export default function SupportMetricsDashboard() {
       </div>
 
       {/* Department Breakdown */}
-      <div className="bg-gray-800 border border-gray-700 rounded-xl p-6 mb-8">
-        <h2 className="text-white font-bold text-lg mb-4">{t('adminSupportMetrics.departmentBreakdown')}</h2>
+      <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6 mb-8">
+        <h2 className="text-fg-white font-bold text-lg mb-4">{t('adminSupportMetrics.departmentBreakdown')}</h2>
         {departmentData.length > 0 ? (
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={departmentData}>
@@ -215,19 +215,19 @@ export default function SupportMetricsDashboard() {
       </div>
 
       {/* Top Agents Leaderboard */}
-      <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
-        <h2 className="text-white font-bold text-lg mb-4">{t('adminSupportMetrics.topAgents')}</h2>
+      <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
+        <h2 className="text-fg-white font-bold text-lg mb-4">{t('adminSupportMetrics.topAgents')}</h2>
         {topAgents.length > 0 ? (
           <div className="space-y-3">
             {topAgents.map((agent, idx) => (
-              <div key={agent.id} className="bg-gray-700 rounded-lg p-4">
+              <div key={agent.id} className="bg-surf-gray-700 rounded-lg p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-orange-600 flex items-center justify-center text-white font-bold text-sm">
+                    <div className="w-8 h-8 rounded-full bg-solid-orange flex items-center justify-center text-on-solid font-bold text-sm">
                       {idx + 1}
                     </div>
                     <div>
-                      <p className="text-white font-medium">{agent.name}</p>
+                      <p className="text-fg-white font-medium">{agent.name}</p>
                       <p className="text-fg-gray-muted text-xs">{t('adminSupportMetrics.resolvedCount', { count: agent.resolved_conversations })}</p>
                     </div>
                   </div>

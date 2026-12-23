@@ -25,7 +25,7 @@ export default function InvestmentsWorkspacePage() {
 
   return (
     <PageShell>
-      <div className="min-h-screen bg-gray-950 px-4 py-8 text-white md:px-8">
+      <div className="min-h-screen bg-surf-gray-950 px-4 py-8 text-fg-white md:px-8">
         <div className="mx-auto max-w-6xl space-y-8">
           <header className="max-w-3xl">
             <p className="text-xs uppercase tracking-[0.2em] text-fg-emerald-muted">
@@ -59,7 +59,7 @@ export default function InvestmentsWorkspacePage() {
                 return (
                   <section
                     key={section.id}
-                    className="flex min-h-[250px] flex-col rounded-2xl border border-gray-700 bg-gray-900 p-6 shadow-lg"
+                    className="flex min-h-[250px] flex-col rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-6 shadow-lg"
                   >
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/10 text-fg-emerald">
@@ -75,7 +75,7 @@ export default function InvestmentsWorkspacePage() {
                     </p>
                     <Link
                       to={section.to}
-                      className="mt-6 inline-flex items-center justify-center rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-900"
+                      className="mt-6 inline-flex items-center justify-center rounded-lg bg-solid-orange px-4 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover focus:outline-none focus:ring-2 focus:ring-line-orange-400 focus:ring-offset-2 focus:ring-offset-gray-900"
                     >
                       {t(actionKey)}
                     </Link>
@@ -85,7 +85,7 @@ export default function InvestmentsWorkspacePage() {
             </div>
           ) : null}
 
-          <p className="max-w-3xl text-xs leading-relaxed text-gray-500">
+          <p className="max-w-3xl text-xs leading-relaxed text-fg-gray-muted">
             {t('invest.common.riskNotice')}
           </p>
         </div>

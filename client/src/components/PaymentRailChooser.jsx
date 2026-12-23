@@ -70,13 +70,13 @@ export default function PaymentRailChooser({ bid, options, helperPolicies, onCha
         const id = `rail-${r.rail}`;
         const selected = rail === r.rail;
         return (
-          <div key={r.rail} className={`border-2 rounded-lg p-4 ${selected ? 'border-orange-500 bg-orange-50 dark:bg-orange-900/20' : 'border-gray-300 dark:border-gray-600'} ${r.available ? '' : 'opacity-60'}`}>
+          <div key={r.rail} className={`border-2 rounded-lg p-4 ${selected ? 'border-line-orange-500 bg-orange-50 dark:bg-orange-900/20' : 'border-gray-300 dark:border-gray-600'} ${r.available ? '' : 'opacity-60'}`}>
             <label htmlFor={id} className="flex items-start gap-3 cursor-pointer">
               <input id={id} type="radio" name="payment-rail" value={r.rail} checked={selected} disabled={!r.available}
                 onChange={() => { setRail(r.rail); setQuote(null); }} className="mt-1" data-track-private />
               <span className="flex-1">
                 <span className="block font-semibold">{t(`paymentRail.rails.${r.rail}.title`)}</span>
-                <span className="block text-sm text-gray-600 dark:text-gray-400">
+                <span className="block text-sm text-fg-gray dark:text-gray-400">
                   {r.rail === 'credit' && r.mode ? t(`paymentRail.rails.credit.${r.mode}`) : t(`paymentRail.rails.${r.rail}.body`)}
                 </span>
                 <span className="block text-xs mt-1">{t(`paymentRail.protection.${r.protection}`, { defaultValue: '' })}</span>

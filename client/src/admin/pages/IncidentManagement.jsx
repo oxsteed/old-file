@@ -20,30 +20,30 @@ const SEVERITIES = ['critical', 'high', 'medium', 'low', 'warning', 'info'];
 function severityTone(severity) {
   switch (String(severity || '').toLowerCase()) {
     case 'critical':
-      return 'border-red-500/50 bg-red-950/50 text-fg-red';
+      return 'border-line-red-500/85 bg-red-500/15 text-fg-red';
     case 'high':
-      return 'border-orange-500/50 bg-orange-950/40 text-fg-orange';
+      return 'border-line-orange-500/85 bg-orange-500/14 text-fg-orange';
     case 'medium':
-      return 'border-amber-500/50 bg-amber-950/40 text-fg-amber';
+      return 'border-line-amber-500/85 bg-amber-500/14 text-fg-amber';
     case 'low':
-      return 'border-sky-500/50 bg-sky-950/40 text-fg-sky';
+      return 'border-line-sky-500/85 bg-sky-500/14 text-fg-sky';
     case 'warning':
-      return 'border-yellow-500/50 bg-yellow-950/40 text-fg-yellow';
+      return 'border-line-yellow-500/85 bg-yellow-500/14 text-fg-yellow';
     case 'info':
       return 'border-gray-500/50 bg-gray-100/60 dark:bg-gray-800/60 text-gray-700 dark:text-gray-300';
     default:
-      return 'border-gray-300 dark:border-gray-600 bg-gray-100/40 dark:bg-gray-800/40 text-gray-600 dark:text-gray-400';
+      return 'border-gray-300 dark:border-gray-600 bg-gray-100/40 dark:bg-gray-800/40 text-fg-gray dark:text-gray-400';
   }
 }
 
 function statusTone(status) {
   switch (status) {
     case 'resolved':
-      return 'border-emerald-500/50 bg-emerald-950/40 text-fg-emerald';
+      return 'border-line-emerald-500/85 bg-emerald-500/14 text-fg-emerald';
     case 'acknowledged':
-      return 'border-amber-500/50 bg-amber-950/40 text-fg-amber';
+      return 'border-line-amber-500/85 bg-amber-500/14 text-fg-amber';
     default:
-      return 'border-red-500/50 bg-red-950/50 text-fg-red';
+      return 'border-line-red-500/85 bg-red-500/15 text-fg-red';
   }
 }
 
@@ -66,14 +66,14 @@ function severityLabel(t, severity) {
     : t('adminIncidents.severity.unknown', { defaultValue: key || 'unknown' });
 }
 
-function SummaryCard({ icon: Icon, label, value, tone = 'text-white' }) {
+function SummaryCard({ icon: Icon, label, value, tone = 'text-fg-white' }) {
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 px-4 py-3">
       <span className="rounded-xl bg-orange-500/15 p-2 text-fg-orange" aria-hidden="true">
         <Icon size={18} />
       </span>
       <div>
-        <div className="text-[11px] uppercase tracking-wide text-gray-500">{label}</div>
+        <div className="text-[11px] uppercase tracking-wide text-fg-gray-muted">{label}</div>
         <div className={`mt-0.5 text-xl font-semibold ${tone}`}>{value}</div>
       </div>
     </div>
@@ -276,20 +276,20 @@ export default function IncidentManagement() {
             <h1 id="incidents-title" className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
               {t('adminIncidents.title')}
             </h1>
-            <p className="mt-2 max-w-3xl text-sm text-gray-600 dark:text-gray-400">{t('adminIncidents.description')}</p>
+            <p className="mt-2 max-w-3xl text-sm text-fg-gray dark:text-gray-400">{t('adminIncidents.description')}</p>
           </div>
           <button
             type="button"
             onClick={reload}
             disabled={loading}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-orange-400 disabled:cursor-wait disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-line-orange-400 disabled:cursor-wait disabled:opacity-85"
           >
             <RefreshCw size={16} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
             {t('adminIncidents.refresh')}
           </button>
         </div>
 
-        <div className="mt-5 text-xs text-gray-500" aria-live="polite">
+        <div className="mt-5 text-xs text-fg-gray-muted" aria-live="polite">
           {lastUpdated && <span>{t('adminIncidents.updated', { time: lastUpdated.toLocaleTimeString() })}</span>}
         </div>
 
@@ -301,14 +301,14 @@ export default function IncidentManagement() {
 
         <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 p-4 sm:flex-row sm:items-end">
           <div className="flex flex-col gap-1">
-            <label htmlFor="incident-window-filter" className="text-xs font-medium uppercase tracking-wide text-gray-500">
+            <label htmlFor="incident-window-filter" className="text-xs font-medium uppercase tracking-wide text-fg-gray-muted">
               {t('adminIncidents.filterWindow')}
             </label>
             <select
               id="incident-window-filter"
               value={windowHours}
               onChange={(e) => setWindowHours(Number(e.target.value))}
-              className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-orange-400"
+              className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-line-orange-400"
             >
               <option value={24}>{t('adminIncidents.window24h')}</option>
               <option value={72}>{t('adminIncidents.window72h')}</option>
@@ -316,14 +316,14 @@ export default function IncidentManagement() {
             </select>
           </div>
           <div className="flex flex-col gap-1">
-            <label htmlFor="incident-status-filter" className="text-xs font-medium uppercase tracking-wide text-gray-500">
+            <label htmlFor="incident-status-filter" className="text-xs font-medium uppercase tracking-wide text-fg-gray-muted">
               {t('adminIncidents.filterStatus')}
             </label>
             <select
               id="incident-status-filter"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-orange-400"
+              className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-line-orange-400"
             >
               <option value="all">{t('adminIncidents.status.all')}</option>
               <option value="open">{t('adminIncidents.status.open')}</option>
@@ -332,14 +332,14 @@ export default function IncidentManagement() {
             </select>
           </div>
           <div className="flex flex-col gap-1">
-            <label htmlFor="incident-severity-filter" className="text-xs font-medium uppercase tracking-wide text-gray-500">
+            <label htmlFor="incident-severity-filter" className="text-xs font-medium uppercase tracking-wide text-fg-gray-muted">
               {t('adminIncidents.filterSeverity')}
             </label>
             <select
               id="incident-severity-filter"
               value={severityFilter}
               onChange={(e) => setSeverityFilter(e.target.value)}
-              className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-orange-400"
+              className="rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-line-orange-400"
             >
               <option value="all">{t('adminIncidents.severity.all')}</option>
               {SEVERITIES.map((severity) => (
@@ -348,7 +348,7 @@ export default function IncidentManagement() {
             </select>
           </div>
           <div className="flex flex-1 flex-col gap-1">
-            <label htmlFor="incident-search" className="text-xs font-medium uppercase tracking-wide text-gray-500">
+            <label htmlFor="incident-search" className="text-xs font-medium uppercase tracking-wide text-fg-gray-muted">
               {t('adminIncidents.filterSearch')}
             </label>
             <SuggestDropdown
@@ -365,7 +365,7 @@ export default function IncidentManagement() {
           </div>
         </div>
 
-        <p className="mt-3 text-xs text-gray-500">{t('adminIncidents.unresolvedNote')}</p>
+        <p className="mt-3 text-xs text-fg-gray-muted">{t('adminIncidents.unresolvedNote')}</p>
         {data?.truncated ? (
           <p className="mt-1 text-xs font-medium text-amber-600 dark:text-amber-400" role="status">
             {t('adminIncidents.truncatedNote', {
@@ -395,25 +395,25 @@ export default function IncidentManagement() {
           <div className="mt-6 rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 bg-gray-50/40 dark:bg-gray-950/40 px-6 py-12 text-center">
             <CheckCircle2 size={28} className="mx-auto text-fg-emerald-muted" aria-hidden="true" />
             <h2 className="mt-3 text-base font-semibold text-gray-900 dark:text-white">{t('adminIncidents.emptyTitle')}</h2>
-            <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{t('adminIncidents.emptyMessage')}</p>
+            <p className="mt-1 text-sm text-fg-gray dark:text-gray-400">{t('adminIncidents.emptyMessage')}</p>
           </div>
         ) : (
           <div className="mt-6 overflow-x-auto rounded-2xl border border-gray-200 dark:border-gray-800">
             <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-800 text-sm">
               <thead className="bg-gray-50/80 dark:bg-gray-950/80">
                 <tr>
-                  <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">{t('adminIncidents.table.severity')}</th>
-                  <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">{t('adminIncidents.table.type')}</th>
-                  <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">{t('adminIncidents.table.message')}</th>
-                  <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">{t('adminIncidents.table.occurrences')}</th>
-                  <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">{t('adminIncidents.table.firstSeen')}</th>
-                  <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">{t('adminIncidents.table.lastSeen')}</th>
-                  <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">{t('adminIncidents.table.acknowledged')}</th>
-                  <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">{t('adminIncidents.table.status')}</th>
-                  <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">{t('adminIncidents.table.actions')}</th>
+                  <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-fg-gray-muted">{t('adminIncidents.table.severity')}</th>
+                  <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-fg-gray-muted">{t('adminIncidents.table.type')}</th>
+                  <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-fg-gray-muted">{t('adminIncidents.table.message')}</th>
+                  <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-fg-gray-muted">{t('adminIncidents.table.occurrences')}</th>
+                  <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-fg-gray-muted">{t('adminIncidents.table.firstSeen')}</th>
+                  <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-fg-gray-muted">{t('adminIncidents.table.lastSeen')}</th>
+                  <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-fg-gray-muted">{t('adminIncidents.table.acknowledged')}</th>
+                  <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-fg-gray-muted">{t('adminIncidents.table.status')}</th>
+                  <th scope="col" className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-fg-gray-muted">{t('adminIncidents.table.actions')}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-800/70 bg-gray-50/40 dark:bg-gray-950/40">
+              <tbody className="divide-y divide-line-gray-800/90 bg-gray-50/40 dark:bg-gray-950/40">
                 {filtered.map((incident) => {
                   const status = incidentStatus(incident);
                   const isBusy = busy?.id === incident.id;
@@ -433,18 +433,18 @@ export default function IncidentManagement() {
                           <span className="line-clamp-2" title={incident.message}>{incident.message}</span>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-gray-700 dark:text-gray-300">{incident.occurrence_count ?? 1}</td>
-                        <td className="whitespace-nowrap px-4 py-3 text-xs text-gray-600 dark:text-gray-400">{firstSeen || 'N/A'}</td>
-                        <td className="whitespace-nowrap px-4 py-3 text-xs text-gray-600 dark:text-gray-400">{lastSeen || 'N/A'}</td>
-                        <td className="whitespace-nowrap px-4 py-3 text-xs text-gray-600 dark:text-gray-400">
+                        <td className="whitespace-nowrap px-4 py-3 text-xs text-fg-gray dark:text-gray-400">{firstSeen || 'N/A'}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-xs text-fg-gray dark:text-gray-400">{lastSeen || 'N/A'}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-xs text-fg-gray dark:text-gray-400">
                           {ackAt ? (
                             <>
                               <div>{ackAt}</div>
                               {incident.acknowledged_by && (
-                                <div className="mt-0.5 text-gray-500">{t('adminIncidents.acknowledgedBy', { id: incident.acknowledged_by })}</div>
+                                <div className="mt-0.5 text-fg-gray-muted">{t('adminIncidents.acknowledgedBy', { id: incident.acknowledged_by })}</div>
                               )}
                             </>
                           ) : (
-                            <span className="text-gray-500">{t('adminIncidents.notAcknowledged')}</span>
+                            <span className="text-fg-gray-muted">{t('adminIncidents.notAcknowledged')}</span>
                           )}
                           {incident.verified_by && (
                             <div className="mt-0.5 text-fg-emerald-muted">
@@ -465,7 +465,7 @@ export default function IncidentManagement() {
                                   type="button"
                                   onClick={() => acknowledge(incident)}
                                   disabled={Boolean(busy)}
-                                  className="rounded-lg border border-amber-600/60 bg-amber-950/30 px-3 py-1.5 text-xs font-medium text-fg-amber-strong hover:bg-amber-900/40 focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:cursor-wait disabled:opacity-60"
+                                  className="rounded-lg border border-amber-600/60 bg-amber-500/12 px-3 py-1.5 text-xs font-medium text-fg-amber-strong hover:bg-amber-500/14 focus:outline-none focus:ring-2 focus:ring-line-amber-400 disabled:cursor-wait disabled:opacity-85"
                                 >
                                   {isBusy && busy.action === 'acknowledge' ? t('adminIncidents.acknowledging') : t('adminIncidents.acknowledge')}
                                 </button>
@@ -475,7 +475,7 @@ export default function IncidentManagement() {
                                   type="button"
                                   onClick={() => openPanel(incident, 'verify')}
                                   disabled={Boolean(busy)}
-                                  className="rounded-lg border border-sky-600/60 bg-sky-950/30 px-3 py-1.5 text-xs font-medium text-fg-sky-strong hover:bg-sky-900/40 focus:outline-none focus:ring-2 focus:ring-sky-400 disabled:cursor-wait disabled:opacity-60"
+                                  className="rounded-lg border border-sky-600/60 bg-sky-500/12 px-3 py-1.5 text-xs font-medium text-fg-sky-strong hover:bg-sky-500/14 focus:outline-none focus:ring-2 focus:ring-line-sky-400 disabled:cursor-wait disabled:opacity-85"
                                 >
                                   {t('adminIncidents.verify')}
                                 </button>
@@ -485,7 +485,7 @@ export default function IncidentManagement() {
                                   type="button"
                                   onClick={() => openPanel(incident, 'resolve')}
                                   disabled={Boolean(busy)}
-                                  className="rounded-lg border border-emerald-600/60 bg-emerald-950/30 px-3 py-1.5 text-xs font-medium text-fg-emerald-strong hover:bg-emerald-900/40 focus:outline-none focus:ring-2 focus:ring-emerald-400 disabled:cursor-wait disabled:opacity-60"
+                                  className="rounded-lg border border-emerald-600/60 bg-emerald-500/12 px-3 py-1.5 text-xs font-medium text-fg-emerald-strong hover:bg-emerald-500/14 focus:outline-none focus:ring-2 focus:ring-line-emerald-400 disabled:cursor-wait disabled:opacity-85"
                                 >
                                   {t('adminIncidents.resolve')}
                                 </button>
@@ -497,10 +497,10 @@ export default function IncidentManagement() {
                       {resolvingId === incident.id && panelAction === 'verify' && (
                         <tr className="bg-white/50 dark:bg-gray-900/50">
                           <td colSpan={columnCount} className="px-4 py-4">
-                            <p className="mb-3 max-w-3xl text-xs text-gray-600 dark:text-gray-400">
+                            <p className="mb-3 max-w-3xl text-xs text-fg-gray dark:text-gray-400">
                               {t('adminIncidents.verifyHint')}
                             </p>
-                            <label htmlFor={`verify-root-cause-${incident.id}`} className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                            <label htmlFor={`verify-root-cause-${incident.id}`} className="text-xs font-medium uppercase tracking-wide text-fg-gray-muted">
                               {t('adminIncidents.rootCauseLabel')}
                             </label>
                             <textarea
@@ -510,7 +510,7 @@ export default function IncidentManagement() {
                               rows={2}
                               maxLength={2000}
                               placeholder={t('adminIncidents.rootCausePlaceholder')}
-                              className="mt-2 w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-sky-400"
+                              className="mt-2 w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 placeholder:text-fg-gray-muted focus:outline-none focus:ring-2 focus:ring-line-sky-400"
                             />
                             <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
                               <input
@@ -526,7 +526,7 @@ export default function IncidentManagement() {
                                 type="button"
                                 onClick={() => verifyIncident(incident)}
                                 disabled={Boolean(busy) || rootCause.trim().length < 3 || (moneyInvolved(incident) && !moneyAccountedFor)}
-                                className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-400 disabled:cursor-not-allowed disabled:opacity-60"
+                                className="rounded-lg bg-solid-sky px-4 py-2 text-sm font-medium text-on-solid hover:bg-solid-sky-hover focus:outline-none focus:ring-2 focus:ring-line-sky-400 disabled:cursor-not-allowed disabled:opacity-85"
                               >
                                 {isBusy && busy.action === 'verify' ? t('adminIncidents.verifying') : t('adminIncidents.confirmVerify')}
                               </button>
@@ -534,7 +534,7 @@ export default function IncidentManagement() {
                                 type="button"
                                 onClick={closePanel}
                                 disabled={Boolean(busy)}
-                                className="rounded-lg border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-400 disabled:opacity-60"
+                                className="rounded-lg border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-400 disabled:opacity-85"
                               >
                                 {t('adminIncidents.cancel')}
                               </button>
@@ -545,10 +545,10 @@ export default function IncidentManagement() {
                       {resolvingId === incident.id && panelAction === 'resolve' && (
                         <tr className="bg-white/50 dark:bg-gray-900/50">
                           <td colSpan={columnCount} className="px-4 py-4">
-                            <p className="mb-3 max-w-3xl text-xs text-gray-600 dark:text-gray-400">
+                            <p className="mb-3 max-w-3xl text-xs text-fg-gray dark:text-gray-400">
                               {t('adminIncidents.resolveHint')}
                             </p>
-                            <label htmlFor={`resolve-notes-${incident.id}`} className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                            <label htmlFor={`resolve-notes-${incident.id}`} className="text-xs font-medium uppercase tracking-wide text-fg-gray-muted">
                               {t('adminIncidents.resolveNotesLabel')}
                             </label>
                             <textarea
@@ -558,14 +558,14 @@ export default function IncidentManagement() {
                               rows={3}
                               maxLength={2000}
                               placeholder={t('adminIncidents.resolveNotesPlaceholder')}
-                              className="mt-2 w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                              className="mt-2 w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 placeholder:text-fg-gray-muted focus:outline-none focus:ring-2 focus:ring-line-emerald-400"
                             />
                             <div className="mt-3 flex flex-wrap items-center gap-2">
                               <button
                                 type="button"
                                 onClick={() => resolveIncident(incident)}
                                 disabled={Boolean(busy) || notes.trim().length < 10}
-                                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+                                className="rounded-lg bg-solid-emerald px-4 py-2 text-sm font-medium text-on-solid hover:bg-solid-emerald-hover focus:outline-none focus:ring-2 focus:ring-line-emerald-400 disabled:cursor-not-allowed disabled:opacity-85"
                               >
                                 {isBusy && busy.action === 'resolve' ? t('adminIncidents.resolving') : t('adminIncidents.confirmResolve')}
                               </button>
@@ -573,7 +573,7 @@ export default function IncidentManagement() {
                                 type="button"
                                 onClick={closePanel}
                                 disabled={Boolean(busy)}
-                                className="rounded-lg border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-400 disabled:opacity-60"
+                                className="rounded-lg border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-gray-400 disabled:opacity-85"
                               >
                                 {t('adminIncidents.cancel')}
                               </button>

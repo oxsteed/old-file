@@ -55,9 +55,9 @@ function parseCommaList(value) {
 
 function Card({ label, value, hint }) {
   return (
-    <div className="rounded-3xl border border-gray-800 bg-gray-950/70 p-4">
-      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{label}</p>
-      <p className="mt-2 text-3xl font-semibold text-white">{value}</p>
+    <div className="rounded-3xl border border-line-gray-800 bg-surf-gray-950/70 p-4">
+      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{label}</p>
+      <p className="mt-2 text-3xl font-semibold text-fg-white">{value}</p>
       {hint ? <p className="mt-1 text-sm text-fg-gray-muted">{hint}</p> : null}
     </div>
   );
@@ -65,10 +65,10 @@ function Card({ label, value, hint }) {
 
 function Section({ title, subtitle, actions, children }) {
   return (
-    <section className="rounded-3xl border border-gray-800 bg-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
+    <section className="rounded-3xl border border-line-gray-800 bg-surf-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <h3 className="text-lg font-semibold text-white">{title}</h3>
+          <h3 className="text-lg font-semibold text-fg-white">{title}</h3>
           {subtitle ? <p className="mt-1 text-sm leading-6 text-fg-gray-muted">{subtitle}</p> : null}
         </div>
         {actions}
@@ -88,15 +88,15 @@ function Input({ label, children, wide = false }) {
 }
 
 function TextInput(props) {
-  return <input {...props} className={`w-full rounded-2xl border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-white outline-none placeholder:text-gray-500 ${props.className || ''}`} />;
+  return <input {...props} className={`w-full rounded-2xl border border-line-gray-700 bg-surf-gray-950 px-3 py-2.5 text-sm text-fg-white outline-none placeholder:text-fg-gray-muted ${props.className || ''}`} />;
 }
 
 function TextArea(props) {
-  return <textarea {...props} className={`w-full rounded-2xl border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-white outline-none placeholder:text-gray-500 ${props.className || ''}`} />;
+  return <textarea {...props} className={`w-full rounded-2xl border border-line-gray-700 bg-surf-gray-950 px-3 py-2.5 text-sm text-fg-white outline-none placeholder:text-fg-gray-muted ${props.className || ''}`} />;
 }
 
 function Select(props) {
-  return <select {...props} className={`w-full rounded-2xl border border-gray-700 bg-gray-950 px-3 py-2.5 text-sm text-white outline-none ${props.className || ''}`} />;
+  return <select {...props} className={`w-full rounded-2xl border border-line-gray-700 bg-surf-gray-950 px-3 py-2.5 text-sm text-fg-white outline-none ${props.className || ''}`} />;
 }
 
 export default function CreativeOperationsTab({ businessId, workspace, currency = 'USD', onRefresh, onJumpTab }) {
@@ -197,13 +197,13 @@ export default function CreativeOperationsTab({ businessId, workspace, currency 
 
   return (
     <div className="space-y-6">
-      <section className="rounded-[32px] border border-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(249,115,22,0.18),_transparent_36%),linear-gradient(135deg,rgba(17,24,39,0.98),rgba(28,25,23,0.96))] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.24)] sm:p-8">
+      <section className="rounded-[32px] border border-line-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(249,115,22,0.18),_transparent_36%),linear-gradient(135deg,var(--surf-gray-900),var(--surf-stone-900))] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.24)] sm:p-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
-            <span className="inline-flex rounded-full border border-orange-400/25 bg-orange-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-orange-strong">
+            <span className="inline-flex rounded-full border border-line-orange-400/60 bg-orange-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-orange-strong">
               {copy('label')}
             </span>
-            <h2 className="mt-4 text-3xl font-semibold text-white">{copy('title')}</h2>
+            <h2 className="mt-4 text-3xl font-semibold text-fg-white">{copy('title')}</h2>
             <p className="mt-3 text-sm leading-7 text-fg-gray">
               {copy('description')}
             </p>
@@ -230,14 +230,14 @@ export default function CreativeOperationsTab({ businessId, workspace, currency 
         >
           <div className="space-y-4">
             {intakeRequests.slice(0, 12).map((item) => (
-              <div key={item.id} className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3">
+              <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{item.template_slug}</span>
+                      <span className="rounded-full bg-surf-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{item.template_slug}</span>
                       <span className="rounded-full bg-orange-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-orange-strong">{item.workflow_stage}</span>
                     </div>
-                    <p className="mt-2 text-sm font-semibold text-white">{item.project_type}</p>
+                    <p className="mt-2 text-sm font-semibold text-fg-white">{item.project_type}</p>
                     <p className="mt-1 text-sm text-fg-gray-muted">{item.package_interest || copy('customScope')}{item.contact_name ? ` · ${item.contact_name}` : ''}</p>
                   </div>
                   <div className="flex gap-2">
@@ -257,16 +257,16 @@ export default function CreativeOperationsTab({ businessId, workspace, currency 
           actions={<button type="button" className="bh-btn" onClick={() => onRefresh?.()} data-track="ui.ca2e1f5f4d.4">{copy('refresh')}</button>}
         >
           <div className="space-y-4">
-            <div className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{copy('discoveryQueue')}</p>
+            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{copy('discoveryQueue')}</p>
               <p className="mt-2 text-sm text-fg-gray">{copy('discoveryQueueHint', { count: groupedIntakes.discovery.length })}</p>
             </div>
-            <div className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{copy('proposalProduction')}</p>
+            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{copy('proposalProduction')}</p>
               <p className="mt-2 text-sm text-fg-gray">{copy('proposalProductionHint', { count: groupedIntakes.proposal.length })}</p>
             </div>
-            <div className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{copy('reviewDelivery')}</p>
+            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{copy('reviewDelivery')}</p>
               <p className="mt-2 text-sm text-fg-gray">{copy('reviewDeliveryHint', { count: groupedIntakes.review.length })}</p>
             </div>
           </div>
@@ -311,15 +311,15 @@ export default function CreativeOperationsTab({ businessId, workspace, currency 
           </form>
           <div className="mt-5 space-y-3">
             {packages.map((item) => (
-              <div key={item.id} className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3">
+              <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-semibold text-white">{item.package_name}</p>
+                      <p className="text-sm font-semibold text-fg-white">{item.package_name}</p>
                       <span className="rounded-full bg-orange-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-orange-strong">{copy(`packageTypes.${item.package_type}`)}</span>
                     </div>
                     {item.description ? <p className="mt-1 text-sm text-fg-gray-muted">{item.description}</p> : null}
-                    <p className="mt-2 text-sm font-semibold text-white">{formatMoney((item.price_cents || 0) / 100, { currency })}</p>
+                    <p className="mt-2 text-sm font-semibold text-fg-white">{formatMoney((item.price_cents || 0) / 100, { currency })}</p>
                   </div>
                   <div className="flex gap-2">
                     <button className="bh-btn sm" type="button" onClick={() => {
@@ -359,12 +359,12 @@ export default function CreativeOperationsTab({ businessId, workspace, currency 
           </form>
           <div className="mt-5 space-y-3">
             {approvalRecords.map((item) => (
-              <div key={item.id} className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3">
+              <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-950 px-4 py-3">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-semibold text-white">{item.title}</p>
-                      <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{copy(`recordTypes.${item.record_type}`)}</span>
+                      <p className="text-sm font-semibold text-fg-white">{item.title}</p>
+                      <span className="rounded-full bg-surf-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{copy(`recordTypes.${item.record_type}`)}</span>
                       <span className="rounded-full bg-orange-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-orange-strong">{copy(`statuses.${item.status}`)}</span>
                     </div>
                     {item.notes ? <p className="mt-1 text-sm text-fg-gray-muted">{item.notes}</p> : null}

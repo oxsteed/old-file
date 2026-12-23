@@ -71,7 +71,7 @@ export default function LifeExpensesPage() {
               key={f}
               type="button"
               onClick={() => setFilter(f)}
-              className={`px-3 py-1.5 rounded-full text-sm font-semibold ${filter === f ? 'bg-orange-500 text-white' : 'border'}`}
+              className={`px-3 py-1.5 rounded-full text-sm font-semibold ${filter === f ? 'bg-solid-orange text-on-solid' : 'border'}`}
               style={filter === f ? undefined : { borderColor: 'var(--color-border, #1f2937)' }}
             >
               {t(`lifePages.expenses.filter.${f}`)}

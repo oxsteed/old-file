@@ -38,12 +38,12 @@ export default function InvestorEvidencePanel({ period }) {
   const data = state.data;
 
   return (
-    <section className="rounded-2xl border border-gray-800 bg-gray-900 p-5" aria-labelledby="investor-evidence-title">
+    <section className="rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-5" aria-labelledby="investor-evidence-title">
       <div className="flex items-center justify-between mb-2">
         <h2 id="investor-evidence-title" className="font-semibold text-sm text-fg-gray-strong">{t('investorDashboard.evidence.title')}</h2>
-        <Layers size={15} className="text-gray-500" aria-hidden="true" />
+        <Layers size={15} className="text-fg-gray-muted" aria-hidden="true" />
       </div>
-      <p className="text-xs text-gray-500 mb-3">{t('investorDashboard.evidence.help')}</p>
+      <p className="text-xs text-fg-gray-muted mb-3">{t('investorDashboard.evidence.help')}</p>
       <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label={t('investorDashboard.evidence.title')}>
         {METRICS.map((m) => (
           <button
@@ -51,19 +51,19 @@ export default function InvestorEvidencePanel({ period }) {
             type="button"
             onClick={() => setMetric(m)}
             aria-pressed={metric === m}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium border ${metric === m ? 'bg-emerald-500/15 border-emerald-500/40 text-fg-emerald' : 'bg-gray-950 border-gray-800 text-fg-gray-muted hover:text-white'}`} data-track="ui.2aa8c9f551.1"
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium border ${metric === m ? 'bg-emerald-500/15 border-line-emerald-500/75 text-fg-emerald' : 'bg-surf-gray-950 border-line-gray-800 text-fg-gray-muted hover:text-fg-white'}`} data-track="ui.2aa8c9f551.1"
           >
             {t(`investorDashboard.evidence.metrics.${m}`)}
           </button>
         ))}
       </div>
-      {state.status === 'loading' && <p role="status" className="text-xs text-gray-500">{t('investorDashboard.evidence.loading')}</p>}
+      {state.status === 'loading' && <p role="status" className="text-xs text-fg-gray-muted">{t('investorDashboard.evidence.loading')}</p>}
       {state.status === 'error' && <p role="alert" className="text-xs text-fg-red-muted">{t('investorDashboard.evidence.loadError')}</p>}
       {state.status === 'ready' && data && (
         <div className="overflow-x-auto">
-          {!data.period_sensitive && <p className="text-xs text-gray-500 mb-2">{t('investorDashboard.evidence.allTimeNote')}</p>}
+          {!data.period_sensitive && <p className="text-xs text-fg-gray-muted mb-2">{t('investorDashboard.evidence.allTimeNote')}</p>}
           <table className="w-full text-xs text-start text-fg-gray">
-            <thead className="text-gray-500">
+            <thead className="text-fg-gray-muted">
               <tr>
                 <th scope="col" className="py-1 pe-3 text-start">{t('investorDashboard.evidence.bucket')}</th>
                 <th scope="col" className="py-1 pe-3 text-start">{t('investorDashboard.evidence.currency')}</th>
@@ -74,15 +74,15 @@ export default function InvestorEvidencePanel({ period }) {
             </thead>
             <tbody>
               {data.buckets.length === 0 && (
-                <tr><td colSpan={5} className="py-2 text-gray-500">{t('investorDashboard.noData')}</td></tr>
+                <tr><td colSpan={5} className="py-2 text-fg-gray-muted">{t('investorDashboard.noData')}</td></tr>
               )}
               {data.buckets.map((row, index) => (
-                <tr key={`${row.bucket}-${row.currency_code}-${row.source_type}-${index}`} className="border-t border-gray-800">
+                <tr key={`${row.bucket}-${row.currency_code}-${row.source_type}-${index}`} className="border-t border-line-gray-800">
                   <td className="py-1 pe-3">{date(row.bucket)}</td>
                   <td className="py-1 pe-3"><bdi>{row.currency_code || '—'}</bdi></td>
                   <td className="py-1 pe-3">{row.source_type ? t(`investorDashboard.evidence.sources.${row.source_type === 'subscription' ? 'subscription' : 'job_fee'}`) : '—'}</td>
                   {row.suppressed ? (
-                    <td colSpan={2} className="py-1 text-end text-gray-500">{t('investorDashboard.evidence.suppressed', { count: data.min_cell })}</td>
+                    <td colSpan={2} className="py-1 text-end text-fg-gray-muted">{t('investorDashboard.evidence.suppressed', { count: data.min_cell })}</td>
                   ) : (
                     <>
                       <td className="py-1 pe-3 text-end">{count(row.records)}</td>

@@ -108,14 +108,14 @@ const LocationSection: React.FC<LocationSectionProps> = ({ location, customerSna
       <div className="space-y-4">
         {/* Map */}
         <div
-          className="relative h-44 rounded-xl overflow-hidden bg-gray-800 border border-gray-700"
+          className="relative h-44 rounded-xl overflow-hidden bg-surf-gray-800 border border-line-gray-700"
           role="region"
           aria-label={mapAria}
         >
           {customerSnapshot && <p className="p-4 text-sm text-fg-gray-muted">{t('adminProfileVisibility.customerMapOmitted')}</p>}
           {!customerSnapshot && loadingMap && (
             <div
-              className="absolute inset-0 flex items-center justify-center bg-gray-900/80 z-[5]"
+              className="absolute inset-0 flex items-center justify-center bg-surf-gray-900/80 z-[5]"
               aria-busy="true"
               aria-live="polite"
             >
@@ -127,7 +127,7 @@ const LocationSection: React.FC<LocationSectionProps> = ({ location, customerSna
             <React.Suspense
               fallback={
                 <div className="h-full flex items-center justify-center">
-                  <span className="text-xs text-gray-500">{t('helperProfile.location.mapLoading')}</span>
+                  <span className="text-xs text-fg-gray-muted">{t('helperProfile.location.mapLoading')}</span>
                 </div>
               }
             >
@@ -164,7 +164,7 @@ const LocationSection: React.FC<LocationSectionProps> = ({ location, customerSna
             </div>
           )}
 
-          <p className="absolute bottom-2 start-2 end-2 text-[10px] text-gray-500 z-[10] pointer-events-none bg-gray-950/70 rounded px-2 py-1">
+          <p className="absolute bottom-2 start-2 end-2 text-[10px] text-fg-gray-muted z-[10] pointer-events-none bg-surf-gray-950/70 rounded px-2 py-1">
             {t('helperProfile.location.mapDisclaimer')}
           </p>
         </div>
@@ -175,26 +175,26 @@ const LocationSection: React.FC<LocationSectionProps> = ({ location, customerSna
             <MapPin className="w-4 h-4 text-fg-brand-muted mt-0.5 flex-shrink-0" aria-hidden="true" />
             <div>
               {[location.city, location.state].filter(Boolean).length > 0 ? (
-                <p className="text-sm text-white font-medium">
+                <p className="text-sm text-fg-white font-medium">
                   {[location.city, location.state].filter(Boolean).join(', ')}{location.zip ? ` ${location.zip}` : ''}
                 </p>
               ) : (
-                <p className="text-sm text-gray-500">{t('helperProfile.location.noLocationSet')}</p>
+                <p className="text-sm text-fg-gray-muted">{t('helperProfile.location.noLocationSet')}</p>
               )}
-              <p className="text-xs text-gray-500 mt-0.5">{t('helperProfile.location.basedIn')}</p>
+              <p className="text-xs text-fg-gray-muted mt-0.5">{t('helperProfile.location.basedIn')}</p>
             </div>
           </div>
 
           {radiusMiles != null && (<div className="flex items-start gap-3">
             <Navigation className="w-4 h-4 text-fg-brand-muted mt-0.5 flex-shrink-0" aria-hidden="true" />
             <div>
-              <p className="text-sm text-white font-medium">
+              <p className="text-sm text-fg-white font-medium">
                 {t('helperProfile.location.servesUpTo', {
                   radius: location.serviceRadius,
                   unit: location.radiusUnit === 'miles' ? t('helperProfile.location.miles') : t('helperProfile.location.km'),
                 })}
               </p>
-              <p className="text-xs text-gray-500 mt-0.5">{t('helperProfile.location.serviceRadiusNote')}</p>
+              <p className="text-xs text-fg-gray-muted mt-0.5">{t('helperProfile.location.serviceRadiusNote')}</p>
             </div>
           </div>)}
 
@@ -202,16 +202,16 @@ const LocationSection: React.FC<LocationSectionProps> = ({ location, customerSna
             <div className="flex items-start gap-3">
               <Wifi className="w-4 h-4 text-fg-brand-muted mt-0.5 flex-shrink-0" aria-hidden="true" />
               <div>
-                <p className="text-sm text-white font-medium">{t('helperProfile.location.remoteAvailable')}</p>
+                <p className="text-sm text-fg-white font-medium">{t('helperProfile.location.remoteAvailable')}</p>
                 {location.remoteNote && (
-                  <p className="text-xs text-gray-500 mt-0.5">{location.remoteNote}</p>
+                  <p className="text-xs text-fg-gray-muted mt-0.5">{location.remoteNote}</p>
                 )}
               </div>
             </div>
           )}
         </div>
 
-        <p className="text-xs text-gray-600 border-t border-gray-800 pt-3">
+        <p className="text-xs text-fg-gray border-t border-line-gray-800 pt-3">
           {t('helperProfile.location.outsideArea')}
         </p>
       </div>

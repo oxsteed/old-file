@@ -12,10 +12,10 @@ import { adminDateTime } from '../lib/formatters';
 const STATUS_TABS = ['pending','reviewed','escalated','dismissed'];
 
 const REASON_COLORS = {
-  spam:          'bg-yellow-900 text-fg-yellow-muted',
-  fraud:         'bg-red-900   text-fg-red-muted',
-  inappropriate: 'bg-orange-900 text-fg-orange-muted',
-  other:         'bg-gray-700   text-fg-gray-muted'
+  spam:          'bg-surf-yellow-900 text-fg-yellow-muted',
+  fraud:         'bg-surf-red-900   text-fg-red-muted',
+  inappropriate: 'bg-surf-orange-900 text-fg-orange-muted',
+  other:         'bg-surf-gray-700   text-fg-gray-muted'
 };
 
 export default function ReportsList() {
@@ -76,14 +76,14 @@ export default function ReportsList() {
       {confirmDialog}
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-white">{t('adminReports.title')}</h1>
+          <h1 className="text-2xl font-bold text-fg-white">{t('adminReports.title')}</h1>
           <p className="text-fg-gray-muted text-sm mt-1">
             {t('adminReports.count', { count: total, status: t(`adminReports.status.${tab}`, { defaultValue: tab }) })}
           </p>
         </div>
         <Link
           to={adminRoute('reportsDashboard').path}
-          className="inline-flex items-center gap-2 rounded-lg border border-gray-700 px-3 py-2 text-sm font-medium text-fg-gray-strong hover:border-gray-500 hover:text-white"
+          className="inline-flex items-center gap-2 rounded-lg border border-line-gray-700 px-3 py-2 text-sm font-medium text-fg-gray-strong hover:border-gray-500 hover:text-fg-white"
         >
           {t('adminReports.viewDashboard')}
         </Link>
@@ -98,8 +98,8 @@ export default function ReportsList() {
             className={`px-4 py-1.5 rounded-full text-xs font-semibold
               capitalize transition ${
               tab === statusKey
-                ? 'bg-orange-500 text-white'
-                : 'bg-gray-800 text-fg-gray-muted hover:text-white'
+                ? 'bg-solid-orange text-on-solid'
+                : 'bg-surf-gray-800 text-fg-gray-muted hover:text-fg-white'
               }`}
           >
             {t(`adminReports.status.${statusKey}`, { defaultValue: statusKey })}
@@ -110,15 +110,15 @@ export default function ReportsList() {
       {message && (
         <div className={`rounded-xl px-4 py-3 text-sm mb-6 ${
           message.type === 'success'
-            ? 'bg-green-900 border border-green-700 text-fg-green'
-            : 'bg-red-900 border border-red-700 text-fg-red'
+            ? 'bg-surf-green-900 border border-line-green-700 text-fg-green'
+            : 'bg-surf-red-900 border border-line-red-700 text-fg-red'
         }`}>
           {message.text}
         </div>
       )}
 
       {loading ? (
-        <div className="text-center py-16 text-gray-500">{t('adminReports.loading')}</div>
+        <div className="text-center py-16 text-fg-gray-muted">{t('adminReports.loading')}</div>
       ) : error ? (
         <AdminErrorState
           title={t('adminReports.loadFailedTitle')}
@@ -136,12 +136,12 @@ export default function ReportsList() {
         <div className="space-y-4">
           {reports.map(report => (
             <div key={report.id}
-              className="bg-gray-800 border border-gray-700 rounded-2xl p-5">
+              className="bg-surf-gray-800 border border-line-gray-700 rounded-2xl p-5">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex-1">
                   <div className="flex items-center gap-2 flex-wrap mb-2">
                     <span className="text-xs font-semibold text-fg-gray
-                      uppercase tracking-wider bg-gray-700
+                      uppercase tracking-wider bg-surf-gray-700
                       px-2 py-0.5 rounded">
                       {report.target_type}
                     </span>
@@ -151,7 +151,7 @@ export default function ReportsList() {
                     }`}>
                       {report.reason}
                     </span>
-                    <span className="text-xs text-gray-500">
+                    <span className="text-xs text-fg-gray-muted">
                       {adminDateTime(report.created_at)}
                     </span>
                   </div>
@@ -182,7 +182,7 @@ export default function ReportsList() {
                   >
                     {t('adminReports.viewDetails')} →
                   </Link>
-                  <p className="text-xs text-gray-500 mt-2">
+                  <p className="text-xs text-fg-gray-muted mt-2">
                     {t('adminReports.reportedBy')}{' '}
                     <span className="text-fg-gray-muted">
                       {report.reporter_name || t('adminReports.anonymous')} -{' '}
@@ -196,20 +196,20 @@ export default function ReportsList() {
                   <div className="flex flex-col gap-2 shrink-0">
                     {[
                       { action: 'dismiss', label: t('adminReports.dismiss'),
-                        cls: 'bg-gray-700 text-fg-gray hover:bg-gray-600' },
+                        cls: 'bg-surf-gray-700 text-fg-gray hover:bg-surf-gray-600' },
                       { action: 'warn_user', label: t('adminReports.actionShort.warn_user'),
-                        cls: 'bg-yellow-900 text-fg-yellow hover:bg-yellow-800' },
+                        cls: 'bg-surf-yellow-900 text-fg-yellow hover:bg-surf-yellow-800' },
                       { action: 'remove_content', label: t('adminReports.actionShort.remove_content'),
-                        cls: 'bg-red-900 text-fg-red hover:bg-red-800' },
+                        cls: 'bg-surf-red-900 text-fg-red hover:bg-surf-red-800' },
                       { action: 'escalate', label: t('adminReports.actionShort.escalate'),
-                        cls: 'bg-orange-900 text-fg-orange hover:bg-orange-800' },
+                        cls: 'bg-surf-orange-900 text-fg-orange hover:bg-surf-orange-800' },
                     ].map(({ action, label, cls }) => (
                       <button
                         key={action}
                         onClick={() => handleAction(report.id, action)}
                         disabled={acting === report.id}
                         className={`px-3 py-1.5 rounded-lg text-xs font-semibold
-                          transition disabled:opacity-50 ${cls}`}
+                          transition disabled:opacity-85 ${cls}`}
                       >
                         {acting === report.id ? '...' : label}
                       </button>
@@ -220,12 +220,12 @@ export default function ReportsList() {
                 {/* Reviewed state */}
                 {tab !== 'pending' && report.action_taken && (
                   <div className="shrink-0 text-right">
-                    <p className="text-xs text-gray-500">{t('adminReports.actionTaken')}</p>
+                    <p className="text-xs text-fg-gray-muted">{t('adminReports.actionTaken')}</p>
                     <p className="text-xs text-fg-gray mt-0.5 font-medium">
                       {report.action_taken}
                     </p>
                     {report.reviewed_by_name && (
-                      <p className="text-xs text-gray-600 mt-1">
+                      <p className="text-xs text-fg-gray mt-1">
                         {t('adminReports.by')} {report.reviewed_by_name}
                       </p>
                     )}
@@ -242,7 +242,7 @@ export default function ReportsList() {
           <button
             onClick={() => setPage(p => Math.max(1, p - 1))}
             disabled={page <= 1}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-800 text-fg-gray hover:bg-gray-700 disabled:opacity-50"
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-surf-gray-800 text-fg-gray hover:bg-surf-gray-700 disabled:opacity-85"
           >
             {t('common.previous', { defaultValue: 'Previous' })}
           </button>
@@ -253,7 +253,7 @@ export default function ReportsList() {
           <button
             onClick={() => setPage(p => Math.min(totalPages, p + 1))}
             disabled={page >= totalPages}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-800 text-fg-gray hover:bg-gray-700 disabled:opacity-50"
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-surf-gray-800 text-fg-gray hover:bg-surf-gray-700 disabled:opacity-85"
           >
             {t('common.next', { defaultValue: 'Next' })}
           </button>

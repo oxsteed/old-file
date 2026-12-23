@@ -80,12 +80,12 @@ export default function RestaurantSupportCase() {
         </div>
       )}
       {!loading && !loadError && !supportCase && (
-        <p className="mt-4 text-gray-500">{t('adminRestaurantSupportCase.empty')}</p>
+        <p className="mt-4 text-fg-gray-muted">{t('adminRestaurantSupportCase.empty')}</p>
       )}
       {!loading && !loadError && supportCase && (
         <div className="mt-4 space-y-6">
           <div>
-            <h1 className="text-xl font-bold text-white">
+            <h1 className="text-xl font-bold text-fg-white">
               {supportCase.public_case_number || `#${supportCase.id}`} · {supportCase.title || supportCase.issue_type}
             </h1>
             <p className="mt-1 text-sm text-fg-gray-muted">
@@ -101,58 +101,58 @@ export default function RestaurantSupportCase() {
           </div>
 
           {actionError && (
-            <div className="rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{actionError}</div>
+            <div className="rounded border border-line-red-500/65 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{actionError}</div>
           )}
           {notice && (
-            <div className="rounded border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">{notice}</div>
+            <div className="rounded border border-line-emerald-500/65 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">{notice}</div>
           )}
 
-          <section className="rounded-xl border border-slate-800 bg-slate-900 p-4">
-            <h2 className="mb-3 font-semibold text-white">{t('adminRestaurantSupportCase.replyTitle')}</h2>
+          <section className="rounded-xl border border-line-slate-800 bg-surf-slate-900 p-4">
+            <h2 className="mb-3 font-semibold text-fg-white">{t('adminRestaurantSupportCase.replyTitle')}</h2>
             <p className="mb-2 text-xs text-fg-gray-muted">{t('adminRestaurantSupportCase.replyNote')}</p>
             <textarea
               value={reply}
               onChange={(event) => setReply(event.target.value)}
               rows={4}
-              className="w-full rounded-lg bg-slate-800 px-3 py-2 text-sm text-white"
+              className="w-full rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white"
             />
             <button
               type="button"
               disabled={busy || !reply.trim()}
               onClick={sendReply}
-              className="mt-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              className="mt-2 rounded-lg bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid disabled:opacity-85"
             >
               {t('adminRestaurantSupportCase.sendReply')}
             </button>
           </section>
 
-          <section className="rounded-xl border border-slate-800 bg-slate-900 p-4">
-            <h2 className="mb-3 font-semibold text-white">{t('adminRestaurantSupportCase.actionsTitle')}</h2>
+          <section className="rounded-xl border border-line-slate-800 bg-surf-slate-900 p-4">
+            <h2 className="mb-3 font-semibold text-fg-white">{t('adminRestaurantSupportCase.actionsTitle')}</h2>
             <div className="flex flex-wrap items-center gap-2">
               <input
                 value={assignTo}
                 onChange={(event) => setAssignTo(event.target.value)}
                 placeholder={t('adminRestaurantSupportCase.assignPlaceholder')}
-                className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white"
+                className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white"
               />
-              <button type="button" disabled={busy} onClick={() => runAction('/assign', { assignedToUserId: assignTo || null }, 'adminRestaurantSupportCase.assigned')} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
+              <button type="button" disabled={busy} onClick={() => runAction('/assign', { assignedToUserId: assignTo || null }, 'adminRestaurantSupportCase.assigned')} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
                 {t('adminRestaurantSupportCase.assign')}
               </button>
-              <button type="button" disabled={busy} onClick={() => setConfirm({ action: 'escalate', title: t('adminRestaurantSupportCase.escalate'), body: { ownerType: 'oxsteed' } })} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
+              <button type="button" disabled={busy} onClick={() => setConfirm({ action: 'escalate', title: t('adminRestaurantSupportCase.escalate'), body: { ownerType: 'oxsteed' } })} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
                 {t('adminRestaurantSupportCase.escalate')}
               </button>
-              <button type="button" disabled={busy} onClick={() => setConfirm({ action: 'deescalate', title: t('adminRestaurantSupportCase.deescalate'), body: {} })} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
+              <button type="button" disabled={busy} onClick={() => setConfirm({ action: 'deescalate', title: t('adminRestaurantSupportCase.deescalate'), body: {} })} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
                 {t('adminRestaurantSupportCase.deescalate')}
               </button>
-              <button type="button" disabled={busy} onClick={() => setConfirm({ action: 'close', title: t('adminRestaurantSupportCase.close'), body: {} })} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
+              <button type="button" disabled={busy} onClick={() => setConfirm({ action: 'close', title: t('adminRestaurantSupportCase.close'), body: {} })} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
                 {t('adminRestaurantSupportCase.close')}
               </button>
-              <button type="button" disabled={busy} onClick={() => runAction('/reopen', {}, 'adminRestaurantSupportCase.reopened')} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
+              <button type="button" disabled={busy} onClick={() => runAction('/reopen', {}, 'adminRestaurantSupportCase.reopened')} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
                 {t('adminRestaurantSupportCase.reopen')}
               </button>
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <select value={approveResolution} onChange={(event) => setApproveResolution(event.target.value)} className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white">
+              <select value={approveResolution} onChange={(event) => setApproveResolution(event.target.value)} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white">
                 <option value="">{t('adminRestaurantSupportCase.approvePlaceholder')}</option>
                 {['refund', 'partial_refund', 'store_credit', 'apology_only', 'replacement'].map((value) => (
                   <option key={value} value={value}>{value}</option>
@@ -163,26 +163,26 @@ export default function RestaurantSupportCase() {
                 onChange={(event) => setApproveAmount(event.target.value.replace(/[^0-9]/g, ''))}
                 placeholder={t('adminRestaurantSupportCase.amountPlaceholder')}
                 inputMode="numeric"
-                className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white"
+                className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white"
               />
               <button
                 type="button"
                 disabled={busy || !approveResolution}
                 onClick={() => setConfirm({ action: 'approve', title: t('adminRestaurantSupportCase.approve'), body: { resolution: approveResolution, amountCents: approveAmount ? Number(approveAmount) : null } })}
-                className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong"
+                className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong"
               >
                 {t('adminRestaurantSupportCase.approve')}
               </button>
             </div>
-            <p className="mt-2 text-xs text-gray-500">{t('adminRestaurantSupportCase.approveNote')}</p>
+            <p className="mt-2 text-xs text-fg-gray-muted">{t('adminRestaurantSupportCase.approveNote')}</p>
           </section>
 
-          <section className="rounded-xl border border-slate-800 bg-slate-900 p-4">
-            <h2 className="mb-3 font-semibold text-white">{t('adminRestaurantSupportCase.messagesTitle')}</h2>
-            {messages.length === 0 && <p className="text-sm text-gray-500">{t('adminRestaurantSupportCase.noMessages')}</p>}
+          <section className="rounded-xl border border-line-slate-800 bg-surf-slate-900 p-4">
+            <h2 className="mb-3 font-semibold text-fg-white">{t('adminRestaurantSupportCase.messagesTitle')}</h2>
+            {messages.length === 0 && <p className="text-sm text-fg-gray-muted">{t('adminRestaurantSupportCase.noMessages')}</p>}
             <div className="space-y-3">
               {messages.map((message) => (
-                <div key={message.id} className="rounded-lg bg-slate-800 p-3">
+                <div key={message.id} className="rounded-lg bg-surf-slate-800 p-3">
                   <p className="text-xs text-fg-gray-muted">
                     {message.sender_type} · {adminDateTime(message.created_at)}
                     {message.internal_note ? ` · ${t('adminRestaurantSupportCase.internalNote')}` : ''}
@@ -194,8 +194,8 @@ export default function RestaurantSupportCase() {
           </section>
 
           {events.length > 0 && (
-            <section className="rounded-xl border border-slate-800 bg-slate-900 p-4">
-              <h2 className="mb-3 font-semibold text-white">{t('adminRestaurantSupportCase.eventsTitle')}</h2>
+            <section className="rounded-xl border border-line-slate-800 bg-surf-slate-900 p-4">
+              <h2 className="mb-3 font-semibold text-fg-white">{t('adminRestaurantSupportCase.eventsTitle')}</h2>
               <div className="space-y-2">
                 {events.map((event) => (
                   <p key={event.id} className="text-xs text-fg-gray-muted">

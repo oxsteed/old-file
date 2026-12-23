@@ -45,8 +45,8 @@ function PerItemSaveCallout({ section }) {
   const key = perItemSaveKeyForSection(section);
   if (!key) return null;
   return (
-    <div className="rounded-xl border border-orange-500/30 bg-orange-500/10 p-3 text-sm text-fg-gray mb-4" role="note">
-      <span className="font-bold text-white">{t('profileStudio.perItemSaveLabel')}</span>{' '}
+    <div className="rounded-xl border border-line-orange-500/65 bg-orange-500/10 p-3 text-sm text-fg-gray mb-4" role="note">
+      <span className="font-bold text-fg-white">{t('profileStudio.perItemSaveLabel')}</span>{' '}
       {t(key)}
     </div>
   );
@@ -677,7 +677,7 @@ export default function EditProfileTab() {
       href={publicHref}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500/10 text-fg-orange-muted hover:bg-orange-500/20 transition border border-orange-500/30 text-sm font-semibold whitespace-nowrap" data-track="ui.c78adb519b.1"
+      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500/10 text-fg-orange-muted hover:bg-orange-500/20 transition border border-line-orange-500/65 text-sm font-semibold whitespace-nowrap" data-track="ui.c78adb519b.1"
     >
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/>
@@ -687,7 +687,7 @@ export default function EditProfileTab() {
     </a>
   ) : null;
 
-  if (loading) return <div className="py-16 text-center text-gray-500 text-sm">{t('helperDashboard.loadingProfile')}</div>;
+  if (loading) return <div className="py-16 text-center text-fg-gray-muted text-sm">{t('helperDashboard.loadingProfile')}</div>;
   if (loadError) return (
     <div className="py-16 text-center space-y-3" role="alert">
       <p className="text-gray-700 dark:text-gray-400 text-sm">{t('helperDashboard.failedLoadProfile')}</p>
@@ -721,7 +721,7 @@ export default function EditProfileTab() {
             if (s) toast.error(s);
           }}
         />
-        <div className="mt-5 rounded-xl border border-gray-800 bg-gray-900/60 p-4">
+        <div className="mt-5 rounded-xl border border-line-gray-800 bg-surf-gray-900/60 p-4">
           <ProfileSlugField
             type="helper"
             initialSlug={profileSlug}
@@ -732,7 +732,7 @@ export default function EditProfileTab() {
             <button
               type="button"
               onClick={copyProfileLink}
-              className="mt-3 text-xs font-semibold px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-fg-gray transition"
+              className="mt-3 text-xs font-semibold px-4 py-2 rounded-lg bg-surf-gray-800 hover:bg-surf-gray-700 text-fg-gray transition"
               data-track="ui.c78adb519b.16"
             >
               {t('profileStudio.copyLink')}
@@ -762,14 +762,14 @@ export default function EditProfileTab() {
         <Input label={t('helperDashboard.tagline')} value={core.profile_headline}
           onChange={e => setCore({ ...core, profile_headline: e.target.value })}
           placeholder={t('helperDashboard.taglinePlaceholder')} maxLength={280} />
-        <p className="text-right text-xs text-gray-500 -mt-2">
+        <p className="text-right text-xs text-fg-gray-muted -mt-2">
           {t('profileStudio.charCount', { count: (core.profile_headline || '').length, max: 280 })}
         </p>
         <Textarea label={t('helperDashboard.bio')} rows={5} value={core.bio_long}
           onChange={e => setCore({ ...core, bio_long: e.target.value })}
           placeholder={t('helperDashboard.bioPlaceholder')} maxLength={1500} />
         <WritingAssistant value={core.bio_long} onChange={(bio_long) => setCore((c) => ({ ...c, bio_long }))} surface="profiles" />
-        <p className="text-right text-xs text-gray-500 -mt-2">
+        <p className="text-right text-xs text-fg-gray-muted -mt-2">
           {t('profileStudio.charCount', { count: (core.bio_long || '').length, max: 1500 })}
         </p>
         <div className="grid grid-cols-2 gap-3">
@@ -791,7 +791,7 @@ export default function EditProfileTab() {
             onChange={e => setCore({ ...core, service_state: e.target.value })} placeholder="TX" maxLength={2} />
         </div>
         <div>
-          <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500 mb-1.5">
+          <label className="block text-[10px] uppercase tracking-widest font-semibold text-fg-gray-muted mb-1.5">
             {t('helperDashboard.serviceRadius')}
             {' · '}
             {core.service_radius_miles === '' || core.service_radius_miles == null ? t('profileStudio.radiusNotSet') : t('profileStudio.radiusMiles', { miles: Number(core.service_radius_miles) })}
@@ -841,10 +841,10 @@ export default function EditProfileTab() {
     const renderDetailList = (field, titleKey, emptyKey, addKey) => (
       <div>
         <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-wider mb-2">{t(titleKey)}</p>
-        {(core[field] || []).length === 0 && <p className="text-gray-600 text-sm mb-2">{t(emptyKey)}</p>}
+        {(core[field] || []).length === 0 && <p className="text-fg-gray text-sm mb-2">{t(emptyKey)}</p>}
         <div className="space-y-2 mb-3">
           {(core[field] || []).map((item, i) => (
-            <div key={i} className="p-3 bg-gray-800 rounded-xl border border-gray-700 space-y-3">
+            <div key={i} className="p-3 bg-surf-gray-800 rounded-xl border border-line-gray-700 space-y-3">
               <Input label={t('helperDashboard.licenseName')} value={item.name || ''}
                 onChange={e => updateDetailItem(field, i, { name: e.target.value })}
                 maxLength={100} required />
@@ -899,14 +899,14 @@ export default function EditProfileTab() {
             <div
               className={`rounded-xl border p-3 text-sm ${
                 verified
-                  ? 'border-emerald-700/50 bg-emerald-950/30 text-fg-gray'
-                  : 'border-amber-700/50 bg-amber-950/30 text-fg-gray'
+                  ? 'border-emerald-700/50 bg-emerald-500/12 text-fg-gray'
+                  : 'border-amber-700/50 bg-amber-500/12 text-fg-gray'
               }`}
               role="note"
             >
               {verified ? (
                 <p>
-                  <span className="font-bold text-white">{t('profileStudio.verifiedIdLine')}</span>{' '}
+                  <span className="font-bold text-fg-white">{t('profileStudio.verifiedIdLine')}</span>{' '}
                   {checks.background === 'verified'
                     ? t('profileStudio.bgCheckedLine')
                     : t('profileStudio.bgPendingLine')}
@@ -939,10 +939,10 @@ export default function EditProfileTab() {
     sectionBody = (
       <>
         <PerItemSaveCallout section="services" />
-        {services.length === 0 && <p className="text-gray-600 text-sm mb-4">{t('helperDashboard.noServices')}</p>}
+        {services.length === 0 && <p className="text-fg-gray text-sm mb-4">{t('helperDashboard.noServices')}</p>}
         <div className="space-y-2 mb-5">
           {services.map(s => (
-            <div key={s.id} className="p-3 bg-gray-800 rounded-xl border border-gray-700">
+            <div key={s.id} className="p-3 bg-surf-gray-800 rounded-xl border border-line-gray-700">
               {editingServiceId === s.id ? (
                 <form onSubmit={saveEditService} className="space-y-3" data-track="ui.c78adb519b.4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -984,8 +984,8 @@ export default function EditProfileTab() {
               ) : (
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-white">{s.name}</p>
-                    <p className="text-xs text-gray-500">{s.category} · ${s.price} / {s.price_unit}</p>
+                    <p className="text-sm font-semibold text-fg-white">{s.name}</p>
+                    <p className="text-xs text-fg-gray-muted">{s.category} · ${s.price} / {s.price_unit}</p>
                     {s.description && <p className="text-xs text-fg-gray-muted mt-1">{s.description}</p>}
                   </div>
                   <div className="flex flex-shrink-0 gap-2">
@@ -997,7 +997,7 @@ export default function EditProfileTab() {
             </div>
           ))}
         </div>
-        <form onSubmit={addService} className="space-y-3 border-t border-gray-800 pt-4" data-track="ui.c78adb519b.6">
+        <form onSubmit={addService} className="space-y-3 border-t border-line-gray-800 pt-4" data-track="ui.c78adb519b.6">
           <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-wider">{t('helperDashboard.addServiceHeader')}</p>
           <Input label={t('helperDashboard.serviceName')} value={newSvc.name}
             onChange={e => setNewSvc({ ...newSvc, name: e.target.value })}
@@ -1039,12 +1039,12 @@ export default function EditProfileTab() {
     sectionBody = (
       <>
         <PerItemSaveCallout section="skills" />
-        {skills.length === 0 && <p className="text-gray-600 text-sm mb-4">{t('helperDashboard.noSkills')}</p>}
+        {skills.length === 0 && <p className="text-fg-gray text-sm mb-4">{t('helperDashboard.noSkills')}</p>}
         <SkillChipList skills={skills} onRemove={deleteSkill} />
         {skills.length > 0 && (
-          <p className="text-xs text-gray-500 mb-4">{t('profileStudio.endorsementsNote')}</p>
+          <p className="text-xs text-fg-gray-muted mb-4">{t('profileStudio.endorsementsNote')}</p>
         )}
-        <form onSubmit={addSkill} className="space-y-3 border-t border-gray-800 pt-4" data-track="ui.c78adb519b.11">
+        <form onSubmit={addSkill} className="space-y-3 border-t border-line-gray-800 pt-4" data-track="ui.c78adb519b.11">
           <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-wider">{t('helperDashboard.addSkillHeader')}</p>
           <Select label={t('helperDashboard.skillCategory')} value={newSkill.category_id}
             onChange={e => setNewSkill({ ...newSkill, category_id: e.target.value })} required>
@@ -1066,10 +1066,10 @@ export default function EditProfileTab() {
     sectionBody = (
       <>
         <PerItemSaveCallout section="faqs" />
-        {faqs.length === 0 && <p className="text-gray-600 text-sm mb-4">{t('helperDashboard.noFaqs')}</p>}
+        {faqs.length === 0 && <p className="text-fg-gray text-sm mb-4">{t('helperDashboard.noFaqs')}</p>}
         <div className="space-y-2 mb-5">
           {faqs.map(f => (
-            <div key={f.id} className="p-3 bg-gray-800 rounded-xl border border-gray-700">
+            <div key={f.id} className="p-3 bg-surf-gray-800 rounded-xl border border-line-gray-700">
               {editingFaqId === f.id ? (
                 <form onSubmit={saveEditFaq} className="space-y-3" data-track="ui.c78adb519b.8">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1088,19 +1088,19 @@ export default function EditProfileTab() {
               ) : (
                 <>
                   <div className="flex justify-between items-start gap-2">
-                    <p className="text-sm font-semibold text-white">{f.question}</p>
+                    <p className="text-sm font-semibold text-fg-white">{f.question}</p>
                     <div className="flex flex-shrink-0 gap-2">
                       <Btn variant="secondary" type="button" onClick={() => beginEditFaq(f)}>{t('common.edit')}</Btn>
                       <Btn variant="danger" type="button" onClick={() => deleteFaq(f.id)}>{t('helperDashboard.delete')}</Btn>
                     </div>
                   </div>
-                  <p className="text-xs text-gray-500 mt-1 leading-relaxed">{f.answer}</p>
+                  <p className="text-xs text-fg-gray-muted mt-1 leading-relaxed">{f.answer}</p>
                 </>
               )}
             </div>
           ))}
         </div>
-        <form onSubmit={addFaq} className="space-y-3 border-t border-gray-800 pt-4" data-track="ui.c78adb519b.9">
+        <form onSubmit={addFaq} className="space-y-3 border-t border-line-gray-800 pt-4" data-track="ui.c78adb519b.9">
           <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-wider">{t('helperDashboard.addFaqHeader')}</p>
           <Input label={t('helperDashboard.questionLabel')} value={newFaq.question}
             onChange={e => setNewFaq({ ...newFaq, question: e.target.value })}
@@ -1115,10 +1115,10 @@ export default function EditProfileTab() {
     sectionBody = (
       <>
         <PerItemSaveCallout section="policies" />
-        {policies.length === 0 && <p className="text-gray-600 text-sm mb-4">{t('helperDashboard.noPolicies')}</p>}
+        {policies.length === 0 && <p className="text-fg-gray text-sm mb-4">{t('helperDashboard.noPolicies')}</p>}
         <div className="space-y-2 mb-5">
           {policies.map(p => (
-            <div key={p.id} className="p-3 bg-gray-800 rounded-xl border border-gray-700">
+            <div key={p.id} className="p-3 bg-surf-gray-800 rounded-xl border border-line-gray-700">
               {editingPolicyId === p.id ? (
                 <form onSubmit={saveEditPolicy} className="space-y-3" data-track="ui.c78adb519b.10" data-track-private>
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1144,19 +1144,19 @@ export default function EditProfileTab() {
               ) : (
                 <>
                   <div className="flex justify-between items-start gap-2">
-                    <p className="text-sm font-semibold text-white">{p.title}</p>
+                    <p className="text-sm font-semibold text-fg-white">{p.title}</p>
                     <div className="flex flex-shrink-0 gap-2">
                       <Btn variant="secondary" type="button" onClick={() => beginEditPolicy(p)}>{t('common.edit')}</Btn>
                       <Btn variant="danger" type="button" onClick={() => deletePolicy(p.id)}>{t('helperDashboard.delete')}</Btn>
                     </div>
                   </div>
-                  <p className="text-xs text-gray-500 mt-1 leading-relaxed">{p.content}</p>
+                  <p className="text-xs text-fg-gray-muted mt-1 leading-relaxed">{p.content}</p>
                 </>
               )}
             </div>
           ))}
         </div>
-        <form onSubmit={addPolicy} className="space-y-3 border-t border-gray-800 pt-4" data-track="ui.c78adb519b.11" data-track-private>
+        <form onSubmit={addPolicy} className="space-y-3 border-t border-line-gray-800 pt-4" data-track="ui.c78adb519b.11" data-track-private>
           <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-wider">{t('helperDashboard.addPolicyHeader')}</p>
           <Input label={t('helperDashboard.policyTitle')} value={newPol.title}
             onChange={e => setNewPol({ ...newPol, title: e.target.value })}
@@ -1180,32 +1180,32 @@ export default function EditProfileTab() {
     sectionBody = (
       <>
         <PerItemSaveCallout section="gallery" />
-        {gallery.length === 0 && <p className="text-gray-600 text-sm mb-4">{t('helperDashboard.noPhotos')}</p>}
+        {gallery.length === 0 && <p className="text-fg-gray text-sm mb-4">{t('helperDashboard.noPhotos')}</p>}
         <p className="text-xs text-gray-700 dark:text-gray-400 mb-3">{t('helperDashboard.galleryCount', { count: gallery.length, max: 30 })}</p>
         {gallery.length >= 30 && <p className="text-xs text-amber-700 dark:text-amber-400 mb-3" role="note">{t('helperDashboard.galleryFull')}</p>}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5">
           {gallery.map(g => (
-            <div key={g.id} className="relative group rounded-xl overflow-hidden bg-gray-800 border border-gray-700 aspect-square flex items-center justify-center">
+            <div key={g.id} className="relative group rounded-xl overflow-hidden bg-surf-gray-800 border border-line-gray-700 aspect-square flex items-center justify-center">
               {!failedImages[g.id] ? (
                 <img src={g.url} alt={g.caption || t('helperDashboard.workPhoto')} className="w-full h-full object-cover"
                   onError={() => setFailedImages(p => ({ ...p, [g.id]: true }))} />
               ) : (
-                <div className="absolute inset-0 flex items-center justify-center bg-gray-700 text-fg-gray-muted text-xs text-center p-2">
+                <div className="absolute inset-0 flex items-center justify-center bg-surf-gray-700 text-fg-gray-muted text-xs text-center p-2">
                   <span>{t('helperDashboard.imageLoadError') || 'Image failed to load'}</span>
                 </div>
               )}
               <button type="button" onClick={() => deleteImage(g.id)}
                 aria-label={t('helperDashboard.removePhoto')}
-                className="absolute top-1.5 end-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition w-6 h-6 bg-red-500 rounded-full flex items-center justify-center text-white text-xs font-bold z-10" data-track="ui.c78adb519b.12">
+                className="absolute top-1.5 end-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition w-6 h-6 bg-solid-red rounded-full flex items-center justify-center text-on-solid text-xs font-bold z-10" data-track="ui.c78adb519b.12">
                 ×
               </button>
               {g.caption && (
-                <p className="absolute bottom-0 inset-x-0 bg-black/50 text-white text-[10px] px-2 py-1 truncate">{g.caption}</p>
+                <p className="absolute bottom-0 inset-x-0 bg-black/50 text-fg-white text-[10px] px-2 py-1 truncate">{g.caption}</p>
               )}
             </div>
           ))}
         </div>
-        <div className="border-t border-gray-800 pt-4 mb-4">
+        <div className="border-t border-line-gray-800 pt-4 mb-4">
           <label className="block text-xs font-semibold text-gray-700 dark:text-gray-400 uppercase tracking-wider mb-2">{t('profileStudio.uploadPhoto')}</label>
           <input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploadingImage || gallery.length >= 30}
             aria-label={t('profileStudio.uploadPhoto')}
@@ -1226,7 +1226,7 @@ export default function EditProfileTab() {
               } finally { setUploadingImage(false); e.target.value = ''; }
             }} />
         </div>
-        <form onSubmit={addImage} className="space-y-3 border-t border-gray-800 pt-4" data-track="ui.c78adb519b.13">
+        <form onSubmit={addImage} className="space-y-3 border-t border-line-gray-800 pt-4" data-track="ui.c78adb519b.13">
           <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-wider">{t('helperDashboard.addPhotoHeader')}</p>
           <Input label={t('helperDashboard.imageUrl')} type="url" value={newImg.url}
             onChange={e => setNewImg({ ...newImg, url: e.target.value })}
@@ -1242,10 +1242,10 @@ export default function EditProfileTab() {
     sectionBody = (
       <>
         {/* PS-7: draft/publish listing toggle */}
-        <div className={`mb-5 rounded-xl border p-4 ${isListed ? 'border-emerald-700/50 bg-emerald-950/30' : 'border-gray-800 bg-gray-900/60'}`}>
+        <div className={`mb-5 rounded-xl border p-4 ${isListed ? 'border-emerald-700/50 bg-emerald-500/12' : 'border-line-gray-800 bg-surf-gray-900/60'}`}>
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-semibold text-white">{t('helperDashboard.listProfilePublicly')}</p>
+              <p className="text-sm font-semibold text-fg-white">{t('helperDashboard.listProfilePublicly')}</p>
               <p className="text-xs text-fg-gray-muted mt-0.5">
                 {isListed ? t('helperDashboard.listingStatePublished') : t('helperDashboard.listingStateDraft')}
               </p>
@@ -1257,7 +1257,7 @@ export default function EditProfileTab() {
               aria-pressed={isListed}
               aria-label={t('helperDashboard.listProfilePublicly')}
               className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors ${
-                isListed ? 'bg-emerald-600' : 'bg-gray-700'
+                isListed ? 'bg-emerald-600' : 'bg-surf-gray-700'
               } ${listingSaving ? 'opacity-50 cursor-wait' : ''}`} data-track="ui.c78adb519b.14"
             >
               <span
@@ -1278,13 +1278,13 @@ export default function EditProfileTab() {
             { key: 'show_hours', label: t('helperDashboard.sectionAvailability') },
             { key: 'show_reviews', label: t('profileStudio.showReviews') },
           ].map(({ key, label }) => (
-            <div key={key} className="flex items-center justify-between p-3 bg-gray-800/40 rounded-lg border border-gray-700/40">
+            <div key={key} className="flex items-center justify-between p-3 bg-surf-gray-800/40 rounded-lg border border-line-gray-700/70">
               <label className="text-sm font-medium text-fg-gray">{label}</label>
               <button
                 type="button"
                 onClick={() => toggleVisibility(key)}
                 className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                  visibility[key] ? 'bg-emerald-600' : 'bg-gray-700'
+                  visibility[key] ? 'bg-emerald-600' : 'bg-surf-gray-700'
                 }`} data-track="ui.c78adb519b.15"
               >
                 <span

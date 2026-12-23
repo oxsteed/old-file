@@ -94,7 +94,7 @@ export default function ImpersonationBanner() {
       ref={bannerRef}
       className="ox-impersonation-banner fixed top-0 start-0 end-0 flex items-center justify-between
                  gap-3 px-4 py-2.5
-                 bg-orange-500 text-white text-sm font-semibold shadow-lg"
+                 bg-orange-500 text-fg-white text-sm font-semibold shadow-lg"
       role="alert"
       aria-live="polite"
     >
@@ -114,8 +114,8 @@ export default function ImpersonationBanner() {
       <button
         onClick={handleExit}
         className="shrink-0 flex items-center gap-1.5 px-3 py-1
-                   bg-white/20 hover:bg-white/30 rounded-lg
-                   transition text-white text-xs font-bold whitespace-nowrap"
+                   bg-veil/20 hover:bg-veil/30 rounded-lg
+                   transition text-fg-white text-xs font-bold whitespace-nowrap"
         aria-label={t('impersonation.exitAria')}
       >
         <LogOut size={13} />

@@ -153,7 +153,7 @@ export default function MoneyApprovals() {
     <div className="p-8 max-w-6xl">
       <div className="flex items-start justify-between mb-2">
         <div>
-          <h1 className="text-2xl font-bold text-white flex items-center gap-2">
+          <h1 className="text-2xl font-bold text-fg-white flex items-center gap-2">
             <ShieldCheck className="text-fg-emerald-muted" size={24} />
             {t('adminMoneyApprovals.title')}
           </h1>
@@ -162,7 +162,7 @@ export default function MoneyApprovals() {
         <button
           onClick={load}
           disabled={loading}
-          className="flex items-center gap-2 rounded border border-gray-600 px-3 py-2 text-sm text-fg-gray hover:bg-gray-700 disabled:opacity-50"
+          className="flex items-center gap-2 rounded border border-line-gray-600 px-3 py-2 text-sm text-fg-gray hover:bg-surf-gray-700 disabled:opacity-85"
         >
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           {t('adminMoneyApprovals.refresh')}
@@ -170,27 +170,27 @@ export default function MoneyApprovals() {
       </div>
 
       {notice && (
-        <div className="mb-4 flex items-center gap-2 rounded border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">
+        <div className="mb-4 flex items-center gap-2 rounded border border-line-emerald-500/65 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">
           <CheckCircle2 size={16} /> {notice}
         </div>
       )}
       {loadError && (
-        <div className="mb-4 flex items-center gap-2 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">
+        <div className="mb-4 flex items-center gap-2 rounded border border-line-red-500/65 bg-red-500/10 px-4 py-3 text-sm text-fg-red">
           <AlertTriangle size={16} /> {loadError}
         </div>
       )}
 
       {loading ? (
-        <p className="text-gray-500 py-8 text-center">{t('adminMoneyApprovals.loading')}</p>
+        <p className="text-fg-gray-muted py-8 text-center">{t('adminMoneyApprovals.loading')}</p>
       ) : approvals.length === 0 ? (
-        <div className="rounded border border-gray-700 bg-gray-800/50 px-6 py-10 text-center text-fg-gray-muted">
+        <div className="rounded border border-line-gray-700 bg-surf-gray-800/50 px-6 py-10 text-center text-fg-gray-muted">
           {t('adminMoneyApprovals.empty')}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded border border-gray-700">
+        <div className="overflow-x-auto rounded border border-line-gray-700">
           <table className="w-full text-sm">
             <thead>
-              <tr className="bg-gray-800/80 text-left text-fg-gray">
+              <tr className="bg-surf-gray-800/80 text-left text-fg-gray">
                 <th className="px-4 py-3 font-medium">{t('adminMoneyApprovals.type')}</th>
                 <th className="px-4 py-3 font-medium">{t('adminMoneyApprovals.subject')}</th>
                 <th className="px-4 py-3 font-medium">{t('adminMoneyApprovals.reason')}</th>
@@ -206,7 +206,7 @@ export default function MoneyApprovals() {
                 const own = isOwn(approval);
                 const busy = busyId === approval.id;
                 return (
-                  <tr key={approval.id} className="border-t border-gray-700/60 text-fg-gray-strong">
+                  <tr key={approval.id} className="border-t border-line-gray-700/86 text-fg-gray-strong">
                     <td className="px-4 py-3">
                       {MOVEMENT_TYPE_LABELS[approval.movementType]
                         ? t(MOVEMENT_TYPE_LABELS[approval.movementType])
@@ -215,7 +215,7 @@ export default function MoneyApprovals() {
                     <td className="px-4 py-3 text-sm">{approval.resolvedSubject || t('adminMoneyApprovals.subjectUnknown')}{approval.subjectStatus ? ` (${approval.subjectStatus})` : ''}</td>
                     <td className="px-4 py-3 text-sm text-fg-gray">{approval.movementReason || '—'}</td>
                     <td className="px-4 py-3 font-mono text-xs">{approval.referenceKey}</td>
-                    <td className="px-4 py-3 font-semibold text-white">
+                    <td className="px-4 py-3 font-semibold text-fg-white">
                       {NO_AMOUNT_MOVEMENT_TYPES.has(approval.movementType)
                         ? '—'
                         : formatMoney(approval.amountCents, approval.currencyCode)}
@@ -235,14 +235,14 @@ export default function MoneyApprovals() {
                           onClick={() => handleApprove(approval)}
                           disabled={busy || own}
                           title={own ? t('adminMoneyApprovals.cannotApproveOwn') : undefined}
-                          className="flex items-center gap-1 rounded bg-emerald-600 px-3 py-1.5 text-white hover:bg-emerald-700 disabled:opacity-40"
+                          className="flex items-center gap-1 rounded bg-solid-emerald px-3 py-1.5 text-on-solid hover:bg-solid-emerald-hover disabled:opacity-85"
                         >
                           <CheckCircle2 size={14} /> {t('adminMoneyApprovals.approve')}
                         </button>
                         <button
                           onClick={() => handleReject(approval)}
                           disabled={busy}
-                          className="flex items-center gap-1 rounded border border-red-500/50 px-3 py-1.5 text-fg-red hover:bg-red-500/10 disabled:opacity-40"
+                          className="flex items-center gap-1 rounded border border-line-red-500/85 px-3 py-1.5 text-fg-red hover:bg-red-500/10 disabled:opacity-85"
                         >
                           <XCircle size={14} /> {t('adminMoneyApprovals.reject')}
                         </button>
@@ -255,7 +255,7 @@ export default function MoneyApprovals() {
           </table>
         </div>
       )}
-      <p className="mt-4 text-xs text-gray-500">{t('adminMoneyApprovals.thresholdNote')}</p>
+      <p className="mt-4 text-xs text-fg-gray-muted">{t('adminMoneyApprovals.thresholdNote')}</p>
       <AuditQueuePager offset={offset} limit={50} total={total} busy={loading || !!busyId} onChange={setOffset} />
     </div>
   );

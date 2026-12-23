@@ -20,7 +20,7 @@ function SettingsTabs({ activeTab, setActiveTab }) {
   ];
 
   return (
-    <div className="flex gap-4 mb-8 border-b border-gray-700 overflow-x-auto">
+    <div className="flex gap-4 mb-8 border-b border-line-gray-700 overflow-x-auto">
       {tabs.map(tab => {
         const Icon = tab.icon;
         return (
@@ -29,7 +29,7 @@ function SettingsTabs({ activeTab, setActiveTab }) {
             onClick={() => setActiveTab(tab.id)}
             className={`flex items-center gap-2 px-4 py-3 border-b-2 transition ${
               activeTab === tab.id
-                ? 'border-orange-500 text-fg-orange-muted'
+                ? 'border-line-orange-500 text-fg-orange-muted'
                 : 'border-transparent text-fg-gray-muted hover:text-fg-gray'
             }`}
           >
@@ -65,8 +65,8 @@ function GeneralSettings({ settings, onUpdate }) {
           type="text"
           value={formData.company_name}
           onChange={e => setFormData({ ...formData, company_name: e.target.value })}
-          className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white
-                     focus:outline-none focus:border-orange-500"
+          className="w-full px-4 py-2 bg-surf-gray-700 border border-line-gray-600 rounded-lg text-fg-white
+                     focus:outline-none focus:border-line-orange-500"
         />
       </div>
 
@@ -77,8 +77,8 @@ function GeneralSettings({ settings, onUpdate }) {
             type="email"
             value={formData.support_email}
             onChange={e => setFormData({ ...formData, support_email: e.target.value })}
-            className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white
-                       focus:outline-none focus:border-orange-500"
+            className="w-full px-4 py-2 bg-surf-gray-700 border border-line-gray-600 rounded-lg text-fg-white
+                       focus:outline-none focus:border-line-orange-500"
           />
         </div>
 
@@ -88,8 +88,8 @@ function GeneralSettings({ settings, onUpdate }) {
             type="tel"
             value={formData.support_phone}
             onChange={e => setFormData({ ...formData, support_phone: e.target.value })}
-            className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white
-                       focus:outline-none focus:border-orange-500"
+            className="w-full px-4 py-2 bg-surf-gray-700 border border-line-gray-600 rounded-lg text-fg-white
+                       focus:outline-none focus:border-line-orange-500"
           />
         </div>
       </div>
@@ -100,8 +100,8 @@ function GeneralSettings({ settings, onUpdate }) {
           <select
             value={formData.timezone}
             onChange={e => setFormData({ ...formData, timezone: e.target.value })}
-            className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white
-                       focus:outline-none focus:border-orange-500"
+            className="w-full px-4 py-2 bg-surf-gray-700 border border-line-gray-600 rounded-lg text-fg-white
+                       focus:outline-none focus:border-line-orange-500"
           >
             <option value="UTC">UTC</option>
             <option value="EST">{t('adminSupportSettings.timezoneEastern')}</option>
@@ -116,8 +116,8 @@ function GeneralSettings({ settings, onUpdate }) {
           <select
             value={formData.language}
             onChange={e => setFormData({ ...formData, language: e.target.value })}
-            className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white
-                       focus:outline-none focus:border-orange-500"
+            className="w-full px-4 py-2 bg-surf-gray-700 border border-line-gray-600 rounded-lg text-fg-white
+                       focus:outline-none focus:border-line-orange-500"
           >
             <option value="en">{t('adminSupportSettings.languageEnglish')}</option>
             <option value="es">{t('adminSupportSettings.languageSpanish')}</option>
@@ -129,8 +129,8 @@ function GeneralSettings({ settings, onUpdate }) {
 
       <button
         onClick={handleSave}
-        className="flex items-center gap-2 px-4 py-2 bg-orange-600 hover:bg-orange-700
-                   text-white rounded-lg transition font-medium"
+        className="flex items-center gap-2 px-4 py-2 bg-orange-600 hover:bg-surf-orange-700
+                   text-fg-white rounded-lg transition font-medium"
       >
         <Save size={16} />
         {t('adminSupportSettings.saveChanges')}
@@ -157,8 +157,8 @@ function NotificationSettings({ settings, onUpdate }) {
 
   return (
     <div className="space-y-4">
-      <div className="bg-gray-700 rounded-lg p-4 space-y-3">
-        <h3 className="text-white font-semibold">{t('adminSupportSettings.notificationChannels')}</h3>
+      <div className="bg-surf-gray-700 rounded-lg p-4 space-y-3">
+        <h3 className="text-fg-white font-semibold">{t('adminSupportSettings.notificationChannels')}</h3>
 
         <label className="flex items-center gap-3 cursor-pointer">
           <input
@@ -191,8 +191,8 @@ function NotificationSettings({ settings, onUpdate }) {
         </label>
       </div>
 
-      <div className="bg-gray-700 rounded-lg p-4 space-y-3">
-        <h3 className="text-white font-semibold">{t('adminSupportSettings.eventNotifications')}</h3>
+      <div className="bg-surf-gray-700 rounded-lg p-4 space-y-3">
+        <h3 className="text-fg-white font-semibold">{t('adminSupportSettings.eventNotifications')}</h3>
 
         <label className="flex items-center gap-3 cursor-pointer">
           <input
@@ -227,8 +227,8 @@ function NotificationSettings({ settings, onUpdate }) {
 
       <button
         onClick={handleSave}
-        className="flex items-center gap-2 px-4 py-2 bg-orange-600 hover:bg-orange-700
-                   text-white rounded-lg transition font-medium"
+        className="flex items-center gap-2 px-4 py-2 bg-orange-600 hover:bg-surf-orange-700
+                   text-fg-white rounded-lg transition font-medium"
       >
         <Save size={16} />
         {t('adminSupportSettings.saveChanges')}
@@ -253,40 +253,40 @@ function IntegrationSettings({ settings, onUpdate }) {
 
   return (
     <div className="space-y-6">
-      <div className="bg-gray-700 rounded-lg p-4">
+      <div className="bg-surf-gray-700 rounded-lg p-4">
         <div className="flex items-center gap-2 mb-3">
           <MessageSquare size={16} className="text-fg-blue-muted" />
-          <h3 className="text-white font-semibold">{t('adminSupportSettings.slackIntegration')}</h3>
+          <h3 className="text-fg-white font-semibold">{t('adminSupportSettings.slackIntegration')}</h3>
         </div>
         <input
           type="url"
           value={formData.slack_webhook_url}
           onChange={e => setFormData({ ...formData, slack_webhook_url: e.target.value })}
           placeholder="https://hooks.slack.com/services/..."
-          className="w-full px-4 py-2 bg-gray-600 border border-gray-500 rounded-lg text-white
-                     focus:outline-none focus:border-orange-500 text-sm"
+          className="w-full px-4 py-2 bg-surf-gray-600 border border-gray-500 rounded-lg text-fg-white
+                     focus:outline-none focus:border-line-orange-500 text-sm"
         />
         <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportSettings.slackWebhookHint')}</p>
       </div>
 
-      <div className="bg-gray-700 rounded-lg p-4">
+      <div className="bg-surf-gray-700 rounded-lg p-4">
         <div className="flex items-center gap-2 mb-3">
           <Link2 size={16} className="text-fg-purple-muted" />
-          <h3 className="text-white font-semibold">{t('adminSupportSettings.zapierIntegration')}</h3>
+          <h3 className="text-fg-white font-semibold">{t('adminSupportSettings.zapierIntegration')}</h3>
         </div>
         <input
           type="url"
           value={formData.zapier_webhook_url}
           onChange={e => setFormData({ ...formData, zapier_webhook_url: e.target.value })}
           placeholder="https://hooks.zapier.com/..."
-          className="w-full px-4 py-2 bg-gray-600 border border-gray-500 rounded-lg text-white
-                     focus:outline-none focus:border-orange-500 text-sm"
+          className="w-full px-4 py-2 bg-surf-gray-600 border border-gray-500 rounded-lg text-fg-white
+                     focus:outline-none focus:border-line-orange-500 text-sm"
         />
         <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportSettings.zapierWebhookHint')}</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="bg-gray-700 rounded-lg p-4">
+        <div className="bg-surf-gray-700 rounded-lg p-4">
           <label className="block text-fg-gray text-sm font-semibold mb-2">
             <Mail size={14} className="inline mr-2" />
             {t('adminSupportSettings.emailProvider')}
@@ -294,8 +294,8 @@ function IntegrationSettings({ settings, onUpdate }) {
           <select
             value={formData.email_provider}
             onChange={e => setFormData({ ...formData, email_provider: e.target.value })}
-            className="w-full px-4 py-2 bg-gray-600 border border-gray-500 rounded-lg text-white
-                       focus:outline-none focus:border-orange-500 text-sm"
+            className="w-full px-4 py-2 bg-surf-gray-600 border border-gray-500 rounded-lg text-fg-white
+                       focus:outline-none focus:border-line-orange-500 text-sm"
           >
             <option value="resend">Resend</option>
             <option value="sendgrid">SendGrid</option>
@@ -303,7 +303,7 @@ function IntegrationSettings({ settings, onUpdate }) {
           </select>
         </div>
 
-        <div className="bg-gray-700 rounded-lg p-4">
+        <div className="bg-surf-gray-700 rounded-lg p-4">
           <label className="block text-fg-gray text-sm font-semibold mb-2">
             <MessageSquare size={14} className="inline mr-2" />
             {t('adminSupportSettings.smsProvider')}
@@ -311,8 +311,8 @@ function IntegrationSettings({ settings, onUpdate }) {
           <select
             value={formData.sms_provider}
             onChange={e => setFormData({ ...formData, sms_provider: e.target.value })}
-            className="w-full px-4 py-2 bg-gray-600 border border-gray-500 rounded-lg text-white
-                       focus:outline-none focus:border-orange-500 text-sm"
+            className="w-full px-4 py-2 bg-surf-gray-600 border border-gray-500 rounded-lg text-fg-white
+                       focus:outline-none focus:border-line-orange-500 text-sm"
           >
             <option value="twilio">Twilio</option>
             <option value="aws-sns">AWS SNS</option>
@@ -322,8 +322,8 @@ function IntegrationSettings({ settings, onUpdate }) {
 
       <button
         onClick={handleSave}
-        className="flex items-center gap-2 px-4 py-2 bg-orange-600 hover:bg-orange-700
-                   text-white rounded-lg transition font-medium"
+        className="flex items-center gap-2 px-4 py-2 bg-orange-600 hover:bg-surf-orange-700
+                   text-fg-white rounded-lg transition font-medium"
       >
         <Save size={16} />
         {t('adminSupportSettings.saveChanges')}
@@ -349,7 +349,7 @@ function AutomationSettings({ settings, onUpdate }) {
 
   return (
     <div className="space-y-6">
-      <div className="bg-gray-700 rounded-lg p-4">
+      <div className="bg-surf-gray-700 rounded-lg p-4">
         <label className="flex items-center gap-3 cursor-pointer mb-4">
           <input
             type="checkbox"
@@ -366,15 +366,15 @@ function AutomationSettings({ settings, onUpdate }) {
             <textarea
               value={formData.auto_response_message}
               onChange={e => setFormData({ ...formData, auto_response_message: e.target.value })}
-              className="w-full px-4 py-2 bg-gray-600 border border-gray-500 rounded-lg text-white
-                         focus:outline-none focus:border-orange-500 resize-none"
+              className="w-full px-4 py-2 bg-surf-gray-600 border border-gray-500 rounded-lg text-fg-white
+                         focus:outline-none focus:border-line-orange-500 resize-none"
               rows="3"
             />
           </div>
         )}
       </div>
 
-      <div className="bg-gray-700 rounded-lg p-4 space-y-3">
+      <div className="bg-surf-gray-700 rounded-lg p-4 space-y-3">
         <label className="flex items-center gap-3 cursor-pointer">
           <input
             type="checkbox"
@@ -396,7 +396,7 @@ function AutomationSettings({ settings, onUpdate }) {
         </label>
       </div>
 
-      <div className="bg-gray-700 rounded-lg p-4">
+      <div className="bg-surf-gray-700 rounded-lg p-4">
         <label className="block text-fg-gray-muted text-sm mb-2">{t('adminSupportSettings.autoCloseAfterDays')}</label>
         <input
           type="number"
@@ -409,16 +409,16 @@ function AutomationSettings({ settings, onUpdate }) {
               auto_close_after_days: Number.isNaN(parsed) ? 1 : Math.max(1, parsed),
             });
           }}
-          className="w-full px-4 py-2 bg-gray-600 border border-gray-500 rounded-lg text-white
-                     focus:outline-none focus:border-orange-500"
+          className="w-full px-4 py-2 bg-surf-gray-600 border border-gray-500 rounded-lg text-fg-white
+                     focus:outline-none focus:border-line-orange-500"
           min="1"
         />
       </div>
 
       <button
         onClick={handleSave}
-        className="flex items-center gap-2 px-4 py-2 bg-orange-600 hover:bg-orange-700
-                   text-white rounded-lg transition font-medium"
+        className="flex items-center gap-2 px-4 py-2 bg-orange-600 hover:bg-surf-orange-700
+                   text-fg-white rounded-lg transition font-medium"
       >
         <Save size={16} />
         {t('adminSupportSettings.saveChanges')}
@@ -482,9 +482,9 @@ function WorkingHoursSettings({ settings, onUpdate }) {
             }
           };
           return (
-            <div key={day} className="bg-gray-700 rounded-lg p-4">
+            <div key={day} className="bg-surf-gray-700 rounded-lg p-4">
               <div className="flex items-center justify-between mb-3">
-                <h3 className="text-white font-semibold capitalize">{t(DAY_LABEL_KEYS[day])}</h3>
+                <h3 className="text-fg-white font-semibold capitalize">{t(DAY_LABEL_KEYS[day])}</h3>
                 <label className="flex items-center gap-2 text-xs text-fg-gray-muted cursor-pointer">
                   <input
                     type="checkbox"
@@ -501,8 +501,8 @@ function WorkingHoursSettings({ settings, onUpdate }) {
                     type="time"
                     value={start}
                     onChange={e => setFormData({ ...formData, [`${day}_start`]: e.target.value })}
-                    className="flex-1 px-3 py-2 bg-gray-600 border border-gray-500 rounded text-white text-sm
-                               focus:outline-none focus:border-orange-500 disabled:opacity-40"
+                    className="flex-1 px-3 py-2 bg-surf-gray-600 border border-gray-500 rounded text-fg-white text-sm
+                               focus:outline-none focus:border-line-orange-500 disabled:opacity-85"
                     disabled={!isOpen}
                   />
                   <span className="text-fg-gray-muted">{t('adminSupportSettings.dayTo')}</span>
@@ -510,8 +510,8 @@ function WorkingHoursSettings({ settings, onUpdate }) {
                     type="time"
                     value={end}
                     onChange={e => setFormData({ ...formData, [`${day}_end`]: e.target.value })}
-                    className="flex-1 px-3 py-2 bg-gray-600 border border-gray-500 rounded text-white text-sm
-                               focus:outline-none focus:border-orange-500 disabled:opacity-40"
+                    className="flex-1 px-3 py-2 bg-surf-gray-600 border border-gray-500 rounded text-fg-white text-sm
+                               focus:outline-none focus:border-line-orange-500 disabled:opacity-85"
                     disabled={!isOpen}
                   />
                 </div>
@@ -523,8 +523,8 @@ function WorkingHoursSettings({ settings, onUpdate }) {
 
       <button
         onClick={handleSave}
-        className="flex items-center gap-2 px-4 py-2 bg-orange-600 hover:bg-orange-700
-                   text-white rounded-lg transition font-medium"
+        className="flex items-center gap-2 px-4 py-2 bg-orange-600 hover:bg-surf-orange-700
+                   text-fg-white rounded-lg transition font-medium"
       >
         <Save size={16} />
         {t('adminSupportSettings.saveChanges')}
@@ -587,7 +587,7 @@ export default function SupportSettingsPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen">
-        <div className="animate-spin w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full" />
+        <div className="animate-spin w-8 h-8 border-4 border-line-orange-500 border-t-transparent rounded-full" />
       </div>
     );
   }
@@ -610,7 +610,7 @@ export default function SupportSettingsPage() {
       {/* Header */}
       <div className="flex items-start justify-between mb-8">
         <div>
-          <h1 className="text-white font-bold text-3xl mb-2 flex items-center gap-2">
+          <h1 className="text-fg-white font-bold text-3xl mb-2 flex items-center gap-2">
             <Settings size={28} className="text-fg-orange-muted" />
             {t('adminSupportSettings.pageTitle')}
           </h1>
@@ -619,8 +619,8 @@ export default function SupportSettingsPage() {
         {saveStatus && (
           <div className={`flex items-center gap-2 px-4 py-2 rounded-lg ${
             saveStatus === 'success'
-              ? 'bg-green-900/30 text-fg-green-muted'
-              : 'bg-red-900/30 text-fg-red-muted'
+              ? 'bg-green-500/12 text-fg-green-muted'
+              : 'bg-red-500/12 text-fg-red-muted'
           }`}>
             {saveStatus === 'success' ? <CheckCircle size={18} /> : <AlertCircle size={18} />}
             {saveStatus === 'success' ? t('adminSupportSettings.savedSuccessfully') : t('adminSupportSettings.saveError')}
@@ -629,7 +629,7 @@ export default function SupportSettingsPage() {
       </div>
 
       {/* Settings Content */}
-      <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
+      <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
         <SettingsTabs activeTab={activeTab} setActiveTab={setActiveTab} />
 
         <div key={`${activeTab}-${settingsEpoch}`}>

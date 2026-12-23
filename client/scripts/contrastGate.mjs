@@ -1,31 +1,28 @@
 // Contrast gate (contrast-design-system-spec.md sections 4, 7 and 9;
-// Phase 3 migration D-2620..D-2625; Phase 5 remap removal D-2660..D-2665).
-// 1. Foreground tokens: every --fg-{hue}[-strong|-muted] tier passes
-//    4.5:1 on its declared surfaces in light and dark, the island block
-//    resolves to the dark values, and tailwind.config.js exposes every
-//    tier as a text-fg-* utility.
-// 2. Zero ban: no pale text class (50-400 any hue, 500 chromatic), no
-//    legacy placeholder-{hue}-{50-400}, no arbitrary pale hex text, and
-//    no dynamically constructed pale class in component code, locale
-//    embedded HTML, index.html or the theme preview. dark: variants are
-//    the correct pairing and stay allowed. Fix: text-fg-{hue}[-strong|
-//    -muted], a tone primitive (Chip/Badge/StatusPill/Alert), or
-//    data-surface="inverse" for a declared dark island.
-// 3. Pale text remap stays deleted (Phase 5 slice A): index.css must not
-//    remap a banned pale text class back to readability. The ban in (2)
-//    is what makes the deletion safe; re-adding either side fails here.
-// 4. Dead remap gate (Phase 5 slice B): every remaining light-remap or
-//    dark-island selector in index.css must name a class used in the
-//    client corpus (src code/CSS, index.html, theme preview, locale
-//    embedded classes). A selector for an unused class is dead matrix
-//    weight: delete it instead of keeping the Phase 0 generated grid.
-// 5. Coverage gate: a used plain dark surface class (bg/from/via/to at
-//    800-950, gradient 700, neutral bg 700 and solid 600 (alpha 600
-//    is a translucent tint that reads in both themes), state/responsive
-//    variants included) must have a light flip selector, so deleting
-//    dead rules can never silently unflip a surface added later. Fix:
-//    a semantic surface token, a dark: pairing, a declared island, or
-//    a flip rule for the exact class.
+// Phase 3 D-2620..D-2625; Phase 5 slices A/B D-2660..D-2665; remaining
+// slices D-2840..D-2847). The Phase 0 utility remap is fully deleted:
+// foreground, surface, line and solid tokens are the root system.
+// 1. Token verification: every --fg-{hue}[-strong|-muted] tier passes
+//    4.5:1 on its declared surfaces in light and dark; every
+//    --surf-{hue}-{level} / --line-{hue}-{level} / --fg-white / --veil /
+//    --color-placeholder token is declared dark, light and island with
+//    island equal to dark; fg text passes on its hue surface at 900/950
+//    in both themes; every --solid-{hue}[-hover] passes 4.5:1 with a
+//    white label; tailwind.config.js exposes every token utility.
+// 2. Zero bans, variant-aware with explicit dark: pairings allowed:
+//    pale text, plain text-white (use text-fg-white on a flipping
+//    surface or text-on-solid on a solid), neutral 500/600 text and
+//    legacy placeholders (use text-fg-{hue}[-muted]), raw dark surfaces
+//    (use bg-surf-*), raw border/ring classes a line token covers (use
+//    border-line-*), low-alpha white veils (use bg-veil/border-veil),
+//    arbitrary dark hex surfaces and gradient stops (use bg-surf-hex-*
+//    or a surf var stop), saturated fills carrying a white label (use
+//    bg-solid-{hue} + text-on-solid), and disabled opacity below the
+//    0.85 legibility floor. Scoped CSS may not resurrect utility
+//    overrides for the banned families.
+// 3. Remap stays deleted: index.css may not carry html:not(.dark) or
+//    [data-surface="inverse"] selectors naming utility classes. Token
+//    blocks and page-vocabulary rules are the only theme selectors.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,14 +42,18 @@ function luminance([r,g,b]) {
   return 0.2126*f(r) + 0.7152*f(g) + 0.0722*f(b);
 }
 function contrast(fg, bg) {
-  const a = luminance(rgb(fg)), b = luminance(bg);
+  const a = luminance(rgb(fg)), b = luminance(Array.isArray(bg) ? bg : rgb(bg));
   return (Math.max(a,b)+0.05) / (Math.min(a,b)+0.05);
 }
+function tokenValues(name) {
+  return [...css.matchAll(new RegExp(`${name}:(#[0-9a-f]{6})`, 'gi'))].map((m) => m[1].toLowerCase());
+}
 
-// Corpus: every class token the client can render. Locale catalogs are
-// scanned only for embedded class attributes (termsLabel carried a pale
-// class the Phase 3 gate missed); generated shards derive from them.
+// Corpus: every class token the client can render, plus locale-embedded
+// class attributes (termsLabel carried a pale class the Phase 3 gate
+// missed) and scoped CSS for utility-override selectors.
 const corpusFiles = [];
+const cssFiles = [];
 function walkCorpus(dir) {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
@@ -60,18 +61,14 @@ function walkCorpus(dir) {
       if (name !== 'locales' && name !== 'generated' && name !== 'node_modules') walkCorpus(path);
       continue;
     }
-    if (/\.(jsx|tsx|js|ts|css)$/.test(name) && !path.endsWith('src/index.css')) corpusFiles.push(path);
+    if (/\.(jsx|tsx|js|ts)$/.test(name)) corpusFiles.push(path);
+    if (name.endsWith('.css') && !path.endsWith('src/index.css')) cssFiles.push(path);
   }
 }
 walkCorpus(join(root, 'src'));
 corpusFiles.push(join(root, 'index.html'), join(root, 'scripts/theme-preview.html'));
-const tokens = new Set();
 const corpusTexts = new Map();
-for (const path of corpusFiles) {
-  const text = readFileSync(path, 'utf8');
-  corpusTexts.set(path, text);
-  for (const tok of text.split(/[^A-Za-z0-9_\-:\/.\[\]#%(),]+/)) if (tok) tokens.add(tok);
-}
+for (const path of corpusFiles) corpusTexts.set(path, readFileSync(path, 'utf8'));
 const localeEmbedded = [];
 function walkLocales(dir) {
   for (const name of readdirSync(dir)) {
@@ -80,25 +77,25 @@ function walkLocales(dir) {
     if (!name.endsWith('.json')) continue;
     const text = readFileSync(path, 'utf8');
     for (const m of text.matchAll(/class='([^']*)'|"className"\s*:\s*"([^"]*)"/g)) {
-      const value = m[1] || m[2];
-      localeEmbedded.push([path, value]);
-      for (const tok of value.split(/\s+/)) if (tok) tokens.add(tok);
+      localeEmbedded.push([path, m[1] || m[2]]);
     }
   }
 }
 walkLocales(join(root, 'src/locales'));
 
-// Foreground token verification (D-2620/D-2621). Declaration order in
-// index.css: dark :root, light html:not(.dark), island override.
+// 1. Foreground tokens (D-2620/D-2621). Declaration order in index.css:
+// dark :root, light html:not(.dark), island override.
 const LIGHT_SURFACES = [[255,255,255], [248,250,252], [241,245,249], [226,232,240]];
 const DARK_SURFACES = [[10,15,26], [17,24,39], [26,34,53], [35,45,66]];
 let fgChecked = 0;
+const fgValues = {};
 for (const hue of FG_HUES) {
   for (const tier of ['-strong', '', '-muted']) {
     const name = `--fg-${hue}${tier}`;
-    const values = [...css.matchAll(new RegExp(`${name}:(#[0-9a-f]{6})`, 'gi'))].map((m) => m[1].toLowerCase());
+    const values = tokenValues(name);
     if (values.length !== 3) { failures.push(`${name} must be declared in dark, light and island blocks, found ${values.length}`); continue; }
     const [dark, light, island] = values;
+    fgValues[name] = { dark, light };
     if (island !== dark) failures.push(`${name} island value ${island} must equal dark value ${dark}`);
     for (const bg of LIGHT_SURFACES) {
       const ratio = contrast(light, bg);
@@ -118,129 +115,189 @@ if (existsSync(join(root, 'scripts/contrastBaseline.json'))) {
   failures.push('contrastBaseline.json must stay deleted: Phase 3 reached zero, the ban is absolute');
 }
 
-// Zero ban scan: variant-aware, dark: variants excluded.
-const pale = /(?<![\w:-])(?:(?:hover|focus|focus-visible|group-hover|placeholder|disabled|sm|md|lg|xl):)*text-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|brand|slate|gray|zinc|neutral|stone)-(?:50|100|200|300|400)\b|(?<![\w:-])(?:(?:hover|focus|focus-visible|group-hover|placeholder|disabled|sm|md|lg|xl):)*text-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|brand)-500\b|(?<![\w:-])placeholder-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|brand|slate|gray|zinc|neutral|stone)-(?:50|100|200|300|400)\b|text-\$\{[^}]*\}-(?:50|100|200|300|400|500)\b/g;
-let count = 0;
-function scanPale(label, text) {
-  const stripped = text.replace(/dark:(?:[a-z-]+:)*text-[a-z]+-(?:50|100|200|300|400|500)\b/g, '');
-  const hits = stripped.match(pale) || [];
-  if (hits.length) {
-    count += hits.length;
-    failures.push(`pale text ban: ${label} has ${hits.length} (${[...new Set(hits)].slice(0, 5).join(', ')}). Use text-fg-{hue}[-strong|-muted], a tone primitive, or declare a dark island with data-surface="inverse".`);
+// Surface/line tokens (D-2840/D-2841): declared dark/light/island,
+// island equals dark, exposed in tailwind.config.js. Surf light values
+// are pale and dark values are dark at 800-950; fg text of the same hue
+// passes on the 900/950 surface in both themes.
+const surfNames = [...new Set([...css.matchAll(/--surf-([a-z0-9-]+):#[0-9a-f]{6}/gi)].map((m) => m[1]))];
+const lineNames = [...new Set([...css.matchAll(/--line-([a-z0-9-]+):#[0-9a-f]{6}/gi)].map((m) => m[1]))];
+let surfChecked = 0;
+for (const key of surfNames) {
+  const values = tokenValues(`--surf-${key}`);
+  if (values.length !== 3) { failures.push(`--surf-${key} must be declared in dark, light and island blocks, found ${values.length}`); continue; }
+  const [dark, light, island] = values;
+  if (island !== dark) failures.push(`--surf-${key} island value ${island} must equal dark value ${dark}`);
+  if (!tailwindConfig.includes(`'${key}': 'var(--surf-${key})'`)) {
+    failures.push(`tailwind.config.js must expose bg-surf-${key} as var(--surf-${key})`);
   }
-  // Arbitrary pale hex text (text-[#fca5a5]) is pale text with the hue
-  // spelled as hex; the fg token dark values are exactly those hexes.
-  for (const m of stripped.matchAll(/(?<![\w:-])(?:(?:hover|focus|group-hover|placeholder|disabled):)*text-\[(#[0-9a-fA-F]{6})\]/g)) {
+  const level = Number(key.split('-').pop());
+  if (level >= 800) {
+    if (luminance(rgb(light)) < 0.6) failures.push(`--surf-${key} light ${light} is not a pale flipped surface`);
+    if (luminance(rgb(dark)) > (level >= 900 ? 0.08 : 0.15)) failures.push(`--surf-${key} dark ${dark} is not a dark surface`);
+  }
+  surfChecked += 1;
+}
+for (const hue of FG_HUES) {
+  for (const level of [900, 950]) {
+    const values = tokenValues(`--surf-${hue}-${level}`);
+    if (values.length !== 3) { failures.push(`--surf-${hue}-${level} token missing`); continue; }
+    const [dark, light] = values;
+    const fg = fgValues[`--fg-${hue}`];
+    if (!fg) continue;
+    const lightRatio = contrast(fg.light, light);
+    const darkRatio = contrast(fg.dark, dark);
+    if (lightRatio < 4.5) failures.push(`text-fg-${hue} light on bg-surf-${hue}-${level} light is ${lightRatio.toFixed(2)}:1, below 4.5:1`);
+    if (darkRatio < 4.5) failures.push(`text-fg-${hue} dark on bg-surf-${hue}-${level} dark is ${darkRatio.toFixed(2)}:1, below 4.5:1`);
+  }
+}
+let lineChecked = 0;
+for (const key of lineNames) {
+  const values = tokenValues(`--line-${key}`);
+  if (values.length !== 3) { failures.push(`--line-${key} must be declared in dark, light and island blocks, found ${values.length}`); continue; }
+  const [dark, , island] = values;
+  if (island !== dark) failures.push(`--line-${key} island value ${island} must equal dark value ${dark}`);
+  if (!tailwindConfig.includes(`'${key}': 'var(--line-${key})'`)) {
+    failures.push(`tailwind.config.js must expose border-line-${key} as var(--line-${key})`);
+  }
+  lineChecked += 1;
+}
+// Solid tokens (D-2842): white label passes on base and hover, both
+// themes (theme-independent, declared once).
+let solidChecked = 0;
+for (const hue of FG_HUES) {
+  for (const suffix of ['', '-hover']) {
+    const values = tokenValues(`--solid-${hue}${suffix}`);
+    if (values.length !== 1) { failures.push(`--solid-${hue}${suffix} must be declared once in :root, found ${values.length}`); continue; }
+    const ratio = contrast('#ffffff', values[0]);
+    if (ratio < 4.5) failures.push(`white label on --solid-${hue}${suffix} ${values[0]} is ${ratio.toFixed(2)}:1, below 4.5:1`);
+    if (!tailwindConfig.includes(`'${hue}${suffix}': 'var(--solid-${hue}${suffix})'`)) {
+      failures.push(`tailwind.config.js must expose bg-solid-${hue}${suffix} as var(--solid-${hue}${suffix})`);
+    }
+    solidChecked += 1;
+  }
+}
+// fg-white / veil / placeholder (D-2840/D-2845).
+for (const name of ['--fg-white', '--veil', '--color-placeholder']) {
+  const values = tokenValues(name);
+  if (values.length !== 3) { failures.push(`${name} must be declared in dark, light and island blocks, found ${values.length}`); continue; }
+  const [dark, light, island] = values;
+  if (name !== '--color-placeholder' && island !== dark) failures.push(`${name} island value ${island} must equal dark value ${dark}`);
+  if (name === '--color-placeholder') {
+    if (contrast(light, [255,255,255]) < 4.5) failures.push(`--color-placeholder light ${light} below 4.5:1 on white`);
+    if (contrast(dark, [17,24,39]) < 4.5) failures.push(`--color-placeholder dark ${dark} below 4.5:1 on dark surface`);
+  }
+}
+if (!tailwindConfig.includes(`'white': 'var(--fg-white)'`)) failures.push('tailwind.config.js must expose text-fg-white');
+if (!tailwindConfig.includes(`veil: 'var(--veil)'`)) failures.push('tailwind.config.js must expose bg-veil/border-veil');
+
+// 3. Remap stays deleted: no theme selector naming a utility class.
+const ast = postcss.parse(css);
+ast.walkRules((rule) => {
+  const themed = rule.selector.includes('html:not(.dark)') || rule.selector.includes('[data-surface="inverse"]');
+  if (!themed) return;
+  const isTokenBlock = rule.nodes?.some((n) => n.type === 'decl' && n.prop.startsWith('--'));
+  if (isTokenBlock && rule.selectors.length <= 2) return;
+  failures.push(`utility remap must stay deleted (D-2847): ${rule.selector.trim().slice(0, 140)}`);
+});
+if (css.includes('--readable-gray-')) failures.push('readable-gray overrides must stay deleted (D-2844): neutral text composes fg tokens');
+if (!css.includes('::placeholder { color: var(--color-placeholder)')) failures.push('placeholder token base rule missing (D-2845)');
+if (!css.includes(':disabled { opacity: 0.85')) failures.push('disabled legibility floor missing (D-2846)');
+
+// 2. Zero bans. Explicit dark: pairings are the correct pattern and are
+// stripped before scanning; stacked dark:hover: likewise.
+const hueAlt = FG_HUES.join('|');
+const neutAlt = 'slate|gray|zinc|neutral|stone';
+const chromAlt = HUES.join('|');
+const variant = '(?:(?:hover|focus|focus-visible|group-hover|disabled|placeholder|sm|md|lg|xl)(?::(?:hover|focus|group-hover|disabled))?:)?';
+const bans = [
+  ['pale text', new RegExp(`(?<![\\w:-])${variant}text-(?:${hueAlt})-(?:50|100|200|300|400)\\b|(?<![\\w:-])${variant}text-(?:${chromAlt})-500\\b|(?<![\\w:-])placeholder-(?:${hueAlt})-(?:50|100|200|300|400)\\b|text-\\$\\{[^}]*\\}-(?:50|100|200|300|400|500)\\b`, 'g'),
+    'Use text-fg-{hue}[-strong|-muted], a tone primitive, or declare a dark island with data-surface="inverse".'],
+  ['plain text-white', /(?<![\w:-])(?:(?:hover|group-hover|focus|file):)?text-white(?:\/\d+)?\b/g,
+    'Use text-fg-white on a flipping surface, text-on-solid on a bg-solid-* fill, or declare a dark island.'],
+  ['neutral 500/600 text', new RegExp(`(?<![\\w:-])${variant}text-(?:${neutAlt})-(?:500|600)\\b|(?<![\\w:-])placeholder-(?:${neutAlt})-\\d+\\b`, 'g'),
+    'Use text-fg-{hue}-muted for 500 and text-fg-{hue} for 600 (placeholder:text-fg-{hue}-muted for placeholders).'],
+  ['raw dark surface', new RegExp(`(?<![\\w:-])(?:(?:hover|focus|group-hover|disabled|sm|md|lg|xl)(?::(?:hover|focus|group-hover|disabled))?:)?(?:bg|from|via|to)-(?:${hueAlt})-(?:800|900|950)(?:/\\d+)?\\b|(?<![\\w:-])(?:(?:hover|focus|group-hover|disabled|sm|md|lg|xl):)?bg-(?:${neutAlt})-(?:600|700)(?:/\\d+)?\\b|(?<![\\w:-])(?:from|via|to)-(?:${hueAlt})-700(?:/\\d+)?\\b|(?<![\\w:-])(?:hover|focus|group-hover|disabled):bg-(?:${hueAlt})-700(?:/\\d+)?\\b|(?<![\\w:-])(?:from|via|to)-black\\b`, 'g'),
+    'Use bg-surf-{hue}-{level} (from-surf-*/to-surf-* for gradients); chromatic alpha tints use bg-{hue}-500/{alpha}.'],
+  ['low-alpha white veil', /(?<![\w:-])(?:(?:hover|focus|group-hover):)?(?:bg|border|ring|divide)-white\/(?:5|8|10|15|20|25|30)\b/g,
+    'Use bg-veil/{alpha} or border-veil/{alpha} so the veil flips with its surface.'],
+  ['disabled opacity below floor', /\bdisabled:opacity-(?:30|40|45|50|60)\b/g,
+    'Use disabled:opacity-85; the legibility floor is 0.85 in both themes (D-2846).'],
+];
+let bannedCount = 0;
+function scanBans(label, text) {
+  const stripped = text
+    .replace(/dark:(?:[a-z-]+:)*(?:text|bg|border|ring|divide|from|via|to|placeholder)-[a-z]+-\d+(?:\/\d+)?\b/g, '')
+    .replace(/dark:(?:[a-z-]+:)*text-white\b/g, '');
+  for (const [name, re, fix] of bans) {
+    const hits = stripped.match(re) || [];
+    if (hits.length) {
+      bannedCount += hits.length;
+      failures.push(`${name} ban: ${label} has ${hits.length} (${[...new Set(hits)].slice(0, 5).join(', ')}). ${fix}`);
+    }
+  }
+  // Arbitrary pale hex text and arbitrary dark hex surfaces.
+  for (const m of stripped.matchAll(/(?<![\w:-])(?:(?:hover|focus|group-hover|placeholder|disabled):)?text-\[(#[0-9a-fA-F]{6})\]/g)) {
     const ratio = contrast(m[1], [255,255,255]);
     if (ratio < 4.5) {
-      count += 1;
+      bannedCount += 1;
       failures.push(`pale text ban: ${label} has text-[${m[1]}] at ${ratio.toFixed(2)}:1 on white. Use the text-fg-* token whose dark value is that hex.`);
     }
   }
-}
-for (const [path, text] of corpusTexts) scanPale(path.slice(root.length), text);
-for (const [path, value] of localeEmbedded) scanPale(`${path.slice(root.length)} embedded class`, value);
-
-// Selector analysis shared by the pale-remap, dead-remap and coverage
-// checks. A class selector matches only its exact class token (a
-// dark:text-gray-400 element does not carry text-gray-400); an
-// attribute substring selector matches any token containing it.
-function classesIn(part) {
-  const attrs = [...part.matchAll(/\[class\*="([^"]+)"\]/g)].map((m) => m[1]);
-  const p = part
-    .replace(/\[class\*="[^"]+"\]/g, '')
-    .replace(/\[data-surface="inverse"\]/g, '')
-    .replace(/html:not\(\.dark\)/g, '')
-    .replace(/\[data-theme="light"\]/g, '');
-  const cls = [...p.matchAll(/\.((?:\\.|[A-Za-z0-9_-])+)/g)].map((m) => m[1].replace(/\\(.)/g, '$1'));
-  return { cls, attrs };
-}
-function selectorLive(part) {
-  const { cls, attrs } = classesIn(part);
-  if (!cls.length && !attrs.length) return true; // generic: tokens, placeholder, disabled floor
-  if (attrs.length && !cls.length) return [...tokens].some((t) => attrs.some((a) => t.includes(a)));
-  if (part.includes(':has(')) return cls.every((c) => tokens.has(c));
-  const outside = part.replace(/:(?:is|where)\([^()]*\)/g, '');
-  return classesIn(outside).cls.every((c) => tokens.has(c));
-}
-function deadGroupAlternatives(part) {
-  const dead = [];
-  for (const m of part.matchAll(/:(?:is|where)\(([^()]*)\)/g)) {
-    for (const alt of m[1].split(',').map((s) => s.trim()).filter(Boolean)) {
-      const { cls, attrs } = classesIn(alt);
-      if (!cls.length && !attrs.length) continue;
-      const live = attrs.length && !cls.length
-        ? [...tokens].some((t) => attrs.some((a) => t.includes(a)))
-        : cls.every((c) => tokens.has(c));
-      if (!live) dead.push(alt);
+  for (const m of stripped.matchAll(/(?<![\w:-])(?:(?:hover|focus|group-hover|disabled):)?(bg|from|via|to)-\[#([0-9a-fA-F]{6})\]/g)) {
+    if (luminance(rgb('#' + m[2])) < 0.08) {
+      bannedCount += 1;
+      failures.push(`arbitrary dark hex ban: ${label} has ${m[1]}-[#${m[2]}]. Use ${m[1]}-surf-hex-${m[2].toLowerCase()} so the surface flips in light and restores in islands.`);
     }
   }
-  return dead;
-}
-
-const ast = postcss.parse(css);
-let remapSelectors = 0;
-const lightRemapClasses = new Set();
-const paleRemap = new RegExp(`(?<!dark)\\\\?:?(?:text|placeholder)-(?:${FG_HUES.join('|')})-(?:50|100|200|300|400)(?:\\\\/\\d+)?\\b|placeholder\\\\:text-(?:${FG_HUES.join('|')})-(?:50|100|200|300|400)\\b`);
-ast.walkRules((rule) => {
-  const isRemap = rule.selector.includes('html:not(.dark)') || rule.selector.includes('data-surface');
-  for (const part of rule.selectors) {
-    // Pale remap stays deleted, wherever the selector lives. The
-    // dark\:text-* readable overrides are the allowed pairing.
-    const withoutDarkVariant = part.replace(/\.dark\\:text-[a-z]+-\d+/g, '');
-    if (paleRemap.test(withoutDarkVariant)) {
-      failures.push(`pale text remap must stay deleted (Phase 5 slice A): ${part.trim().slice(0, 120)}`);
+  // Arbitrary gradient dark stops.
+  for (const m of stripped.matchAll(/bg-\[[^\]]*gradient[^\]]*\]/g)) {
+    for (const hex of m[0].matchAll(/#([0-9a-fA-F]{6})/g)) {
+      if (luminance(rgb('#' + hex[1])) < 0.03) {
+        bannedCount += 1;
+        failures.push(`arbitrary gradient ban: ${label} has dark stop #${hex[1]}. Use a var(--surf-*) stop so the gradient flips in light.`);
+      }
     }
-    if (!isRemap) continue;
-    remapSelectors += 1;
-    if (!selectorLive(part)) {
-      failures.push(`dead remap selector (Phase 5 slice B): ${part.trim().slice(0, 120)} names a class used nowhere in the client corpus. Delete the selector; a used dark surface needs a flip for its exact class (coverage gate).`);
-    }
-    for (const alt of deadGroupAlternatives(part)) {
-      failures.push(`dead remap alternative (Phase 5 slice B): ${alt} in ${part.trim().slice(0, 100)} names a class used nowhere in the client corpus. Prune it.`);
-    }
-    if (part.includes('html:not(.dark)') && !part.includes('data-surface')) {
-      for (const c of classesIn(part).cls) lightRemapClasses.add(c);
+    for (const rgba of m[0].matchAll(/rgba\((\d+),(\d+),(\d+),0\.9\d\)/g)) {
+      if (luminance([+rgba[1], +rgba[2], +rgba[3]]) < 0.03) {
+        bannedCount += 1;
+        failures.push(`arbitrary gradient ban: ${label} has dark stop rgba(${rgba[1]},${rgba[2]},${rgba[3]}). Use a var(--surf-*) stop.`);
+      }
     }
   }
-});
-
-// Coverage: used dark surfaces must flip in light mode.
-const darkSurface = new RegExp(`^(?:(?:hover|focus|group-hover|sm|md|lg|xl):)*(?:(?:bg|from|via|to)-(?:${FG_HUES.join('|')})-(?:800|900|950)(?:/\\d+)?|(?:from|via|to)-(?:${FG_HUES.join('|')})-700(?:/\\d+)?|bg-(?:slate|gray|zinc|neutral|stone)-700(?:/\\d+)?|bg-(?:slate|gray|zinc|neutral|stone)-600)$`);
-let coveredSurfaces = 0;
-for (const tok of tokens) {
-  if (!darkSurface.test(tok)) continue;
-  coveredSurfaces += 1;
-  if (!lightRemapClasses.has(tok)) {
-    failures.push(`dark surface ${tok} is used with no light flip selector. Use a semantic surface token, a dark: pairing, a declared dark island, or add a flip rule for the exact class.`);
+  // Line-token coverage: a raw border/divide/ring class a line token
+  // covers must compose the token.
+  for (const m of stripped.matchAll(new RegExp(`(?<![\\w:-])${variant}(border|divide|ring|outline|decoration)-(${hueAlt})-(\\d+)(?:/\\d+)?\\b`, 'g'))) {
+    if (lineNames.includes(`${m[2]}-${m[3]}`)) {
+      bannedCount += 1;
+      failures.push(`raw line class ban: ${label} has ${m[0]}. Use ${m[1]}-line-${m[2]}-${m[3]} so the border resolves per theme and island.`);
+      break;
+    }
+  }
+  // Saturated fill carrying a white label in the same literal.
+  for (const lit of stripped.matchAll(/`[^`]*`|'[^'\n]*'|"[^"\n]*"/g)) {
+    const s = lit[0];
+    if (!/text-(?:on-solid|fg-white)\b/.test(s)) continue;
+    const sat = s.match(new RegExp(`(?<![\\w:-])bg-(?:${chromAlt})-(?:400|500|600|700)(?:/(?:50|60|70|75|80|85|90))?(?![\w/])`));
+    if (sat) {
+      bannedCount += 1;
+      failures.push(`saturated white-label ban: ${label} pairs ${sat[0]} with a white label. Use bg-solid-{hue} + text-on-solid (verified >=4.5:1).`);
+    }
   }
 }
+for (const [path, text] of corpusTexts) scanBans(path.slice(root.length), text);
+for (const [path, value] of localeEmbedded) scanBans(`${path.slice(root.length)} embedded class`, value);
 
-// Retained Phase 0 protections for the named remaining slices:
-// gradient/alpha flips, island restores, saturated solid restores and
-// the disabled floor stay until their surface families migrate.
-for (const needle of ['[class*="bg-[radial-gradient"]', '[data-surface="inverse"] .bg-purple-950', '[data-surface="inverse"] .from-slate-900', '[data-surface="inverse"] ::placeholder', '.bg-brand-900', '.to-zinc-900', '.hover\\:bg-slate-800:hover', '.bg-purple-700.text-white', '[class*="bg-slate-950/"]']) {
-  if (!css.includes(needle)) failures.push(`missing contrast rule ${needle}`);
-}
-for (const cls of ['.bg-slate-950\\/90', '.bg-slate-900\\/70', '.bg-gray-950\\/70', '.bg-neutral-900\\/60']) {
-  if (!css.includes(`html:not(.dark) ${cls}`)) failures.push(`missing dark-surface remap ${cls}`);
-}
-if (css.includes('.bg-purple-800.text-white')) failures.push('saturated 800 must not force white text on flipped pale bg');
-if (!css.includes('.bg-red-600.text-white.hover')) failures.push('missing saturated hover restore');
-if (!css.includes('[data-surface="inverse"] .hover')) failures.push('missing island hover restore');
-if (!css.includes('[data-surface="inverse"] .bg-brand-900')) failures.push('missing brand island restore');
-if (!css.includes(':disabled { opacity: 0.85')) failures.push('missing disabled legibility floor');
-
-// Alpha saturated bases (blue family) escape the solid white-text restore.
-{
-  const alphaSat = /bg-(?:blue|indigo|violet|purple)-(?:600|700)\/(?:80|85|90|95)\b[^"']*text-white/g;
-  for (const [path, text] of corpusTexts) {
-    if (!/\.(jsx|tsx)$/.test(path)) continue;
-    if (alphaSat.test(text)) failures.push(`alpha saturated base with text-white in ${path.slice(root.length)}: use solid bg-*-600 so white-text restore applies`);
-    alphaSat.lastIndex = 0;
+// Scoped CSS may not resurrect utility overrides for banned families.
+const scopedUtility = new RegExp(`\\.(?:text-white|bg-(?:${hueAlt})-(?:700|800|900|950)|text-(?:${neutAlt})-(?:500|600)|placeholder-(?:${neutAlt})-\\d+)\\b|\\[class~='(?:text-white|bg-(?:${hueAlt})-(?:700|800|900|950)|text-(?:${neutAlt})-(?:500|600))'\\]`);
+for (const path of cssFiles) {
+  const text = readFileSync(path, 'utf8');
+  const hits = text.match(new RegExp(scopedUtility, 'g')) || [];
+  if (hits.length) {
+    bannedCount += hits.length;
+    failures.push(`scoped utility override ban: ${path.slice(root.length)} has ${hits.length} (${[...new Set(hits)].slice(0, 5).join(', ')}). Compose surf/line/fg tokens in markup instead of overriding utilities in page CSS.`);
   }
 }
-console.log(`contrast gate: pale text occurrences ${count} (zero ban), fg tiers checked ${fgChecked}, remap selectors ${remapSelectors} (all live), dark surfaces covered ${coveredSurfaces}`);
+console.log(`contrast gate: banned occurrences ${bannedCount} (zero bans), fg tiers ${fgChecked}, surf tokens ${surfChecked}, line tokens ${lineChecked}, solid tokens ${solidChecked}`);
 if (failures.length) {
   console.error(failures.slice(0, 40).map((f) => `FAIL ${f}`).join('\n'));
   if (failures.length > 40) console.error(`... and ${failures.length - 40} more`);

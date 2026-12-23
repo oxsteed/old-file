@@ -32,15 +32,15 @@ const SectionCard: React.FC<SectionCardProps> = ({
   <section
     id={id}
     aria-labelledby={id ? `${id}-heading` : undefined}
-    className={`bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden ${className}`}
+    className={`bg-surf-gray-900 border border-line-gray-800 rounded-2xl overflow-hidden ${className}`}
   >
     {(title || subtitle) && (
-      <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-4 border-b border-gray-800">
+      <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-4 border-b border-line-gray-800">
         <div>
           {title && (
             <h2
               id={id ? `${id}-heading` : undefined}
-              className="text-lg font-semibold text-white"
+              className="text-lg font-semibold text-fg-white"
             >
               {title}
             </h2>

@@ -63,16 +63,16 @@ export default function FoodFraudSignals() {
 
   return (
     <div className="p-6">
-      <h1 className="mb-1 text-xl font-bold text-white">{t('adminFraudSignals.title')}</h1>
+      <h1 className="mb-1 text-xl font-bold text-fg-white">{t('adminFraudSignals.title')}</h1>
       <p className="mb-4 text-sm text-fg-gray-muted">{t('adminFraudSignals.subtitle')}</p>
 
       <div className="mb-4 flex flex-wrap gap-2">
-        <select value={reviewed} onChange={applyFilter(setReviewed)} className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white">
+        <select value={reviewed} onChange={applyFilter(setReviewed)} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white">
           <option value="">{t('adminFraudSignals.allReviewed')}</option>
           <option value="false">{t('adminFraudSignals.unreviewedOnly')}</option>
           <option value="true">{t('adminFraudSignals.reviewedOnly')}</option>
         </select>
-        <select value={severity} onChange={applyFilter(setSeverity)} className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white">
+        <select value={severity} onChange={applyFilter(setSeverity)} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white">
           <option value="">{t('adminFraudSignals.allSeverities')}</option>
           {['info', 'warn', 'block'].map((value) => (
             <option key={value} value={value}>{value}</option>
@@ -83,29 +83,29 @@ export default function FoodFraudSignals() {
           onChange={applyFilter(setRestaurantId)}
           placeholder={t('adminFraudSignals.restaurantIdPlaceholder')}
           inputMode="numeric"
-          className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white"
+          className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white"
         />
       </div>
 
       {actionError && (
-        <div className="mb-4 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{actionError}</div>
+        <div className="mb-4 rounded border border-line-red-500/65 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{actionError}</div>
       )}
       {notice && (
-        <div className="mb-4 rounded border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">{notice}</div>
+        <div className="mb-4 rounded border border-line-emerald-500/65 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">{notice}</div>
       )}
       {loading && <p className="text-fg-gray-muted">{t('common.loading')}</p>}
       {loadError && !loading && (
         <AdminErrorState message={serverErrorMessage(loadError, t('adminFraudSignals.loadFailed'))} onRetry={reload} />
       )}
       {!loading && !loadError && signals.length === 0 && (
-        <p className="text-gray-500">{t('adminFraudSignals.empty')}</p>
+        <p className="text-fg-gray-muted">{t('adminFraudSignals.empty')}</p>
       )}
       {!loading && !loadError && signals.length > 0 && (
         <div className="space-y-3">
           {signals.map((signal) => (
-            <div key={signal.id} className="rounded-xl border border-slate-800 bg-slate-900 p-4">
+            <div key={signal.id} className="rounded-xl border border-line-slate-800 bg-surf-slate-900 p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="font-semibold text-white">{signal.signal_type}</span>
+                <span className="font-semibold text-fg-white">{signal.signal_type}</span>
                 <span className="text-xs text-fg-gray-muted">{signal.severity} · {signal.reviewed ? t('adminFraudSignals.reviewed') : t('adminFraudSignals.unreviewed')}</span>
               </div>
               <p className="mt-1 text-sm text-fg-gray-muted">
@@ -114,7 +114,7 @@ export default function FoodFraudSignals() {
                 {` · ${adminDateTime(signal.created_at)}`}
               </p>
               {signal.reviewed_by_email && (
-                <p className="mt-1 text-xs text-gray-500">
+                <p className="mt-1 text-xs text-fg-gray-muted">
                   {t('adminFraudSignals.reviewedBy', { email: signal.reviewed_by_email })}
                   {signal.reviewed_at ? ` · ${adminDateTime(signal.reviewed_at)}` : ''}
                 </p>
@@ -126,13 +126,13 @@ export default function FoodFraudSignals() {
                     value={notes[signal.id] || ''}
                     onChange={(event) => setNotes((prev) => ({ ...prev, [signal.id]: event.target.value }))}
                     placeholder={t('adminFraudSignals.notePlaceholder')}
-                    className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white"
+                    className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white"
                   />
                   <button
                     type="button"
                     disabled={busyId === signal.id}
                     onClick={() => setConfirm({ signal, title: t('adminFraudSignals.review') })}
-                    className="rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                    className="rounded-lg bg-solid-orange px-3 py-2 text-sm font-semibold text-on-solid disabled:opacity-85"
                   >
                     {t('adminFraudSignals.review')}
                   </button>

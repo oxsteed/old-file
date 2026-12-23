@@ -314,21 +314,21 @@ export default function LogisticsOperatorLoginPage() {
   }
 
   return (
-    <div data-surface="inverse" className="min-h-screen bg-gray-950 flex items-center justify-center p-4">
+    <div data-surface="inverse" className="min-h-screen bg-surf-gray-950 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <h1 className="text-3xl font-bold text-fg-orange-muted">OxSteed Logistics</h1>
           <p className="text-fg-gray-muted mt-2">{t(copy.titleKey)}</p>
         </div>
 
-        <div className="bg-gray-900 border border-gray-800 rounded-2xl p-8">
-          <h2 className="text-xl font-semibold text-white mb-2">
+        <div className="bg-surf-gray-900 border border-line-gray-800 rounded-2xl p-8">
+          <h2 className="text-xl font-semibold text-fg-white mb-2">
             {requires2FA ? t('logistics.operatorLogin.twoFaTitle') : t(copy.titleKey)}
           </h2>
           <p className="text-sm text-fg-gray-muted mb-6">{t(copy.subtitleKey)}</p>
 
           {error && (
-            <div className="bg-red-900/30 border border-red-700 text-fg-red-muted px-4 py-3 rounded-lg mb-4 text-sm">
+            <div className="bg-red-500/12 border border-line-red-700 text-fg-red-muted px-4 py-3 rounded-lg mb-4 text-sm">
               {error}
             </div>
           )}
@@ -342,7 +342,7 @@ export default function LogisticsOperatorLoginPage() {
                   type="text"
                   value={twoFACode}
                   onChange={(e) => setTwoFACode(e.target.value.replace(/[^a-zA-Z0-9]/g, ''))}
-                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 transition text-center tracking-widest text-lg"
+                  className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-lg px-4 py-3 text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 transition text-center tracking-widest text-lg"
                   placeholder="000000"
                   maxLength={20}
                   autoComplete="one-time-code"
@@ -353,7 +353,7 @@ export default function LogisticsOperatorLoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-orange-600 hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-lg transition"
+                className="w-full bg-solid-orange hover:bg-solid-orange-hover disabled:opacity-85 disabled:cursor-not-allowed text-on-solid font-semibold py-3 rounded-lg transition"
               >
                 {loading ? t('logistics.operatorLogin.verifying') : t('logistics.operatorLogin.verify')}
               </button>
@@ -364,7 +364,7 @@ export default function LogisticsOperatorLoginPage() {
                   setTwoFACode('');
                   setMfaToken(null);
                 }}
-                className="w-full text-fg-gray-muted hover:text-white text-sm py-2 transition"
+                className="w-full text-fg-gray-muted hover:text-fg-white text-sm py-2 transition"
               >
                 {t('common.back')}
               </button>
@@ -377,7 +377,7 @@ export default function LogisticsOperatorLoginPage() {
                   type="text"
                   value={internalName}
                   onChange={(e) => setInternalName(e.target.value)}
-                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 transition"
+                  className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-lg px-4 py-3 text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 transition"
                   placeholder={t('logistics.operatorLogin.placeholders.internalName')}
                   autoComplete="username"
                   disabled={loading || isLocked}
@@ -390,7 +390,7 @@ export default function LogisticsOperatorLoginPage() {
                   type="password"
                   value={securityKey}
                   onChange={(e) => setSecurityKey(e.target.value)}
-                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 transition"
+                  className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-lg px-4 py-3 text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 transition"
                   placeholder={t('logistics.operatorLogin.placeholders.securityKey')}
                   autoComplete="one-time-code"
                   disabled={loading || isLocked}
@@ -400,7 +400,7 @@ export default function LogisticsOperatorLoginPage() {
               <button
                 type="submit"
                 disabled={loading || isLocked}
-                className="w-full bg-orange-600 hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-lg transition mt-2"
+                className="w-full bg-solid-orange hover:bg-solid-orange-hover disabled:opacity-85 disabled:cursor-not-allowed text-on-solid font-semibold py-3 rounded-lg transition mt-2"
               >
                 {loading ? t('logistics.operatorLogin.checking') : isLocked ? t('logistics.operatorLogin.locked') : t('logistics.operatorLogin.continue')}
               </button>
@@ -417,9 +417,9 @@ export default function LogisticsOperatorLoginPage() {
           ) : (
             <form onSubmit={handlePasswordSubmit} className="space-y-4">
               {requiresInternalKey ? (
-                <div className="bg-gray-800/60 border border-gray-700 rounded-lg px-4 py-3">
-                  <div className="text-xs uppercase tracking-wide text-gray-500 mb-1">{t('logistics.operatorLogin.approvedAccountLabel')}</div>
-                  <div className="text-white font-medium">{approvedIdentity?.email_masked || approvedIdentity?.email}</div>
+                <div className="bg-surf-gray-800/60 border border-line-gray-700 rounded-lg px-4 py-3">
+                  <div className="text-xs uppercase tracking-wide text-fg-gray-muted mb-1">{t('logistics.operatorLogin.approvedAccountLabel')}</div>
+                  <div className="text-fg-white font-medium">{approvedIdentity?.email_masked || approvedIdentity?.email}</div>
                   <div className="text-xs text-fg-gray-muted mt-1">
                     {t('logistics.operatorLogin.approvedAccountNote')}
                     {approvedIdentity?.internal_name ? (
@@ -434,7 +434,7 @@ export default function LogisticsOperatorLoginPage() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 transition"
+                    className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-lg px-4 py-3 text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 transition"
                     placeholder={t('logistics.operatorLogin.placeholders.email')}
                     autoComplete="email"
                     disabled={loading || isLocked}
@@ -448,7 +448,7 @@ export default function LogisticsOperatorLoginPage() {
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 transition"
+                  className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-lg px-4 py-3 text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 transition"
                   placeholder={t('logistics.operatorLogin.placeholders.password')}
                   autoComplete="current-password"
                   disabled={loading || isLocked}
@@ -458,7 +458,7 @@ export default function LogisticsOperatorLoginPage() {
               <button
                 type="submit"
                 disabled={loading || isLocked}
-                className="w-full bg-orange-600 hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-lg transition mt-2"
+                className="w-full bg-solid-orange hover:bg-solid-orange-hover disabled:opacity-85 disabled:cursor-not-allowed text-on-solid font-semibold py-3 rounded-lg transition mt-2"
               >
                 {loading
                   ? t('logistics.operatorLogin.signingIn')
@@ -468,7 +468,7 @@ export default function LogisticsOperatorLoginPage() {
                 <button
                   type="button"
                   onClick={resetToFirstStep}
-                  className="w-full text-fg-gray-muted hover:text-white text-sm py-2 transition"
+                  className="w-full text-fg-gray-muted hover:text-fg-white text-sm py-2 transition"
                 >
                   {t('logistics.operatorLogin.resetIdentity')}
                 </button>
@@ -477,7 +477,7 @@ export default function LogisticsOperatorLoginPage() {
           )}
         </div>
 
-        <div className="mt-6 text-center text-sm text-gray-500 space-y-2">
+        <div className="mt-6 text-center text-sm text-fg-gray-muted space-y-2">
           <p>
             {requiresInternalKey
               ? t('logistics.operatorLogin.footer.internalKeyRequired')

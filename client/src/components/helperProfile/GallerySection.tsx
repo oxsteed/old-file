@@ -54,7 +54,7 @@ const GallerySection: React.FC<GallerySectionProps> = ({ images, bare = false })
             <div
               key={img.id}
               role="listitem"
-              className={`relative group cursor-pointer rounded-xl overflow-hidden bg-gray-800 ${
+              className={`relative group cursor-pointer rounded-xl overflow-hidden bg-surf-gray-800 ${
                 i === 0 ? 'col-span-2 sm:col-span-1 row-span-2 sm:row-span-1' : ''
               }`}
               style={{ aspectRatio: i === 0 ? '4/3' : '4/3' }}
@@ -68,14 +68,14 @@ const GallerySection: React.FC<GallerySectionProps> = ({ images, bare = false })
               {/* Hover overlay */}
               <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-center justify-center">
                 <ZoomIn
-                  className="w-6 h-6 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                  className="w-6 h-6 text-fg-white opacity-0 group-hover:opacity-100 transition-opacity"
                   aria-hidden="true"
                 />
               </div>
               {/* Caption */}
               {img.caption && (
-                <div className="absolute bottom-0 inset-x-0 px-2.5 py-2 bg-gradient-to-t from-black/70 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
-                  <p className="text-white text-xs leading-snug">{img.caption}</p>
+                <div className="absolute bottom-0 inset-x-0 px-2.5 py-2 bg-gradient-to-t from-surf-black/70 to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
+                  <p className="text-fg-white text-xs leading-snug">{img.caption}</p>
                 </div>
               )}
               <button
@@ -102,7 +102,7 @@ const GallerySection: React.FC<GallerySectionProps> = ({ images, bare = false })
           {/* Close */}
           <button
             onClick={closeLightbox}
-            className="absolute top-4 end-4 z-10 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+            className="absolute top-4 end-4 z-10 p-2 rounded-full bg-veil/10 hover:bg-veil/20 text-fg-white transition-colors"
             aria-label={t('helperProfile.gallery.closeLightbox')} data-track="ui.5d6a7a306e.2"
           >
             <X className="w-5 h-5" />
@@ -112,7 +112,7 @@ const GallerySection: React.FC<GallerySectionProps> = ({ images, bare = false })
           {images.length > 1 && (
             <button
               onClick={(e) => { e.stopPropagation(); prev(); }}
-              className="absolute start-4 z-10 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+              className="absolute start-4 z-10 p-2 rounded-full bg-veil/10 hover:bg-veil/20 text-fg-white transition-colors"
               aria-label={t('helperProfile.gallery.prevPhoto')} data-track="ui.5d6a7a306e.3"
             >
               <ChevronLeft className="w-6 h-6" />
@@ -135,7 +135,7 @@ const GallerySection: React.FC<GallerySectionProps> = ({ images, bare = false })
                 {images[lightboxIndex].caption}
               </p>
             )}
-            <p className="text-gray-600 text-xs">
+            <p className="text-fg-gray text-xs">
               {lightboxIndex + 1} / {images.length}
             </p>
           </div>
@@ -144,7 +144,7 @@ const GallerySection: React.FC<GallerySectionProps> = ({ images, bare = false })
           {images.length > 1 && (
             <button
               onClick={(e) => { e.stopPropagation(); next(); }}
-              className="absolute end-4 z-10 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+              className="absolute end-4 z-10 p-2 rounded-full bg-veil/10 hover:bg-veil/20 text-fg-white transition-colors"
               aria-label={t('helperProfile.gallery.nextPhoto')} data-track="ui.5d6a7a306e.4"
             >
               <ChevronRight className="w-6 h-6" />

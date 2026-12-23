@@ -65,7 +65,7 @@ export default function RestaurantPayRuns() {
 
   return (
     <div className="p-6">
-      <h1 className="text-white text-xl font-bold mb-1">{t('restaurantPayRuns.title')}</h1>
+      <h1 className="text-fg-white text-xl font-bold mb-1">{t('restaurantPayRuns.title')}</h1>
       <p className="text-fg-gray-muted text-sm mb-4">{t('restaurantPayRuns.subtitle')}</p>
 
       <div className="flex gap-2 mb-4 flex-wrap">
@@ -74,7 +74,7 @@ export default function RestaurantPayRuns() {
             key={key}
             type="button"
             onClick={() => { setStatus(key); setDetail(null); setDetailRunId(null); setDetailError(''); }}
-            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${status === key ? 'bg-orange-500 text-white' : 'bg-slate-800 text-fg-gray hover:bg-slate-700'}`}
+            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${status === key ? 'bg-solid-orange text-on-solid' : 'bg-surf-slate-800 text-fg-gray hover:bg-surf-slate-700'}`}
           >
             {t(`restaurantPayRuns.status.${key}`)}
           </button>
@@ -84,7 +84,7 @@ export default function RestaurantPayRuns() {
           onChange={(event) => setRestaurantId(event.target.value)}
           placeholder={t('restaurantPayRuns.restaurantFilter')}
           inputMode="numeric"
-          className="rounded-lg bg-slate-800 border border-slate-700 px-3 py-1.5 text-sm text-white placeholder:text-gray-500"
+          className="rounded-lg bg-surf-slate-800 border border-line-slate-700 px-3 py-1.5 text-sm text-fg-white placeholder:text-fg-gray-muted"
         />
       </div>
 
@@ -93,7 +93,7 @@ export default function RestaurantPayRuns() {
         <AdminErrorState message={loadError?.message || t('restaurantPayRuns.loadFailed')} onRetry={reload} />
       )}
       {!loading && !loadError && payRuns.length === 0 && (
-        <p className="text-gray-500">{t('restaurantPayRuns.empty')}</p>
+        <p className="text-fg-gray-muted">{t('restaurantPayRuns.empty')}</p>
       )}
 
       {!loading && !loadError && payRuns.length > 0 && (
@@ -103,10 +103,10 @@ export default function RestaurantPayRuns() {
             const totalPay = Number(totals.total_pay_cents || 0);
             const linked = Number(run.linked_payout_cents || 0);
             return (
-              <div key={run.id} className="bg-slate-900 border border-slate-700 rounded-xl p-4">
+              <div key={run.id} className="bg-surf-slate-900 border border-line-slate-700 rounded-xl p-4">
                 <div className="flex items-start justify-between gap-4 flex-wrap">
                   <div>
-                    <p className="text-white font-semibold">
+                    <p className="text-fg-white font-semibold">
                       {run.restaurant_name || t('restaurantPayRuns.unknownRestaurant')} · {t('restaurantPayRuns.run', { id: run.id })}
                       {' · '}{t(`restaurantPayRuns.status.${run.status}`)}
                     </p>
@@ -122,21 +122,21 @@ export default function RestaurantPayRuns() {
                   <button
                     type="button"
                     onClick={() => (detail?.id === run.id ? setDetail(null) : loadDetail(run.id))}
-                    className="px-3 py-1.5 rounded-lg bg-slate-700 text-white text-sm font-semibold hover:bg-slate-600 shrink-0"
+                    className="px-3 py-1.5 rounded-lg bg-surf-slate-700 text-fg-white text-sm font-semibold hover:bg-surf-slate-600 shrink-0"
                   >
                     {detail?.id === run.id ? t('restaurantPayRuns.hideDetail') : t('restaurantPayRuns.showDetail')}
                   </button>
                 </div>
                 {detailRunId === run.id && detailError && (
-                  <div role="alert" className="mt-4 border-t border-slate-700 pt-4">
+                  <div role="alert" className="mt-4 border-t border-line-slate-700 pt-4">
                     <p className="text-fg-red-muted text-sm">{detailError}</p>
-                    <button type="button" onClick={() => loadDetail(run.id)} className="mt-2 px-3 py-1.5 rounded-lg bg-slate-700 text-white text-sm font-semibold hover:bg-slate-600">
+                    <button type="button" onClick={() => loadDetail(run.id)} className="mt-2 px-3 py-1.5 rounded-lg bg-surf-slate-700 text-fg-white text-sm font-semibold hover:bg-surf-slate-600">
                       {t('common.retry')}
                     </button>
                   </div>
                 )}
                 {detail?.id === run.id && (
-                  <div className="mt-4 border-t border-slate-700 pt-4 space-y-2">
+                  <div className="mt-4 border-t border-line-slate-700 pt-4 space-y-2">
                     {(detail.payoutLinks || []).length === 0 && (
                       <p className="text-fg-gray-muted text-sm">{t('restaurantPayRuns.noLinks')}</p>
                     )}

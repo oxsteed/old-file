@@ -51,7 +51,7 @@ export default function ReviewsList({ businessId, maxReviews = 10 }) {
       {[1, 2, 3, 4, 5].map(star => (
         <span
           key={star}
-          className={`text-sm ${rating >= star ? 'text-fg-yellow-muted' : 'text-gray-600'}`}
+          className={`text-sm ${rating >= star ? 'text-fg-yellow-muted' : 'text-fg-gray'}`}
         >
           ★
         </span>
@@ -69,7 +69,7 @@ export default function ReviewsList({ businessId, maxReviews = 10 }) {
           return (
             <div key={stars} className="flex items-center gap-2">
               <span className="text-xs text-fg-gray-muted w-8">{stars}★</span>
-              <div className="flex-1 h-1 bg-gray-800 rounded-full overflow-hidden">
+              <div className="flex-1 h-1 bg-surf-gray-800 rounded-full overflow-hidden">
                 <div
                   className="h-full bg-yellow-500"
                   style={{ width: `${percent}%` }}
@@ -89,17 +89,17 @@ export default function ReviewsList({ businessId, maxReviews = 10 }) {
 
   if (reviews.length === 0) {
     return (
-      <div className="bg-gray-900/50 border border-gray-800 rounded-lg p-8 text-center">
+      <div className="bg-surf-gray-900/50 border border-line-gray-800 rounded-lg p-8 text-center">
         <div className="flex justify-center mb-4">
           <div className="w-14 h-14 rounded-full bg-yellow-500/10 flex items-center justify-center">
             <Star size={26} className="text-fg-yellow-muted" aria-hidden="true" />
           </div>
         </div>
-        <h3 className="text-lg font-semibold text-white mb-2">{t('reviews.emptyTitle')}</h3>
+        <h3 className="text-lg font-semibold text-fg-white mb-2">{t('reviews.emptyTitle')}</h3>
         <p className="text-fg-gray-muted mb-6">{t('reviews.emptyCopy')}</p>
         <Link
           to={`/book/business/${businessId}`}
-          className="inline-block px-5 py-2.5 bg-brand-600 hover:bg-brand-500 text-white rounded-lg text-sm font-medium transition-colors"
+          className="inline-block px-5 py-2.5 bg-solid-brand hover:bg-solid-brand-hover text-on-solid rounded-lg text-sm font-medium transition-colors"
         >
           {t('reviews.bookToReview')}
         </Link>
@@ -111,17 +111,17 @@ export default function ReviewsList({ businessId, maxReviews = 10 }) {
     <div className="space-y-6">
       {/* Stats Summary */}
       {stats && (
-        <div className="bg-gray-900 border border-gray-800 rounded-lg p-6">
+        <div className="bg-surf-gray-900 border border-line-gray-800 rounded-lg p-6">
           <div className="grid grid-cols-2 gap-4 mb-4">
             <div>
               <div className="text-sm text-fg-gray-muted">{t('reviews.averageRating')}</div>
               <div className="flex items-center gap-2">
-                <span className="text-3xl font-bold text-white">{stats.avg_rating}</span>
+                <span className="text-3xl font-bold text-fg-white">{stats.avg_rating}</span>
                 <div className="flex gap-0.5">
                   {[1, 2, 3, 4, 5].map(star => (
                     <span
                       key={star}
-                      className={`text-lg ${stats.avg_rating >= star ? 'text-fg-yellow-muted' : 'text-gray-600'}`}
+                      className={`text-lg ${stats.avg_rating >= star ? 'text-fg-yellow-muted' : 'text-fg-gray'}`}
                     >
                       ★
                     </span>
@@ -131,10 +131,10 @@ export default function ReviewsList({ businessId, maxReviews = 10 }) {
             </div>
             <div>
               <div className="text-sm text-fg-gray-muted">{t('reviews.totalReviews')}</div>
-              <div className="text-3xl font-bold text-white">{stats.total_reviews}</div>
+              <div className="text-3xl font-bold text-fg-white">{stats.total_reviews}</div>
             </div>
           </div>
-          <div className="border-t border-gray-800 pt-4">
+          <div className="border-t border-line-gray-800 pt-4">
             <RatingDistribution distribution={stats.distribution} />
           </div>
         </div>
@@ -148,7 +148,7 @@ export default function ReviewsList({ businessId, maxReviews = 10 }) {
             setSortBy(e.target.value);
             setPage(1);
           }}
-          className="px-3 py-2 bg-gray-800 border border-gray-700 rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+          className="px-3 py-2 bg-surf-gray-800 border border-line-gray-700 rounded-lg text-sm text-fg-white focus:outline-none focus:ring-2 focus:ring-brand-500"
         >
           <option value="recent">{t('reviews.sortRecent')}</option>
           <option value="rating-high">{t('reviews.sortHighestRated')}</option>
@@ -159,14 +159,14 @@ export default function ReviewsList({ businessId, maxReviews = 10 }) {
       {/* Reviews List */}
       <div className="space-y-4">
         {reviews.map(review => (
-          <div key={review.id} className="bg-gray-900 border border-gray-800 rounded-lg p-4">
+          <div key={review.id} className="bg-surf-gray-900 border border-line-gray-800 rounded-lg p-4">
             {/* Header */}
             <div className="flex items-start justify-between mb-3">
               <div>
-                <div className="font-semibold text-white">
+                <div className="font-semibold text-fg-white">
                   {review.first_name} {review.last_name}
                 </div>
-                <div className="text-xs text-gray-500">
+                <div className="text-xs text-fg-gray-muted">
                   {new Date(review.created_at).toLocaleDateString()}
                 </div>
               </div>
@@ -178,7 +178,7 @@ export default function ReviewsList({ businessId, maxReviews = 10 }) {
 
             {/* Response */}
             {review.response && (
-              <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-3 mb-3">
+              <div className="bg-surf-gray-800/50 border border-line-gray-700 rounded-lg p-3 mb-3">
                 <div className="text-xs font-medium text-fg-brand-muted mb-1">{t('reviews.businessResponse')}</div>
                 <p className="text-sm text-fg-gray">{review.response}</p>
               </div>
@@ -189,7 +189,7 @@ export default function ReviewsList({ businessId, maxReviews = 10 }) {
               <button
                 type="button"
                 onClick={() => setReportReviewId(review.id)}
-                className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-fg-red-muted transition-colors"
+                className="inline-flex items-center gap-1 text-xs text-fg-gray-muted hover:text-fg-red-muted transition-colors"
               >
                 <Flag size={12} />
                 {t('reviewReport.report')}
@@ -212,7 +212,7 @@ export default function ReviewsList({ businessId, maxReviews = 10 }) {
           <button
             onClick={() => setPage(Math.max(1, page - 1))}
             disabled={page === 1}
-            className="px-3 py-1 bg-gray-800 hover:bg-gray-700 disabled:bg-gray-900 disabled:text-gray-600 text-fg-gray rounded text-sm transition-colors"
+            className="px-3 py-1 bg-surf-gray-800 hover:bg-surf-gray-700 disabled:bg-surf-gray-900 disabled:text-fg-gray text-fg-gray rounded text-sm transition-colors"
           >
             {t('common.previous')}
           </button>
@@ -222,7 +222,7 @@ export default function ReviewsList({ businessId, maxReviews = 10 }) {
           <button
             onClick={() => setPage(page + 1)}
             disabled={page >= Math.ceil(pagination.total / pagination.limit)}
-            className="px-3 py-1 bg-gray-800 hover:bg-gray-700 disabled:bg-gray-900 disabled:text-gray-600 text-fg-gray rounded text-sm transition-colors"
+            className="px-3 py-1 bg-surf-gray-800 hover:bg-surf-gray-700 disabled:bg-surf-gray-900 disabled:text-fg-gray text-fg-gray rounded text-sm transition-colors"
           >
             {t('common.next')}
           </button>

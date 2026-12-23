@@ -41,7 +41,7 @@ import {
 function Card({ title, icon, action, children }) {
   return (
     <section
-      className="rounded-xl border bg-gray-900/40 backdrop-blur"
+      className="rounded-xl border bg-surf-gray-900/40 backdrop-blur"
       style={{
         borderColor: 'var(--color-border, #1f2937)',
         background: 'var(--color-surface, rgba(17,24,39,0.6))',

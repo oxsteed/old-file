@@ -264,7 +264,7 @@ export default function SavedLocations() {
                     type="button"
                     onClick={save}
                     disabled={saving}
-                    className="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold disabled:opacity-50"
+                    className="px-4 py-2 rounded-xl bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold disabled:opacity-85"
                   >
                     {editingId ? t('common.save') : t('settings.savedLocations.addButton')}
                   </button>

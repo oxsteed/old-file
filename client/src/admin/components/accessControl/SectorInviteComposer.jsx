@@ -71,7 +71,7 @@ export default function SectorInviteComposer({ t, data, preselected = [], langua
         <label htmlFor="si-emails" className="mt-3 block text-[13px] font-semibold text-gray-900 dark:text-white">{t(`${K}.sectorInvite.sendTo`)}</label>
         <div className={`${input} mt-1 flex flex-wrap items-center gap-1.5`}>
           {emails.map((e) => (
-            <span key={e} className="inline-flex items-center gap-1 rounded-full border border-orange-300 bg-orange-50 px-2 py-0.5 text-xs font-semibold text-orange-800 dark:border-orange-500/40 dark:bg-orange-500/10 dark:text-orange-300" dir="ltr">
+            <span key={e} className="inline-flex items-center gap-1 rounded-full border border-line-orange-300 bg-orange-50 px-2 py-0.5 text-xs font-semibold text-orange-800 dark:border-orange-500/40 dark:bg-orange-500/10 dark:text-orange-300" dir="ltr">
               {e}
               <button type="button" aria-label={t(`${K}.sectorInvite.remove`, { email: e })} onClick={() => setEmails(emails.filter((x) => x !== e))}><X className="h-3 w-3" /></button>
             </span>
@@ -158,7 +158,7 @@ export default function SectorInviteComposer({ t, data, preselected = [], langua
           <h3 className="text-sm font-bold text-gray-900 dark:text-white">{t(`${K}.sectorInvite.recent`)}</h3>
           {recent.length ? (
             <table className="mt-2 w-full text-[12.5px]">
-              <thead><tr className="text-[11px] text-gray-500"><th className="py-1 text-start">{t(`${K}.sectorInvite.colWhen`)}</th><th className="py-1 text-start">{t(`${K}.sectorInvite.colEmail`)}</th><th className="py-1 text-start">{t(`${K}.sectorInvite.colSectors`)}</th><th className="py-1 text-start">{t(`${K}.sectorInvite.colStatus`)}</th></tr></thead>
+              <thead><tr className="text-[11px] text-fg-gray-muted"><th className="py-1 text-start">{t(`${K}.sectorInvite.colWhen`)}</th><th className="py-1 text-start">{t(`${K}.sectorInvite.colEmail`)}</th><th className="py-1 text-start">{t(`${K}.sectorInvite.colSectors`)}</th><th className="py-1 text-start">{t(`${K}.sectorInvite.colStatus`)}</th></tr></thead>
               <tbody>
                 {recent.slice(0, 6).map((i) => (
                   <tr key={i.id} className="border-t border-gray-200 align-top dark:border-gray-800">

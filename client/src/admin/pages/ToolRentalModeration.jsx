@@ -36,9 +36,9 @@ function ReasonModal({ tool, onConfirm, onClose, loading }) {
             <h3 className="font-bold text-gray-900 dark:text-white text-base">
               {tool.is_available ? t('adminToolRentalModeration.modalTitleHide') : t('adminToolRentalModeration.modalTitleShow')}
             </h3>
-            <p className="text-gray-600 dark:text-gray-400 text-sm mt-0.5 truncate max-w-xs">{tool.name}</p>
+            <p className="text-fg-gray dark:text-gray-400 text-sm mt-0.5 truncate max-w-xs">{tool.name}</p>
           </div>
-          <button onClick={onClose} disabled={loading} className="text-gray-500 hover:text-gray-900 dark:hover:text-white transition p-1">
+          <button onClick={onClose} disabled={loading} className="text-fg-gray-muted hover:text-gray-900 dark:hover:text-white transition p-1">
             <X size={16} />
           </button>
         </div>
@@ -52,7 +52,7 @@ function ReasonModal({ tool, onConfirm, onClose, loading }) {
             value={reason}
             onChange={e => { setReason(e.target.value); setError(''); }}
             placeholder={t('adminToolRentalModeration.reasonPlaceholder')}
-            className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm p-2.5 placeholder-gray-500 focus:border-orange-500 focus:outline-none resize-none"
+            className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm p-2.5 placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none resize-none"
           />
           {error && <p className="text-fg-red-muted text-xs mt-1">{error}</p>}
         </div>
@@ -61,17 +61,17 @@ function ReasonModal({ tool, onConfirm, onClose, loading }) {
           <button
             onClick={onClose}
             disabled={loading}
-            className="flex-1 px-4 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm font-medium hover:bg-gray-200 dark:hover:bg-gray-700 transition disabled:opacity-50"
+            className="flex-1 px-4 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm font-medium hover:bg-gray-200 dark:hover:bg-gray-700 transition disabled:opacity-85"
           >
             {t('common.cancel')}
           </button>
           <button
             onClick={handle}
             disabled={loading || !reason.trim()}
-            className={`flex-1 px-4 py-2 rounded-lg text-sm font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed text-gray-900 dark:text-white
+            className={`flex-1 px-4 py-2 rounded-lg text-sm font-semibold transition disabled:opacity-85 disabled:cursor-not-allowed text-on-solid
                         ${tool.is_available
-                          ? 'bg-red-600 hover:bg-red-700'
-                          : 'bg-green-600 hover:bg-green-700'}`}
+                          ? 'bg-solid-red hover:bg-solid-red-hover'
+                          : 'bg-solid-green hover:bg-solid-green-hover'}`}
           >
             {loading ? t('adminToolRentalModeration.saving') : tool.is_available ? t('adminToolRentalModeration.hideListingBtn') : t('adminToolRentalModeration.showListingBtn')}
           </button>
@@ -256,7 +256,7 @@ export default function ToolRentalModeration() {
         <Wrench size={22} className="text-fg-orange-muted" />
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('adminToolRentalModeration.title')}</h1>
-          <p className="text-gray-600 dark:text-gray-400 text-sm mt-0.5">{t('adminToolRentalModeration.listingsCount', { count: total })}</p>
+          <p className="text-fg-gray dark:text-gray-400 text-sm mt-0.5">{t('adminToolRentalModeration.listingsCount', { count: total })}</p>
         </div>
       </div>
 
@@ -280,8 +280,8 @@ export default function ToolRentalModeration() {
               onClick={() => resetPage(setAvailFilter)(f.value)}
               className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
                 availFilter === f.value
-                  ? 'bg-orange-500 text-white'
-                  : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                  ? 'bg-solid-orange text-on-solid'
+                  : 'bg-gray-100 dark:bg-gray-800 text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
               }`}
             >
               {f.label}
@@ -296,19 +296,19 @@ export default function ToolRentalModeration() {
           <table className="w-full text-sm min-w-[900px]">
             <thead>
               <tr className="border-b border-gray-300 dark:border-gray-700">
-                <th className="text-left text-gray-600 dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thTool', { defaultValue: 'TOOL' })}</th>
-                <th className="text-left text-gray-600 dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thOwner', { defaultValue: 'OWNER' })}</th>
-                <th className="text-left text-gray-600 dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thLocation', { defaultValue: 'LOCATION' })}</th>
-                <th className="text-left text-gray-600 dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thRate', { defaultValue: 'RATE' })}</th>
-                <th className="text-left text-gray-600 dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thStatus', { defaultValue: 'STATUS' })}</th>
-                <th className="text-left text-gray-600 dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thCreated', { defaultValue: 'CREATED' })}</th>
-                <th className="text-left text-gray-600 dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thActions', { defaultValue: 'ACTIONS' })}</th>
+                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thTool', { defaultValue: 'TOOL' })}</th>
+                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thOwner', { defaultValue: 'OWNER' })}</th>
+                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thLocation', { defaultValue: 'LOCATION' })}</th>
+                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thRate', { defaultValue: 'RATE' })}</th>
+                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thStatus', { defaultValue: 'STATUS' })}</th>
+                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thCreated', { defaultValue: 'CREATED' })}</th>
+                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thActions', { defaultValue: 'ACTIONS' })}</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="text-center text-gray-600 dark:text-gray-400 py-12">{t('common.loading')}</td>
+                  <td colSpan={7} className="text-center text-fg-gray dark:text-gray-400 py-12">{t('common.loading')}</td>
                 </tr>
               ) : error ? (
                 <tr>
@@ -322,24 +322,24 @@ export default function ToolRentalModeration() {
                 </tr>
               ) : tools.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="text-center text-gray-600 dark:text-gray-400 py-12">{t('adminToolRentalModeration.emptyTools', { defaultValue: 'No tool rentals found.' })}</td>
+                  <td colSpan={7} className="text-center text-fg-gray dark:text-gray-400 py-12">{t('adminToolRentalModeration.emptyTools', { defaultValue: 'No tool rentals found.' })}</td>
                 </tr>
               ) : tools.map(t => (
-                <tr key={t.id} className="border-b border-gray-700/50 hover:bg-gray-200/30 dark:hover:bg-gray-700/30 transition-colors">
+                <tr key={t.id} className="border-b border-line-gray-700/80 hover:bg-gray-200/30 dark:hover:bg-gray-700/30 transition-colors">
                   <td className={`${col} max-w-[200px]`}>
                     <p className="text-gray-900 dark:text-white font-medium truncate">{t.name}</p>
-                    <p className="text-gray-500 text-xs capitalize">
+                    <p className="text-fg-gray-muted text-xs capitalize">
                       {(t.category || '').replace(/_/g, ' ')}
                       {t.condition && (
-                        <span className="ml-1.5 text-gray-600">· {t.condition}</span>
+                        <span className="ml-1.5 text-fg-gray">· {t.condition}</span>
                       )}
                     </p>
                   </td>
                   <td className={col}>
                     <p className="text-gray-700 dark:text-gray-300">{t.owner_name || '-'}</p>
-                    <p className="text-gray-500 text-xs">{t.owner_email || '-'}</p>
+                    <p className="text-fg-gray-muted text-xs">{t.owner_email || '-'}</p>
                   </td>
-                  <td className={`${col} text-gray-600 dark:text-gray-400`}>
+                  <td className={`${col} text-fg-gray dark:text-gray-400`}>
                     {t.location_city && t.location_state
                       ? `${t.location_city}, ${t.location_state}`
                       : t.location_city || t.location_state || '-'}
@@ -351,12 +351,12 @@ export default function ToolRentalModeration() {
                     <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
                       t.is_available
                         ? 'bg-green-500/20 text-fg-green-muted'
-                        : 'bg-gray-500/20 text-gray-600 dark:text-gray-400'
+                        : 'bg-gray-500/20 text-fg-gray dark:text-gray-400'
                     }`}>
                       {t.is_available ? 'Available' : 'Hidden'}
                     </span>
                   </td>
-                  <td className={`${col} text-gray-600 dark:text-gray-400`}>
+                  <td className={`${col} text-fg-gray dark:text-gray-400`}>
                     {t.created_at ? new Date(t.created_at).toLocaleDateString() : '-'}
                   </td>
                   <td className={col}>
@@ -394,7 +394,7 @@ export default function ToolRentalModeration() {
         <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-1">
           {t('adminToolRentalModeration.escalationTitle')}
         </h2>
-        <p className="text-gray-600 dark:text-gray-400 text-sm mb-4">
+        <p className="text-fg-gray dark:text-gray-400 text-sm mb-4">
           {t('adminToolRentalModeration.escalationSubtitle')}
         </p>
         <div className="flex gap-2 mb-4">
@@ -404,8 +404,8 @@ export default function ToolRentalModeration() {
               onClick={() => { setEscFilter(f.value); setSelectedEscId(null); setEscDetail(null); }}
               className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
                 escFilter === f.value
-                  ? 'bg-orange-500 text-white'
-                  : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                  ? 'bg-solid-orange text-on-solid'
+                  : 'bg-gray-100 dark:bg-gray-800 text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
               }`}
             >
               {f.label}
@@ -414,7 +414,7 @@ export default function ToolRentalModeration() {
         </div>
 
         {escLoading ? (
-          <p className="text-gray-600 dark:text-gray-400 text-sm py-6 text-center">{t('common.loading')}</p>
+          <p className="text-fg-gray dark:text-gray-400 text-sm py-6 text-center">{t('common.loading')}</p>
         ) : escError ? (
           <AdminErrorState
             title={t('adminToolRentalModeration.escalationLoadFailedTitle')}
@@ -422,7 +422,7 @@ export default function ToolRentalModeration() {
             onRetry={reloadEscalations}
           />
         ) : escalations.length === 0 ? (
-          <p className="text-gray-600 dark:text-gray-400 text-sm py-6 text-center">{t('adminToolRentalModeration.escalationEmpty')}</p>
+          <p className="text-fg-gray dark:text-gray-400 text-sm py-6 text-center">{t('adminToolRentalModeration.escalationEmpty')}</p>
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl overflow-hidden">
@@ -436,11 +436,11 @@ export default function ToolRentalModeration() {
                 >
                   <span className="flex items-center justify-between gap-2">
                     <span className="text-gray-900 dark:text-white text-sm font-medium truncate">{esc.tool_name || esc.tool_id}</span>
-                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-500/20 text-gray-600 dark:text-gray-400 shrink-0">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-500/20 text-fg-gray dark:text-gray-400 shrink-0">
                       {t(`toolRentals.escalationStatus_${esc.status}`, esc.status)}
                     </span>
                   </span>
-                  <span className="block text-gray-500 text-xs mt-0.5 capitalize">
+                  <span className="block text-fg-gray-muted text-xs mt-0.5 capitalize">
                     {t(`toolRentals.escalationCategory_${esc.category}`, esc.category)}
                     {esc.ack_status && esc.status === 'resolved' ? ` · ${t(`toolRentals.escalationAck_${esc.ack_status}`, esc.ack_status)}` : ''}
                     {esc.created_at ? ` · ${new Date(esc.created_at).toLocaleDateString()}` : ''}
@@ -451,25 +451,25 @@ export default function ToolRentalModeration() {
 
             <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-4">
               {!selectedEscId ? (
-                <p className="text-gray-600 dark:text-gray-400 text-sm py-6 text-center">{t('adminToolRentalModeration.escalationSelectPrompt')}</p>
+                <p className="text-fg-gray dark:text-gray-400 text-sm py-6 text-center">{t('adminToolRentalModeration.escalationSelectPrompt')}</p>
               ) : escDetailLoading ? (
-                <p className="text-gray-600 dark:text-gray-400 text-sm py-6 text-center">{t('common.loading')}</p>
+                <p className="text-fg-gray dark:text-gray-400 text-sm py-6 text-center">{t('common.loading')}</p>
               ) : !escDetail ? (
-                <p className="text-gray-600 dark:text-gray-400 text-sm py-6 text-center">{t('adminToolRentalModeration.escalationLoadFailedMessage')}</p>
+                <p className="text-fg-gray dark:text-gray-400 text-sm py-6 text-center">{t('adminToolRentalModeration.escalationLoadFailedMessage')}</p>
               ) : (
                 <>
                   <div className="flex items-center justify-between gap-2 mb-3">
                     <p className="text-gray-900 dark:text-white text-sm font-semibold">
                       {t(`toolRentals.escalationCategory_${escDetail.category}`, escDetail.category)}
                     </p>
-                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-500/20 text-gray-600 dark:text-gray-400">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-500/20 text-fg-gray dark:text-gray-400">
                       {t(`toolRentals.escalationStatus_${escDetail.status}`, escDetail.status)}
                     </span>
                   </div>
                   <div className="space-y-2 max-h-72 overflow-y-auto mb-4">
                     {(escDetail.messages || []).map(m => (
                       <div key={m.id} className="bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg px-3 py-2">
-                        <p className="text-xs text-gray-500 capitalize">{t(`toolRentals.escalationRole_${m.author_role}`, m.author_role)}</p>
+                        <p className="text-xs text-fg-gray-muted capitalize">{t(`toolRentals.escalationRole_${m.author_role}`, m.author_role)}</p>
                         <p className="text-sm text-gray-900 dark:text-white whitespace-pre-wrap">{m.body}</p>
                       </div>
                     ))}
@@ -481,13 +481,13 @@ export default function ToolRentalModeration() {
                         value={escReply}
                         onChange={e => setEscReply(e.target.value)}
                         placeholder={t('adminToolRentalModeration.escalationResolutionPlaceholder')}
-                        className="w-full bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm p-2.5 placeholder-gray-500 focus:border-orange-500 focus:outline-none resize-none mb-2"
+                        className="w-full bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm p-2.5 placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none resize-none mb-2"
                       />
                       <div className="flex flex-wrap gap-2">
                         <button
                           onClick={handleEscalationReply}
                           disabled={escBusy || !escReply.trim()}
-                          className="px-3 py-1.5 bg-orange-500 text-white rounded-lg text-xs font-semibold hover:bg-orange-600 transition disabled:opacity-50"
+                          className="px-3 py-1.5 bg-solid-orange text-on-solid rounded-lg text-xs font-semibold hover:bg-solid-orange-hover transition disabled:opacity-85"
                         >
                           {t('adminToolRentalModeration.escalationSend')}
                         </button>
@@ -495,7 +495,7 @@ export default function ToolRentalModeration() {
                           <button
                             onClick={() => handleEscalationStatus('in_review')}
                             disabled={escBusy}
-                            className="px-3 py-1.5 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-semibold hover:bg-gray-300 dark:hover:bg-gray-600 transition disabled:opacity-50"
+                            className="px-3 py-1.5 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-semibold hover:bg-gray-300 dark:hover:bg-gray-600 transition disabled:opacity-85"
                           >
                             {t('adminToolRentalModeration.escalationMarkInReview')}
                           </button>
@@ -503,7 +503,7 @@ export default function ToolRentalModeration() {
                         <button
                           onClick={() => handleEscalationStatus('resolved')}
                           disabled={escBusy || !escReply.trim()}
-                          className="px-3 py-1.5 bg-green-600 text-white rounded-lg text-xs font-semibold hover:bg-green-700 transition disabled:opacity-50"
+                          className="px-3 py-1.5 bg-solid-green text-on-solid rounded-lg text-xs font-semibold hover:bg-solid-green-hover transition disabled:opacity-85"
                         >
                           {t('adminToolRentalModeration.escalationResolve')}
                         </button>
@@ -514,7 +514,7 @@ export default function ToolRentalModeration() {
                     <button
                       onClick={() => handleEscalationStatus('open')}
                       disabled={escBusy}
-                      className="px-3 py-1.5 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-semibold hover:bg-gray-300 dark:hover:bg-gray-600 transition disabled:opacity-50"
+                      className="px-3 py-1.5 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-xs font-semibold hover:bg-gray-300 dark:hover:bg-gray-600 transition disabled:opacity-85"
                     >
                       {t('adminToolRentalModeration.escalationReopen')}
                     </button>
@@ -531,14 +531,14 @@ export default function ToolRentalModeration() {
         <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-1">
           {t('adminToolRentalModeration.safetyDocsTitle')}
         </h2>
-        <p className="text-gray-600 dark:text-gray-400 text-sm mb-4">
+        <p className="text-fg-gray dark:text-gray-400 text-sm mb-4">
           {t('adminToolRentalModeration.safetyDocsSubtitle')}
         </p>
 
         {!selectedSafetyTool ? (
-          <p className="text-gray-600 dark:text-gray-400 text-sm py-6 text-center">{t('adminToolRentalModeration.safetyDocsSelectPrompt')}</p>
+          <p className="text-fg-gray dark:text-gray-400 text-sm py-6 text-center">{t('adminToolRentalModeration.safetyDocsSelectPrompt')}</p>
         ) : safetyDocsLoading ? (
-          <p className="text-gray-600 dark:text-gray-400 text-sm py-6 text-center">{t('common.loading')}</p>
+          <p className="text-fg-gray dark:text-gray-400 text-sm py-6 text-center">{t('common.loading')}</p>
         ) : safetyDocsError ? (
           <AdminErrorState
             title={t('adminToolRentalModeration.safetyDocsLoadFailedTitle')}
@@ -546,7 +546,7 @@ export default function ToolRentalModeration() {
             onRetry={() => loadSafetyDocs(selectedSafetyTool)}
           />
         ) : safetyDocs.length === 0 ? (
-          <p className="text-gray-600 dark:text-gray-400 text-sm py-6 text-center">{t('adminToolRentalModeration.safetyDocsEmpty')}</p>
+          <p className="text-fg-gray dark:text-gray-400 text-sm py-6 text-center">{t('adminToolRentalModeration.safetyDocsEmpty')}</p>
         ) : (
           <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl overflow-hidden">
             <p className="px-4 py-3 text-sm font-semibold text-gray-900 dark:text-white border-b border-gray-300 dark:border-gray-700 truncate">
@@ -556,7 +556,7 @@ export default function ToolRentalModeration() {
               <div key={doc.id} className="flex items-center justify-between gap-3 px-4 py-3 border-b border-gray-300 dark:border-gray-700 last:border-b-0">
                 <div className="min-w-0">
                   <p className="text-gray-900 dark:text-white text-sm font-medium truncate">{doc.title}</p>
-                  <p className="text-gray-500 text-xs mt-0.5">
+                  <p className="text-fg-gray-muted text-xs mt-0.5">
                     {safetyDocTypeLabel(doc.mime_type)}
                     {doc.created_at ? ` · ${new Date(doc.created_at).toLocaleDateString()}` : ''}
                   </p>
@@ -579,20 +579,20 @@ export default function ToolRentalModeration() {
 
       {/* Pagination */}
       {total > 25 && (
-        <div className="flex items-center justify-between mt-4 text-sm text-gray-600 dark:text-gray-400">
+        <div className="flex items-center justify-between mt-4 text-sm text-fg-gray dark:text-gray-400">
           <span>Page {page} · {total} total</span>
           <div className="flex gap-2">
             <button
               onClick={() => setPage(p => Math.max(1, p - 1))}
               disabled={page <= 1}
-              className="px-3 py-1 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg disabled:opacity-40 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+              className="px-3 py-1 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg disabled:opacity-85 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
             >
               ← Prev
             </button>
             <button
               onClick={() => setPage(p => p + 1)}
               disabled={tools.length < 25}
-              className="px-3 py-1 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg disabled:opacity-40 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+              className="px-3 py-1 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg disabled:opacity-85 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
             >
               Next →
             </button>

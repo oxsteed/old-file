@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import PageShell from '../../components/PageShell';
 
-const inputClass = 'w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white';
+const inputClass = 'w-full rounded-lg border border-line-gray-700 bg-surf-gray-950 px-3 py-2 text-sm text-fg-white';
 
 export default function LenderInvitePage() {
   const { t } = useTranslation();
@@ -71,7 +71,7 @@ export default function LenderInvitePage() {
 
   return (
     <PageShell>
-      <div className="mx-auto w-full max-w-lg rounded-2xl border border-gray-800 bg-gray-900 p-6 text-white shadow-2xl">
+      <div className="mx-auto w-full max-w-lg rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-6 text-fg-white shadow-2xl">
         <p className="text-xs uppercase tracking-widest text-fg-orange-muted">{t('lender.invite.eyebrow')}</p>
         <h1 className="mt-2 text-2xl font-bold">{t('lender.invite.title')}</h1>
         {step === 'invite' && (
@@ -131,7 +131,7 @@ export default function LenderInvitePage() {
         {step === 'done' && (
           <div className="mt-6 space-y-3">
             <p className="text-sm text-fg-gray">{t('lender.invite.doneIntro')}</p>
-            <Link className="inline-block rounded-lg border border-orange-500 px-4 py-2 text-fg-orange" to="/login">
+            <Link className="inline-block rounded-lg border border-line-orange-500 px-4 py-2 text-fg-orange" to="/login">
               {t('lender.invite.signIn')}
             </Link>
           </div>
@@ -142,7 +142,7 @@ export default function LenderInvitePage() {
             {t('lender.invite.signInToFinish')}
           </Link>
         )}
-        <p className="mt-6 text-xs text-gray-500">
+        <p className="mt-6 text-xs text-fg-gray-muted">
           {t('lender.invite.noInvite')}{' '}
           <Link className="text-fg-orange" to="/join">
             {t('lender.invite.createCustomer')}

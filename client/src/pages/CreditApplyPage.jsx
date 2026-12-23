@@ -131,17 +131,17 @@ function ActivationChecklist({ participant }) {
       : fallbackChecklist(participant);
   return (
     <div>
-      <p className="text-sm font-semibold text-white">{t('creditApplyChecklistTitle')}</p>
+      <p className="text-sm font-semibold text-fg-white">{t('creditApplyChecklistTitle')}</p>
       <p className="mt-1 text-sm text-fg-gray-muted">{t('creditApplyChecklistIntro')}</p>
       <ol className="mt-3 space-y-2">
         {steps.map((step) => {
           const Icon = CHECKLIST_STATE_ICON[step.state] || Clock;
           const stateClass = CHECKLIST_STATE_CLASS[step.state] || 'text-fg-gray-muted';
           return (
-            <li key={step.id} className="flex items-start gap-3 rounded-xl border border-gray-800 bg-gray-950/40 px-3 py-3">
+            <li key={step.id} className="flex items-start gap-3 rounded-xl border border-line-gray-800 bg-surf-gray-950/40 px-3 py-3">
               <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${stateClass}`} />
               <div>
-                <p className="text-sm font-semibold text-white">
+                <p className="text-sm font-semibold text-fg-white">
                   {t(CHECKLIST_STEP_KEY[step.id] || 'creditApplyChecklistStepApplication')}
                   {' · '}
                   <span className={stateClass}>{t(CHECKLIST_STATE_KEY[step.state] || 'creditApplyChecklistPending')}</span>
@@ -257,18 +257,18 @@ export default function CreditApplyPage() {
       <div className="mx-auto w-full max-w-2xl space-y-6 px-4 py-10">
       <header>
         <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-fg-orange-muted">{t('creditApplyEyebrow')}</p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">{t('creditApplyTitle')}</h1>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-fg-white sm:text-3xl">{t('creditApplyTitle')}</h1>
         <p className="mt-2 text-sm leading-6 text-fg-gray-muted">{t('creditApplyDescription')}</p>
         <p className="mt-2 text-sm leading-6 text-fg-gray-muted">{t('creditApplyCustomerNote')}</p>
       </header>
       {participantsError && (
-        <p role="alert" className="rounded-xl border border-red-500/30 bg-red-950/25 px-4 py-3 text-sm text-fg-red">
+        <p role="alert" className="rounded-xl border border-line-red-500/65 bg-red-500/12 px-4 py-3 text-sm text-fg-red">
           {participantsError}
         </p>
       )}
       {participants.length > 0 && (
-        <div className="space-y-2 rounded-xl border border-gray-800 bg-gray-950/40 px-4 py-4">
-          <p className="text-sm font-semibold text-white">{t('creditApplyMyStatus')}</p>
+        <div className="space-y-2 rounded-xl border border-line-gray-800 bg-surf-gray-950/40 px-4 py-4">
+          <p className="text-sm font-semibold text-fg-white">{t('creditApplyMyStatus')}</p>
           <ul className="space-y-1">
             {participants.map((participant) => (
               <li key={participant.participantId} className="text-sm text-fg-gray">
@@ -297,7 +297,7 @@ export default function CreditApplyPage() {
             ))}
           </ul>
           {participants.map((participant) => (
-            <div key={participant.participantId} className="border-t border-gray-800 pt-3">
+            <div key={participant.participantId} className="border-t border-line-gray-800 pt-3">
               <ActivationChecklist participant={participant} />
             </div>
           ))}
@@ -311,12 +311,12 @@ export default function CreditApplyPage() {
         <CreditDomainRecoveryLinks />
       )}
       {participants.length === 0 && (
-        <div className="space-y-2 rounded-xl border border-gray-800 bg-gray-950/40 px-4 py-4">
+        <div className="space-y-2 rounded-xl border border-line-gray-800 bg-surf-gray-950/40 px-4 py-4">
           <ActivationChecklist participant={null} />
         </div>
       )}
       {done ? (
-        <div className="flex items-start gap-3 rounded-xl border border-emerald-500/30 bg-emerald-950/25 px-4 py-4 text-sm text-fg-emerald">
+        <div className="flex items-start gap-3 rounded-xl border border-line-emerald-500/65 bg-emerald-500/12 px-4 py-4 text-sm text-fg-emerald">
           <CheckCircle2 className="h-5 w-5 shrink-0" />
           <div>
             <p className="font-semibold">{t('creditApplySubmitted')}</p>
@@ -324,13 +324,13 @@ export default function CreditApplyPage() {
           </div>
         </div>
       ) : hasOpenApplication ? null : (
-        <form onSubmit={submit} className="space-y-5 rounded-2xl border border-gray-800 bg-gray-950/40 p-5">
-          {error && <div role="alert" className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-950/25 px-4 py-3 text-sm text-fg-red"><AlertTriangle className="h-4 w-4 shrink-0" />{error}</div>}
+        <form onSubmit={submit} className="space-y-5 rounded-2xl border border-line-gray-800 bg-surf-gray-950/40 p-5">
+          {error && <div role="alert" className="flex items-center gap-2 rounded-xl border border-line-red-500/65 bg-red-500/12 px-4 py-3 text-sm text-fg-red"><AlertTriangle className="h-4 w-4 shrink-0" />{error}</div>}
           <div>
             <span className="mb-2 block text-xs font-semibold text-fg-gray-muted">{t('creditApplyType')}</span>
             <div className="flex gap-3">
               {['business', 'helper'].map((type) => (
-                <label key={type} className="flex items-center gap-2 rounded-xl border border-gray-700 px-4 py-3 text-sm text-fg-gray-strong cursor-pointer hover:border-orange-400">
+                <label key={type} className="flex items-center gap-2 rounded-xl border border-line-gray-700 px-4 py-3 text-sm text-fg-gray-strong cursor-pointer hover:border-line-orange-400">
                   <input type="radio" name="participantType" value={type} checked={participantType === type} onChange={() => setParticipantType(type)} className="accent-orange-500" />
                   {t(type === 'business' ? 'adminParticipantTypeBusiness' : 'adminParticipantTypeHelper')}
                 </label>
@@ -345,7 +345,7 @@ export default function CreditApplyPage() {
                   required
                   value={businessId}
                   onChange={(event) => setBusinessId(event.target.value)}
-                  className="w-full rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-sm text-white outline-none focus:border-orange-400"
+                  className="w-full rounded-xl border border-line-gray-700 bg-surf-gray-950 px-3 py-3 text-sm text-fg-white outline-none focus:border-line-orange-400"
                 >
                   <option value="">{t('creditApplyBusinessChoose')}</option>
                   {ownedBusinesses.map((biz) => (
@@ -353,7 +353,7 @@ export default function CreditApplyPage() {
                   ))}
                 </select>
               ) : (
-                <input required value={businessId} onChange={(event) => setBusinessId(event.target.value)} inputMode="numeric" placeholder={t('adminBusinessIdPlaceholder')} className="w-full rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600 focus:border-orange-400" />
+                <input required value={businessId} onChange={(event) => setBusinessId(event.target.value)} inputMode="numeric" placeholder={t('adminBusinessIdPlaceholder')} className="w-full rounded-xl border border-line-gray-700 bg-surf-gray-950 px-3 py-3 text-sm text-fg-white outline-none placeholder:text-fg-gray focus:border-line-orange-400" />
               )}
               {businessesError && <p className="mt-1 text-xs text-fg-amber">{businessesError}</p>}
             </div>
@@ -362,7 +362,7 @@ export default function CreditApplyPage() {
             <span className="mb-2 block text-xs font-semibold text-fg-gray-muted">{t('creditApplySurfaces')}</span>
             <div className="flex flex-wrap gap-2">
               {SURFACE_OPTIONS.map((surface) => (
-                <button key={surface} type="button" onClick={() => toggleSurface(surface)} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${surfaces.includes(surface) ? 'border-orange-400 bg-orange-500/15 text-fg-orange' : 'border-gray-700 text-fg-gray-muted hover:border-gray-500'}`}>
+                <button key={surface} type="button" onClick={() => toggleSurface(surface)} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${surfaces.includes(surface) ? 'border-line-orange-400 bg-orange-500/15 text-fg-orange' : 'border-line-gray-700 text-fg-gray-muted hover:border-gray-500'}`}>
                   {surfaceLabel(surface)}
                 </button>
               ))}
@@ -370,9 +370,9 @@ export default function CreditApplyPage() {
           </div>
           <label>
             <span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('creditApplyNotes')}</span>
-            <textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} placeholder={t('creditApplyNotesPlaceholder')} className="w-full resize-y rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600 focus:border-orange-400" />
+            <textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} placeholder={t('creditApplyNotesPlaceholder')} className="w-full resize-y rounded-xl border border-line-gray-700 bg-surf-gray-950 px-3 py-3 text-sm text-fg-white outline-none placeholder:text-fg-gray focus:border-line-orange-400" />
           </label>
-          <button disabled={busy} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white hover:bg-orange-400 disabled:opacity-50">
+          <button disabled={busy} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-solid-orange px-4 py-3 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             {t('creditApplySubmit')}
           </button>

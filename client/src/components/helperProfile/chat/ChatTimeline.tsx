@@ -46,13 +46,13 @@ const TypingBubble: React.FC<{ author: string }> = ({ author }) => {
   const { t } = useTranslation();
   return (
     <div className="flex items-center gap-2.5" aria-live="polite" aria-label={t('helperProfile.chat.isTypingAria', { author })}>
-      <div className="w-7 h-7 rounded-full bg-gray-700 flex-shrink-0" aria-hidden="true" />
-      <div className="flex items-center gap-1 bg-gray-800 border border-gray-700 px-3.5 py-2.5 rounded-2xl rounded-tl-sm">
+      <div className="w-7 h-7 rounded-full bg-surf-gray-700 flex-shrink-0" aria-hidden="true" />
+      <div className="flex items-center gap-1 bg-surf-gray-800 border border-line-gray-700 px-3.5 py-2.5 rounded-2xl rounded-tl-sm">
         <span className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce [animation-delay:0ms]" />
         <span className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce [animation-delay:150ms]" />
         <span className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-bounce [animation-delay:300ms]" />
       </div>
-      <span className="text-xs text-gray-500">{t('helperProfile.chat.isTyping', { author })}</span>
+      <span className="text-xs text-fg-gray-muted">{t('helperProfile.chat.isTyping', { author })}</span>
     </div>
   );
 };
@@ -124,20 +124,20 @@ const ChatTimeline: React.FC<ChatTimelineProps> = ({
                   autoFocus
                   rows={2}
                   maxLength={4000}
-                  className="w-full max-w-xs sm:max-w-sm rounded-2xl rounded-br-sm bg-brand-900 border border-brand-500 text-white text-sm px-3.5 py-2.5 resize-none focus:outline-none"
+                  className="w-full max-w-xs sm:max-w-sm rounded-2xl rounded-br-sm bg-surf-brand-900 border border-brand-500 text-fg-white text-sm px-3.5 py-2.5 resize-none focus:outline-none"
                   aria-label={t('helperProfile.chat.editMessage') || 'Edit message'}
                 />
                 <div className="flex items-center gap-1.5">
                   <button
                     onClick={onEditSave}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-xs font-medium transition-colors"
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-solid-brand hover:bg-solid-brand-hover text-on-solid text-xs font-medium transition-colors"
                     aria-label={t('common.save') || 'Save'} data-track-private
                   >
                     <Check className="w-3 h-3" /> {t('common.save') || 'Save'}
                   </button>
                   <button
                     onClick={onEditCancel}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gray-700 hover:bg-gray-600 text-fg-gray text-xs font-medium transition-colors"
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surf-gray-700 hover:bg-surf-gray-600 text-fg-gray text-xs font-medium transition-colors"
                     aria-label={t('common.cancel') || 'Cancel'} data-track-private
                   >
                     <X className="w-3 h-3" /> {t('common.cancel') || 'Cancel'}

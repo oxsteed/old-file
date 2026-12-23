@@ -270,12 +270,12 @@ function DashboardSearch({ t }) {
       />
       {open ? (
         <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-80 overflow-auto rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-900" role="listbox">
-          {searchUnavailable ? <p className="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">{t(`${K}.search.liveUnavailable`)}</p> : null}
+          {searchUnavailable ? <p className="px-3 py-2 text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.search.liveUnavailable`)}</p> : null}
           {results.length === 0 ? (
-            <p className="px-3 py-2 text-sm text-gray-500 dark:text-gray-400">{t(`${K}.search.noResults`, { query })}</p>
+            <p className="px-3 py-2 text-sm text-fg-gray-muted dark:text-gray-400">{t(`${K}.search.noResults`, { query })}</p>
           ) : results.map((hit) => (
             <Link key={`${hit.to}-${hit.label}`} to={hit.to} onClick={() => { setOpen(false); setQuery(''); }} className="block px-3 py-2 text-sm text-gray-900 hover:bg-gray-100 dark:text-white dark:hover:bg-gray-800">
-              {hit.label} <span className="text-xs text-gray-500 dark:text-gray-400">{hit.kind}</span>
+              {hit.label} <span className="text-xs text-fg-gray-muted dark:text-gray-400">{hit.kind}</span>
             </Link>
           ))}
         </div>
@@ -325,38 +325,38 @@ function HomeView({ t, language, access, home }) {
     <div className="space-y-4">
       <div>
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t(`${K}.home.title`)}</h1>
-        <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
+        <p className="mt-0.5 text-sm text-fg-gray-muted dark:text-gray-400">
           {queue.length ? t(`${K}.home.subtitle`, { count: queue.length }) : t(`${K}.home.subtitleEmpty`)}
         </p>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{t(`${K}.home.needsYou`)}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-fg-gray-muted dark:text-gray-400">{t(`${K}.home.needsYou`)}</p>
           <p className="mt-1 text-2xl font-extrabold text-gray-900 dark:text-white">{queue.length}</p>
-          <p className="text-xs text-gray-500 dark:text-gray-400">{t(`${K}.home.severityBreakdown`, { critical, high, medium })}</p>
+          <p className="text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.home.severityBreakdown`, { critical, high, medium })}</p>
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{t(`${K}.home.accessApprovals`)}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-fg-gray-muted dark:text-gray-400">{t(`${K}.home.accessApprovals`)}</p>
           <p className="mt-1 text-2xl font-extrabold text-gray-900 dark:text-white">{pendingAccess ?? t(`${K}.notAvailable`)}</p>
-          <p className="text-xs text-gray-500 dark:text-gray-400">{pendingAccess === undefined ? t(`${K}.notAvailable`) : t(`${K}.home.accessSplit`, { first: firstAwaiting, second: secondAwaiting })}</p>
+          <p className="text-xs text-fg-gray-muted dark:text-gray-400">{pendingAccess === undefined ? t(`${K}.notAvailable`) : t(`${K}.home.accessSplit`, { first: firstAwaiting, second: secondAwaiting })}</p>
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{t(`${K}.home.openTickets`)}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-fg-gray-muted dark:text-gray-400">{t(`${K}.home.openTickets`)}</p>
           <p className="mt-1 text-2xl font-extrabold text-gray-900 dark:text-white">{openTickets ?? t(`${K}.notAvailable`)}</p>
-          <p className="text-xs text-gray-500 dark:text-gray-400">{t(`${K}.home.openDisputes`, { count: openDisputes ?? t(`${K}.notAvailable`) })}</p>
+          <p className="text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.home.openDisputes`, { count: openDisputes ?? t(`${K}.notAvailable`) })}</p>
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{t(`${K}.home.openJobs`)}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-fg-gray-muted dark:text-gray-400">{t(`${K}.home.openJobs`)}</p>
           <p className="mt-1 text-2xl font-extrabold text-gray-900 dark:text-white">{openJobs ?? t(`${K}.notAvailable`)}</p>
-          <p className="text-xs text-gray-500 dark:text-gray-400">{t(`${K}.home.jobsNote`)}</p>
+          <p className="text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.home.jobsNote`)}</p>
         </div>
       </div>
 
       <section className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900" aria-labelledby="ud-queue-title">
         <h2 id="ud-queue-title" className="text-base font-bold text-gray-900 dark:text-white">{t(`${K}.home.queueTitle`)}</h2>
-        <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{t(`${K}.home.queueHint`)}</p>
-        {queue.length === 0 ? <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">{t(`${K}.home.queueEmpty`)}</p> : null}
+        <p className="mt-0.5 text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.home.queueHint`)}</p>
+        {queue.length === 0 ? <p className="mt-3 text-sm text-fg-gray-muted dark:text-gray-400">{t(`${K}.home.queueEmpty`)}</p> : null}
         {queue.slice(0, 15).map((item) => (
           <div key={item.id} className="flex flex-wrap items-start gap-3 border-t border-gray-200 py-3 first:border-t-0 dark:border-gray-800">
             <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${SEVERITY_STYLE[item.severity]}`}>{t(`${K}.severity.${item.severity}`)}</span>
@@ -364,23 +364,23 @@ function HomeView({ t, language, access, home }) {
               <p className="font-semibold text-gray-900 dark:text-white">
                 {item.countRow ? t(`${K}.home.slaBreaches`, { count: item.title }) : item.title}
               </p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">{item.meta === 'slaBreaches' ? t(`${K}.home.slaBreachesMeta`) : item.meta}</p>
+              <p className="text-xs text-fg-gray-muted dark:text-gray-400">{item.meta === 'slaBreaches' ? t(`${K}.home.slaBreachesMeta`) : item.meta}</p>
             </div>
             <Link to={item.to} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold text-gray-900 hover:bg-gray-100 dark:border-gray-700 dark:text-white dark:hover:bg-gray-800">
               {t(`${K}.home.review`)}
             </Link>
           </div>
         ))}
-        {queue.length > 15 ? <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{t(`${K}.home.queueMore`, { count: queue.length - 15 })}</p> : null}
+        {queue.length > 15 ? <p className="mt-2 text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.home.queueMore`, { count: queue.length - 15 })}</p> : null}
       </section>
 
       {/* Legal-clearance visibility (D-1232/D-1270): Home carries the
           summary; the Access group carries the full list with reasons. */}
-      <section className="rounded-xl border border-orange-200 bg-orange-50 p-4 dark:border-orange-900 dark:bg-orange-900/10" aria-labelledby="ud-home-legal-title">
+      <section className="rounded-xl border border-line-orange-200 bg-orange-50 p-4 dark:border-orange-900 dark:bg-orange-900/10" aria-labelledby="ud-home-legal-title">
         <h2 id="ud-home-legal-title" className="text-base font-bold text-gray-900 dark:text-white">{t(`${K}.home.legalHoldTitle`)}</h2>
-        <p className="mt-0.5 text-xs text-gray-600 dark:text-gray-300">{t(`${K}.home.legalHoldHint`)}</p>
-        {features === null ? <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">{t('common.loading')}</p> : null}
-        {features && held.length === 0 ? <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">{t(`${K}.home.legalHoldNone`)}</p> : null}
+        <p className="mt-0.5 text-xs text-fg-gray dark:text-gray-300">{t(`${K}.home.legalHoldHint`)}</p>
+        {features === null ? <p className="mt-2 text-sm text-fg-gray dark:text-gray-300">{t('common.loading')}</p> : null}
+        {features && held.length === 0 ? <p className="mt-2 text-sm text-fg-gray dark:text-gray-300">{t(`${K}.home.legalHoldNone`)}</p> : null}
         {held.length ? (
           <ul className="mt-2 space-y-1">
             {held.map((f) => (
@@ -400,34 +400,34 @@ function HomeView({ t, language, access, home }) {
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900" aria-labelledby="ud-health-title">
           <h2 id="ud-health-title" className="text-base font-bold text-gray-900 dark:text-white">{t(`${K}.home.healthTitle`)}</h2>
-          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{t(`${K}.home.healthHint`)}</p>
+          <p className="mt-0.5 text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.home.healthHint`)}</p>
           <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
             {health.map((h) => (
               <li key={h.key} className="flex items-center gap-2">
                 <span aria-hidden="true" className={`inline-block h-2.5 w-2.5 rounded-full ${h.status === 'ok' ? 'bg-green-500' : h.status === 'warn' ? 'bg-amber-500' : 'bg-gray-400'}`} />
                 <span className="text-gray-900 dark:text-white">{t(`${K}.health.${h.key}`)}</span>
-                <span className="text-xs text-gray-500 dark:text-gray-400">{t(`${K}.healthStatus.${h.status}`)}</span>
+                <span className="text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.healthStatus.${h.status}`)}</span>
               </li>
             ))}
           </ul>
           <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-            <div><p className="text-xl font-extrabold text-gray-900 dark:text-white">{t(`${K}.notAvailable`)}</p><p className="text-xs text-gray-500 dark:text-gray-400">{t(`${K}.home.metricSignups`)}</p></div>
-            <div><p className="text-xl font-extrabold text-gray-900 dark:text-white">{t(`${K}.notAvailable`)}</p><p className="text-xs text-gray-500 dark:text-gray-400">{t(`${K}.home.metricVolume`)}</p></div>
-            <div><p className="text-xl font-extrabold text-gray-900 dark:text-white">{t(`${K}.notAvailable`)}</p><p className="text-xs text-gray-500 dark:text-gray-400">{t(`${K}.home.metricDiditPass`)}</p></div>
-            <div><p className="text-xl font-extrabold text-gray-900 dark:text-white">{metric('payments', 'total') ?? t(`${K}.notAvailable`)}</p><p className="text-xs text-gray-500 dark:text-gray-400">{t(`${K}.home.metricPayments`)}</p></div>
+            <div><p className="text-xl font-extrabold text-gray-900 dark:text-white">{t(`${K}.notAvailable`)}</p><p className="text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.home.metricSignups`)}</p></div>
+            <div><p className="text-xl font-extrabold text-gray-900 dark:text-white">{t(`${K}.notAvailable`)}</p><p className="text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.home.metricVolume`)}</p></div>
+            <div><p className="text-xl font-extrabold text-gray-900 dark:text-white">{t(`${K}.notAvailable`)}</p><p className="text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.home.metricDiditPass`)}</p></div>
+            <div><p className="text-xl font-extrabold text-gray-900 dark:text-white">{metric('payments', 'total') ?? t(`${K}.notAvailable`)}</p><p className="text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.home.metricPayments`)}</p></div>
           </div>
         </section>
 
         <section className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900" aria-labelledby="ud-access-summary-title">
           <h2 id="ud-access-summary-title" className="text-base font-bold text-gray-900 dark:text-white">{t(`${K}.home.accessSummaryTitle`)}</h2>
-          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{t(`${K}.home.accessSummaryHint`)}</p>
+          <p className="mt-0.5 text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.home.accessSummaryHint`)}</p>
           <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
-            <div><p className="text-xl font-extrabold text-gray-900 dark:text-white">{pendingAccess ?? t(`${K}.notAvailable`)}</p><p className="text-xs text-gray-500 dark:text-gray-400">{t(`${K}.home.pendingApprovals`)}</p></div>
-            <div><p className="text-xl font-extrabold text-gray-900 dark:text-white">{held.length}</p><p className="text-xs text-gray-500 dark:text-gray-400">{t(`${K}.home.legalHolds`)}</p></div>
-            <div><p className="text-xl font-extrabold text-gray-900 dark:text-white">{(features || []).filter((f) => (f.effectiveLevel || f.level) === 'invite_only').length}</p><p className="text-xs text-gray-500 dark:text-gray-400">{t(`${K}.home.inviteOnlyFeatures`)}</p></div>
-            <div><p className="text-xl font-extrabold text-gray-900 dark:text-white">{(features || []).filter((f) => f.pendingChange).length}</p><p className="text-xs text-gray-500 dark:text-gray-400">{t(`${K}.home.pendingTierChanges`)}</p></div>
+            <div><p className="text-xl font-extrabold text-gray-900 dark:text-white">{pendingAccess ?? t(`${K}.notAvailable`)}</p><p className="text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.home.pendingApprovals`)}</p></div>
+            <div><p className="text-xl font-extrabold text-gray-900 dark:text-white">{held.length}</p><p className="text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.home.legalHolds`)}</p></div>
+            <div><p className="text-xl font-extrabold text-gray-900 dark:text-white">{(features || []).filter((f) => (f.effectiveLevel || f.level) === 'invite_only').length}</p><p className="text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.home.inviteOnlyFeatures`)}</p></div>
+            <div><p className="text-xl font-extrabold text-gray-900 dark:text-white">{(features || []).filter((f) => f.pendingChange).length}</p><p className="text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.home.pendingTierChanges`)}</p></div>
           </div>
-          <Link to="/admin/unified-dashboard/access" className="mt-3 inline-block rounded-lg bg-orange-600 px-3 py-2 text-sm font-semibold text-white hover:bg-orange-700">
+          <Link to="/admin/unified-dashboard/access" className="mt-3 inline-block rounded-lg bg-solid-orange px-3 py-2 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover">
             {t(`${K}.home.openAccess`)}
           </Link>
         </section>
@@ -435,19 +435,19 @@ function HomeView({ t, language, access, home }) {
 
       <section className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900" aria-labelledby="ud-activity-title">
         <h2 id="ud-activity-title" className="text-base font-bold text-gray-900 dark:text-white">{t(`${K}.home.activityTitle`)}</h2>
-        <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{t(`${K}.home.activityHint`)}</p>
-        {home.auditLog === undefined ? <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">{t('common.loading')}</p> : null}
-        {home.auditLog === null ? <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">{t(`${K}.notAvailable`)}</p> : null}
-        {Array.isArray(home.auditLog) && !home.auditLog.length ? <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">{t(`${K}.home.activityEmpty`)}</p> : null}
+        <p className="mt-0.5 text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.home.activityHint`)}</p>
+        {home.auditLog === undefined ? <p className="mt-3 text-sm text-fg-gray-muted dark:text-gray-400">{t('common.loading')}</p> : null}
+        {home.auditLog === null ? <p className="mt-3 text-sm text-fg-gray-muted dark:text-gray-400">{t(`${K}.notAvailable`)}</p> : null}
+        {Array.isArray(home.auditLog) && !home.auditLog.length ? <p className="mt-3 text-sm text-fg-gray-muted dark:text-gray-400">{t(`${K}.home.activityEmpty`)}</p> : null}
         {Array.isArray(home.auditLog) && home.auditLog.length ? (
           <table className="mt-3 w-full text-sm">
-            <thead><tr className="text-left text-xs uppercase text-gray-500 dark:text-gray-400"><th className="py-1 pr-2">{t(`${K}.home.activityWhen`)}</th><th className="py-1 pr-2">{t(`${K}.home.activityWho`)}</th><th className="py-1">{t(`${K}.home.activityWhat`)}</th></tr></thead>
+            <thead><tr className="text-left text-xs uppercase text-fg-gray-muted dark:text-gray-400"><th className="py-1 pr-2">{t(`${K}.home.activityWhen`)}</th><th className="py-1 pr-2">{t(`${K}.home.activityWho`)}</th><th className="py-1">{t(`${K}.home.activityWhat`)}</th></tr></thead>
             <tbody>
               {home.auditLog.slice(0, 10).map((e) => (
                 <tr key={e.id} className="border-t border-gray-200 dark:border-gray-800">
-                  <td className="whitespace-nowrap py-2 pr-2 text-xs text-gray-500 dark:text-gray-400">{formatDate(e.created_at, language)}</td>
+                  <td className="whitespace-nowrap py-2 pr-2 text-xs text-fg-gray-muted dark:text-gray-400">{formatDate(e.created_at, language)}</td>
                   <td className="py-2 pr-2 text-xs text-gray-900 dark:text-white">{e.admin_name || e.admin_email || '—'}</td>
-                  <td className="py-2 text-xs text-gray-900 dark:text-white">{e.action}<span className="block text-gray-500 dark:text-gray-400">{e.description || ''}</span></td>
+                  <td className="py-2 text-xs text-gray-900 dark:text-white">{e.action}<span className="block text-fg-gray-muted dark:text-gray-400">{e.description || ''}</span></td>
                 </tr>
               ))}
             </tbody>
@@ -464,17 +464,17 @@ function GroupView({ group, t }) {
     <div className="space-y-4">
       <div>
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t(`${K}.groups.${group.key}.title`)}</h1>
-        <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">{t(`${K}.groups.${group.key}.subtitle`)}</p>
+        <p className="mt-0.5 text-sm text-fg-gray-muted dark:text-gray-400">{t(`${K}.groups.${group.key}.subtitle`)}</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {sections.map((section) => (
           <Link
             key={section.routeKey}
             to={adminRoute(section.routeKey).path}
-            className="rounded-xl border border-gray-200 bg-white p-4 hover:border-orange-500 dark:border-gray-800 dark:bg-gray-900 dark:hover:border-orange-500"
+            className="rounded-xl border border-gray-200 bg-white p-4 hover:border-line-orange-500 dark:border-gray-800 dark:bg-gray-900 dark:hover:border-orange-500"
           >
             <p className="font-semibold text-gray-900 dark:text-white">{t(section.labelKey)}</p>
-            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t(`${K}.groups.${group.key}.openSection`)}</p>
+            <p className="mt-1 text-xs text-fg-gray-muted dark:text-gray-400">{t(`${K}.groups.${group.key}.openSection`)}</p>
           </Link>
         ))}
       </div>
@@ -526,27 +526,27 @@ export default function UnifiedDashboard() {
 
   return (
     <div className="flex min-h-full">
-      <nav aria-label={t(`${K}.nav.label`)} className="hidden w-60 shrink-0 border-r border-gray-200 bg-gray-900 p-3 text-fg-gray md:block dark:border-gray-800">
-        <Link to="/admin/unified-dashboard" className={`mb-1 flex items-center justify-between rounded-lg px-3 py-2 text-sm font-semibold hover:bg-gray-800 hover:text-white ${isHome ? 'bg-gray-800 text-white' : ''}`}>
+      <nav aria-label={t(`${K}.nav.label`)} className="hidden w-60 shrink-0 border-r border-gray-200 bg-surf-gray-900 p-3 text-fg-gray md:block dark:border-gray-800">
+        <Link to="/admin/unified-dashboard" className={`mb-1 flex items-center justify-between rounded-lg px-3 py-2 text-sm font-semibold hover:bg-surf-gray-800 hover:text-fg-white ${isHome ? 'bg-surf-gray-800 text-fg-white' : ''}`}>
           <span>{t(`${K}.nav.dashboard`)}</span>
-          {accessCount > 0 ? <span className="rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white">{accessCount}</span> : null}
+          {accessCount > 0 ? <span className="rounded-full bg-solid-red px-2 py-0.5 text-[11px] font-bold text-on-solid">{accessCount}</span> : null}
         </Link>
         {DASHBOARD_GROUPS.map((g) => (
           <Link
             key={g.key}
             to={`/admin/unified-dashboard/${g.key}`}
-            className={`mb-1 flex items-center justify-between rounded-lg px-3 py-2 text-sm hover:bg-gray-800 hover:text-white ${group?.key === g.key ? 'bg-gray-800 font-semibold text-white' : ''}`}
+            className={`mb-1 flex items-center justify-between rounded-lg px-3 py-2 text-sm hover:bg-surf-gray-800 hover:text-fg-white ${group?.key === g.key ? 'bg-surf-gray-800 font-semibold text-fg-white' : ''}`}
           >
             <span>{t(`${K}.groups.${g.key}.title`)}</span>
-            {g.key === 'access' && accessCount > 0 ? <span className="rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white">{accessCount}</span> : null}
+            {g.key === 'access' && accessCount > 0 ? <span className="rounded-full bg-solid-red px-2 py-0.5 text-[11px] font-bold text-on-solid">{accessCount}</span> : null}
           </Link>
         ))}
-        <p className="mt-4 border-t border-gray-800 px-3 pt-3 text-xs text-gray-500">{t(`${K}.nav.footnote`)}</p>
+        <p className="mt-4 border-t border-line-gray-800 px-3 pt-3 text-xs text-fg-gray-muted">{t(`${K}.nav.footnote`)}</p>
       </nav>
       <div className="min-w-0 flex-1 p-4 sm:p-6">
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">OxSteed {t(`${K}.nav.admin`)}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-fg-gray-muted dark:text-gray-400">OxSteed {t(`${K}.nav.admin`)}</p>
             {user ? <p className="truncate text-sm text-gray-700 dark:text-gray-300">{user.first_name || user.email} · {user.role}</p> : null}
           </div>
           <DashboardSearch t={t} />
@@ -557,7 +557,7 @@ export default function UnifiedDashboard() {
         {groupParam && !group ? (
           <div className="rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-gray-900">
             <h1 className="text-xl font-bold text-gray-900 dark:text-white">{t(`${K}.unknownGroup.title`)}</h1>
-            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{t(`${K}.unknownGroup.body`)}</p>
+            <p className="mt-1 text-sm text-fg-gray-muted dark:text-gray-400">{t(`${K}.unknownGroup.body`)}</p>
             <Link to="/admin/unified-dashboard" className="mt-3 inline-block font-semibold text-orange-700 underline dark:text-orange-300">{t(`${K}.unknownGroup.back`)}</Link>
           </div>
         ) : null}

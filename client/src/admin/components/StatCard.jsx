@@ -38,7 +38,7 @@ export default function StatCard({
     if (delta === null || delta === undefined) return null;
     const abs = Math.abs(delta);
     if (delta === 0) return (
-      <span className="flex items-center gap-0.5 text-xs text-gray-500">
+      <span className="flex items-center gap-0.5 text-xs text-fg-gray-muted">
         <Minus size={11} />{abs} {resolvedDeltaLabel}
       </span>
     );
@@ -57,22 +57,22 @@ export default function StatCard({
   const inner = (
     <div className={`rounded-xl p-4 flex flex-col gap-1 h-full ${
       highlight
-        ? 'bg-gradient-to-br from-orange-500 to-orange-600 text-white'
+        ? 'bg-gradient-to-br from-orange-500 to-orange-600 text-fg-white'
         : 'bg-white dark:bg-[#111318] border border-gray-200 dark:border-gray-800 text-gray-900 dark:text-white'
     } ${href ? 'hover:border-gray-300 dark:hover:border-gray-600 transition-colors cursor-pointer' : ''}`}>
       <div className="flex items-center justify-between">
         <p className={`text-xs font-medium uppercase tracking-wider ${
-          highlight ? 'text-fg-orange-strong' : 'text-gray-500 dark:text-gray-400'
+          highlight ? 'text-fg-orange-strong' : 'text-fg-gray-muted dark:text-gray-400'
         }`}>
           {label}
         </p>
         {Icon && <Icon size={14} className={highlight ? 'text-fg-orange-strong' : color} />}
       </div>
-      <p className={`text-2xl font-bold leading-tight ${highlight ? 'text-white' : 'text-gray-900 dark:text-white'}`}>
+      <p className={`text-2xl font-bold leading-tight ${highlight ? 'text-fg-white' : 'text-gray-900 dark:text-white'}`}>
         {formatted}
       </p>
       {subtitle && (
-        <p className={`text-xs ${highlight ? 'text-fg-orange-strong' : 'text-gray-500'}`}>{subtitle}</p>
+        <p className={`text-xs ${highlight ? 'text-fg-orange-strong' : 'text-fg-gray-muted'}`}>{subtitle}</p>
       )}
       {deltaEl}
     </div>

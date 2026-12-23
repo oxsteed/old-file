@@ -46,11 +46,11 @@ function initials(first, last) {
 
 function toneClass(tone) {
   switch (tone) {
-    case 'red':     return 'bg-red-500/15 text-red-700 dark:text-red-400 ring-1 ring-red-500/30';
-    case 'amber':   return 'bg-amber-500/15 text-amber-700 dark:text-amber-300 ring-1 ring-amber-500/30';
-    case 'emerald': return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 ring-1 ring-emerald-500/30';
-    case 'sky':     return 'bg-sky-500/15 text-sky-700 dark:text-sky-300 ring-1 ring-sky-500/30';
-    default:        return 'bg-gray-500/15 text-gray-600 dark:text-gray-400 ring-1 ring-gray-500/30';
+    case 'red':     return 'bg-red-500/15 text-red-700 dark:text-red-400 ring-1 ring-line-red-500/65';
+    case 'amber':   return 'bg-amber-500/15 text-amber-700 dark:text-amber-300 ring-1 ring-line-amber-500/65';
+    case 'emerald': return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 ring-1 ring-line-emerald-500/65';
+    case 'sky':     return 'bg-sky-500/15 text-sky-700 dark:text-sky-300 ring-1 ring-line-sky-500/65';
+    default:        return 'bg-gray-500/15 text-fg-gray dark:text-gray-400 ring-1 ring-gray-500/30';
   }
 }
 
@@ -64,7 +64,7 @@ function ToneBadge({ tone, children }) {
 
 function EmptyState({ message }) {
   return (
-    <p className="rounded-lg border border-dashed border-gray-200 dark:border-gray-800 px-3 py-6 text-center text-xs text-gray-600 dark:text-gray-400">
+    <p className="rounded-lg border border-dashed border-gray-200 dark:border-gray-800 px-3 py-6 text-center text-xs text-fg-gray dark:text-gray-400">
       {message}
     </p>
   );
@@ -72,12 +72,12 @@ function EmptyState({ message }) {
 
 function SectionError({ message, retryLabel, onRetry }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-3 text-xs text-red-700 dark:text-red-300">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-red-500/65 bg-red-500/10 px-3 py-3 text-xs text-red-700 dark:text-red-300">
       <span>{message}</span>
       <button
         type="button"
         onClick={onRetry}
-        className="rounded-lg border border-red-400/30 px-3 py-1.5 text-red-700 dark:text-red-200 hover:bg-red-500/10"
+        className="rounded-lg border border-line-red-400/65 px-3 py-1.5 text-red-700 dark:text-red-200 hover:bg-red-500/10"
       >
         {retryLabel}
       </button>
@@ -92,12 +92,12 @@ function Section({ title, subtitle, count, error, onRetry, children, action }) {
       <div className="px-5 py-4 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-gray-900 dark:text-white">{title}</h2>
-          {subtitle && <p className="text-xs text-gray-500 mt-0.5">{subtitle}</p>}
+          {subtitle && <p className="text-xs text-fg-gray-muted mt-0.5">{subtitle}</p>}
         </div>
         <div className="flex items-center gap-2">
           {action}
           {typeof count === 'number' && (
-            <span className="rounded-full border border-gray-300 dark:border-gray-700 px-2 py-1 text-[10px] font-semibold text-gray-500">
+            <span className="rounded-full border border-gray-300 dark:border-gray-700 px-2 py-1 text-[10px] font-semibold text-fg-gray-muted">
               {t(`${NS}.common.records`, { count })}
             </span>
           )}
@@ -119,14 +119,14 @@ function TabButton({ active, onClick, icon: Icon, label, count }) {
       onClick={onClick}
       className={`flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
         active
-          ? 'border-orange-500/50 bg-orange-500/10 text-orange-700 dark:text-orange-200'
-          : 'border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-700 dark:hover:text-gray-200'
+          ? 'border-line-orange-500/85 bg-orange-500/10 text-orange-700 dark:text-orange-200'
+          : 'border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] text-fg-gray dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-700 dark:hover:text-gray-200'
       }`}
     >
       <Icon size={13} />
       {label}
       {typeof count === 'number' && (
-        <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${active ? 'bg-orange-500/20 text-orange-700 dark:text-orange-200' : 'bg-gray-100 dark:bg-gray-800 text-gray-500'}`}>
+        <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${active ? 'bg-orange-500/20 text-orange-700 dark:text-orange-200' : 'bg-gray-100 dark:bg-gray-800 text-fg-gray-muted'}`}>
           {count}
         </span>
       )}
@@ -169,10 +169,10 @@ function StatCard({ label, value, onClick, hint }) {
       onKeyDown={clickable ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } } : undefined}
       title={hint}
       className={`bg-white dark:bg-[#111318] border border-gray-200 dark:border-gray-800 rounded-xl p-4 text-left transition ${
-        clickable ? 'hover:border-orange-400/60 dark:hover:border-orange-500/50 cursor-pointer' : 'cursor-default'
+        clickable ? 'hover:border-line-orange-400/90 dark:hover:border-orange-500/50 cursor-pointer' : 'cursor-default'
       }`}
     >
-      <p className="text-xs text-gray-500 uppercase tracking-wider mb-2">{label}</p>
+      <p className="text-xs text-fg-gray-muted uppercase tracking-wider mb-2">{label}</p>
       <p className="font-bold text-gray-900 dark:text-white text-xl sm:text-2xl">{value}</p>
       {clickable && hint && <p className="mt-1 text-[10px] text-fg-gray-muted">{hint}</p>}
     </div>
@@ -184,7 +184,7 @@ function ContactRow({ icon: Icon, href, children, external }) {
   const cls = 'flex items-center gap-1.5 min-w-0';
   const inner = (
     <>
-      <Icon size={12} className="text-gray-500 shrink-0" />
+      <Icon size={12} className="text-fg-gray-muted shrink-0" />
       <span className="truncate">{children}</span>
     </>
   );
@@ -193,7 +193,7 @@ function ContactRow({ icon: Icon, href, children, external }) {
     <a
       href={href}
       {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}
-      className={`${cls} text-gray-600 dark:text-gray-400 hover:text-sky-600 dark:hover:text-sky-300 hover:underline`}
+      className={`${cls} text-fg-gray dark:text-gray-400 hover:text-sky-600 dark:hover:text-sky-300 hover:underline`}
     >
       {inner}
     </a>
@@ -232,9 +232,9 @@ function FraudCaseCard({ fraudCase }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-sm font-semibold text-gray-900 dark:text-white">
-            {t(`${NS}.fraud.caseId`)} <span className="font-mono text-xs text-gray-600 dark:text-gray-400">#{shortId || fraudCase.id}</span>
+            {t(`${NS}.fraud.caseId`)} <span className="font-mono text-xs text-fg-gray dark:text-gray-400">#{shortId || fraudCase.id}</span>
           </p>
-          <p className="mt-1 text-xs text-gray-500">
+          <p className="mt-1 text-xs text-fg-gray-muted">
             {t(`${NS}.fraud.category`)}: <span className="text-gray-700 dark:text-gray-300">{humanize(fraudCase.category) || t(`${NS}.common.unknown`)}</span>
             {' · '}{t(`${NS}.fraud.source`)}: <span className="text-gray-700 dark:text-gray-300">{humanize(fraudCase.source) || t(`${NS}.common.unknown`)}</span>
           </p>
@@ -245,9 +245,9 @@ function FraudCaseCard({ fraudCase }) {
         </div>
       </div>
       {fraudCase.summary && (
-        <p className="mt-2 text-xs leading-5 text-gray-600 dark:text-gray-400">{fraudCase.summary}</p>
+        <p className="mt-2 text-xs leading-5 text-fg-gray dark:text-gray-400">{fraudCase.summary}</p>
       )}
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-gray-600 dark:text-gray-400">
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-fg-gray dark:text-gray-400">
         <span>{t(`${NS}.fraud.openedAt`)}: {adminDateTime(fraudCase.created_at)}</span>
         {fraudCase.resolved_at && <span>{t(`${NS}.fraud.resolvedAt`)}: {adminDateTime(fraudCase.resolved_at)}</span>}
         {fraudCase.owner_admin_id && (
@@ -256,10 +256,10 @@ function FraudCaseCard({ fraudCase }) {
       </div>
       {fraudCase.evidence && (
         <details className="mt-2 rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/40 dark:bg-gray-950/40 px-3 py-2">
-          <summary className="cursor-pointer text-[11px] font-semibold text-gray-600 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
+          <summary className="cursor-pointer text-[11px] font-semibold text-fg-gray dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
             {t(`${NS}.fraud.evidence`)}
           </summary>
-          <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all text-[10px] leading-4 text-gray-500">
+          <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all text-[10px] leading-4 text-fg-gray-muted">
             {typeof fraudCase.evidence === 'string' ? fraudCase.evidence : JSON.stringify(fraudCase.evidence, null, 2)}
           </pre>
         </details>
@@ -342,9 +342,9 @@ function TimelineItem({ item }) {
           <ToneBadge tone={item.tone}>{t(`${NS}.timeline.kind.${item.kind}`, { defaultValue: humanize(item.kind) })}</ToneBadge>
           <p className="text-xs font-medium text-gray-900 dark:text-white truncate">{item.title}</p>
         </div>
-        {item.detail && <p className="mt-1 text-[11px] text-gray-500 line-clamp-2">{item.detail}</p>}
+        {item.detail && <p className="mt-1 text-[11px] text-fg-gray-muted line-clamp-2">{item.detail}</p>}
       </div>
-      <span className="text-[10px] text-gray-500 shrink-0">{adminDateTime(new Date(item.ts).toISOString())}</span>
+      <span className="text-[10px] text-fg-gray-muted shrink-0">{adminDateTime(new Date(item.ts).toISOString())}</span>
     </div>
   );
   return item.link ? (
@@ -623,8 +623,8 @@ export default function Customer360() {
   if (profileLoading) {
     return (
       <div className="p-8 flex items-center justify-center min-h-48">
-        <Loader2 size={20} className="animate-spin text-gray-500" />
-        <span className="ml-2 text-sm text-gray-500">{t(`${NS}.loading`)}</span>
+        <Loader2 size={20} className="animate-spin text-fg-gray-muted" />
+        <span className="ml-2 text-sm text-fg-gray-muted">{t(`${NS}.loading`)}</span>
       </div>
     );
   }
@@ -632,13 +632,13 @@ export default function Customer360() {
   if (profileError || !user) {
     return (
       <div className="p-6 sm:p-8">
-        <Link to="/admin/users" className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition mb-4">
+        <Link to="/admin/users" className="inline-flex items-center gap-1 text-xs text-fg-gray-muted hover:text-gray-700 dark:hover:text-gray-300 transition mb-4">
           <ChevronLeft size={14} />{t(`${NS}.backToCustomer`)}
         </Link>
         {profileError ? (
           <AdminErrorState onRetry={reload} />
         ) : (
-          <p className="text-sm text-gray-500">{t(`${NS}.profileLoadFailed`)}</p>
+          <p className="text-sm text-fg-gray-muted">{t(`${NS}.profileLoadFailed`)}</p>
         )}
       </div>
     );
@@ -783,7 +783,7 @@ export default function Customer360() {
 
   return (
     <div className="p-4 sm:p-8 max-w-6xl space-y-6">
-      <Link to={`/admin/users/${userId}`} className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition">
+      <Link to={`/admin/users/${userId}`} className="inline-flex items-center gap-1 text-xs text-fg-gray-muted hover:text-gray-700 dark:hover:text-gray-300 transition">
         <ChevronLeft size={14} />{t(`${NS}.backToCustomer`)}
       </Link>
 
@@ -794,13 +794,13 @@ export default function Customer360() {
           <div className="flex-1 min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-sky-600 dark:text-sky-300">{t(`${NS}.title`)}</p>
             <h1 className="mt-1 text-2xl font-bold text-gray-900 dark:text-white leading-tight">{name}</h1>
-            <p className="mt-1 max-w-3xl text-xs leading-5 text-gray-600 dark:text-gray-400">{t(`${NS}.subtitle`)}</p>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-3 text-xs text-gray-500">
+            <p className="mt-1 max-w-3xl text-xs leading-5 text-fg-gray dark:text-gray-400">{t(`${NS}.subtitle`)}</p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-3 text-xs text-fg-gray-muted">
               {user.email && <ContactRow icon={Mail} href={`mailto:${user.email}`}>{user.email}</ContactRow>}
               {user.phone && <ContactRow icon={Phone} href={`tel:${user.phone.replace(/[^+\d]/g, '')}`}>{user.phone}</ContactRow>}
               {location && <ContactRow icon={MapPin} href={mapsHref} external>{location}</ContactRow>}
               {user.created_at && (
-                <span className="flex items-center gap-1.5"><Calendar size={12} className="text-gray-500" />{t(`${NS}.overview.memberSince`)} {adminDate(user.created_at, { dateStyle: 'medium' })}</span>
+                <span className="flex items-center gap-1.5"><Calendar size={12} className="text-fg-gray-muted" />{t(`${NS}.overview.memberSince`)} {adminDate(user.created_at, { dateStyle: 'medium' })}</span>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2 mt-4">
@@ -825,7 +825,7 @@ export default function Customer360() {
             disabled={watchBusy}
             className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold self-start transition ${
               watchState?.watching
-                ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200'
+                ? 'border-line-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200'
                 : 'border-gray-300 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-950/60 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'
             }`}
             title={t(`${NS}.watch.hint`)}
@@ -837,7 +837,7 @@ export default function Customer360() {
         {(caseOwnerState?.owner || watchState?.watching) && (
           <div className="flex flex-wrap items-center gap-2 mt-3 text-[11px]">
             {caseOwnerState?.owner && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800 px-2.5 py-1 text-violet-800 dark:text-violet-200">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 dark:bg-violet-950/40 border border-line-violet-200 dark:border-violet-800 px-2.5 py-1 text-violet-800 dark:text-violet-200">
                 <UserCheck size={11} />
                 {t(`${NS}.caseOwner.owner`, { name: caseOwnerState.owner.owner_name })}
                 <button type="button" onClick={releaseCase} disabled={ownerBusy} className="underline hover:no-underline">
@@ -846,7 +846,7 @@ export default function Customer360() {
               </span>
             )}
             {!caseOwnerState?.owner && (
-              <button type="button" onClick={claimCase} disabled={ownerBusy} className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-gray-300 dark:border-gray-700 px-2.5 py-1 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
+              <button type="button" onClick={claimCase} disabled={ownerBusy} className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-gray-300 dark:border-gray-700 px-2.5 py-1 text-fg-gray-muted hover:text-gray-700 dark:hover:text-gray-300">
                 <UserCheck size={11} />{t(`${NS}.caseOwner.claim`)}
               </button>
             )}
@@ -876,7 +876,7 @@ export default function Customer360() {
                   onClick={action.onClick}
                   className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                     action.danger
-                      ? 'border-red-400/40 text-red-700 dark:text-red-300 hover:bg-red-500/10'
+                      ? 'border-line-red-400/75 text-red-700 dark:text-red-300 hover:bg-red-500/10'
                       : 'border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'
                   }`}
                 >
@@ -891,7 +891,7 @@ export default function Customer360() {
       {/* Risk & verification strip */}
       <div className="bg-white dark:bg-[#111318] border border-gray-200 dark:border-gray-800 rounded-2xl px-5 py-4">
         <div className="flex items-center gap-2 mb-3">
-          <ShieldCheck size={14} className="text-gray-500" />
+          <ShieldCheck size={14} className="text-fg-gray-muted" />
           <h2 className="text-sm font-semibold text-gray-900 dark:text-white">{t(`${NS}.risk.title`)}</h2>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -900,8 +900,8 @@ export default function Customer360() {
               key={label}
               title={value || t(`${NS}.common.unknown`)}
               className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ${
-                ok ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-emerald-500/30'
-                   : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-amber-500/30'
+                ok ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-line-emerald-500/65'
+                   : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-line-amber-500/65'
               }`}
             >
               {ok ? <BadgeCheck size={12} /> : <AlertTriangle size={12} />}
@@ -909,7 +909,7 @@ export default function Customer360() {
             </span>
           ))}
           {user.last_login_at && (
-            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 bg-gray-500/10 text-gray-600 dark:text-gray-400 ring-gray-500/30">
+            <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 bg-gray-500/10 text-fg-gray dark:text-gray-400 ring-gray-500/30">
               {t(`${NS}.risk.lastLogin`)}: {adminDateTime(user.last_login_at)}
             </span>
           )}
@@ -924,7 +924,7 @@ export default function Customer360() {
       </div>
 
       {auxLoading && (
-        <div className="flex items-center gap-2 text-xs text-gray-500">
+        <div className="flex items-center gap-2 text-xs text-fg-gray-muted">
           <Loader2 size={13} className="animate-spin" />{t(`${NS}.loading`)}
         </div>
       )}
@@ -1003,7 +1003,7 @@ export default function Customer360() {
                 ].map((s) => (
                   <div key={s.label} className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55 px-3 py-2.5">
                     <p className="text-lg font-bold text-gray-900 dark:text-white">{s.value}</p>
-                    <p className="text-[10px] font-semibold text-gray-500">{s.label}</p>
+                    <p className="text-[10px] font-semibold text-fg-gray-muted">{s.label}</p>
                     {s.sub && <p className="text-[10px] text-fg-gray-muted">{s.sub}</p>}
                   </div>
                 ))}
@@ -1023,12 +1023,12 @@ export default function Customer360() {
                 ].map((s) => (
                   <div key={s.label} className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55 px-3 py-2.5">
                     <p className="text-lg font-bold text-gray-900 dark:text-white">{s.value}</p>
-                    <p className="text-[10px] text-gray-500">{s.label}</p>
+                    <p className="text-[10px] text-fg-gray-muted">{s.label}</p>
                   </div>
                 ))}
               </div>
               {(user.identity_verified || user.background_check_passed) && (
-                <p className="mt-2 text-[11px] text-gray-500">
+                <p className="mt-2 text-[11px] text-fg-gray-muted">
                   {[user.identity_verified && t(`${NS}.helperSide.idVerified`), user.background_check_passed && t(`${NS}.helperSide.bgPassed`)]
                     .filter(Boolean).join(' · ')}
                 </p>
@@ -1054,7 +1054,7 @@ export default function Customer360() {
                       {s.done
                         ? <BadgeCheck size={14} className="text-emerald-600 dark:text-emerald-300 shrink-0" />
                         : <span className="inline-block size-3.5 rounded-full border-2 border-gray-300 dark:border-gray-700 shrink-0" />}
-                      <span className={s.done ? 'text-gray-500 line-through' : 'text-gray-800 dark:text-gray-200 font-medium'}>{s.label}</span>
+                      <span className={s.done ? 'text-fg-gray-muted line-through' : 'text-gray-800 dark:text-gray-200 font-medium'}>{s.label}</span>
                     </li>
                   ))}
                 </ul>
@@ -1078,9 +1078,9 @@ export default function Customer360() {
                       <p className="text-xs font-semibold text-gray-900 dark:text-white truncate">
                         {c.user_first_name || c.user_email || t(`${NS}.conversations.unknownUser`)}
                       </p>
-                      <p className="text-[10px] text-gray-500 shrink-0">{c.last_message_at ? adminDateTime(c.last_message_at) : ''}</p>
+                      <p className="text-[10px] text-fg-gray-muted shrink-0">{c.last_message_at ? adminDateTime(c.last_message_at) : ''}</p>
                     </div>
-                    {c.last_message_preview && <p className="mt-1 text-[11px] text-gray-500 truncate">{c.last_message_preview}</p>}
+                    {c.last_message_preview && <p className="mt-1 text-[11px] text-fg-gray-muted truncate">{c.last_message_preview}</p>}
                   </Link>
                 ))}
               </div>
@@ -1100,8 +1100,8 @@ export default function Customer360() {
                   onClick={() => setTimelineFilter(kind)}
                   className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border transition ${
                     timelineFilter === kind
-                      ? 'border-orange-500/50 bg-orange-500/10 text-orange-700 dark:text-orange-200'
-                      : 'border-gray-200 dark:border-gray-800 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
+                      ? 'border-line-orange-500/85 bg-orange-500/10 text-orange-700 dark:text-orange-200'
+                      : 'border-gray-200 dark:border-gray-800 text-fg-gray-muted hover:text-gray-700 dark:hover:text-gray-300'
                   }`}
                 >
                   {kind === 'all' ? t(`${NS}.timeline.filterAll`) : t(`${NS}.timeline.kind.${kind}`, { defaultValue: humanize(kind) })}
@@ -1129,7 +1129,7 @@ export default function Customer360() {
                 [t(`${NS}.overview.lastLogin`), user.last_login_at ? adminDateTime(user.last_login_at) : null],
               ].map(([label, value]) => (
                 <div key={label} className="flex items-start justify-between gap-4 border-b border-gray-200 dark:border-gray-800/60 pb-2">
-                  <dt className="text-xs text-gray-500">{label}</dt>
+                  <dt className="text-xs text-fg-gray-muted">{label}</dt>
                   <dd className="text-xs text-gray-700 dark:text-gray-200 text-right">{value || t(`${NS}.overview.notAvailable`)}</dd>
                 </div>
               ))}
@@ -1151,11 +1151,11 @@ export default function Customer360() {
                 <Link
                   key={job.id}
                   to={`/admin/jobs/${job.id}`}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55 px-3 py-3 hover:border-orange-400/50 transition"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55 px-3 py-3 hover:border-line-orange-400/85 transition"
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{job.title || t(`${NS}.bookings.job`)}</p>
-                    <p className="mt-1 text-[11px] text-gray-600 dark:text-gray-400">
+                    <p className="mt-1 text-[11px] text-fg-gray dark:text-gray-400">
                       {t(`${NS}.bookings.created`)}: {adminDateTime(job.created_at)}
                       {job.final_price != null && <> · {t(`${NS}.bookings.value`)}: {adminMoney(Number(job.final_price))}</>}
                     </p>
@@ -1181,7 +1181,7 @@ export default function Customer360() {
                 <div key={`${payout.job_title}-${i}`} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55 px-3 py-3">
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{payout.job_title || t(`${NS}.payments.job`)}</p>
-                    <p className="mt-1 text-[11px] text-gray-600 dark:text-gray-400">{t(`${NS}.payments.paidAt`)}: {adminDateTime(payout.completed_at)}</p>
+                    <p className="mt-1 text-[11px] text-fg-gray dark:text-gray-400">{t(`${NS}.payments.paidAt`)}: {adminDateTime(payout.completed_at)}</p>
                   </div>
                   <strong className="text-sm text-emerald-600 dark:text-emerald-300">{adminMoney(Number(payout.net_to_helper_cents || 0) / 100)}</strong>
                 </div>
@@ -1207,10 +1207,10 @@ export default function Customer360() {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
-                        <span className="font-mono text-xs text-gray-500">#{ticket.ticket_number || ticket.id}</span>{' '}
+                        <span className="font-mono text-xs text-fg-gray-muted">#{ticket.ticket_number || ticket.id}</span>{' '}
                         {ticket.title || t(`${NS}.tickets.subject`)}
                       </p>
-                      <p className="mt-1 text-[11px] text-gray-600 dark:text-gray-400">
+                      <p className="mt-1 text-[11px] text-fg-gray dark:text-gray-400">
                         {t(`${NS}.tickets.created`)}: {adminDateTime(ticket.created_at)}
                         {ticket.resolved_at && <> · {t(`${NS}.tickets.resolved`)}: {adminDateTime(ticket.resolved_at)}</>}
                       </p>
@@ -1242,17 +1242,17 @@ export default function Customer360() {
                 <Link
                   key={dispute.id}
                   to={`/admin/disputes/${dispute.id}`}
-                  className="block rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55 px-3 py-3 hover:border-orange-400/50 transition"
+                  className="block rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55 px-3 py-3 hover:border-line-orange-400/85 transition"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-gray-900 dark:text-white">{humanize(dispute.reason) || t(`${NS}.disputes.reason`)}</p>
-                      <p className="mt-1 text-[11px] text-gray-600 dark:text-gray-400">
+                      <p className="mt-1 text-[11px] text-fg-gray dark:text-gray-400">
                         {t(`${NS}.disputes.openedAt`)}: {adminDateTime(dispute.created_at)}
                         {dispute.resolved_at && <> · {t(`${NS}.disputes.resolvedAt`)}: {adminDateTime(dispute.resolved_at)}</>}
                         {dispute.job_id && <> · {t(`${NS}.disputes.job`)}: <span className="font-mono">{dispute.job_id}</span></>}
                       </p>
-                      {dispute.description && <p className="mt-1 text-[11px] leading-4 text-gray-500 line-clamp-2">{dispute.description}</p>}
+                      {dispute.description && <p className="mt-1 text-[11px] leading-4 text-fg-gray-muted line-clamp-2">{dispute.description}</p>}
                     </div>
                     <ToneBadge tone={OPEN_DISPUTE_STATUSES.has(String(dispute.status).toLowerCase()) ? 'red' : 'amber'}>{humanize(dispute.status)}</ToneBadge>
                   </div>
@@ -1298,7 +1298,7 @@ export default function Customer360() {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-gray-900 dark:text-white">{humanize(incident.reason) || t(`${NS}.incidents.reason`)}</p>
-                      <p className="mt-1 text-[11px] text-gray-600 dark:text-gray-400">
+                      <p className="mt-1 text-[11px] text-fg-gray dark:text-gray-400">
                         {t(`${NS}.incidents.reportedAt`)}: {adminDateTime(incident.created_at)}
                       </p>
                       {incident.resolution && (
@@ -1333,7 +1333,7 @@ export default function Customer360() {
                 rows={3}
                 maxLength={4000}
                 placeholder={t(`${NS}.notes.placeholder`)}
-                className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 px-3 py-2 text-xs text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-2 focus:ring-orange-500/50"
+                className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 px-3 py-2 text-xs text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-2 focus:ring-line-orange-500/85"
               />
               {noteError && <p className="mt-1 text-[11px] text-red-600 dark:text-red-300">{noteError}</p>}
               <div className="mt-2 flex justify-end">
@@ -1341,7 +1341,7 @@ export default function Customer360() {
                   type="button"
                   onClick={addNote}
                   disabled={!noteDraft.trim() || noteBusy}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-orange-500 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-solid-orange px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85"
                 >
                   {noteBusy && <Loader2 size={12} className="animate-spin" />}
                   {t(`${NS}.notes.add`)}
@@ -1351,19 +1351,19 @@ export default function Customer360() {
             {!notes.length ? <EmptyState message={t(`${NS}.notes.empty`)} /> : (
               <div className="space-y-2">
                 {[...notes].sort((a, b) => Number(b.is_pinned || false) - Number(a.is_pinned || false)).map((note) => (
-                  <div key={note.id} className={`rounded-lg border px-3 py-3 ${note.is_pinned ? 'border-amber-300 dark:border-amber-700 bg-amber-50/60 dark:bg-amber-950/30' : 'border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55'}`}>
+                  <div key={note.id} className={`rounded-lg border px-3 py-3 ${note.is_pinned ? 'border-line-amber-300 dark:border-amber-700 bg-amber-50/60 dark:bg-amber-950/30' : 'border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55'}`}>
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-xs leading-5 text-gray-700 dark:text-gray-200 whitespace-pre-wrap flex-1">{note.note_text}</p>
                       <button
                         type="button"
                         onClick={() => togglePin(note.id, !note.is_pinned)}
                         title={t(`${NS}.notes.pinToggle`)}
-                        className={`shrink-0 rounded-lg p-1.5 transition ${note.is_pinned ? 'text-amber-600 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/40' : 'text-fg-gray-muted hover:text-gray-600 dark:hover:text-gray-200'}`}
+                        className={`shrink-0 rounded-lg p-1.5 transition ${note.is_pinned ? 'text-amber-600 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/40' : 'text-fg-gray-muted hover:text-fg-gray dark:hover:text-gray-200'}`}
                       >
                         <Pin size={12} className={note.is_pinned ? 'fill-current' : ''} />
                       </button>
                     </div>
-                    <p className="mt-2 text-[10px] text-gray-500">
+                    <p className="mt-2 text-[10px] text-fg-gray-muted">
                       {note.is_pinned && <span className="font-semibold text-amber-700 dark:text-amber-300">{t(`${NS}.notes.pinned`)} · </span>}
                       {note.author_name || note.author_email || t(`${NS}.audit.system`)}
                       {' · '}{adminDateTime(note.created_at)}
@@ -1392,9 +1392,9 @@ export default function Customer360() {
                 <div key={`${e._source}-${e.id || i}`} className="rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55 px-3 py-3">
                   <p className="text-xs font-semibold text-gray-900 dark:text-white font-mono">{e.event_type || e.action}</p>
                   {(e.notes || e.new_value || e.description) && (
-                    <p className="mt-1 text-xs leading-5 text-gray-600 dark:text-gray-300">{e.notes || e.new_value || e.description}</p>
+                    <p className="mt-1 text-xs leading-5 text-fg-gray dark:text-gray-300">{e.notes || e.new_value || e.description}</p>
                   )}
-                  <p className="mt-2 text-[10px] text-gray-500">
+                  <p className="mt-2 text-[10px] text-fg-gray-muted">
                     {e.actor_name || e.actor_email || t(`${NS}.audit.system`)}
                     {' · '}{adminDateTime(e.created_at)}
                   </p>
@@ -1423,7 +1423,7 @@ export default function Customer360() {
               ].map((s) => (
                 <div key={s.label} className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55 px-3 py-2.5">
                   <p className="text-lg font-bold text-gray-900 dark:text-white">{s.value ?? '—'}</p>
-                  <p className="text-[10px] text-gray-500">{s.label}</p>
+                  <p className="text-[10px] text-fg-gray-muted">{s.label}</p>
                 </div>
               ))}
             </div>
@@ -1431,7 +1431,7 @@ export default function Customer360() {
           {!(loginHistory?.logins?.length) ? <EmptyState message={t(`${NS}.devices.empty`)} /> : (
             <div className="space-y-2">
               {loginHistory.logins.map((l) => (
-                <div key={l.id} className={`rounded-lg border px-3 py-2.5 ${Number(l.other_users_on_ip) > 0 ? 'border-red-300 dark:border-red-800 bg-red-50/60 dark:bg-red-950/30' : 'border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55'}`}>
+                <div key={l.id} className={`rounded-lg border px-3 py-2.5 ${Number(l.other_users_on_ip) > 0 ? 'border-line-red-300 dark:border-red-800 bg-red-50/60 dark:bg-red-950/30' : 'border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55'}`}>
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-mono font-semibold text-gray-900 dark:text-white">{l.ip_address || '—'}</p>
                     {Number(l.other_users_on_ip) > 0 && (
@@ -1440,8 +1440,8 @@ export default function Customer360() {
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-[10px] text-gray-500 truncate">{l.user_agent || t(`${NS}.devices.unknownDevice`)}</p>
-                  <p className="mt-1 text-[10px] text-gray-500">
+                  <p className="mt-1 text-[10px] text-fg-gray-muted truncate">{l.user_agent || t(`${NS}.devices.unknownDevice`)}</p>
+                  <p className="mt-1 text-[10px] text-fg-gray-muted">
                     {adminDateTime(l.login_at)}
                     {l.success ? '' : ` · ${t(`${NS}.devices.failed`)}${l.failure_reason ? `: ${l.failure_reason}` : ''}`}
                     {l.country_code ? ` · ${l.country_code}` : ''}
@@ -1475,10 +1475,10 @@ export default function Customer360() {
             {!duplicates.length ? <EmptyState message={t(`${NS}.network.duplicatesEmpty`)} /> : (
               <div className="space-y-2">
                 {duplicates.map((d) => (
-                  <Link key={d.id} to={`/admin/customers/${d.id}/360`} className="flex items-center justify-between gap-2 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/60 dark:bg-amber-950/30 px-3 py-2.5 hover:bg-amber-50 dark:hover:bg-amber-950/50 transition">
+                  <Link key={d.id} to={`/admin/customers/${d.id}/360`} className="flex items-center justify-between gap-2 rounded-lg border border-line-amber-200 dark:border-amber-800 bg-amber-50/60 dark:bg-amber-950/30 px-3 py-2.5 hover:bg-amber-50 dark:hover:bg-amber-950/50 transition">
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-gray-900 dark:text-white truncate">{d.first_name} {d.last_name}</p>
-                      <p className="text-[10px] text-gray-500 truncate">{d.email} · {d.role}</p>
+                      <p className="text-[10px] text-fg-gray-muted truncate">{d.email} · {d.role}</p>
                     </div>
                     <ChevronLeft size={14} className="rotate-180 text-fg-gray-muted shrink-0" />
                   </Link>
@@ -1501,7 +1501,7 @@ export default function Customer360() {
                       <p className="text-xs font-semibold text-gray-900 dark:text-white truncate">{e.name}</p>
                       <ToneBadge tone="sky">{e.relation}</ToneBadge>
                     </div>
-                    <p className="mt-1 text-[10px] text-gray-500">{e.entity_type} · {e.public_id}</p>
+                    <p className="mt-1 text-[10px] text-fg-gray-muted">{e.entity_type} · {e.public_id}</p>
                   </div>
                 ))}
               </div>
@@ -1514,13 +1514,13 @@ export default function Customer360() {
                 onChange={(e) => setRelatedQuery(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') runRelatedSearch(); }}
                 placeholder={t(`${NS}.network.searchPlaceholder`)}
-                className="flex-1 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 px-3 py-2 text-xs text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-2 focus:ring-orange-500/50"
+                className="flex-1 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 px-3 py-2 text-xs text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-2 focus:ring-line-orange-500/85"
               />
               <button
                 type="button"
                 onClick={runRelatedSearch}
                 disabled={relatedQuery.trim().length < 3 || relatedBusy}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-orange-500 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-solid-orange px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85"
               >
                 {relatedBusy ? <Loader2 size={12} className="animate-spin" /> : <Search size={12} />}
                 {t(`${NS}.network.search`)}
@@ -1533,10 +1533,10 @@ export default function Customer360() {
                   <Link key={`${r.kind}-${r.id}-${i}`} to={`/admin/customers/${r.target_user_id}/360`} className="block rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55 px-3 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-900 transition">
                     <div className="flex items-center justify-between gap-2">
                       <ToneBadge tone={r.kind === 'dispute' ? 'red' : r.kind === 'ticket' ? 'amber' : 'sky'}>{r.kind}</ToneBadge>
-                      <p className="text-[10px] text-gray-500">{adminDateTime(r.created_at)}</p>
+                      <p className="text-[10px] text-fg-gray-muted">{adminDateTime(r.created_at)}</p>
                     </div>
                     <p className="mt-1 text-xs text-gray-700 dark:text-gray-200 line-clamp-2">{r.note_text || r.description || r.subject}</p>
-                    <p className="mt-1 text-[10px] text-gray-500">{r.subject_name || r.subject_email}</p>
+                    <p className="mt-1 text-[10px] text-fg-gray-muted">{r.subject_name || r.subject_email}</p>
                   </Link>
                 ))}
               </div>
@@ -1554,14 +1554,14 @@ export default function Customer360() {
             <button
               type="button"
               onClick={loadInvestigation}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 dark:border-gray-700 px-2.5 py-1.5 text-[11px] font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 dark:border-gray-700 px-2.5 py-1.5 text-[11px] font-semibold text-fg-gray dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
             >
               <RefreshCw size={11} />{t(`${NS}.refresh`)}
             </button>
           )}
         >
           {investigation.loading && (
-            <div className="flex items-center gap-2 text-xs text-gray-500 py-6 justify-center">
+            <div className="flex items-center gap-2 text-xs text-fg-gray-muted py-6 justify-center">
               <Loader2 size={14} className="animate-spin" />{t(`${NS}.loading`)}
             </div>
           )}
@@ -1570,12 +1570,12 @@ export default function Customer360() {
           )}
           {investigation.needsGrant && !grantRequested && (
             <div className="space-y-3">
-              <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-3 text-xs text-amber-700 dark:text-amber-300">
+              <div className="flex items-start gap-2 rounded-lg border border-line-amber-500/65 bg-amber-500/10 px-3 py-3 text-xs text-amber-700 dark:text-amber-300">
                 <Eye size={14} className="shrink-0 mt-0.5" />
                 <p>{t(`${NS}.investigation.needGrant`)}</p>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">
+                <label className="block text-[11px] font-semibold text-fg-gray dark:text-gray-400 mb-1">
                   {t(`${NS}.investigation.purposeLabel`)}
                 </label>
                 <textarea
@@ -1584,7 +1584,7 @@ export default function Customer360() {
                   rows={3}
                   maxLength={500}
                   placeholder={t(`${NS}.investigation.purposePlaceholder`)}
-                  className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 px-3 py-2 text-xs text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-2 focus:ring-orange-500/50"
+                  className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 px-3 py-2 text-xs text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-2 focus:ring-line-orange-500/85"
                 />
                 {grantError && <p className="mt-1 text-[11px] text-red-600 dark:text-red-300">{grantError}</p>}
                 <div className="mt-2 flex justify-end">
@@ -1592,7 +1592,7 @@ export default function Customer360() {
                     type="button"
                     onClick={requestGrant}
                     disabled={!grantPurpose.trim() || grantBusy}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-orange-500 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-solid-orange px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85"
                   >
                     {grantBusy && <Loader2 size={12} className="animate-spin" />}
                     {t(`${NS}.investigation.requestGrant`)}
@@ -1602,7 +1602,7 @@ export default function Customer360() {
             </div>
           )}
           {grantRequested && (
-            <div className="flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-3 text-xs text-emerald-700 dark:text-emerald-300">
+            <div className="flex items-start gap-2 rounded-lg border border-line-emerald-500/65 bg-emerald-500/10 px-3 py-3 text-xs text-emerald-700 dark:text-emerald-300">
               <BadgeCheck size={14} className="shrink-0 mt-0.5" />
               <p>{t(`${NS}.investigation.grantRequested`)}</p>
             </div>
@@ -1622,7 +1622,7 @@ export default function Customer360() {
                 [t(`${NS}.investigation.colLastLogin`), investigation.data.last_login_at ? adminDateTime(investigation.data.last_login_at) : null],
               ].map(([label, value]) => (
                 <div key={label} className="flex items-start justify-between gap-4 border-b border-gray-200 dark:border-gray-800/60 pb-2">
-                  <dt className="text-xs text-gray-500">{label}</dt>
+                  <dt className="text-xs text-fg-gray-muted">{label}</dt>
                   <dd className="text-xs text-gray-700 dark:text-gray-200 text-right">{value || t(`${NS}.overview.notAvailable`)}</dd>
                 </div>
               ))}
@@ -1646,18 +1646,18 @@ export default function Customer360() {
                   <div key={`${event.source}-${event.id}`} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55 px-3 py-2.5">
                     <div className="min-w-0">
                       <p className="font-mono text-[11px] text-orange-600 dark:text-orange-300">{event.event_type || event.action_type || event.source}</p>
-                      <p className="mt-0.5 text-[11px] text-gray-500">
+                      <p className="mt-0.5 text-[11px] text-fg-gray-muted">
                         {event.actor_name || event.actor_email || t(`${NS}.audit.system`)}
                         {event.notes ? ` · ${event.notes}` : ''}
                       </p>
                     </div>
-                    <span className="text-[10px] text-gray-600 dark:text-gray-500">{adminDateTime(event.created_at)}</span>
+                    <span className="text-[10px] text-fg-gray dark:text-gray-400">{adminDateTime(event.created_at)}</span>
                   </div>
                 ))}
               </div>
             )}
             {activity.length === 100 && (
-              <p className="mt-3 text-xs text-gray-500">{t(`${NS}.audit.firstHundred`)}</p>
+              <p className="mt-3 text-xs text-fg-gray-muted">{t(`${NS}.audit.firstHundred`)}</p>
             )}
           </Section>
           <Section
@@ -1672,18 +1672,18 @@ export default function Customer360() {
                   <div key={entry.id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55 px-3 py-2.5">
                     <div className="min-w-0">
                       <p className="font-mono text-[11px] text-orange-600 dark:text-orange-300">{entry.action}</p>
-                      <p className="mt-0.5 text-[11px] text-gray-500">
+                      <p className="mt-0.5 text-[11px] text-fg-gray-muted">
                         {t(`${NS}.audit.actor`)}: {entry.admin_name || entry.admin_email || t(`${NS}.audit.system`)}
                         {entry.notes || entry.description ? ` · ${entry.notes || entry.description}` : ''}
                       </p>
                     </div>
-                    <span className="text-[10px] text-gray-600 dark:text-gray-500">{adminDateTime(entry.created_at)}</span>
+                    <span className="text-[10px] text-fg-gray dark:text-gray-400">{adminDateTime(entry.created_at)}</span>
                   </div>
                 ))}
               </div>
             )}
             {adminAudit.length === 100 && (
-              <p className="mt-3 text-xs text-gray-500">{t(`${NS}.audit.firstHundred`)}</p>
+              <p className="mt-3 text-xs text-fg-gray-muted">{t(`${NS}.audit.firstHundred`)}</p>
             )}
           </Section>
         </div>
@@ -1697,7 +1697,7 @@ export default function Customer360() {
               <MessageSquare size={14} />{t(`${NS}.actions.messageTitle`, { name })}
             </h3>
             {messageSent ? (
-              <div className="mt-4 flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-3 text-xs text-emerald-700 dark:text-emerald-300">
+              <div className="mt-4 flex items-start gap-2 rounded-lg border border-line-emerald-500/65 bg-emerald-500/10 px-3 py-3 text-xs text-emerald-700 dark:text-emerald-300">
                 <BadgeCheck size={14} className="shrink-0 mt-0.5" />
                 <p>{t(`${NS}.actions.messageSent`)}</p>
               </div>
@@ -1709,7 +1709,7 @@ export default function Customer360() {
                   rows={4}
                   maxLength={2000}
                   placeholder={t(`${NS}.actions.messagePlaceholder`)}
-                  className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 px-3 py-2 text-xs text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-2 focus:ring-orange-500/50"
+                  className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 px-3 py-2 text-xs text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-2 focus:ring-line-orange-500/85"
                 />
                 {messageError && <p className="mt-1 text-[11px] text-red-600 dark:text-red-300">{messageError}</p>}
               </div>
@@ -1718,7 +1718,7 @@ export default function Customer360() {
               <button
                 type="button"
                 onClick={() => setMessageOpen(false)}
-                className="rounded-xl border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
+                className="rounded-xl border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
               >
                 {messageSent ? t(`${NS}.actions.close`) : t(`${NS}.actions.cancel`)}
               </button>
@@ -1727,7 +1727,7 @@ export default function Customer360() {
                   type="button"
                   onClick={sendMessage}
                   disabled={!messageBody.trim() || messageBusy}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-orange-500 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-solid-orange px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85"
                 >
                   {messageBusy && <Loader2 size={12} className="animate-spin" />}
                   {t(`${NS}.actions.messageSend`)}
@@ -1765,9 +1765,9 @@ export default function Customer360() {
                   <p className="text-xs font-semibold text-gray-900 dark:text-white">
                     {t(`${NS}.reviews.rating`, { rating: review.rating })} · {review.reviewer_name || t(`${NS}.common.unknown`)}
                   </p>
-                  <span className="text-[10px] text-gray-500">{adminDateTime(review.created_at)}</span>
+                  <span className="text-[10px] text-fg-gray-muted">{adminDateTime(review.created_at)}</span>
                 </div>
-                {review.comment && <p className="mt-1 text-[11px] leading-4 text-gray-600 dark:text-gray-400">{review.comment}</p>}
+                {review.comment && <p className="mt-1 text-[11px] leading-4 text-fg-gray dark:text-gray-400">{review.comment}</p>}
               </div>
             ))}
           </div>

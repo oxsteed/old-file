@@ -594,7 +594,7 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
               onToggle={toggleSection}
             >
               {helper.bio ? (
-                <p className="text-gray-600 dark:text-gray-300 text-sm leading-relaxed">{helper.bio}</p>
+                <p className="text-fg-gray dark:text-gray-300 text-sm leading-relaxed">{helper.bio}</p>
               ) : (
                 <ProfileEmptyState
                   title={t('helperProfile.redesign.about.emptySummary')}
@@ -706,7 +706,7 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
                         {helper.skillBadges.map((b: { id: string; label: string; category: string }) => (
                           <span
                             key={b.id}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-orange-500/10 text-fg-orange-muted border border-orange-500/25"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-orange-500/10 text-fg-orange-muted border border-line-orange-500/60"
                           >
                             <GraduationCap size={12} />
                             {b.label}
@@ -725,7 +725,7 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
                         {helper.skills.map((s: string) => (
                           <span
                             key={s}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-gray-800 text-fg-gray-strong border border-gray-700"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-surf-gray-800 text-fg-gray-strong border border-line-gray-700"
                           >
                             {s}
                             {(helper.skillEndorsements?.[s] ?? 0) > 0 && (
@@ -782,7 +782,7 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
               ) : (helper.jobsCompleted || 0) > 0 ? (
                 // Snapshot preview: live panels are omitted, so the panel
                 // shows the same completion/reply figures as the summary.
-                <p className="text-sm text-gray-600 dark:text-gray-300">{summaries.reliability}</p>
+                <p className="text-sm text-fg-gray dark:text-gray-300">{summaries.reliability}</p>
               ) : (
                 <ProfileEmptyState
                   title={t('helperProfile.redesign.reliability.emptyTitle')}
@@ -844,7 +844,7 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
             {/* Sticky wrapper: scroll internally so a tall rail fits below navbar + nav */}
             <div className="sticky top-[8rem] max-h-[calc(100vh-8rem)] flex flex-col gap-5 overflow-y-auto overscroll-contain">
               {customerSnapshot
-                ? <p className="text-sm text-gray-500 dark:text-gray-400">{t('adminProfileVisibility.customerLivePanelsOmitted')}</p>
+                ? <p className="text-sm text-fg-gray-muted dark:text-gray-400">{t('adminProfileVisibility.customerLivePanelsOmitted')}</p>
                 : (
                   <BookingRail
                     helper={helper}
@@ -874,7 +874,7 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
             <button
               type="button"
               onClick={() => setReportModalOpen(true)}
-              className="text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 underline underline-offset-2"
+              className="text-sm text-fg-gray-muted hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 underline underline-offset-2"
               aria-label={t('reportModal.reportUser', { name: helper.businessName })} data-track="ui.62d44cb5c8.1"
             >
               <Flag size={14} className="inline-block mr-1.5 -mt-0.5" aria-hidden />
@@ -940,8 +940,8 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
           aria-modal="true"
           aria-labelledby="guest-signin-title"
         >
-          <div className="w-full max-w-md rounded-2xl border border-gray-700 bg-gray-900 p-6 shadow-xl">
-            <h2 id="guest-signin-title" className="text-lg font-semibold text-white mb-2">
+          <div className="w-full max-w-md rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-6 shadow-xl">
+            <h2 id="guest-signin-title" className="text-lg font-semibold text-fg-white mb-2">
               {t('helperProfile.guestSignInTitle', { name: helper.businessName })}
             </h2>
             <p className="text-sm text-fg-gray-muted mb-6">
@@ -950,13 +950,13 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
             <div className="flex flex-col sm:flex-row gap-3">
               <Link
                 to="/login"
-                className="flex-1 text-center py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold text-sm transition-colors"
+                className="flex-1 text-center py-2.5 rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-semibold text-sm transition-colors"
               >
                 {t('auth.signIn')}
               </Link>
               <Link
                 to="/join"
-                className="flex-1 text-center py-2.5 rounded-xl border border-gray-600 text-fg-gray-strong font-semibold text-sm hover:bg-gray-800 transition-colors"
+                className="flex-1 text-center py-2.5 rounded-xl border border-line-gray-600 text-fg-gray-strong font-semibold text-sm hover:bg-surf-gray-800 transition-colors"
               >
                 {t('nav.register')}
               </Link>
@@ -964,7 +964,7 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
             <button
               type="button"
               onClick={() => setGuestSignInModalOpen(false)}
-              className="mt-4 w-full text-sm text-gray-500 hover:text-fg-gray" data-track="ui.62d44cb5c8.2"
+              className="mt-4 w-full text-sm text-fg-gray-muted hover:text-fg-gray" data-track="ui.62d44cb5c8.2"
             >
               {t('common.cancel')}
             </button>

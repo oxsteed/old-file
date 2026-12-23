@@ -88,13 +88,13 @@ export default function SupportPerformanceAnalytics() {
       <SupportSubNav />
       <div className="flex items-start justify-between mb-8">
         <div>
-          <h1 className="text-white font-bold text-3xl mb-2">{t('adminSupportPerformance.title')}</h1>
+          <h1 className="text-fg-white font-bold text-3xl mb-2">{t('adminSupportPerformance.title')}</h1>
           <p className="text-fg-gray-muted text-sm">{t('adminSupportPerformance.subtitle')}</p>
         </div>
         <button
           onClick={loadAgents}
           disabled={loading}
-          className="p-2.5 bg-gray-700 border border-gray-600 text-fg-gray-muted rounded-lg hover:text-white transition"
+          className="p-2.5 bg-surf-gray-700 border border-line-gray-600 text-fg-gray-muted rounded-lg hover:text-fg-white transition"
           aria-label={t('adminSupportPerformance.refresh')}
           title={t('adminSupportPerformance.refresh')}
         >
@@ -104,40 +104,40 @@ export default function SupportPerformanceAnalytics() {
 
       {/* Team Summary */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-5 mb-8">
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
           <p className="text-fg-gray-muted text-sm mb-2 flex items-center gap-2">
             <Users size={14} />
             {t('adminSupportPerformance.totalAgents')}
           </p>
-          <p className="text-white text-3xl font-bold">{agents.length}</p>
-          <p className="text-gray-500 text-xs mt-2">{t('adminSupportPerformance.active')}</p>
+          <p className="text-fg-white text-3xl font-bold">{agents.length}</p>
+          <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportPerformance.active')}</p>
         </div>
 
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
           <p className="text-fg-gray-muted text-sm mb-2 flex items-center gap-2">
             <Star size={14} />
             {t('adminSupportPerformance.avgRating')}
           </p>
-          <p className="text-white text-3xl font-bold">{teamAvgRating}★</p>
-          <p className="text-gray-500 text-xs mt-2">{t('adminSupportPerformance.teamAverage')}</p>
+          <p className="text-fg-white text-3xl font-bold">{teamAvgRating}★</p>
+          <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportPerformance.teamAverage')}</p>
         </div>
 
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
           <p className="text-fg-gray-muted text-sm mb-2 flex items-center gap-2">
             <Clock size={14} />
             {t('adminSupportPerformance.avgResponseTime')}
           </p>
-          <p className="text-white text-3xl font-bold">{teamAvgResponseTime}s</p>
-          <p className="text-gray-500 text-xs mt-2">{t('adminSupportPerformance.teamAverage')}</p>
+          <p className="text-fg-white text-3xl font-bold">{teamAvgResponseTime}s</p>
+          <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportPerformance.teamAverage')}</p>
         </div>
 
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
           <p className="text-fg-gray-muted text-sm mb-2 flex items-center gap-2">
             <MessageSquare size={14} />
             {t('adminSupportPerformance.totalChats')}
           </p>
-          <p className="text-white text-3xl font-bold">{totalChats}</p>
-          <p className="text-gray-500 text-xs mt-2">{t('adminSupportPerformance.allTime')}</p>
+          <p className="text-fg-white text-3xl font-bold">{totalChats}</p>
+          <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportPerformance.allTime')}</p>
         </div>
       </div>
 
@@ -159,7 +159,7 @@ export default function SupportPerformanceAnalytics() {
             value={sortBy}
             onChange={e => setSortBy(e.target.value)}
             aria-label={t('adminSupportPerformance.sortBy', { defaultValue: 'Sort by' })}
-            className="px-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-fg-gray-muted focus:outline-none focus:border-orange-500"
+            className="px-4 py-2 bg-surf-gray-800 border border-line-gray-700 rounded-lg text-fg-gray-muted focus:outline-none focus:border-line-orange-500"
           >
             <option value="rating">{t('adminSupportPerformance.sortByRating')}</option>
             <option value="response_time">{t('adminSupportPerformance.sortByResponseTime')}</option>
@@ -171,17 +171,17 @@ export default function SupportPerformanceAnalytics() {
 
       {/* Agents Grid */}
       {!loading && loadError ? (
-        <div className="mb-8 rounded-xl border border-red-900/40 bg-red-950/30 p-6 text-center">
+        <div className="mb-8 rounded-xl border border-red-900/40 bg-red-500/12 p-6 text-center">
           <p className="text-sm text-fg-red">{t('adminSupportPerformance.loadFailed', { defaultValue: 'Failed to load performance data.' })}</p>
           <button
             onClick={loadAgents}
-            className="mt-3 rounded-lg bg-red-900/50 px-4 py-2 text-sm font-medium text-fg-red-strong transition hover:bg-red-900/70"
+            className="mt-3 rounded-lg bg-red-500/15 px-4 py-2 text-sm font-medium text-fg-red-strong transition hover:bg-surf-red-900/70"
           >
             {t('common.refresh')}
           </button>
         </div>
       ) : agents.length === 0 && !loading ? (
-        <div className="mb-8 rounded-xl border border-gray-700 bg-gray-800 p-12 text-center">
+        <div className="mb-8 rounded-xl border border-line-gray-700 bg-surf-gray-800 p-12 text-center">
           <p className="text-sm text-fg-gray-muted">{t('adminSupportPerformance.noAgents', { defaultValue: 'No agent performance data yet.' })}</p>
         </div>
       ) : (
@@ -190,11 +190,11 @@ export default function SupportPerformanceAnalytics() {
           <button
             key={agent.id}
             onClick={() => handleSelectAgent(agent)}
-            className="bg-gray-800 border border-gray-700 rounded-xl p-6 text-left hover:border-orange-500 transition"
+            className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6 text-left hover:border-line-orange-500 transition"
           >
             <div className="flex items-start justify-between mb-4">
               <div>
-                <h3 className="text-white font-bold text-lg">{agent.name}</h3>
+                <h3 className="text-fg-white font-bold text-lg">{agent.name}</h3>
                 <p className="text-fg-gray-muted text-sm">{agent.role}</p>
               </div>
               <div className="text-right">
@@ -205,7 +205,7 @@ export default function SupportPerformanceAnalytics() {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-fg-gray-muted text-sm">{t('adminSupportPerformance.responseTime')}</span>
-                    <span className="text-white font-medium">
+                    <span className="text-fg-white font-medium">
                       {agent.avg_response_time_seconds == null ? t('common.na') : `${agent.avg_response_time_seconds}s`}
                     </span>
               </div>
@@ -215,11 +215,11 @@ export default function SupportPerformanceAnalytics() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-fg-gray-muted text-sm">{t('adminSupportPerformance.totalChats')}</span>
-                <span className="text-white font-medium">{agent.total_chats ?? 0}</span>
+                <span className="text-fg-white font-medium">{agent.total_chats ?? 0}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-fg-gray-muted text-sm">{t('adminSupportPerformance.satisfaction')}</span>
-                <span className="text-white font-medium">{agent.satisfaction_score == null ? t('common.na') : `${agent.satisfaction_score}%`}</span>
+                <span className="text-fg-white font-medium">{agent.satisfaction_score == null ? t('common.na') : `${agent.satisfaction_score}%`}</span>
               </div>
             </div>
           </button>
@@ -230,15 +230,15 @@ export default function SupportPerformanceAnalytics() {
       {/* Agent Detail Modal */}
       {selectedAgent && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-gray-800 border border-gray-700 rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="border-b border-gray-700 p-6 flex items-center justify-between sticky top-0 bg-gray-800">
-              <h2 className="text-white font-bold text-xl">{selectedAgent.name} - {t('adminSupportPerformance.performanceDetails')}</h2>
+          <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="border-b border-line-gray-700 p-6 flex items-center justify-between sticky top-0 bg-surf-gray-800">
+              <h2 className="text-fg-white font-bold text-xl">{selectedAgent.name} - {t('adminSupportPerformance.performanceDetails')}</h2>
               <button
                 onClick={() => {
                   setSelectedAgent(null);
                   setAgentDetails(null);
                 }}
-                className="text-gray-500 hover:text-white text-2xl"
+                className="text-fg-gray-muted hover:text-fg-white text-2xl"
                 aria-label={t('adminSupportPerformance.close')}
               >
                 ×
@@ -260,30 +260,30 @@ export default function SupportPerformanceAnalytics() {
               <>
               {/* Key Metrics */}
               <div className="grid grid-cols-2 gap-4">
-                <div className="bg-gray-700/30 rounded-lg p-4">
+                <div className="bg-surf-gray-700/30 rounded-lg p-4">
                   <p className="text-fg-gray-muted text-sm mb-1">{t('adminSupportPerformance.overallRating')}</p>
-                  <p className="text-white text-2xl font-bold">{agent.rating == null ? t('common.na') : `${agent.rating}★`}</p>
+                  <p className="text-fg-white text-2xl font-bold">{agent.rating == null ? t('common.na') : `${agent.rating}★`}</p>
                 </div>
-                <div className="bg-gray-700/30 rounded-lg p-4">
+                <div className="bg-surf-gray-700/30 rounded-lg p-4">
                   <p className="text-fg-gray-muted text-sm mb-1">{t('adminSupportPerformance.satisfactionScore')}</p>
-                  <p className="text-white text-2xl font-bold">{agent.satisfaction_score == null ? t('common.na') : `${agent.satisfaction_score}%`}</p>
+                  <p className="text-fg-white text-2xl font-bold">{agent.satisfaction_score == null ? t('common.na') : `${agent.satisfaction_score}%`}</p>
                 </div>
-                <div className="bg-gray-700/30 rounded-lg p-4">
+                <div className="bg-surf-gray-700/30 rounded-lg p-4">
                   <p className="text-fg-gray-muted text-sm mb-1">{t('adminSupportPerformance.avgResponseTime')}</p>
-                  <p className="text-white text-2xl font-bold">
+                  <p className="text-fg-white text-2xl font-bold">
                     {agent.avg_response_time_seconds == null ? t('common.na') : `${agent.avg_response_time_seconds}s`}
                   </p>
                 </div>
-                <div className="bg-gray-700/30 rounded-lg p-4">
+                <div className="bg-surf-gray-700/30 rounded-lg p-4">
                   <p className="text-fg-gray-muted text-sm mb-1">{t('adminSupportPerformance.resolutionRate')}</p>
-                  <p className="text-white text-2xl font-bold">{resolutionRate == null ? t('common.na') : `${resolutionRate}%`}</p>
+                  <p className="text-fg-white text-2xl font-bold">{resolutionRate == null ? t('common.na') : `${resolutionRate}%`}</p>
                 </div>
               </div>
 
               {/* 7-Day Trend */}
               {agentDetails.trend && agentDetails.trend.length > 0 && (
                 <div>
-                  <h3 className="text-white font-bold text-lg mb-4">{t('adminSupportPerformance.sevenDayTrend')}</h3>
+                  <h3 className="text-fg-white font-bold text-lg mb-4">{t('adminSupportPerformance.sevenDayTrend')}</h3>
                   <ResponsiveContainer width="100%" height={250}>
                     <LineChart data={agentDetails.trend}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
@@ -315,27 +315,27 @@ export default function SupportPerformanceAnalytics() {
 
               {/* Detailed Stats */}
               <div>
-                <h3 className="text-white font-bold text-lg mb-3">{t('adminSupportPerformance.detailedStatistics')}</h3>
+                <h3 className="text-fg-white font-bold text-lg mb-3">{t('adminSupportPerformance.detailedStatistics')}</h3>
                 <div className="space-y-2">
                   <div className="flex justify-between text-fg-gray-muted">
                     <span>{t('adminSupportPerformance.totalConversations')}</span>
-                    <span className="text-white font-medium">{agent.total_chats ?? 0}</span>
+                    <span className="text-fg-white font-medium">{agent.total_chats ?? 0}</span>
                   </div>
                   <div className="flex justify-between text-fg-gray-muted">
                     <span>{t('adminSupportPerformance.resolved')}</span>
-                    <span className="text-white font-medium">{agent.resolved_count ?? 0}</span>
+                    <span className="text-fg-white font-medium">{agent.resolved_count ?? 0}</span>
                   </div>
                   <div className="flex justify-between text-fg-gray-muted">
                     <span>{t('adminSupportPerformance.avgHandlingTime')}</span>
-                    <span className="text-white font-medium">{agent.avg_handling_time_seconds == null ? t('common.na') : `${agent.avg_handling_time_seconds}s`}</span>
+                    <span className="text-fg-white font-medium">{agent.avg_handling_time_seconds == null ? t('common.na') : `${agent.avg_handling_time_seconds}s`}</span>
                   </div>
                   <div className="flex justify-between text-fg-gray-muted">
                     <span>{t('adminSupportPerformance.firstContactResolution')}</span>
-                    <span className="text-white font-medium">{agent.fcr_rate == null ? t('common.na') : `${agent.fcr_rate}%`}</span>
+                    <span className="text-fg-white font-medium">{agent.fcr_rate == null ? t('common.na') : `${agent.fcr_rate}%`}</span>
                   </div>
                   <div className="flex justify-between text-fg-gray-muted">
                     <span>{t('adminSupportPerformance.qualityScore')}</span>
-                    <span className="text-white font-medium">{agent.quality_score == null ? t('common.na') : `${agent.quality_score}/100`}</span>
+                    <span className="text-fg-white font-medium">{agent.quality_score == null ? t('common.na') : `${agent.quality_score}/100`}</span>
                   </div>
                 </div>
               </div>

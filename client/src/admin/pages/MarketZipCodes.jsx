@@ -69,7 +69,7 @@ export default function MarketZipCodes() {
       <div className="space-y-6">
         <div className="flex items-center gap-3">
           <MapPin className="w-6 h-6 text-fg-orange-muted" />
-          <h1 className="text-2xl font-bold text-white">{t('adminMarketZipCodes.title')}</h1>
+          <h1 className="text-2xl font-bold text-fg-white">{t('adminMarketZipCodes.title')}</h1>
         </div>
         <AdminErrorState onRetry={reload} />
       </div>
@@ -80,14 +80,14 @@ export default function MarketZipCodes() {
     <div className="space-y-6">
       <div className="flex items-center gap-3">
         <MapPin className="w-6 h-6 text-fg-orange-muted" />
-        <h1 className="text-2xl font-bold text-white">{t('adminMarketZipCodes.title')}</h1>
+        <h1 className="text-2xl font-bold text-fg-white">{t('adminMarketZipCodes.title')}</h1>
       </div>
 
       {markets.map(market => (
-        <div key={market.id} className="bg-zinc-900 rounded-xl border border-zinc-800 p-6">
+        <div key={market.id} className="bg-surf-zinc-900 rounded-xl border border-line-zinc-800 p-6">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h2 className="text-lg font-semibold text-white">
+              <h2 className="text-lg font-semibold text-fg-white">
                 {market.name}, {market.state}
               </h2>
               <p className="text-sm text-fg-zinc-muted">
@@ -100,11 +100,11 @@ export default function MarketZipCodes() {
           <div className="flex flex-wrap gap-2 mb-4">
             {(market.zip_codes || []).sort().map(zip => (
               <span key={zip} className="inline-flex items-center gap-1 px-3 py-1
-                bg-zinc-800 text-fg-zinc-strong rounded-full text-sm border border-zinc-700">
+                bg-surf-zinc-800 text-fg-zinc-strong rounded-full text-sm border border-line-zinc-700">
                 {zip}
                 <button
                   onClick={() => setRemoving({ marketId: market.id, zip })}
-                  className="ml-1 text-zinc-500 hover:text-fg-red-muted transition-colors"
+                  className="ml-1 text-fg-zinc-muted hover:text-fg-red-muted transition-colors"
                   title={t('adminMarketZipCodes.removeZipTitle', { zip })}
                   aria-label={t('adminMarketZipCodes.removeZipAria', { zip })}
                 >
@@ -122,15 +122,15 @@ export default function MarketZipCodes() {
               value={newZips[market.id] || ''}
               onChange={e => setNewZips(p => ({ ...p, [market.id]: e.target.value }))}
               onKeyDown={e => e.key === 'Enter' && handleAddZips(market.id)}
-              className="flex-1 px-4 py-2 bg-zinc-800 border border-zinc-700
-                rounded-lg text-white placeholder-zinc-500 focus:outline-none
-                focus:border-orange-500 focus:ring-1 focus:ring-orange-500"
+              className="flex-1 px-4 py-2 bg-surf-zinc-800 border border-line-zinc-700
+                rounded-lg text-fg-white placeholder:text-fg-zinc-muted focus:outline-none
+                focus:border-line-orange-500 focus:ring-1 focus:ring-line-orange-500"
             />
             <button
               onClick={() => handleAddZips(market.id)}
               disabled={adding[market.id] || !(newZips[market.id] || '').trim()}
-              className="px-4 py-2 bg-orange-600 text-white rounded-lg
-                hover:bg-orange-500 disabled:opacity-50 disabled:cursor-not-allowed
+              className="px-4 py-2 bg-orange-600 text-fg-white rounded-lg
+                hover:bg-orange-500 disabled:opacity-85 disabled:cursor-not-allowed
                 flex items-center gap-2 transition-colors"
             >
               {adding[market.id]
@@ -143,7 +143,7 @@ export default function MarketZipCodes() {
       ))}
 
       {markets.length === 0 && (
-        <div className="text-center py-12 text-zinc-500">
+        <div className="text-center py-12 text-fg-zinc-muted">
           {t('adminMarketZipCodes.emptyMarkets')}
         </div>
       )}

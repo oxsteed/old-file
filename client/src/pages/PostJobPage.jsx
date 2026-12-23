@@ -1311,7 +1311,7 @@ export default function PostJobPage() {
         />
         <main className="pjw-main-wrap" onInputCapture={() => {draftEdits.current++;}}>
           {draftRecovery && <p role="status" className="pjw-draft-recovery">{t(`pwaExperience.${draftRecovery}`)}</p>}
-          {shareStatus && <p role={shareStatus === 'error' ? 'alert' : 'status'} className="rounded-xl border border-orange-500/30 p-4">{t(shareStatus === 'error' ? 'pwaShell.shareError' : 'pwaShell.sharedReady')}</p>}
+          {shareStatus && <p role={shareStatus === 'error' ? 'alert' : 'status'} className="rounded-xl border border-line-orange-500/65 p-4">{t(shareStatus === 'error' ? 'pwaShell.shareError' : 'pwaShell.sharedReady')}</p>}
 
           {/* ── Page header ────────────────────────────────────────────────── */}
           <header className="pjw-hero">

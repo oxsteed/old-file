@@ -42,14 +42,14 @@ const RatingDistribution: React.FC<{ reviews: Review[] }> = ({ reviews }) => {
               d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"
             />
           </svg>
-          <div className="flex-1 h-1.5 bg-gray-800 rounded-full overflow-hidden">
+          <div className="flex-1 h-1.5 bg-surf-gray-800 rounded-full overflow-hidden">
             <div
               className="h-full bg-orange-400 rounded-full transition-all"
               style={{ width: `${(count / max) * 100}%` }}
               role="presentation"
             />
           </div>
-          <span className="text-gray-500 w-4 text-end">{count}</span>
+          <span className="text-fg-gray-muted w-4 text-end">{count}</span>
         </div>
       ))}
     </div>
@@ -61,7 +61,7 @@ const ReviewCard: React.FC<{ review: Review }> = ({ review }) => {
   const [replyOpen, setReplyOpen] = useState(false);
 
   return (
-    <article className="border border-gray-700/50 rounded-xl p-4 bg-gray-800/30 space-y-3">
+    <article className="border border-line-gray-700/80 rounded-xl p-4 bg-surf-gray-800/30 space-y-3">
       {/* Author row */}
       <header className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -71,11 +71,11 @@ const ReviewCard: React.FC<{ review: Review }> = ({ review }) => {
               alt=""
               aria-hidden="true"
               loading="lazy"
-              className="w-9 h-9 rounded-full object-cover flex-shrink-0 bg-gray-700"
+              className="w-9 h-9 rounded-full object-cover flex-shrink-0 bg-surf-gray-700"
             />
           ) : (
             <div
-              className="w-9 h-9 rounded-full bg-gray-700 flex items-center justify-center flex-shrink-0"
+              className="w-9 h-9 rounded-full bg-surf-gray-700 flex items-center justify-center flex-shrink-0"
               aria-hidden="true"
             >
               <span className="text-fg-gray-muted text-sm font-semibold">
@@ -85,7 +85,7 @@ const ReviewCard: React.FC<{ review: Review }> = ({ review }) => {
           )}
           <div>
             <div className="flex items-center gap-1.5">
-              <p className="text-sm font-medium text-white">{review.authorName}</p>
+              <p className="text-sm font-medium text-fg-white">{review.authorName}</p>
               {review.verified && (
                 <CheckCircle2
                   className="w-3.5 h-3.5 text-fg-emerald-muted"
@@ -93,7 +93,7 @@ const ReviewCard: React.FC<{ review: Review }> = ({ review }) => {
                 />
               )}
             </div>
-            <p className="text-xs text-gray-500">{formatReviewDate(review.date)}</p>
+            <p className="text-xs text-fg-gray-muted">{formatReviewDate(review.date)}</p>
           </div>
         </div>
         <StarRating rating={review.rating} size="sm" />
@@ -108,7 +108,7 @@ const ReviewCard: React.FC<{ review: Review }> = ({ review }) => {
       {/* Helpful */}
       <footer className="flex items-center justify-between pt-1">
         <span
-          className="inline-flex items-center gap-1.5 text-xs text-gray-500 transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs text-fg-gray-muted transition-colors"
           aria-label={t('helperProfile.reviews.foundHelpful', { count: review.helpfulCount })}
         >
           <ThumbsUp className="w-3.5 h-3.5" aria-hidden="true" />
@@ -141,7 +141,7 @@ const ReviewCard: React.FC<{ review: Review }> = ({ review }) => {
         >
           <p className="text-xs font-semibold text-fg-brand-muted">{t('helperProfile.reviews.responseFromHelper')}</p>
           <p className="text-xs text-fg-gray-muted leading-relaxed">{review.helperReply.content}</p>
-          <p className="text-xs text-gray-600">{formatReviewDate(review.helperReply.date)}</p>
+          <p className="text-xs text-fg-gray">{formatReviewDate(review.helperReply.date)}</p>
         </div>
       )}
     </article>
@@ -167,12 +167,12 @@ const ReviewsSection: React.FC<ReviewsSectionProps> = ({
       subtitle={t('helperProfile.reviews.verifiedReviews', { count: totalCount })}
     >
       {!hasReviews ? (
-        <div className="mb-6 p-5 bg-gray-800/40 rounded-xl border border-gray-700/50 flex items-start gap-4">
-          <div className="w-11 h-11 rounded-full bg-gray-900 border border-gray-700 flex items-center justify-center flex-shrink-0">
+        <div className="mb-6 p-5 bg-surf-gray-800/40 rounded-xl border border-line-gray-700/80 flex items-start gap-4">
+          <div className="w-11 h-11 rounded-full bg-surf-gray-900 border border-line-gray-700 flex items-center justify-center flex-shrink-0">
             <MessageSquare className="w-5 h-5 text-fg-brand-muted" aria-hidden="true" />
           </div>
           <div>
-            <p className="text-sm font-semibold text-white">
+            <p className="text-sm font-semibold text-fg-white">
               {t('helperProfile.reviews.noVerifiedYet')}
             </p>
             <p className="text-sm text-fg-gray-muted leading-relaxed mt-1">
@@ -181,11 +181,11 @@ const ReviewsSection: React.FC<ReviewsSectionProps> = ({
           </div>
         </div>
       ) : (
-      <div className="flex flex-col sm:flex-row gap-6 mb-6 p-4 bg-gray-800/40 rounded-xl border border-gray-700/50">
-        <div className="flex flex-col items-center justify-center sm:border-e border-gray-700 sm:pe-6 sm:min-w-[96px]">
-          <p className="text-5xl font-bold text-white">{overallRating.toFixed(1)}</p>
+      <div className="flex flex-col sm:flex-row gap-6 mb-6 p-4 bg-surf-gray-800/40 rounded-xl border border-line-gray-700/80">
+        <div className="flex flex-col items-center justify-center sm:border-e border-line-gray-700 sm:pe-6 sm:min-w-[96px]">
+          <p className="text-5xl font-bold text-fg-white">{overallRating.toFixed(1)}</p>
           <StarRating rating={overallRating} size="md" className="mt-1" />
-          <p className="text-xs text-gray-500 mt-1">{t('helperProfile.reviews.reviewCount', { count: totalCount })}</p>
+          <p className="text-xs text-fg-gray-muted mt-1">{t('helperProfile.reviews.reviewCount', { count: totalCount })}</p>
         </div>
         <div className="flex-1">
           <RatingDistribution reviews={reviews} />
@@ -203,7 +203,7 @@ const ReviewsSection: React.FC<ReviewsSectionProps> = ({
       {hasReviews && reviews.length > INITIAL_DISPLAY && (
         <button
           onClick={() => setShowAll((p) => !p)}
-          className="mt-4 w-full py-2.5 rounded-xl border border-gray-700 text-sm text-fg-gray hover:bg-gray-800 hover:text-white transition-colors flex items-center justify-center gap-2"
+          className="mt-4 w-full py-2.5 rounded-xl border border-line-gray-700 text-sm text-fg-gray hover:bg-surf-gray-800 hover:text-fg-white transition-colors flex items-center justify-center gap-2"
           aria-expanded={showAll} data-track="ui.2509da2f14.2"
         >
           {showAll ? (
