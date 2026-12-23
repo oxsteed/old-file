@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { ArrowLeft, Mail } from 'lucide-react';
 import Footer from '../components/Footer';
+import AuthBrandPanel from '../components/AuthBrandPanel';
 
 export default function ForgotPasswordPage({ embedded = false } = {}) {
   const [email, setEmail] = useState('');
@@ -28,12 +29,14 @@ export default function ForgotPasswordPage({ embedded = false } = {}) {
 
   return (
     <div className={`${embedded ? 'media-auth-content' : 'min-h-screen'} bg-[var(--color-bg)] text-[var(--color-text)] flex flex-col`}>
-      <main className="flex-1 flex items-center justify-center px-4">
+      <div className="flex flex-1">
+      <AuthBrandPanel />
+      <main className="flex-1 flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center">
-          <Link to="/" className="text-3xl font-bold text-fg-orange-muted">OxSteed</Link>
+          <Link to="/" className="lg:hidden text-3xl font-bold text-fg-orange-muted">OxSteed</Link>
           <h2 className="mt-6 text-2xl font-bold text-[var(--color-text)]">{t('forgotPassword.title')}</h2>
-          <p className="mt-2 text-[var(--color-text-muted)] text-sm">
+          <p className="mt-2 text-[var(--color-text-muted)] text-[15px] leading-relaxed">
             {sent
               ? t('forgotPassword.sentSubtitle')
               : t('forgotPassword.subtitle')}
@@ -70,7 +73,7 @@ export default function ForgotPasswordPage({ embedded = false } = {}) {
             <div className="w-16 h-16 mx-auto bg-orange-500/10 rounded-full flex items-center justify-center">
               <Mail className="w-8 h-8 text-fg-orange-muted" />
             </div>
-            <p className="text-[var(--color-text-muted)] text-sm">{t('forgotPassword.checkSpam')}</p>
+            <p className="text-[var(--color-text-muted)] text-[15px] leading-relaxed">{t('forgotPassword.checkSpam')}</p>
             <button
               onClick={() => setSent(false)}
               className="text-fg-orange-muted hover:text-fg-orange-muted text-sm font-medium transition" data-track-private
@@ -87,6 +90,7 @@ export default function ForgotPasswordPage({ embedded = false } = {}) {
         </div>
       </div>
       </main>
+      </div>
       {!embedded && <Footer />}
     </div>
   );
