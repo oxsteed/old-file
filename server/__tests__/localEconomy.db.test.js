@@ -755,9 +755,9 @@ dbDescribe('local economy P1 against the real database', () => {
     const receive = async (lotCode, quantity, expiresOn) => auth(
       request(app).post('/api/local-economy/operator/lots'), operatorUser,
     ).send({ stockItemId: stock.id, lotCode, quantity, expiresOn });
-    const lotA = (await receive(`A-${tag}`, 3, day(2))).body.lot;
+    const lotA = (await receive(`A-${tag}`, 3, day(5))).body.lot;
     const lotB = (await receive(`B-${tag}`, 5, day(30))).body.lot;
-    await receive(`OLD-${tag}`, 10, day(-1));
+    await receive(`OLD-${tag}`, 10, day(-3));
     expect((await receive(`A-${tag}`, 1, day(9))).status).toBe(409);
     let directory = (await auth(request(app).get('/api/local-economy/directory'), resident)).body.items;
     expect(directory.find((i) => i.offeringId === pharmacy.id)?.availableQuantity).toBe(8);
@@ -819,11 +819,11 @@ dbDescribe('local economy P1 against the real database', () => {
     // Document vault: URL refused, verify-only hides, view reveals,
     // revoke and wrong-person fail closed, admin never sees content.
     const urlDoc = await auth(request(app).post('/api/local-economy/documents'), resident)
-      .send({ kind: 'land', title: 'Plot', reference: 'https://example.invalid/x' });
+      .send({ kind: 'housing', title: 'Plot', reference: 'https://example.invalid/x' });
     expect(urlDoc.status).toBe(400);
     const doc = await auth(request(app).post('/api/local-economy/documents'), resident)
       .send({
-        kind: 'land', title: `Plot ${tag}`, reference: `REF-${tag}`,
+        kind: 'housing', title: `Plot ${tag}`, reference: `REF-${tag}`,
         idempotencyKey: `doc-${tag}`,
       });
     expect(doc.status).toBe(201);
@@ -1070,12 +1070,12 @@ dbDescribe('local economy P1 against the real database', () => {
         WHERE recipient_user_id = $1`,
       [resident.id],
     )).rows;
-    expect(outbox.some((r) => r.event_kind === 'withdrawal_status')).toBe(true);
+    expect(outbox.some((r) => r.event_kind === 'savings_withdrawal_status')).toBe(true);
     expect(outbox.some((r) => r.event_kind === 'referral_status')).toBe(true);
     const worker = require('../services/localEconomyNotifications');
     const sent = [];
     await worker.processLocalEconomyOutbox({
-      db: pool,
+      db: pool, limit: 1000,
       notify: async (payload) => { sent.push(payload); return { ok: true }; },
     });
     expect(sent.some((p) => p.userId === resident.id
@@ -1094,7 +1094,7 @@ dbDescribe('local economy P1 against the real database', () => {
       [resident.id, crypto.randomUUID(), `retry-${tag}`],
     );
     await worker.processLocalEconomyOutbox({
-      db: pool,
+      db: pool, limit: 1000,
       notify: async () => { throw new Error('provider down'); },
     });
     let retryRow = (await pool.query(
@@ -1109,7 +1109,7 @@ dbDescribe('local economy P1 against the real database', () => {
       [`retry-${tag}`],
     );
     await worker.processLocalEconomyOutbox({
-      db: pool,
+      db: pool, limit: 1000,
       notify: async () => ({ ok: true }),
     });
     retryRow = (await pool.query(

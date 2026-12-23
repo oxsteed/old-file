@@ -1364,6 +1364,13 @@ async function createAlert(actor, input = {}, { admin = false } = {}, db = pool)
       actorUserId: actor.id, entityKind: 'alert',
       entityId: rows[0].id, action: `created_${status}`,
     });
+    // D-2900: an admin-published active alert notices the facility
+    // operator in the same transaction; operator-published alerts do
+    // not notice their own author.
+    if (admin && status === 'active' && facilityId) {
+      await notifyOperator(client, facilityId,
+        'alert_published', 'alert', rows[0].id, 'operator');
+    }
     return rows[0];
   }, db);
 }

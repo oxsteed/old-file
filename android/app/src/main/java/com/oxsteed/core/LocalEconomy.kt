@@ -217,8 +217,8 @@ object LeKinds {
  */
 object LeRemainder {
     val documentKinds = listOf(
-        "identity", "land", "medical", "education", "employment",
-        "business", "other",
+        "identity", "health", "education", "permit", "housing",
+        "agriculture", "elder_care", "funeral", "other",
     )
 
     /** Mirrors the server vault rule: a reference, never a link. */

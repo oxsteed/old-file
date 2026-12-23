@@ -30,7 +30,8 @@ const PLAN_OFFERINGS = ['elder_care_plan', 'funeral_savings'];
 const MILESTONE_OFFERINGS = ['construction_project', 'produce_contract'];
 const STOCK_OFFERINGS = ['pharmacy_order', 'materials_order', 'farm_input', 'group_buy', 'cemetery_plot'];
 const DOCUMENT_KINDS = [
-  'identity', 'land', 'medical', 'education', 'employment', 'business', 'other',
+  'identity', 'health', 'education', 'permit', 'housing',
+  'agriculture', 'elder_care', 'funeral', 'other',
 ];
 const ALERT_KINDS = [
   'weather', 'fire', 'flood', 'security', 'health', 'outage',
