@@ -59,6 +59,12 @@ const ENCRYPTED_COLUMNS = Object.freeze([
   { table: 'public.le_partner_reviews', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'partner_user_id' },
   // Contact slice (D-2862): AAD bound to booking_id.
   { table: 'public.booking_link_update_emails', column: 'email_encrypted', purpose: 'contact', pkColumns: ['id'], bindingColumn: 'booking_id' },
+  // Local Economy remainder (D-2902/D-2903/D-2905): resident-bound
+  // document title/reference, referral reason, dispute detail.
+  { table: 'public.le_documents', column: 'title_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
+  { table: 'public.le_documents', column: 'reference_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
+  { table: 'public.le_referrals', column: 'reason_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
+  { table: 'public.le_savings_withdrawals', column: 'dispute_detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
 ]);
 
 function contextFor(entry, row) {

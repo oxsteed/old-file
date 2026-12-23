@@ -48,8 +48,8 @@ describe('booking links (D-2860)', () => {
     }
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
     expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5621);
-    expect(registry.header.summary.byProtection.hashed).toBe(258);
-    expect(registry.header.summary.byProtection.encrypted).toBe(41);
+    expect(registry.header.summary.byProtection.hashed).toBe(259); // +1 le_documents.reference_hash (D-2902)
+    expect(registry.header.summary.byProtection.encrypted).toBe(45); // +4 Local Economy ciphertexts (D-2902..D-2905)
   });
 
   test('migration widens, adds delivery/contact storage, backfills nothing', () => {

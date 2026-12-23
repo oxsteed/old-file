@@ -74,3 +74,26 @@ test('palette and Discover search drop invite-only destinations', () => {
   const shown = buildPaletteIndex(t, projection, { featureAccess: invited });
   assert.equal(shown.pages.some((p) => p.path === '/oxsteed-credit'), true);
 });
+
+test('local economy palette/Discover entry fails closed until allowed (D-2901)', () => {
+  const t = (key) => key;
+  const leRoutes = [{ key: 'localEconomy', routes: ['/local-economy'], allow: [] }];
+  const mk = (feature, loading = false) => ({
+    loading,
+    routes: leRoutes,
+    sectorRoutes: [],
+    features: { localEconomy: feature },
+    sectors: {},
+  });
+  const has = (access) => buildPaletteIndex(t, null, { featureAccess: access })
+    .pages.some((p) => p.path === '/local-economy');
+  // Uninvited, pro-locked, loading and missing projections: unseen.
+  assert.equal(has(mk({ level: 'invite_only', allowed: false, visible: false })), false);
+  assert.equal(has(mk({ level: 'pro', allowed: false, visible: true })), false);
+  assert.equal(has(mk({ level: 'invite_only', allowed: true, visible: true }, true)), false);
+  assert.equal(has(null), false);
+  assert.equal(has({ loading: true, routes: [], features: null }), false);
+  // Invited now, and graduated public later: findable in both doors.
+  assert.equal(has(mk({ level: 'invite_only', allowed: true, visible: true })), true);
+  assert.equal(has(mk({ level: 'public', allowed: true, visible: true })), true);
+});
