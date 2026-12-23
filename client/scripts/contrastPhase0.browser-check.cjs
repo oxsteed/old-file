@@ -6,17 +6,24 @@ const postcss = require('postcss');
 const tailwind = require('@tailwindcss/postcss');
 const { chromium } = require('playwright-core');
 
-// Contrast remaining-slices fixture (D-2840..D-2847): renders the migrated
-// surface patterns (Direct chips, business badges, consultant alerts,
-// support status, template island, saturated solid, surf flip, neutral
-// fg, veil, line border) with the real index.css + Tailwind utilities,
-// then asserts computed contrast >= 4.5:1 in light and dark, desktop,
-// mobile, and RTL. The Phase 0 utility remap is fully deleted; fg, surf,
-// line, solid and veil tokens carry every pattern here.
+// Contrast remaining-slices fixture (D-2840..D-2847, D-2920..D-2923):
+// renders the migrated surface patterns (Direct chips, business badges,
+// consultant alerts, support status, template island, saturated solid,
+// surf flip, neutral fg, veil, line border) with the real index.css +
+// Tailwind utilities, then asserts computed contrast >= 4.5:1 in light
+// and dark, desktop, mobile, and RTL. The Phase 0 utility remap is
+// fully deleted; fg, surf, line, solid and veil tokens carry every
+// pattern here. Theme is declared in the initial document, mirroring
+// the pre-paint script in index.html, never flipped after load: a
+// post-load flip sampled the body background mid-transition, so the
+// alpha panel composited over the previous theme and the neutral
+// ratio read anywhere from 2.69:1 to its 7.33:1 steady state
+// depending on CI timing (sync #1294, 4.45:1). The gate bans the
+// post-load flip and any body transition returning.
 const HUES = ['orange','sky','emerald','amber','red','blue','violet','rose'];
 const chips = HUES.map((h) =>
   `<span data-chip="${h}" class="inline-flex rounded-full border border-${h}-500/20 bg-${h}-500/10 px-3 py-1.5 text-xs font-semibold text-fg-${h}-strong">${h} chip</span>`).join('');
-const html = (dir) => `<!doctype html><html lang="en" dir="${dir}"><head><meta charset="utf-8">
+const html = (dir, dark) => `<!doctype html><html lang="${dir === 'rtl' ? 'ar' : 'en'}" dir="${dir}" class="${dark ? 'dark' : 'light'}" data-theme="${dark ? 'dark' : 'light'}"><head><meta charset="utf-8">
 <style>/*__CSS__*/</style></head>
 <body class="bg-surf-slate-950">
 <main class="mx-auto max-w-3xl space-y-4 p-6">
@@ -47,11 +54,11 @@ test('contrast remaining slices: token surfaces readable light and dark, island 
   try {
     for (const [name, dark, width, dir] of [
       ['light-desktop', false, 1280, 'ltr'], ['dark-desktop', true, 1280, 'ltr'],
-      ['light-mobile', false, 390, 'ltr'], ['light-rtl', false, 390, 'rtl'],
+      ['light-mobile', false, 390, 'ltr'], ['dark-mobile', true, 390, 'ltr'],
+      ['light-rtl', false, 390, 'rtl'], ['dark-rtl', true, 390, 'rtl'],
     ]) {
       const page = await browser.newPage({ viewport: { width, height: 900 } });
-      await page.setContent(html(dir).replace('/*__CSS__*/', out.css.replace(/<\/style/g, '<\\/style')));
-      if (dark) await page.evaluate(() => document.documentElement.classList.add('dark'));
+      await page.setContent(html(dir, dark).replace('/*__CSS__*/', out.css.replace(/<\/style/g, '<\\/style')));
       await page.hover('[data-sat-hover]');
       await page.evaluate(() => { const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d');x.fillStyle=getComputedStyle(document.querySelector('[data-sat-hover]')).backgroundColor;x.fillRect(0,0,1,1);window.__satHoverBg=[...x.getImageData(0,0,1,1).data].slice(0,3); });
       const results = await page.evaluate(() => {
@@ -108,14 +115,22 @@ test('contrast remaining slices: token surfaces readable light and dark, island 
           flipBg: parse(getComputedStyle(document.querySelector('[data-flip]')).backgroundColor),
           flipRatio: ratio(parse(getComputedStyle(document.querySelector('[data-flip] span')).color), parse(getComputedStyle(document.querySelector('[data-flip]')).backgroundColor)),
           disabledOpacity: Number(ds.opacity),
+          bodyBg: parse(getComputedStyle(document.body).backgroundColor),
           neutralRatio: ratio(parse(getComputedStyle(document.querySelector('[data-neutral]')).color), panelRgb),
+          neutralStrongRatio: ratio(parse(getComputedStyle(document.querySelector('[data-neutral-strong]')).color), panelRgb),
           veilRatio: ratio(parse(getComputedStyle(document.querySelector('[data-veil]')).color), blend(parse(getComputedStyle(document.querySelector('[data-veil]')).backgroundColor), panelRgb)),
           solidRatio: ratio(parse(getComputedStyle(document.querySelector('[data-sat-hover]')).color), parse(getComputedStyle(document.querySelector('[data-sat-hover]')).backgroundColor)),
           sat800Ratio: ratio(parse(getComputedStyle(document.querySelector('[data-sat800]')).color), parse(getComputedStyle(document.querySelector('[data-sat800]')).backgroundColor)),
           panel: panelRgb,
         };
       });
+      // Deterministic surface pin (D-2921): body resolves to the
+      // declared theme's surf-slate-950 value exactly, never a
+      // mid-transition blend of the previous theme.
+      assert.deepEqual(results.bodyBg.slice(0, 3), dark ? [2, 6, 24] : [248, 250, 252],
+        `${name} body surface not at declared theme value: ${results.bodyBg}`);
       assert.ok(results.neutralRatio >= 4.5, `${name} neutral fg ratio ${results.neutralRatio.toFixed(2)}:1 below 4.5:1`);
+      assert.ok(results.neutralStrongRatio >= 4.5, `${name} neutral strong fg ratio ${results.neutralStrongRatio.toFixed(2)}:1 below 4.5:1`);
       assert.ok(results.veilRatio >= 4.5, `${name} veil fg ratio ${results.veilRatio.toFixed(2)}:1 below 4.5:1`);
       assert.ok(results.solidRatio >= 4.5, `${name} solid white label ratio ${results.solidRatio.toFixed(2)}:1 below 4.5:1`);
       assert.ok(results.sat800Ratio >= 4.5, `${name} surf-800 fg ratio ${results.sat800Ratio.toFixed(2)}:1 below 4.5:1`);

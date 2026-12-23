@@ -16,7 +16,9 @@ const EMBEDDED_PAGES = {
   '/dashboard': lazy(() => import('../SmartDashboard')),
   '/settings': lazy(() => import('../SettingsPage')),
   '/settings/notifications': lazy(() => import('../Settings/Notifications')),
-  '/support': lazy(() => import('../SupportEscalationPage')),
+  // D-2948: /support is the hub everywhere, including the media
+  // modal; it never renders the escalation form under the hub path.
+  '/support': lazy(() => import('../SupportHubPage')),
   '/discover': lazy(() => import('../DiscoverPage')),
 };
 
