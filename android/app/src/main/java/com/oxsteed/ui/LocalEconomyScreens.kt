@@ -37,6 +37,7 @@ import com.oxsteed.core.LeOffering
 import com.oxsteed.core.LeOfflineQueue
 import com.oxsteed.core.LePendingState
 import com.oxsteed.core.LeRecord
+import com.oxsteed.core.LeRemainder
 import com.oxsteed.core.LeSlot
 import com.oxsteed.core.LeSnapshot
 import com.oxsteed.core.LocalEconomyApi
@@ -55,6 +56,10 @@ private data class LeScreenData(
     val charges: List<LeRecord>,
     val carePlans: List<LeRecord>,
     val savingsPlans: List<LeRecord>,
+    val documents: List<LeRecord>,
+    val referrals: List<LeRecord>,
+    val withdrawals: List<LeRecord>,
+    val settlementLines: List<LeRecord>,
 )
 
 /**
@@ -105,6 +110,14 @@ fun LocalEconomyScreen(
                 else api.myRecords("/local-economy/me/care-plans"),
             savingsPlans = if (snapshot.second) emptyList()
                 else api.myRecords("/local-economy/me/savings-plans"),
+            documents = if (snapshot.second) emptyList()
+                else api.myRecords("/local-economy/me/documents"),
+            referrals = if (snapshot.second) emptyList()
+                else api.myRecords("/local-economy/me/referrals"),
+            withdrawals = if (snapshot.second) emptyList()
+                else api.myRecords("/local-economy/me/savings-withdrawals"),
+            settlementLines = if (snapshot.second) emptyList()
+                else api.myRecords("/local-economy/me/settlement-lines"),
         )
     }
 
@@ -220,6 +233,12 @@ fun LocalEconomyScreen(
                                 Text(stringResource(R.string.le_emergency_mode))
                             }
                             if (offering.priceMinor != null && offering.currencyCode != null) {
+                                if (offering.availableQuantity != null) {
+                                    Text(
+                                        "${stringResource(R.string.le_available)}: " +
+                                            offering.availableQuantity,
+                                    )
+                                }
                                 Text(
                                     "${stringResource(R.string.le_price)}: " +
                                         Money.format(offering.priceMinor, offering.currencyCode),
@@ -340,6 +359,40 @@ fun LocalEconomyScreen(
                     },
                     onError = { notice = loadFailedText },
                 )
+                Text(
+                    stringResource(R.string.le_online_only_note),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                LeDocumentsSection(
+                    api = api,
+                    documents = data.documents,
+                    onDone = {
+                        notice = successText
+                        tick++
+                    },
+                    onError = { notice = loadFailedText },
+                )
+                LeReferralsSection(
+                    api = api,
+                    directory = data.snapshot.directory,
+                    referrals = data.referrals,
+                    onDone = {
+                        notice = successText
+                        tick++
+                    },
+                    onError = { notice = loadFailedText },
+                )
+                LeWithdrawalsSection(
+                    api = api,
+                    plans = data.savingsPlans,
+                    withdrawals = data.withdrawals,
+                    onDone = {
+                        notice = successText
+                        tick++
+                    },
+                    onError = { notice = loadFailedText },
+                )
+                LeRecordSection(R.string.le_my_payouts, data.settlementLines)
                 LePartnerSection(
                     api = api,
                     onDone = { notice = successText },
@@ -466,6 +519,253 @@ private fun LeSavingsSection(
                         },
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) { Text(stringResource(R.string.le_contribute)) }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun LeDocumentsSection(
+    api: LocalEconomyApi,
+    documents: List<LeRecord>,
+    onDone: () -> Unit,
+    onError: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var kind by remember { mutableStateOf(LeRemainder.documentKinds.first()) }
+    var title by remember { mutableStateOf("") }
+    var reference by remember { mutableStateOf("") }
+    Text(stringResource(R.string.le_documents), style = MaterialTheme.typography.titleMedium)
+    documents.forEach { document ->
+        Text(
+            listOfNotNull(
+                document.label, document.title, document.reference,
+                statusLabel(document.status),
+            ).joinToString(" · "),
+        )
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LeRemainder.documentKinds.forEach { value ->
+            FilterChip(
+                selected = kind == value,
+                onClick = { kind = value },
+                label = { Text(value) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+        }
+    }
+    OutlinedTextField(
+        value = title,
+        onValueChange = { title = it },
+        label = { Text(stringResource(R.string.le_document_title)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    OutlinedTextField(
+        value = reference,
+        onValueChange = { reference = it },
+        label = { Text(stringResource(R.string.le_document_reference)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Button(
+        onClick = {
+            scope.launch {
+                try {
+                    api.post(
+                        "/local-economy/documents",
+                        JSONObject()
+                            .put("kind", kind)
+                            .put("title", title.trim())
+                            .put("reference", reference.trim())
+                            .put("idempotencyKey", "doc:${UUID.randomUUID()}"),
+                    )
+                    onDone()
+                } catch (_: ApiException) {
+                    onError()
+                }
+            }
+        },
+        enabled = title.isNotBlank() &&
+            LeRemainder.documentReferenceValid(reference),
+        modifier = Modifier.heightIn(min = 48.dp),
+    ) { Text(stringResource(R.string.le_add_document)) }
+}
+
+@Composable
+private fun LeReferralsSection(
+    api: LocalEconomyApi,
+    directory: List<LeOffering>,
+    referrals: List<LeRecord>,
+    onDone: () -> Unit,
+    onError: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var destination by remember { mutableStateOf<LeOffering?>(null) }
+    var reason by remember { mutableStateOf("") }
+    var transport by remember { mutableStateOf(false) }
+    var consent by remember { mutableStateOf(false) }
+    Text(stringResource(R.string.le_referrals), style = MaterialTheme.typography.titleMedium)
+    referrals.forEach { referral ->
+        Text(
+            listOfNotNull(
+                referral.label, referral.facilityName,
+                statusLabel(referral.status),
+            ).joinToString(" · "),
+        )
+    }
+    directory.forEach { offering ->
+        FilterChip(
+            selected = destination?.offeringId == offering.offeringId,
+            onClick = { destination = offering },
+            label = { Text("${offering.facilityName} · ${offering.kind}") },
+            modifier = Modifier.heightIn(min = 48.dp),
+        )
+    }
+    OutlinedTextField(
+        value = reason,
+        onValueChange = { reason = it },
+        label = { Text(stringResource(R.string.le_reason)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked = transport, onCheckedChange = { transport = it })
+        Text(stringResource(R.string.le_transport_needed))
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked = consent, onCheckedChange = { consent = it })
+        Text(stringResource(R.string.le_consent))
+    }
+    Button(
+        onClick = {
+            val target = destination ?: return@Button
+            scope.launch {
+                try {
+                    api.post(
+                        "/local-economy/referrals",
+                        JSONObject()
+                            .put("destinationOfferingId", target.offeringId)
+                            .put("kind", if (transport) "transport" else "referral")
+                            .put("reason", reason.trim())
+                            .put("transportNeeded", transport)
+                            .put("consent", true)
+                            .put("idempotencyKey", "ref:${UUID.randomUUID()}"),
+                    )
+                    onDone()
+                } catch (_: ApiException) {
+                    onError()
+                }
+            }
+        },
+        enabled = destination != null && consent,
+        modifier = Modifier.heightIn(min = 48.dp),
+    ) { Text(stringResource(R.string.le_request_referral)) }
+}
+
+@Composable
+private fun LeWithdrawalsSection(
+    api: LocalEconomyApi,
+    plans: List<LeRecord>,
+    withdrawals: List<LeRecord>,
+    onDone: () -> Unit,
+    onError: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var amounts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    Text(stringResource(R.string.le_withdrawals), style = MaterialTheme.typography.titleMedium)
+    plans.filter { (it.amountMinor ?: 0) > 0 }.forEach { plan ->
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedTextField(
+                value = amounts[plan.id] ?: "",
+                onValueChange = { amounts = amounts + (plan.id to it) },
+                label = { Text(stringResource(R.string.le_amount)) },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            Button(
+                onClick = {
+                    val amount = amounts[plan.id]?.toLongOrNull() ?: return@Button
+                    if (!LeRemainder.withdrawalRequestValid(amount, plan.amountMinor)) {
+                        onError()
+                        return@Button
+                    }
+                    scope.launch {
+                        try {
+                            api.post(
+                                "/local-economy/savings-plans/${plan.id}/withdrawals",
+                                JSONObject()
+                                    .put("amountMinor", amount)
+                                    .put(
+                                        "idempotencyKey",
+                                        "wd:${plan.id}:${UUID.randomUUID()}",
+                                    ),
+                            )
+                            onDone()
+                        } catch (_: ApiException) {
+                            onError()
+                        }
+                    }
+                },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.le_request_withdrawal)) }
+        }
+    }
+    withdrawals.forEach { withdrawal ->
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                listOfNotNull(
+                    if (withdrawal.amountMinor != null &&
+                        withdrawal.currencyCode != null
+                    ) {
+                        Money.format(withdrawal.amountMinor, withdrawal.currencyCode)
+                    } else {
+                        null
+                    },
+                    statusLabel(withdrawal.status),
+                ).joinToString(" · "),
+            )
+            if (withdrawal.status == "paid_pending_confirm") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                try {
+                                    api.post(
+                                        "/local-economy/savings-withdrawals/" +
+                                            "${withdrawal.id}/confirm",
+                                        JSONObject(),
+                                    )
+                                    onDone()
+                                } catch (_: ApiException) {
+                                    onError()
+                                }
+                            }
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.le_confirm_receipt)) }
+                    TextButton(
+                        onClick = {
+                            scope.launch {
+                                try {
+                                    api.post(
+                                        "/local-economy/savings-withdrawals/" +
+                                            "${withdrawal.id}/dispute",
+                                        JSONObject().put("detail", ""),
+                                    )
+                                    onDone()
+                                } catch (_: ApiException) {
+                                    onError()
+                                }
+                            }
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.le_dispute)) }
                 }
             }
         }

@@ -130,3 +130,44 @@ test('P3 surfaces: care, savings, partner, disaster, offline queue', async () =>
   assert.equal(queue.loadOfflineQueue('user-1', storage).length, 2);
   assert.equal(queue.loadOfflineQueue('user-2', storage).length, 0);
 });
+
+test('remainder surfaces: vault, referrals, lots, withdrawals, settlement', () => {
+  const page = read('client/src/pages/LocalEconomyPage.jsx');
+  for (const marker of [
+    '/local-economy/me/documents', '/local-economy/documents',
+    '/share', '/local-economy/me/document-shares',
+    '/local-economy/me/referrals', '/local-economy/referrals',
+    '/local-economy/me/savings-withdrawals', '/withdrawals',
+    '/confirm', '/dispute', '/local-economy/me/settlement-lines',
+    '/operator/referrals/', '/operator/document-shares/',
+    '/operator/lots', '/operator/savings-withdrawals/',
+    '/operator/settlement-batches', '/operator/settlement-lines/',
+    'documentsTitle', 'referralsTitle', 'withdrawalsTitle',
+    'sharedDocumentsTitle', 'lotsTitle', 'operatorSettlement',
+    'availableQuantity',
+  ]) assert.match(page, new RegExp(marker.replace(/[/]/g, '\\/')), marker);
+  assert.doesNotMatch(page, /style=\{\{/);
+  assert.doesNotMatch(page, /defaultValue/);
+  assert.doesNotMatch(page, /data-track/);
+  const admin = read('client/src/admin/pages/LocalEconomyAdmin.jsx');
+  for (const marker of [
+    'adminRemainderTitle', 'disputedWithdrawals', '/resolve',
+    '/admin/local-economy/lots', '/admin/local-economy/settlement-batches',
+    '/admin/local-economy/settlement-lines/', 'notificationsPending',
+  ]) assert.match(admin, new RegExp(marker.replace(/[/]/g, '\\/')), marker);
+  // Palette/Discover projection is featureKey-gated; nav/footer stay clean.
+  assert.match(read('client/src/utils/paletteRegistry.js'),
+    /page:local-economy[\s\S]{0,200}featureKey: 'localEconomy'/);
+  assert.doesNotMatch(read('client/src/components/Navbar.jsx'), /local-economy/);
+  assert.doesNotMatch(read('client/src/components/Footer.jsx'), /local-economy/);
+  for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
+    const catalog = JSON.parse(read(`client/src/locales/${lang}.json`));
+    assert.ok(catalog.commandPalette.pages.localEconomy, lang);
+    assert.ok(catalog.commandPalette.keywords.localEconomy, lang);
+    for (const key of ['documentsTitle', 'referralsTitle', 'withdrawalsTitle',
+      'lotsTitle', 'settlementTitle', 'status_paid_pending_confirm',
+      'scope_verify_only', 'line_payroll']) {
+      assert.ok(catalog.localEconomy[key], `${lang}.${key}`);
+    }
+  }
+});

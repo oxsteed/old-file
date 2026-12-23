@@ -1,7 +1,9 @@
 'use strict';
 
 /**
- * Local Economy Backbone P1+P2+P3 resident + operator + partner API.
+ * Local Economy Backbone P1+P2+P3+remainder resident + operator +
+ * partner API (D-2900..D-2907: vault, referrals, lots, withdrawals,
+ * settlement).
  * Mounted at /api/local-economy behind the localEconomy invite-only
  * feature gate (featureAccessGate) and authenticate on every route.
  * Admin registry management lives in routes/adminLocalEconomy.js.
@@ -91,6 +93,63 @@ const meterView = (row) => ({
   status: row.status, balanceMinor: Number(row.balance_minor),
   currencyCode: row.currency_code, shutoffProtected: Boolean(row.shutoff_protected),
   createdAt: row.created_at,
+});
+
+const documentView = (row) => ({
+  id: row.id, kind: row.kind, status: row.status,
+  title: svc.decryptDetail('le_documents', 'title_ciphertext', row.user_id, row.title_ciphertext),
+  reference: svc.decryptDetail('le_documents', 'reference_ciphertext', row.user_id, row.reference_ciphertext),
+  expiresOn: row.expires_on, createdAt: row.created_at,
+});
+const documentShareView = (row) => ({
+  id: row.id, documentId: row.document_id, facilityId: row.facility_id,
+  facilityName: row.facility_name || null,
+  documentKind: row.document_kind || null,
+  scope: row.scope, status: row.status, expiresAt: row.expires_at,
+  createdAt: row.created_at,
+});
+const referralView = (row) => ({
+  id: row.id, kind: row.kind, status: row.status,
+  sourceFacilityId: row.source_facility_id,
+  destinationOfferingId: row.destination_offering_id,
+  destinationFacilityId: row.destination_facility_id,
+  destinationFacilityName: row.destination_facility_name || null,
+  documentId: row.document_id,
+  transportNeeded: Boolean(row.transport_needed),
+  reason: svc.decryptDetail('le_referrals', 'reason_ciphertext', row.user_id, row.reason_ciphertext),
+  createdAt: row.created_at, updatedAt: row.updated_at,
+});
+const lotView = (row) => ({
+  id: row.id, stockItemId: row.stock_item_id, facilityId: row.facility_id,
+  stockItemName: row.stock_item_name || null,
+  lotCode: row.lot_code,
+  quantityReceived: Number(row.quantity_received),
+  quantityOnHand: Number(row.quantity_on_hand),
+  expiresOn: row.expires_on, coldChainOk: Boolean(row.cold_chain_ok),
+  status: row.status, createdAt: row.created_at,
+});
+const withdrawalView = (row) => ({
+  id: row.id, savingsPlanId: row.savings_plan_id,
+  facilityId: row.facility_id, amountMinor: Number(row.amount_minor),
+  currencyCode: row.currency_code, status: row.status,
+  receiptRef: row.receipt_ref, attestedAt: row.attested_at,
+  createdAt: row.created_at, updatedAt: row.updated_at,
+});
+const settlementBatchView = (row) => ({
+  id: row.id, facilityId: row.facility_id, operatorId: row.operator_id,
+  currencyCode: row.currency_code,
+  periodStart: row.period_start, periodEnd: row.period_end,
+  collectedMinor: Number(row.collected_minor),
+  subsidyReceivableMinor: Number(row.subsidy_receivable_minor),
+  chargeCount: Number(row.charge_count), status: row.status,
+  createdAt: row.created_at,
+});
+const settlementLineView = (row) => ({
+  id: row.id, batchId: row.batch_id, facilityId: row.facility_id,
+  kind: row.kind, payeeUserId: row.payee_user_id,
+  amountMinor: Number(row.amount_minor), currencyCode: row.currency_code,
+  status: row.status, receiptRef: row.receipt_ref,
+  attestedAt: row.attested_at, createdAt: row.created_at,
 });
 
 // ── Resident directory (orderable-only, page-honest) ──────────────────
@@ -346,6 +405,113 @@ router.get('/offline/snapshot', handle(async (req, res) => {
   res.json(await svc.offlineSnapshot({ townId: req.query.townId || null }));
 }));
 
+
+// ── Remainder resident: document vault, referrals, withdrawals ───────
+// Vault references and referral reasons decrypt only for their owner
+// here; operator reads go through the audited share/referral paths.
+router.get('/me/documents', handle(async (req, res) => {
+  const { rows } = await pool.query(
+    'SELECT * FROM le_documents WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100',
+    [req.user.id],
+  );
+  res.json({ items: rows.map(documentView) });
+}));
+
+router.post('/documents', handle(async (req, res) => {
+  const result = await svc.createDocument(req.user, req.body || {});
+  res.status(result.replayed ? 200 : 201).json({
+    document: documentView(result.document), replayed: result.replayed,
+  });
+}));
+
+router.post('/documents/:id/revoke', handle(async (req, res) => {
+  const document = await svc.revokeDocument(req.user, req.params.id);
+  res.json({ document: documentView(document) });
+}));
+
+router.get('/me/document-shares', handle(async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT sh.*, f.name AS facility_name, d.kind AS document_kind
+       FROM le_document_shares sh
+       JOIN le_facilities f ON f.id = sh.facility_id
+       JOIN le_documents d ON d.id = sh.document_id
+      WHERE sh.user_id = $1 ORDER BY sh.created_at DESC LIMIT 100`,
+    [req.user.id],
+  );
+  res.json({ items: rows.map(documentShareView) });
+}));
+
+router.post('/documents/:id/share', handle(async (req, res) => {
+  const share = await svc.shareDocument(req.user, req.params.id, req.body || {});
+  res.status(201).json({ share: documentShareView(share) });
+}));
+
+router.post('/document-shares/:id/revoke', handle(async (req, res) => {
+  const share = await svc.revokeDocumentShare(req.user, req.params.id);
+  res.json({ share: documentShareView(share) });
+}));
+
+router.get('/me/referrals', handle(async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT r.*, f.name AS destination_facility_name
+       FROM le_referrals r
+       JOIN le_facilities f ON f.id = r.destination_facility_id
+      WHERE r.user_id = $1 ORDER BY r.created_at DESC LIMIT 100`,
+    [req.user.id],
+  );
+  res.json({ items: rows.map(referralView) });
+}));
+
+router.post('/referrals', handle(async (req, res) => {
+  const result = await svc.createReferral(req.user, req.body || {});
+  res.status(result.replayed ? 200 : 201).json({
+    referral: referralView(result.referral), replayed: result.replayed,
+  });
+}));
+
+router.post('/referrals/:id/cancel', handle(async (req, res) => {
+  const referral = await svc.cancelReferral(req.user, req.params.id);
+  res.json({ referral: referralView(referral) });
+}));
+
+router.get('/me/savings-withdrawals', handle(async (req, res) => {
+  const { rows } = await pool.query(
+    'SELECT * FROM le_savings_withdrawals WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100',
+    [req.user.id],
+  );
+  res.json({ items: rows.map(withdrawalView) });
+}));
+
+router.post('/savings-plans/:id/withdrawals', handle(async (req, res) => {
+  const result = await svc.requestWithdrawal(req.user, req.params.id, req.body || {});
+  res.status(result.replayed ? 200 : 201).json({
+    withdrawal: withdrawalView(result.withdrawal), replayed: result.replayed,
+  });
+}));
+
+router.post('/savings-withdrawals/:id/cancel', handle(async (req, res) => {
+  const withdrawal = await svc.cancelWithdrawal(req.user, req.params.id);
+  res.json({ withdrawal: withdrawalView(withdrawal) });
+}));
+
+router.post('/savings-withdrawals/:id/confirm', handle(async (req, res) => {
+  const withdrawal = await svc.confirmWithdrawal(req.user, req.params.id);
+  res.json({ withdrawal: withdrawalView(withdrawal) });
+}));
+
+router.post('/savings-withdrawals/:id/dispute', handle(async (req, res) => {
+  const withdrawal = await svc.disputeWithdrawal(req.user, req.params.id, req.body || {});
+  res.json({ withdrawal: withdrawalView(withdrawal) });
+}));
+
+router.get('/me/settlement-lines', handle(async (req, res) => {
+  const { rows } = await pool.query(
+    'SELECT * FROM le_settlement_lines WHERE payee_user_id = $1 ORDER BY created_at DESC LIMIT 100',
+    [req.user.id],
+  );
+  res.json({ items: rows.map(settlementLineView) });
+}));
+
 // ── P3 partner portal (grant-scoped, data-minimized) ──────────────────
 router.get('/partner/grants', handle(async (req, res) => {
   res.json({ items: await svc.listPartnerGrants(req.user) });
@@ -382,7 +548,10 @@ router.get('/operator/overview', handle(async (req, res) => {
     return res.json({
       operators: [], facilities: [], tickets: [], appointments: [],
       charges: [], milestones: [], alerts: [], carePlans: [],
-      savingsPlans: [], disaster: { alertAcks: 0, safetyCheckins: [] },
+      savingsPlans: [], referrals: [], sharedDocuments: [], lots: [],
+      stockItems: [], withdrawals: [], settlementBatches: [],
+      settlementLines: [],
+      disaster: { alertAcks: 0, safetyCheckins: [] },
     });
   }
   const operatorIds = operators.map((o) => o.id);
@@ -392,7 +561,9 @@ router.get('/operator/overview', handle(async (req, res) => {
   );
   const facilityIds = facilities.map((f) => f.id);
   const [tickets, appointments, charges, milestones, alerts, carePlans,
-    savingsPlans, ackCount, checkinCounts] = facilityIds.length ? await Promise.all([
+    savingsPlans, ackCount, checkinCounts, referrals, sharedDocuments,
+    lots, stockItems, withdrawals, settlementBatches,
+    settlementLines] = facilityIds.length ? await Promise.all([
     pool.query(
       `SELECT * FROM le_tickets WHERE facility_id = ANY($1::uuid[])
         AND status IN ('open', 'assigned', 'in_progress')
@@ -428,8 +599,53 @@ router.get('/operator/overview', handle(async (req, res) => {
         WHERE sc.town_id IN (SELECT DISTINCT town_id FROM le_facilities
                               WHERE id = ANY($1::uuid[]))
         GROUP BY sc.status`, [facilityIds]),
-  ]) : [{ rows: [] }, { rows: [] }, { rows: [] }, { rows: [] }, { rows: [] },
-    { rows: [] }, { rows: [] }, { rows: [{ n: 0 }] }, { rows: [] }];
+    pool.query(
+      `SELECT r.*, f.name AS destination_facility_name
+         FROM le_referrals r
+         JOIN le_facilities f ON f.id = r.destination_facility_id
+        WHERE r.destination_facility_id = ANY($1::uuid[])
+          AND r.status IN ('pending', 'accepted')
+        ORDER BY r.created_at DESC LIMIT 100`, [facilityIds]),
+    // Shared-document metadata only: title/reference decrypt solely
+    // through the audited read endpoint, never in a list.
+    pool.query(
+      `SELECT sh.*, f.name AS facility_name, d.kind AS document_kind
+         FROM le_document_shares sh
+         JOIN le_facilities f ON f.id = sh.facility_id
+         JOIN le_documents d ON d.id = sh.document_id
+        WHERE sh.facility_id = ANY($1::uuid[])
+          AND sh.status = 'active' AND sh.expires_at > NOW()
+          AND d.status = 'active'
+        ORDER BY sh.created_at DESC LIMIT 100`, [facilityIds]),
+    pool.query(
+      `SELECT l.*, st.name AS stock_item_name
+         FROM le_inventory_lots l
+         JOIN le_stock_items st ON st.id = l.stock_item_id
+        WHERE l.facility_id = ANY($1::uuid[])
+          AND l.status IN ('active', 'quarantined')
+        ORDER BY l.expires_on NULLS LAST, l.created_at LIMIT 200`,
+      [facilityIds]),
+    pool.query(
+      `SELECT id, facility_id, item_code, name, quantity_on_hand,
+              unit_kind, expires_on, status
+         FROM le_stock_items
+        WHERE facility_id = ANY($1::uuid[]) AND status = 'active'
+        ORDER BY name LIMIT 200`, [facilityIds]),
+    pool.query(
+      `SELECT * FROM le_savings_withdrawals
+        WHERE facility_id = ANY($1::uuid[])
+          AND status IN ('requested', 'approved', 'paid_pending_confirm', 'disputed')
+        ORDER BY created_at DESC LIMIT 100`, [facilityIds]),
+    pool.query(
+      `SELECT * FROM le_settlement_batches
+        WHERE facility_id = ANY($1::uuid[])
+          AND status IN ('draft', 'approved')
+        ORDER BY created_at DESC LIMIT 100`, [facilityIds]),
+    pool.query(
+      `SELECT * FROM le_settlement_lines
+        WHERE facility_id = ANY($1::uuid[]) AND status = 'pending'
+        ORDER BY created_at DESC LIMIT 100`, [facilityIds]),
+  ]) : Array.from({ length: 16 }, () => ({ rows: [] }));
   return res.json({
     operators: operators.map((o) => ({
       id: o.id, name: o.name, kind: o.kind, status: o.status,
@@ -454,6 +670,17 @@ router.get('/operator/overview', handle(async (req, res) => {
     alerts: alerts.rows.map(alertView),
     carePlans: carePlans.rows.map(carePlanView),
     savingsPlans: savingsPlans.rows.map(savingsPlanView),
+    referrals: referrals.rows.map(referralView),
+    sharedDocuments: sharedDocuments.rows.map(documentShareView),
+    lots: lots.rows.map(lotView),
+    stockItems: stockItems.rows.map((r) => ({
+      id: r.id, facilityId: r.facility_id, itemCode: r.item_code,
+      name: r.name, quantityOnHand: Number(r.quantity_on_hand),
+      unitKind: r.unit_kind, expiresOn: r.expires_on, status: r.status,
+    })),
+    withdrawals: withdrawals.rows.map(withdrawalView),
+    settlementBatches: settlementBatches.rows.map(settlementBatchView),
+    settlementLines: settlementLines.rows.map(settlementLineView),
     disaster: {
       alertAcks: ackCount.rows[0]?.n || 0,
       safetyCheckins: checkinCounts.rows,
@@ -461,78 +688,28 @@ router.get('/operator/overview', handle(async (req, res) => {
   });
 }));
 
+// Operator transitions live in the service (state machine + audit +
+// notification enqueue in one transaction, D-2900); routes only adapt.
 router.post('/operator/tickets/:id/status', handle(async (req, res) => {
-  const status = svc.requireEnum(req.body?.status,
-    ['assigned', 'in_progress', 'resolved', 'closed'], 'status');
-  const result = await svc.withTx(async (client) => {
-    const { rows } = await client.query(
-      'SELECT * FROM le_tickets WHERE id = $1 FOR UPDATE',
-      [svc.requireUuid(req.params.id, 'ticketId')],
-    );
-    if (!rows[0]) svc.fail('not_found', 404, 'Ticket not found');
-    await svc.assertOperatorOwnsFacility(client, req.user.id, rows[0].facility_id);
-    const { rows: updated } = await client.query(
-      'UPDATE le_tickets SET status = $2, updated_at = NOW() WHERE id = $1 RETURNING *',
-      [rows[0].id, status],
-    );
-    await svc.audit(client, {
-      actorUserId: req.user.id, entityKind: 'ticket',
-      entityId: rows[0].id, action: `status_${status}`,
-    });
-    return updated[0];
-  });
-  res.json({ ticket: ticketView(result) });
+  const result = await svc.transitionTicketOperator(
+    req.user, req.params.id, req.body?.status,
+  );
+  res.json({ ticket: ticketView(result.ticket), replayed: result.replayed });
 }));
 
 router.post('/operator/appointments/:id/status', handle(async (req, res) => {
-  const status = svc.requireEnum(req.body?.status, ['completed', 'no_show'], 'status');
-  const result = await svc.withTx(async (client) => {
-    const { rows } = await client.query(
-      'SELECT * FROM le_appointments WHERE id = $1 FOR UPDATE',
-      [svc.requireUuid(req.params.id, 'appointmentId')],
-    );
-    if (!rows[0]) svc.fail('not_found', 404, 'Appointment not found');
-    await svc.assertOperatorOwnsFacility(client, req.user.id, rows[0].facility_id);
-    if (rows[0].status !== 'booked') svc.fail('appointment_closed', 409, 'Appointment is already closed');
-    const { rows: updated } = await client.query(
-      'UPDATE le_appointments SET status = $2, updated_at = NOW() WHERE id = $1 RETURNING *',
-      [rows[0].id, status],
-    );
-    await svc.audit(client, {
-      actorUserId: req.user.id, entityKind: 'appointment',
-      entityId: rows[0].id, action: status,
-    });
-    return updated[0];
-  });
+  const result = await svc.transitionAppointmentOperator(
+    req.user, req.params.id, req.body?.status,
+  );
   res.json({
-    appointment: {
-      id: result.id, status: result.status, facilityId: result.facility_id,
-      offeringId: result.offering_id,
-    },
+    appointment: appointmentView(result.appointment),
+    replayed: result.replayed,
   });
 }));
 
 router.post('/operator/meter-accounts/:id/activate', handle(async (req, res) => {
-  const result = await svc.withTx(async (client) => {
-    const { rows } = await client.query(
-      'SELECT * FROM le_meter_accounts WHERE id = $1 FOR UPDATE',
-      [svc.requireUuid(req.params.id, 'meterAccountId')],
-    );
-    if (!rows[0]) svc.fail('not_found', 404, 'Meter account not found');
-    await svc.assertOperatorOwnsFacility(client, req.user.id, rows[0].facility_id);
-    if (rows[0].status !== 'pending') svc.fail('account_not_pending', 409, 'Meter account is not pending');
-    const { rows: updated } = await client.query(
-      `UPDATE le_meter_accounts SET status = 'active', updated_at = NOW()
-        WHERE id = $1 RETURNING *`,
-      [rows[0].id],
-    );
-    await svc.audit(client, {
-      actorUserId: req.user.id, entityKind: 'meter_account',
-      entityId: rows[0].id, action: 'activated',
-    });
-    return updated[0];
-  });
-  res.json({ account: meterView(result) });
+  const result = await svc.activateMeterAccountOperator(req.user, req.params.id);
+  res.json({ account: meterView(result.account), replayed: result.replayed });
 }));
 
 router.post('/operator/charges', handle(async (req, res) => {
@@ -622,5 +799,74 @@ router.post('/operator/market-prices', handle(async (req, res) => {
   });
 }));
 
+
+// ── Remainder operator: referrals, shares, lots, money out ───────────
+router.post('/operator/referrals/:id/status', handle(async (req, res) => {
+  const result = await svc.transitionReferralOperator(
+    req.user, req.params.id, req.body?.status,
+  );
+  res.json({ referral: referralView(result.referral), replayed: result.replayed });
+}));
+
+router.post('/operator/document-shares/:id/read', handle(async (req, res) => {
+  const document = await svc.operatorReadSharedDocument(req.user, req.params.id);
+  res.json({ document });
+}));
+
+router.post('/operator/lots', handle(async (req, res) => {
+  const lot = await svc.receiveLot(req.user, req.body || {});
+  res.status(201).json({ lot: lotView(lot) });
+}));
+
+router.post('/operator/lots/:id/adjust', handle(async (req, res) => {
+  const lot = await svc.adjustLot(req.user, req.params.id, req.body || {});
+  res.json({ lot: lotView(lot) });
+}));
+
+router.post('/operator/savings-withdrawals/:id/transition', handle(async (req, res) => {
+  const result = await svc.transitionWithdrawalOperator(
+    req.user, req.params.id, req.body || {},
+  );
+  res.json({
+    withdrawal: withdrawalView(result.withdrawal), replayed: result.replayed,
+  });
+}));
+
+router.post('/operator/settlement-batches', handle(async (req, res) => {
+  const result = await svc.createSettlementBatch(req.user, req.body || {});
+  res.status(result.replayed ? 200 : 201).json({
+    batch: settlementBatchView(result.batch), replayed: result.replayed,
+  });
+}));
+
+router.post('/operator/settlement-batches/:id/approve', handle(async (req, res) => {
+  const result = await svc.approveSettlementBatch(req.user, req.params.id);
+  res.json({ batch: settlementBatchView(result.batch), replayed: result.replayed });
+}));
+
+router.post('/operator/settlement-batches/:id/cancel', handle(async (req, res) => {
+  const batch = await svc.cancelSettlementBatch(req.user, req.params.id);
+  res.json({ batch: settlementBatchView(batch) });
+}));
+
+router.post('/operator/settlement-batches/:id/lines', handle(async (req, res) => {
+  const result = await svc.createSettlementLine(
+    req.user, req.params.id, req.body || {},
+  );
+  res.status(result.replayed ? 200 : 201).json({
+    line: settlementLineView(result.line), replayed: result.replayed,
+  });
+}));
+
+router.post('/operator/settlement-lines/:id/pay', handle(async (req, res) => {
+  const result = await svc.paySettlementLine(req.user, req.params.id, req.body || {});
+  res.json({ line: settlementLineView(result.line), replayed: result.replayed });
+}));
+
+router.post('/operator/settlement-lines/:id/cancel', handle(async (req, res) => {
+  const line = await svc.cancelSettlementLine(req.user, req.params.id);
+  res.json({ line: settlementLineView(line) });
+}));
+
 module.exports = router;
-module.exports.views = { appointmentView, ticketView, chargeView, meterView, milestoneView, alertView, carePlanView, savingsPlanView, checkinView };
+module.exports.views = { appointmentView, ticketView, chargeView, meterView, milestoneView, alertView, carePlanView, savingsPlanView, checkinView, documentView, documentShareView, referralView, lotView, withdrawalView, settlementBatchView, settlementLineView };

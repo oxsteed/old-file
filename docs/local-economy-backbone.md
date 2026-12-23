@@ -211,15 +211,86 @@ Decisions (flippable):
 - Tenant identity component on every facility surface; RTL logical CSS;
   light/dark theme tokens; 44px touch targets.
 
+## Remainder (this build, D-2900..D-2907)
+
+Notifications, Discover/palette projection, document vault, referral and
+transport, inventory lots, savings withdrawal and operator payroll /
+merchant settlement compose the same primitives (migration
+`20261223033000_local_economy_remainder.sql`). Same invite-only unseen
+feature, orderable-only projection, tenant identity, five locales on
+web, admin and Android; nothing seeds a document, lot, balance or batch.
+
+- D-2900: notifications are a transactional outbox, not fire-and-forget
+  sends. The state change and its notice commit together; a fenced
+  worker delivers after commit through the one notification service
+  (`local_economy_update`, one opt-out toggle). Outbox rows store only
+  recipient, event kind, entity and dedupe key: no amount, reason,
+  health, care or document detail ever enters notification copy, which
+  is generic in all five locales. Delivery is idempotent on the dedupe
+  key, retries with backoff, and terminal failures stay visible in
+  admin counts instead of vanishing.
+- D-2901: Discover and the command palette project `/local-economy`
+  only for a person the feature-access projection proves allowed
+  (invited now, or qualified after control-state graduation). The
+  palette entry carries `featureKey: localEconomy` and fails closed
+  while the projection loads, so it cannot flash to an uninvited user;
+  there is still no navbar or footer link.
+- D-2902: the document vault is a consent registry, not a file drawer.
+  A resident registers a document reference they hold (URLs refused);
+  title and reference are ciphertext bound to the resident, with a
+  hash for duplicate detection. Sharing is one facility, one scope
+  (`view_reference` or `verify_only`), at most 90 days, revocable;
+  operator reads re-check scope, expiry, document state and ownership
+  and are audited before decryption. `verify_only` never reveals the
+  title or reference, and admin lists show counts only.
+- D-2903: referral/transport is resident-consented and destination-led.
+  The destination offering must be orderable at request and again at
+  acceptance; the reason is ciphertext, an owned vault document may be
+  attached, and the receiving operator accepts, declines or completes.
+  Accepting never auto-books and never charges.
+- D-2904: inventory lots are FEFO stock truth. Once a stock item has
+  lots, only active, cold-chain-ok, unexpired lot quantity projects as
+  orderable and allocates (earliest expiry first, allocations recorded,
+  exact lots restored on resident cancel); the item quantity is a cache
+  the admin stock endpoint can no longer overwrite. Receiving a lot is
+  the only quantity increase; adjustments only write down. Un-lotted
+  legacy stock keeps the P1 quantity behavior.
+- D-2905: savings withdrawal fails closed. A request reserves against
+  the saved balance (parallel requests cannot over-reserve); the
+  operator or an admin approves, then attests exact cash payout against
+  a receipt, deducting exactly once; the resident confirms receipt or
+  disputes, and a dispute freezes the money until an admin explicitly
+  restores the savings (raising the target so the plan invariant holds)
+  or confirms completion. No live rail, no silent ledger correction,
+  and the resident can never approve or attest their own withdrawal.
+- D-2906: payroll and merchant settlement batches settle paid charges
+  exactly once (unique charge link across all batches). The collected
+  basis is cash due collected plus savings applied; subsidy is a funder
+  receivable, never collected basis, and funeral-savings contributions
+  are excluded so savings money is never counted twice. A second person
+  approves the batch (the creator cannot), payout lines are capped by
+  the collected basis, the payee cannot attest their own line, and the
+  batch completes only when paid lines exactly consume the basis.
+  Cancelling a batch releases its charges and keeps the audit trail.
+- D-2907: remainder deletions and gates. Deleted shapes: silent state
+  changes with no resident/operator notice; route-inline operator
+  ticket/appointment/meter transition SQL (service state machines with
+  audit and outbox enqueue replace it); support-only document and
+  referral handling; quantity-only stock with no lot/expiry truth for
+  lotted items; closed-plan savings with no withdrawal path; ad-hoc
+  operator payroll/merchant settlement with no batch, charge link, cap
+  or second-person approval; URL-only discovery for invited or
+  graduated users. Gates: outbox dedupe/retry/stale-reclaim, palette
+  uninvited/loading/invited/graduated visibility, vault scope/expiry/
+  revoke/wrong-operator, referral consent/orderable re-check, FEFO
+  allocation and exact restore, withdrawal reserve/attest-once/dispute,
+  settlement unique-link/cap/second-person/payee-attest refusal, zero
+  new plaintext-debt columns, five-locale parity on web and Android.
+
 ## Flagged remainder (not built here)
 
-- Settlement rails (Credit/card/station cash-in) behind `le_charges`;
-  operator payroll and merchant settlement; notifications/messages
-  wiring for ticket and appointment updates; Discover/palette
-  projection after control-state graduation; document vault and
-  referral/transport primitives; inventory lots beyond pharmacy stock.
-- Funeral savings withdrawal/settlement rail, operator payroll and
-  merchant settlement, notifications/messages wiring, Discover/palette
-  projection after graduation, document vault and referral/transport
-  primitives, inventory lots beyond stock.
+- Live settlement rails (Credit/card/station cash-in) behind
+  `le_charges` and settlement batches: the batch, charge-link and
+  attestation rows are the seam; activating a live money rail is
+  Emile's call with legal/licensing, never a code default.
 - Physical/legal/operator activation, deploy and live money: Emile.

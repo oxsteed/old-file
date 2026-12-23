@@ -6,7 +6,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Local Economy Backbone Android parity (D-2523): the same invite-only
+ * Local Economy Backbone Android parity (D-2523, remainder
+ * D-2900..D-2907): the same invite-only
  * /api/local-economy surface as web, composing the same server primitives.
  * The tab exists only after the server proves this account is invited
  * (a 403/404 probe hides it entirely, invite-only unseen); the directory
@@ -50,6 +51,7 @@ data class LeOffering(
     val townId: String,
     val townName: String,
     val emergencyMode: Boolean,
+    val availableQuantity: Long? = null,
 ) {
     companion object {
         fun fromJson(o: JSONObject): LeOffering? {
@@ -72,6 +74,11 @@ data class LeOffering(
                 townId = town.optString("id"),
                 townName = town.optString("name"),
                 emergencyMode = facility.optBoolean("emergencyMode"),
+                availableQuantity = if (o.isNull("availableQuantity")) {
+                    null
+                } else {
+                    o.optLong("availableQuantity")
+                },
             )
         }
     }
@@ -110,6 +117,9 @@ data class LeRecord(
     val amountMinor: Long?,
     val currencyCode: String?,
     val facilityId: String?,
+    val title: String? = null,
+    val reference: String? = null,
+    val facilityName: String? = null,
 ) {
     companion object {
         fun fromJson(o: JSONObject): LeRecord? {
@@ -127,6 +137,11 @@ data class LeRecord(
                 },
                 currencyCode = o.optString("currencyCode").ifBlank { null },
                 facilityId = o.optString("facilityId").ifBlank { null },
+                title = o.optString("title").ifBlank { null },
+                reference = o.optString("reference").ifBlank { null },
+                facilityName = o.optString("destinationFacilityName")
+                    .ifBlank { o.optString("facilityName") }
+                    .ifBlank { null },
             )
         }
     }
@@ -192,6 +207,29 @@ object LeKinds {
     )
     fun isOfflineQueueable(kind: String): Boolean =
         kind !in plan && kind !in milestone && kind != "utility_account"
+}
+
+/**
+ * Remainder resident actions (D-2902..D-2906) are online-only: document
+ * references, referrals and money intents never enter the offline queue,
+ * so the phone can never fake a share, referral or payout. They fail
+ * honestly offline and succeed only on a server response.
+ */
+object LeRemainder {
+    val documentKinds = listOf(
+        "identity", "health", "education", "permit", "housing",
+        "agriculture", "elder_care", "funeral", "other",
+    )
+
+    /** Mirrors the server vault rule: a reference, never a link. */
+    fun documentReferenceValid(reference: String): Boolean {
+        val value = reference.trim()
+        return value.isNotEmpty() && !value.contains("://") &&
+            value.none { it.isWhitespace() }
+    }
+
+    fun withdrawalRequestValid(amountMinor: Long, savedMinor: Long?): Boolean =
+        amountMinor > 0 && savedMinor != null && amountMinor <= savedMinor
 }
 
 class LocalEconomyApi(private val api: CustomerApi) {

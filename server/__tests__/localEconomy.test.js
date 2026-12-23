@@ -1,6 +1,7 @@
 'use strict';
 
-// Local Economy Backbone P1+P2+P3 (D-2496..D-2524): pure money/orderable rules
+// Local Economy Backbone P1+P2+P3+remainder (D-2496..D-2524,
+// D-2900..D-2907): pure money/orderable rules
 // plus the registration contract (feature/sector catalogs, admin SPA
 // allowlist, destination route, encryption registry, growth exclusion).
 const fs = require('fs');
@@ -277,5 +278,136 @@ describe('P3 elder/funeral/partner/disaster/offline rules', () => {
     const feature = getFeatureDefinition('localEconomy');
     expect(feature.apiPrefixes).toEqual(['/api/local-economy']);
     expect(read('server/routes/adminLocalEconomy.js')).toContain('/partner-grants');
+  });
+});
+
+describe('remainder notifications/documents/referrals/lots/money (D-2900..D-2907)', () => {
+  const notifications = require('../services/localEconomyNotifications');
+
+  test('lotted stock projects only on usable lot quantity', () => {
+    const base = {
+      town_status: 'active', operator_status: 'active',
+      credential_status: 'verified', credential_expires_at: null,
+      facility_status: 'open', offering_status: 'active',
+      offering_kind: 'pharmacy_order',
+      stock_item_id: 's1', stock_status: 'active',
+      quantity_on_hand: 50, stock_expires_on: null,
+    };
+    // Cache says 50 but every lot is expired/quarantined: not orderable.
+    expect(svc.isOrderable({ ...base, lot_count: 2, lot_quantity_on_hand: 0 })).toBe(false);
+    expect(svc.isOrderable({ ...base, lot_count: 2, lot_quantity_on_hand: 3 })).toBe(true);
+    // Un-lotted legacy stock keeps quantity behavior.
+    expect(svc.isOrderable({ ...base, lot_count: 0, lot_quantity_on_hand: 0 })).toBe(true);
+    const now = new Date('2026-12-23T12:00:00Z');
+    const lot = {
+      status: 'active', cold_chain_ok: true, quantity_on_hand: 5,
+      expires_on: '2026-12-24',
+    };
+    expect(svc.lotUsable(lot, now)).toBe(true);
+    expect(svc.lotUsable({ ...lot, expires_on: '2026-12-22' }, now)).toBe(false);
+    expect(svc.lotUsable({ ...lot, cold_chain_ok: false }, now)).toBe(false);
+    expect(svc.lotUsable({ ...lot, status: 'quarantined' }, now)).toBe(false);
+    expect(svc.lotUsable({ ...lot, quantity_on_hand: 0 }, now)).toBe(false);
+  });
+
+  test('document reference is a code, never a link; hash is stable', () => {
+    const parts = svc.documentReferenceParts('REF-123');
+    expect(parts.reference).toBe('REF-123');
+    expect(parts.hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(svc.documentReferenceParts('REF-123').hash)
+      .toBe(parts.hash);
+    for (const bad of ['https://example.com/x', 'two words', '', '   ']) {
+      expect(() => svc.documentReferenceParts(bad)).toThrow();
+    }
+  });
+
+  test('withdrawal reserve math and settlement basis fail closed', () => {
+    expect(svc.withdrawalAvailableMinor(1000, 400)).toBe(600);
+    expect(svc.withdrawalAvailableMinor(1000, 1500)).toBe(0);
+    expect(svc.withdrawalAvailableMinor(null, 0)).toBe(0);
+    // Collected basis: cash due + savings applied; subsidy excluded.
+    expect(svc.settlementCollectedMinor({
+      kind: 'funeral_service', due_minor: 700, savings_minor: 300,
+      subsidy_minor: 500,
+    })).toBe(1000);
+    // Funeral-savings contributions never settle as merchant revenue.
+    expect(svc.settlementCollectedMinor({
+      kind: 'funeral_savings_contribution', due_minor: 700, savings_minor: 0,
+    })).toBe(0);
+  });
+
+  test('notification copy is generic and complete in five locales', () => {
+    expect(svc.NOTIFICATION_EVENT_KINDS).toHaveLength(17);
+    for (const kind of svc.NOTIFICATION_EVENT_KINDS) {
+      for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
+        const message = notifications.buildMessage(kind, lang);
+        expect(message.title.length).toBeGreaterThan(0);
+        expect(message.body.length).toBeGreaterThan(0);
+        expect(message.body).not.toMatch(/\d/);
+      }
+    }
+    expect(notifications.buildMessage('not_a_kind', 'en')).toBeNull();
+    expect(notifications.backoffSeconds(1)).toBe(60);
+    expect(notifications.backoffSeconds(10)).toBe(3600);
+    // Catalog toggle + worker registration + literal send type.
+    expect(read('server/utils/notificationTypeCatalog.js'))
+      .toContain("type: 'local_economy_update'");
+    expect(read('server/bootstrap/backgroundWorkers.js'))
+      .toContain('startLocalEconomyOutboxJob');
+    expect(read('server/services/localEconomyNotifications.js'))
+      .toContain("type: 'local_economy_update'");
+  });
+
+  test('remainder migration composes primitives, seeds nothing, stores no payload', () => {
+    const migration = read('server/migrations/20261223033000_local_economy_remainder.sql');
+    for (const table of ['le_notification_outbox', 'le_documents',
+      'le_document_shares', 'le_referrals', 'le_inventory_lots',
+      'le_lot_allocations', 'le_savings_withdrawals',
+      'le_settlement_batches', 'le_settlement_batch_charges',
+      'le_settlement_lines']) {
+      expect(migration).toContain(table);
+    }
+    expect(migration).not.toMatch(/INSERT INTO le_/);
+    expect(migration).not.toMatch(/payload|jsonb/i);
+    // Unique charge link is the double-settlement guard.
+    expect(migration).toMatch(/charge_id UUID NOT NULL UNIQUE/);
+    for (const column of [
+      'public.le_documents.title_ciphertext',
+      'public.le_documents.reference_ciphertext',
+      'public.le_referrals.reason_ciphertext',
+      'public.le_savings_withdrawals.dispute_detail_ciphertext',
+    ]) {
+      expect(classification.ENCRYPTED_COLUMNS.has(column)).toBe(true);
+      expect(ENCRYPTED_COLUMNS.some(
+        (e) => `public.${e.table.replace('public.', '')}.${e.column}` === column,
+      )).toBe(true);
+    }
+  });
+
+  test('remainder routes stay inside invite-only and admin grant prefixes', () => {
+    const routes = read('server/routes/localEconomy.js');
+    for (const marker of ['/me/documents', '/documents/:id/share',
+      '/me/referrals', '/referrals/:id/cancel', '/me/savings-withdrawals',
+      '/savings-plans/:id/withdrawals', '/me/settlement-lines',
+      '/operator/referrals/:id/status', '/operator/document-shares/:id/read',
+      '/operator/lots', '/operator/savings-withdrawals/:id/transition',
+      '/operator/settlement-batches', '/operator/settlement-lines/:id/pay']) {
+      expect(routes).toContain(marker);
+    }
+    // Route-inline operator transition SQL is deleted (D-2907).
+    expect(routes).not.toMatch(/UPDATE le_appointments SET status/);
+    expect(routes).not.toMatch(/operator\/tickets\/:id\/status[\s\S]{0,300}UPDATE le_tickets/);
+    expect(routes).toContain('transitionTicketOperator');
+    const admin = read('server/routes/adminLocalEconomy.js');
+    for (const marker of ['/lots', '/savings-withdrawals/:id/resolve',
+      '/settlement-batches', '/settlement-lines/:id/pay',
+      'stock_lot_tracked']) {
+      expect(admin).toContain(marker);
+    }
+    // Discover/palette entry is featureKey-gated, never a nav link.
+    expect(read('client/src/utils/paletteRegistry.js'))
+      .toContain("featureKey: 'localEconomy'");
+    expect(read('client/src/utils/paletteIndex.js'))
+      .toContain('featureAccess?.features?.[entry.featureKey]?.allowed !== true');
   });
 });
