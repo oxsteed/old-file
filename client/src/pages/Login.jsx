@@ -1,38 +1,20 @@
 import { useState, useEffect } from 'react';
-import OxSteedIcon from '../components/OxSteedIcon';
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
-import { Eye, EyeOff, ArrowRight, MapPin, Briefcase, ShieldCheck, KeyRound } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, ShieldCheck, KeyRound } from 'lucide-react';
 import { startAuthentication } from '@simplewebauthn/browser';
 import { userPasskeyAPI } from '../api/twoFactor';
 import { persistSessionPayload } from '../api/auth';
 import Footer from '../components/Footer';
 import AuthNavbar from '../components/AuthNavbar';
+import AuthBrandPanel from '../components/AuthBrandPanel';
 import PageMeta from '../components/PageMeta';
 import { resolveAuthReturnPath } from '../utils/authReturnPath';
 import { diditGateSatisfied } from '../utils/diditGate';
 import { isValidSignatureName, loginPrerequisites } from '../shared/loginPrerequisites.js';
 
-
-// ── Left-panel feature data ────────────────────────────────────────────────────
-function FeatureItem({ icon, title, sub }) {
-  return (
-    <div className="flex items-start gap-4">
-      <div
-        className="flex-shrink-0 w-11 h-11 rounded-xl flex items-center justify-center"
-        style={{ background: 'rgba(255,255,255,0.15)', border: '1px solid rgba(255,255,255,0.2)' }}
-      >
-        {icon}
-      </div>
-      <div>
-        <p className="text-on-solid font-semibold text-sm leading-snug">{title}</p>
-        <p className="text-fg-orange-strong/80 text-sm mt-0.5 leading-relaxed">{sub}</p>
-      </div>
-    </div>
-  );
-}
 
 export default function Login({ embedded = false, returnTo } = {}) {
   const [email, setEmail]               = useState('');
@@ -234,93 +216,14 @@ export default function Login({ embedded = false, returnTo } = {}) {
 
       <div className="flex flex-1">
 
-        {/* ── Left panel — brand ─────────────────────────────────────────────── */}
-        <div
-          className="hidden lg:flex lg:w-1/2 relative overflow-hidden"
-          style={{ background: 'linear-gradient(155deg, #7c2d12 0%, #c2410c 48%, #9a3412 100%)' }}
-        >
-          {/* Dot grid texture */}
-          <div
-            className="absolute inset-0"
-            style={{
-              backgroundImage: 'radial-gradient(circle, rgba(255,255,255,0.55) 1px, transparent 1px)',
-              backgroundSize: '26px 26px',
-              opacity: 0.1,
-            }}
-          />
-
-          {/* Ambient glow blobs */}
-          <div className="absolute top-1/3 -right-32 w-96 h-96 rounded-full blur-3xl"
-            style={{ background: 'rgba(251,191,36,0.12)' }} />
-          <div className="absolute -bottom-32 -left-24 w-80 h-80 rounded-full blur-3xl"
-            style={{ background: 'rgba(234,88,12,0.18)' }} />
-
-          {/* Decorative concentric rings (top-right) */}
-          <div className="absolute -top-20 -right-20 w-80 h-80 rounded-full"
-            style={{ border: '1.5px solid rgba(255,255,255,0.10)' }} />
-          <div className="absolute -top-6 -right-6 w-52 h-52 rounded-full"
-            style={{ border: '1px solid rgba(255,255,255,0.06)' }} />
-
-          {/* Bottom decorative band */}
-          <div className="absolute bottom-0 left-0 right-0 h-32"
-            style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.25), transparent)' }} />
-
-          {/* ── Panel content ── */}
-          <div className="relative z-10 flex flex-col justify-between p-12 w-full">
-
-            {/* Wordmark */}
-            <div className="flex items-center gap-4">
-              {/* Logo badge */}
-              <div
-                className="flex-shrink-0 w-14 h-14 rounded-2xl flex items-center justify-center shadow-2xl"
-                style={{
-                  background: 'rgba(255,255,255,0.18)',
-                  backdropFilter: 'blur(12px)',
-                  border: '1.5px solid rgba(255,255,255,0.28)',
-                }}
-              >
-                <span className="text-on-solid text-xl font-black text-on-solid text-xl font-black tracking-tighter leading-none select-none"><OxSteedIcon size={40} /></span>
-              </div>
-              <div>
-                <h1 className="text-on-solid font-black tracking-tight leading-none"
-                  style={{ fontSize: '2.75rem' }}>OxSteed</h1>
-                <div className="w-10 h-0.5 my-2" style={{ background: 'rgba(255,255,255,0.35)' }} />
-                <p className="text-fg-orange-strong text-sm font-medium">{t('login.brandTagline')}</p>
-              </div>
-            </div>
-
-            {/* Feature bullets */}
-            <div className="space-y-7">
-              <FeatureItem
-                icon={<MapPin size={19} className="text-on-solid" />}
-                title={t('login.feature1Title')}
-                sub={t('login.feature1Sub')}
-              />
-              <FeatureItem
-                icon={<Briefcase size={19} className="text-on-solid" />}
-                title={t('login.feature2Title')}
-                sub={t('login.feature2Sub')}
-              />
-              <FeatureItem
-                icon={<ShieldCheck size={19} className="text-on-solid" />}
-                title={t('login.feature3Title')}
-                sub={t('login.feature3Sub')}
-              />
-            </div>
-
-            {/* Footer */}
-            <p className="text-fg-orange-strong text-xs">
-              {t('login.copyright', { year: new Date().getFullYear() })}
-            </p>
-          </div>
-        </div>
+        <AuthBrandPanel />
 
         {/* ── Right panel — form ─────────────────────────────────────────────── */}
         <div className="flex-1 flex items-center justify-center px-6 py-12">
           <div className="w-full max-w-md space-y-8">
 
             {/* Mobile wordmark */}
-            <div className="hidden lg:block text-center">
+            <div className="lg:hidden text-center">
               <h1 className="text-3xl font-bold text-fg-orange-muted">OxSteed</h1>
               <p className="text-[var(--color-text-faint)] mt-1">{t('login.brandTagline')}</p>
             </div>
