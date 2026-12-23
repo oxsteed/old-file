@@ -618,6 +618,7 @@ const NOTIFICATION_TYPES = [
   { type: 'safety_sos', group: 'support' },
   { type: 'support_follow_up_due', group: 'support' },
   { type: 'support_sla_breach', group: 'support' },
+  { type: 'support_conversation_sla_breach', group: 'support' },
   { type: 'warranty_claim_filed', group: 'support' },
   { type: 'warranty_claim_updated', group: 'support' },
   { type: 'account_banned', group: 'account' },

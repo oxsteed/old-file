@@ -77,7 +77,7 @@ async function file(userId, jobId, body) {
         title: kind === 'payment_issue' ? 'Helper reported a payment issue' : 'Helper escalated a job',
         body: outcome.ticket.subject,
         data: { ticketId: String(outcome.ticket.id), ticketNumber: outcome.ticket.ticket_number, jobId, kind },
-        action_url: '/admin/support',
+        action_url: `/admin/support/tickets/${outcome.ticket.id}`,
         idempotencyKeyPrefix: `helper-job-support-${outcome.ticket.id}`,
       });
     } catch (error) {

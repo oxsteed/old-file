@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Bell, Check, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import useNotifications from '../../hooks/useNotifications';
+import { openNotificationDestination } from '../../shared/notificationDestinations.js';
 
 const ICONS = {
   new_bid: '🎯',
@@ -39,11 +40,15 @@ export default function MediaNotificationsPage() {
     notifications,
     loading,
     markAsRead,
+    markAsReadOrThrow,
     markAllAsRead,
     refresh,
   } = useNotifications('media');
   const mediaNotifications = notifications || [];
-  const mediaUnread = mediaNotifications.filter((item) => !item.read_at && !item.is_read).length;
+  // One unread rule (D-2197/D-2743): is_read === false, the same
+  // predicate the server count uses. read_at is not consulted.
+  const mediaUnread = mediaNotifications.filter((item) => item.is_read === false).length;
+  const [markFailed, setMarkFailed] = React.useState(false);
 
   return (
     <div className="media-activity-page media-notifications-page">
@@ -64,6 +69,7 @@ export default function MediaNotificationsPage() {
         </button>
       </header>
 
+      {markFailed && <p role="alert">{t('notificationPanel.markReadFailed')}</p>}
       <div className="media-activity-toolbar">
         <span className="media-activity-count">
           {t('media.notifications.unread', { count: mediaUnread })}
@@ -87,11 +93,17 @@ export default function MediaNotificationsPage() {
       ) : (
         <div className="media-notification-list" role="list">
           {mediaNotifications.map((notification) => {
-            const unread = !notification.is_read && !notification.read_at;
+            const unread = notification.is_read === false;
             const bodyId = `media-notification-body-${notification.id}`;
-            const activateNotification = () => {
-              if (unread) markAsRead(notification.id);
-              if (notification.action_url) navigate(notification.action_url);
+            const activateNotification = async () => {
+              // D-2743: confirm the mark before opening, same as the
+              // bell; a failure keeps the row unread and says so.
+              setMarkFailed(false);
+              if (unread) {
+                try { await (markAsReadOrThrow || markAsRead)(notification.id); }
+                catch { setMarkFailed(true); return; }
+              }
+              openNotificationDestination(notification.action_url, { navigate });
             };
             return (
               <div

@@ -80,9 +80,12 @@ const CASES = [
     checks: [{ file: 'server/controllers/businessLaunchController.js', snippet: '/admin/consulting/business-launch/requests' }],
   },
   {
-    dead: '/admin/support/tickets/:id',
-    fixed: '/admin/support',
-    checks: [{ file: 'server/controllers/customer360Controller.js', snippet: '/admin/support/tickets/${refId}' }],
+    // D-2744 (2026-12-22): the ticket detail route exists now
+    // (manifest + admin SPA allowlist), so it is the fixed target
+    // again; the destination gate proves it resolves.
+    dead: '/admin/support (list instead of the ticket)',
+    fixed: '/admin/support/tickets/42',
+    checks: [],
   },
   {
     dead: '/admin/reviews/reports/:id',

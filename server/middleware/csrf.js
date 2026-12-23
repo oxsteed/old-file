@@ -233,6 +233,7 @@ async function validateCsrfToken(req, res, next) {
   if (!token) {
     return res.status(403).json({
       error: 'CSRF token missing',
+      code: 'csrf_missing',
       message: 'State-changing requests require X-CSRF-Token header',
     });
   }
@@ -242,6 +243,7 @@ async function validateCsrfToken(req, res, next) {
     if (!valid) {
       return res.status(403).json({
         error: 'CSRF token invalid',
+        code: 'csrf_invalid',
         message: 'Token is invalid or expired',
       });
     }
@@ -249,6 +251,7 @@ async function validateCsrfToken(req, res, next) {
     logger.error('CSRF validateCsrfToken error', { message: err.message });
     return res.status(403).json({
       error: 'CSRF token invalid',
+      code: 'csrf_invalid',
       message: 'Token format is invalid',
     });
   }

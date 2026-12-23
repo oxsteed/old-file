@@ -11,8 +11,9 @@ const { hashPushToken } = require('../security/usableSecrets');
 const { tNotif, tNotifEmail } = require('../utils/i18n');
 const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { maskEmail } = require('../utils/directQuote');
-const { absoluteUrl, getPublicSiteUrl } = require('../utils/publicSiteUrl');
+const { absoluteUrl } = require('../utils/publicSiteUrl');
 const { generateUnsubscribeToken } = require('../controllers/emailPreferencesController');
+const { classifyNotificationDestination } = require('../validation/notificationDestinations');
 
 const expo = new Expo({ accessToken: process.env.EXPO_ACCESS_TOKEN });
 
@@ -260,7 +261,7 @@ exports.sendNotification = async ({
   title,
   body,
   data       = {},
-  action_url = null,
+  action_url: rawActionUrl = null,
   pushToken  = null,
   idempotencyKey = null,
   // N5: per-event sequence, forwarded to deriveIdempotencyKey. Stable
@@ -276,6 +277,18 @@ exports.sendNotification = async ({
   inAppChannel = true,
   pushChannel = true,
 }) => {
+  // D-2740/D-2741: one destination contract at the send boundary.
+  // Absolute OxSteed URLs reduce to their in-app path (the bell used
+  // to refuse them, so the click marked read and went nowhere), dead
+  // legacy paths rewrite to their living replacement, and external or
+  // malformed destinations are dropped with a warning instead of
+  // being stored as a future 404 / open redirect. The notification
+  // itself still delivers; only the unusable link is removed.
+  const destination = classifyNotificationDestination(rawActionUrl);
+  if (rawActionUrl != null && !destination) {
+    logger.warn('[Notification] dropping unusable action_url', { type, userId });
+  }
+  const action_url = destination ? destination.path : null;
   try {
     // ── Promo frequency governor: at most 2 promotional pushes per user
     // per rolling 7 days. Transactional notifications (bids, orders,
@@ -346,11 +359,22 @@ exports.sendNotification = async ({
     // S-19: a structured (params) notification whose localized template
     // interpolates those params uses the template alone; appending the caller's English body would
     // put English text into push and email for every other language.
+    // D-2745: never print the same sentence twice. When the caller
+    // body already contains the template body (or the reverse), the
+    // longer text alone is the body; only genuinely distinct parts
+    // are joined.
+    const callerBody = typeof body === 'string' ? body.trim() : body;
     const finalBody = translationBody
       ? (renderParams && /\{\w+\}/.test(tNotif(type, language, null).body || '')
         ? translationBody
-        : [translationBody, body].filter(Boolean).join(' '))
-      : (body || translationBody);
+        : (!callerBody || callerBody === translationBody
+          ? translationBody
+          : callerBody.includes(translationBody)
+            ? callerBody
+            : translationBody.includes(callerBody)
+              ? translationBody
+              : [translationBody, callerBody].join(' ')))
+      : (callerBody || translationBody);
     const deliveryKey = idempotencyKey
       ? String(idempotencyKey).trim().slice(0, 255)
       // Item 26: keyless callers used to insert a fresh row (and re-fire
@@ -663,6 +687,7 @@ exports.sendNotification = async ({
       // agents only learn about these by email.
       'support_follow_up_due',
       'support_sla_breach',
+      'support_conversation_sla_breach',
       // G1-B6 (D-673): the return-request notice emails like the
       // support alerts, so an offline helper or admin learns about the
       // request without reopening the app.
@@ -1000,16 +1025,9 @@ function buildEmailTemplate({
   // redirect. Dec 2 audit batch (A12, P1-6): an already-absolute
   // same-origin URL (e.g. the signed-in "order ready" trackUrl) is
   // accepted too, reduced to its path; anything cross-origin is dropped.
-  const safeActionUrl = (() => {
-    if (!action_url || typeof action_url !== 'string') return null;
-    if (action_url.startsWith('/')) return action_url;
-    try {
-      const siteOrigin = new URL(getPublicSiteUrl()).origin;
-      const parsed = new URL(action_url);
-      if (parsed.origin === siteOrigin) return parsed.pathname + parsed.search + parsed.hash;
-    } catch { /* not a URL: dropped below */ }
-    return null;
-  })();
+  // D-2740: the shared destination contract decides, same as the
+  // in-app click; no second open-redirect rule to drift.
+  const safeActionUrl = classifyNotificationDestination(action_url)?.path || null;
 
   const lockedOut = isBanned || ['account_deletion_scheduled', 'account_suspended'].includes(type);
   // Dec 2 audit batch (A12, P1-7): never build links from raw

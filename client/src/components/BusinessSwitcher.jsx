@@ -8,6 +8,8 @@ import { LAUNCH_VISIBILITY } from '../utils/launchScope';
 import { accountWorkspaceStorageKey, businessWorkspacePath } from '../utils/businessProfileForm';
 import { useNavDisclosure } from '../hooks/useNavDisclosure';
 import { ACCESS_CHANGED_EVENT } from '../hooks/useAccessProjection';
+import TenantMark from './TenantMark';
+import { normalizeTenantName } from '../utils/tenantNavigation';
 
 /**
  * Global business switcher for the navbar.
@@ -36,6 +38,9 @@ export default function BusinessSwitcher({ compact = false, authorizedOrganizati
       default: return '';
     }
   };
+  // D-2780: real tenant name verbatim; a blank name falls back to the
+  // translated generic label, never an empty control.
+  const displayName = (b) => normalizeTenantName(b?.business_name) || t('nav.businessWorkspace');
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -74,6 +79,7 @@ export default function BusinessSwitcher({ compact = false, authorizedOrganizati
             .map(b => ({
               id: b.business_id,
               business_name: b.business_name,
+              logo_url: b.logo_url || null,
               _role: b.role,
               _is_owner: b.is_owner,
               _last_selected_at: b.last_selected_at,
@@ -161,11 +167,11 @@ export default function BusinessSwitcher({ compact = false, authorizedOrganizati
       <Link
         to={path}
         className="ox-biz-switcher ox-biz-switcher--single"
-        title={b.business_name || t('businessHub.title')}
-        aria-label={b.business_name || t('businessHub.title')}
+        title={displayName(b)}
+        aria-label={t('nav.businessWorkspaceNamed', { name: displayName(b) })}
       >
-        <BizAvatar name={b.business_name} />
-        {!compact && <span className="ox-biz-switcher__name">{b.business_name}</span>}
+        <TenantMark name={displayName(b)} logoUrl={b.logo_url} className="ox-biz-switcher__avatar" />
+        {!compact && <span className="ox-biz-switcher__name"><bdi>{displayName(b)}</bdi></span>}
       </Link>
     );
   }
@@ -179,14 +185,14 @@ export default function BusinessSwitcher({ compact = false, authorizedOrganizati
         onClick={() => setOpen(o => !o)}
         aria-controls={panelId}
         aria-expanded={open}
-        aria-label={`${t('businessHub.switchBusiness', { defaultValue: 'Switch business' })}: ${active?.business_name || t('businessHub.title')}`}
-        title={active?.business_name || t('businessHub.title')} data-track="ui.6e97f177c4.1"
+        aria-label={`${t('businessHub.switchBusiness', { defaultValue: 'Switch business' })}: ${displayName(active)}`}
+        title={displayName(active)} data-track="ui.6e97f177c4.1"
       >
-        <BizAvatar name={active && active.business_name} />
+        <TenantMark name={displayName(active)} logoUrl={active?.logo_url} className="ox-biz-switcher__avatar" />
         {!compact && (
           <>
             <span className="ox-biz-switcher__name">
-              {active ? active.business_name : t('businessHub.title')}
+              <bdi>{displayName(active)}</bdi>
             </span>
             <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
               <path d="M2 4 L6 8 L10 4" fill="none" stroke="currentColor" strokeWidth="1.5" />
@@ -203,13 +209,13 @@ export default function BusinessSwitcher({ compact = false, authorizedOrganizati
                 key={b.id}
                 type="button"
                 aria-current={isActive ? 'true' : undefined}
-                title={b.business_name}
+                title={displayName(b)}
                 className={`ox-biz-switcher__item ${isActive ? 'ox-biz-switcher__item--active' : ''}`}
                 onClick={() => switchTo(b.id)} data-track="ui.6e97f177c4.2"
               >
-                <BizAvatar name={b.business_name} />
+                <TenantMark name={displayName(b)} logoUrl={b.logo_url} className="ox-biz-switcher__avatar" />
                 <span className="ox-biz-switcher__item-text">
-                  <span className="ox-biz-switcher__item-name">{b.business_name}</span>
+                  <span className="ox-biz-switcher__item-name"><bdi>{displayName(b)}</bdi></span>
                   <span className="ox-biz-switcher__item-role">{orgRoleLabel(b._role || 'owner')}</span>
                 </span>
                 {isActive && (
@@ -241,13 +247,3 @@ export default function BusinessSwitcher({ compact = false, authorizedOrganizati
   );
 }
 
-function BizAvatar({ name }) {
-  const initials = (name || '?')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(s => s[0])
-    .join('')
-    .toUpperCase() || '?';
-  return <span className="ox-biz-switcher__avatar" aria-hidden="true">{initials}</span>;
-}

@@ -26,7 +26,7 @@ test('sections are collapsed by default and single-open', () => {
 
 test('each section header carries a one-line summary of its items', () => {
   assert.match(disclosure, /ox-acct-section-summary/);
-  assert.match(disclosure, /summaryItems\.filter\(Boolean\)\.map\(\(item\) => t\(item\.labelKey\)\)\.join\(', '\)/);
+  assert.match(disclosure, /summaryItems\.filter\(Boolean\)\.map\(\(item\) => navItemDisplayLabel\(item, t\)\)\.join\(', '\)/);
   assert.match(css, /\.ox-acct-section-summary \{[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis;/s);
 });
 

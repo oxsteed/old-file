@@ -533,8 +533,11 @@ describe('POST /api/auth/login/2fa', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.user).toMatchObject({ id: 8, email: 'maya@example.com', default_mode: 'helper' });
-    const sessionSql = mockQuery.mock.calls.find(([sql]) => String(sql).includes('INSERT INTO sessions'))?.[0];
-    expect(sessionSql).toMatch(/interval '30 days'/i);
+    const sessionInsert = mockQuery.mock.calls.find(([sql]) => String(sql).includes('INSERT INTO sessions'));
+    // D-2760: expiry is a computed timestamp parameter (~30 days for
+    // remember-me) with the remember_me flag persisted alongside it.
+    expect(new Date(sessionInsert[1][3]).getTime()).toBeGreaterThan(Date.now() + 29 * 86400000);
+    expect(sessionInsert[1][5]).toBe(true);
     const fullUserSql = mockQuery.mock.calls.find(([sql]) => String(sql).includes('SELECT u.id, u.first_name'))?.[0];
     expect(fullUserSql).toMatch(/u\.default_mode/i);
     expect(fullUserSql).toMatch(/LEFT JOIN connect_accounts ca/i);
@@ -654,16 +657,22 @@ describe('POST /api/auth/refresh', () => {
     expect(consumed).toBe(false);
   });
 
-  test('atomic consume also requires an unexpired session', async () => {
+  test('atomic rotation consume also requires an unexpired session (D-2761)', async () => {
     mockQuery.mockReset();
     const token = jwt.sign({ id: 3, type: 'refresh' }, process.env.JWT_SECRET, { expiresIn: '7d' });
-    mockQuery
-      .mockResolvedValueOnce({ rows: [{ user_id: 3, is_valid: true, is_revoked: false, expires_at: new Date(Date.now() + 86400000).toISOString() }] })
-      .mockResolvedValueOnce({ rows: [] });
+    mockQuery.mockImplementation(async (sql) => {
+      const t = String(sql);
+      if (t.includes('FROM sessions s WHERE')) return { rows: [{ id: 17, user_id: 3, is_valid: true, is_revoked: false, expires_at: new Date(Date.now() + 86400000).toISOString() }] };
+      if (t.includes('FROM users WHERE id')) return { rows: [{ id: 3, email: 'a@b.c', role: 'customer' }] };
+      // The atomic consume+insert found no live row to consume.
+      return { rows: [] };
+    });
     const res = await request(buildApp()).post('/api/auth/refresh').send({ refreshToken: token });
     expect(res.status).toBe(401);
-    const consumeSql = mockQuery.mock.calls.find(([sql]) => /UPDATE sessions SET is_valid = false/.test(String(sql)))?.[0];
-    expect(consumeSql).toMatch(/expires_at > NOW\(\)/);
+    expect(res.body.code).toBe('token_reuse');
+    const rotateSql = mockQuery.mock.calls.find(([sql]) => /WITH consumed AS/.test(String(sql)))?.[0];
+    expect(rotateSql).toMatch(/expires_at > NOW\(\)/);
+    expect(rotateSql).toMatch(/INSERT INTO sessions/);
   });
 
   test('rejects a session family past its absolute deadline', async () => {
@@ -682,18 +691,18 @@ describe('POST /api/auth/refresh', () => {
     mockQuery.mockImplementation(async (sql) => {
       const t = String(sql);
       if (t.includes('FROM sessions s WHERE')) return { rows: [{ id: 17, user_id: 3, is_valid: true, is_revoked: false, remember_me: false, expires_at: new Date(Date.now() + 86400000).toISOString(), absolute_expires_at: deadline }] };
-      if (t.includes('UPDATE sessions SET is_valid = false')) return { rows: [{ id: 1 }] };
+      if (t.includes('WITH consumed AS')) return { rows: [{ expires_at: new Date(Date.now() + 86400000).toISOString() }] };
       if (t.includes('FROM users WHERE id')) return { rows: [{ id: 3, email: 'a@b.c', role: 'customer' }] };
       return { rows: [] };
     });
     const res = await request(buildApp()).post('/api/auth/refresh').send({ refreshToken: 'fam-token' });
     expect(res.status).toBe(200);
     const insert = mockQuery.mock.calls.find(([sql]) => String(sql).includes('INSERT INTO sessions'));
-    // Review P1-1-F04: the rotation window is parameterized by remember_me
-    // (7d default, 30d when the original login had remember-me).
-    expect(insert[0]).toMatch(/LEAST\(NOW\(\) \+ make_interval\(days => \$4\)/);
-    expect(insert[1][2]).toBe(new Date(deadline).toISOString());
-    expect(insert[1][3]).toBe(7);
+    // D-2761: one atomic consume+insert; expiry is capped at the deadline
+    // and the 7-day window, remember-me carried in $7.
+    expect(insert[0]).toMatch(/WITH consumed AS/);
+    expect(insert[1][3]).toBe(new Date(deadline).toISOString());
+    expect(new Date(insert[1][2]).getTime()).toBeLessThanOrEqual(new Date(deadline).getTime());
     expect(insert[0]).toMatch(/parent_session_id/);
     expect(insert[1][5]).toBe(17);
     expect(insert[1][6]).toBe(false);
@@ -705,14 +714,15 @@ describe('POST /api/auth/refresh', () => {
     mockQuery.mockImplementation(async (sql) => {
       const t = String(sql);
       if (t.includes('FROM sessions s WHERE')) return { rows: [{ id: 17, user_id: 3, is_valid: true, is_revoked: false, remember_me: true, expires_at: new Date(Date.now() + 86400000).toISOString(), absolute_expires_at: deadline }] };
-      if (t.includes('UPDATE sessions SET is_valid = false')) return { rows: [{ id: 1 }] };
+      if (t.includes('WITH consumed AS')) return { rows: [{ expires_at: new Date(Date.now() + 86400000).toISOString() }] };
       if (t.includes('FROM users WHERE id')) return { rows: [{ id: 3, email: 'a@b.c', role: 'customer' }] };
       return { rows: [] };
     });
     const res = await request(buildApp()).post('/api/auth/refresh').send({ refreshToken: 'fam-token' });
     expect(res.status).toBe(200);
     const insert = mockQuery.mock.calls.find(([sql]) => String(sql).includes('INSERT INTO sessions'));
-    expect(insert[1][3]).toBe(30);
+    // Remember-me rotation: 30-day window capped by the 40-day deadline.
+    expect(new Date(insert[1][2]).getTime()).toBeGreaterThan(Date.now() + 29 * 86400000);
     expect(insert[1][6]).toBe(true);
   });
 
@@ -725,7 +735,7 @@ describe('POST /api/auth/refresh', () => {
           expires_at: new Date(Date.now() + 86400000).toISOString(),
           absolute_expires_at: new Date(Date.now() + 3 * 86400000).toISOString() }] };
       }
-      if (t.includes('UPDATE sessions SET is_valid = false')) return { rows: [{ id: 1 }] };
+      if (t.includes('WITH consumed AS')) return { rows: [{ expires_at: new Date(Date.now() + 86400000).toISOString() }] };
       if (t.includes('FROM users WHERE id')) {
         return { rows: [{ id: 3, email: 'inactive@example.com', role: 'customer', is_active: false }] };
       }
@@ -737,6 +747,8 @@ describe('POST /api/auth/refresh', () => {
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('account_inactive');
     expect(mockQuery.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO sessions'))).toBe(false);
+    // D-2761: validation failure must not consume the refresh token.
+    expect(mockQuery.mock.calls.some(([sql]) => /WITH consumed AS|UPDATE sessions SET is_valid = false/.test(String(sql)))).toBe(false);
   });
 
   test('does not mint a session while an account suspension is active', async () => {
@@ -748,7 +760,7 @@ describe('POST /api/auth/refresh', () => {
           expires_at: new Date(Date.now() + 86400000).toISOString(),
           absolute_expires_at: new Date(Date.now() + 3 * 86400000).toISOString() }] };
       }
-      if (t.includes('UPDATE sessions SET is_valid = false')) return { rows: [{ id: 1 }] };
+      if (t.includes('WITH consumed AS')) return { rows: [{ expires_at: new Date(Date.now() + 86400000).toISOString() }] };
       if (t.includes('FROM users WHERE id')) {
         return { rows: [{ id: 3, email: 'suspended@example.com', role: 'customer', is_active: true,
           is_suspended: true, suspended_until: new Date(Date.now() + 3600000).toISOString() }] };
@@ -761,6 +773,7 @@ describe('POST /api/auth/refresh', () => {
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('account_suspended');
     expect(mockQuery.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO sessions'))).toBe(false);
+    expect(mockQuery.mock.calls.some(([sql]) => /WITH consumed AS|UPDATE sessions SET is_valid = false/.test(String(sql)))).toBe(false);
   });
 
   test('refresh reactivates an account after a timed suspension expires', async () => {
@@ -772,7 +785,7 @@ describe('POST /api/auth/refresh', () => {
           expires_at: new Date(Date.now() + 86400000).toISOString(),
           absolute_expires_at: new Date(Date.now() + 3 * 86400000).toISOString() }] };
       }
-      if (t.includes('UPDATE sessions SET is_valid = false')) return { rows: [{ id: 17 }] };
+      if (t.includes('WITH consumed AS')) return { rows: [{ expires_at: new Date(Date.now() + 86400000).toISOString() }] };
       if (t.includes('FROM users WHERE id')) {
         return { rows: [{ id: 3, email: 'expired-suspension@example.com', role: 'customer',
           is_active: false, is_suspended: true,

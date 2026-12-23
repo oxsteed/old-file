@@ -282,7 +282,7 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     await account.click();
     await page.locator('.ox-nav-account-panel').waitFor();
     const single = page.locator('.ox-nav-account-panel .ox-biz-switcher--single'); await single.waitFor();
-    assert.equal(await single.getAttribute('aria-label'), longName);
+    assert.equal(await single.getAttribute('aria-label'), `${longName} · Business workspace`);
     await page.evaluate(options => window.configure(options), {
       scenario: 'business',
       projection: { flags: { accessProjection: true }, access: { personal: ['business.own'], organizations: [{ id: 1, role: 'owner', name: longName }] } },
@@ -293,7 +293,7 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     await account.click();
     await page.locator('.ox-nav-account-panel').waitFor();
     const projectedSingle = page.locator('.ox-nav-account-panel .ox-biz-switcher--single'); await projectedSingle.waitFor();
-    assert.equal(await projectedSingle.getAttribute('aria-label'), longName, 'workspace list is filtered by the access projection');
+    assert.equal(await projectedSingle.getAttribute('aria-label'), `${longName} · Business workspace`, 'workspace list is filtered by the access projection');
     await page.evaluate(options => window.configure(options), {
       scenario: 'business', language: 'en', theme: 'dark', userId: 6, businesses: [businesses[1]],
       projection: { flags: { accessProjection: true }, access: {

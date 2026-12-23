@@ -48,7 +48,12 @@ export function derivePalettePages(projection, { isAdmin = false } = {}) {
     if (!item || typeof item.to !== 'string' || !item.to.startsWith('/')) continue;
     if (seen.has(item.to)) continue;
     seen.add(item.to);
-    pages.push({ id: `page:${item.id}`, to: item.to, labelKey: item.labelKey });
+    pages.push({
+      id: `page:${item.id}`, to: item.to, labelKey: item.labelKey,
+      labelParams: item.labelParams, workspace: item.workspace,
+      tenantName: item.tenantName, tenantLogoUrl: item.tenantLogoUrl,
+      tenantDisambiguator: item.tenantDisambiguator,
+    });
   }
   return pages;
 }

@@ -150,7 +150,8 @@ test('verify-i18n.mjs fails the build on still-English values (V2-P1-03 gate)', 
   assert.match(source, /STILL_ENGLISH_ALLOWLIST/);
   // The allowlist stays minimal and documented; it must not become a parking
   // lot for untranslated copy.
-  const allowlistBody = source.slice(source.indexOf('STILL_ENGLISH_ALLOWLIST = new Set(['));
+  const allowlistStart = source.indexOf('STILL_ENGLISH_ALLOWLIST = new Set([');
+  const allowlistBody = source.slice(allowlistStart, source.indexOf(']);', allowlistStart));
   const entries = [...allowlistBody.matchAll(/^\s*'([^']+)',?\s*$/gm)].map((match) => match[1]);
   assert.ok(entries.length > 0 && entries.length <= 12, `allowlist has ${entries.length} entries, expected 1-12`);
 });

@@ -43,7 +43,7 @@ test('launch visibility removes only its own column entry', () => {
   assert.deepEqual(paths(marketplaceOff)[0], ['/discover', '/helpers', '/restaurants', '/jobs', '/food-trucks']);
 });
 
-test('Your OxSteed strip is signed-in only, generic-labeled, deduped against columns', () => {
+test('Your OxSteed strip is signed-in only, tenant-named, deduped against columns', () => {
   const projection = {
     flags: { accessProjection: true },
     access: {
@@ -55,8 +55,10 @@ test('Your OxSteed strip is signed-in only, generic-labeled, deduped against col
   assert.deepEqual(footerYourOxSteed(null, { projection }), [], 'guests never see the strip');
   const strip = footerYourOxSteed({ id: 1 }, { projection });
   assert.deepEqual(strip.map(item => item.to), ['/helper-dashboard', '/business/b-7/workspace']);
-  assert.equal(strip[1].labelKey, 'footer.yourBusinessWorkspace');
-  assert.ok(!JSON.stringify(strip).includes('to pare food'));
+  // D-2780: the tenant's real name leads; labelKey stays a catalog key.
+  assert.equal(strip[1].labelKey, 'nav.businessWorkspace');
+  assert.equal(strip[1].tenantName, 'to pare food');
+  assert.equal(strip[1].tenantName[0].toUpperCase(), 'T');
 });
 
 test('Your OxSteed strip hides nonhuman actors and carries entitled tools', () => {
@@ -84,7 +86,7 @@ test('new footer labels have matching legacy and namespaced translations in all 
   for (const language of ['en', 'es', 'fr', 'ht', 'ar']) {
     const legacy = JSON.parse(await readFile(new URL(`../src/locales/${language}.json`, import.meta.url)));
     const common = JSON.parse(await readFile(new URL(`../src/i18n/locales/${language}/common.json`, import.meta.url)));
-    for (const key of ['explore', 'services', 'help', 'compactTagline', 'teamAccess', 'verification', 'yourBusinessWorkspace', 'needHand', 'needHandBody', 'chatWithSupport']) {
+    for (const key of ['explore', 'services', 'help', 'compactTagline', 'teamAccess', 'verification', 'needHand', 'needHandBody', 'chatWithSupport']) {
       assert.ok(legacy.footer[key]?.trim(), `${language} ${key}`);
       assert.equal(legacy.footer[key], common.footer[key], `${language} ${key} parity`);
     }

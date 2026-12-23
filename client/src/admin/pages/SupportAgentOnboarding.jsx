@@ -338,7 +338,7 @@ export default function SupportAgentOnboarding() {
                     onChange={(event) => setFormData({ ...formData, timezone: event.target.value })}
                     className="w-full rounded-2xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-4 py-3 text-gray-900 dark:text-white focus:border-orange-500 focus:outline-none"
                   >
-                    <option value="UTC">UTC</option>
+                    <option value="UTC">{t('adminSupportOnboarding.timezoneUtc')}</option>
                     <option value="EST">{t('adminSupportOnboarding.timezoneEastern')}</option>
                     <option value="CST">{t('adminSupportOnboarding.timezoneCentral')}</option>
                     <option value="PST">{t('adminSupportOnboarding.timezonePacific')}</option>

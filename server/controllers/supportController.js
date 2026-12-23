@@ -22,6 +22,8 @@ const { MAX_IMAGE_BASE64_CHARS } = require('../constants/supportChatLimits');
 const { hasGlobalGrant } = require('../middleware/adminAuth');
 const supportEmployerService = require('../services/supportEmployerService');
 const { logAdminAction } = require('../services/auditService');
+const { supportAreaById, supportSlaHours } = require('../validation/supportAreas');
+const { getSupportAreas } = require('../services/supportAreaService');
 
 const HANDOFF_IMAGE_RE = /^data:image\/(png|jpe?g|webp);base64,([A-Za-z0-9+/=]+)$/;
 
@@ -277,6 +279,16 @@ async function checkTicketMutationScope(req, ticket) {
 
 // ─── PUBLIC ───────────────────────────────────────────────────────────────────
 
+/** GET /api/support/areas - hub staffing/queue truth (D-2750). */
+exports.getSupportAreas = async (req, res) => {
+  try {
+    return res.json(await getSupportAreas());
+  } catch (err) {
+    logger.error('getSupportAreas error', { err });
+    return res.status(503).json({ error: 'Support areas are temporarily unavailable.', code: 'support_areas_unavailable' });
+  }
+};
+
 /**
  * POST /api/support/request
  * Creates a ticket + first message.
@@ -311,7 +323,11 @@ exports.submitSupportRequest = async (req, res, next) => {
     // Group 1, item 40: accessibility assistance requests are a first-class
     // category, not silently downgraded to 'general'.
     const allowedCategory = ['general', 'billing', 'technical', 'account', 'dispute', 'verification', 'other', 'chat_escalation', 'accessibility'];
-    const safeCategory = allowedCategory.includes(category?.toLowerCase?.()) ? category.toLowerCase() : 'general';
+    // D-2749: hub area wins when chosen; category stores the area id so
+    // queue, SLA, macros, and staffing all read one truth.
+    const hubArea = supportAreaById(req.body.area);
+    const safeCategory = hubArea ? hubArea.id
+      : allowedCategory.includes(category?.toLowerCase?.()) ? category.toLowerCase() : 'general';
 
     // Review P1-3-F08 / P1-17-F01: complaint barrier, support-ticket entry.
     // A signed work agreement is the first stop for work-quality complaints:
@@ -395,12 +411,7 @@ exports.submitSupportRequest = async (req, res, next) => {
       `INSERT INTO support_tickets
          (user_id, name, email, subject, category, priority, status, source, client_request_id, metadata, sla_due_at)
        VALUES ($1, $2, $3, $4, $5, $6, 'open', 'widget', $7, $8::jsonb,
-               NOW() + (CASE $6::varchar
-                 WHEN 'urgent' THEN INTERVAL '1 hour'
-                 WHEN 'high'   THEN INTERVAL '4 hours'
-                 WHEN 'low'    THEN INTERVAL '72 hours'
-                 ELSE INTERVAL '24 hours'
-               END))
+               NOW() + ($9::int * INTERVAL '1 hour'))
        ON CONFLICT (client_request_id)
        WHERE client_request_id IS NOT NULL DO NOTHING
        RETURNING *`,
@@ -412,7 +423,11 @@ exports.submitSupportRequest = async (req, res, next) => {
         safeCategory,
         safePriority,
         clientRequestId,
-        JSON.stringify(linkedJobId ? { job_id: linkedJobId } : {}),
+        JSON.stringify({
+          ...(linkedJobId ? { job_id: linkedJobId } : {}),
+          ...(hubArea ? { area: hubArea.id, escalation: hubArea.id === 'general' ? 'admin_sla' : 'general' } : {}),
+        }),
+        supportSlaHours(safeCategory, safePriority),
       ]
     );
     let ticket = ticketRes.rows[0];
@@ -831,6 +846,7 @@ exports.listTickets = async (req, res) => {
       status   = '',
       priority = '',
       assigned = '',   // 'me' | 'unassigned' | UUID
+      area     = '',   // support hub area id (D-2749)
       search   = '',
       limit    = 50,
       offset   = 0,
@@ -864,6 +880,11 @@ exports.listTickets = async (req, res) => {
     if (safePriority) {
       conditions.push(`t.priority = $${p++}`);
       params.push(safePriority);
+    }
+    const hubArea = supportAreaById(area);
+    if (hubArea) {
+      conditions.push(`t.category = ANY($${p++}::text[])`);
+      params.push(hubArea.categories);
     }
     if (assigned === 'me') {
       conditions.push(`t.assigned_to = $${p++}`);
@@ -1433,12 +1454,25 @@ exports.adminReply = async (req, res) => {
 exports.getStats = async (req, res) => {
   if (!['admin', 'super_admin'].includes(req.user.role)) return res.status(403).json({ error: 'Admin access required.' });
   try {
+    // D-2746: stats carry the same region scope as the ticket list,
+    // so the header counts and the inbox can never disagree (stats
+    // used to be global while the list was scoped). resolved_today
+    // is real now; the card used to render a permanent dash.
+    const scope = resolveScope(req);
+    const scopeParams = [];
+    let scopeClause = '';
+    if (scope.type !== 'global') {
+      const frag = userLocationScopeClause('u', scope.type === 'regions' ? scope.regions : [], 1);
+      scopeClause = ` AND (u.id IS NOT NULL AND ${frag.clause})`;
+      scopeParams.push(...frag.values);
+    }
+    const scopedFrom = `FROM support_tickets t LEFT JOIN users u ON t.user_id = u.id WHERE TRUE${scopeClause}`;
     const { rows: byStatus } = await db.query(
-      `SELECT status, COUNT(*) AS count FROM support_tickets GROUP BY status`
+      `SELECT t.status, COUNT(*) AS count ${scopedFrom} GROUP BY t.status`, scopeParams
     );
     const { rows: byPriority } = await db.query(
-      `SELECT priority, COUNT(*) AS count FROM support_tickets
-       WHERE status NOT IN ('resolved','closed') GROUP BY priority`
+      `SELECT t.priority, COUNT(*) AS count ${scopedFrom}
+       AND t.status NOT IN ('resolved','closed') GROUP BY t.priority`, scopeParams
     );
     const { rows: [myLoad] } = await db.query(
       `SELECT COUNT(*) AS count FROM support_tickets
@@ -1446,8 +1480,12 @@ exports.getStats = async (req, res) => {
       [req.user.id]
     );
     const { rows: [unassigned] } = await db.query(
-      `SELECT COUNT(*) AS count FROM support_tickets
-       WHERE assigned_to IS NULL AND status NOT IN ('resolved','closed')`
+      `SELECT COUNT(*) AS count ${scopedFrom}
+       AND t.assigned_to IS NULL AND t.status NOT IN ('resolved','closed')`, scopeParams
+    );
+    const { rows: [resolvedToday] } = await db.query(
+      `SELECT COUNT(*) AS count ${scopedFrom}
+       AND t.resolved_at >= CURRENT_DATE`, scopeParams
     );
 
     const statusMap   = {};
@@ -1460,8 +1498,15 @@ exports.getStats = async (req, res) => {
       by_priority: priorityMap,
       my_open:     parseInt(myLoad.count),
       unassigned:  parseInt(unassigned.count),
+      resolved_today: parseInt(resolvedToday.count),
     });
   } catch (err) {
+    if (err && err.code === 'SCOPE_UNAVAILABLE') {
+      return res.status(err.statusCode || 503).json({
+        error: 'Request scope is temporarily unavailable. Please retry.',
+        code: err.code,
+      });
+    }
     logger.error('getStats error', { err });
     return res.status(500).json({ error: 'Failed to fetch stats.' });
   }

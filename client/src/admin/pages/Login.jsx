@@ -4,13 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../hooks/useAuth';
 import api, { clearStoredSession, persistSessionPayload } from '../../api/auth';
 import { startAuthentication } from '@simplewebauthn/browser';
+import SessionRecoveryPanel from '../../components/SessionRecoveryPanel';
 
 const MAX_ATTEMPTS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000;
 
 export default function AdminLogin() {
   const { t } = useTranslation();
-  const { login, setUser, user, loading: authLoading } = useAuth();
+  const { login, setUser, user, loading: authLoading, verificationUnavailable } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -30,6 +31,17 @@ export default function AdminLogin() {
   const [passkeyBusy, setPasskeyBusy] = useState(false);
 
   const isLocked = lockedUntil && Date.now() < lockedUntil;
+
+  // D-2766: an idle-timed-out admin lands here with the reason (the
+  // consumer login already showed it; the admin login silently did not).
+  useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem('oxsteed:idle-signout') === '1') {
+        window.sessionStorage.removeItem('oxsteed:idle-signout');
+        setError(t('login.idleSignout'));
+      }
+    } catch { /* storage optional */ }
+  }, [t]);
 
   useEffect(() => {
     if (!authLoading && user && ['admin', 'super_admin'].includes(user.role)) {
@@ -312,6 +324,14 @@ export default function AdminLogin() {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center p-4">
         <div className="animate-spin w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full" />
+      </div>
+    );
+  }
+
+  if (!user && verificationUnavailable) {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center p-4">
+        <SessionRecoveryPanel />
       </div>
     );
   }
