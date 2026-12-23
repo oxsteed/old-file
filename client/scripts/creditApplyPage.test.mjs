@@ -58,3 +58,10 @@ test('page chrome: PageShell with navbar and footer, plus a document title (LB-8
   assert.match(source, /<\/PageShell>/, 'PageShell is not closed');
   assert.doesNotMatch(source, /return \(\s*<main>/, 'page still renders a bare <main> with no chrome');
 });
+
+// D-3218 credit live: revealed secrets auto-mask.
+test('card secret auto-masks and hides', () => {
+  const src = readFileSync(new URL('../src/components/credit/CreditCardsDrawer.jsx', import.meta.url), 'utf8');
+  assert.match(src, /setTimeout\(\(\) => setRevealed\(null\), 30000\)/);
+  assert.match(src, /hideSecret/);
+});

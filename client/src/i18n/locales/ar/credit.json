@@ -2342,6 +2342,7 @@
   "adminAgreementCsvDownloaded": "تم تنزيل CSV لسجل اتفاقيات Credit.",
   "adminAgreementCsvFailed": "تعذر تصدير اتفاقيات Credit.",
   "cards": {
+    "hideSecret": "إخفاء",
     "backToCredit": "العودة إلى OxSteed Credit",
     "eyebrow": "OxSteed Credit",
     "title": "بطاقاتي",
