@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, Calendar, CheckCircle2, Clock3, MapPin } from 'lucide-react';
 import PageMeta from '../components/PageMeta';
+import SectionLoadError from '../components/SectionLoadError';
 import api from '../api/axios';
 import SponsorCardPay from '../components/booking/SponsorCardPay';
 import {
@@ -92,31 +93,40 @@ function Section({ title, children }) {
 
 // Sponsor branch (items 121-127): preview, accept/decline, pay with the
 // sponsor's own card, receipt, and additional charges.
-function SponsorSection({ token, preview, onPreviewChange }) {
+function SponsorSection({ token, preview, onPreviewChange, onRefreshPreview }) {
   const { t } = useTranslation();
   const [receipt, setReceipt] = useState(null);
   const [charges, setCharges] = useState([]);
+  const [chargesError, setChargesError] = useState(false);
+  const [receiptError, setReceiptError] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  // D-3070: secondary sponsor reads fail named through SectionLoadError
+  // and keep stale rows; a failed read never renders as no charges or
+  // no receipt.
   const loadCharges = useCallback(async () => {
     try {
       setCharges(await listTokenSponsorshipCharges(token));
+      setChargesError(false);
     } catch {
-      setCharges([]);
+      setChargesError(true);
+    }
+  }, [token]);
+
+  const loadSponsorReceipt = useCallback(async () => {
+    try {
+      setReceipt(await getTokenSponsorReceipt(token));
+      setReceiptError(false);
+    } catch {
+      setReceiptError(true);
     }
   }, [token]);
 
   useEffect(() => { loadCharges(); }, [loadCharges]);
   useEffect(() => {
     if (preview?.status !== 'paid') return;
-    (async () => {
-      try {
-        setReceipt(await getTokenSponsorReceipt(token));
-      } catch {
-        setReceipt(null);
-      }
-    })();
-  }, [preview?.status, token]);
+    loadSponsorReceipt();
+  }, [preview?.status, loadSponsorReceipt]);
 
   const handleRespond = async (decision) => {
     setBusy(true);
@@ -198,8 +208,7 @@ function SponsorSection({ token, preview, onPreviewChange }) {
             createIntent={() => createTokenSponsorPaymentIntent(token)}
             onConfirmPayment={(paymentIntentId) => confirmTokenSponsorPayment(token, paymentIntentId)}
             onPaid={async () => {
-              const updated = await getTokenSponsorPreview(token);
-              onPreviewChange(updated);
+              await onRefreshPreview();
               loadCharges();
             }}
           />
@@ -226,8 +235,11 @@ function SponsorSection({ token, preview, onPreviewChange }) {
           </div>
         </Section>
       )}
-      {preview.status === 'paid' && receipt && (
+      {preview.status === 'paid' && (receipt || receiptError) && (
         <Section title={t('booking.token.sponsorReceiptTitle')}>
+          {receiptError && <SectionLoadError compact onRetry={loadSponsorReceipt} />}
+          {receipt && (
+          <>
           <div className="token-detail-row">
             <span className="token-detail-label">{t('booking.service')}:</span>
             <span>{receipt.serviceName}</span>
@@ -243,10 +255,13 @@ function SponsorSection({ token, preview, onPreviewChange }) {
           {receipt.paidAt && (
             <p className="token-note">{t('booking.token.sponsorPaidAt', { date: new Date(receipt.paidAt).toLocaleDateString() })}</p>
           )}
+          </>
+          )}
         </Section>
       )}
-      {charges.length > 0 && (
+      {(charges.length > 0 || chargesError) && (
         <Section title={t('booking.token.chargesTitle')}>
+          {chargesError && <SectionLoadError compact onRetry={loadCharges} />}
           <ul className="token-list">
             {charges.map((charge) => (
               <li key={charge.id} className="token-list-item">
@@ -309,6 +324,78 @@ export default function PublicBookingStatusPage() {
   const [relayMessage, setRelayMessage] = useState('');
   const [photoFile, setPhotoFile] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [sectionErrors, setSectionErrors] = useState({});
+
+  // D-3070: every silent secondary read on this page fails named
+  // through the shared SectionLoadError notice (common keys), retry
+  // reruns the exact fetch, stale rows stay visible under the
+  // warning, and no failed read renders as an empty section.
+  const markSectionError = useCallback((name) => {
+    setSectionErrors((prev) => (prev[name] ? prev : { ...prev, [name]: true }));
+  }, []);
+  const clearSectionError = useCallback((name) => {
+    setSectionErrors((prev) => (prev[name] ? { ...prev, [name]: false } : prev));
+  }, []);
+  const loadSection = useCallback(async (name, fetcher, apply) => {
+    try {
+      apply(await fetcher());
+      clearSectionError(name);
+    } catch {
+      markSectionError(name);
+    }
+  }, [clearSectionError, markSectionError]);
+
+  const loadSponsorPreview = useCallback(
+    () => loadSection('sponsorPreview', () => getTokenSponsorPreview(token), setSponsorPreview),
+    [loadSection, token],
+  );
+  const loadSummary = useCallback(
+    () => loadSection('summary', () => getTokenParticipantSummary(token), setSummary),
+    [loadSection, token],
+  );
+  const loadChecklist = useCallback(
+    () => loadSection('checklist', () => getTokenChecklist(token), setChecklist),
+    [loadSection, token],
+  );
+  const loadActions = useCallback(
+    () => loadSection('actions', () => listTokenSiteActions(token), (rows) => setActions(rows || [])),
+    [loadSection, token],
+  );
+  const loadTickets = useCallback(
+    () => loadSection('tickets', () => listTokenSupport(token), (rows) => setTickets(rows || [])),
+    [loadSection, token],
+  );
+  const loadCallbacks = useCallback(
+    () => loadSection('callbacks', () => listTokenCallbacks(token), (rows) => setCallbacks(rows || [])),
+    [loadSection, token],
+  );
+  const loadPhotos = useCallback(
+    () => loadSection('photos', () => listTokenSitePhotos(token), (rows) => setPhotos(rows || [])),
+    [loadSection, token],
+  );
+  const loadFeedback = useCallback(
+    () => loadSection('feedback', () => listTokenFeedback(token), (rows) => setFeedbackList(rows || [])),
+    [loadSection, token],
+  );
+  const loadReceipt = useCallback(async () => {
+    try {
+      setReceipt(await getTokenReceipt(token));
+      setReceiptNotShared(false);
+      clearSectionError('receipt');
+    } catch (err) {
+      // G3-31: only a 403 receipt_not_shared means the booker has not
+      // shared the receipt; that is a true state, not a load failure.
+      // Any other failure is a named section error and stale receipt
+      // rows stay visible under the warning.
+      if (err?.response?.status === 403 && err?.response?.data?.code === 'receipt_not_shared') {
+        setReceipt(null);
+        setReceiptNotShared(true);
+        clearSectionError('receipt');
+      } else {
+        markSectionError('receipt');
+      }
+    }
+  }, [clearSectionError, markSectionError, token]);
 
   useEffect(() => {
     let mounted = true;
@@ -320,44 +407,19 @@ export default function PublicBookingStatusPage() {
         setStatus(next);
         if (!next) return;
         if (next.isSponsorPreview) {
-          try {
-            setSponsorPreview(await getTokenSponsorPreview(token));
-          } catch {
-            setSponsorPreview(null);
-          }
-          try {
-            setTickets(await listTokenSupport(token));
-          } catch {
-            setTickets([]);
-          }
+          await Promise.all([loadSponsorPreview(), loadTickets()]);
           return;
         }
-        const [s, c, a, tk, cb, p, f] = await Promise.all([
-          getTokenParticipantSummary(token).catch(() => null),
-          getTokenChecklist(token).catch(() => null),
-          listTokenSiteActions(token).catch(() => []),
-          listTokenSupport(token).catch(() => []),
-          listTokenCallbacks(token).catch(() => []),
-          listTokenSitePhotos(token).catch(() => []),
-          listTokenFeedback(token).catch(() => []),
+        await Promise.all([
+          loadSummary(),
+          loadChecklist(),
+          loadActions(),
+          loadTickets(),
+          loadCallbacks(),
+          loadPhotos(),
+          loadFeedback(),
+          loadReceipt(),
         ]);
-        if (!mounted) return;
-        setSummary(s);
-        setChecklist(c);
-        setActions(a || []);
-        setTickets(tk || []);
-        setCallbacks(cb || []);
-        setPhotos(p || []);
-        setFeedbackList(f || []);
-        try {
-          setReceipt(await getTokenReceipt(token));
-        } catch (err) {
-          setReceipt(null);
-          // G3-31: only a 403 receipt_not_shared means the booker has not
-          // shared the receipt; any other failure is a load error, and the
-          // receipt section shows nothing instead of a wrong "not shared" note.
-          setReceiptNotShared(err?.response?.status === 403 && err?.response?.data?.code === 'receipt_not_shared');
-        }
       } catch (err) {
         // D-600 (G3-18): the server names the failure (link_expired /
         // link_revoked), so the error screen can say which and offer
@@ -368,7 +430,7 @@ export default function PublicBookingStatusPage() {
       }
     })();
     return () => { mounted = false; };
-  }, [token]);
+  }, [token, loadActions, loadCallbacks, loadChecklist, loadFeedback, loadPhotos, loadReceipt, loadSponsorPreview, loadSummary, loadTickets]);
 
   // G-6: the recipient accepts or declines via their invite token. The
   // site-contact link never offers this: only the recipient token does.
@@ -419,26 +481,26 @@ export default function PublicBookingStatusPage() {
     else details.message = actionDetail;
     const row = await recordTokenSiteAction(token, { actionType: effectiveActionType, details });
     setActions((prev) => [row, ...prev]);
-    setChecklist(await getTokenChecklist(token).catch(() => null));
+    await loadChecklist();
     setActionDetail('');
   }, 'booking.token.actionRecorded', 'booking.token.actionFailed');
 
   const handleFeedback = () => run(async () => {
     await submitTokenFeedback(token, { rating: feedbackRating, body: feedbackBody });
-    setFeedbackList(await listTokenFeedback(token).catch(() => []));
+    await loadFeedback();
     setFeedbackBody('');
   }, 'booking.token.feedbackSubmitted', 'booking.token.feedbackFailed');
 
   const handlePhoto = () => run(async () => {
     if (!photoFile) return;
     await uploadTokenSitePhoto(token, photoFile);
-    setPhotos(await listTokenSitePhotos(token).catch(() => []));
+    await loadPhotos();
     setPhotoFile(null);
   }, 'booking.token.photoUploaded', 'booking.token.photoFailed');
 
   const handleSupport = () => run(async () => {
     await submitTokenSupport(token, { kind: supportKind, message: supportMessage });
-    setTickets(await listTokenSupport(token).catch(() => []));
+    await loadTickets();
     setSupportMessage('');
   }, 'booking.token.supportSubmitted', 'booking.token.supportFailed');
 
@@ -557,12 +619,18 @@ export default function PublicBookingStatusPage() {
           )}
           <p className="token-note">{t('booking.publicStatusNote')}</p>
 
-          {status.isSponsorPreview && (
-            <SponsorSection token={token} preview={sponsorPreview} onPreviewChange={setSponsorPreview} />
+          {status.isSponsorPreview && sectionErrors.sponsorPreview && (
+            <SectionLoadError compact onRetry={loadSponsorPreview} />
+          )}
+          {status.isSponsorPreview && sponsorPreview && (
+            <SponsorSection token={token} preview={sponsorPreview} onPreviewChange={setSponsorPreview} onRefreshPreview={loadSponsorPreview} />
           )}
 
-          {!status.isSponsorPreview && summary && (
+          {!status.isSponsorPreview && (summary || sectionErrors.summary) && (
             <Section title={t('booking.token.summaryTitle')}>
+              {sectionErrors.summary && <SectionLoadError compact onRetry={loadSummary} />}
+              {summary && (
+              <>
               <p>{t('booking.token.visitFor', { name: summary.labels?.recipient || summary.labels?.siteContact || summary.serviceName })}</p>
               <p>{t('booking.token.yourRole', { role: t(`booking.sharingRole.${summary.viewerRole === 'site_contact' ? 'siteContact' : summary.viewerRole}`) })}</p>
               {summary.scope?.site && <p>{t('booking.token.scopeSite')}: {summary.scope.site}</p>}
@@ -590,11 +658,15 @@ export default function PublicBookingStatusPage() {
                 </>
               )}
               {summary.careInstructions && <p>{t('booking.token.careTitle')}: {summary.careInstructions}</p>}
+              </>
+              )}
             </Section>
           )}
 
-          {!status.isSponsorPreview && checklist && (
+          {!status.isSponsorPreview && (checklist || sectionErrors.checklist) && (
             <Section title={t('booking.token.checklistTitle')}>
+              {sectionErrors.checklist && <SectionLoadError compact onRetry={loadChecklist} />}
+              {checklist && (
               <ul className="token-list">
                 {CHECKLIST_KEYS.map((key) => {
                   const item = checklist.items?.find((i) => i.key === key);
@@ -605,15 +677,17 @@ export default function PublicBookingStatusPage() {
                   );
                 })}
               </ul>
+              )}
             </Section>
           )}
 
           {!status.isSponsorPreview && (
             <Section title={t('booking.token.actionsTitle')}>
+              {sectionErrors.actions && <SectionLoadError compact onRetry={loadActions} />}
               {/* G3R-2: show the arrival instructions being acknowledged. */}
               <p>
                 <strong>{t('booking.token.arrivalInstructionsTitle')}:</strong>{' '}
-                {arrivalInstructions || t('booking.token.arrivalInstructionsNone')}
+                {arrivalInstructions || (sectionErrors.summary ? null : t('booking.token.arrivalInstructionsNone'))}
               </p>
               <label className="token-field">
                 <span>{t('booking.token.actionTypeLabel')}</span>
@@ -644,13 +718,14 @@ export default function PublicBookingStatusPage() {
                   ))}
                 </ul>
               )}
-              {actions.length === 0 && <p className="token-note">{t('booking.token.noActions')}</p>}
+              {actions.length === 0 && !sectionErrors.actions && <p className="token-note">{t('booking.token.noActions')}</p>}
             </Section>
           )}
 
           {!status.isSponsorPreview && (
             <Section title={t('booking.token.callbacksTitle')}>
-              {callbacks.length === 0 && <p className="token-note">{t('booking.token.noCallbacks')}</p>}
+              {sectionErrors.callbacks && <SectionLoadError compact onRetry={loadCallbacks} />}
+              {callbacks.length === 0 && !sectionErrors.callbacks && <p className="token-note">{t('booking.token.noCallbacks')}</p>}
               <ul className="token-list">
                 {callbacks.map((c) => (
                   <li key={c.id}>
@@ -664,6 +739,7 @@ export default function PublicBookingStatusPage() {
 
           {!status.isSponsorPreview && status.status === 'completed' && (
             <Section title={t('booking.token.feedbackTitle')}>
+              {sectionErrors.feedback && <SectionLoadError compact onRetry={loadFeedback} />}
               <p>{t('booking.token.feedbackPrompt')}</p>
               <label className="token-field">
                 <span>{t('booking.token.feedbackRatingLabel')}</span>
@@ -692,6 +768,7 @@ export default function PublicBookingStatusPage() {
 
           {!status.isSponsorPreview && (
             <Section title={t('booking.token.photosTitle')}>
+              {sectionErrors.photos && <SectionLoadError compact onRetry={loadPhotos} />}
               <label className="token-field">
                 <span>{t('booking.token.photoUploadLabel')}</span>
                 <input type="file" accept="image/*" onChange={(e) => setPhotoFile(e.target.files?.[0] || null)} />
@@ -714,11 +791,12 @@ export default function PublicBookingStatusPage() {
                   ))}
                 </ul>
               )}
-              {photos.length === 0 && <p className="token-note">{t('booking.token.noPhotos')}</p>}
+              {photos.length === 0 && !sectionErrors.photos && <p className="token-note">{t('booking.token.noPhotos')}</p>}
             </Section>
           )}
 
           <Section title={t('booking.token.supportTitle')}>
+            {sectionErrors.tickets && <SectionLoadError compact onRetry={loadTickets} />}
             <label className="token-field">
               <span>{t('booking.token.supportKindLabel')}</span>
               <select value={supportKind} onChange={(e) => setSupportKind(e.target.value)}>
@@ -748,7 +826,7 @@ export default function PublicBookingStatusPage() {
                 ))}
               </ul>
             )}
-            {tickets.length === 0 && <p className="token-note">{t('booking.token.noSupport')}</p>}
+            {tickets.length === 0 && !sectionErrors.tickets && <p className="token-note">{t('booking.token.noSupport')}</p>}
           </Section>
 
           {!status.isSponsorPreview && (
@@ -847,6 +925,7 @@ export default function PublicBookingStatusPage() {
               </Section>
 
               <Section title={t('booking.token.receiptTitle')}>
+                {sectionErrors.receipt && <SectionLoadError compact onRetry={loadReceipt} />}
                 {receipt && (
                   <div>
                     <div className="token-detail-row">
@@ -860,7 +939,7 @@ export default function PublicBookingStatusPage() {
                     <p className="token-note">{t('booking.token.receiptConfirmation', { code: receipt.confirmationCode })}</p>
                   </div>
                 )}
-                {!receipt && receiptNotShared && <p className="token-note">{t('booking.token.receiptNotShared')}</p>}
+                {!receipt && receiptNotShared && !sectionErrors.receipt && <p className="token-note">{t('booking.token.receiptNotShared')}</p>}
               </Section>
             </>
           )}
