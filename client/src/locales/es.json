@@ -58282,6 +58282,14 @@
     "focusMode": "Modo de concentración",
     "exitFocusMode": "Salir del modo de concentración",
     "moreFilters": "Más filtros",
+    "stageContext": "Etapa del trabajo",
+    "stage": {
+      "unknown": "Etapa desconocida",
+      "noJob": "Aún no hay trabajo vinculado",
+      "quoted": "Cotización en espera de decisión",
+      "booked": "Reservado",
+      "inProgress": "Trabajo en curso"
+    },
     "detailsExceptions": "Detalles, {{count}} necesitan atención",
     "jobsFilter": "Trabajos",
     "gestureHint": "Toca el botón de opciones en una fila o mensaje para ver acciones. Deslizar y mantener pulsado también funciona.",

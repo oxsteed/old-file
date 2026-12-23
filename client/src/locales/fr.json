@@ -58282,6 +58282,14 @@
     "focusMode": "Mode concentration",
     "exitFocusMode": "Quitter le mode concentration",
     "moreFilters": "Plus de filtres",
+    "stageContext": "Étape du travail",
+    "stage": {
+      "unknown": "Étape inconnue",
+      "noJob": "Aucun travail lié pour le moment",
+      "quoted": "Devis en attente de décision",
+      "booked": "Réservé",
+      "inProgress": "Travail en cours"
+    },
     "detailsExceptions": "Détails, {{count}} à traiter",
     "jobsFilter": "Travaux",
     "gestureHint": "Touchez le bouton d'options sur une ligne ou un message pour les actions. Le balayage et l'appui long fonctionnent aussi.",
