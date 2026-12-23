@@ -277,7 +277,7 @@ function scanBans(label, text) {
   for (const lit of stripped.matchAll(/`[^`]*`|'[^'\n]*'|"[^"\n]*"/g)) {
     const s = lit[0];
     if (!/text-(?:on-solid|fg-white)\b/.test(s)) continue;
-    const sat = s.match(new RegExp(`(?<![\\w:-])bg-(?:${chromAlt})-(?:400|500|600|700)(?:/(?:50|60|70|75|80|85|90))?(?![\w/])`));
+    const sat = s.match(new RegExp(`(?<![\\w:-])(?:(?:active|disabled):)?bg-(?:${chromAlt})-(?:400|500|600|700|800)(?:/(?:50|60|70|75|80|85|90))?(?![\w/])`));
     if (sat) {
       bannedCount += 1;
       failures.push(`saturated white-label ban: ${label} pairs ${sat[0]} with a white label. Use bg-solid-{hue} + text-on-solid (verified >=4.5:1).`);

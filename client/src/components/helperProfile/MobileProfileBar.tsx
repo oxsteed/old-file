@@ -53,7 +53,7 @@ const MobileProfileBar: React.FC<MobileProfileBarProps> = ({
           <>
             <button
               onClick={onBookNow}
-              className="flex-1 py-3 min-h-[44px] rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-semibold text-sm transition-colors shadow-lg shadow-brand-500/20 active:bg-brand-700"
+              className="flex-1 py-3 min-h-[44px] rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-semibold text-sm transition-colors shadow-lg shadow-brand-500/20 active:bg-solid-brand-hover"
               aria-label={t('businessProfile.bookBusinessAria')} data-track="ui.b394ca37e7.1"
             >
               {primaryCtaLabel}
@@ -69,7 +69,7 @@ const MobileProfileBar: React.FC<MobileProfileBarProps> = ({
         ) : (
           <button
             onClick={onMessageHelper}
-            className="flex-1 py-3 min-h-[44px] rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-semibold text-sm transition-colors shadow-lg shadow-brand-500/20 active:bg-brand-700"
+            className="flex-1 py-3 min-h-[44px] rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-semibold text-sm transition-colors shadow-lg shadow-brand-500/20 active:bg-solid-brand-hover"
             aria-label={t('helperProfile.cta.messageHelperAria')} data-track="ui.b394ca37e7.3"
           >
             {t('helperProfile.header.message')}

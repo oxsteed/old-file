@@ -612,7 +612,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
         <button
           type="submit"
           disabled={submitting}
-          className="w-full flex items-center justify-center gap-2 py-3 mt-5 bg-solid-orange hover:bg-solid-orange-hover active:bg-orange-700 text-on-solid font-semibold rounded-lg shadow-lg shadow-orange-500/20 transition-all disabled:opacity-85 disabled:cursor-not-allowed"
+          className="w-full flex items-center justify-center gap-2 py-3 mt-5 bg-solid-orange hover:bg-solid-orange-hover active:bg-solid-orange-hover text-on-solid font-semibold rounded-lg shadow-lg shadow-orange-500/20 transition-all disabled:opacity-85 disabled:cursor-not-allowed"
         >
           {submitting ? (
             <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">

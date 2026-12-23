@@ -316,7 +316,7 @@ export default function BidAcceptanceModal({
           <button
             onClick={handleConfirm}
             disabled={loading || (railOptions ? !railSelection?.ready : !selectedPaymentMethod)}
-            className="flex-1 px-4 py-3 bg-solid-orange hover:bg-solid-orange-hover disabled:bg-orange-400 text-on-solid rounded-lg transition disabled:opacity-85 disabled:cursor-not-allowed font-semibold" data-track="ui.23ac95a2f4.5"
+            className="flex-1 px-4 py-3 bg-solid-orange hover:bg-solid-orange-hover disabled:bg-solid-orange-hover text-on-solid rounded-lg transition disabled:opacity-85 disabled:cursor-not-allowed font-semibold" data-track="ui.23ac95a2f4.5"
           >
             {loading
               ? t('bidAcceptanceModal.accepting') || 'Accepting...'

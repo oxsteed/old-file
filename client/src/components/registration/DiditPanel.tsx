@@ -335,7 +335,7 @@ export default function DiditPanel({ onVerified, onBack }: Props) {
               type="button"
               onClick={handleStart}
               disabled={status === 'launching'}
-              className="w-full flex items-center justify-center gap-2 py-3 bg-solid-orange hover:bg-solid-orange-hover active:bg-orange-700 text-on-solid font-semibold rounded-lg transition-all disabled:opacity-85 disabled:cursor-not-allowed"
+              className="w-full flex items-center justify-center gap-2 py-3 bg-solid-orange hover:bg-solid-orange-hover active:bg-solid-orange-hover text-on-solid font-semibold rounded-lg transition-all disabled:opacity-85 disabled:cursor-not-allowed"
             >
               {status === 'launching' ? (
                 <>

@@ -1028,7 +1028,7 @@ export default function BusinessProfilePage() {
           <>
             <button
               onClick={handleTemplatePrimaryAction}
-              className="flex-1 py-3 min-h-[44px] rounded-xl bg-solid-green hover:bg-solid-green-hover text-on-solid font-semibold text-sm transition-colors shadow-lg shadow-green-600/20 active:bg-green-800"
+              className="flex-1 py-3 min-h-[44px] rounded-xl bg-solid-green hover:bg-solid-green-hover text-on-solid font-semibold text-sm transition-colors shadow-lg shadow-green-600/20 active:bg-solid-green-hover"
               aria-label={t('businessProfile.bookBusinessAria')} data-track="ui.333d88ed82.3"
             >
               {activeTemplate !== 'default'
@@ -1037,7 +1037,7 @@ export default function BusinessProfilePage() {
             </button>
             <button
               onClick={handleOpenChat}
-              className="flex-1 py-3 min-h-[44px] rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-semibold text-sm transition-colors shadow-lg shadow-brand-500/20 active:bg-brand-700"
+              className="flex-1 py-3 min-h-[44px] rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-semibold text-sm transition-colors shadow-lg shadow-brand-500/20 active:bg-solid-brand-hover"
               aria-label={t('businessProfile.messageBusinessAria')} data-track="ui.333d88ed82.4"
             >
               {t('helperProfile.cta.contactForPricing')}
@@ -1046,7 +1046,7 @@ export default function BusinessProfilePage() {
         ) : (
           <button
             onClick={handleOpenChat}
-            className="flex-1 py-3 min-h-[44px] rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-semibold text-sm transition-colors shadow-lg shadow-brand-500/20 active:bg-brand-700"
+            className="flex-1 py-3 min-h-[44px] rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-semibold text-sm transition-colors shadow-lg shadow-brand-500/20 active:bg-solid-brand-hover"
             aria-label={t('businessProfile.messageBusinessAria')} data-track="ui.333d88ed82.5"
           >
             {t('helperProfile.cta.contactForPricing')}
