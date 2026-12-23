@@ -60,7 +60,7 @@ function quoteStatusLabel(t, status) {
  * and the provider payout line. Replaces the provider-only contact
  * drawer for signed-in threads.
  */
-export default function MessageContextPanel({ conversationId, role = 'customer', onOpenQuoteHistory = null, collapsed = false, onToggleCollapsed = null, providerMode = false, isBusinessConversation = false, isArchived = false }) {
+export default function MessageContextPanel({ conversationId, role = 'customer', onOpenQuoteHistory = null, collapsed = false, onToggleCollapsed = null, providerMode = false, isBusinessConversation = false, isArchived = false, exceptionCount = 0 }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language || 'en';
   const { data, loading, error, refresh } = useMoneyContext(conversationId);
@@ -149,10 +149,15 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
           type="button"
           className="msg-money-panel-expand"
           onClick={onToggleCollapsed}
-          aria-label={t('cancellationStats.expandDetails')}
+          aria-label={exceptionCount > 0
+            ? t('msgShell.detailsExceptions', { count: exceptionCount })
+            : t('cancellationStats.expandDetails')}
           title={t('cancellationStats.expandDetails')} data-track-private
         >
           <ChevronLeft size={16} aria-hidden />
+          {exceptionCount > 0 ? (
+            <span className="msg-details-exception-badge" aria-hidden>{exceptionCount}</span>
+          ) : null}
         </button>
       </aside>
     );

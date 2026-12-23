@@ -297,3 +297,57 @@ test('global navigation switches to the existing compact menu before links wrap'
   assert.match(navbar, /whiteSpace:\s*'nowrap'/);
   assert.match(navbarStyles, /max-width:\s*1600px/);
 });
+
+// D-3202 triage shell: rail order, scope counts, Details exceptions.
+import {
+  railConversations,
+  scopeCounts,
+  detailsExceptionCount,
+} from '../src/components/messaging/messengerShellState.js';
+import fs from 'node:fs';
+
+test('avatar rail orders pinned, needs-reply, unread, recent; muted no badge rank', () => {
+  const items = [
+    { id: 'recent', last_message_at: '2026-12-23T10:00:00Z' },
+    { id: 'unread', unread_count: 2, last_message_at: '2026-12-23T09:00:00Z' },
+    { id: 'reply', needs_reply: true, last_message_at: '2026-12-23T08:00:00Z' },
+    { id: 'pinned', is_pinned: true, last_message_at: '2026-12-20T08:00:00Z' },
+    { id: 'muted', is_muted: true, unread_count: 5, last_message_at: '2026-12-23T11:00:00Z' },
+  ];
+  assert.deepEqual(
+    railConversations(items, { userId: 'me' }).map((c) => c.id),
+    ['pinned', 'reply', 'unread', 'muted', 'recent'],
+  );
+});
+
+test('scope counts agree with side classification', () => {
+  const items = [{ id: 1 }, { id: 2 }, { id: 3 }];
+  assert.deepEqual(scopeCounts(items, (c) => (c.id === 3 ? 'customer' : 'helper')),
+    { all: 3, helper: 2, customer: 1 });
+});
+
+test('details exception count uses row facts only', () => {
+  assert.equal(detailsExceptionCount(null), 0);
+  assert.equal(detailsExceptionCount({ needs_reply: false }), 0);
+  assert.equal(detailsExceptionCount({ needs_reply: true }), 1);
+  assert.equal(detailsExceptionCount({ needs_reply: true, booking_status: 'quoted' }), 2);
+  assert.equal(detailsExceptionCount({ booking_status: 'accepted' }), 0);
+});
+
+test('triage shell: 64px rail, focus remembered, details remembered, five locales', () => {
+  const css = fs.readFileSync(new URL('../src/components/messaging/MsgShellV2.css', import.meta.url), 'utf8');
+  assert.match(css, /grid-template-columns: 64px minmax\(300px, 360px\)/);
+  assert.match(css, /is-focus-mode \.messages-inbox-pane/);
+  assert.match(css, /msg-details-exception-badge/);
+  const ws = fs.readFileSync(new URL('../src/components/messaging/MessagingWorkspace.jsx', import.meta.url), 'utf8');
+  assert.match(ws, /oxs:msg-focus-mode:/);
+  assert.match(ws, /oxs:msg-details-open:/);
+  assert.match(ws, /ConversationAvatarRail/);
+  assert.match(ws, /msgShell\.moreFilters/);
+  for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
+    const catalog = JSON.parse(fs.readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), 'utf8'));
+    for (const key of ['avatarRail', 'railUnread', 'focusMode', 'exitFocusMode', 'moreFilters', 'detailsExceptions']) {
+      assert.ok(catalog.msgShell[key], `${lang} msgShell.${key}`);
+    }
+  }
+});

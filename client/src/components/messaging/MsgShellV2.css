@@ -917,3 +917,166 @@ html.dark .messages-page.workspace .msg-help-send:disabled {
     flex-wrap: wrap;
   }
 }
+
+/* ── Triage shell (D-3202): 64px avatar rail, focus mode, Details badge ── */
+.msg-avatar-rail {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .messages-page.workspace .messages-workspace.has-avatar-rail {
+    grid-template-columns: 64px minmax(300px, 360px) minmax(0, 1fr);
+  }
+
+
+  /* Focus mode: inbox collapses away, thread (and Details) take the width.
+     The rail stays so triage and exit never lose their home. */
+  .messages-page.workspace .messages-workspace.has-avatar-rail.is-focus-mode {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+
+
+  .messages-page.workspace .messages-workspace.is-focus-mode .messages-inbox-pane {
+    display: none;
+  }
+
+  .msg-avatar-rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 64px;
+    min-height: 0;
+    padding: 10px 0;
+    border: 1px solid var(--messenger-border);
+    border-radius: 20px;
+    background: var(--messenger-surface);
+    box-shadow: 0 18px 44px rgba(2, 6, 23, 0.14);
+  }
+
+  .msg-avatar-rail-list {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .msg-avatar-rail-btn {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--messenger-text, inherit);
+    cursor: pointer;
+  }
+
+  .msg-avatar-rail-btn.active {
+    border-color: #f97316;
+  }
+
+  .msg-avatar-rail-btn:focus-visible {
+    outline: 2px solid #f97316;
+    outline-offset: 2px;
+  }
+
+  .msg-avatar-rail-avatar {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgba(249, 115, 22, 0.16);
+    font-weight: 700;
+  }
+
+  .msg-avatar-rail-badge {
+    position: absolute;
+    inset-inline-end: -2px;
+    top: -2px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #f97316;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+  }
+
+  .msg-avatar-rail-pin {
+    position: absolute;
+    inset-inline-start: 0;
+    bottom: 0;
+    color: #f97316;
+  }
+
+  .msg-avatar-rail-focus {
+    flex: 0 0 auto;
+    border-radius: 14px;
+    border-color: var(--messenger-border);
+  }
+}
+
+/* Details exception badge: visible short beside the toggle, never
+   tooltip-only, in both the thread header and the collapsed rail. */
+.msg-details-exception-badge {
+  position: absolute;
+  inset-inline-end: -4px;
+  top: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.messages-thread-action-icon,
+.msg-money-panel-expand {
+  position: relative;
+}
+
+.msg-list-scope button em {
+  font-style: normal;
+  margin-inline-start: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(249, 115, 22, 0.16);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+@media (min-width: 1280px) {
+  .messages-page.workspace .messages-workspace.has-avatar-rail.has-context-panel {
+    grid-template-columns: 64px minmax(300px, 360px) minmax(0, 1fr) minmax(300px, 340px);
+  }
+
+  .messages-page.workspace .messages-workspace.has-avatar-rail.has-context-panel.messages-workspace--panel-collapsed {
+    grid-template-columns: 64px minmax(300px, 360px) minmax(0, 1fr) 44px;
+  }
+
+  .messages-page.workspace .messages-workspace.has-avatar-rail.is-focus-mode.has-context-panel {
+    grid-template-columns: 64px minmax(0, 1fr) minmax(300px, 340px);
+  }
+
+  .messages-page.workspace .messages-workspace.has-avatar-rail.is-focus-mode.has-context-panel.messages-workspace--panel-collapsed {
+    grid-template-columns: 64px minmax(0, 1fr) 44px;
+  }
+}
