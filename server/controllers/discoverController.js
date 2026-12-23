@@ -464,7 +464,6 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
               b.profile_slug,
               (b.profile_slug IS NOT NULL AND (
              EXISTS (SELECT 1 FROM helper_profiles hx WHERE hx.profile_slug = b.profile_slug)
-             OR EXISTS (SELECT 1 FROM profile_slug_history hx WHERE hx.slug = b.profile_slug AND hx.profile_type = 'helper')
            )) AS root_slug_ambiguous,
               b.logo_url AS image_url,
               ${BUSINESS_CITY} AS service_city, ${BUSINESS_STATE} AS service_state,
@@ -888,7 +887,6 @@ exports.discoverPopular = async (req, res) => {
               b.profile_slug,
               (b.profile_slug IS NOT NULL AND (
              EXISTS (SELECT 1 FROM helper_profiles hx WHERE hx.profile_slug = b.profile_slug)
-             OR EXISTS (SELECT 1 FROM profile_slug_history hx WHERE hx.slug = b.profile_slug AND hx.profile_type = 'helper')
            )) AS root_slug_ambiguous,
               ${BUSINESS_LAT}::float8 AS lat, ${BUSINESS_LNG}::float8 AS lng,
               ${BUSINESS_CITY} AS service_city, ${BUSINESS_STATE} AS service_state

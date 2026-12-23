@@ -12,6 +12,7 @@ const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
 const { logAdminAction } = require('../services/auditService');
 const { validateRuleInput, ALERTABLE_METRICS } = require('../analytics/metricAlerts');
+const { userContactColumns } = require('../security/contactFields');
 
 // ── Profile ────────────────────────────────────────────────────────────────
 
@@ -31,16 +32,23 @@ async function getMyProfile(req, res, next) {
 async function updateMyProfile(req, res, next) {
   try {
     const { first_name, last_name, phone, preferred_language } = req.body;
+    // D-3100: a supplied phone dual-writes ciphertext + blind index.
+    const contact = phone ? userContactColumns(req.user.id, { phone }) : null;
     const { rows } = await db.query(
       `UPDATE users SET
          first_name = COALESCE($2, first_name),
          last_name = COALESCE($3, last_name),
          phone = COALESCE($4, phone),
+         phone_encrypted = CASE WHEN $4::text IS NULL THEN phone_encrypted ELSE $6 END,
+         phone_blind_index = CASE WHEN $4::text IS NULL THEN phone_blind_index ELSE $7 END,
          preferred_language = COALESCE($5, preferred_language),
          updated_at = NOW()
        WHERE id = $1
        RETURNING id, first_name, last_name, email, phone, preferred_language`,
-      [req.user.id, first_name || null, last_name || null, phone || null, preferred_language || null]
+      [req.user.id, first_name || null, last_name || null,
+        contact ? contact.phone : null, preferred_language || null,
+        contact ? contact.phone_encrypted : null,
+        contact ? contact.phone_blind_index : null]
     );
     res.json(rows[0]);
   } catch (err) { next(err); }

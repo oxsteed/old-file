@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { listSourcingRequests, listSuppliers } from '../../api/logistics';
@@ -6,6 +6,7 @@ import PageShell from '../../components/PageShell';
 import LogisticsLayout from '../../components/logistics/LogisticsLayout';
 import LogisticsStatusPill from '../../components/logistics/LogisticsStatusPill';
 import RequestPreview from '../../components/logistics/RequestPreview';
+import SectionLoadError from '../../components/SectionLoadError';
 import '../../styles/logistics/LogisticsHomePage.css';
 import '../../styles/logistics/LogisticsWorkspaces.css';
 
@@ -27,15 +28,21 @@ export default function SourcingPage() {
   const [tab, setTab] = useState('my-requests');
   const [previewId, setPreviewId] = useState(null);
 
-  useEffect(() => {
-    listSourcingRequests({ limit: 20 })
-      .then((r) => setRequests(r.requests || []))
-      .catch(() => setLoadError(true))
-      .finally(() => setLoadingReqs(false));
-    listSuppliers({ limit: 20 })
-      .then((r) => setSuppliers(r.suppliers || []))
-      .catch(() => {});
+  // D-3082: requests and suppliers settle independently, retry
+  // reruns the exact fetch, and stale rows stay. A failed supplier
+  // read never renders as no suppliers listed.
+  const [suppliersError, setSuppliersError] = useState(false);
+  const loadRequests = useCallback(async () => {
+    setLoadingReqs(true);
+    try { const r = await listSourcingRequests({ limit: 20 }); setRequests(r.requests || []); setLoadError(false); }
+    catch { setLoadError(true); }
+    finally { setLoadingReqs(false); }
   }, []);
+  const loadSuppliers = useCallback(async () => {
+    try { const r = await listSuppliers({ limit: 20 }); setSuppliers(r.suppliers || []); setSuppliersError(false); }
+    catch { setSuppliersError(true); }
+  }, []);
+  useEffect(() => { loadRequests(); loadSuppliers(); }, [loadRequests, loadSuppliers]);
 
   const TABS = [
     { key: 'my-requests', label: tx('logistics.sourcing.myRequests', 'My Requests') },
@@ -87,7 +94,7 @@ export default function SourcingPage() {
                     <h2>{tx('logistics.workspace.dataError.title', 'Data unavailable')}</h2>
                     <p>{tx('logistics.sourcing.error', "We couldn't load your sourcing requests right now. Please try again.")}</p>
                   </div>
-                  <button type="button" className="lx-btn-secondary" onClick={() => window.location.reload()} data-track="ui.7e3ec538d9.2">
+                  <button type="button" className="lx-btn-secondary" onClick={loadRequests} data-track="ui.7e3ec538d9.2">
                     {tx('logistics.workspace.dataError.retry', 'Try again')}
                   </button>
                 </div>
@@ -163,6 +170,7 @@ export default function SourcingPage() {
 
           {tab === 'suppliers' && (
             <div role="tabpanel" className="lx-campaign-grid">
+              {suppliersError && <SectionLoadError compact onRetry={loadSuppliers} />}
               {suppliers.map((s) => (
                 <div key={s.id} className="lx-card">
                   <div className="lx-item-card-head lx-mb-4">
@@ -189,7 +197,7 @@ export default function SourcingPage() {
                   )}
                 </div>
               ))}
-              {suppliers.length === 0 && (
+              {suppliers.length === 0 && !suppliersError && (
                 <div className="lx-empty">
                   <div className="lx-empty-icon" aria-hidden="true">🏭</div>
                   <p>{tx('logistics.sourcing.noSuppliers', 'No suppliers listed yet.')}</p>

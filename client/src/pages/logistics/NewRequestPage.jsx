@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
@@ -7,6 +7,7 @@ import { listLanes, checkLaneAccess } from '../../api/logistics';
 import PageShell from '../../components/PageShell';
 import LogisticsLayout from '../../components/logistics/LogisticsLayout';
 import UnsavedChangesGuard from '../../components/logistics/UnsavedChangesGuard';
+import SectionLoadError from '../../components/SectionLoadError';
 import toast from 'react-hot-toast';
 import QuickCompose, { QuickModeToggle } from '../../components/quick/QuickCompose';
 import '../../styles/logistics/LogisticsHomePage.css';
@@ -79,21 +80,33 @@ export default function NewRequestPage() {
     custom_mfg: false, deadline: '', notes: '',
   });
 
-  useEffect(() => {
-    listLanes().then((r) => setLanes(r.data || [])).catch(() => {});
+  // D-3082: lanes and lane access settle independently. Failure is
+  // named with retry and keeps stale rows; unknown lane access
+  // blocks advancing instead of reading as allowed.
+  const [lanesError, setLanesError] = useState(false);
+  const [laneAccessError, setLaneAccessError] = useState(false);
+  const [laneAccessRetry, setLaneAccessRetry] = useState(0);
+  const loadLanes = useCallback(async () => {
+    try { const r = await listLanes(); setLanes(r.data || []); setLanesError(false); }
+    catch { setLanesError(true); }
   }, []);
+  useEffect(() => { loadLanes(); }, [loadLanes]);
 
   useEffect(() => {
     if (!form.lane_id || !user) {
       setLaneAccess(null);
+      setLaneAccessError(false);
       return;
     }
+    let cancelled = false;
     checkLaneAccess(form.lane_id, {
       role: user.role,
       country: form.destination_country || user.country_code || '',
       business_verified: String(Boolean(user.business_verified || user.is_business_verified)),
-    }).then((res) => setLaneAccess(res.data || null)).catch(() => setLaneAccess(null));
-  }, [form.lane_id, form.destination_country, user]);
+    }).then((res) => { if (!cancelled) { setLaneAccess(res.data || null); setLaneAccessError(false); } })
+      .catch(() => { if (!cancelled) setLaneAccessError(true); });
+    return () => { cancelled = true; };
+  }, [form.lane_id, form.destination_country, user, laneAccessRetry]);
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -118,8 +131,8 @@ export default function NewRequestPage() {
       const r = await createSourcingRequest(data);
       toast.success(tx('logistics.requests.created', 'Sourcing request submitted!'));
       navigate(`/logistics/requests/${r.data.id}`);
-    } catch (err) {
-      toast.error(err.response?.data?.message || err.message);
+    } catch {
+      toast.error(t('logistics.marketplace.error'));
     } finally {
       setSubmitting(false);
     }
@@ -303,7 +316,9 @@ export default function NewRequestPage() {
                       </option>
                     ))}
                   </select>
+                  {lanesError && <SectionLoadError compact onRetry={loadLanes} />}
                 </div>
+                {laneAccessError && <SectionLoadError compact onRetry={() => setLaneAccessRetry((n) => n + 1)} />}
                 {lane && (
                   <div className="lx-callout lx-mb-4">
                     <strong>{tx('logistics.requests.laneChecks', 'Lane access and approval checks')}</strong>
@@ -347,7 +362,7 @@ export default function NewRequestPage() {
                 </div>
                 <div className="lx-btn-row lx-mt-6">
                   <button type="button" className="lx-btn-secondary" onClick={() => setStep(1)} data-track="ui.7c5201362b.5">← {tx('common.back', 'Back')}</button>
-                  <button type="button" className="lx-btn-primary" disabled={laneAccess?.allowed === false} onClick={() => setStep(3)} data-track="ui.7c5201362b.6">{tx('common.next', 'Next')} →</button>
+                  <button type="button" className="lx-btn-primary" disabled={laneAccess?.allowed === false || laneAccessError} onClick={() => setStep(3)} data-track="ui.7c5201362b.6">{tx('common.next', 'Next')} →</button>
                 </div>
               </>
             )}

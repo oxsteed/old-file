@@ -42,7 +42,7 @@ const { readDeviceFingerprint } = require('../utils/deviceFingerprint'); // Revi
 const { normalizeStoredPublicUrl } = require('../utils/storage');
 const { issueBearerToken, bearerTokenCandidates, isStoredBearerHash } = require('../security/bearerTokens');
 const { blindIndex } = require('../utils/blindIndex');
-const { userContactBlindIndexes, userEmailBlindIndex } = require('../security/contactFields');
+const { generateUserId, userContactColumns, userEmailBlindIndex } = require('../security/contactFields');
 const { liftExpiredSuspension } = require('../utils/suspension');
 const {
   isValidReferralLinkCode,
@@ -1849,6 +1849,10 @@ async function verifyRegistrationOTP(req, res) {
       : (pending.role && ['customer', 'helper'].includes(pending.role) ? pending.role : 'customer');
     const pendingRole = derivedRole;
 
+    // D-3100: plaintext, ciphertext and blind indexes from one helper.
+    const contact = userContactColumns(generateUserId(), {
+      email: pending.email, phone: pending.phone,
+    });
     const userResult = await withTransaction(pool, async (client) => {
       const result = await client.query(
         `INSERT INTO users (
@@ -1859,7 +1863,8 @@ async function verifyRegistrationOTP(req, res) {
            trial_started_at, trial_ends_at, referred_by,
            onboarding_status, onboarding_completed, profile_completed, tier_selected, terms_accepted,
            contact_completed, membership_tier, default_mode, signup_device_fingerprint,
-           email_blind_index, phone_blind_index
+           email_blind_index, phone_blind_index,
+           id, email_encrypted, phone_encrypted
          ) VALUES (
            $1,$2,$3,$4,$5,$6,$7,$8,$9,
            $10,$11,
@@ -1867,19 +1872,21 @@ async function verifyRegistrationOTP(req, res) {
            $13,$14,$15,$16,$17,
            $18,$19,$20,
            'onboarding_complete', TRUE, TRUE, TRUE, TRUE,
-           TRUE, 'tier1', $22, $23, $24, $25
+           TRUE, 'tier1', $22, $23, $24, $25, $26, $27, $28
          ) RETURNING *`,
         [
-          pending.email, pending.password_hash, pending.first_name, pending.last_name, pending.phone, pending.zip_code,
+          contact.email, pending.password_hash, pending.first_name, pending.last_name, contact.phone, pending.zip_code,
           cityU, stateU, addr1,
           countryU, preferredCurrency,
           pending.age_confirmed,
           pending.terms_accepted_at, pending.terms_version, pending.terms_acceptance_ip, pending.terms_acceptance_ua, referralCode,
           trial_started_at, trial_ends_at, referrerId,
           pendingRole, pendingDefaultMode, pending.signup_device_fingerprint || null,
-          // D-2862: contact blind indexes from birth.
-          userContactBlindIndexes(pending.email, pending.phone).email_blind_index,
-          userContactBlindIndexes(pending.email, pending.phone).phone_blind_index,
+          contact.email_blind_index,
+          contact.phone_blind_index,
+          contact.id,
+          contact.email_encrypted,
+          contact.phone_encrypted,
         ]
       );
       const growthRole = ['customer', 'helper'].includes(pendingRole) ? pendingRole : 'customer';
@@ -2497,15 +2504,26 @@ async function updateProfile(req, res) {
       phoneChanged = digits(phone) !== digits(phoneRows[0] && phoneRows[0].phone);
     }
 
+    // D-3100: a supplied phone dual-writes ciphertext + blind index;
+    // an omitted phone (NULL) keeps the existing representations.
+    const contact = phone
+      ? userContactColumns(req.user.id, { phone })
+      : null;
     const setFragments = [
       'phone = COALESCE($1, phone)',
+      'phone_encrypted = CASE WHEN $1::text IS NULL THEN phone_encrypted ELSE $4 END',
+      'phone_blind_index = CASE WHEN $1::text IS NULL THEN phone_blind_index ELSE $5 END',
       'display_name_preference = COALESCE($2, display_name_preference)',
       'preferred_language = COALESCE($3, preferred_language)',
     ];
     if (phoneChanged) {
       setFragments.push('phone_verified = FALSE', 'phone_verified_at = NULL');
     }
-    const updateParams = [phone || null, pref || null, preferredLang || null];
+    const updateParams = [
+      contact ? contact.phone : null, pref || null, preferredLang || null,
+      contact ? contact.phone_encrypted : null,
+      contact ? contact.phone_blind_index : null,
+    ];
     if (bioValue !== undefined) {
       setFragments.push(`bio = $${updateParams.length + 1}`);
       updateParams.push(bioValue || null);
@@ -2843,9 +2861,11 @@ async function confirmEmailChange(req, res, next) {
       if (confirmed.old && confirmed.new) {
         // Both sides confirmed: apply the change atomically and clear the
         // pending state so neither link can be replayed.
+        const contact = userContactColumns(req.user.id, { email: user.pending_email });
         await client.query(
           `UPDATE users
            SET email = $1,
+               email_encrypted = $4,
                email_blind_index = $3,
                email_verified = TRUE,
                pending_email = NULL,
@@ -2856,7 +2876,7 @@ async function confirmEmailChange(req, res, next) {
                email_change_new_confirmed_at = NULL,
                updated_at = NOW()
            WHERE id = $2`,
-          [user.pending_email, req.user.id, userEmailBlindIndex(user.pending_email)],
+          [contact.email, req.user.id, contact.email_blind_index, contact.email_encrypted],
         );
         return { applied: true, oldEmail: user.email, newEmail: user.pending_email };
       }

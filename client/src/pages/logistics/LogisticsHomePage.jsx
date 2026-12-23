@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
@@ -7,6 +7,7 @@ import PageShell from '../../components/PageShell';
 import PageMeta from '../../components/PageMeta';
 import LogisticsLayout from '../../components/logistics/LogisticsLayout';
 import CampaignBrowser from '../../components/logistics/CampaignBrowser';
+import SectionLoadError from '../../components/SectionLoadError';
 import {
   isBusinessProcurementEligibleMembership,
 } from '../../utils/logisticsWorkspaces';
@@ -32,23 +33,23 @@ export default function LogisticsHomePage() {
     businesses: [],
   });
 
-  useEffect(() => {
+  // D-3082: a failed business-access read is named with retry and
+  // keeps stale access; it never renders as having no eligible
+  // business.
+  const [businessAccessError, setBusinessAccessError] = useState(false);
+  const loadBusinessAccess = useCallback(async () => {
     if (!user) return;
-    let cancelled = false;
-    getBusinessProcurementAccess()
-      .then((res) => {
-        if (cancelled) return;
-        const businesses = Array.isArray(res?.businesses) ? res.businesses : [];
-        setBusinessAccess({
-          businesses,
-          eligibleBusinesses: businesses.filter(isBusinessProcurementEligibleMembership),
-        });
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
+    try {
+      const res = await getBusinessProcurementAccess();
+      const businesses = Array.isArray(res?.businesses) ? res.businesses : [];
+      setBusinessAccess({
+        businesses,
+        eligibleBusinesses: businesses.filter(isBusinessProcurementEligibleMembership),
+      });
+      setBusinessAccessError(false);
+    } catch { setBusinessAccessError(true); }
   }, [user]);
+  useEffect(() => { loadBusinessAccess(); }, [loadBusinessAccess]);
 
   return (
     <PageShell>
@@ -77,6 +78,7 @@ export default function LogisticsHomePage() {
             </Link>
           </div>
 
+          {businessAccessError && <SectionLoadError compact onRetry={loadBusinessAccess} />}
           {/* ── Campaign browsing ── */}
           <CampaignBrowser />
 

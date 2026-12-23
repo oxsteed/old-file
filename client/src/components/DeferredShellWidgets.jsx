@@ -57,7 +57,7 @@ export function DeferredSupportWidget() {
   return (
     <button
       type="button"
-      className="fixed right-5 bottom-5 z-50 rounded-full bg-solid-orange px-4 py-3 text-sm font-semibold text-on-solid"
+      className="fixed end-5 bottom-[4.75rem] lg:bottom-5 z-40 min-h-[44px] rounded-full bg-solid-orange px-4 py-3 text-sm font-semibold text-on-solid"
       onClick={() => {
         setRequest({});
         setReady(true);

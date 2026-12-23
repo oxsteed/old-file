@@ -10,17 +10,17 @@
   ],
   "summary": {
    "tables": 1678,
-   "columns": 20727,
+   "columns": 20729,
    "jsonbColumns": 549,
    "byClass": {
     "O1": 14799,
-    "S1": 327,
+    "S1": 329,
     "S3": 4504,
     "S2": 1097
    },
    "byProtection": {
     "plaintext-justified": 14799,
-    "encrypted": 45,
+    "encrypted": 47,
     "plaintext-debt": 5621,
     "hashed": 259,
     "never-stored": 3
@@ -112171,7 +112171,7 @@
    "email": [
     "S2",
     "plaintext-debt",
-    "phase2-contact: blind index live (D-2862); encrypt at the full dual-read cutover"
+    "phase2-contact: dual-write leg 1 live (D-3100), every writer persists email_encrypted + email_blind_index with plaintext; leg 2 migrates reads, then plaintext drops after sweeper proof"
    ],
    "email_blind_index": [
     "S2",
@@ -112202,6 +112202,11 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "email_encrypted": [
+    "S1",
+    "encrypted",
+    "v2 envelope via utils/encryption; legacy v1 swept by rotation sweeper"
    ],
    "email_verification_expires": [
     "O1",
@@ -112396,7 +112401,7 @@
    "phone": [
     "S2",
     "plaintext-debt",
-    "phase2-contact: blind index live (D-2862); encrypt at the full dual-read cutover"
+    "phase2-contact: dual-write leg 1 live (D-3100), every writer persists phone_encrypted + phone_blind_index with plaintext; leg 2 migrates reads, then plaintext drops after sweeper proof"
    ],
    "phone_blind_index": [
     "S2",
@@ -112407,6 +112412,11 @@
     "S2",
     "plaintext-debt",
     "phase2-contact: field-encrypt per spec section 6"
+   ],
+   "phone_encrypted": [
+    "S1",
+    "encrypted",
+    "v2 envelope via utils/encryption; legacy v1 swept by rotation sweeper"
    ],
    "phone_number": [
     "S2",

@@ -5,6 +5,7 @@ import api from '../../api/axios';
 import { formatMoney, toMinor } from '../../shared/money.js';
 import usePaymentLayersConfig from '../../hooks/usePaymentLayersConfig';
 import CreditPayoutDestinations from './CreditPayoutDestinations';
+import SectionLoadError from '../SectionLoadError';
 import {
   CANCELABLE_CASHOUT_STATUSES, OPEN_DISPUTE_STATUSES, formatDay, newIdempotencyKey, reasonMessage,
 } from './creditLicenceClient';
@@ -35,18 +36,48 @@ export default function CreditCashoutPanel() {
   const attemptKey = useRef(null);
   const disputeKey = useRef(null);
 
-  const load = useCallback(() => {
+  // D-3081: eligibility, cash-outs, destinations, and disputes settle
+  // independently. Failure is named with retry, stale rows stay, and
+  // no failed read renders as no destinations, no history, or a
+  // vanished panel. Money actions stay blocked while eligibility or
+  // destination state is unknown.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const markSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: true }));
+  const clearSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: false }));
+  const loadEligibility = useCallback(async () => {
     if (!enabled) return;
-    api.get('/payment-layers/cashout/eligibility').then(({ data }) => setEligibility(data)).catch(() => setEligibility(null));
-    api.get('/payment-layers/cashout').then(({ data }) => setCashouts(data.cashouts || [])).catch(() => {});
-    api.get('/payment-layers/payout-destinations').then(({ data }) => {
+    try { const { data } = await api.get('/payment-layers/cashout/eligibility'); setEligibility(data); clearSectionError('eligibility'); }
+    catch { markSectionError('eligibility'); }
+  }, [enabled]);
+  const loadCashouts = useCallback(async () => {
+    if (!enabled) return;
+    try { const { data } = await api.get('/payment-layers/cashout'); setCashouts(data.cashouts || []); clearSectionError('cashouts'); }
+    catch { markSectionError('cashouts'); }
+  }, [enabled]);
+  const loadDestinations = useCallback(async () => {
+    if (!enabled) return;
+    try {
+      const { data } = await api.get('/payment-layers/payout-destinations');
       setDestinations(data.destinations || []);
       if (Number.isFinite(Number(data.cooling_off_days))) setCoolingOffDays(Number(data.cooling_off_days));
-    }).catch(() => {});
-    api.get('/payment-layers/cashout/disputes').then(({ data }) => setDisputes(data.disputes || [])).catch(() => {});
+      clearSectionError('destinations');
+    } catch { markSectionError('destinations'); }
   }, [enabled]);
+  const loadDisputes = useCallback(async () => {
+    if (!enabled) return;
+    try { const { data } = await api.get('/payment-layers/cashout/disputes'); setDisputes(data.disputes || []); clearSectionError('disputes'); }
+    catch { markSectionError('disputes'); }
+  }, [enabled]);
+  const load = useCallback(() => {
+    loadEligibility(); loadCashouts(); loadDestinations(); loadDisputes();
+  }, [loadEligibility, loadCashouts, loadDestinations, loadDisputes]);
   useEffect(() => { load(); }, [load]);
-  if (!enabled || !eligibility) return null;
+  if (!enabled) return null;
+  if (!eligibility) {
+    return sectionErrors.eligibility
+      ? <SectionLoadError compact onRetry={loadEligibility} />
+      : null;
+  }
 
   const currency = eligibility.currency || 'USD';
   const lang = i18n.language;
@@ -125,6 +156,7 @@ export default function CreditCashoutPanel() {
   return (
     <section className="ox-credit-panel ox-licence-panel" aria-labelledby="cashout-h" dir={i18n.dir?.()}>
       <div className="ox-credit-panel-heading"><div><h2 id="cashout-h">{t('paymentRail.cashout.title')}</h2></div></div>
+      {sectionErrors.eligibility && <SectionLoadError compact onRetry={loadEligibility} />}
       <p className="ox-credit-panel-copy">{t('paymentRail.cashout.rules', { days: eligibility.hold_days })}</p>
       {!eligibility.available && eligibility.reason && <p className="ox-credit-panel-copy" role="status">{t(`paymentRail.reasons.${eligibility.reason}`, { defaultValue: t('paymentRail.genericError') })}</p>}
       {eligibility.currency && <p className="ox-credit-panel-copy">{t('paymentRail.cashout.available', { amount: fmt(eligibility.available_minor) })}</p>}
@@ -132,7 +164,9 @@ export default function CreditCashoutPanel() {
       <div className="ox-licence-body">
         {eligibility.currency && (
           <div id="credit-payout-destinations">
+          {sectionErrors.destinations && <SectionLoadError compact onRetry={loadDestinations} />}
           <CreditPayoutDestinations
+            loadError={Boolean(sectionErrors.destinations)}
             destinations={destinations}
             coolingOffDays={coolingOffDays}
             defaultCountry={eligibility.country}
@@ -145,7 +179,7 @@ export default function CreditCashoutPanel() {
         {eligibility.available && (
           <form className="ox-licence-form" onSubmit={submit} aria-labelledby="cashout-form-h">
             <h3 id="cashout-form-h">{t('paymentRail.cashout.submit')}</h3>
-            {usable.length === 0 && <p className="ox-licence-copy" role="status">{t('paymentRail.cashout.noVerifiedDestination')}</p>}
+            {usable.length === 0 && !sectionErrors.destinations && <p className="ox-licence-copy" role="status">{t('paymentRail.cashout.noVerifiedDestination')}</p>}
             <label><span>{t('paymentRail.cashout.amount', { currency })}</span>
               <input inputMode="decimal" dir="ltr" value={value} disabled={Boolean(stepup)} onChange={(e) => { setValue(e.target.value); attemptKey.current = null; }} /></label>
             <label><span>{t('paymentRail.cashout.payTo')}</span>
@@ -158,7 +192,7 @@ export default function CreditCashoutPanel() {
             )}
             {needsStepup && !stepup && <p className="ox-licence-copy" role="note">{t('paymentRail.cashout.stepupNeeded')}</p>}
             {!stepup && (
-              <button type="submit" disabled={busy || !minor || minor <= 0 || !destinationId}>{t('paymentRail.cashout.submit')}</button>
+              <button type="submit" disabled={busy || !minor || minor <= 0 || !destinationId || sectionErrors.destinations || sectionErrors.eligibility}>{t('paymentRail.cashout.submit')}</button>
             )}
           </form>
         )}
@@ -176,9 +210,10 @@ export default function CreditCashoutPanel() {
           </form>
         )}
 
-        {cashouts.length > 0 && (
+        {(cashouts.length > 0 || sectionErrors.cashouts) && (
           <div className="ox-licence-block" aria-labelledby="cashout-history-h">
             <h3 id="cashout-history-h">{t('paymentRail.cashout.history')}</h3>
+            {sectionErrors.cashouts && <SectionLoadError compact onRetry={loadCashouts} />}
             <ul className="ox-licence-list">
               {cashouts.map((c) => {
                 const open = openDisputeFor(c.id);
@@ -216,9 +251,10 @@ export default function CreditCashoutPanel() {
           </form>
         )}
 
-        {disputes.length > 0 && (
+        {(disputes.length > 0 || sectionErrors.disputes) && (
           <div className="ox-licence-block" aria-labelledby="cashout-disputes-h">
             <h3 id="cashout-disputes-h">{t('paymentRail.cashout.disputesTitle')}</h3>
+            {sectionErrors.disputes && <SectionLoadError compact onRetry={loadDisputes} />}
             <ul className="ox-licence-list">
               {disputes.map((d) => (
                 <li key={d.id}>
