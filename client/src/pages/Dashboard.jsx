@@ -1181,11 +1181,11 @@ export default function Dashboard() {
                 <div>
                   <p className="text-[10px] uppercase tracking-widest text-fg-gray-muted font-bold mb-1">{t('dashboard.summary.netThisMonth')}</p>
                   <p className={`text-2xl font-black tracking-tight ${life.summary?.net_this_month >= 0 ? 'text-fg-emerald-muted' : 'text-fg-red-muted'}`}>
-                    ${life.summary?.net_this_month?.toLocaleString() || '0'}
+                    {life.summary ? `$${life.summary.net_this_month?.toLocaleString() || '0'}` : '—'}
                   </p>
                 </div>
                 <p className="text-[10px] text-fg-gray font-medium mt-2 group-hover:text-fg-orange-muted transition-colors">
-                  {t('dashboard.summary.inOut', { in: life.summary?.total_in?.toLocaleString() || '0', out: life.summary?.total_out?.toLocaleString() || '0' })}
+                  {life.summary ? t('dashboard.summary.inOut', { in: life.summary.total_in?.toLocaleString() || '0', out: life.summary.total_out?.toLocaleString() || '0' }) : t('common.loading')}
                 </p>
               </Card>
             </button>
@@ -1214,11 +1214,11 @@ export default function Dashboard() {
                 <div>
                   <p className="text-[10px] uppercase tracking-widest text-fg-gray-muted font-bold mb-1">{t('dashboard.summary.thisWeek')}</p>
                   <p className="text-2xl font-black text-fg-white tracking-tight">
-                    {life.summary?.overdue_tasks || 0}
+                    {life.summary ? life.summary.overdue_tasks || 0 : '—'}
                   </p>
                 </div>
                 <p className="text-[10px] text-fg-gray font-medium mt-2 group-hover:text-fg-orange-muted transition-colors">
-                  {life.summary?.overdue_tasks > 0 
+                  {!life.summary ? t('common.loading') : life.summary.overdue_tasks > 0
                     ? t('dashboard.summary.overdueTasks', { count: life.summary.overdue_tasks })
                     : t('dashboard.summary.allOnTrack')}
                 </p>
@@ -1234,7 +1234,7 @@ export default function Dashboard() {
                   </p>
                 </div>
                 <p className="text-[10px] text-fg-gray font-medium mt-2 group-hover:text-fg-orange-muted transition-colors">
-                  {t('dashboard.summary.activeGoals', { count: life.summary?.active_goals || 0 })}
+                  {life.summary ? t('dashboard.summary.activeGoals', { count: life.summary.active_goals || 0 }) : t('common.loading')}
                 </p>
               </Card>
             </button>

@@ -3801,15 +3801,15 @@ function MaintenanceRequestsTab({ businessId, data, currency, onRefresh, onUpdat
                 <article className="bh-maint-card" key={request.id}>
                   <div className="bh-maint-main">
                     <div>
-                      <span className={`bh-status-badge bh-status-${request.status}`}>{request.status.replaceAll('_', ' ')}</span>
+                      <span className={`bh-status-badge bh-status-${request.status}`}>{['reported','acknowledged','scheduled','in_progress','completed','cancelled','closed'].includes(request.status) ? t(`businessHub.rooms.status_${request.status}`) : t('businessHub.rooms.statusUnknown')}</span>
                       <h3>{request.title}</h3>
                       <p>{request.description}</p>
                     </div>
                     <div className="bh-maint-meta">
-                      <span>{request.issue_category}</span>
-                      <span>{request.urgency}</span>
+                      <span>{['plumbing','electrical','hvac','appliance','structural','cleaning','other'].includes(request.issue_category) ? t(`businessHub.rooms.category_${request.issue_category}`) : t('businessHub.rooms.category_other')}</span>
+                      <span>{['low','normal','high','urgent','emergency'].includes(request.urgency) ? t(`businessHub.rooms.urgency_${request.urgency}`) : t('businessHub.rooms.urgency_normal')}</span>
                       <span>{fmtDate(request.created_at)}</span>
-                      {request.unit_label && <span>Unit {request.unit_label}</span>}
+                      {request.unit_label && <span>{t('businessHub.rooms.unitLabel', { unit: request.unit_label })}</span>}
                       {request.job_id && <Link to={`/jobs/${request.job_id}`}>{t('businessHub.rooms.jobCreated')}</Link>}
                     </div>
                   </div>
@@ -3875,7 +3875,7 @@ function MaintenanceRequestsTab({ businessId, data, currency, onRefresh, onUpdat
                       {t('businessHub.rooms.billTo')}
                       <select value={draft.billable_party || 'owner'} onChange={(e) => patchDraft(request.id, { billable_party: e.target.value })}>
                         {['owner', 'tenant', 'hoa', 'internal'].map((value) => (
-                          <option key={value} value={value}>{value}</option>
+                          <option key={value} value={value}>{t(`businessHub.rooms.billableParty_${value}`)}</option>
                         ))}
                       </select>
                     </label>

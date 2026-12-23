@@ -370,19 +370,21 @@ const FilterPanel = ({ selectedCategory, selectedMinPrice, selectedMaxPrice, onC
 };
 
 // ── Empty state ───────────────────────────────────────────────────────────────
-const EmptyState = ({ onReset }) => {
+const EmptyState = ({ onReset, hasFilters }) => {
   const { t } = useTranslation();
   return (
     <div className="text-center py-16">
       <ShoppingCart className="w-12 h-12 text-fg-gray mx-auto mb-4" />
       <h3 className="text-xl font-semibold text-fg-white mb-2">{t('marketplace.noProducts')}</h3>
-      <p className="text-fg-gray-muted mb-6">{t('marketplace.tryDifferentFilters')}</p>
-      <button
-        onClick={onReset}
-        className="px-6 py-2.5 rounded-xl bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-medium text-sm transition-colors" data-track="ui.038c715468.13"
-      >
-        {t('marketplace.clearAll')}
-      </button>
+      <p className="text-fg-gray-muted mb-6">{t(hasFilters ? 'marketplace.tryDifferentFilters' : 'marketplace.noProductsYet')}</p>
+      {hasFilters && (
+        <button
+          onClick={onReset}
+          className="px-6 py-2.5 rounded-xl bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-medium text-sm transition-colors" data-track="ui.038c715468.13"
+        >
+          {t('marketplace.clearAll')}
+        </button>
+      )}
     </div>
   );
 };
@@ -668,7 +670,7 @@ export default function ProductMarketplacePage() {
                 ))}
               </div>
             ) : allProducts.length === 0 ? (
-              <EmptyState onReset={handleClearAllFilters} />
+              <EmptyState onReset={handleClearAllFilters} hasFilters={activeFilterCount > 0} />
             ) : (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5" role="list">

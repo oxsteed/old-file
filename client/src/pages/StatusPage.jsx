@@ -80,9 +80,11 @@ export default function StatusPage() {
 
   const overallStatus = useMemo(() => {
     if (lastUpdated && nowTick - new Date(lastUpdated).getTime() > 3 * 60 * 1000) return 'unknown';
-    if (checks.some((check) => check.status === 'checking')) return 'checking';
+    // D-2967: a known outage or degradation outranks checks still running;
+    // the headline never says "checking" over a component already down.
     if (checks.some((check) => check.critical && check.status === 'outage')) return 'outage';
     if (checks.some((check) => check.status === 'degraded' || check.status === 'outage')) return 'degraded';
+    if (checks.some((check) => check.status === 'checking')) return 'checking';
     if (checks.some((check) => check.status === 'unknown')) return 'unknown';
     return 'operational';
   }, [checks, lastUpdated, nowTick]);

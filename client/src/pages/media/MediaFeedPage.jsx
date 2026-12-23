@@ -105,8 +105,8 @@ export default function MediaFeedPage() {
       <MediaNeighborhoodArt className="media-welcome-homes" />
       {!user && <MediaNeighborhoodArt kind="people" className="media-welcome-people" />}
       <div className="media-welcome-copy">
-        <h2 className="media-desktop-welcome-title">{t(tab === 'following' ? 'media.feed.followingEmptyHeading' : tab === 'mine' ? 'media.landing.noPosts' : 'media.landing.goodThings')}</h2>
-        <h2 className="media-mobile-welcome-title">{t(tab === 'following' ? 'media.feed.followingEmptyHeading' : tab === 'mine' ? 'media.landing.noPosts' : user ? 'media.landing.sayHello' : 'media.landing.goodThings')}</h2>
+        <h2 className="media-desktop-welcome-title">{t(tab === 'following' ? 'media.feed.followingEmptyHeading' : tab === 'mine' ? 'media.landing.noPosts' : 'media.feed.emptyHeading')}</h2>
+        <h2 className="media-mobile-welcome-title">{t(tab === 'following' ? 'media.feed.followingEmptyHeading' : tab === 'mine' ? 'media.landing.noPosts' : 'media.feed.emptyHeading')}</h2>
         <p>{tab === 'following' ? t('media.feed.followingEmptyDescription') : user
           ? <><span className="media-desktop-label">{t('media.landing.welcomeDesktopDescription')}</span><span className="media-mobile-label">{t('media.landing.shareNearby', { city: resolvedLocation.city?.replace(/\b\p{L}/gu, letter => letter.toLocaleUpperCase()) || t('media.landing.yourCommunity') })}</span></>
           : <><span className="media-desktop-label">{t('media.landing.discoverUpdates')}</span><span className="media-mobile-label">{t('media.landing.welcomeGuestPhoneDescription')}</span></>}</p>

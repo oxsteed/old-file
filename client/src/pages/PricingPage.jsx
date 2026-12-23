@@ -203,6 +203,9 @@ export default function PricingPage() {
               <>
                 <div className="pricing-page__row"><span>{t('pricingPage.customerPays')}</span><strong>{fmtMinor(quote.customerPaysMinor, currency, locale)}</strong></div>
                 <div className="pricing-page__row"><span>{t('pricingPage.oxsteedFee')}</span><strong>{fmtMinor(quote.feeMinor, currency, locale)}</strong></div>
+                {quote.rateBps != null && <div className="pricing-page__row"><span>{t('pricingPage.quoteRate')}</span><strong>{rateText(quote.rateBps)}</strong></div>}
+                {quote.minimumFeeApplied && <p>{t('pricingPage.quoteMinimum')}</p>}
+                {quote.feeCapped && <p>{t('pricingPage.quoteCapped')}</p>}
                 <div className="pricing-page__row"><span>{t('pricingPage.sellerReceives')}</span><strong>{fmtMinor(quote.sellerReceivesMinor, currency, locale)}</strong></div>
                 {quote.cashbackMinor > 0 && (
                   <div className="pricing-page__row"><span>{t('pricingPage.cashbackEstimate')}</span><strong>{fmtMinor(quote.cashbackMinor, currency, locale)}</strong></div>

@@ -141,3 +141,35 @@ Recorded in the pull request receipt: gate test, browser fixture,
 full server suite, and CI on the exact head. No merge, deploy, or
 live-data action was taken; merging into `backup` waits for the
 coordinator.
+
+## Expanded findings (same day, second review)
+
+- D-2965: empty is honest about why. Unfiltered empty states (Shop,
+  Jobs, Tools, Careers, Companies, Media) no longer blame filters or
+  offer a clear-filters control that does nothing; duplicate clear and
+  browse-all controls that ran the same reset were deleted, as were the
+  duplicate post-a-job and list-a-tool links inside empty states. A map
+  without a key lists its places instead of only claiming unavailable.
+- D-2966: loading is not zero. Dashboard summary tiles show a dash and
+  a loading label until the summary exists, never $0 or all-on-track.
+- D-2967: identity and status never contradict themselves. The footer
+  Springfield fallback is presented as the brand home, not the
+  visitor's location. The status headline ranks a known outage or
+  degradation above checks still running. The pricing calculator shows
+  its rate, minimum, and cap next to the fee so it cannot appear to
+  contradict the rate card (jobs 7.1%), and the retail channel label is
+  a label again, not a sentence. Business Hub maintenance status,
+  category, urgency, bill-to, and unit labels are translated.
+- D-2968: Verify is completable or it does not offer the control. Both
+  Verify pages render inside the shell with navigation, footer, and a
+  real page title; controls have button affordance and 44px targets.
+  Enrollment has no false Haiti default, validates age on the client
+  exactly as the server gate does (adults only), and stays disabled
+  until the form can complete. Web recovery offers only the station
+  procedure, the one method that can complete from the web; face and
+  trusted-person recovery start in person and the page says so.
+  Secondary list failures warn instead of reading as empty, a
+  non-active identity warns that credentials may not verify, unknown
+  tiers render as unknown, and the products page states the invite
+  access path honestly with a support route. No legal or live identity
+  behavior changed.

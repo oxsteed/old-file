@@ -184,6 +184,31 @@ test('audited regressions stay fixed', async () => {
   const footerCss = await read('src/styles/FooterPages.css');
   assert.ok(footerCss.includes('--info-solid: var(--color-action'), 'footer pages: solid buttons use the action token');
   assert.ok(!/\.ox-info-btn\.primary \{[^}]*--info-accent/.test(footerCss), 'footer pages: primary button contrast');
+  const verify = await read(REGISTRY['/verify']);
+  assert.ok(verify.includes('<PageShell>') && verify.includes('<PageMeta'), 'verify: navigation and title');
+  assert.ok(!verify.includes("countryCode: 'HT'"), 'verify: no false country default');
+  assert.ok(verify.includes('disabled={!enrollReady}'), 'verify: enroll disabled until completable');
+  assert.ok(verify.includes('dobAge < 18'), 'verify: client age validation matches server gate');
+  assert.ok(!verify.includes('<option value="face_pin">'), 'verify: web recovery only offers completable method');
+  assert.ok(verify.includes('identityDegradedWarning'), 'verify: degraded identity warns');
+  const verifyCss = await read('src/pages/OxsteedVerifyPage.css');
+  assert.ok(verifyCss.includes('min-height: 44px'), 'verify: button affordance and targets');
+
+  const pricingQuote = pricing;
+  assert.ok(pricingQuote.includes('quote.rateBps'), 'pricing: calculator shows its rate');
+  const en = JSON.parse(await read('src/locales/en.json'));
+  assert.equal(en.pricingPage.channels.retail, 'Retail products', 'pricing: retail is a label, not a sentence');
+
+  const statusOrder = status.indexOf("check.critical && check.status === 'outage'")
+    < status.indexOf("check.status === 'checking'");
+  assert.ok(statusOrder, 'status: known outage outranks checking');
+
+  const dashboardTiles = await read('src/pages/Dashboard.jsx');
+  assert.ok(dashboardTiles.includes("life.summary ? `$${life.summary.net_this_month"), 'dashboard: no false zero money tile');
+
+  const footer = await read('src/components/Footer.jsx');
+  assert.ok(footer.includes('brandHomePill'), 'footer: fallback location is brand home, not visitor');
+
   const aboutCss = await read('src/pages/about.css');
   assert.ok(aboutCss.includes('--about-solid: var(--color-action'), 'about: solid buttons use the action token');
 });

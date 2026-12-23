@@ -111,12 +111,19 @@ export default function Footer() {
     return () => { active = false; };
   }, [user?.id, user?.city, user?.state]);
 
-  const locationPill = location.region
-    ? t('footer.locationPill', { city: location.city, region: location.region })
-    : t('footer.locationCityOnly', { city: location.city });
-  const neighborsLine = location.state
-    ? t('footer.connectingNeighbors', { city: location.city, state: location.state })
-    : t('footer.connectingNeighborsCity', { city: location.city });
+  // D-2967: the Springfield fallback is the brand home, never presented
+  // as the visitor's own location.
+  const isFallbackLocation = location.source === 'fallback';
+  const locationPill = isFallbackLocation
+    ? t('footer.brandHomePill')
+    : location.region
+      ? t('footer.locationPill', { city: location.city, region: location.region })
+      : t('footer.locationCityOnly', { city: location.city });
+  const neighborsLine = isFallbackLocation
+    ? t('footer.connectingNeighborsEverywhere')
+    : location.state
+      ? t('footer.connectingNeighbors', { city: location.city, state: location.state })
+      : t('footer.connectingNeighborsCity', { city: location.city });
 
   return (
     <>
@@ -139,7 +146,7 @@ export default function Footer() {
               </a>
               <a
                 href="tel:+19374085169"
-                aria-label={t('footer.callOxSteed', { defaultValue: 'Call OxSteed at {{phone}}', phone: OXSTEED_MAIN_PHONE })}
+                aria-label={t('footer.callOxSteed', { phone: OXSTEED_MAIN_PHONE })}
                 className="site-footer__contact-link" data-track="ui.618acf1427.2"
               >
                 <bdi dir="ltr">{OXSTEED_MAIN_PHONE}</bdi>
