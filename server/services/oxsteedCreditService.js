@@ -3559,6 +3559,41 @@ async function releaseCreditHold({ customerId, holdId, actorUserId, reason, corr
   }, 'credit_release_hold');
 }
 
+// D-3167: system release of a hold inside the caller's transaction
+// (marketplace checkout retire/cancel/expiry). The customer release
+// above requires the owner as actor; terminal order states are
+// system acts, and the hold evidence trigger accepts actor 'system'
+// with no released_by. Idempotent on released/expired holds.
+async function releaseCreditHoldSystemInTransaction(client, { holdId, reason }) {
+  const { rows } = await client.query(
+    'SELECT * FROM oxsteed_credit_holds WHERE id = $1 FOR UPDATE', [holdId]);
+  const hold = rows[0];
+  if (!hold) throw new AppError('Credit hold not found', 404, 'credit_hold_not_found');
+  if (hold.status === 'released' || hold.status === 'expired') {
+    return { hold: formatHold(hold), replayed: true };
+  }
+  if (hold.status !== 'active') {
+    throw new AppError('Credit hold cannot be released', 409, 'credit_hold_state_invalid');
+  }
+  await releaseHoldReservation(client, hold);
+  const releaseReason = normalizeString(reason, 500) || 'System released credit hold';
+  const { rows: updatedRows } = await client.query(
+    `UPDATE oxsteed_credit_holds
+        SET status = 'released', released_at = NOW(), released_by = NULL,
+            release_actor_type = 'system', release_reason = $2, updated_at = NOW()
+      WHERE id = $1
+      RETURNING *`,
+    [hold.id, releaseReason]
+  );
+  await client.query(
+    `INSERT INTO oxsteed_credit_audit_events
+       (action_type, actor_user_id, customer_id, partner_id, resource_type, resource_id, reason, after_state)
+     VALUES ('credit.hold.released', NULL, $1, $2, 'credit_hold', $3, $4, $5::jsonb)`,
+    [hold.customer_id, hold.partner_id, String(hold.id), releaseReason,
+     JSON.stringify({ actorType: 'system' })]);
+  return { hold: formatHold(updatedRows[0]), replayed: false };
+}
+
 // Group 13, item 670 (D-367/D-368): one-click re-authorization from an
 // expired hold. The expired hold's stored amount, restaurant, purpose,
 // reference, and request scope are replayed through the existing hold
@@ -5471,6 +5506,7 @@ module.exports = {
   captureCreditHoldInTransaction,
   captureCreditHold,
   releaseCreditHold,
+  releaseCreditHoldSystemInTransaction,
   reauthorizeCreditHold,
   expireCreditHolds,
   refundCreditInTransaction,

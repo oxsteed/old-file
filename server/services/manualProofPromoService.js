@@ -21,8 +21,9 @@
 const { AppError } = require('../middleware/errorHandler');
 const promoRedemption = require('./promoRedemptionService');
 const { parseFulfillment } = require('./checkoutFulfillment');
-const { calculateTax } = require('./taxService');
-const { calculateShipping } = require('./shippingService');
+const { calculateCheckoutTax } = require('./taxService');
+const { calculateCheckoutShipping } = require('./shippingService');
+const { buildPickupLocations, PICKUP_JOIN, PICKUP_COLUMNS } = require('./checkoutPickupLocations');
 
 const MANUAL_PROOF_PROMO_TTL_DAYS = 7;
 
@@ -50,9 +51,10 @@ async function priceManualProofCart(db, { userId, cartId, body }) {
   const items = await db.query(
     `SELECT sci.*, mp.id as product_id, mp.price_cents, mp.category,
             mp.business_product_id, mp.source_business_id,
-            mp.is_active, mp.is_available
+            mp.is_active, mp.is_available, ${PICKUP_COLUMNS}
        FROM shopping_cart_items sci
        JOIN marketplace_products mp ON sci.product_id = mp.id
+       ${PICKUP_JOIN}
       WHERE sci.cart_id = $1`,
     [cartId]);
   if (!items.rows.length) throw manualError('promo_manual_cart_empty', 'Cart is empty', 400);
@@ -68,15 +70,33 @@ async function priceManualProofCart(db, { userId, cartId, body }) {
     subtotal += item.quantity * unit;
     eligibleLines.push({ category: item.category, productId: item.product_id, amountCents: item.quantity * unit });
   }
-  const tax = calculateTax(subtotal, fulfillment.shippingAddress || {});
-  const shipping = fulfillment.method === 'shipping'
-    ? calculateShipping(fulfillment.shippingAddress, items.rows.length, 0) : 0;
+  // D-3169: same fail-closed tax/shipping as card checkout.
+  let tax; let shipping;
+  if (fulfillment.method === 'shipping') {
+    tax = calculateCheckoutTax(subtotal, fulfillment.shippingAddress);
+    shipping = calculateCheckoutShipping(fulfillment.shippingAddress, items.rows.length, 0);
+  } else {
+    if (!buildPickupLocations(items.rows).pickupAvailable) {
+      throw manualError('promo_manual_pickup_unavailable', 'Pickup location is not available for this order');
+    }
+    const jurisdictions = [...new Set(buildPickupLocations(items.rows).locations.map((l) =>
+      `${String(l.address.country || '').toUpperCase()}:${String(l.address.state || '').toUpperCase()}`))];
+    if (jurisdictions.length !== 1) {
+      throw manualError('checkout_tax_unavailable', 'Pickup tax cannot be calculated for these sellers yet');
+    }
+    const [country, state] = jurisdictions[0].split(':');
+    tax = calculateCheckoutTax(subtotal, { country, state });
+    shipping = 0;
+  }
   return {
     fulfillment, subtotalCents: subtotal, taxCents: tax, shippingCents: shipping,
     totalCents: subtotal + tax + shipping,
     eligibleCategories: items.rows.map((i) => i.category).filter(Boolean),
     eligibleProductIds: items.rows.map((i) => i.product_id),
     eligibleLines,
+    sellerBusinessIds: [...new Set(items.rows.map((i) => i.source_business_id).filter((v) => v != null))],
+    allItemsHaveSeller: items.rows.every((i) => i.source_business_id != null),
+    sellerOwnerIds: [...new Set(items.rows.map((i) => i.pickup_owner_id).filter(Boolean).map(String))],
   };
 }
 

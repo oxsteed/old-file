@@ -77,8 +77,26 @@ function getTaxRate(country = 'US', state = '') {
   return INTERNATIONAL_TAX_RATES[countryCode] || 0.08;
 }
 
+// D-3169: checkout tax fails closed. The legacy calculateTax invents
+// 8% for unknown states/countries, which charges money nobody can
+// remit correctly. Marketplace checkout only prices a jurisdiction
+// with a known rate (US state table); anything else is not orderable
+// until the tax engine (Stripe Tax) covers it. Never guess a rate.
+function calculateCheckoutTax(subtotalCents, address = {}) {
+  const { AppError } = require('../middleware/errorHandler');
+  const country = String(address.country || '').trim().toUpperCase();
+  const state = String(address.state || '').trim().toUpperCase();
+  if (country === 'US' && Object.prototype.hasOwnProperty.call(US_STATE_TAX_RATES, state)) {
+    return Math.round(subtotalCents * US_STATE_TAX_RATES[state]);
+  }
+  throw new AppError(
+    'Tax cannot be calculated for this destination yet; checkout is unavailable for this address',
+    409, 'checkout_tax_unavailable');
+}
+
 module.exports = {
   calculateTax,
+  calculateCheckoutTax,
   getTaxRate,
   US_STATE_TAX_RATES,
   INTERNATIONAL_TAX_RATES
