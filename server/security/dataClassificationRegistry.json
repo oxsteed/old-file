@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1666,
-   "columns": 20575,
+   "tables": 1668,
+   "columns": 20604,
    "jsonbColumns": 549,
    "byClass": {
-    "O1": 14664,
-    "S1": 317,
-    "S3": 4502,
-    "S2": 1092
+    "O1": 14687,
+    "S1": 319,
+    "S3": 4505,
+    "S2": 1093
    },
    "byProtection": {
-    "plaintext-justified": 14664,
+    "plaintext-justified": 14687,
     "encrypted": 40,
-    "plaintext-debt": 5625,
-    "hashed": 243,
+    "plaintext-debt": 5629,
+    "hashed": 245,
     "never-stored": 3
    }
   }
@@ -4505,6 +4505,7 @@
   "public.restaurant_inventory_receipts.received_by",
   "public.restaurant_inventory_receipts.supplier_mismatch_approved_by",
   "public.restaurant_inventory_receipts.supplier_mismatch_reason",
+  "public.restaurant_inventory_refund_restores.idempotency_key",
   "public.restaurant_inventory_storage_areas.created_by",
   "public.restaurant_inventory_storage_areas.temperature_range",
   "public.restaurant_inventory_supplier_catalog.created_by",
@@ -4519,7 +4520,10 @@
   "public.restaurant_inventory_suppliers.created_by",
   "public.restaurant_inventory_suppliers.email",
   "public.restaurant_inventory_suppliers.phone",
+  "public.restaurant_inventory_transfer_receipts.note",
+  "public.restaurant_inventory_transfer_receipts.received_by",
   "public.restaurant_inventory_transfers.note",
+  "public.restaurant_inventory_transfers.received_by",
   "public.restaurant_inventory_transfers.transferred_by",
   "public.restaurant_inventory_transfers.unit",
   "public.restaurant_inventory_vendor_price_history.recorded_by",
@@ -90818,6 +90822,11 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "restored_quantity": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
    ]
   },
   "public.restaurant_inventory_lots": {
@@ -90905,6 +90914,11 @@
     "O1",
     "plaintext-justified",
     "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "transfer_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
    "updated_at": [
     "O1",
@@ -91110,6 +91124,11 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "restored_quantity": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
    ],
    "status": [
     "O1",
@@ -91626,6 +91645,58 @@
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ]
   },
+  "public.restaurant_inventory_refund_restores": {
+   "actor_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "dish_quantity": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "food_order_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "food_order_item_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "idempotency_key": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
+   "location_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "payload_hash": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "restaurant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
   "public.restaurant_inventory_storage_areas": {
    "area_type": [
     "O1",
@@ -91943,6 +92014,58 @@
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ]
   },
+  "public.restaurant_inventory_transfer_receipts": {
+   "client_operation_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "discrepancy_quantity": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "note": [
+    "S2",
+    "plaintext-debt",
+    "phase-messages/phase2-personal: user-authored content, field-encrypt"
+   ],
+   "payload_hash": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "quantity": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "received_by": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: default-deny classification; encrypt or justify in overrides"
+   ],
+   "restaurant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "transfer_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
   "public.restaurant_inventory_transfers": {
    "client_operation_id": [
     "O1",
@@ -91963,6 +92086,16 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "discrepancy_quantity": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "dispatched_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
    "from_area_id": [
     "O1",
@@ -92020,6 +92153,26 @@
     "One-way hash/digest stored for comparison; plaintext is never stored."
    ],
    "quantity": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "received_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "received_by": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: default-deny classification; encrypt or justify in overrides"
+   ],
+   "received_lot_quantity": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "received_quantity": [
     "O1",
     "plaintext-justified",
     "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."

@@ -49,6 +49,7 @@ const STORE_TABLES = [
   'restaurant_inventory_order_reservations',
   'restaurant_inventory_purchase_requests',
   'restaurant_inventory_receipts',
+  'restaurant_inventory_refund_restores',
   'restaurant_inventory_supplier_issues',
   'restaurant_inventory_transfers',
   'restaurant_kitchen_events',
@@ -173,6 +174,10 @@ const REVIEWED = {
   // restaurant_id plus the original redemption's own order/tender ids;
   // gift cards are restaurant-level and callers already resolved access.
   'services/restaurantGiftCardService.js': SCOPED_CALLER,
+  // D-2701 gift-card refund restock: valueAccess requireBrand refuses
+  // assigned-store callers, so the order read by id + restaurant_id
+  // (copying its location_id into the restore) is brand-level.
+  'controllers/restaurantGiftCardController.js': BUSINESS_LEVEL,
   'services/chargebackEvidenceService.js': SYSTEM_JOB,
   'services/customer360Sources.js': CUSTOMER_OR_SELF,
   // Customer 360 upgrades: the event-log backfill walks food_orders by

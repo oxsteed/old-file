@@ -11,6 +11,9 @@ const { withTransaction } = require('../utils/transaction');
 const giftCardValue = require('../services/restaurantGiftCardService');
 const fulfillment = require('../services/restaurantGiftCardFulfillment');
 const { attachScope, requireBrand } = require('../services/restaurantReviewScope');
+const {
+  restoreInventoryForRefundLines, normalizeRestockItems,
+} = require('../services/restaurantInventoryOrderService');
 
 const MAX_AMOUNT_CENTS = 1_000_000;
 
@@ -352,6 +355,15 @@ exports.redeemValue = async (req, res, next) => {
 exports.refundValue = async (req, res, next) => {
   try {
     const restaurant = await valueAccess(req);
+    // D-2701: a gift-card refund leg can carry the order restock so a
+    // fully gift-paid ticket has the same restock path as cash/card.
+    const restockItems = normalizeRestockItems(req.body?.restockItems ?? req.body?.restock_items);
+    const restockOrderId = optionalRecordId(req.body?.orderId ?? req.body?.order_id, 'orderId');
+    if (restockItems && !restockOrderId) {
+      throw new AppError('Validation failed', 400, 'validation_failed', {
+        restockItems: 'An orderId is required to restock a gift-card refund',
+      });
+    }
     const result = await withTransaction(pool, async (client) => {
       const result = await giftCardValue.redeemGiftCard(client, {
         restaurantId: restaurant.id,
@@ -377,12 +389,29 @@ exports.refundValue = async (req, res, next) => {
         metadata: { ledger_id: result.ledger.id, replayed: result.replayed, original_ledger_id: req.body?.originalLedgerId ?? req.body?.original_ledger_id ?? null },
         throwOnError: true,
       });
+      if (restockItems) {
+        const { rows: [order] } = await client.query(
+          'SELECT location_id FROM food_orders WHERE id = $1 AND restaurant_id = $2',
+          [restockOrderId, restaurant.id]
+        );
+        if (!order) throw new AppError('Order not found', 404, 'order_not_found');
+        result.inventoryRestore = await restoreInventoryForRefundLines(client, {
+          restaurantId: restaurant.id,
+          orderId: restockOrderId,
+          locationId: order.location_id ?? null,
+          actorUserId: req.user.id,
+          businessId: restaurant.business_id,
+          restockItems,
+          idempotencyKey: req.get('Idempotency-Key') || req.body?.idempotencyKey || req.body?.idempotency_key,
+        });
+      }
       return result;
     }, 'gift_card_refund');
     res.status(result.replayed ? 200 : 201).json({
       card: result.card,
       ledger: { id: result.ledger.id, eventType: result.ledger.event_type, deltaCents: Number(result.ledger.delta_cents) },
       replayed: result.replayed,
+      ...(result.inventoryRestore ? { inventoryRestore: result.inventoryRestore } : {}),
       valueProvider: 'internal_ledger',
     });
   } catch (err) { next(err); }
