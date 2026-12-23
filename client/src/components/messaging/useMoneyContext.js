@@ -19,7 +19,7 @@ export default function useMoneyContext(conversationId) {
       const { data: payload } = await api.get(`/messages/conversations/${conversationId}/money-context`);
       setData(payload);
     } catch (err) {
-      setError(err?.response?.data?.error || 'failed');
+      setError(true);
     } finally {
       setLoading(false);
     }
@@ -31,11 +31,14 @@ export default function useMoneyContext(conversationId) {
       setData(null);
       return undefined;
     }
+    // D-3142: another conversation's money context is wrong-context,
+    // not stale; clear it before refetching.
+    setData(null);
     setLoading(true);
     setError(null);
     api.get(`/messages/conversations/${conversationId}/money-context`)
       .then(({ data: payload }) => { if (!cancelled) setData(payload); })
-      .catch((err) => { if (!cancelled) setError(err?.response?.data?.error || 'failed'); })
+      .catch((err) => { if (!cancelled) setError(true); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [conversationId]);

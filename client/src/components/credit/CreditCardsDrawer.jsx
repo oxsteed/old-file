@@ -35,7 +35,8 @@ function requestId() {
 }
 
 function statusLabel(status, t) {
-  return t(`cards.status.${status}`, { defaultValue: status });
+  const known = ['pending', 'active', 'frozen', 'lost', 'stolen', 'revoked', 'expired'];
+  return known.includes(status) ? t(`cards.status.${status}`) : t('statusUnknown');
 }
 
 const LIMIT_TYPES = ['pickup', 'dine_in', 'delivery'];

@@ -3621,6 +3621,8 @@
     "workspace": "Espas travay",
     "businessWorkspace": "Espas biznis",
     "businessWorkspaceNamed": "{{name}} · Espas biznis",
+    "businessesLoadFailed": "Biznis yo pa t ka chaje",
+    "workspaceContextSaveFailed": "Chwa biznis ou a pa t ka anrejistre pou pwochen fwa.",
     "foodOrders": "Kòmann manje",
     "myApplications": "Aplikasyon mwen yo",
     "account": "Kont",
@@ -9963,6 +9965,7 @@
         "reasonRequired": "Fòk ou bay yon rezon pou kontinye.",
         "success": "Fèt. Aksyon an anrejistre.",
         "failed": "Aksyon an echwe: {{error}}",
+        "failedGeneric": "Aksyon an echwe. Anyen pa t chanje; eseye ankò.",
         "cancelBooking": "Anile rezervasyon an",
         "cancelBookingPrompt": "Anile rezervasyon \"{{service}}\" la (#{{id}})? Y ap avèti kliyan an ak founisè a. Ekri rezon an epi chwazi OK pou konfime:",
         "cancelJob": "Anile travay la",
@@ -15029,6 +15032,7 @@
     "callbackSubmitting": "N ap voye...",
     "callbackDone": "Yo voye demann ou a. Yon ajan ap kontakte ou nan fenèt ou te mande a.",
     "callbackFailed": "Yo pa t kapab voye demann lan.",
+    "clearFailed": "Konvèsasyon sou aparèy sa a efase, men kopi ki anrejistre a pa t ka efase. Eseye ankò.",
     "callbackInvalid": "Mete yon nimewo telefòn ak yon fenèt lè."
   },
   "errorBoundary": {
@@ -57663,6 +57667,7 @@
     "backToSupport": "Retounen nan Èd",
     "safetyCta": "Sant Sekirite",
     "errorGeneric": "Nou pa t kapab voye rapò ou. Tanpri eseye ankò.",
+    "warrantyClaimRequired": "Travay sa a gen yon akò siyen. Depoze yon reklamasyon garanti sou akò a anvan.",
     "disputeNote": "Si se sou yon travay ki kouvri pa yon akò travay siyen, fè yon reklamasyon garanti sou akò a anvan; sipò ap dirije ou si sa aplikab."
   },
   "safety": {

@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import toast from 'react-hot-toast';
 import { Link, useNavigate, useLocation, useParams, matchPath } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
@@ -51,6 +52,10 @@ export default function BusinessSwitcher({ compact = false, authorizedOrganizati
 
   const [businesses, setBusinesses] = useState([]);
   const [loading, setLoading] = useState(true);
+  // D-3151: a failed business read is named with retry; it never
+  // renders as owning no businesses. Stale rows for the same user stay.
+  const [loadError, setLoadError] = useState(false);
+  const loadedUserRef = useRef(null);
   const { open, setOpen, containerRef: menuRef, triggerRef, panelId } = useNavDisclosure(user?.id);
 
   // Don't try to fetch until we have a logged-in user.
@@ -60,8 +65,16 @@ export default function BusinessSwitcher({ compact = false, authorizedOrganizati
   const loadBusinesses = useCallback(() => {
     if (!userId) {
       setBusinesses([]);
+      setLoadError(false);
+      loadedUserRef.current = null;
       setLoading(false);
       return () => {};
+    }
+    if (loadedUserRef.current !== userId) {
+      // Wrong-context rows are not stale: another user's businesses
+      // clear before refetching.
+      setBusinesses([]);
+      loadedUserRef.current = userId;
     }
     let cancelled = false;
     setLoading(true);
@@ -86,18 +99,23 @@ export default function BusinessSwitcher({ compact = false, authorizedOrganizati
             }));
           setBusinesses(normalized.filter(b => !Array.isArray(authorizedOrganizations)
             || authorizedOrganizations.some(o => String(o.id ?? o.business_id) === String(b.id))));
+          setLoadError(false);
           setLoading(false);
           return;
         }
-      } catch (_) {
-        // fall through to legacy
+      } catch {
+        // Primary read failed; the legacy reads below are the fallback,
+        // and their outcome decides the named error state.
       }
       try {
-        const [owned, managed] = await Promise.all([
-          listBusinesses().catch(() => []),
-          listManagedBusinesses().catch(() => []),
+        const [ownedResult, managedResult] = await Promise.allSettled([
+          listBusinesses(),
+          listManagedBusinesses(),
         ]);
         if (cancelled) return;
+        const partialFailure = ownedResult.status === 'rejected' || managedResult.status === 'rejected';
+        const owned = ownedResult.status === 'fulfilled' ? ownedResult.value : [];
+        const managed = managedResult.status === 'fulfilled' ? managedResult.value : [];
         const ownedTagged = (owned || []).map(b => ({ ...b, _role: 'owner', _is_owner: true }));
         const managedTagged = (managed || []).map(b => ({ ...b, _role: b.role || 'manager', _is_owner: false }));
         const seen = new Set(ownedTagged.map(b => String(b.id)));
@@ -105,11 +123,16 @@ export default function BusinessSwitcher({ compact = false, authorizedOrganizati
           ...ownedTagged,
           ...managedTagged.filter(b => !seen.has(String(b.id))),
         ];
-        setBusinesses(Array.isArray(authorizedOrganizations)
-          ? merged.filter(b => authorizedOrganizations.some(o => String(o.id ?? o.business_id) === String(b.id)))
-          : merged);
+        if (!partialFailure || merged.length > 0) {
+          setBusinesses(Array.isArray(authorizedOrganizations)
+            ? merged.filter(b => authorizedOrganizations.some(o => String(o.id ?? o.business_id) === String(b.id)))
+            : merged);
+        }
+        // Partial or total legacy failure warns; stale same-user rows
+        // stay visible above the warning instead of vanishing.
+        setLoadError(partialFailure);
       } catch {
-        if (!cancelled) setBusinesses([]);
+        if (!cancelled) setLoadError(true);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -150,20 +173,37 @@ export default function BusinessSwitcher({ compact = false, authorizedOrganizati
     localStorage.setItem(storageKey, String(id));
     // Best-effort: record the user's current workspace selection server-side
     // so subsequent logins land on the right business.
-    setWorkspaceContext(id).catch(() => {});
+    setWorkspaceContext(id).catch(() => {
+      toast.error(t('nav.workspaceContextSaveFailed'));
+    });
     const tab = routeTab && routeBusinessId ? routeTab : '';
     const path = businessWorkspacePath(id, tab);
     navigate(path);
     setOpen(false);
-  }, [navigate, routeTab, routeBusinessId, storageKey]);
+  }, [navigate, routeTab, routeBusinessId, storageKey, t]);
 
-  if (!userId || loading || businesses.length === 0) return null;
+  if (!userId) return null;
+  if (businesses.length === 0) {
+    if (loading || !loadError) return null;
+    return (
+      <button
+        type="button"
+        className="ox-biz-switcher ox-biz-switcher--single"
+        onClick={() => loadBusinesses()}
+        role="alert"
+        data-track-private
+      >
+        <span className="ox-biz-switcher__name">{t('nav.businessesLoadFailed')} · {t('common.retry')}</span>
+      </button>
+    );
+  }
 
   // Single business → just a static link, no dropdown.
   if (businesses.length === 1) {
     const b = businesses[0];
     const path = businessWorkspacePath(b.id);
     return (
+      <>
       <Link
         to={path}
         className="ox-biz-switcher ox-biz-switcher--single"
@@ -173,6 +213,12 @@ export default function BusinessSwitcher({ compact = false, authorizedOrganizati
         <TenantMark name={displayName(b)} logoUrl={b.logo_url} className="ox-biz-switcher__avatar" />
         {!compact && <span className="ox-biz-switcher__name"><bdi>{displayName(b)}</bdi></span>}
       </Link>
+      {loadError && (
+        <button type="button" className="ox-biz-switcher ox-biz-switcher--single" onClick={() => loadBusinesses()} role="alert" data-track-private>
+          <span className="ox-biz-switcher__name">{t('nav.businessesLoadFailed')} · {t('common.retry')}</span>
+        </button>
+      )}
+      </>
     );
   }
 
@@ -185,7 +231,7 @@ export default function BusinessSwitcher({ compact = false, authorizedOrganizati
         onClick={() => setOpen(o => !o)}
         aria-controls={panelId}
         aria-expanded={open}
-        aria-label={`${t('businessHub.switchBusiness', { defaultValue: 'Switch business' })}: ${displayName(active)}`}
+        aria-label={`${t('businessHub.switchBusiness')}: ${displayName(active)}`}
         title={displayName(active)} data-track="ui.6e97f177c4.1"
       >
         <TenantMark name={displayName(active)} logoUrl={active?.logo_url} className="ox-biz-switcher__avatar" />
@@ -202,6 +248,11 @@ export default function BusinessSwitcher({ compact = false, authorizedOrganizati
       </button>
       {open && (
         <div id={panelId} className="ox-biz-switcher__menu" role="group" aria-label={t('businessHub.switchBusiness')}>
+          {loadError && (
+            <button type="button" className="ox-biz-switcher__item" onClick={() => loadBusinesses()} role="alert" data-track-private>
+              <span className="ox-biz-switcher__item-name">{t('nav.businessesLoadFailed')} · {t('common.retry')}</span>
+            </button>
+          )}
           {businesses.map(b => {
             const isActive = String(b.id) === String(activeId);
             return (
@@ -234,10 +285,10 @@ export default function BusinessSwitcher({ compact = false, authorizedOrganizati
             <span className="ox-biz-switcher__avatar" aria-hidden="true">+</span>
             <span className="ox-biz-switcher__item-text">
               <span className="ox-biz-switcher__item-name">
-                {t('businessHub.switchToVortex', { defaultValue: 'Join or manage workspaces' })}
+                {t('businessHub.switchToVortex')}
               </span>
               <span className="ox-biz-switcher__item-role">
-                {t('businessHub.vortexHint', { defaultValue: 'Enter access code' })}
+                {t('businessHub.vortexHint')}
               </span>
             </span>
           </Link>}

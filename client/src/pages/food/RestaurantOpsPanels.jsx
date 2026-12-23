@@ -21,10 +21,11 @@ import {
   toggleRunItemOffline, completeChecklistRunOffline, adjustInventoryItemOffline,
 } from '../../api/restaurantsOffline';
 import { ConfirmDialog } from './foodShared';
+import SectionLoadError from '../../components/SectionLoadError';
 
-function apiErr(err, fallback) {
-  const m = err?.response?.data?.error?.message || err?.response?.data?.message;
-  return typeof m === 'string' ? m : fallback;
+// D-3150: translated fallback only; raw server English never renders.
+function apiErr(_err, fallback) {
+  return fallback;
 }
 
 const CHECKLIST_TYPES = ['opening', 'closing', 'cleaning', 'food_safety', 'custom'];
@@ -741,6 +742,7 @@ export function TemperatureLogsPanel({ t, restaurant, bare, onStats, staffMode =
   const [linkActionId, setLinkActionId] = useState('');
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [actionsError, setActionsError] = useState(false);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -752,13 +754,17 @@ export function TemperatureLogsPanel({ t, restaurant, bare, onStats, staffMode =
         locationId: selection.locationId || undefined,
         breachOnly: breachOnly || undefined,
       }),
-      listCorrectiveActions(restaurantId).catch(() => []),
+      // D-3150: corrective actions fail named; linking a breach blocks
+      // while the action list is unknown instead of reading as none.
+      listCorrectiveActions(restaurantId)
+        .then((rows) => { setActionsError(false); return rows; })
+        .catch(() => { setActionsError(true); return null; }),
     ])
       .then(([ar, lg, ac]) => {
         setAreas(Array.isArray(ar) ? ar : []);
         setLogs(Array.isArray(lg?.logs) ? lg.logs : []);
         setSummary(lg?.summary || null);
-        setActions((Array.isArray(ac) ? ac : []).filter((a) => !CLOSED_ACTION_STATUSES.has(String(a.status || '').toLowerCase())));
+        if (ac !== null) setActions((Array.isArray(ac) ? ac : []).filter((a) => !CLOSED_ACTION_STATUSES.has(String(a.status || '').toLowerCase())));
         onStats?.({ temperatureLogs: Array.isArray(lg?.logs) ? lg.logs.length : 0 });
       })
       .catch((err) => { setLoadError(true); toast.error(apiErr(err, t('restaurants.ops.temperature.loadError', 'Could not load temperature logs'))); })
@@ -818,11 +824,12 @@ export function TemperatureLogsPanel({ t, restaurant, bare, onStats, staffMode =
   };
 
   if (loading) return <div className="fd-empty">{t('food.common.loading', 'Loading…')}</div>;
-  if (loadError) return <div className="fd-empty">{t('restaurants.ops.temperature.loadError', 'Could not load temperature logs')}</div>;
+  if (loadError) return <div className="fd-empty"><SectionLoadError onRetry={load} /></div>;
 
   return (
     <div className="fd-ops-panel">
       {!bare && <h3 className="fd-ops-panel-title">{t('restaurants.ops.temperature.title', 'Temperature logs')}</h3>}
+      {actionsError && <SectionLoadError compact onRetry={load} />}
       {summary && (
         <p className="fd-card-meta">
           {t('restaurants.ops.temperature.summary', {
@@ -901,7 +908,7 @@ export function TemperatureLogsPanel({ t, restaurant, bare, onStats, staffMode =
                         ))}
                       </select>
                       {' '}
-                      <button type="button" className="fd-btn fd-btn-sm" disabled={busy || !linkActionId} onClick={() => link(log.id)} data-track="restaurant_temperature_log_link_action">
+                      <button type="button" className="fd-btn fd-btn-sm" disabled={busy || !linkActionId || actionsError} onClick={() => link(log.id)} data-track="restaurant_temperature_log_link_action">
                         {t('restaurants.ops.temperature.linkAction', 'Link action')}
                       </button>
                     </>

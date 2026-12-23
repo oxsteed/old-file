@@ -8,6 +8,7 @@ import {
   suggestInterviewSlots, teamInterviewIcsUrl,
 } from '../../../api/careers';
 import { ActionButton, Check, Empty, Field, Notice, useCareerErrors, useLoad } from '../ui';
+import SectionLoadError from '../../SectionLoadError';
 import { formatWhen, INTERVIEW_MODES } from '../../../features/careers/careersModel';
 import { bandKey, groupSlotsByDay } from '../../../features/careers/marketplaceModel';
 import { downloadVia } from './shared';
@@ -71,7 +72,7 @@ function ProposeTimes({ app, timezone, rescheduleOf = null, onDone }) {
   const errorText = useCareerErrors();
   const [f, setF] = useState({ mode: 'video', duration_minutes: 30, use_video_room: false, sms_reminder: false, location: '', expires_in_hours: 48 });
   const [picked, setPicked] = useState([]);
-  const suggestions = useLoad(() => suggestInterviewSlots(app.id, { duration_minutes: f.duration_minutes }).catch(() => ({ slots: [] })), [app.id, f.duration_minutes]);
+  const suggestions = useLoad(() => suggestInterviewSlots(app.id, { duration_minutes: f.duration_minutes }), [app.id, f.duration_minutes]);
   const zone = suggestions.data?.timezone || timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const groups = groupSlotsByDay(suggestions.data?.slots || [], zone, i18n.language);
   const toggle = (iso) => setPicked((p) => (p.includes(iso) ? p.filter((x) => x !== iso) : [...p, iso]));
@@ -103,7 +104,8 @@ function ProposeTimes({ app, timezone, rescheduleOf = null, onDone }) {
       {f.mode === 'video' ? <Check id={`pt-room-${app.id}`} label={t('careers.mk.interviews.useRoom')} checked={f.use_video_room} onChange={(v) => setF({ ...f, use_video_room: v })} /> : null}
       <Check id={`pt-sms-${app.id}`} label={t('careers.mk.interviews.smsReminder')} checked={f.sms_reminder} onChange={(v) => setF({ ...f, sms_reminder: v })} />
       <p className="ox-careers-subtle">{t('careers.mk.interviews.pickHint', { zone })}</p>
-      {!groups.length && !suggestions.loading ? <Notice tone="warn">{t('careers.mk.interviews.noAvailability')}</Notice> : null}
+      {suggestions.error ? <SectionLoadError compact onRetry={suggestions.reload} /> : null}
+      {!groups.length && !suggestions.loading && !suggestions.error ? <Notice tone="warn">{t('careers.mk.interviews.noAvailability')}</Notice> : null}
       {groups.map((g) => (
         <fieldset key={g.key} className="ox-careers-slots">
           <legend>{g.label}</legend>
@@ -116,7 +118,7 @@ function ProposeTimes({ app, timezone, rescheduleOf = null, onDone }) {
         </fieldset>
       ))}
       <div className="ox-careers-actions">
-        <ActionButton primary disabled={!groups.length} onClick={async () => {
+        <ActionButton primary disabled={!groups.length || Boolean(suggestions.error)} onClick={async () => {
           try {
             await createInterviewProposal(app.id, {
               ...f, timezone: zone, slots: picked, auto: !picked.length, location: f.location || undefined,
@@ -142,6 +144,7 @@ function Notes({ app, interview }) {
     <div className="ox-careers-panel">
       <h4>{t('careers.mk.notes.title')}</h4>
       <p className="ox-careers-subtle">{t('careers.mk.notes.private')}</p>
+      {notes.error ? <SectionLoadError compact onRetry={notes.reload} /> : null}
       {(notes.data || []).map((n) => (
         <p key={n.id} className="ox-careers-prose">
           <strong>{n.author}</strong> · {formatWhen(n.created_at, undefined, i18n.language)}
@@ -199,7 +202,7 @@ function Reschedule({ app, interview, onDone }) {
 export default function EmployerApplicationExtras({ app, opening, timezone, onChanged }) {
   const { t, i18n } = useTranslation();
   const [panel, setPanel] = useState(null);
-  const proposals = useLoad(() => (app.is_guest ? Promise.resolve([]) : listTeamProposals(app.id).catch(() => [])), [app.id]);
+  const proposals = useLoad(() => (app.is_guest ? Promise.resolve([]) : listTeamProposals(app.id)), [app.id]);
   const ctx = { employerType: opening?.employer_type === 'platform' ? 'platform' : 'business', businessId: opening?.business_id || null };
   const done = (changed) => { setPanel(null); if (changed) { proposals.reload(); onChanged?.(); } };
   const active = (app.interviews || []).filter((i) => !i.cancelled_at);
@@ -210,6 +213,7 @@ export default function EmployerApplicationExtras({ app, opening, timezone, onCh
       {!app.is_guest ? <AiMatch app={app} /> : null}
       <div className="ox-careers-section">
         <h3>{t('careers.mk.interviews.title')}</h3>
+        {proposals.error ? <SectionLoadError compact onRetry={proposals.reload} /> : null}
         {openProposal ? <Notice>{t('careers.mk.interviews.waitingPick', { count: openProposal.slots.length, when: formatWhen(openProposal.expires_at, undefined, i18n.language) })}</Notice> : null}
         {(proposals.data || []).filter((p) => p.status === 'declined' && p.candidate_message).slice(0, 1).map((p) => <Notice key={p.id} tone="warn">{t('careers.mk.interviews.candidateAsked', { message: p.candidate_message })}</Notice>)}
         {active.map((i) => (
@@ -231,7 +235,7 @@ export default function EmployerApplicationExtras({ app, opening, timezone, onCh
             {panel === `repropose:${i.id}` ? <ProposeTimes app={app} timezone={timezone} rescheduleOf={i.id} onDone={done} /> : null}
           </div>
         ))}
-        {!active.length && !openProposal ? <Empty>{t('careers.mk.interviews.noneTeam')}</Empty> : null}
+        {!active.length && !openProposal && !proposals.error ? <Empty>{t('careers.mk.interviews.noneTeam')}</Empty> : null}
         {!app.is_guest && ['received', 'screening', 'interview'].includes(app.stage) && panel !== 'propose' ? (
           <button type="button" className="ox-careers-btn" onClick={() => setPanel('propose')} data-track="ui.8bfcb7c832.10">{t('careers.mk.interviews.letPick')}</button>
         ) : null}

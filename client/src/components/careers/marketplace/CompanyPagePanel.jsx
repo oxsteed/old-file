@@ -13,8 +13,8 @@ export default function CompanyPagePanel({ ctx }) {
   const profile = useLoad(() => getCompanyPage(ctx.businessId), [ctx.businessId]);
   const [f, setF] = useState(null);
   const slug = profile.data?.slug || `b-${ctx.businessId}`;
-  const reviews = useLoad(() => listEmployerReviews(slug).catch(() => null), [slug]);
-  const questions = useLoad(() => listEmployerQuestions(slug).catch(() => null), [slug]);
+  const reviews = useLoad(() => listEmployerReviews(slug), [slug]);
+  const questions = useLoad(() => listEmployerQuestions(slug), [slug]);
   const [replies, setReplies] = useState({});
   useEffect(() => { if (profile.data) setF(profile.data); }, [profile.data]);
   if (profile.loading && !profile.data) return <Loading />;
@@ -49,7 +49,8 @@ export default function CompanyPagePanel({ ctx }) {
       </form>
       <section className="ox-careers-section">
         <h3>{t('careers.mk.employers.tabs.reviews')}</h3>
-        {reviews.data && !reviews.data.reviews.length ? <Empty>{t('careers.mk.reviews.none')}</Empty> : null}
+        <LoadError error={reviews.error} onRetry={reviews.reload} />
+        {reviews.data && !reviews.data.reviews.length && !reviews.error ? <Empty>{t('careers.mk.reviews.none')}</Empty> : null}
         {(reviews.data?.reviews || []).map((r) => (
           <article key={r.id} className="ox-careers-app">
             <p><Stars value={r.overall} /> · <strong>{r.headline}</strong></p>
@@ -66,7 +67,8 @@ export default function CompanyPagePanel({ ctx }) {
       </section>
       <section className="ox-careers-section">
         <h3>{t('careers.mk.employers.tabs.questions')}</h3>
-        {questions.data && !questions.data.questions.length ? <Empty>{t('careers.mk.qa.none')}</Empty> : null}
+        <LoadError error={questions.error} onRetry={questions.reload} />
+        {questions.data && !questions.data.questions.length && !questions.error ? <Empty>{t('careers.mk.qa.none')}</Empty> : null}
         {(questions.data?.questions || []).map((q) => (
           <article key={q.id} className="ox-careers-app">
             <p><strong>{q.body}</strong></p>

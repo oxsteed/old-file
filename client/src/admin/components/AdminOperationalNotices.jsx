@@ -1,30 +1,43 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
+import SectionLoadError from '../../components/SectionLoadError';
 
 // D16: operational notices for admins (e.g. regional analytics switched to
 // GeoNames postal centres). Shown until each admin acknowledges it.
 export default function AdminOperationalNotices() {
   const { t } = useTranslation();
   const [notices, setNotices] = useState([]);
+  const [sectionErrors, setSectionErrors] = useState({});
+  const [ackErrorId, setAckErrorId] = useState(null);
+  const markSectionError = (name) => setSectionErrors((e) => ({ ...e, [name]: true }));
+  const clearSectionError = (name) => setSectionErrors((e) => ({ ...e, [name]: false }));
 
-  useEffect(() => {
-    let alive = true;
-    api.get('/admin/operational-notices/notices')
-      .then(({ data }) => { if (alive) setNotices(Array.isArray(data?.notices) ? data.notices : []); })
-      .catch(() => {});
-    return () => { alive = false; };
+  // D-3130: a failed notices read is named with retry, never rendered
+  // as no notices; stale notices stay visible.
+  const loadNotices = useCallback(async () => {
+    try {
+      const { data } = await api.get('/admin/operational-notices/notices');
+      setNotices(Array.isArray(data?.notices) ? data.notices : []);
+      clearSectionError('notices');
+    } catch { markSectionError('notices'); }
   }, []);
-
-  if (!notices.length) return null;
+  useEffect(() => { loadNotices(); }, [loadNotices]);
 
   const dismiss = async (id) => {
-    setNotices((list) => list.filter((n) => n.id !== id));
-    try { await api.post(`/admin/operational-notices/notices/${id}/ack`); } catch { /* shown again next load */ }
+    try {
+      await api.post(`/admin/operational-notices/notices/${id}/ack`);
+      setNotices((list) => list.filter((n) => n.id !== id));
+      clearSectionError('ack'); setAckErrorId(null);
+    } catch { markSectionError('ack'); setAckErrorId(id); }
   };
+
+  if (!notices.length && !sectionErrors.notices && !sectionErrors.ack) return null;
 
   return (
     <div className="px-4 pt-4 space-y-2" role="region" aria-label={t('adminOperationalNotices.regionLabel')}>
+      {sectionErrors.notices && <SectionLoadError compact onRetry={loadNotices} />}
+      {sectionErrors.ack && <SectionLoadError compact onRetry={() => dismiss(ackErrorId)} />}
       {notices.map((notice) => {
         const params = notice.params || {};
         return (

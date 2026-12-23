@@ -7,6 +7,7 @@ import toast from 'react-hot-toast';
 import api from '../../api/axios';
 import { formatFoodMoney } from '../../api/food';
 import { apiErrorMessage } from './foodShared';
+import SectionLoadError from '../../components/SectionLoadError';
 
 const EMPTY = { code: '', name: '', kind: 'percent', value: '', maxDiscount: '', minSubtotal: '', requiresApproval: false };
 
@@ -29,13 +30,16 @@ export default function RestaurantDiscountsPanel({ t, restaurant }) {
     initialThreshold === null || initialThreshold === undefined ? '' : String(Number(initialThreshold) / 100)
   );
   const [savingThreshold, setSavingThreshold] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   const load = useCallback(() => {
     if (!restaurantId) return;
     setLoading(true);
     api.get(`/restaurants/${restaurantId}/pos/discount-definitions`)
-      .then((r) => setDefinitions(Array.isArray(r.data?.discountDefinitions) ? r.data.discountDefinitions : []))
-      .catch(() => setDefinitions([]))
+      .then((r) => { setDefinitions(Array.isArray(r.data?.discountDefinitions) ? r.data.discountDefinitions : []); setLoadError(false); })
+      // D-3150: failed read warns with exact retry; stale definitions
+      // stay and the empty note below suppresses while unknown.
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   }, [restaurantId]);
 
@@ -115,9 +119,10 @@ export default function RestaurantDiscountsPanel({ t, restaurant }) {
     <div className="fd-discounts-panel">
       <p className="fd-card-meta">{t('restaurantDiscounts.intro')}</p>
 
-      {loading ? (
+      {loadError && <SectionLoadError compact onRetry={load} />}
+      {loading && definitions.length === 0 ? (
         <p className="fd-card-meta" role="status">{t('food.common.loading')}</p>
-      ) : definitions.length === 0 ? (
+      ) : definitions.length === 0 && !loadError ? (
         <p className="fd-card-meta">{t('restaurantDiscounts.empty')}</p>
       ) : (
         <ul className="fd-list" aria-label={t('restaurantDiscounts.listLabel')}>
@@ -133,6 +138,7 @@ export default function RestaurantDiscountsPanel({ t, restaurant }) {
               <button
                 type="button"
                 className="fd-btn fd-btn-secondary fd-btn-sm"
+                disabled={loadError}
                 onClick={() => toggleActive(d)}
                 data-track="restaurant_discount_toggle_active"
               >
@@ -180,7 +186,7 @@ export default function RestaurantDiscountsPanel({ t, restaurant }) {
           <input id="fd-disc-approval" type="checkbox" checked={form.requiresApproval} onChange={set('requiresApproval')} data-track="ui.abb202390b.2" />
           {' '}{t('restaurantDiscounts.requiresApproval')}
         </label>
-        <button type="submit" className="fd-btn" disabled={saving} data-track="restaurant_discount_create">
+        <button type="submit" className="fd-btn" disabled={saving || loadError} data-track="restaurant_discount_create">
           {saving ? t('food.common.saving') : t('restaurantDiscounts.add')}
         </button>
       </form>

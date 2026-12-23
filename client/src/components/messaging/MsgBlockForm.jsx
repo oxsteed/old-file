@@ -10,7 +10,7 @@ import './MsgTrust.css';
 export const BLOCK_DURATIONS = ['job_end', 'days_7', 'days_30', 'permanent'];
 export const BLOCK_REASONS = ['spam', 'harassment', 'fraud', 'scam', 'inappropriate', 'other'];
 
-export default function MsgBlockForm({ conversationId, hasJob, currentBlock, onBlocked, onUnblocked }) {
+export default function MsgBlockForm({ conversationId, hasJob, currentBlock, onBlocked, onUnblocked, disabled = false }) {
   const { t } = useTranslation();
   const [reason, setReason] = useState('harassment');
   const [duration, setDuration] = useState('permanent');
@@ -24,7 +24,7 @@ export default function MsgBlockForm({ conversationId, hasJob, currentBlock, onB
       toast.success(t('msgTrust.block.blocked'));
       onBlocked?.(data);
     } catch (error) {
-      toast.error(error.response?.data?.error || t('msgTrust.block.failed'));
+      toast.error(t('msgTrust.block.failed'));
     } finally {
       setSaving(false);
     }
@@ -38,7 +38,7 @@ export default function MsgBlockForm({ conversationId, hasJob, currentBlock, onB
       toast.success(t('msgTrust.block.unblocked'));
       onUnblocked?.();
     } catch (error) {
-      toast.error(error.response?.data?.error || t('msgTrust.block.failed'));
+      toast.error(t('msgTrust.block.failed'));
     } finally {
       setSaving(false);
     }
@@ -50,7 +50,7 @@ export default function MsgBlockForm({ conversationId, hasJob, currentBlock, onB
         <p>{t('msgTrust.block.current', { reason: t(`msgTrust.block.reasons.${currentBlock.reason || 'other'}`) })}</p>
         {currentBlock.duration === 'job_end' ? <p>{t('msgTrust.block.untilJobEnds')}</p> : null}
         {currentBlock.expiresAt ? <p>{t('msgTrust.block.expires', { date: new Date(currentBlock.expiresAt).toLocaleDateString() })}</p> : null}
-        <button type="button" className="msg-trust-btn" onClick={submitUnblock} disabled={saving} data-track="ui.39743ff391.1">
+        <button type="button" className="msg-trust-btn" onClick={submitUnblock} disabled={saving || disabled} data-track="ui.39743ff391.1">
           {t('msgTrust.block.unblock')}
         </button>
       </div>
@@ -87,7 +87,7 @@ export default function MsgBlockForm({ conversationId, hasJob, currentBlock, onB
           </option>
         ))}
       </select>
-      <button type="button" className="msg-trust-btn msg-trust-btn-danger" onClick={submitBlock} disabled={saving} data-track="ui.39743ff391.2">
+      <button type="button" className="msg-trust-btn msg-trust-btn-danger" onClick={submitBlock} disabled={saving || disabled} data-track="ui.39743ff391.2">
         {t('msgTrust.block.block')}
       </button>
     </div>

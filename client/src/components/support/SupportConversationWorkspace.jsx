@@ -31,6 +31,7 @@ import { realtimeNamespaceUrl } from '../../lib/realtime';
 import { createMessageRequestId } from '../../lib/messageRequestId';
 import Customer360Panel from './Customer360Panel';
 import { SuggestDropdown } from '../SuggestDropdown';
+import SectionLoadError from '../SectionLoadError';
 
 const STATUS = {
   open: ['Open', 'border-line-blue-500/65 bg-blue-500/10 text-fg-blue-strong'],
@@ -119,6 +120,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
   // read admins use.
   const [linkedToolBooking, setLinkedToolBooking] = useState(null);
   const [linkedToolBookingError, setLinkedToolBookingError] = useState(false);
+  const [linkedRetryNonce, setLinkedRetryNonce] = useState(0);
   const [agents, setAgents] = useState([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('active');
@@ -150,6 +152,16 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
   const [sendError, setSendError] = useState('');
   const [loading, setLoading] = useState(true);
   const [queueError, setQueueError] = useState(null);
+  // D-3152: every secondary read fails named by section with exact
+  // retry; stale rows for the same conversation stay, wrong-context
+  // rows clear on selection change, false-empty/zero suppress.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const markSectionError = useCallback((section) => {
+    setSectionErrors((prev) => (prev[section] ? prev : { ...prev, [section]: true }));
+  }, []);
+  const clearSectionError = useCallback((section) => {
+    setSectionErrors((prev) => (prev[section] ? { ...prev, [section]: false } : prev));
+  }, []);
   const [queueUpdatedAt, setQueueUpdatedAt] = useState(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMoreConversations, setHasMoreConversations] = useState(false);
@@ -242,10 +254,10 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       }
       setHasMoreConversations(nextRows.length === CONVERSATION_PAGE_SIZE);
       if (!append) setQueueUpdatedAt(new Date());
-    } catch (error) {
-      if (requestId === conversationRequestRef.current && (append || !quiet)) {
-        if (!append) setQueueError(error?.response?.data?.error || 'Could not load the support queue.');
-        toast.error(error?.response?.data?.error || 'Could not load the support queue.');
+      setQueueError(null);
+    } catch {
+      if (requestId === conversationRequestRef.current) {
+        setQueueError(t('common.sectionLoadFailed'));
       }
     } finally {
       if (append) {
@@ -256,7 +268,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
         setLoading(false);
       }
     }
-  }, [businessId, channelFilter, search]);
+  }, [businessId, channelFilter, search, t]);
 
   const loadDetail = useCallback(async (conversationId, { quiet = false } = {}) => {
     const requestId = detailRequestRef.current + 1;
@@ -275,17 +287,16 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       const { data } = await api.get(`/support/conversations/${conversationId}`);
       if (requestId !== detailRequestRef.current) return;
       setDetail(data?.data || null);
-    } catch (error) {
-      if (requestId === detailRequestRef.current && !quiet) {
-        toast.error(error?.response?.data?.error || 'Could not load this conversation.');
-      }
+      clearSectionError('detail');
+    } catch {
+      if (requestId === detailRequestRef.current) markSectionError('detail');
     } finally {
       if (!quiet && detailLoadingRequestRef.current === requestId) {
         detailLoadingRequestRef.current = null;
         setDetailLoading(false);
       }
     }
-  }, []);
+  }, [clearSectionError, markSectionError]);
 
   const loadCustomer360 = useCallback(async (conversationId) => {
     const requestId = customer360RequestRef.current + 1;
@@ -305,23 +316,25 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
         api.get(`/support/conversations/${conversationId}/lifecycle`),
       ]);
       if (requestId !== customer360RequestRef.current) return;
-      setCustomer360(customerResult.status === 'fulfilled' ? customerResult.value.data?.data || null : null);
-      setLifecycle(
-        lifecycleResult.status === 'fulfilled' && Array.isArray(lifecycleResult.value.data?.data)
-          ? lifecycleResult.value.data.data
-          : []
-      );
+      if (customerResult.status === 'fulfilled') {
+        setCustomer360(customerResult.value.data?.data || null);
+        clearSectionError('customer360');
+      } else markSectionError('customer360');
+      if (lifecycleResult.status === 'fulfilled') {
+        setLifecycle(Array.isArray(lifecycleResult.value.data?.data) ? lifecycleResult.value.data.data : []);
+        clearSectionError('lifecycle');
+      } else markSectionError('lifecycle');
     } catch {
       if (requestId !== customer360RequestRef.current) return;
-      setCustomer360(null);
-      setLifecycle([]);
+      markSectionError('customer360');
+      markSectionError('lifecycle');
     } finally {
       if (requestId === customer360RequestRef.current) {
         setCustomer360Loading(false);
         setLifecycleLoading(false);
       }
     }
-  }, []);
+  }, [clearSectionError, markSectionError]);
 
   const loadFollowUpReminders = useCallback(async (conversationId) => {
     if (!conversationId) {
@@ -333,10 +346,11 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
         params: { conversation_id: conversationId, status: 'all' },
       });
       setFollowUpReminders(Array.isArray(data?.reminders) ? data.reminders : []);
+      clearSectionError('followUps');
     } catch {
-      setFollowUpReminders([]);
+      markSectionError('followUps');
     }
-  }, []);
+  }, [clearSectionError, markSectionError]);
 
   const loadChannelDeliveries = useCallback(async (conversationId) => {
     if (!conversationId) {
@@ -346,10 +360,11 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
     try {
       const { data } = await api.get(`/support/conversations/${conversationId}/channel-deliveries`);
       setChannelDeliveries(Array.isArray(data?.data) ? data.data : []);
+      clearSectionError('channelDeliveries');
     } catch {
-      setChannelDeliveries([]);
+      markSectionError('channelDeliveries');
     }
-  }, []);
+  }, [clearSectionError, markSectionError]);
 
   // 289 (D-929): the escalation history for the open conversation, from
   // getEscalationHistory. Silent empty state when the conversation has
@@ -368,11 +383,11 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       const { data } = await api.get(`/businesses/${targetBusinessId}/work/exceptions`);
       setExceptionKinds(data?.kinds || null);
       setMyRaisedExceptions(Array.isArray(data?.raised) ? data.raised : []);
+      clearSectionError('exceptions');
     } catch {
-      setExceptionKinds(null);
-      setMyRaisedExceptions([]);
+      markSectionError('exceptions');
     }
-  }, [businessId]);
+  }, [businessId, clearSectionError, markSectionError]);
 
   const raiseReassignment = async () => {
     const targetBusinessId = selected?.business_id || businessId;
@@ -391,7 +406,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       setReassignForm({ category: '', description: '' });
       await loadMyExceptions(selected?.business_id);
     } catch (error) {
-      toast.error(error?.response?.data?.error || error?.response?.data?.message || copy('reassignFailed'));
+      toast.error(copy('reassignFailed'));
     } finally {
       setReassignBusy(false);
     }
@@ -411,12 +426,13 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
     try {
       const { data } = await api.get(`/support/${targetBusinessId}/escalations/${conversationId}`);
       setEscalationHistory(Array.isArray(data?.data) ? data.data : []);
+      clearSectionError('escalationHistory');
     } catch {
-      setEscalationHistory([]);
+      markSectionError('escalationHistory');
     } finally {
       setEscalationLoading(false);
     }
-  }, [businessId]);
+  }, [businessId, clearSectionError, markSectionError]);
 
   const loadChannelCapabilities = useCallback(async () => {
     setChannelCapabilitiesLoading(true);
@@ -425,12 +441,13 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
         params: businessId ? { business_id: businessId } : undefined,
       });
       setChannelCapabilities(data?.data || null);
+      clearSectionError('channelCapabilities');
     } catch {
-      setChannelCapabilities(null);
+      markSectionError('channelCapabilities');
     } finally {
       setChannelCapabilitiesLoading(false);
     }
-  }, [businessId]);
+  }, [businessId, clearSectionError, markSectionError]);
 
   const loadAgents = useCallback(async () => {
     if (!isPlatformAdmin) return;
@@ -438,10 +455,11 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       const params = businessId ? { business_id: businessId } : {};
       const { data } = await api.get('/support/agents', { params });
       setAgents(Array.isArray(data?.agents) ? data.agents : []);
+      clearSectionError('agents');
     } catch {
-      setAgents([]);
+      markSectionError('agents');
     }
-  }, [businessId, isPlatformAdmin]);
+  }, [businessId, clearSectionError, isPlatformAdmin, markSectionError]);
 
   const loadAgentEmployment = useCallback(async () => {
     if (isPlatformAdmin) return;
@@ -453,10 +471,11 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
         ? activeRows.find((row) => String(row.business_id) === String(businessId))
         : activeRows.find((row) => row.employer_kind === 'platform');
       setAgentEmployment(matching || null);
+      clearSectionError('agentEmployment');
     } catch {
-      setAgentEmployment(null);
+      markSectionError('agentEmployment');
     }
-  }, [businessId, isPlatformAdmin]);
+  }, [businessId, clearSectionError, isPlatformAdmin, markSectionError]);
 
   const loadResponseTemplates = useCallback(async () => {
     setTemplatesLoading(true);
@@ -467,12 +486,13 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       );
       const rows = data?.templates || data?.data || [];
       setResponseTemplates(Array.isArray(rows) ? rows.filter((row) => row.is_active !== false) : []);
+      clearSectionError('templates');
     } catch {
-      setResponseTemplates([]);
+      markSectionError('templates');
     } finally {
       setTemplatesLoading(false);
     }
-  }, [businessId]);
+  }, [businessId, clearSectionError, markSectionError]);
 
   const loadKnowledgeArticles = useCallback(async () => {
     setKnowledgeLoading(true);
@@ -482,12 +502,13 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       });
       const rows = data?.articles || data?.data || [];
       setKnowledgeArticles(Array.isArray(rows) ? rows : []);
+      clearSectionError('knowledge');
     } catch {
-      setKnowledgeArticles([]);
+      markSectionError('knowledge');
     } finally {
       setKnowledgeLoading(false);
     }
-  }, [businessId, knowledgeSearch]);
+  }, [businessId, clearSectionError, knowledgeSearch, markSectionError]);
 
   useEffect(() => {
     loadAgents();
@@ -537,7 +558,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       .then(({ data }) => { if (active) setLinkedBooking(data || null); })
       .catch(() => { if (active) setLinkedBookingError(true); });
     return () => { active = false; };
-  }, [linkedBookingId, selectedId]);
+  }, [linkedBookingId, linkedRetryNonce, selectedId]);
 
   // G1-D14: load the tool-rental booking linked to the open conversation,
   // when the customer filed it from a tool-rental booking card. Same
@@ -558,13 +579,15 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       .then(({ data }) => { if (active) setLinkedToolBooking(data || null); })
       .catch(() => { if (active) setLinkedToolBookingError(true); });
     return () => { active = false; };
-  }, [linkedToolBookingId, selectedId]);
+  }, [linkedRetryNonce, linkedToolBookingId, selectedId]);
 
   useEffect(() => {
     if (!selectedId || detailLoading) return;
     // Mark only customer-visible messages as read for this authorized operator.
-    api.post(`/support/conversations/${selectedId}/mark-all-read`).catch(() => {});
-  }, [detailLoading, selectedId]);
+    api.post(`/support/conversations/${selectedId}/mark-all-read`)
+      .then(() => clearSectionError('markRead'))
+      .catch(() => markSectionError('markRead'));
+  }, [clearSectionError, detailLoading, markSectionError, selectedId]);
 
   useEffect(() => {
     const messageList = messageListRef.current;
@@ -599,6 +622,13 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
     setResolutionReasonCode('other');
     setFollowUpReminders([]);
     setChannelDeliveries([]);
+    setEscalationHistory([]);
+    setLifecycle([]);
+    setSectionErrors((prev) => ({
+      ...prev,
+      detail: false, customer360: false, lifecycle: false, followUps: false,
+      channelDeliveries: false, escalationHistory: false, exceptions: false, markRead: false,
+    }));
     setFollowUpDueAt('');
     setFollowUpNote('');
     setEditingMessageId(null);
@@ -830,7 +860,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
         selectedId ? loadCustomer360(selectedId) : Promise.resolve(),
       ]);
     } catch (error) {
-      toast.error(error?.response?.data?.error || error?.response?.data?.message || 'The support action failed.');
+      toast.error(t('common.sectionLoadFailed'));
     } finally {
       setBusy(false);
     }
@@ -877,7 +907,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       await loadFollowUpReminders(selected.id);
       toast.success(copy('followUpCreated'));
     } catch (error) {
-      toast.error(error?.response?.data?.error || 'Could not create follow-up reminder.');
+      toast.error(t('common.sectionLoadFailed'));
     } finally {
       setFollowUpBusy(false);
     }
@@ -891,7 +921,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       await loadFollowUpReminders(selected.id);
       toast.success(status === 'completed' ? 'Follow-up marked complete.' : 'Follow-up cancelled.');
     } catch (error) {
-      toast.error(error?.response?.data?.error || 'Could not update follow-up reminder.');
+      toast.error(t('common.sectionLoadFailed'));
     } finally {
       setFollowUpBusy(false);
     }
@@ -917,7 +947,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       URL.revokeObjectURL(blobUrl);
       toast.success(includeInternal ? 'Full case record downloaded.' : 'Transcript downloaded.');
     } catch (error) {
-      toast.error(error?.response?.data?.error || 'Could not download this transcript.');
+      toast.error(t('common.sectionLoadFailed'));
     } finally {
       setDownloadBusy(false);
     }
@@ -932,7 +962,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       const queued = Number(response.data?.data?.queued || 0);
       toast.success(queued ? `${queued} customer notification${queued === 1 ? '' : 's'} queued for retry.` : 'No failed customer notifications need a retry.');
     } catch (error) {
-      toast.error(error?.response?.data?.error || 'Could not retry customer notifications.');
+      toast.error(t('common.sectionLoadFailed'));
     } finally {
       setEmailRetryBusy(false);
     }
@@ -949,7 +979,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       ]);
       toast.success(copy('channelReplyDelivered'));
     } catch (error) {
-      toast.error(error?.response?.data?.error || 'Could not retry this channel reply.');
+      toast.error(t('common.sectionLoadFailed'));
       await loadChannelDeliveries(selected.id);
     } finally {
       setChannelRetryBusy(false);
@@ -971,7 +1001,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       setSelectedId(targetId);
       toast.success(copy('conversationsMerged'));
     } catch (error) {
-      toast.error(error?.response?.data?.error || 'Could not merge these conversations.');
+      toast.error(t('common.sectionLoadFailed'));
     } finally {
       setMergeBusy(false);
     }
@@ -999,7 +1029,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       setAgentEmployment((current) => current ? { ...current, is_available: next } : current);
       toast.success(next ? 'You are online for live support.' : 'You are offline for new conversations.');
     } catch (error) {
-      toast.error(error?.response?.data?.error || error?.response?.data?.message || 'Could not update availability.');
+      toast.error(t('common.sectionLoadFailed'));
     } finally {
       setAvailabilityBusy(false);
     }
@@ -1054,7 +1084,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       toast.success(internalNote ? 'Internal note saved.' : 'Reply sent to the customer.');
     } catch (error) {
       if (isExternalChannel && !internalNote) pendingMessageIdRef.current = null;
-      const message = error?.response?.data?.error || error?.response?.data?.message || 'Could not send the message.';
+      const message = t('common.sectionLoadFailed');
       setSendError(message);
       toast.error(message);
     } finally {
@@ -1087,7 +1117,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       setAiDraft(data?.data || null);
       toast.success(copy('aiDraftReady'));
     } catch (error) {
-      toast.error(error?.response?.data?.error || 'AI drafting is unavailable. Use a manual reply instead.');
+      toast.error(t('common.sectionLoadFailed'));
     } finally {
       setAiDraftBusy(false);
     }
@@ -1107,7 +1137,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       ]);
       toast.success(copy('aiDraftSent'));
     } catch (error) {
-      toast.error(error?.response?.data?.error || 'This AI draft could not be applied.');
+      toast.error(t('common.sectionLoadFailed'));
     } finally {
       setAiDraftBusy(false);
     }
@@ -1122,7 +1152,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       setAiDraft(null);
       toast.success(copy('aiDraftDiscarded'));
     } catch (error) {
-      toast.error(error?.response?.data?.error || 'This AI draft could not be discarded.');
+      toast.error(t('common.sectionLoadFailed'));
     } finally {
       setAiDraftBusy(false);
     }
@@ -1139,7 +1169,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       setEditingContent('');
       toast.success(copy('replyUpdated'));
     } catch (error) {
-      toast.error(error?.response?.data?.error || 'This reply can no longer be edited.');
+      toast.error(t('common.sectionLoadFailed'));
     } finally {
       setBusy(false);
     }
@@ -1158,7 +1188,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       ]);
       toast.success(copy('messageRedacted'));
     } catch (error) {
-      toast.error(error?.response?.data?.error || 'This message could not be redacted.');
+      toast.error(t('common.sectionLoadFailed'));
     } finally {
       setBusy(false);
     }
@@ -1203,7 +1233,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
               <button
                 type="button"
                 onClick={toggleAvailability}
-                disabled={availabilityBusy}
+                disabled={availabilityBusy || sectionErrors.agentEmployment}
                 className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold disabled:opacity-85 ${agentEmployment.is_available ? 'border-line-emerald-500/65 bg-emerald-500/10 text-fg-emerald-strong' : 'border-line-slate-700 bg-surf-slate-900 text-fg-slate'}`}
               >
                 {agentEmployment.is_available ? <Wifi size={15} /> : <WifiOff size={15} />}
@@ -1226,12 +1256,20 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
             <button type="button" onClick={() => loadConversations()} disabled={loading} className="rounded-lg border border-line-red-400/65 px-3 py-1.5 text-xs font-semibold hover:bg-red-500/10 disabled:opacity-85">{copy('tryAgain')}</button>
           </div>
         )}
+        {(sectionErrors.agents || sectionErrors.agentEmployment || sectionErrors.markRead) && (
+          <div className="mt-3">
+            <SectionLoadError
+              compact
+              onRetry={() => { loadAgents(); loadAgentEmployment(); if (selectedId) loadDetail(selectedId); }}
+            />
+          </div>
+        )}
         {queueUpdatedAt && !queueError && <div className="mt-2 text-end text-[11px] text-fg-slate">{copy('queueUpdated')} {queueUpdatedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>}
         <div className="mt-5 grid grid-cols-3 gap-3">
           {[
-            [copy('stats.active'), openCount, Inbox],
-            [copy('stats.unassigned'), unassignedCount, AlertTriangle],
-            [copy('stats.mine'), mineCount, Lock],
+            [copy('stats.active'), queueError && conversations.length === 0 ? '—' : openCount, Inbox],
+            [copy('stats.unassigned'), queueError && conversations.length === 0 ? '—' : unassignedCount, AlertTriangle],
+            [copy('stats.mine'), queueError && conversations.length === 0 ? '—' : mineCount, Lock],
           ].map(([label, value, Icon]) => (
             <div key={label} className="rounded-2xl border border-line-slate-800 bg-surf-slate-900/70 p-3 sm:p-4">
               <Icon size={15} className="text-fg-orange" />
@@ -1418,6 +1456,14 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                       <SlaTimer target={selected.sla_first_response_target} label={copy('firstResponse')} />
                       <SlaTimer target={selected.sla_resolution_target} label={copy('resolution')} />
                     </div>
+                    {(sectionErrors.detail || sectionErrors.channelDeliveries) && (
+                      <div className="mt-3">
+                        <SectionLoadError
+                          compact
+                          onRetry={() => { if (selectedId) { loadDetail(selectedId); loadChannelDeliveries(selectedId); } }}
+                        />
+                      </div>
+                    )}
                     {/* G1-B7: booking linked to this conversation, filed from
                         the customer booking/job detail. Same redacted read
                         admins use; never shown when the conversation links
@@ -1425,7 +1471,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                     {linkedBookingId && (
                       <div className="mt-3 rounded-xl border border-line-orange-500/65 bg-orange-500/5 p-3" data-track-private>
                         <p className="text-xs font-semibold uppercase tracking-wide text-fg-orange-strong">{copy('linkedBookingTitle')}</p>
-                        {linkedBookingError && <p className="mt-1 text-xs text-fg-red">{t('adminSupportBooking.loadFailed')}</p>}
+                        {linkedBookingError && <div className="mt-2"><SectionLoadError compact onRetry={() => setLinkedRetryNonce((n) => n + 1)} /></div>}
                         {!linkedBooking && !linkedBookingError && <p className="mt-1 text-xs text-fg-slate-muted">{t('adminSupportBooking.loading')}</p>}
                         {linkedBooking?.booking && (
                           <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs text-fg-slate sm:grid-cols-2">
@@ -1447,7 +1493,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                     {linkedToolBookingId && (
                       <div className="mt-3 rounded-xl border border-line-orange-500/65 bg-orange-500/5 p-3" data-track-private>
                         <p className="text-xs font-semibold uppercase tracking-wide text-fg-orange-strong">{copy('linkedToolBookingTitle')}</p>
-                        {linkedToolBookingError && <p className="mt-1 text-xs text-fg-red">{t('adminSupportBooking.loadFailed')}</p>}
+                        {linkedToolBookingError && <div className="mt-2"><SectionLoadError compact onRetry={() => setLinkedRetryNonce((n) => n + 1)} /></div>}
                         {!linkedToolBooking && !linkedToolBookingError && <p className="mt-1 text-xs text-fg-slate-muted">{t('adminSupportBooking.loading')}</p>}
                         {linkedToolBooking?.toolBooking && (
                           <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs text-fg-slate sm:grid-cols-2">
@@ -1485,7 +1531,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                       </button>
                     )}
                     {isPlatformAdmin && !isClosed && (
-                      <select value={selected.agent_id || ''} onChange={(event) => assign(event.target.value)} disabled={busy} className="rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-2 text-xs">
+                      <select value={selected.agent_id || ''} onChange={(event) => assign(event.target.value)} disabled={busy || sectionErrors.agents} className="rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-2 text-xs">
                         <option value="">{copy('assignAgent')}</option>
                         {agents.filter((agent) => agent.status === 'active').map((agent) => (
                           <option key={agent.id} value={agent.id}>{agent.name}{agent.is_available ? ' · online' : ''}</option>
@@ -1502,9 +1548,12 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                     <div className="text-xs font-semibold uppercase tracking-wider text-fg-slate-muted">{copy('escalationTitle')}</div>
                     {statusBadge(selected.status, t)}
                   </div>
+                  {sectionErrors.escalationHistory && (
+                    <div className="mt-2"><SectionLoadError compact onRetry={() => loadEscalationHistory(selectedId, selected?.business_id)} /></div>
+                  )}
                   {escalationLoading ? (
                     <p className="mt-2 text-xs text-fg-slate-muted">{copy('escalationLoading')}</p>
-                  ) : escalationHistory.length === 0 ? (
+                  ) : escalationHistory.length === 0 && !sectionErrors.escalationHistory ? (
                     <p className="mt-2 text-xs text-fg-slate-muted">{selected.status === 'escalated' ? copy('escalationCurrentNoHistory') : copy('escalationNone')}</p>
                   ) : (
                     <ul className="mt-2 space-y-2">
@@ -1525,6 +1574,9 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                 {isAssignedToMe && !isClosed && (
                   <div className="mt-4 rounded-xl border border-line-slate-800 bg-surf-slate-950/60 p-3">
                     <div className="text-xs font-semibold uppercase tracking-wider text-fg-slate-muted">{copy('reassignTitle')}</div>
+                    {sectionErrors.exceptions && (
+                      <div className="mt-2"><SectionLoadError compact onRetry={() => loadMyExceptions(selected?.business_id)} /></div>
+                    )}
                     {openReassignRequest ? (
                       <p className="mt-2 text-xs text-fg-slate">{copy('reassignOpen')} · {copy(`reassignCat.${openReassignRequest.category}`)} · {openReassignRequest.description}</p>
                     ) : (
@@ -1538,7 +1590,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                         <label className="text-[11px] font-medium uppercase tracking-wider text-fg-slate-muted">{copy('reassignDescribe')}
                           <input value={reassignForm.description} onChange={(event) => setReassignForm({ ...reassignForm, description: event.target.value })} maxLength={2000} disabled={reassignBusy} placeholder={copy('reassignDescribePlaceholder')} className="mt-1 w-full rounded-lg border border-line-slate-700 bg-surf-slate-900 px-2 py-2 text-xs text-fg-slate-strong" />
                         </label>
-                        <button type="button" onClick={raiseReassignment} disabled={reassignBusy || !reassignForm.category || reassignForm.description.trim().length < 5} className="rounded-lg bg-solid-blue px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-blue-hover disabled:opacity-85">{reassignBusy ? copy('reassignRaising') : copy('reassignSubmit')}</button>
+                        <button type="button" onClick={raiseReassignment} disabled={reassignBusy || sectionErrors.exceptions || !reassignForm.category || reassignForm.description.trim().length < 5} className="rounded-lg bg-solid-blue px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-blue-hover disabled:opacity-85">{reassignBusy ? copy('reassignRaising') : copy('reassignSubmit')}</button>
                       </div>
                     )}
                   </div>
@@ -1568,6 +1620,9 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                       </div>
                       {followUpReminders.filter((reminder) => reminder.status === 'pending').length > 0 && <span className="rounded-full border border-line-blue-500/65 px-2 py-1 text-xs text-fg-blue-strong">{copy('pendingCount', { count: followUpReminders.filter((reminder) => reminder.status === 'pending').length })}</span>}
                     </div>
+                    {sectionErrors.followUps && (
+                      <div className="mt-3"><SectionLoadError compact onRetry={() => loadFollowUpReminders(selectedId)} /></div>
+                    )}
                     {followUpReminders.length > 0 && (
                       <div className="mt-3 space-y-2">
                         {followUpReminders.map((reminder) => (
@@ -1581,7 +1636,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                     <form onSubmit={createFollowUpReminder} className="mt-3 grid gap-2 sm:grid-cols-[180px_1fr_auto] sm:items-end">
                       <label className="text-[11px] font-medium uppercase tracking-wider text-fg-slate-muted">{copy('dueAt')}<input type="datetime-local" required value={followUpDueAt} onChange={(event) => setFollowUpDueAt(event.target.value)} disabled={followUpBusy} className="mt-1 w-full rounded-lg border border-line-slate-700 bg-surf-slate-900 px-2 py-2 text-xs text-fg-slate-strong" /></label>
                       <label className="text-[11px] font-medium uppercase tracking-wider text-fg-slate-muted">{copy('note')}<input value={followUpNote} onChange={(event) => setFollowUpNote(event.target.value)} maxLength={2000} disabled={followUpBusy} placeholder={copy('callCustomerNextSteps')} className="mt-1 w-full rounded-lg border border-line-slate-700 bg-surf-slate-900 px-2 py-2 text-xs text-fg-slate-strong" /></label>
-                      <button type="submit" disabled={followUpBusy || !followUpDueAt} className="rounded-lg bg-solid-blue px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-blue-hover disabled:opacity-85">{followUpBusy ? copy('saving') : copy('addFollowUp')}</button>
+                      <button type="submit" disabled={followUpBusy || sectionErrors.followUps || !followUpDueAt} className="rounded-lg bg-solid-blue px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-blue-hover disabled:opacity-85">{followUpBusy ? copy('saving') : copy('addFollowUp')}</button>
                     </form>
                   </div>
                 )}
@@ -1637,6 +1692,9 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                         {copy('otherStaffViewing', { count: ticketViewerCount })}
                         {ticketViewers.length > 0 && <span className="mt-1 block font-normal text-fg-amber-strong/80">{copy('currentlyViewing')}: {ticketViewers.map((viewer) => viewer.name).filter(Boolean).join(', ')}</span>}
                       </div>
+                    )}
+                    {(sectionErrors.customer360 || sectionErrors.lifecycle) && (
+                      <SectionLoadError compact onRetry={() => { if (selectedId) loadCustomer360(selectedId); }} />
                     )}
                     <Customer360Panel
                       data={customer360}
@@ -1781,7 +1839,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                     className="ms-auto max-w-[180px] rounded-xl bg-surf-slate-900 px-3 py-2 text-xs text-fg-slate disabled:opacity-85"
                     aria-label={copy('insertQuickReply')}
                   >
-                    <option value="">{templatesLoading ? copy('loadingSavedReplies') : responseTemplates.length ? copy('insertSavedReply') : copy('noSavedReplies')}</option>
+                    <option value="">{templatesLoading ? copy('loadingSavedReplies') : responseTemplates.length || sectionErrors.templates ? copy('insertSavedReply') : copy('noSavedReplies')}</option>
                     {responseTemplates.map((template) => <option key={template.id} value={template.id}>{template.title || template.name}</option>)}
                   </select>
                   <button
@@ -1806,6 +1864,9 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                     <Sparkles size={13} /> {aiDraftBusy ? copy('drafting') : copy('draftWithAi')}
                   </button>
                 </div>
+                {sectionErrors.templates && (
+                  <div className="mb-3"><SectionLoadError compact onRetry={loadResponseTemplates} /></div>
+                )}
                 {aiDraft && (
                   <div className="mb-3 rounded-2xl border border-line-emerald-500/65 bg-emerald-500/5 p-3" role="status" aria-label={copy('aiDraftAwaitingApproval')}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1845,7 +1906,8 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                       </button>
                     </form>
                     <div className="mt-2 max-h-48 space-y-2 overflow-y-auto">
-                      {!knowledgeLoading && knowledgeArticles.length === 0 && <p className="px-1 py-2 text-xs text-fg-slate-muted">{copy('noHelpArticles')}</p>}
+                      {sectionErrors.knowledge && <SectionLoadError compact onRetry={loadKnowledgeArticles} />}
+                      {!knowledgeLoading && knowledgeArticles.length === 0 && !sectionErrors.knowledge && <p className="px-1 py-2 text-xs text-fg-slate-muted">{copy('noHelpArticles')}</p>}
                       {knowledgeArticles.map((article) => (
                         <div key={article.id} className="rounded-xl border border-line-slate-800 bg-surf-slate-900/80 p-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1881,6 +1943,9 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                   <div className="mb-3 rounded-xl border border-line-slate-700 bg-surf-slate-900/70 px-3 py-2 text-xs text-fg-slate-muted" role="status">
                     {copy('checkingDelivery', { channel: selected.channel })}
                   </div>
+                )}
+                {!internalNote && isExternalChannel && sectionErrors.channelCapabilities && (
+                  <div className="mb-3"><SectionLoadError compact onRetry={loadChannelCapabilities} /></div>
                 )}
                 {!internalNote && isExternalChannel && channelNotReady && (
                   <div className="mb-3 rounded-xl border border-line-amber-500/65 bg-amber-500/10 px-3 py-2 text-xs text-fg-amber-strong" role="alert">
@@ -1924,7 +1989,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                       if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) sendMessage(event);
                     }}
                   />
-                  <button type="submit" aria-label={t('common.send', { defaultValue: 'Send' })} disabled={!canReply || busy || channelNotReady || (!reply.trim() && !attachment)} className="self-end rounded-2xl bg-solid-orange p-4 text-on-solid hover:bg-solid-orange-hover disabled:opacity-85"><Send size={18} aria-hidden="true" /></button>
+                  <button type="submit" aria-label={t('common.send', { defaultValue: 'Send' })} disabled={!canReply || busy || channelNotReady || (!internalNote && isExternalChannel && sectionErrors.channelCapabilities) || (!reply.trim() && !attachment)} className="self-end rounded-2xl bg-solid-orange p-4 text-on-solid hover:bg-solid-orange-hover disabled:opacity-85"><Send size={18} aria-hidden="true" /></button>
                 </div>
               </form>
             </>
