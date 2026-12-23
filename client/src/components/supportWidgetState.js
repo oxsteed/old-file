@@ -114,7 +114,8 @@ export function mergeIncomingSupportMessage(messages, incoming) {
  */
 export function isSupportWidgetSuppressedPath(pathname) {
   const p = String(pathname || '');
-  return /^\/support(?:\/|$)/.test(p)
+  return /^\/checkout(?:\/|$)/.test(p) // D-3163: focused payment flow; launcher covered promo helper
+    || /^\/support(?:\/|$)/.test(p)
     || /^\/direct\/support(?:\/|$)/.test(p)
     || /^\/restaurants\/(?:merchant\/support|support\/cases)(?:\/|$)/.test(p)
     || /^\/media(?:\/|$)/.test(p)

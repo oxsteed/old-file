@@ -120,3 +120,159 @@ test('D-2469: checkout strings exist in five locales with no defaultValue masks'
     assert.ok(catalog.seoRoute?.legalCreditTerms?.title, `${locale} missing seoRoute.legalCreditTerms`);
   }
 });
+
+test('D-3160: partial pickup window never crashes and preserves fields', async () => {
+  const m = await import('../src/utils/checkoutSession.js');
+  const partials = [
+    { start: '2026-12-24T10:00', end: '' },
+    { start: '', end: '2026-12-24T12:00' },
+    { start: 'not-a-date', end: '2026-12-24T12:00' },
+    { start: '2026-12-24T12:00', end: '2026-12-24T10:00' },
+    { start: '2026-12-24T10:00', end: '2026-12-24T10:00' },
+  ];
+  for (const pickupWindow of partials) {
+    const inputs = { cartId: 'c1', fulfillmentMethod: 'pickup', pickupWindow };
+    assert.deepEqual(m.pickupWindowPayload(inputs), {}, JSON.stringify(pickupWindow));
+    const state = m.deriveCheckoutState(m.createCheckoutSession(inputs), { items });
+    assert.equal(state.prerequisites.complete, false);
+    assert.equal(state.prerequisites.reason, 'pickupWindowInvalid');
+    assert.equal(state.canPrepare, false);
+  }
+  assert.deepEqual(m.pickupWindowPayload({ fulfillmentMethod: 'pickup', pickupWindow: { start: '', end: '' } }), {});
+  const valid = m.pickupWindowPayload({
+    fulfillmentMethod: 'pickup',
+    pickupWindow: { start: '2026-12-24T10:00', end: '2026-12-24T12:00' },
+  });
+  assert.ok(valid.pickupWindowStart.endsWith('Z'));
+  assert.ok(valid.pickupWindowEnd > valid.pickupWindowStart);
+
+  let session = m.createCheckoutSession({
+    cartId: 'c1', fulfillmentMethod: 'pickup',
+    pickupWindow: { start: '2026-12-24T10:00', end: '' },
+    address: completeAddress,
+  });
+  session = m.editCheckoutSession(session, { fulfillmentMethod: 'shipping' });
+  assert.equal(session.inputs.pickupWindow.start, '2026-12-24T10:00', 'pickup survives toggle');
+  session = m.editCheckoutSession(session, { fulfillmentMethod: 'pickup' });
+  assert.equal(session.inputs.address.city, completeAddress.city, 'address survives toggle');
+  assert.equal(session.inputs.pickupWindow.start, '2026-12-24T10:00');
+
+  const page = read('../src/pages/CheckoutPage.jsx');
+  assert.doesNotMatch(page, /new Date\(pickupWindow\.(start|end)\)\.toISOString\(\)/, 'no direct partial-window conversion');
+  assert.equal((page.match(/pickupWindowPayload\(inputs\)/g) || []).length, 4, 'all payload sites use the safe serializer');
+  assert.match(page, /ox-checkout-pickup-error/, 'inline recovery guidance is rendered');
+});
+
+test('D-3161: typing spaces in checkout text fields preserves them until submit', async () => {
+  const m = await import('../src/utils/checkoutSession.js');
+  let session = m.createCheckoutSession({ cartId: 'c1' });
+  let typed = '';
+  for (const ch of '1525 E Home Rd') {
+    typed += ch;
+    session = m.editCheckoutSession(session, { address: { ...session.inputs.address, street: typed } });
+    assert.equal(session.inputs.address.street, typed);
+  }
+  assert.equal(session.inputs.address.street, '1525 E Home Rd');
+  for (const field of ['city', 'state', 'zip']) {
+    session = m.editCheckoutSession(session, { address: { ...session.inputs.address, [field]: 'New York ' } });
+    assert.ok(session.inputs.address[field].endsWith(' '), field);
+  }
+  session = m.editCheckoutSession(session, { promoCode: 'save 10 ' });
+  assert.equal(session.inputs.promoCode, 'SAVE 10 ');
+  const payload = m.shippingAddressPayload({
+    address: { street: ' 1525  E Home Rd ', city: ' Springfield ', state: ' oh ', zip: ' 45503 ', country: ' us ' },
+  });
+  assert.deepEqual(payload, { shippingAddress: { street: '1525 E Home Rd', city: 'Springfield', state: 'OH', zip: '45503', country: 'US' } });
+  assert.equal(
+    m.checkoutSnapshotHash({ address: { ...completeAddress, street: '1200 Main Street ' } }),
+    m.checkoutSnapshotHash({ address: completeAddress }),
+    'trailing space alone does not invalidate intent',
+  );
+  const page = read('../src/pages/CheckoutPage.jsx');
+  assert.match(page, /<AddressAutocomplete/, 'street uses shared address autocomplete');
+  assert.match(page, /onSelect=\{\(place\)/, 'suggestion fills city state zip country');
+});
+
+test('D-3162 outside-payment modal: X, Esc, focus trap, sticky footer, viewport cap', () => {
+  const modal = read('../src/components/DirectPaymentRecordModal.jsx');
+  const shell = read('../src/components/AccessibleModal.jsx');
+  const css = read('../src/components/AccessibleModal.css');
+  assert.match(modal, /<AccessibleModal/);
+  assert.match(modal, /className="ox-modal-footer"/);
+  assert.match(modal, /className="ox-modal-scroll"/);
+  assert.doesNotMatch(modal, /position: 'fixed'/, 'bespoke overlay deleted');
+  assert.match(shell, /aria-modal="true"/);
+  assert.match(shell, /aria-label=\{t\('common\.close'\)\}/);
+  assert.match(shell, /event\.key === 'Escape'/);
+  assert.match(shell, /event\.key !== 'Tab'/);
+  assert.match(shell, /previouslyFocused/);
+  assert.match(css, /max-height: calc\(100dvh - 2rem\)/);
+  assert.match(css, /\.ox-modal-footer \{[^}]*flex: none/s);
+  assert.match(css, /\.ox-modal-scroll \{[^}]*overflow-y: auto/s);
+  assert.match(css, /width: 44px/);
+});
+
+test('D-3163 checkout layout: bounded summary column, nowrap prices, no launcher', async () => {
+  const css = read('../src/pages/CheckoutPage.css');
+  assert.match(css, /grid-template-columns: minmax\(0, 1fr\) minmax\(0, 400px\)/);
+  assert.match(css, /\.ox-checkout__summary \{[^}]*min-width: 0/s);
+  assert.match(css, /\.ox-checkout__item-price \{[^}]*white-space: nowrap/s);
+  assert.match(css, /box-sizing: border-box/);
+  const { isSupportWidgetSuppressedPath } = await import('../src/components/supportWidgetState.js');
+  assert.equal(isSupportWidgetSuppressedPath('/checkout/abc'), true);
+  assert.equal(isSupportWidgetSuppressedPath('/products'), false);
+});
+
+test('D-3164 pickup location truth: known, unknown, multi-seller', async () => {
+  const { createRequire } = await import('node:module');
+  const require = createRequire(import.meta.url);
+  const { buildPickupLocations } = require('../../server/services/checkoutPickupLocations.js');
+  const known = { source_business_id: 7, name: 'A', pickup_business_name: 'All Car', pickup_street: '1525 E Home Rd', pickup_city: 'Springfield', pickup_state: 'OH', pickup_zip: '45503', pickup_country: 'US', pickup_phone: '555', pickup_hours: [] };
+  assert.equal(buildPickupLocations([known]).pickupAvailable, true);
+  assert.equal(buildPickupLocations([{ ...known, pickup_street: null }]).pickupAvailable, false);
+  assert.equal(buildPickupLocations([{ source_business_id: null, name: 'X' }]).pickupAvailable, false);
+  const multi = buildPickupLocations([known, { ...known, source_business_id: 8, name: 'B', pickup_business_name: 'To Pare Food' }]);
+  assert.equal(multi.locations.length, 2);
+  assert.equal(multi.pickupAvailable, true);
+  assert.equal(buildPickupLocations([known, { source_business_id: 9, name: 'C' }]).pickupAvailable, false);
+  const page = read('../src/pages/CheckoutPage.jsx');
+  assert.match(page, /pickupUnavailable/);
+  assert.match(page, /disabled=\{Boolean\(orderDetails\) && !pickupAvailable\}/);
+  assert.match(page, /pickupLocationList\(false\)/);
+  assert.match(page, /pickupLocationList\(true\)/);
+  const ctrl = read('../../server/controllers/cartCheckoutController.js');
+  assert.match(ctrl, /pickup_location_unknown/);
+  assert.match(ctrl, /pickupLocations: pickup\.locations/);
+});
+
+test('D-3165 promo: exact percent, eligible-line base, Apply preview', async () => {
+  const { createRequire } = await import('node:module');
+  const { computeDiscount } = createRequire(import.meta.url)('../../server/services/promoRedemptionService.js');
+  assert.equal(computeDiscount({ discount_type: 'percentage', discount_amount: '7.1' }, 10000), 710);
+  assert.equal(computeDiscount({ discount_type: 'percentage', discount_amount: '12.5' }, 9999), 1249);
+  const svc = read('../../server/services/promoRedemptionService.js');
+  assert.match(svc, /eligibleGrossCents/);
+  assert.doesNotMatch(svc, /Math\.round\(pct\)/);
+  const page = read('../src/pages/CheckoutPage.jsx');
+  assert.match(page, /applyPromo/);
+  assert.match(page, /checkout\.promoApply/);
+  assert.match(page, /promoPreview\.snapshotHash === session\.snapshotHash/);
+});
+
+test('D-3166 main Credit tender: partial/full, single-seller, restore', async () => {
+  const { createRequire } = await import('node:module');
+  const svc = createRequire(import.meta.url)('../../server/services/marketplaceCreditTender.js');
+  assert.equal(svc.computeCreditTender({ availableMinor: 5000, totalMinor: 3000, useCredit: true }), 3000);
+  assert.equal(svc.computeCreditTender({ availableMinor: 5000, totalMinor: 9000, requestedMinor: 2000, useCredit: true }), 2000);
+  assert.equal(svc.computeCreditTender({ availableMinor: 5000, totalMinor: 9000, useCredit: false }), 0);
+  assert.equal(svc.singleSellerBusinessId([{ source_business_id: 7 }, { source_business_id: 7 }]), 7);
+  assert.equal(svc.singleSellerBusinessId([{ source_business_id: 7 }, { source_business_id: 8 }]), null);
+  assert.equal(svc.singleSellerBusinessId([{ source_business_id: null }]), null);
+  const ctrl = read('../../server/controllers/cartCheckoutController.js');
+  assert.match(ctrl, /credit_paid_minor/);
+  assert.match(ctrl, /restoreCreditTender/);
+  assert.match(ctrl, /spendCreditTender/);
+  const page = read('../src/pages/CheckoutPage.jsx');
+  assert.match(page, /creditTenderTitle/);
+  assert.match(page, /useCredit: credit\.useCredit/);
+});
