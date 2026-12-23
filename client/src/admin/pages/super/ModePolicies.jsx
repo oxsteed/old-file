@@ -111,7 +111,7 @@ function PolicyCard({ policy, onChange }) {
       const res = await adminListPolicyRevisions(policy.mode);
       setRevisions(res.revisions || []);
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('superModePolicies.historyFailed', { defaultValue: 'Could not load policy history.' }));
+      toast.error(err?.response?.data?.error || t('superModePolicies.historyFailed'));
     } finally {
       setLoadingRevisions(false);
     }
@@ -132,7 +132,7 @@ function PolicyCard({ policy, onChange }) {
       onChange?.(res.policy);
       await loadRevisions();
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('superModePolicies.rollbackFailed', { defaultValue: 'Could not roll back this policy.' }));
+      toast.error(err?.response?.data?.error || t('superModePolicies.rollbackFailed'));
     } finally {
       setRollingBack(false);
     }
@@ -191,19 +191,19 @@ function PolicyCard({ policy, onChange }) {
 
       <div className="border-t border-gray-200 dark:border-gray-800 pt-3">
         <button type="button" className="text-xs font-semibold text-fg-orange hover:text-fg-orange-strong" onClick={loadRevisions} disabled={loadingRevisions}>
-          {loadingRevisions ? t('superModePolicies.loadingHistory', { defaultValue: 'Loading history...' }) : t('superModePolicies.showHistory', { defaultValue: 'Show immutable revision history' })}
+          {loadingRevisions ? t('superModePolicies.loadingHistory') : t('superModePolicies.showHistory')}
         </button>
         {revisions && (
           <div className="mt-3 space-y-2" aria-live="polite">
-            {!revisions.length && <p className="text-xs text-fg-gray-muted">{t('superModePolicies.noHistory', { defaultValue: 'No saved revisions yet.' })}</p>}
+            {!revisions.length && <p className="text-xs text-fg-gray-muted">{t('superModePolicies.noHistory')}</p>}
             {revisions.map((revision) => (
               <div key={revision.id} className="rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50/40 dark:bg-gray-950/40 p-2 text-xs text-fg-gray dark:text-gray-400">
-                <div className="flex flex-wrap justify-between gap-2 items-center"><span>{revision.policy_updated_at || revision.created_at}</span><span>{revision.change_reason || t('superModePolicies.noReason', { defaultValue: 'No reason recorded' })}</span><button type="button" className="text-fg-orange hover:text-fg-orange-strong" onClick={() => { setRollbackRevision(revision); setRollbackReason(''); }}>{t('superModePolicies.rollback', { defaultValue: 'Rollback' })}</button></div>
-                <div className="mt-1 text-fg-gray-muted">{revision.gated_actions?.join(', ') || t('superModePolicies.noGates', { defaultValue: 'No gated actions' })}</div>
+                <div className="flex flex-wrap justify-between gap-2 items-center"><span>{revision.policy_updated_at || revision.created_at}</span><span>{revision.change_reason || t('superModePolicies.noReason')}</span><button type="button" className="text-fg-orange hover:text-fg-orange-strong" onClick={() => { setRollbackRevision(revision); setRollbackReason(''); }}>{t('superModePolicies.rollback')}</button></div>
+                <div className="mt-1 text-fg-gray-muted">{revision.gated_actions?.join(', ') || t('superModePolicies.noGates')}</div>
                 {rollbackRevision?.id === revision.id && (
                   <div className="mt-2 flex flex-wrap gap-2 items-center">
-                    <input value={rollbackReason} onChange={(e) => setRollbackReason(e.target.value)} maxLength={1000} placeholder={t('superModePolicies.rollbackReason', { defaultValue: 'Why is this rollback needed?' })} aria-label={t('superModePolicies.rollbackReason', { defaultValue: 'Why is this rollback needed?' })} className="flex-1 min-w-[16rem] py-1.5 px-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded text-gray-900 dark:text-white" />
-                    <button type="button" onClick={rollback} disabled={rollingBack || rollbackReason.trim().length < 3} className="px-2 py-1.5 rounded bg-solid-orange text-on-solid disabled:opacity-85">{rollingBack ? t('superModePolicies.rollingBack', { defaultValue: 'Rolling back…' }) : t('superModePolicies.confirmRollback', { defaultValue: 'Confirm rollback' })}</button>
+                    <input value={rollbackReason} onChange={(e) => setRollbackReason(e.target.value)} maxLength={1000} placeholder={t('superModePolicies.rollbackReason')} aria-label={t('superModePolicies.rollbackReason')} className="flex-1 min-w-[16rem] py-1.5 px-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded text-gray-900 dark:text-white" />
+                    <button type="button" onClick={rollback} disabled={rollingBack || rollbackReason.trim().length < 3} className="px-2 py-1.5 rounded bg-solid-orange text-on-solid disabled:opacity-85">{rollingBack ? t('superModePolicies.rollingBack') : t('superModePolicies.confirmRollback')}</button>
                   </div>
                 )}
               </div>
@@ -275,14 +275,14 @@ export default function ModePolicies() {
       ) : (
         <>
           <section className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white/40 dark:bg-gray-900/40 p-5">
-            <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t('superModePolicies.coverageTitle', { defaultValue: 'Enforcement coverage' })}</h2>
-            <p className="text-xs text-fg-gray dark:text-gray-400 mt-1">{t('superModePolicies.coverageHint', { defaultValue: 'Every registered gated action must be represented by a persisted policy. Missing or unknown actions are shown before release.' })}</p>
-            {coverageLoading ? <p className="text-xs text-fg-gray-muted mt-3">{t('superModePolicies.loadingCoverage', { defaultValue: 'Loading coverage…' })}</p> : (
+            <h2 className="text-base font-semibold text-gray-900 dark:text-white">{t('superModePolicies.coverageTitle')}</h2>
+            <p className="text-xs text-fg-gray dark:text-gray-400 mt-1">{t('superModePolicies.coverageHint')}</p>
+            {coverageLoading ? <p className="text-xs text-fg-gray-muted mt-3">{t('superModePolicies.loadingCoverage')}</p> : (
               <div className="mt-3 grid gap-2">
                 {coverage.map((item) => (
                   <div key={item.mode} className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="font-semibold text-gray-900 dark:text-white min-w-[7rem]">{item.mode}</span>
-                    <span className={item.complete ? 'text-fg-green-muted' : 'text-fg-red-muted'}>{item.complete ? t('superModePolicies.coverageComplete', { defaultValue: 'Complete' }) : t('superModePolicies.coverageIncomplete', { defaultValue: 'Needs review' })}</span>
+                    <span className={item.complete ? 'text-fg-green-muted' : 'text-fg-red-muted'}>{item.complete ? t('superModePolicies.coverageComplete') : t('superModePolicies.coverageIncomplete')}</span>
                     {item.missing_actions?.length > 0 && <span className="text-fg-red">{t('superModePolicies.missingActions', { actions: item.missing_actions.join(', '), defaultValue: `Missing: ${item.missing_actions.join(', ')}` })}</span>}
                     {item.unknown_actions?.length > 0 && <span className="text-fg-amber">{t('superModePolicies.unknownActions', { actions: item.unknown_actions.join(', '), defaultValue: `Unknown: ${item.unknown_actions.join(', ')}` })}</span>}
                   </div>

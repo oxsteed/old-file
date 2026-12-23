@@ -80,7 +80,7 @@ export default function PaymentRequestSharePanel({
           type="button"
           className="messenger-share-close"
           onClick={onClose}
-          aria-label={t('common.close', { defaultValue: 'Close' })} data-track-private
+          aria-label={t('common.close')} data-track-private
         >
           <X size={16} />
         </button>

@@ -1989,7 +1989,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                       if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) sendMessage(event);
                     }}
                   />
-                  <button type="submit" aria-label={t('common.send', { defaultValue: 'Send' })} disabled={!canReply || busy || channelNotReady || (!internalNote && isExternalChannel && sectionErrors.channelCapabilities) || (!reply.trim() && !attachment)} className="self-end rounded-2xl bg-solid-orange p-4 text-on-solid hover:bg-solid-orange-hover disabled:opacity-85"><Send size={18} aria-hidden="true" /></button>
+                  <button type="submit" aria-label={t('common.send')} disabled={!canReply || busy || channelNotReady || (!internalNote && isExternalChannel && sectionErrors.channelCapabilities) || (!reply.trim() && !attachment)} className="self-end rounded-2xl bg-solid-orange p-4 text-on-solid hover:bg-solid-orange-hover disabled:opacity-85"><Send size={18} aria-hidden="true" /></button>
                 </div>
               </form>
             </>

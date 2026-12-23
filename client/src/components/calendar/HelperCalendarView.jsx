@@ -219,7 +219,7 @@ export default function HelperCalendarView({
       return `${ws.toLocaleDateString(locale, opts)} – ${we.toLocaleDateString(locale, { ...opts, year: 'numeric' })}`;
     }
     if (viewMode === 'agenda') {
-      return t('calendar.agenda', { defaultValue: 'Agenda' });
+      return t('calendar.agenda');
     }
     // month
     return d.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
@@ -245,7 +245,7 @@ export default function HelperCalendarView({
             className="hcv-today-btn"
             onClick={() => onDateChange(new Date())} data-track="ui.3b6451616c.2"
           >
-            {t('calendar.today', { defaultValue: 'Today' })}
+            {t('calendar.today')}
           </button>
         </div>
 
@@ -284,7 +284,7 @@ export default function HelperCalendarView({
             locale={locale}
           />
           <p className="hcv-slot-hint">
-            {t('calendar.slotHint', { defaultValue: 'Click any time slot to set your availability or block time.' })}
+            {t('calendar.slotHint')}
           </p>
         </>
       )}
@@ -300,7 +300,7 @@ export default function HelperCalendarView({
             locale={locale}
           />
           <p className="hcv-slot-hint">
-            {t('calendar.slotHint', { defaultValue: 'Click any time slot to set your availability or block time.' })}
+            {t('calendar.slotHint')}
           </p>
         </>
       )}
@@ -746,10 +746,10 @@ function AgendaView({ appointments, onSelectAppointment, t, locale }) {
       <div className="hcv-agenda-empty">
         <div className="hcv-agenda-empty-icon" aria-hidden="true">📅</div>
         <p className="hcv-agenda-empty-title">
-          {t('calendar.noUpcomingAppointments', { defaultValue: 'No upcoming appointments' })}
+          {t('calendar.noUpcomingAppointments')}
         </p>
         <p className="hcv-agenda-empty-sub">
-          {t('calendar.agendaEmptySub', { defaultValue: 'Your confirmed appointments will appear here.' })}
+          {t('calendar.agendaEmptySub')}
         </p>
       </div>
     );
@@ -784,7 +784,7 @@ function AgendaView({ appointments, onSelectAppointment, t, locale }) {
           <div key={key} className="hcv-agenda-group">
             <div className={`hcv-agenda-date-header ${isToday ? 'hcv-agenda-today' : ''}`}>
               {isToday
-                ? t('calendar.today', { defaultValue: 'Today' })
+                ? t('calendar.today')
                 : date.toLocaleDateString(locale, {
                     weekday: 'long',
                     month: 'long',
@@ -813,7 +813,7 @@ function AgendaView({ appointments, onSelectAppointment, t, locale }) {
                   </div>
                   <div className="hcv-agenda-event-body">
                     <div className="hcv-agenda-event-title">
-                      {apt.service_description || t('calendar.service', { defaultValue: 'Appointment' })}
+                      {apt.service_description || t('calendar.service')}
                     </div>
                     {apt.customer_name && (
                       <div className="hcv-agenda-event-sub">{apt.customer_name}</div>

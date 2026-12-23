@@ -280,7 +280,7 @@ function PublicInvoiceView() {
               ) : (
                 <>
                   <Mail size={34} aria-hidden="true" />
-                  <h2>{t('publicInvoice.payOfflineTitle', { defaultValue: 'Pay outside OxSteed' })}</h2>
+                  <h2>{t('publicInvoice.payOfflineTitle')}</h2>
                   <p>{t('publicInvoice.payOfflineBody', {
                     business: business?.business_name || t('publicInvoice.fallbackBusiness'),
                     defaultValue: 'Use the payment method you agreed with {{business}} (bank transfer, cash, or other).',

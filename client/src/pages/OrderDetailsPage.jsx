@@ -169,7 +169,7 @@ function OrderDetailsPageContent() {
         setOrder(response.data.data);
       }
     } catch (err) {
-      setError(err.response?.data?.error || t('orders.loadError', { defaultValue: 'Failed to load order' }));
+      setError(err.response?.data?.error || t('orders.loadError'));
     } finally {
       setLoading(false);
     }
@@ -435,17 +435,17 @@ function OrderDetailsPageContent() {
 
           {error && <div role="alert" className="order-details-alert"><XCircle size={17} /> {error}<button type="button" onClick={loadOrder} data-track="ui.74ee342991.5">{t('common.tryAgain')}</button></div>}
 
-          <section className="order-details-summary" aria-label={t('orders.summaryAriaLabel', { defaultValue: 'Order summary' })}>
+          <section className="order-details-summary" aria-label={t('orders.summaryAriaLabel')}>
             <SummaryCard icon={ShoppingBag} label={t('orders.items')} value={totalItems || '—'} detail={`${items.length} ${items.length === 1 ? 'line item' : 'line items'}`} />
             <SummaryCard icon={CreditCard} label={t('checkout.total')} value={formatCents(order.total_cents, currencyOptions)} detail={paymentMethodLabel} tone="accent" />
-            <SummaryCard icon={MapPin} label={t('orders.fulfillment', { defaultValue: 'Fulfillment' })} value={String(fulfillment).replace(/_/g, ' ')} detail={order.queue_number ? `${t('orders.orderNumber', { defaultValue: 'Order number' })} ${order.queue_number}` : t('orders.notSet', { defaultValue: 'Not set' })} />
-            <SummaryCard icon={CalendarClock} label={t('orders.date')} value={formatDateTime(order.created_at, { month: 'short', day: 'numeric' })} detail={order.updated_at ? `${t('orders.updated', { defaultValue: 'Updated' })} ${formatDateTime(order.updated_at)}` : ''} />
+            <SummaryCard icon={MapPin} label={t('orders.fulfillment')} value={String(fulfillment).replace(/_/g, ' ')} detail={order.queue_number ? `${t('orders.orderNumber')} ${order.queue_number}` : t('orders.notSet')} />
+            <SummaryCard icon={CalendarClock} label={t('orders.date')} value={formatDateTime(order.created_at, { month: 'short', day: 'numeric' })} detail={order.updated_at ? `${t('orders.updated')} ${formatDateTime(order.updated_at)}` : ''} />
           </section>
 
           <div className="order-details-grid">
             <main className="order-details-main">
               <section className="order-details-card">
-                <div className="order-details-card-head"><div><p className="order-details-card-kicker">{t('orders.items')}</p><h2>{t('orders.orderItems', { defaultValue: 'Your order' })}</h2></div><span>{totalItems} {t('orders.items')}</span></div>
+                <div className="order-details-card-head"><div><p className="order-details-card-kicker">{t('orders.items')}</p><h2>{t('orders.orderItems')}</h2></div><span>{totalItems} {t('orders.items')}</span></div>
                 <div className="order-details-items">
                   {items.length ? items.map((item) => (
                     <div key={item.id || `${itemName(item, t)}-${item.quantity}`} className="order-details-item">
@@ -458,7 +458,7 @@ function OrderDetailsPageContent() {
                       </div>
                       <b>{itemTotal(item, currencyOptions)}</b>
                     </div>
-                  )) : <div className="order-details-empty-inline"><Package size={24} /><p>{t('orders.noItems', { defaultValue: 'No items were recorded for this order.' })}</p></div>}
+                  )) : <div className="order-details-empty-inline"><Package size={24} /><p>{t('orders.noItems')}</p></div>}
                 </div>
               </section>
 
@@ -529,13 +529,13 @@ function OrderDetailsPageContent() {
 
               {(address || order.table_label || order.fulfillment_type) && (
                 <section className="order-details-card">
-                  <div className="order-details-card-head"><div><p className="order-details-card-kicker">{t('orders.fulfillment', { defaultValue: 'Fulfillment' })}</p><h2>{t('orders.deliveryDetails', { defaultValue: 'Where and how' })}</h2></div></div>
+                  <div className="order-details-card-head"><div><p className="order-details-card-kicker">{t('orders.fulfillment')}</p><h2>{t('orders.deliveryDetails')}</h2></div></div>
                   <div className="order-details-lines">
-                    <DetailLine icon={MapPin} label={t('orders.fulfillment', { defaultValue: 'Fulfillment' })}>{String(fulfillment).replace(/_/g, ' ')}</DetailLine>
+                    <DetailLine icon={MapPin} label={t('orders.fulfillment')}>{String(fulfillment).replace(/_/g, ' ')}</DetailLine>
                     {address && <DetailLine icon={MapPin} label={t('orders.shippingAddress')}>{address}</DetailLine>}
                     {deliveryInstructions && <DetailLine icon={MapPin} label={t('orders.deliveryInstructions')}>{deliveryInstructions}</DetailLine>}
-                    {order.table_label && <DetailLine icon={Ticket} label={t('food.order.table', { defaultValue: 'Table' })}>{order.table_label}</DetailLine>}
-                    {order.queue_number && <DetailLine icon={Package} label={t('orders.orderNumber', { defaultValue: 'Order number' })}>#{order.queue_number}</DetailLine>}
+                    {order.table_label && <DetailLine icon={Ticket} label={t('food.order.table')}>{order.table_label}</DetailLine>}
+                    {order.queue_number && <DetailLine icon={Package} label={t('orders.orderNumber')}>#{order.queue_number}</DetailLine>}
                   </div>
                 </section>
               )}
@@ -557,7 +557,7 @@ function OrderDetailsPageContent() {
 
               {(order.transaction || order.payment_method || order.payment_mode || order.payment_status) && (
                 <section className="order-details-card">
-                  <div className="order-details-card-head"><div><p className="order-details-card-kicker">{t('orders.payment')}</p><h2>{t('orders.paymentDetails', { defaultValue: 'Payment details' })}</h2></div></div>
+                  <div className="order-details-card-head"><div><p className="order-details-card-kicker">{t('orders.payment')}</p><h2>{t('orders.paymentDetails')}</h2></div></div>
                   <div className="order-details-lines">
                     <DetailLine icon={CreditCard} label={t('orders.paymentMethod')}>{paymentMethodLabel}</DetailLine>
                     {order.payment_status && <DetailLine icon={CheckCircle2} label={t('orders.status')}>{String(order.payment_status).replace(/_/g, ' ')}</DetailLine>}
@@ -568,9 +568,9 @@ function OrderDetailsPageContent() {
 
               <section className="order-details-actions">
                 {canCancelFood && <button type="button" className="orders-btn orders-btn-danger" onClick={openFoodCancel} data-track="ui.74ee342991.18"><XCircle size={16} /> {t('orders.cancelOrder')}</button>}
-                {isFoodOrder && order?.tracking_token && <button type="button" className="orders-btn orders-btn-primary" onClick={() => navigate(`/food/track/${order.tracking_token}`)} data-track="ui.74ee342991.7"><RefreshCw size={16} /> {t('food.order.liveStatus', { defaultValue: 'Track order live' })}</button>}
-                <button type="button" className="orders-btn" onClick={() => setHelpOpen(true)} data-track="ui.74ee342991.8"><HelpCircle size={16} /> {t('orders.getHelp', { defaultValue: 'Get help with this order' })}</button>
-                {isFoodOrder && !['cancelled', 'refunded'].includes(String(order.status || '').toLowerCase()) && <button type="button" className="orders-btn" onClick={handleOrderAgain} data-track="ui.74ee342991.9"><RotateCcw size={16} /> {t('food.restaurant.orderAgain', { defaultValue: 'Order again' })}</button>}
+                {isFoodOrder && order?.tracking_token && <button type="button" className="orders-btn orders-btn-primary" onClick={() => navigate(`/food/track/${order.tracking_token}`)} data-track="ui.74ee342991.7"><RefreshCw size={16} /> {t('food.order.liveStatus')}</button>}
+                <button type="button" className="orders-btn" onClick={() => setHelpOpen(true)} data-track="ui.74ee342991.8"><HelpCircle size={16} /> {t('orders.getHelp')}</button>
+                {isFoodOrder && !['cancelled', 'refunded'].includes(String(order.status || '').toLowerCase()) && <button type="button" className="orders-btn" onClick={handleOrderAgain} data-track="ui.74ee342991.9"><RotateCcw size={16} /> {t('food.restaurant.orderAgain')}</button>}
                 <button type="button" className="orders-btn" onClick={handleBackToOrders} data-track="ui.74ee342991.10"><ArrowLeft size={16} /> {t('orders.backToOrders')}</button>
               </section>
             </aside>
@@ -598,7 +598,7 @@ function OrderDetailsPageContent() {
               <div className="order-help-sent">
                 <p>{t('orders.helpSent')}</p>
                 <button type="button" className="orders-btn orders-btn-primary" onClick={() => { setHelpOpen(false); setHelpSent(false); }} data-track="ui.74ee342991.12">
-                  {t('common.done', { defaultValue: 'Done' })}
+                  {t('common.done')}
                 </button>
               </div>
             ) : disputeMode ? (
@@ -684,7 +684,7 @@ function OrderDetailsPageContent() {
                     onClick={handleHelpSubmit}
                     disabled={helpSending || !helpMessage.trim()} data-track="ui.74ee342991.14"
                   >
-                    {helpSending ? t('common.sending', { defaultValue: 'Sending...' }) : t('common.send', { defaultValue: 'Send' })}
+                    {helpSending ? t('common.sending') : t('common.send')}
                   </button>
                 </div>
                 {isFoodOrder && (

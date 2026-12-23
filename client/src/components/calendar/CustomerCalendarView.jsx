@@ -169,7 +169,7 @@ export default function CustomerCalendarView({
       // the same event collection used by each calendar view.
       const apptEvents = visibleAppointments.map(a => ({
         id: `appt-${a.id}`,
-        title: a.service_description || a.job_title || t('calendar.appointment', { defaultValue: 'Appointment' }),
+        title: a.service_description || a.job_title || t('calendar.appointment'),
         start: a.scheduled_start_time,
         end: a.scheduled_end_time,
         status: a.status,
@@ -237,7 +237,7 @@ export default function CustomerCalendarView({
       return `${ws.toLocaleDateString(locale, opts)} – ${we.toLocaleDateString(locale, { ...opts, year: 'numeric' })}`;
     }
     if (viewMode === 'agenda') {
-      return t('calendar.agenda', { defaultValue: 'Agenda' });
+      return t('calendar.agenda');
     }
     return d.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
   };
@@ -261,7 +261,7 @@ export default function CustomerCalendarView({
             className="ccv-today-btn"
             onClick={() => onDateChange(new Date())} data-track="ui.d8dedf54e6.2"
           >
-            {t('calendar.today', { defaultValue: 'Today' })}
+            {t('calendar.today')}
           </button>
         </div>
 
@@ -673,10 +673,10 @@ function AgendaView({ events, onEventClick, t, locale }) {
       <div className="ccv-agenda-empty">
         <div className="ccv-agenda-empty-icon" aria-hidden="true">📅</div>
         <p className="ccv-agenda-empty-title">
-          {t('calendar.noUpcomingAppointments', { defaultValue: 'No upcoming appointments' })}
+          {t('calendar.noUpcomingAppointments')}
         </p>
         <p className="ccv-agenda-empty-sub">
-          {t('calendar.agendaEmptySub', { defaultValue: 'Your confirmed appointments will appear here.' })}
+          {t('calendar.agendaEmptySub')}
         </p>
       </div>
     );
@@ -717,7 +717,7 @@ function AgendaView({ events, onEventClick, t, locale }) {
           <div key={key} className="ccv-agenda-group">
             <div className={`ccv-agenda-date-header ${isToday ? 'ccv-agenda-today' : ''}`}>
               {isToday
-                ? t('calendar.today', { defaultValue: 'Today' })
+                ? t('calendar.today')
                 : date.toLocaleDateString(locale, {
                     weekday: 'long',
                     month: 'long',

@@ -295,8 +295,8 @@ export default function EditProfileTab() {
     const snapshot = services;
     scheduleUndo({
       key: `helper-service-${id}`,
-      message: t('undoToast.serviceRemoved', { defaultValue: 'Service removed' }),
-      undoLabel: t('undoToast.undo', { defaultValue: 'Undo' }),
+      message: t('undoToast.serviceRemoved'),
+      undoLabel: t('undoToast.undo'),
       onOptimistic: () => setServices((p) => p.filter((s) => s.id !== id)),
       onRestore: () => setServices(snapshot),
       onFinalize: () => api.delete(`/helper-profile/services/${id}`),
@@ -364,7 +364,7 @@ export default function EditProfileTab() {
     scheduleUndo({
       key: `helper-skill-${id}`,
       message: t('undoToast.skillRemoved'),
-      undoLabel: t('undoToast.undo', { defaultValue: 'Undo' }),
+      undoLabel: t('undoToast.undo'),
       onOptimistic: () => setSkills((p) => p.filter((s) => s.id !== id)),
       onRestore: () => setSkills(snapshot),
       onFinalize: () => api.delete(`/helper-profile/skills/${id}`),
@@ -388,8 +388,8 @@ export default function EditProfileTab() {
     const snapshot = faqs;
     scheduleUndo({
       key: `helper-faq-${id}`,
-      message: t('undoToast.faqRemoved', { defaultValue: 'FAQ removed' }),
-      undoLabel: t('undoToast.undo', { defaultValue: 'Undo' }),
+      message: t('undoToast.faqRemoved'),
+      undoLabel: t('undoToast.undo'),
       onOptimistic: () => setFaqs((p) => p.filter((f) => f.id !== id)),
       onRestore: () => setFaqs(snapshot),
       onFinalize: () => api.delete(`/helper-profile/faqs/${id}`),
@@ -437,8 +437,8 @@ export default function EditProfileTab() {
     const snapshot = policies;
     scheduleUndo({
       key: `helper-policy-${id}`,
-      message: t('undoToast.policyRemoved', { defaultValue: 'Policy removed' }),
-      undoLabel: t('undoToast.undo', { defaultValue: 'Undo' }),
+      message: t('undoToast.policyRemoved'),
+      undoLabel: t('undoToast.undo'),
       onOptimistic: () => setPolicies((p) => p.filter((pol) => pol.id !== id)),
       onRestore: () => setPolicies(snapshot),
       onFinalize: () => api.delete(`/helper-profile/policies/${id}`),
@@ -493,8 +493,8 @@ export default function EditProfileTab() {
     const snapshot = gallery;
     scheduleUndo({
       key: `helper-photo-${id}`,
-      message: t('undoToast.photoRemoved', { defaultValue: 'Photo removed' }),
-      undoLabel: t('undoToast.undo', { defaultValue: 'Undo' }),
+      message: t('undoToast.photoRemoved'),
+      undoLabel: t('undoToast.undo'),
       onOptimistic: () => setGallery((p) => p.filter((g) => g.id !== id)),
       onRestore: () => setGallery(snapshot),
       onFinalize: () => api.delete(`/helper-profile/gallery/${id}`),
@@ -726,7 +726,7 @@ export default function EditProfileTab() {
             type="helper"
             initialSlug={profileSlug}
             slugUpdatedAt={profileSlugUpdatedAt}
-            onChanged={(s) => { setProfileSlug(s); setProfileSlugUpdatedAt(new Date().toISOString()); toast.success(t('profileSlug.saved', { defaultValue: 'Profile link saved!' })); }}
+            onChanged={(s) => { setProfileSlug(s); setProfileSlugUpdatedAt(new Date().toISOString()); toast.success(t('profileSlug.saved')); }}
           />
           {profileSlug && (
             <button

@@ -42,14 +42,14 @@ function statusBadge(t, status) {
   if (status === 'active') {
     return (
       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300">
-        {t('vortex.status.active', { defaultValue: 'Active' })}
+        {t('vortex.status.active')}
       </span>
     );
   }
   if (status === 'pending') {
     return (
       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
-        {t('vortex.status.pending', { defaultValue: 'Pending approval' })}
+        {t('vortex.status.pending')}
       </span>
     );
   }
@@ -129,7 +129,7 @@ export default function VortexPage() {
     setPreview(null);
     const trimmed = code.trim();
     if (!trimmed) {
-      setError(t('vortex.codeRequired', { defaultValue: 'Please enter a code.' }));
+      setError(t('vortex.codeRequired'));
       return;
     }
     setPreviewing(true);
@@ -139,7 +139,7 @@ export default function VortexPage() {
     } catch (err) {
       const msg = err?.response?.data?.error?.message
         || err?.response?.data?.message
-        || t('vortex.previewFailed', { defaultValue: 'That code is not valid.' });
+        || t('vortex.previewFailed');
       setError(msg);
     } finally {
       setPreviewing(false);
@@ -171,7 +171,7 @@ export default function VortexPage() {
     } catch (err) {
       const msg = err?.response?.data?.error?.message
         || err?.response?.data?.message
-        || t('vortex.redeemFailed', { defaultValue: 'Failed to redeem this code.' });
+        || t('vortex.redeemFailed');
       toast.error(msg);
     } finally {
       setRedeeming(false);
@@ -181,7 +181,7 @@ export default function VortexPage() {
   return (
     <PageShell>
       <PageMeta
-        title={t('vortex.pageTitle', { defaultValue: 'Vortex - Business workspaces' })}
+        title={t('vortex.pageTitle')}
         description={t('vortex.pageDescription', {
           defaultValue: 'Switch between business workspaces or join a team with an access code.',
         })}
@@ -196,7 +196,7 @@ export default function VortexPage() {
             </div>
             <div>
               <h1 className="text-3xl font-bold text-[color:var(--app-text)]">
-                {t('vortex.title', { defaultValue: 'Vortex' })}
+                {t('vortex.title')}
               </h1>
               <p className="text-sm text-[color:var(--muted-text)]">
                 {t('vortex.subtitle', {
@@ -216,12 +216,12 @@ export default function VortexPage() {
         {/* Workspaces grid (hidden while workspace entry is launch-gated) */}
         {workspaceEntryVisible && (loadingBiz ? (
           <div className="rounded-2xl border border-[color:var(--border-color)] bg-[color:var(--card-bg)] p-6 text-center text-sm text-[color:var(--muted-text)]">
-            {t('vortex.loadingWorkspaces', { defaultValue: 'Loading your workspaces...' })}
+            {t('vortex.loadingWorkspaces')}
           </div>
         ) : bizList.items.length === 0 && !workspacesError ? (
           <div className="rounded-2xl border border-dashed border-[color:var(--border-color)] bg-[color:var(--card-bg)] p-6 mb-8 text-center">
             <h2 className="text-lg font-semibold mb-1 text-[color:var(--app-text)]">
-              {t('vortex.noWorkspacesTitle', { defaultValue: 'No business workspaces yet' })}
+              {t('vortex.noWorkspacesTitle')}
             </h2>
             <p className="text-sm text-[color:var(--muted-text)] mb-3">
               {t('vortex.noWorkspacesBody', {
@@ -232,7 +232,7 @@ export default function VortexPage() {
         ) : (
           <section className="mb-8">
             <h2 className="text-lg font-semibold mb-3 text-[color:var(--app-text)]">
-              {t('vortex.yourWorkspaces', { defaultValue: 'Your workspaces' })}
+              {t('vortex.yourWorkspaces')}
             </h2>
             <div className="grid gap-3 md:grid-cols-2">
               {bizList.items.map((b) => (
@@ -294,7 +294,7 @@ export default function VortexPage() {
             {t('vortex.remainingAccess.subtitle')}
           </p>
           {loadingBiz ? (
-            <p className="text-sm text-[color:var(--muted-text)]">{t('vortex.loadingWorkspaces', { defaultValue: 'Loading your workspaces...' })}</p>
+            <p className="text-sm text-[color:var(--muted-text)]">{t('vortex.loadingWorkspaces')}</p>
           ) : bizList.items.filter((b) => b.status === 'active').length === 0 && bizList.items.filter((b) => b.status === 'pending').length === 0 && grants.filter((g) => g.status === 'active').length === 0 ? (
             <p className="text-sm text-[color:var(--muted-text)]">{t('vortex.remainingAccess.none')}</p>
           ) : (
@@ -347,7 +347,7 @@ export default function VortexPage() {
         {/* Code entry */}
         <section className="rounded-2xl border border-[color:var(--border-color)] bg-[color:var(--card-bg)] p-6 mb-8">
           <h2 className="text-lg font-semibold mb-1 text-[color:var(--app-text)]">
-            {t('vortex.joinTitle', { defaultValue: 'Join a business with a code' })}
+            {t('vortex.joinTitle')}
           </h2>
           <p className="text-sm text-[color:var(--muted-text)] mb-4">
             {t('vortex.joinBody', {
@@ -371,9 +371,9 @@ export default function VortexPage() {
               type="text"
               value={code}
               onChange={(e) => { setCode(e.target.value.toUpperCase()); setPreview(null); setError(null); }}
-              placeholder={t('vortex.codePlaceholder', { defaultValue: 'VRTX-XXXXX-XXXXX' })}
+              placeholder={t('vortex.codePlaceholder')}
               className="flex-1 px-4 py-3 rounded-xl border border-[color:var(--border-color)] bg-[color:var(--app-bg)] text-[color:var(--app-text)] font-mono tracking-wider uppercase placeholder:normal-case placeholder:tracking-normal placeholder:text-[color:var(--muted-text)] focus:outline-none focus:ring-2 focus:ring-line-orange-500"
-              aria-label={t('vortex.codeAriaLabel', { defaultValue: 'Access code' })}
+              aria-label={t('vortex.codeAriaLabel')}
               maxLength={32}
               autoComplete="off"
               spellCheck={false}
@@ -384,8 +384,8 @@ export default function VortexPage() {
               className="px-5 py-3 rounded-xl bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold disabled:opacity-85 disabled:cursor-not-allowed transition-colors" data-track="ui.8277289111.3"
             >
               {previewing
-                ? t('vortex.checking', { defaultValue: 'Checking...' })
-                : t('vortex.checkCode', { defaultValue: 'Check code' })}
+                ? t('vortex.checking')
+                : t('vortex.checkCode')}
             </button>
           </form>
 
@@ -396,7 +396,7 @@ export default function VortexPage() {
           {preview ? (
             <div className="mt-4 rounded-xl border border-line-emerald-200 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-900/20 p-4">
               <div className="text-sm text-[color:var(--muted-text)] mb-1">
-                {t('vortex.previewLabel', { defaultValue: 'You\'re about to join' })}
+                {t('vortex.previewLabel')}
               </div>
               <div className="text-lg font-semibold text-[color:var(--app-text)]">{preview.business_name}</div>
               <div className="text-sm text-[color:var(--muted-text)] mt-1">
@@ -420,8 +420,8 @@ export default function VortexPage() {
                 className="mt-3 px-4 py-2 rounded-lg bg-solid-emerald hover:bg-solid-emerald-hover text-on-solid font-semibold disabled:opacity-85 transition-colors" data-track="ui.8277289111.4"
               >
                 {redeeming
-                  ? t('vortex.joining', { defaultValue: 'Joining...' })
-                  : t('vortex.confirmJoin', { defaultValue: 'Confirm and join' })}
+                  ? t('vortex.joining')
+                  : t('vortex.confirmJoin')}
               </button>
             </div>
           ) : null}
@@ -431,7 +431,7 @@ export default function VortexPage() {
         {workspaceEntryVisible && (
         <section className="rounded-2xl border border-[color:var(--border-color)] bg-[color:var(--card-bg)] p-6">
           <h2 className="text-lg font-semibold mb-1 text-[color:var(--app-text)]">
-            {t('vortex.launchTitle', { defaultValue: 'Launching your own business?' })}
+            {t('vortex.launchTitle')}
           </h2>
           <p className="text-sm text-[color:var(--muted-text)] mb-3">
             {t('vortex.launchBody', {
@@ -444,7 +444,7 @@ export default function VortexPage() {
               onClick={() => navigate('/business-hub')}
               className="px-4 py-2 rounded-lg border border-[color:var(--border-color)] hover:bg-[color:var(--app-bg)] text-sm font-medium text-[color:var(--app-text)] transition-colors" data-track="ui.8277289111.5"
             >
-              {t('vortex.launchCta', { defaultValue: 'Open business setup' })}
+              {t('vortex.launchCta')}
             </button>
             {owned.length > 0 ? (
               <>

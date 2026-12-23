@@ -672,8 +672,8 @@ export default function MediaComposePage() {
                 {!selectedPublisher && <option value={publisherKey}>{t('media.compose.publisherUnavailable')}</option>}
                 {publishers.map(publisher => <option key={publisher.key} value={publisher.key}>{publisher.display_name} · {publisher.actor_type}{publisher.verified === true ? ' · verified' : ` · ${t('media.compose.verificationRequired', 'verification required')}`}</option>)}
               </select>
-              {publisherNeedsVerification && <div className="media-publisher-verification-state" role="status"><span><AlertTriangle size={15} aria-hidden="true" />{selectedPublisher.available === false ? t('media.compose.verificationRequired', 'Verification required') : t('media.compose.notVerified', 'Not verified')}</span><Link to={publisherVerificationHref(selectedPublisher)}>{t('media.verification.request', { defaultValue: 'Request verification' })}</Link></div>}
-              {selectedPublisher?.verified === true && <span className="media-publisher-verified-label"><ShieldCheck size={14} aria-hidden="true" />{t('media.compose.verifiedPublisher', { defaultValue: 'Verified' })}</span>}
+              {publisherNeedsVerification && <div className="media-publisher-verification-state" role="status"><span><AlertTriangle size={15} aria-hidden="true" />{selectedPublisher.available === false ? t('media.compose.verificationRequired', 'Verification required') : t('media.compose.notVerified', 'Not verified')}</span><Link to={publisherVerificationHref(selectedPublisher)}>{t('media.verification.request')}</Link></div>}
+              {selectedPublisher?.verified === true && <span className="media-publisher-verified-label"><ShieldCheck size={14} aria-hidden="true" />{t('media.compose.verifiedPublisher')}</span>}
             </div>
           </section>
 

@@ -37,7 +37,7 @@ export default function NewWorkAgreementPage() {
         const cents = Number(j?.final_price_cents ?? j?.job_value_cents ?? j?.budget_max_cents);
         if (Number.isInteger(cents) && cents > 0) setPrice((prev) => prev || (cents / 100).toFixed(2));
       })
-      .catch(() => setError(t('workAgreement.jobLoadError', { defaultValue: 'Could not load the job.' })))
+      .catch(() => setError(t('workAgreement.jobLoadError')))
       .finally(() => setLoading(false));
   }, [jobId, t]);
 
@@ -55,7 +55,7 @@ export default function NewWorkAgreementPage() {
       if (d.terms) setExtraTerms(String(d.terms));
       if (Number.isInteger(d.priceCents) && d.priceCents >= 0) setPrice((d.priceCents / 100).toFixed(2));
     } catch (e) {
-      setError(e.response?.data?.error || t('workAgreement.draftError', { defaultValue: 'Could not draft terms. Enter them manually.' }));
+      setError(e.response?.data?.error || t('workAgreement.draftError'));
     } finally {
       setDrafting(false);
     }
@@ -90,7 +90,7 @@ export default function NewWorkAgreementPage() {
       if (!newId) throw new Error('missing agreement id');
       navigate(`/agreements/${newId}`);
     } catch (e) {
-      setError(e.response?.data?.error || t('workAgreement.createError', { defaultValue: 'Could not create the agreement.' }));
+      setError(e.response?.data?.error || t('workAgreement.createError'));
     } finally {
       setCreating(false);
     }
@@ -99,78 +99,78 @@ export default function NewWorkAgreementPage() {
   return (
     <PageShell>
       <PageMeta
-        title={t('workAgreement.newTitle', { defaultValue: 'New Work Agreement | OxSteed' })}
-        description={t('workAgreement.newDescription', { defaultValue: 'Create a bilateral work agreement with drawn signatures.' })}
+        title={t('workAgreement.newTitle')}
+        description={t('workAgreement.newDescription')}
         url="/agreements/new"
       />
       <main className="wa-new">
         <Link to={jobId ? `/jobs/${jobId}` : '/jobs'} className="wa-back">
           <ArrowLeft size={16} aria-hidden="true" />
-          {t('workAgreement.backToJob', { defaultValue: 'Back to job' })}
+          {t('workAgreement.backToJob')}
         </Link>
-        <h1>{t('workAgreement.newHeading', { defaultValue: 'New work agreement' })}</h1>
+        <h1>{t('workAgreement.newHeading')}</h1>
         <p className="wa-records-note">
           <ShieldCheck size={16} aria-hidden="true" />
-          {t('workAgreement.recordsNote', { defaultValue: 'OxSteed keeps the records. You and the other party decide the terms.' })}
+          {t('workAgreement.recordsNote')}
         </p>
 
-        {loading && <p>{t('workAgreement.loading', { defaultValue: 'Loading…' })}</p>}
+        {loading && <p>{t('workAgreement.loading')}</p>}
         {!loading && !jobId && (
-          <p className="wa-error">{t('workAgreement.noJob', { defaultValue: 'An agreement starts from a job. Pick a job first.' })}</p>
+          <p className="wa-error">{t('workAgreement.noJob')}</p>
         )}
         {!loading && job && (
           <section className="wa-card">
-            <h2><FileText size={18} aria-hidden="true" /> {job.title || t('workAgreement.job', { defaultValue: 'Job' })}</h2>
+            <h2><FileText size={18} aria-hidden="true" /> {job.title || t('workAgreement.job')}</h2>
             {job.description && <p className="wa-muted">{String(job.description).slice(0, 300)}</p>}
 
             <label className="wa-field">
-              <span>{t('workAgreement.scopeLabel', { defaultValue: 'Scope of work' })}</span>
+              <span>{t('workAgreement.scopeLabel')}</span>
               <textarea rows={4} value={scope} onChange={(e) => setScope(e.target.value)} required />
             </label>
             <label className="wa-field">
-              <span>{t('workAgreement.priceLabel', { defaultValue: 'Agreed price' })}</span>
+              <span>{t('workAgreement.priceLabel')}</span>
               <input type="number" min="0" step="0.01" inputMode="decimal" value={price}
                 onChange={(e) => setPrice(e.target.value)} />
             </label>
             <label className="wa-field">
-              <span>{t('workAgreement.timelineLabel', { defaultValue: 'Timeline' })}</span>
+              <span>{t('workAgreement.timelineLabel')}</span>
               <input type="text" value={timeline} onChange={(e) => setTimeline(e.target.value)} />
             </label>
             <label className="wa-field">
-              <span>{t('workAgreement.extraTermsLabel', { defaultValue: 'Other terms' })}</span>
+              <span>{t('workAgreement.extraTermsLabel')}</span>
               <textarea rows={3} value={extraTerms} onChange={(e) => setExtraTerms(e.target.value)} />
             </label>
             <label className="wa-field">
-              <span>{t('workAgreement.warrantyMonths', { defaultValue: 'Warranty (months)' })}</span>
+              <span>{t('workAgreement.warrantyMonths')}</span>
               <input type="number" min="0" max="60" value={warrantyMonths}
                 onChange={(e) => setWarrantyMonths(e.target.value)} />
             </label>
             <label className="wa-field">
-              <span>{t('workAgreement.warrantyTermsLabel', { defaultValue: 'Warranty terms' })}</span>
+              <span>{t('workAgreement.warrantyTermsLabel')}</span>
               <textarea rows={3} value={warrantyTerms} onChange={(e) => setWarrantyTerms(e.target.value)}
-                placeholder={t('workAgreement.warrantyTermsPh', { defaultValue: 'e.g. Six months on the repair. If the leak returns, the helper returns to fix it.' })} />
+                placeholder={t('workAgreement.warrantyTermsPh')} />
             </label>
             <label className="wa-field">
-              <span>{t('workAgreement.reimbursementLabel', { defaultValue: 'Reimbursement terms' })}</span>
+              <span>{t('workAgreement.reimbursementLabel')}</span>
               <textarea rows={3} value={reimbursementTerms} onChange={(e) => setReimbursementTerms(e.target.value)}
-                placeholder={t('workAgreement.reimbursementPh', { defaultValue: 'e.g. Damage caused by a failed repair is reimbursed up to the job price.' })} />
+                placeholder={t('workAgreement.reimbursementPh')} />
             </label>
 
             {error && <p className="wa-error" role="alert">{error}</p>}
             <div className="wa-actions">
               <button type="button" className="wa-secondary" onClick={draftWithAi} disabled={drafting || creating || !user} data-track="ui.eded2e51d3.1">
                 {drafting
-                  ? t('workAgreement.drafting', { defaultValue: 'Drafting…' })
-                  : t('workAgreement.draftCta', { defaultValue: 'Draft terms with AI' })}
+                  ? t('workAgreement.drafting')
+                  : t('workAgreement.draftCta')}
               </button>
               <button type="button" className="wa-primary" onClick={create} disabled={creating || drafting || !user || !scope.trim()} data-track="ui.eded2e51d3.2">
                 {creating
-                  ? t('workAgreement.creating', { defaultValue: 'Creating…' })
-                  : t('workAgreement.createCta', { defaultValue: 'Create agreement' })}
+                  ? t('workAgreement.creating')
+                  : t('workAgreement.createCta')}
                 <ArrowRight size={16} aria-hidden="true" />
               </button>
             </div>
-            {!user && <p className="wa-muted">{t('workAgreement.signInRequired', { defaultValue: 'Sign in to create an agreement.' })}</p>}
+            {!user && <p className="wa-muted">{t('workAgreement.signInRequired')}</p>}
           </section>
         )}
       </main>

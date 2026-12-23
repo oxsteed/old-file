@@ -97,22 +97,22 @@ export default function SignaturePad({ onChange, disabled = false, height = 180 
           onTouchStart={start}
           onTouchMove={move}
           onTouchEnd={stop}
-          aria-label={t('workAgreement.signHere', { defaultValue: 'Draw your signature here' })}
+          aria-label={t('workAgreement.signHere')}
         />
         {isEmpty && (
           <span className="sigpad__hint" aria-hidden="true">
-            {t('workAgreement.signHint', { defaultValue: 'Draw your signature with mouse or finger' })}
+            {t('workAgreement.signHint')}
           </span>
         )}
       </div>
       <div className="sigpad__actions">
         <button type="button" onClick={clear} disabled={disabled || isEmpty} className="sigpad__btn" data-track="ui.ea069d578c.1">
           <Eraser size={16} aria-hidden="true" />
-          {t('workAgreement.clearSignature', { defaultValue: 'Clear' })}
+          {t('workAgreement.clearSignature')}
         </button>
         <span className="sigpad__note">
           <RotateCcw size={14} aria-hidden="true" />
-          {t('workAgreement.drawnOnly', { defaultValue: 'Drawn signatures only. Typing your name does not count.' })}
+          {t('workAgreement.drawnOnly')}
         </span>
       </div>
     </div>

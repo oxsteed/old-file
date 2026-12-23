@@ -139,9 +139,9 @@ export default function PurchaseOrdersAdmin() {
         {selected && (
           <>
             <div style={{ fontSize:'.82rem', color:'var(--color-text-muted)', marginBottom:'1rem' }}>
-              <strong>{t('adminPurchaseOrders.modal.buyer', { defaultValue: 'Buyer:' })}</strong> {selected.buyer_name || selected.buyer_user_id} &nbsp;|&nbsp;
-              <strong>{t('adminPurchaseOrders.modal.supplier', { defaultValue: 'Supplier:' })}</strong> {selected.supplier_name || '—'} &nbsp;|&nbsp;
-              <strong>{t('adminPurchaseOrders.modal.qty', { defaultValue: 'Qty:' })}</strong> {selected.quantity?.toLocaleString()}
+              <strong>{t('adminPurchaseOrders.modal.buyer')}</strong> {selected.buyer_name || selected.buyer_user_id} &nbsp;|&nbsp;
+              <strong>{t('adminPurchaseOrders.modal.supplier')}</strong> {selected.supplier_name || '—'} &nbsp;|&nbsp;
+              <strong>{t('adminPurchaseOrders.modal.qty')}</strong> {selected.quantity?.toLocaleString()}
             </div>
 
             {/* Cost breakdown */}

@@ -48,7 +48,7 @@ function Status({ status, t }) {
         <CheckCircle2 size={20} className="text-fg-green-muted mt-0.5 flex-shrink-0" />
         <div>
           <div className="text-sm font-semibold text-fg-green">{t('platformApproval.statusApproved', { defaultValue: "You're approved" })}</div>
-          <div className="text-xs mt-0.5 text-fg-green-strong/80">{t('platformApproval.statusApprovedHint', { defaultValue: 'You can take paying clients now.' })}</div>
+          <div className="text-xs mt-0.5 text-fg-green-strong/80">{t('platformApproval.statusApprovedHint')}</div>
         </div>
       </div>
     );
@@ -58,7 +58,7 @@ function Status({ status, t }) {
       <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.3)' }}>
         <Clock size={20} className="text-fg-blue-muted mt-0.5 flex-shrink-0" />
         <div>
-          <div className="text-sm font-semibold text-fg-blue">{t('platformApproval.statusRequested', { defaultValue: 'Application under review' })}</div>
+          <div className="text-sm font-semibold text-fg-blue">{t('platformApproval.statusRequested')}</div>
           <div className="text-xs mt-0.5 text-fg-blue-strong/80">{t('platformApproval.statusRequestedHint', { defaultValue: "We'll email you when it's decided, usually 1-2 business days." })}</div>
         </div>
       </div>
@@ -69,8 +69,8 @@ function Status({ status, t }) {
       <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.3)' }}>
         <AlertCircle size={20} className="text-fg-red-muted mt-0.5 flex-shrink-0" />
         <div>
-          <div className="text-sm font-semibold text-fg-red">{t('platformApproval.statusRejected', { defaultValue: 'Previous application was not approved' })}</div>
-          <div className="text-xs mt-0.5 text-fg-red-strong/80">{t('platformApproval.statusRejectedHint', { defaultValue: 'You can update your answers below and try again.' })}</div>
+          <div className="text-sm font-semibold text-fg-red">{t('platformApproval.statusRejected')}</div>
+          <div className="text-xs mt-0.5 text-fg-red-strong/80">{t('platformApproval.statusRejectedHint')}</div>
         </div>
       </div>
     );
@@ -135,7 +135,7 @@ export default function PlatformApprovalModal({
       const res = await requestApproval(mode, formData);
       if (res.resolution === 'validation_failed') {
         setErrors(res.fields || res.errors || {});
-        toast.error(t('platformApproval.validationFailed', { defaultValue: 'Some fields need attention.' }));
+        toast.error(t('platformApproval.validationFailed'));
         return;
       }
       if (res.resolution === 'auto_approved') {
@@ -145,14 +145,14 @@ export default function PlatformApprovalModal({
         // Don't auto-close — let the user see the success state.
       } else if (res.resolution === 'pending') {
         setApproval(res.approval);
-        toast.success(t('platformApproval.submittedToast', { defaultValue: 'Application submitted.' }));
+        toast.success(t('platformApproval.submittedToast'));
       } else if (res.resolution === 'not_required') {
-        toast.success(t('platformApproval.noLongerRequired', { defaultValue: 'Approval is no longer required for this mode.' }));
+        toast.success(t('platformApproval.noLongerRequired'));
         onApproved?.();
       }
     } catch (err) {
-      const msg = err?.response?.data?.error || t('platformApproval.submitFailed', { defaultValue: 'Could not submit. Please try again.' });
-      toast.error(typeof msg === 'string' ? msg : t('platformApproval.submitFailed', { defaultValue: 'Could not submit. Please try again.' }));
+      const msg = err?.response?.data?.error || t('platformApproval.submitFailed');
+      toast.error(typeof msg === 'string' ? msg : t('platformApproval.submitFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -181,7 +181,7 @@ export default function PlatformApprovalModal({
           </div>
           <div className="flex-1 min-w-0">
             <h2 className="text-base font-semibold" style={{ color: 'var(--color-text, #f3f4f6)' }}>
-              {t('platformApproval.title', { defaultValue: 'OxSteed approval required' })}
+              {t('platformApproval.title')}
             </h2>
             <p className="text-xs" style={{ color: 'var(--color-text-muted, #94a3b8)' }}>
               {t(`platformApproval.subtitle.${mode}`, {
@@ -191,7 +191,7 @@ export default function PlatformApprovalModal({
               })}
             </p>
           </div>
-          <button type="button" onClick={onClose} aria-label={t('common.close', { defaultValue: 'Close' })} className="p-1 rounded-md hover:bg-veil/5" data-track="ui.979b18d47a.1">
+          <button type="button" onClick={onClose} aria-label={t('common.close')} className="p-1 rounded-md hover:bg-veil/5" data-track="ui.979b18d47a.1">
             <X size={18} className="text-fg-gray-muted" />
           </button>
         </header>
@@ -214,7 +214,7 @@ export default function PlatformApprovalModal({
 
               {fields.length === 0 && canEditForm && (
                 <p className="text-xs mt-4" style={{ color: 'var(--color-text-muted)' }}>
-                  {t('platformApproval.noFieldsHint', { defaultValue: 'No additional details required. Submit to send a request.' })}
+                  {t('platformApproval.noFieldsHint')}
                 </p>
               )}
 
@@ -229,11 +229,11 @@ export default function PlatformApprovalModal({
                       {f.hint && <span className="text-[11px] text-fg-gray-muted">{f.hint}</span>}
                       {errors[f.name] && (
                         <span className="text-[11px] text-fg-red-muted">
-                          {errors[f.name] === 'required' && t('platformApproval.fieldErrorRequired', { defaultValue: 'This field is required.' })}
+                          {errors[f.name] === 'required' && t('platformApproval.fieldErrorRequired')}
                           {errors[f.name].startsWith('min_length:') && t('platformApproval.fieldErrorMinLength', { defaultValue: `Too short. Aim for at least ${errors[f.name].split(':')[1]} characters.` })}
-                          {errors[f.name].startsWith('max_length:') && t('platformApproval.fieldErrorMaxLength', { defaultValue: 'Too long.' })}
-                          {errors[f.name] === 'not_a_number' && t('platformApproval.fieldErrorNumber', { defaultValue: 'Must be a number.' })}
-                          {errors[f.name] === 'invalid_url' && t('platformApproval.fieldErrorUrl', { defaultValue: 'Must be a valid URL.' })}
+                          {errors[f.name].startsWith('max_length:') && t('platformApproval.fieldErrorMaxLength')}
+                          {errors[f.name] === 'not_a_number' && t('platformApproval.fieldErrorNumber')}
+                          {errors[f.name] === 'invalid_url' && t('platformApproval.fieldErrorUrl')}
                           {!['required', 'not_a_number', 'invalid_url'].includes(errors[f.name]) && !errors[f.name].includes(':') && errors[f.name]}
                         </span>
                       )}
@@ -251,7 +251,7 @@ export default function PlatformApprovalModal({
             onClick={onClose}
             className="text-sm px-3 py-2 rounded-md text-fg-gray hover:bg-veil/5" data-track="ui.979b18d47a.3"
           >
-            {status === 'approved' ? t('common.done', { defaultValue: 'Done' }) : t('common.close', { defaultValue: 'Close' })}
+            {status === 'approved' ? t('common.done') : t('common.close')}
           </button>
           {canEditForm && !loading && (
             <button
@@ -261,10 +261,10 @@ export default function PlatformApprovalModal({
               className="text-sm px-4 py-2 rounded-md bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold disabled:opacity-85" data-track="ui.979b18d47a.4"
             >
               {submitting
-                ? t('platformApproval.submitting', { defaultValue: 'Submitting...' })
+                ? t('platformApproval.submitting')
                 : status === 'rejected'
-                  ? t('platformApproval.resubmit', { defaultValue: 'Resubmit' })
-                  : t('platformApproval.submit', { defaultValue: 'Submit application' })}
+                  ? t('platformApproval.resubmit')
+                  : t('platformApproval.submit')}
             </button>
           )}
         </footer>

@@ -33,10 +33,10 @@ const JOB_STATUS_COLORS = {
 function BidStatusBadge({ status }) {
   const { t } = useTranslation();
   const labels = {
-    pending:   t('myBids.statusPending',   { defaultValue: 'Pending' }),
-    accepted:  t('myBids.statusAccepted',  { defaultValue: 'Accepted' }),
-    rejected:  t('myBids.statusRejected',  { defaultValue: 'Rejected' }),
-    withdrawn: t('myBids.statusWithdrawn', { defaultValue: 'Withdrawn' }),
+    pending:   t('myBids.statusPending'),
+    accepted:  t('myBids.statusAccepted'),
+    rejected:  t('myBids.statusRejected'),
+    withdrawn: t('myBids.statusWithdrawn'),
   };
   return (
     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${BID_STATUS_COLORS[status] || 'bg-[var(--color-surface-3)] text-[var(--color-text-muted)]'}`}>
@@ -48,12 +48,12 @@ function BidStatusBadge({ status }) {
 function JobStatusBadge({ status }) {
   const { t } = useTranslation();
   const labels = {
-    published:   t('myBids.jobOpen',        { defaultValue: 'Job Open' }),
-    matched:     t('myBids.jobOpen',        { defaultValue: 'Job Open' }),
-    accepted:    t('myBids.jobAwarded',     { defaultValue: 'Job Awarded' }),
-    in_progress: t('myBids.jobInProgress',  { defaultValue: 'In Progress' }),
-    completed:   t('myBids.jobCompleted',   { defaultValue: 'Completed' }),
-    cancelled:   t('myBids.jobCancelled',   { defaultValue: 'Job Cancelled' }),
+    published:   t('myBids.jobOpen'),
+    matched:     t('myBids.jobOpen'),
+    accepted:    t('myBids.jobAwarded'),
+    in_progress: t('myBids.jobInProgress'),
+    completed:   t('myBids.jobCompleted'),
+    cancelled:   t('myBids.jobCancelled'),
   };
   return (
     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${JOB_STATUS_COLORS[status] || 'bg-[var(--color-surface-3)] text-[var(--color-text-muted)]'}`}>
@@ -95,16 +95,16 @@ export default function MyBidsPage() {
   useLiveRefresh(() => fetchBids({ silent: true }), { events: ['bid:updated'], notificationTypes: ['bid_*', 'job_*'] });
 
   const handleWithdraw = useCallback(async (bidId) => {
-    if (!window.confirm(t('myBids.withdrawConfirm', { defaultValue: 'Are you sure you want to withdraw this bid?' }))) return;
+    if (!window.confirm(t('myBids.withdrawConfirm'))) return;
     setWithdrawing(bidId);
     try {
       await api.post(`/bids/${bidId}/withdraw`);
       setBids(prev => prev.map(b => b.id === bidId ? { ...b, status: 'withdrawn' } : b));
-      toast.success(t('myBids.withdrawSuccess', { defaultValue: 'Bid withdrawn.' }));
+      toast.success(t('myBids.withdrawSuccess'));
     } catch (err) {
       console.error('MyBidsPage: failed to withdraw bid', err);
-      const msg = err.response?.data?.message || err.response?.data?.error || t('myBids.withdrawError', { defaultValue: 'Failed to withdraw bid.' });
-      toast.error(typeof msg === 'string' ? msg : t('myBids.withdrawError', { defaultValue: 'Failed to withdraw bid.' }));
+      const msg = err.response?.data?.message || err.response?.data?.error || t('myBids.withdrawError');
+      toast.error(typeof msg === 'string' ? msg : t('myBids.withdrawError'));
     } finally {
       setWithdrawing(null);
     }
@@ -124,16 +124,16 @@ export default function MyBidsPage() {
 
   return (
     <PageShell>
-      <PageMeta title={t('myBids.title', { defaultValue: 'My Bids' })} noIndex />
+      <PageMeta title={t('myBids.title')} noIndex />
       <HelperWorkNotice />
       <div className="flex-1 max-w-3xl mx-auto w-full px-4 py-8">
 
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-[var(--color-text)]">{t('myBids.title', { defaultValue: 'My Bids' })}</h1>
+            <h1 className="text-2xl font-bold text-[var(--color-text)]">{t('myBids.title')}</h1>
             <p className="text-sm text-[var(--color-text-faint)] mt-0.5">
-              {t('myBids.subtitle', { defaultValue: 'Jobs you have placed bids on' })}
+              {t('myBids.subtitle')}
             </p>
           </div>
           <Link
@@ -143,7 +143,7 @@ export default function MyBidsPage() {
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
             </svg>
-            {t('helperDashboard.findJobs', { defaultValue: 'Find Jobs' })}
+            {t('helperDashboard.findJobs')}
           </Link>
         </div>
 
@@ -152,19 +152,19 @@ export default function MyBidsPage() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
             <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl p-3 text-center">
               <p className="text-xl font-bold text-[var(--color-text)]">{bids.length}</p>
-              <p className="text-[10px] text-[var(--color-text-faint)] uppercase tracking-wider mt-0.5">{t('myBids.totalBids', { defaultValue: 'Total' })}</p>
+              <p className="text-[10px] text-[var(--color-text-faint)] uppercase tracking-wider mt-0.5">{t('myBids.totalBids')}</p>
             </div>
             <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl p-3 text-center">
               <p className="text-xl font-bold text-[var(--color-warning)]">{pendingCount}</p>
-              <p className="text-[10px] text-[var(--color-text-faint)] uppercase tracking-wider mt-0.5">{t('myBids.statusPending', { defaultValue: 'Pending' })}</p>
+              <p className="text-[10px] text-[var(--color-text-faint)] uppercase tracking-wider mt-0.5">{t('myBids.statusPending')}</p>
             </div>
             <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl p-3 text-center">
               <p className="text-xl font-bold text-[var(--color-success)]">{acceptedCount}</p>
-              <p className="text-[10px] text-[var(--color-text-faint)] uppercase tracking-wider mt-0.5">{t('myBids.statusAccepted', { defaultValue: 'Accepted' })}</p>
+              <p className="text-[10px] text-[var(--color-text-faint)] uppercase tracking-wider mt-0.5">{t('myBids.statusAccepted')}</p>
             </div>
             <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl p-3 text-center">
               <p className="text-xl font-bold text-[var(--color-error)]">{counts.rejected || 0}</p>
-              <p className="text-[10px] text-[var(--color-text-faint)] uppercase tracking-wider mt-0.5">{t('myBids.statusRejected', { defaultValue: 'Rejected' })}</p>
+              <p className="text-[10px] text-[var(--color-text-faint)] uppercase tracking-wider mt-0.5">{t('myBids.statusRejected')}</p>
             </div>
           </div>
         )}
@@ -182,7 +182,7 @@ export default function MyBidsPage() {
               }`} data-track="ui.e0c430728e.1"
             >
               {s === 'all'
-                ? `${t('dashboard.jobs.all', { defaultValue: 'All' })} (${counts.all})`
+                ? `${t('dashboard.jobs.all')} (${counts.all})`
                 : `${t(`myBids.status${s.charAt(0).toUpperCase()}${s.slice(1)}`, { defaultValue: s })} (${counts[s] || 0})`
               }
             </button>
@@ -192,7 +192,7 @@ export default function MyBidsPage() {
         {/* Error */}
         {error && (
           <div className="mb-4 p-3 bg-[var(--color-error-bg)] border border-[var(--color-error)] rounded-xl text-sm text-[var(--color-error)] flex items-center justify-between">
-            <span>{t('myBids.loadError', { defaultValue: 'Failed to load bids.' })}</span>
+            <span>{t('myBids.loadError')}</span>
             <button onClick={fetchBids} className="text-fg-orange-muted hover:text-[var(--color-primary)] font-medium" data-track="ui.e0c430728e.2">
               {t('dashboard.pulse.retry')}
             </button>
@@ -219,7 +219,7 @@ export default function MyBidsPage() {
             </svg>
             <p className="text-[var(--color-text-faint)] text-sm mb-4">
               {filter === 'all'
-                ? t('myBids.noBids', { defaultValue: 'You have not placed any bids yet.' })
+                ? t('myBids.noBids')
                 : t('myBids.noBidsInStatus', { status: filter, defaultValue: `No ${filter} bids.` })}
             </p>
             {filter === 'all' && (
@@ -227,7 +227,7 @@ export default function MyBidsPage() {
                 to="/jobs"
                 className="inline-flex items-center gap-1.5 bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold px-4 py-2 rounded-xl transition"
               >
-                {t('myBids.findJobsToBid', { defaultValue: 'Find Jobs to Bid On' })}
+                {t('myBids.findJobsToBid')}
               </Link>
             )}
           </div>
@@ -262,7 +262,7 @@ export default function MyBidsPage() {
                         to={`/bids/${bid.id}`}
                         className="inline-block text-[var(--color-text)] font-semibold text-base group-hover:text-fg-orange-muted transition truncate"
                       >
-                        {bid.job_title || t('myBids.untitledJob', { defaultValue: 'Untitled Job' })}
+                        {bid.job_title || t('myBids.untitledJob')}
                       </Link>
 
                       {/* Job meta */}
@@ -274,10 +274,10 @@ export default function MyBidsPage() {
                       <p className="text-sm font-semibold text-[var(--color-success)] mt-1">
                         {bid.amount
                           ? formatCents(Math.round(parseFloat(bid.amount) * 100), { currency: bid.currency_code || 'USD' })
-                          : t('myBids.noAmount', { defaultValue: 'No amount specified' })}
+                          : t('myBids.noAmount')}
                         {bid.eta_hours && (
                           <span className="text-[var(--color-text-faint)] font-normal ml-2">
-                            · {bid.eta_hours}h {t('myBids.estimated', { defaultValue: 'est.' })}
+                            · {bid.eta_hours}h {t('myBids.estimated')}
                           </span>
                         )}
                       </p>
@@ -293,7 +293,7 @@ export default function MyBidsPage() {
 
                       {/* Bid date */}
                       <p className="text-[11px] text-[var(--color-text-faint)] mt-1.5">
-                        {t('myBids.bidPlaced', { defaultValue: 'Bid placed' })}{' '}
+                        {t('myBids.bidPlaced')}{' '}
                         {new Date(bid.created_at).toLocaleDateString()}
                       </p>
                     </div>
@@ -304,14 +304,14 @@ export default function MyBidsPage() {
                         to={`/bids/${bid.id}`}
                         className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--color-surface-2)] hover:bg-[var(--color-surface-3)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition text-center"
                       >
-                        {t('myBids.viewBid', { defaultValue: 'View Bid' })}
+                        {t('myBids.viewBid')}
                       </Link>
                       {isAccepted && (
                         <Link
                           to={`/jobs/${bid.job_id}`}
                           className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-solid-emerald hover:bg-solid-emerald-hover text-on-solid transition text-center"
                         >
-                          {t('myBids.viewJob', { defaultValue: 'View Job' })}
+                          {t('myBids.viewJob')}
                         </Link>
                       )}
                       {isPending && jobStillOpen && (
@@ -330,8 +330,8 @@ export default function MyBidsPage() {
                           className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--color-error-bg)] hover:bg-[var(--color-error-bg)] text-[var(--color-error)] border border-[var(--color-error)] transition disabled:opacity-85 disabled:cursor-not-allowed text-center" data-track="ui.e0c430728e.4"
                         >
                           {withdrawing === bid.id
-                            ? t('myBids.withdrawing', { defaultValue: 'Withdrawing…' })
-                            : t('myBids.withdraw', { defaultValue: 'Withdraw' })}
+                            ? t('myBids.withdrawing')
+                            : t('myBids.withdraw')}
                         </button>
                       )}
                     </div>

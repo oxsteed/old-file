@@ -50,14 +50,14 @@ function formatDate(value, language, fallback) {
 function statusLabel(status = 'draft', t) {
   const normalized = String(status || 'draft').toLowerCase();
   const map = {
-    draft: t('invoices.statusDraft', { defaultValue: 'Draft' }),
-    sent: t('invoices.statusSent', { defaultValue: 'Sent' }),
-    issued: t('invoices.statusIssued', { defaultValue: 'Issued' }),
-    paid: t('invoices.statusPaid', { defaultValue: 'Paid' }),
-    overdue: t('invoices.statusOverdue', { defaultValue: 'Overdue' }),
-    cancelled: t('invoices.statusCancelled', { defaultValue: 'Cancelled' }),
-    partial: t('invoices.statusPartial', { defaultValue: 'Partially paid' }),
-    outstanding: t('invoices.statusOutstanding', { defaultValue: 'Outstanding' }),
+    draft: t('invoices.statusDraft'),
+    sent: t('invoices.statusSent'),
+    issued: t('invoices.statusIssued'),
+    paid: t('invoices.statusPaid'),
+    overdue: t('invoices.statusOverdue'),
+    cancelled: t('invoices.statusCancelled'),
+    partial: t('invoices.statusPartial'),
+    outstanding: t('invoices.statusOutstanding'),
   };
   return map[normalized] || normalized.replace(/_/g, ' ').replace(/^\w/, (char) => char.toUpperCase());
 }
@@ -164,42 +164,42 @@ export default function InvoicesPage() {
 
   const isHelper = hasHelperAccess || user?.role === 'business';
   const language = i18n.resolvedLanguage || i18n.language;
-  const notSetText = t('invoices.notSet', { defaultValue: 'Not set' });
-  const notListedText = t('invoices.notListed', { defaultValue: 'Not listed' });
+  const notSetText = t('invoices.notSet');
+  const notListedText = t('invoices.notListed');
 
   return (
     <PageShell>
       <HelperWorkNotice />
       <PageMeta
-        title={t('invoices.metaTitle', { defaultValue: 'My Invoices - OxSteed' })}
-        description={t('invoices.metaDescription', { defaultValue: 'Track OxSteed invoices, payment status, consulting receipts, service invoices, tool rental invoices, and business financial records.' })}
+        title={t('invoices.metaTitle')}
+        description={t('invoices.metaDescription')}
       />
       <div className="invoices-page">
         <header className="invoices-hero">
           <div>
-            <p className="invoices-kicker">{t('invoices.kicker', { defaultValue: 'Financial records' })}</p>
+            <p className="invoices-kicker">{t('invoices.kicker')}</p>
             <h1>{t('invoices.title') || 'My Invoices'}</h1>
             <p>
-              {t('invoices.heroDescription', { defaultValue: 'Keep your OxSteed paper trail in one place: consulting receipts, helper invoices, tool rental invoices, paid work, outstanding balances, and payment follow-up.' })}
+              {t('invoices.heroDescription')}
             </p>
           </div>
           <div className="invoices-hero-actions">
             <Link to="/dashboard?tab=money" className="invoices-btn invoices-btn-primary">
               <CreditCard size={16} />
-              {t('invoices.moneyDashboard', { defaultValue: 'Money dashboard' })}
+              {t('invoices.moneyDashboard')}
             </Link>
             <button type="button" className="invoices-btn" onClick={loadInvoices} disabled={loading} data-track="ui.f6cb26e4c5.1">
               <RefreshCw size={16} />
-              {t('invoices.refresh', { defaultValue: 'Refresh' })}
+              {t('invoices.refresh')}
             </button>
           </div>
         </header>
 
-        <div className="invoices-view-tabs" role="tablist" aria-label={t('invoices.viewTabsAria', { defaultValue: 'Invoice views' })}>
+        <div className="invoices-view-tabs" role="tablist" aria-label={t('invoices.viewTabsAria')}>
           {[
-            { key: 'all', label: t('invoices.viewAll', { defaultValue: 'All' }) },
-            { key: 'issued', label: t('invoices.viewIssued', { defaultValue: 'Issued by me' }) },
-            { key: 'received', label: t('invoices.viewReceived', { defaultValue: 'Bills to pay' }) },
+            { key: 'all', label: t('invoices.viewAll') },
+            { key: 'issued', label: t('invoices.viewIssued') },
+            { key: 'received', label: t('invoices.viewReceived') },
           ].map((tab) => (
             <button
               key={tab.key}
@@ -223,11 +223,11 @@ export default function InvoicesPage() {
           <HelperStripeConnectBanner className="invoices-stripe-issuer-banner" />
         )}
 
-        <section className="invoices-stats" aria-label={t('invoices.summaryAriaLabel', { defaultValue: 'Invoice summary' })}>
-          <SummaryCard label={t('invoices.totalInvoiceValue', { defaultValue: 'Total invoice value' })} value={centsToMoney(stats.total, language)} icon={FileText} />
-          <SummaryCard label={t('invoices.statusPaid', { defaultValue: 'Paid' })} value={centsToMoney(stats.paid, language)} icon={CheckCircle2} tone="success" />
-          <SummaryCard label={t('invoices.statusOutstanding', { defaultValue: 'Outstanding' })} value={centsToMoney(stats.outstanding, language)} icon={CalendarClock} tone="warn" />
-          <SummaryCard label={t('invoices.statusOverdue', { defaultValue: 'Overdue' })} value={String(stats.overdueCount)} icon={ShieldCheck} tone={stats.overdueCount > 0 ? 'danger' : 'neutral'} />
+        <section className="invoices-stats" aria-label={t('invoices.summaryAriaLabel')}>
+          <SummaryCard label={t('invoices.totalInvoiceValue')} value={centsToMoney(stats.total, language)} icon={FileText} />
+          <SummaryCard label={t('invoices.statusPaid')} value={centsToMoney(stats.paid, language)} icon={CheckCircle2} tone="success" />
+          <SummaryCard label={t('invoices.statusOutstanding')} value={centsToMoney(stats.outstanding, language)} icon={CalendarClock} tone="warn" />
+          <SummaryCard label={t('invoices.statusOverdue')} value={String(stats.overdueCount)} icon={ShieldCheck} tone={stats.overdueCount > 0 ? 'danger' : 'neutral'} />
         </section>
 
         {loading ? (
@@ -238,23 +238,23 @@ export default function InvoicesPage() {
             <p>{t('common.loading') || 'Loading...'}</p>
           </div>
         ) : invoices.length > 0 ? (
-          <section className="invoices-panel" aria-label={t('invoices.listAriaLabel', { defaultValue: 'Invoice list' })}>
+          <section className="invoices-panel" aria-label={t('invoices.listAriaLabel')}>
             <div className="invoices-panel-header">
               <div>
-                <h2>{t('invoices.activityTitle', { defaultValue: 'Invoice activity' })}</h2>
-                <p>{t('invoices.activityDescription', { defaultValue: 'Review payment status, resend emails, and inspect the details behind each charge.' })}</p>
+                <h2>{t('invoices.activityTitle')}</h2>
+                <p>{t('invoices.activityDescription')}</p>
               </div>
               <span>{t('invoices.recordCount', { count: invoices.length, defaultValue: '{{count}} record' })}</span>
             </div>
 
             <div className="invoices-table">
               <div className="invoices-table-head">
-                <span>{t('invoices.invoiceLabel', { defaultValue: 'Invoice' })}</span>
-                <span>{t('invoices.date', { defaultValue: 'Date' })}</span>
-                <span>{t('invoices.amount', { defaultValue: 'Amount' })}</span>
-                <span>{t('invoices.status', { defaultValue: 'Status' })}</span>
-                <span>{t('invoices.due', { defaultValue: 'Due' })}</span>
-                <span>{t('invoices.actions', { defaultValue: 'Actions' })}</span>
+                <span>{t('invoices.invoiceLabel')}</span>
+                <span>{t('invoices.date')}</span>
+                <span>{t('invoices.amount')}</span>
+                <span>{t('invoices.status')}</span>
+                <span>{t('invoices.due')}</span>
+                <span>{t('invoices.actions')}</span>
               </div>
               {invoices.map((invoice) => (
                 <article key={`${invoice.invoice_kind || 'business'}-${invoice.id}`} className="invoices-row">
@@ -262,8 +262,8 @@ export default function InvoicesPage() {
                     <strong>{invoice.invoice_number || t('invoices.invoiceIdFallback', { id: invoice.id, defaultValue: 'Invoice {{id}}' })}</strong>
                     <small>
                       {invoice.perspective === 'received'
-                        ? (invoice.business_name || t('invoices.fromBusinessFallback', { defaultValue: 'From a business' }))
-                        : (invoice.customer_name || invoice.client_name || t('invoices.customerFallback', { defaultValue: 'OxSteed customer' }))}
+                        ? (invoice.business_name || t('invoices.fromBusinessFallback'))
+                        : (invoice.customer_name || invoice.client_name || t('invoices.customerFallback'))}
                     </small>
                   </div>
                   <span>{formatDate(invoiceDate(invoice), language, notSetText)}</span>
@@ -277,7 +277,7 @@ export default function InvoicesPage() {
                       type="button"
                       onClick={() => setSelectedInvoice(invoice)}
                       title={t('invoices.view') || 'View'}
-                      aria-label={t('invoices.viewAriaLabel', { invoice: invoice.invoice_number || t('invoices.invoiceGeneric', { defaultValue: 'invoice' }), defaultValue: 'View {{invoice}}' })} data-track="ui.f6cb26e4c5.3"
+                      aria-label={t('invoices.viewAriaLabel', { invoice: invoice.invoice_number || t('invoices.invoiceGeneric'), defaultValue: 'View {{invoice}}' })} data-track="ui.f6cb26e4c5.3"
                     >
                       <Eye size={16} />
                     </button>
@@ -287,7 +287,7 @@ export default function InvoicesPage() {
                           <Link
                             to={invoice.detail_href}
                             className="invoices-pay-link"
-                            title={t('invoices.openToolRentalInvoice', { defaultValue: 'Open tool rental invoice' })}
+                            title={t('invoices.openToolRentalInvoice')}
                           >
                             <Wrench size={16} />
                           </Link>
@@ -300,8 +300,8 @@ export default function InvoicesPage() {
                           type="button"
                           onClick={() => setSelectedInvoice(invoice)}
                           className="invoices-pay-link"
-                          title={t('invoices.viewAndPay', { defaultValue: 'View & pay' })}
-                          aria-label={t('invoices.viewAndPay', { defaultValue: 'View & pay' })} data-track="ui.f6cb26e4c5.8"
+                          title={t('invoices.viewAndPay')}
+                          aria-label={t('invoices.viewAndPay')} data-track="ui.f6cb26e4c5.8"
                         >
                           <CreditCard size={16} />
                         </button>
@@ -313,7 +313,7 @@ export default function InvoicesPage() {
                         onClick={() => handleResendEmail(invoice.id)}
                         disabled={resendingEmail === invoice.id}
                         title={t('invoices.resendEmail') || 'Resend Email'}
-                        aria-label={t('invoices.resendAriaLabel', { invoice: invoice.invoice_number || t('invoices.invoiceGeneric', { defaultValue: 'invoice' }), defaultValue: 'Resend {{invoice}}' })} data-track="ui.f6cb26e4c5.4"
+                        aria-label={t('invoices.resendAriaLabel', { invoice: invoice.invoice_number || t('invoices.invoiceGeneric'), defaultValue: 'Resend {{invoice}}' })} data-track="ui.f6cb26e4c5.4"
                       >
                         <Mail size={16} />
                       </button>
@@ -327,16 +327,16 @@ export default function InvoicesPage() {
           <EmptyInvoices isHelper={isHelper} />
         )}
 
-        <section className="invoices-guide" aria-label={t('invoices.guideAriaLabel', { defaultValue: 'How invoices connect' })}>
+        <section className="invoices-guide" aria-label={t('invoices.guideAriaLabel')}>
           <div>
-            <h2>{t('invoices.guideTitle', { defaultValue: 'How invoices fit into OxSteed' })}</h2>
-            <p>{t('invoices.guideDescription', { defaultValue: 'Invoices are not just receipts. They connect work, tools, consulting, payments, records, and follow-up so customers and businesses can see what happened and what still needs attention.' })}</p>
+            <h2>{t('invoices.guideTitle')}</h2>
+            <p>{t('invoices.guideDescription')}</p>
           </div>
           <div className="invoices-guide-grid">
-            <GuideItem icon={Briefcase} title={t('invoices.guideServiceTitle', { defaultValue: 'Service work' })} text={t('invoices.guideServiceText', { defaultValue: 'Jobs and helper work can create a record of what was requested, billed, paid, or still outstanding.' })} />
-            <GuideItem icon={Wrench} title={t('invoices.guideToolTitle', { defaultValue: 'Tool rentals' })} text={t('invoices.guideToolText', { defaultValue: 'Tool owners can send rental invoices, track payment, and keep rental history connected to bookings.' })} />
-            <GuideItem icon={Sparkles} title={t('invoices.guideConsultingTitle', { defaultValue: 'Consulting' })} text={t('invoices.guideConsultingText', { defaultValue: 'Business-launch and consulting sessions can produce invoices that stay attached to your account history.' })} />
-            <GuideItem icon={PackageSearch} title={t('invoices.guideBusinessTitle', { defaultValue: 'Business records' })} text={t('invoices.guideBusinessText', { defaultValue: 'Paid and pending invoices feed the bigger money picture: income, taxes, cash flow, and planning.' })} />
+            <GuideItem icon={Briefcase} title={t('invoices.guideServiceTitle')} text={t('invoices.guideServiceText')} />
+            <GuideItem icon={Wrench} title={t('invoices.guideToolTitle')} text={t('invoices.guideToolText')} />
+            <GuideItem icon={Sparkles} title={t('invoices.guideConsultingTitle')} text={t('invoices.guideConsultingText')} />
+            <GuideItem icon={PackageSearch} title={t('invoices.guideBusinessTitle')} text={t('invoices.guideBusinessText')} />
           </div>
         </section>
 
@@ -380,37 +380,37 @@ function EmptyInvoices({ isHelper }) {
         <div className="invoices-empty-icon">
           <FileText size={34} />
         </div>
-        <p className="invoices-empty-kicker">{t('invoices.noInvoices', { defaultValue: 'No invoices yet' })}</p>
-        <h2>{t('invoices.emptyTitle', { defaultValue: 'Your invoice hub is ready before the first bill arrives.' })}</h2>
-        <p>{t('invoices.emptyDescription', { defaultValue: 'Once you purchase consulting, receive a service invoice, rent a tool, sell work, or send a client invoice, the record will appear here with payment status and follow-up actions.' })}</p>
+        <p className="invoices-empty-kicker">{t('invoices.noInvoices')}</p>
+        <h2>{t('invoices.emptyTitle')}</h2>
+        <p>{t('invoices.emptyDescription')}</p>
         <div className="invoices-empty-actions">
           {isHelper ? (
             <Link to="/dashboard?tab=invoices" className="invoices-btn invoices-btn-primary">
-              {t('invoices.createInvoice', { defaultValue: 'Create an invoice' })}
+              {t('invoices.createInvoice')}
               <ArrowRight size={16} />
             </Link>
           ) : (
             <Link to="/consulting-intake" className="invoices-btn invoices-btn-primary">
-              {t('invoices.exploreConsulting', { defaultValue: 'Explore consulting' })}
+              {t('invoices.exploreConsulting')}
               <ArrowRight size={16} />
             </Link>
           )}
           <Link to="/tool-rentals" className="invoices-btn">
-            {t('invoices.browseToolRentals', { defaultValue: 'Browse tool rentals' })}
+            {t('invoices.browseToolRentals')}
           </Link>
           <Link to="/features#payments" className="invoices-btn">
-            {t('invoices.learnPayments', { defaultValue: 'Learn how payments connect' })}
+            {t('invoices.learnPayments')}
           </Link>
         </div>
       </div>
 
       <div className="invoices-empty-side">
-        <h3>{t('invoices.emptySideTitle', { defaultValue: 'What will show here?' })}</h3>
+        <h3>{t('invoices.emptySideTitle')}</h3>
         <ul>
-          <li>{t('invoices.emptyBullet1', { defaultValue: 'Paid, pending, overdue, and cancelled invoice records.' })}</li>
-          <li>{t('invoices.emptyBullet2', { defaultValue: 'Consulting, service, rental, and business invoices.' })}</li>
-          <li>{t('invoices.emptyBullet3', { defaultValue: 'Due dates, payment state, customer or consultant details.' })}</li>
-          <li>{t('invoices.emptyBullet4', { defaultValue: 'Email resend actions and detail review for follow-up.' })}</li>
+          <li>{t('invoices.emptyBullet1')}</li>
+          <li>{t('invoices.emptyBullet2')}</li>
+          <li>{t('invoices.emptyBullet3')}</li>
+          <li>{t('invoices.emptyBullet4')}</li>
         </ul>
       </div>
     </section>
@@ -439,16 +439,16 @@ function InvoiceDetailModal({ invoice, language, notSetText, notListedText, rese
       <div className="invoices-modal" onClick={(event) => event.stopPropagation()}>
         <div className="invoices-modal-header">
           <div>
-            <p>{t('invoices.detailsTitle', { defaultValue: 'Invoice details' })}</p>
+            <p>{t('invoices.detailsTitle')}</p>
             <h2>{invoice.invoice_number || t('invoices.invoiceIdFallback', { id: invoice.id, defaultValue: 'Invoice {{id}}' })}</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label={t('invoices.closeDetails', { defaultValue: 'Close invoice details' })} data-track="ui.f6cb26e4c5.5">
+          <button type="button" onClick={onClose} aria-label={t('invoices.closeDetails')} data-track="ui.f6cb26e4c5.5">
             <X size={18} />
           </button>
         </div>
 
         <div className="invoices-modal-total">
-          <span>{t('invoices.amount', { defaultValue: 'Amount' })}</span>
+          <span>{t('invoices.amount')}</span>
           <strong>{centsToMoney(invoiceAmount(invoice), language)}</strong>
           <em className={`invoices-status invoices-status-${invoice.status || 'draft'}`}>
             {statusLabel(invoice.status, t)}
@@ -456,12 +456,12 @@ function InvoiceDetailModal({ invoice, language, notSetText, notListedText, rese
         </div>
 
         <div className="invoices-modal-grid">
-          <Detail label={t('invoices.issuedDate', { defaultValue: 'Issued' })} value={formatDate(invoiceDate(invoice), language, notSetText)} />
-          <Detail label={t('invoices.dueDate', { defaultValue: 'Due Date' })} value={formatDate(invoiceDueDate(invoice), language, notSetText)} />
-          {invoice.paid_at && <Detail label={t('invoices.paidDate', { defaultValue: 'Paid' })} value={formatDate(invoice.paid_at, language, notSetText)} />}
-          <Detail label={t('invoices.customerName', { defaultValue: 'Customer' })} value={invoice.customer_name || invoice.client_name || notListedText} />
-          <Detail label={t('invoices.consultant', { defaultValue: 'Consultant' })} value={invoice.consultant_name || notListedText} />
-          <Detail label={t('invoices.status', { defaultValue: 'Status' })} value={statusLabel(invoice.status, t)} />
+          <Detail label={t('invoices.issuedDate')} value={formatDate(invoiceDate(invoice), language, notSetText)} />
+          <Detail label={t('invoices.dueDate')} value={formatDate(invoiceDueDate(invoice), language, notSetText)} />
+          {invoice.paid_at && <Detail label={t('invoices.paidDate')} value={formatDate(invoice.paid_at, language, notSetText)} />}
+          <Detail label={t('invoices.customerName')} value={invoice.customer_name || invoice.client_name || notListedText} />
+          <Detail label={t('invoices.consultant')} value={invoice.consultant_name || notListedText} />
+          <Detail label={t('invoices.status')} value={statusLabel(invoice.status, t)} />
         </div>
 
         {payableBusiness && (
@@ -484,10 +484,10 @@ function InvoiceDetailModal({ invoice, language, notSetText, notListedText, rese
         <div className="invoices-modal-footer">
           <button type="button" className="invoices-btn invoices-btn-primary" onClick={onResend} disabled={resending} data-track="ui.f6cb26e4c5.6">
             <Mail size={16} />
-            {resending ? t('invoices.sending', { defaultValue: 'Sending...' }) : t('invoices.resendEmail', { defaultValue: 'Resend Email' })}
+            {resending ? t('invoices.sending') : t('invoices.resendEmail')}
           </button>
           <button type="button" className="invoices-btn" onClick={onClose} data-track="ui.f6cb26e4c5.7">
-            {t('common.close', { defaultValue: 'Close' })}
+            {t('common.close')}
           </button>
         </div>
       </div>

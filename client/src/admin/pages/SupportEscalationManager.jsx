@@ -303,10 +303,10 @@ export default function SupportEscalationManager() {
       setShowForm(false);
       setEditingRule(null);
       loadData();
-      toast.success(editingRule ? t('adminSupportEscalation.toastUpdated', { defaultValue: 'Escalation rule updated.' }) : t('adminSupportEscalation.toastCreated', { defaultValue: 'Escalation rule created.' }));
+      toast.success(editingRule ? t('adminSupportEscalation.toastUpdated') : t('adminSupportEscalation.toastCreated'));
     } catch (err) {
       console.error('Failed to save rule:', err);
-      toast.error(err?.response?.data?.error || t('adminSupportEscalation.toastSaveFailed', { defaultValue: 'Failed to save the escalation rule.' }));
+      toast.error(err?.response?.data?.error || t('adminSupportEscalation.toastSaveFailed'));
     }
   };
 
@@ -316,11 +316,11 @@ export default function SupportEscalationManager() {
     if (!ok) return;
     try {
       await adminApi.delete(`/support/escalation/rules/${ruleId}`);
-      toast.success(t('adminSupportEscalation.toastDeleted', { defaultValue: 'Escalation rule deleted.' }));
+      toast.success(t('adminSupportEscalation.toastDeleted'));
       loadData();
     } catch (err) {
       console.error('Failed to delete rule:', err);
-      toast.error(err?.response?.data?.error || t('adminSupportEscalation.toastDeleteFailed', { defaultValue: 'Failed to delete the escalation rule.' }));
+      toast.error(err?.response?.data?.error || t('adminSupportEscalation.toastDeleteFailed'));
     }
   };
 
@@ -330,7 +330,7 @@ export default function SupportEscalationManager() {
       loadData();
     } catch (err) {
       console.error('Failed to toggle rule:', err);
-      toast.error(err?.response?.data?.error || t('adminSupportEscalation.toastToggleFailed', { defaultValue: 'Failed to toggle the escalation rule.' }));
+      toast.error(err?.response?.data?.error || t('adminSupportEscalation.toastToggleFailed'));
     }
   };
 

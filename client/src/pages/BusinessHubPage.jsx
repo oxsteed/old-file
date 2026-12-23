@@ -171,17 +171,17 @@ function BusinessCreditFundingTab({ businessId, members, currency }) {
         onCredited={loadHistory}
       />
       <section className="bh-card" aria-labelledby="bh-credit-history">
-        <h2 id="bh-credit-history">{t('businessHub.creditHistoryTitle', { defaultValue: 'Funded Credit' })}</h2>
+        <h2 id="bh-credit-history">{t('businessHub.creditHistoryTitle')}</h2>
         {historyLoading ? <p className="bh-loading">{t('businessHub.loading')}</p> : historyError ? (
           <div role="alert">
             <p>{t('businessHub.creditHistoryLoadFailed')}</p>
             <button type="button" className="bh-btn" onClick={loadHistory} data-track="ui.83b215c0c9.119">{t('businessHub.creditRevenueRetry')}</button>
           </div>
         ) : history.length === 0 ? (
-          <p>{t('businessHub.creditHistoryEmpty', { defaultValue: 'No member Credit funded yet.' })}</p>
+          <p>{t('businessHub.creditHistoryEmpty')}</p>
         ) : (
           <table className="bh-table">
-            <thead><tr><th>{t('businessHub.creditHistoryMember', { defaultValue: 'Member' })}</th><th>{t('businessHub.creditHistoryAmount', { defaultValue: 'Amount' })}</th><th>{t('businessHub.creditHistoryStatus', { defaultValue: 'Status' })}</th><th>{t('businessHub.creditHistoryApproval', { defaultValue: 'Approval' })}</th><th>{t('businessHub.creditHistoryReason', { defaultValue: 'Reason' })}</th></tr></thead>
+            <thead><tr><th>{t('businessHub.creditHistoryMember')}</th><th>{t('businessHub.creditHistoryAmount')}</th><th>{t('businessHub.creditHistoryStatus')}</th><th>{t('businessHub.creditHistoryApproval')}</th><th>{t('businessHub.creditHistoryReason')}</th></tr></thead>
             <tbody>
               {history.map((row) => (
                 <tr key={row.id}>
@@ -1916,9 +1916,9 @@ function BusinessHubInner() {
 
   // tab label resolver
   const tabLabel = (tb) => {
-    if (tb === 'workflow') return t('businessHub.tabWorkflowLabel', { defaultValue: 'Workflow System' });
+    if (tb === 'workflow') return t('businessHub.tabWorkflowLabel');
     if (tb === 'profile') return t('businessHub.tabEditProfile');
-    if (tb === 'services') return t('businessHub.tabServicesLabel', { defaultValue: 'Services & Booking' });
+    if (tb === 'services') return t('businessHub.tabServicesLabel');
     if (tb === 'gallery') return t('businessHub.tabGalleryLabel');
     if (tb === 'policies') return t('businessHub.tabPoliciesLabel');
     if (tb === 'faqs') return t('businessHub.tabFAQsLabel');
@@ -1929,41 +1929,41 @@ function BusinessHubInner() {
     if (tb === 'overview') return t('businessHub.tabOverviewLabel');
     if (tb === 'analytics') return t('businessAnalytics.title');
     if (tb === 'invoices') return t('businessHub.tabInvoicesLabel');
-    if (tb === 'credit') return t('businessHub.tabCreditLabel', { defaultValue: 'Member Credit' });
+    if (tb === 'credit') return t('businessHub.tabCreditLabel');
     if (tb === 'tax') return t('businessHub.tabTaxLabel');
     if (tb === 'goals') return t('businessHub.tabGoalsLabel');
-    if (tb === 'maintenance') return t('businessHub.tabMaintenanceLabel', { defaultValue: 'Maintenance' });
-    if (tb === 'property-ops') return t('businessHub.tabPropertyOpsLabel', { defaultValue: 'Property Ops' });
-    if (tb === 'trades-ops') return t('businessHub.tabTradesOpsLabel', { defaultValue: 'Trades Ops' });
-    if (tb === 'beauty-ops') return t('businessHub.tabBeautyOpsLabel', { defaultValue: 'Beauty Ops' });
-    if (tb === 'creative-ops') return t('businessHub.tabCreativeOpsLabel', { defaultValue: 'Creative Ops' });
-    if (tb === 'professional-ops') return t('businessHub.tabProfessionalOpsLabel', { defaultValue: 'Professional Ops' });
-    if (tb === 'continuity-ops') return t('businessHub.tabContinuityOpsLabel', { defaultValue: 'Continuity Ops' });
+    if (tb === 'maintenance') return t('businessHub.tabMaintenanceLabel');
+    if (tb === 'property-ops') return t('businessHub.tabPropertyOpsLabel');
+    if (tb === 'trades-ops') return t('businessHub.tabTradesOpsLabel');
+    if (tb === 'beauty-ops') return t('businessHub.tabBeautyOpsLabel');
+    if (tb === 'creative-ops') return t('businessHub.tabCreativeOpsLabel');
+    if (tb === 'professional-ops') return t('businessHub.tabProfessionalOpsLabel');
+    if (tb === 'continuity-ops') return t('businessHub.tabContinuityOpsLabel');
     if (tb === 'owner-console') return t('bizG56.tabs.ownerConsole');
     if (tb === 'my-work') return t('bizG56.tabs.myWork');
-    if (tb === 'calendar') return t('businessHub.tabCalendarLabel', { defaultValue: 'Schedule' });
-    if (tb === 'clients') return t('businessHub.tabClientsLabel', { defaultValue: 'Clients' });
+    if (tb === 'calendar') return t('businessHub.tabCalendarLabel');
+    if (tb === 'clients') return t('businessHub.tabClientsLabel');
     if (tb === 'media') return t('businessHub.tabMediaLabel');
     if (tb === 'ai') return t('businessHub.tabAILabel');
-    if (tb === 'messages')         return t('businessHub.tabMessagesLabel',        { defaultValue: 'Messages' });
-    if (tb === 'appointments')     return t('businessHub.tabAppointmentsLabel',    { defaultValue: 'Appointments' });
-    if (tb === 'booking-services') return t('businessHub.tabBookingServicesLabel', { defaultValue: 'Book Services' });
-    if (tb === 'products')         return t('businessHub.tabProductsLabel',        { defaultValue: 'Products' });
-    if (tb === 'service-pricing')  return t('businessHub.tabServicePricingLabel',  { defaultValue: 'Service Pricing' });
-    if (tb === 'product-pricing')  return t('businessHub.tabProductPricingLabel',  { defaultValue: 'Product Pricing' });
-    if (tb === 'loyalty')          return t('businessHub.tabLoyaltyLabel',          { defaultValue: 'Loyalty' });
-    if (tb === 'integrations')     return t('businessHub.tabIntegrationsLabel',     { defaultValue: 'Integrations' });
-    if (tb === 'expenses')         return t('businessHub.tabExpensesLabel', { defaultValue: 'Expenses' });
-    if (tb === 'quotes')           return t('businessHub.tabQuotesLabel', { defaultValue: 'Quotes' });
-    if (tb === 'recurring')        return t('businessHub.tabRecurringLabel', { defaultValue: 'Recurring' });
-    if (tb === 'staff')            return t('businessHub.tabStaffLabel', { defaultValue: 'Staff' });
-    if (tb === 'reviews-mgmt')     return t('businessHub.tabReviewsLabel', { defaultValue: 'Reviews' });
-    if (tb === 'marketing')        return t('businessHub.tabMarketingLabel', { defaultValue: 'Marketing' });
-    if (tb === 'waitlist')         return t('businessHub.tabWaitlistLabel', { defaultValue: 'Waitlist' });
-    if (tb === 'packages')         return t('businessHub.tabPackagesLabel', { defaultValue: 'Packages' });
-    if (tb === 'health')           return t('businessHub.tabHealthLabel', { defaultValue: 'Health' });
-    if (tb === 'leads')            return t('businessHub.tabLeadsLabel', { defaultValue: 'Leads' });
-    if (tb === 'msg-templates')    return t('businessHub.tabTemplatesLabel', { defaultValue: 'Templates' });
+    if (tb === 'messages')         return t('businessHub.tabMessagesLabel');
+    if (tb === 'appointments')     return t('businessHub.tabAppointmentsLabel');
+    if (tb === 'booking-services') return t('businessHub.tabBookingServicesLabel');
+    if (tb === 'products')         return t('businessHub.tabProductsLabel');
+    if (tb === 'service-pricing')  return t('businessHub.tabServicePricingLabel');
+    if (tb === 'product-pricing')  return t('businessHub.tabProductPricingLabel');
+    if (tb === 'loyalty')          return t('businessHub.tabLoyaltyLabel');
+    if (tb === 'integrations')     return t('businessHub.tabIntegrationsLabel');
+    if (tb === 'expenses')         return t('businessHub.tabExpensesLabel');
+    if (tb === 'quotes')           return t('businessHub.tabQuotesLabel');
+    if (tb === 'recurring')        return t('businessHub.tabRecurringLabel');
+    if (tb === 'staff')            return t('businessHub.tabStaffLabel');
+    if (tb === 'reviews-mgmt')     return t('businessHub.tabReviewsLabel');
+    if (tb === 'marketing')        return t('businessHub.tabMarketingLabel');
+    if (tb === 'waitlist')         return t('businessHub.tabWaitlistLabel');
+    if (tb === 'packages')         return t('businessHub.tabPackagesLabel');
+    if (tb === 'health')           return t('businessHub.tabHealthLabel');
+    if (tb === 'leads')            return t('businessHub.tabLeadsLabel');
+    if (tb === 'msg-templates')    return t('businessHub.tabTemplatesLabel');
     return tb;
   };
 
@@ -2066,10 +2066,10 @@ function BusinessHubInner() {
                 <Link
                   to={`/templates?type=business&bizId=${encodeURIComponent(bizId)}`}
                   className="bh-view-profile-link"
-                  title={t('businessHub.switchTemplateTitle', { defaultValue: 'Switch this business to a different profile template' })}
+                  title={t('businessHub.switchTemplateTitle')}
                   style={{ color: '#a855f7' }}
                 >
-                  {t('businessHub.switchTemplate', { defaultValue: 'Switch template' })} ✨
+                  {t('businessHub.switchTemplate')} ✨
                 </Link>
               )}
             </div>
@@ -2107,35 +2107,35 @@ function BusinessHubInner() {
               <section className={`bh-mode-center ${isRestaurantBusiness ? 'restaurant' : 'service'}`}>
                 <div className="bh-mode-center-copy">
                   <span className="bh-mode-kicker">{isRestaurantBusiness
-                    ? t('businessHub.restaurantMode', { defaultValue: 'Restaurant operations' })
-                    : t('businessHub.serviceMode', { defaultValue: 'Service operations' })}</span>
+                    ? t('businessHub.restaurantMode')
+                    : t('businessHub.serviceMode')}</span>
                   <h2>{isRestaurantBusiness
-                    ? t('businessHub.restaurantCenterTitle', { defaultValue: 'Run orders, menu, credit, and in-store screens' })
-                    : t('businessHub.serviceCenterTitle', { defaultValue: 'Run bookings, clients, and service delivery' })}</h2>
+                    ? t('businessHub.restaurantCenterTitle')
+                    : t('businessHub.serviceCenterTitle')}</h2>
                   <p>{isRestaurantBusiness
-                    ? t('businessHub.restaurantCenterHint', { defaultValue: 'Restaurant-specific work stays in one focused dashboard. Team access and shared messages remain available below.' })
-                    : t('businessHub.serviceCenterHint', { defaultValue: 'Your workspace is organized around the customer journey: publish services, manage clients, schedule work, and follow up.' })}</p>
+                    ? t('businessHub.restaurantCenterHint')
+                    : t('businessHub.serviceCenterHint')}</p>
                 </div>
 
                 <div className="bh-mode-actions" aria-label={isRestaurantBusiness ? 'Restaurant shortcuts' : 'Service business shortcuts'}>
                   {isRestaurantBusiness ? (
                     <>
                       <Link className="bh-mode-action primary" to={`/restaurants/merchant?business=${encodeURIComponent(currentBiz.id)}&tab=orders`}>
-                        <strong>{t('businessHub.restaurantOrders', { defaultValue: 'Orders' })}</strong>
-                        <span>{t('businessHub.restaurantOrdersHint', { defaultValue: 'Accept and prepare orders' })}</span>
+                        <strong>{t('businessHub.restaurantOrders')}</strong>
+                        <span>{t('businessHub.restaurantOrdersHint')}</span>
                       </Link>
                       <Link className="bh-mode-action" to={`/restaurants/merchant?business=${encodeURIComponent(currentBiz.id)}&tab=menu`}>
-                        <strong>{t('businessHub.restaurantMenu', { defaultValue: 'Menu' })}</strong>
-                        <span>{t('businessHub.restaurantMenuHint', { defaultValue: 'Items, prices, and availability' })}</span>
+                        <strong>{t('businessHub.restaurantMenu')}</strong>
+                        <span>{t('businessHub.restaurantMenuHint')}</span>
                       </Link>
                       <Link className="bh-mode-action" to={`/restaurants/merchant?business=${encodeURIComponent(currentBiz.id)}&tab=store`}>
-                        <strong>{t('businessHub.restaurantStore', { defaultValue: 'Store & credit' })}</strong>
-                        <span>{t('businessHub.restaurantStoreHint', { defaultValue: 'Hours, payments, locations, devices' })}</span>
+                        <strong>{t('businessHub.restaurantStore')}</strong>
+                        <span>{t('businessHub.restaurantStoreHint')}</span>
                       </Link>
                       {currentBiz.restaurant_id && (
                         <Link className="bh-mode-action" to={`/restaurants/merchant?business=${encodeURIComponent(currentBiz.id)}&tab=home#in-store-screens`}>
-                          <strong>{t('businessHub.restaurantDisplays', { defaultValue: 'In-store screens' })}</strong>
-                          <span>{t('businessHub.restaurantDisplaysHint', { defaultValue: 'Queue board, kiosk, and kitchen' })}</span>
+                          <strong>{t('businessHub.restaurantDisplays')}</strong>
+                          <span>{t('businessHub.restaurantDisplaysHint')}</span>
                         </Link>
                       )}
                     </>
@@ -2143,26 +2143,26 @@ function BusinessHubInner() {
                     <>
                       {visibleTabs.includes('services') && (
                         <button className="bh-mode-action primary" type="button" onClick={() => setTab('services')} data-track="ui.83b215c0c9.8">
-                          <strong>{t('businessHub.serviceList', { defaultValue: 'Services' })}</strong>
-                          <span>{t('businessHub.serviceListHint', { defaultValue: 'What customers can book' })}</span>
+                          <strong>{t('businessHub.serviceList')}</strong>
+                          <span>{t('businessHub.serviceListHint')}</span>
                         </button>
                       )}
                       {visibleTabs.includes('clients') && (
                         <button className="bh-mode-action" type="button" onClick={() => setTab('clients')} data-track="ui.83b215c0c9.9">
-                          <strong>{t('businessHub.serviceClients', { defaultValue: 'Clients' })}</strong>
-                          <span>{t('businessHub.serviceClientsHint', { defaultValue: 'Relationships and follow-up' })}</span>
+                          <strong>{t('businessHub.serviceClients')}</strong>
+                          <span>{t('businessHub.serviceClientsHint')}</span>
                         </button>
                       )}
                       {visibleTabs.includes('calendar') && (
                         <button className="bh-mode-action" type="button" onClick={() => setTab('calendar')} data-track="ui.83b215c0c9.10">
-                          <strong>{t('businessHub.serviceSchedule', { defaultValue: 'Schedule' })}</strong>
-                          <span>{t('businessHub.serviceScheduleHint', { defaultValue: 'Availability and appointments' })}</span>
+                          <strong>{t('businessHub.serviceSchedule')}</strong>
+                          <span>{t('businessHub.serviceScheduleHint')}</span>
                         </button>
                       )}
                       {visibleTabs.includes('messages') && (
                         <button className="bh-mode-action" type="button" onClick={() => setTab('messages')} data-track="ui.83b215c0c9.11">
-                          <strong>{t('businessHub.serviceMessages', { defaultValue: 'Messages' })}</strong>
-                          <span>{t('businessHub.serviceMessagesHint', { defaultValue: 'Customer conversations' })}</span>
+                          <strong>{t('businessHub.serviceMessages')}</strong>
+                          <span>{t('businessHub.serviceMessagesHint')}</span>
                         </button>
                       )}
                     </>
@@ -2205,7 +2205,7 @@ function BusinessHubInner() {
             {canEditBizProfile && (tab === 'profile' || (profileForm && profileLifecycle.current.request?.businessId === String(bizId))) && (
               <div hidden={tab !== 'profile'}>
               <Suspense fallback={<p className="bh-loading" role="status">{t('businessHub.rooms.loadingWorkspace')}</p>}>
-              <TabErrorBoundary label={t('businessHub.tabProfileLabel', { defaultValue: 'Profile' })} resetKey="profile">
+              <TabErrorBoundary label={t('businessHub.tabProfileLabel')} resetKey="profile">
               {(profileLoading || profileLifecycle.current.request?.businessId !== String(bizId) || (!profileForm && !profileErr)) ? <p className="bh-loading" role="status">{t('businessHub.loadingProfile')}</p> :
               !profileForm && profileErr ? (
                 <div className="bh-empty" style={{ marginTop: '1rem' }}>
@@ -2251,7 +2251,7 @@ function BusinessHubInner() {
 
             {/* ── Services tab ─────────────────────────────────────── */}
             {tab === 'services' && (
-              <TabErrorBoundary label={t('businessHub.tabServicesLabel', { defaultValue: 'Services' })} resetKey="services">
+              <TabErrorBoundary label={t('businessHub.tabServicesLabel')} resetKey="services">
               {servicesLoading ? <p className="bh-loading">{t('businessHub.loadingServices')}</p> :
               <div className="space-y-6">
                 <div className="rounded-3xl border border-line-gray-800 bg-surf-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
@@ -2407,7 +2407,7 @@ function BusinessHubInner() {
             )}
 
             {tab === 'calendar' && bizId && (
-              <TabErrorBoundary label={t('businessHub.tabCalendarLabel', { defaultValue: 'Calendar' })} resetKey="calendar">
+              <TabErrorBoundary label={t('businessHub.tabCalendarLabel')} resetKey="calendar">
               <div className="space-y-6">
                 <div className="bh-calendar-wrap">
                   <div className="bh-calendar-header">
@@ -2704,7 +2704,7 @@ function BusinessHubInner() {
 
             {/* ── Messages tab ─────────────────────────────────────── */}
             {tab === 'messages' && bizId && canAccessMessages && (
-              <TabErrorBoundary label={t('businessHub.tabMessagesLabel', { defaultValue: 'Messages' })} resetKey="messages">
+              <TabErrorBoundary label={t('businessHub.tabMessagesLabel')} resetKey="messages">
                 {/* 289 (D-929): the support-conversation workspace, where the
                     escalation status for each conversation is shown. */}
                 <div className="bh-support-link-block">

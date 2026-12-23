@@ -227,7 +227,7 @@ export default function JobsList() {
                   </Link>
                   <span className="text-fg-gray-muted text-xs">{job.location_city}{job.location_state ? `, ${job.location_state}` : ''}</span>
                 </td>
-                <td className={`${col} text-fg-gray`}>{job.client_name || t('common.notAvailable', { defaultValue: 'N/A' })}</td>
+                <td className={`${col} text-fg-gray`}>{job.client_name || t('common.notAvailable')}</td>
                 <td className={`${col} text-fg-gray`}>{job.helper_name || <span className="text-fg-gray-muted italic">{t('adminJobs.unassigned')}</span>}</td>
                 <td className={`${col} text-fg-white`}>
                   {job.budget_type === 'open' ? <span className="text-fg-gray-muted italic">{t('adminJobs.open')}</span>
@@ -240,7 +240,7 @@ export default function JobsList() {
                   </span>
                 </td>
                 <td className={`${col} text-fg-gray-muted`}>
-                  {job.created_at ? adminDate(job.created_at) : t('common.notAvailable', { defaultValue: 'N/A' })}
+                  {job.created_at ? adminDate(job.created_at) : t('common.notAvailable')}
                 </td>
                 {(isSuper || canDelete) ? (
                   <td className={col}>
