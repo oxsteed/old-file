@@ -81,16 +81,16 @@ export function navItemLabelIdentity(item) {
 // business). Only then does the stable tenant id join the label, so
 // the two controls stay distinguishable without inventing a name.
 export function annotateTenantDuplicates(items) {
-  const counts = new Map();
+  const counts = {};
   for (const item of items || []) {
-    if (!item?.tenantName) continue;
-    const key = `${item.labelKey}:${item.tenantName.toLowerCase()}`;
-    counts.set(key, (counts.get(key) || 0) + 1);
+    if (item?.tenantName) {
+      const key = `${item.labelKey}:${item.tenantName.toLowerCase()}`;
+      counts[key] = (counts[key] || 0) + 1;
+    }
   }
   for (const item of items || []) {
-    if (!item?.tenantName) continue;
-    const key = `${item.labelKey}:${item.tenantName.toLowerCase()}`;
-    if (counts.get(key) > 1 && item.tenantId != null) {
+    if (item?.tenantName && item.tenantId != null
+      && counts[`${item.labelKey}:${item.tenantName.toLowerCase()}`] > 1) {
       item.tenantDisambiguator = String(item.tenantId);
     }
   }
