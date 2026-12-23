@@ -446,3 +446,96 @@ test('booking status and promote: secondary reads fail named, never false-empty 
   // Tracking beacon stays fire-and-forget, out of scope by design.
   assert.match(promote, /recordPromotionShare[\s\S]*?\.catch\(\(\) => \{\}\)/);
 });
+
+test('tool owner, payment layers, logistics remainder, media: secondary reads fail named (D-3080..D-3083)', () => {
+  const toolDash = read('src/pages/ToolOwnerDashboard.jsx');
+  const maintain = read('src/components/ToolOwnerMaintainPanel.jsx');
+  const cashout = read('src/components/paymentLayers/CreditCashoutPanel.jsx');
+  const jobPanel = read('src/components/paymentLayers/JobPaymentLayersPanel.jsx');
+  const banner = read('src/components/paymentLayers/CreditWindDownBanner.jsx');
+  const windDest = read('src/components/paymentLayers/CreditWindDownDestinations.jsx');
+  const destinations = read('src/components/paymentLayers/CreditPayoutDestinations.jsx');
+  const config = read('src/hooks/usePaymentLayersConfig.js');
+  const marketplace = read('src/pages/logistics/MarketplaceReturnsRoutesPage.jsx');
+  const logisticsHome = read('src/pages/logistics/LogisticsHomePage.jsx');
+  const sourcing = read('src/pages/logistics/SourcingPage.jsx');
+  const newRequest = read('src/pages/logistics/NewRequestPage.jsx');
+  const media = read('src/pages/media/MediaCommunitiesPage.jsx');
+  const owned = { toolDash, maintain, cashout, jobPanel, banner, windDest, marketplace, logisticsHome, sourcing, newRequest, media };
+  for (const [name, source] of Object.entries(owned)) {
+    assert.match(source, /SectionLoadError/, name);
+    // Deleted failure class: silent secondary catches and raw server
+    // English reaching the user on owned surfaces.
+    assert.doesNotMatch(source, /\.catch\(\(\) => \{\}\)/, name);
+    assert.doesNotMatch(source, /\.catch\(\(\) => (null|\[\])\)/, name);
+    assert.doesNotMatch(source, /response\?\.data\?\.error/, name);
+    assert.doesNotMatch(source, /response\?\.data\?\.message/, name);
+  }
+  // Tool owner: listings/bookings settle apart, false zeros suppress,
+  // empty notes suppress while their section is in error.
+  for (const section of ['listings', 'bookings', 'loadMore']) {
+    assert.match(toolDash, new RegExp(`markSectionError\\('${section}'\\)`), section);
+    assert.match(toolDash, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  assert.match(toolDash, /pendingRequests\.length === 0 && !sectionErrors\.bookings/);
+  assert.match(toolDash, /listings\.length === 0 && !sectionErrors\.listings/);
+  assert.match(toolDash, /sectionErrors\.bookings && bookings\.length === 0 \? '—'/);
+  // Maintain panel: per-read errors, wrong-context rows clear on tool
+  // switch, checklist renders on error, flip blocks while unknown.
+  for (const section of ['events', 'docs', 'checklist', 'repeatRenters']) {
+    assert.match(maintain, new RegExp(`markSectionError\\('${section}'\\)`), section);
+    assert.match(maintain, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  assert.match(maintain, /loadedToolRef\.current !== String\(toolId\)/);
+  assert.match(maintain, /checklist \|\| sectionErrors\.checklist/);
+  assert.match(maintain, /disabled=\{Boolean\(sectionErrors\.checklist\)\}/);
+  assert.match(maintain, /repeatRenters\.length === 0 && !sectionErrors\.repeatRenters/);
+  // Payment layers: cash-out sections named, submit blocked while
+  // eligibility or destination state is unknown, destinations empty
+  // copy suppresses on load error.
+  for (const section of ['eligibility', 'cashouts', 'destinations', 'disputes']) {
+    assert.match(cashout, new RegExp(`markSectionError\\('${section}'\\)`), section);
+    assert.match(cashout, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  assert.match(cashout, /cashouts\.length > 0 \|\| sectionErrors\.cashouts/);
+  assert.match(cashout, /disputes\.length > 0 \|\| sectionErrors\.disputes/);
+  assert.match(cashout, /sectionErrors\.destinations \|\| sectionErrors\.eligibility/);
+  assert.match(destinations, /destinations\.length === 0 && !loadError/);
+  // Job panel: rail switch, offline confirmation, tips, quote, and
+  // cashback receipt fail named; blind actions block; 404 stays hidden.
+  for (const state of ['loadError', 'tipsError', 'quoteError']) {
+    assert.match(jobPanel, new RegExp(state), state);
+  }
+  assert.match(jobPanel, /disabled=\{busy \|\| !ack \|\| loadError\}/);
+  assert.match(jobPanel, /quote\?\.tippable === false \|\| quoteError/);
+  assert.match(jobPanel, /err\?\.response\?\.status !== 404/);
+  assert.doesNotMatch(jobPanel, /setQuote\(null\)\)/);
+  // Wind-down: status and holder reads named, stale kept.
+  assert.match(banner, /statusError/);
+  assert.match(banner, /mineError/);
+  assert.match(windDest, /destinationsError/);
+  assert.doesNotMatch(windDest, /catch\(\(\) => setStatus\(null\)\)/);
+  // Config failure fails closed but is never cached as truth.
+  assert.match(config, /catch\(\(\) => \{ inflight = null;/);
+  assert.doesNotMatch(config, /\.catch\(\(\) => \(\{\}\)\)/);
+  // Logistics remainder: marketplace sections, business access,
+  // suppliers, lanes, and lane access fail named; advancing blocks
+  // while lane access is unknown; exact retry replaces page reload.
+  for (const section of ['listings', 'returns', 'routes']) {
+    assert.match(marketplace, new RegExp(`markSectionError\\('${section}'\\)`), section);
+  }
+  assert.match(marketplace, /returns\.length === 0 && !sectionErrors\.returns/);
+  assert.match(marketplace, /routes\.length === 0 && !sectionErrors\.routes/);
+  assert.match(logisticsHome, /businessAccessError/);
+  assert.match(sourcing, /suppliersError/);
+  assert.match(sourcing, /suppliers\.length === 0 && !suppliersError/);
+  assert.doesNotMatch(sourcing, /window\.location\.reload/);
+  assert.match(newRequest, /lanesError/);
+  assert.match(newRequest, /laneAccessError/);
+  assert.match(newRequest, /disabled=\{laneAccess\?\.allowed === false \|\| laneAccessError\}/);
+  // Media communities: both reads named, empty suppresses on error.
+  for (const section of ['communities', 'suggestions']) {
+    assert.match(media, new RegExp(`markSectionError\\('${section}'\\)`), section);
+  }
+  assert.match(media, /!communities\.length && !sectionErrors\.communities/);
+});

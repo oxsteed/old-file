@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   listMarketplaceListings, listReturnCases, createReturnCase,
   listRecurringRoutes, createRecurringRoute, updateRecurringRouteStatus,
 } from '../../api/logistics';
 import LogisticsLayout from '../../components/logistics/LogisticsLayout';
+import SectionLoadError from '../../components/SectionLoadError';
 import '../../styles/logistics/LogisticsHomePage.css';
 import '../../styles/logistics/LogisticsWorkspaces.css';
 
@@ -23,12 +24,27 @@ export default function MarketplaceReturnsRoutesPage() {
   const [routeForm, setRouteForm] = useState({ title: '', origin_label: '', destination_label: '', weekday: '1' });
   const [returnReason, setReturnReason] = useState('damaged');
 
-  const load = () => {
-    listMarketplaceListings({ limit: 50 }).then((r) => setListings(r.data || [])).catch(() => setError(true));
-    listReturnCases().then((r) => setReturns(r.data || [])).catch(() => {});
-    listRecurringRoutes().then((r) => setRoutes(r.data || [])).catch(() => {});
-  };
-  useEffect(load, []);
+  // D-3082: listings, returns, and routes settle independently.
+  // Failure is named with retry and keeps stale rows; it never
+  // renders as an empty marketplace, no returns, or no routes.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const markSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: true }));
+  const clearSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: false }));
+  const loadListings = useCallback(async () => {
+    try { const r = await listMarketplaceListings({ limit: 50 }); setListings(r.data || []); clearSectionError('listings'); }
+    catch { markSectionError('listings'); }
+  }, []);
+  const loadReturns = useCallback(async () => {
+    try { const r = await listReturnCases(); setReturns(r.data || []); clearSectionError('returns'); }
+    catch { markSectionError('returns'); }
+  }, []);
+  const loadRoutes = useCallback(async () => {
+    try { const r = await listRecurringRoutes(); setRoutes(r.data || []); clearSectionError('routes'); }
+    catch { markSectionError('routes'); }
+  }, []);
+  const load = useCallback(() => { loadListings(); loadReturns(); loadRoutes(); },
+    [loadListings, loadReturns, loadRoutes]);
+  useEffect(() => { load(); }, [load]);
 
   const submitRoute = async (e) => {
     e.preventDefault();
@@ -51,7 +67,8 @@ export default function MarketplaceReturnsRoutesPage() {
       {error && <p role="alert">{t('logistics.marketplace.error')}</p>}
 
       <h2>{t('logistics.marketplace.listings')}</h2>
-      {listings.length === 0
+      {sectionErrors.listings && <SectionLoadError compact onRetry={loadListings} />}
+      {listings.length === 0 && !sectionErrors.listings
         ? <p>{t('logistics.marketplace.listingsEmpty')}</p>
         : (
           <ul>
@@ -66,7 +83,8 @@ export default function MarketplaceReturnsRoutesPage() {
 
       <h2>{t('logistics.marketplace.returns')}</h2>
       <p>{t('logistics.marketplace.returnsHint')}</p>
-      {returns.length === 0
+      {sectionErrors.returns && <SectionLoadError compact onRetry={loadReturns} />}
+      {returns.length === 0 && !sectionErrors.returns
         ? <p>{t('logistics.marketplace.returnsEmpty')}</p>
         : (
           <ul>
@@ -89,7 +107,8 @@ export default function MarketplaceReturnsRoutesPage() {
 
       <h2>{t('logistics.marketplace.routes')}</h2>
       <p>{t('logistics.marketplace.routesHint')}</p>
-      {routes.length === 0
+      {sectionErrors.routes && <SectionLoadError compact onRetry={loadRoutes} />}
+      {routes.length === 0 && !sectionErrors.routes
         ? <p>{t('logistics.marketplace.routesEmpty')}</p>
         : (
           <ul>
