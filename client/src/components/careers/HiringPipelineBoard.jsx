@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { getCareerApplication, getCareerSettings, listEmployerOpenings } from '../../api/careers';
 import { formatPayRange } from '../../features/careers/careersModel';
 import { Empty, Loading, LoadError, Notice, Tabs, useLoad } from './ui';
+import SectionLoadError from '../SectionLoadError';
 import OpeningEditor from './employer/OpeningEditor';
 import Pipeline from './employer/Pipeline';
 import TalentPanel from './employer/TalentPanel';
@@ -43,6 +44,8 @@ export default function HiringPipelineBoard({ employerType = 'business', busines
     return { applicationId: applicationId ? Number(applicationId) || null : null, offerId: offerId ? Number(offerId) || null : null };
   });
   const [linkResolved, setLinkResolved] = useState(() => !deepLink?.applicationId);
+  const [deepLinkError, setDeepLinkError] = useState(false);
+  const [deepLinkRetry, setDeepLinkRetry] = useState(0);
   const [tab, setTab] = useState(() => {
     const wanted = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('hire_tab') : null;
     if (deepLink?.applicationId || deepLink?.offerId) return 'pipeline';
@@ -53,6 +56,7 @@ export default function HiringPipelineBoard({ employerType = 'business', busines
   useEffect(() => {
     if (!deepLink?.applicationId) return undefined;
     let cancelled = false;
+    setDeepLinkError(false);
     getCareerApplication(deepLink.applicationId)
       .then((card) => {
         if (cancelled) return;
@@ -60,14 +64,16 @@ export default function HiringPipelineBoard({ employerType = 'business', busines
         setLinkResolved(true);
       })
       .catch(() => {
+        // D-3141: a failed deep-link lookup is named, never silently
+        // dropped onto the default opening.
         if (cancelled) return;
-        setDeepLink(null);
+        setDeepLinkError(true);
         setLinkResolved(true);
       });
     return () => { cancelled = true; };
-  }, [deepLink?.applicationId]);
+  }, [deepLink?.applicationId, deepLinkRetry]);
   const list = useLoad(() => listEmployerOpenings(ctx), [employerType, businessId]);
-  const settings = useLoad(() => (platform ? Promise.resolve(null) : getCareerSettings(businessId).catch(() => null)), [platform, businessId]);
+  const settings = useLoad(() => (platform ? Promise.resolve(null) : getCareerSettings(businessId)), [platform, businessId]);
   const openings = list.data?.openings || [];
   const locations = list.data?.locations || [];
   const access = list.data?.access || {};
@@ -100,6 +106,8 @@ export default function HiringPipelineBoard({ employerType = 'business', busines
       <h2>{platform ? t('careers.employer.platformTitle') : t('careers.employer.title')}</h2>
       {access.scope?.mode && !platform && !access.is_owner ? <p className="ox-careers-subtle">{t(`careers.employer.scopeMode.${access.scope.mode}`)}</p> : null}
       <Tabs tabs={tabs} active={tab} onChange={setTab} label={t('careers.employer.title')} />
+      {deepLinkError ? <SectionLoadError compact onRetry={() => { setLinkResolved(false); setDeepLinkRetry((n) => n + 1); }} /> : null}
+      {settings.error ? <SectionLoadError compact onRetry={settings.reload} /> : null}
 
       {tab === 'openings' ? (
         editing ? (
@@ -157,7 +165,7 @@ export default function HiringPipelineBoard({ employerType = 'business', busines
         ) : <Empty>{t('careers.employer.noOpenings')}</Empty>
       ) : null}
       {tab === 'talent' ? <TalentPanel ctx={ctx} openings={openings} locations={locations} /> : null}
-      {tab === 'paid' ? <PaidPanel ctx={ctx} openings={openings} locations={locations} billing={settings.data?.providers?.billing} /> : null}
+      {tab === 'paid' && !settings.error ? <PaidPanel ctx={ctx} openings={openings} locations={locations} billing={settings.data?.providers?.billing} /> : null}
       {tab === 'inbox' ? <TeamInboxPanel ctx={ctx} /> : null}
       {tab === 'scheduling' ? <SchedulingPanel ctx={ctx} /> : null}
       {tab === 'analytics' ? <AnalyticsPanel ctx={ctx} /> : null}

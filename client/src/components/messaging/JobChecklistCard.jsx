@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { CheckSquare, Square } from 'lucide-react';
 import api from '../../api/axios';
 import './MsgMoney.css';
+import SectionLoadError from '../SectionLoadError';
 
 const KIND_ORDER = ['parts_ordered', 'arrival_time', 'completion_photo', 'note'];
 
@@ -17,6 +18,7 @@ export default function JobChecklistCard({ conversationId, jobId = null }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [loadError, setLoadError] = useState(false);
   const [kind, setKind] = useState('parts_ordered');
   const [label, setLabel] = useState('');
   const [detail, setDetail] = useState('');
@@ -29,8 +31,9 @@ export default function JobChecklistCard({ conversationId, jobId = null }) {
     try {
       const { data } = await api.get(`/messages/conversations/${conversationId}/checklist`);
       setItems(Array.isArray(data?.items) ? data.items : []);
+      setLoadError(false);
     } catch {
-      setError(t('msgMoney.checklist.loadFailed'));
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -81,12 +84,13 @@ export default function JobChecklistCard({ conversationId, jobId = null }) {
       <header className="msg-money-checklist-head">
         <h3>{t('msgMoney.checklist.title')}</h3>
         <span className="msg-money-checklist-count">
-          {t('msgMoney.checklist.progress', { done: doneCount, total: items.length })}
+          {loadError && !items.length ? '—' : t('msgMoney.checklist.progress', { done: doneCount, total: items.length })}
         </span>
       </header>
       {loading ? <p className="msg-money-note">{t('common.loading')}</p> : null}
       {error ? <p className="msg-money-error" role="alert">{error}</p> : null}
-      {!loading && items.length === 0 ? (
+      {loadError ? <SectionLoadError compact onRetry={load} /> : null}
+      {!loading && items.length === 0 && !loadError ? (
         <p className="msg-money-note">{t('msgMoney.checklist.empty')}</p>
       ) : (
         <ul className="msg-money-checklist-items">

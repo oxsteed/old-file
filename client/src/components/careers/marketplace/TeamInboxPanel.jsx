@@ -37,6 +37,7 @@ export default function TeamInboxPanel({ ctx }) {
       <section className="ox-careers-section">
         <h3>{t('careers.mk.templates.title')}</h3>
         <p className="ox-careers-subtle">{t('careers.mk.templates.hint')}</p>
+        <LoadError error={templates.error} onRetry={templates.reload} />
         {(templates.data || []).map((x) => (
           <div key={x.id} className="ox-careers-row ox-careers-app">
             <div><strong>{x.name}</strong><p className="ox-careers-subtle">{x.body}</p></div>

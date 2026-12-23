@@ -254,7 +254,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
       pendingMessageIdRef.current = null;
     } catch (err) {
       setSendError(
-        err?.response?.data?.error || t('messages.guestInquirySendError'),
+        t('messages.guestInquirySendError'),
       );
     } finally {
       setSending(false);

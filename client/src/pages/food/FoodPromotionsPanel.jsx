@@ -8,6 +8,7 @@ import {
   updateFoodPromotion,
 } from '../../api/food';
 import { apiErrorMessage } from './foodShared';
+import SectionLoadError from '../../components/SectionLoadError';
 
 function discountLabel(promo) {
   if (promo.discount_percent != null) return `${promo.discount_percent}% off`;
@@ -18,6 +19,7 @@ function discountLabel(promo) {
 export default function PromotionsPanel({ t, restaurant, bare }) {
   const [promotions, setPromotions] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [form, setForm] = useState({
     code: '',
     title: '',
@@ -31,7 +33,10 @@ export default function PromotionsPanel({ t, restaurant, bare }) {
   });
 
   const load = useCallback(() => {
-    listMerchantFoodPromotions(restaurant.id).then(setPromotions).catch(() => setPromotions([]));
+    // D-3150: failed read warns with exact retry; stale promotions stay.
+    listMerchantFoodPromotions(restaurant.id)
+      .then((rows) => { setPromotions(rows); setLoadError(false); })
+      .catch(() => setLoadError(true));
   }, [restaurant.id]);
 
   useEffect(() => { load(); }, [load]);
@@ -99,6 +104,7 @@ export default function PromotionsPanel({ t, restaurant, bare }) {
         </>
       )}
 
+      {loadError && <SectionLoadError compact onRetry={load} />}
       {promotions.length > 0 && (
         <ul className="fd-setup-steps">
           {promotions.map((promo) => (
@@ -115,7 +121,7 @@ export default function PromotionsPanel({ t, restaurant, bare }) {
               <button
                 type="button"
                 className="fd-btn fd-btn-sm fd-btn-secondary"
-                disabled={saving}
+                disabled={saving || loadError}
                 onClick={() => toggleActive(promo)} data-track="ui.dc1785bb45.1"
               >
                 {promo.is_active
@@ -202,7 +208,7 @@ export default function PromotionsPanel({ t, restaurant, bare }) {
             onChange={(e) => setForm((f) => ({ ...f, validUntil: e.target.value }))}
           />
         </div>
-        <button type="submit" className="fd-btn fd-btn-sm" disabled={saving} style={{ alignSelf: 'flex-end' }} data-track="ui.dc1785bb45.3">
+        <button type="submit" className="fd-btn fd-btn-sm" disabled={saving || loadError} style={{ alignSelf: 'flex-end' }} data-track="ui.dc1785bb45.3">
           {saving ? t('food.common.saving') : t('food.merchant.addPromo', 'Add promotion')}
         </button>
       </form>

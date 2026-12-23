@@ -11,6 +11,7 @@ import { moneyMinor } from '../../lib/moneyExact';
 import toast from 'react-hot-toast';
 import { Receipt, Activity, RefreshCw } from 'lucide-react';
 import EmptyState from '../../components/EmptyState';
+import SectionLoadError from '../../components/SectionLoadError';
 import {
   getSalesReport,
   downloadSalesReportCsv,
@@ -43,9 +44,9 @@ import {
 import { PayrollPanel } from './RestaurantPayrollPanel';
 import { formatFoodMoney, listRestaurantBrands } from '../../api/food';
 
-function apiErr(err, fallback) {
-  const m = err?.response?.data?.error?.message || err?.response?.data?.message;
-  return typeof m === 'string' ? m : fallback;
+// D-3150: translated fallback only; raw server English never renders.
+function apiErr(_err, fallback) {
+  return fallback;
 }
 
 function fmtQty(q) {
@@ -861,32 +862,45 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
   const [policyDrafts, setPolicyDrafts] = useState({});
   const [busy, setBusy] = useState(false);
   const [exportingRollup, setExportingRollup] = useState(false);
+  // D-3150: each compliance read fails named; 403 stays the true
+  // hidden-by-policy state, every other failure warns with retry.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const markSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: true }));
+  const clearSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: false }));
 
   const loadPrime = useCallback(() => {
     getPrimeCost(restaurantId, { from, to })
-      .then(setPrime)
-      .catch((err) => { if (err?.response?.status === 403) setPrimeHidden(true); });
+      .then((rows) => { setPrime(rows); clearSectionError('prime'); })
+      .catch((err) => {
+        if (err?.response?.status === 403) setPrimeHidden(true);
+        else markSectionError('prime');
+      });
   }, [restaurantId, from, to]);
   useEffect(() => { loadPrime(); }, [loadPrime]);
 
   const loadSchedules = useCallback(() => {
-    Promise.all([
-      listScheduledReports(restaurantId).catch((err) => { if (err?.response?.status === 403) return null; throw err; }),
-      listScheduledReportDeliveries(restaurantId).catch(() => []),
-      getRetentionPolicies(restaurantId).catch((err) => { if (err?.response?.status === 403) return null; throw err; }),
-      listErasureRequests(restaurantId).catch(() => []),
+    // D-3150: schedules, deliveries, policies, erasure, and brands
+    // settle apart; stale rows stay under their section warning.
+    Promise.allSettled([
+      listScheduledReports(restaurantId),
+      listScheduledReportDeliveries(restaurantId),
+      getRetentionPolicies(restaurantId),
+      listErasureRequests(restaurantId),
       // Phase 8: HQ/franchise digests need a brand; a merchant with
       // no brands simply never sees the brand picker.
-      listRestaurantBrands().catch(() => []),
-    ])
-      .then(([sc, dl, pol, er, br]) => {
-        if (sc !== null) setSchedules(sc);
-        setDeliveries(Array.isArray(dl) ? dl : []);
-        if (pol !== null) setPolicies(pol);
-        setErasureRequests(Array.isArray(er) ? er : []);
-        setBrands(Array.isArray(br) ? br : []);
-      })
-      .catch(() => { /* sections stay hidden on load failure */ });
+      listRestaurantBrands(),
+    ]).then(([sc, dl, pol, er, br]) => {
+      const settle = (result, section, apply, hideOn403) => {
+        if (result.status === 'fulfilled') { apply(result.value); clearSectionError(section); }
+        else if (hideOn403 && result.reason?.response?.status === 403) clearSectionError(section);
+        else markSectionError(section);
+      };
+      settle(sc, 'schedules', (rows) => setSchedules(rows), true);
+      settle(dl, 'deliveries', (rows) => setDeliveries(Array.isArray(rows) ? rows : []), false);
+      settle(pol, 'policies', (rows) => setPolicies(rows), true);
+      settle(er, 'erasure', (rows) => setErasureRequests(Array.isArray(rows) ? rows : []), false);
+      settle(br, 'brands', (rows) => setBrands(Array.isArray(rows) ? rows : []), false);
+    });
   }, [restaurantId]);
   useEffect(() => { loadSchedules(); }, [loadSchedules]);
 
@@ -900,8 +914,11 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
       ...(attestationFilters.waivedOnly ? { waivedOnly: true } : {}),
       ...(attestationFilters.disputedOnly ? { disputedOnly: true } : {}),
     })
-      .then(setAttestations)
-      .catch((err) => { if (err?.response?.status === 403) setAttestations(null); });
+      .then((rows) => { setAttestations(rows); clearSectionError('attestations'); })
+      .catch((err) => {
+        if (err?.response?.status === 403) { setAttestations(null); clearSectionError('attestations'); }
+        else markSectionError('attestations');
+      });
   }, [restaurantId, from, to, attestationFilters]);
   useEffect(() => { loadAttestations(); }, [loadAttestations]);
 
@@ -1026,6 +1043,7 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
   return (
     <>
       {/* ── Prime cost ── */}
+      {!primeHidden && sectionErrors.prime && <SectionLoadError compact onRetry={loadPrime} />}
       {!primeHidden && prime && (
         <>
           <h3 className="fd-ops-subhead">{t('restaurants.ops.reports.prime.title', 'Prime cost')}</h3>
@@ -1103,7 +1121,10 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
       )}
 
       {/* ── Scheduled reports ── */}
-      {schedules !== null && (
+      {(sectionErrors.schedules || sectionErrors.deliveries || sectionErrors.brands) && (
+        <SectionLoadError compact onRetry={loadSchedules} />
+      )}
+      {(schedules !== null || sectionErrors.schedules) && (
         <>
           <h3 className="fd-ops-subhead">{t('restaurants.ops.reports.scheduled.title', 'Scheduled reports')}</h3>
           <p className="fd-card-meta">{t('restaurants.ops.reports.scheduled.snapshotNote', 'Scheduled reports are snapshots stamped with the time they were built, not locked closes. The daily close is re-computed from live orders.')}</p>
@@ -1149,13 +1170,13 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
               <label htmlFor="sr-emails">{t('restaurants.ops.reports.scheduled.emails', 'Recipient emails (comma-separated)')}</label>
               <input id="sr-emails" value={scheduleForm.emails} onChange={(e) => setScheduleForm((f) => ({ ...f, emails: e.target.value }))} placeholder="owner@example.com" />
             </div>
-            <button type="submit" className="fd-btn fd-btn-sm" disabled={busy} data-track="restaurant_scheduled_report_create">
+            <button type="submit" className="fd-btn fd-btn-sm" disabled={busy || sectionErrors.schedules || ((scheduleForm.reportType === 'hq_digest' || scheduleForm.reportType === 'franchise_digest') && sectionErrors.brands)} data-track="restaurant_scheduled_report_create">
               {t('restaurants.ops.reports.scheduled.create', 'Schedule report')}
             </button>
           </form>
-          {schedules.length === 0 ? (
+          {schedules !== null && schedules.length === 0 && !sectionErrors.schedules ? (
             <p className="fd-card-meta">{t('restaurants.ops.reports.scheduled.none', 'No scheduled reports yet.')}</p>
-          ) : (
+          ) : schedules !== null ? (
             <ul className="fd-list">
               {schedules.map((s) => (
                 <li key={s.id}>
@@ -1174,7 +1195,7 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
                 </li>
               ))}
             </ul>
-          )}
+          ) : null}
           {deliveries.length > 0 && (
             <>
               <h3 className="fd-ops-subhead">{t('restaurants.ops.reports.scheduled.deliveries', 'Recent deliveries')}</h3>
@@ -1192,6 +1213,7 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
       )}
 
       {/* ── Domain 8 #31: break attestations ── */}
+      {sectionErrors.attestations && <SectionLoadError compact onRetry={loadAttestations} />}
       {attestations !== null && (
         <>
           <h3 className="fd-ops-subhead">{t('restaurants.ops.reports.breakAttestations.title')}</h3>
@@ -1214,7 +1236,7 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
               <span>{t('restaurants.ops.reports.breakAttestations.disputedOnly')}</span>
             </label>
           </div>
-          {attestations.length === 0 ? (
+          {attestations.length === 0 && !sectionErrors.attestations ? (
             <p className="fd-card-meta">{t('restaurants.ops.reports.breakAttestations.empty')}</p>
           ) : (
             <div className="fd-ops-inventory-list">
@@ -1238,7 +1260,8 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
       )}
 
       {/* ── Retention + erasure ── */}
-      {policies !== null && (
+      {(sectionErrors.policies || sectionErrors.erasure) && <SectionLoadError compact onRetry={loadSchedules} />}
+      {(policies !== null || sectionErrors.policies) && (
         <>
           <h3 className="fd-ops-subhead">{t('restaurants.ops.reports.retention.title', 'Retention and erasure')}</h3>
           <p className="fd-card-meta">{t('restaurants.ops.reports.retention.note', 'Records are kept for the years below, then former staff are anonymized. History rows are never deleted.')}</p>
@@ -1252,7 +1275,7 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
                     <input type="number" min="1" max="30" step="1" style={{ width: 64 }} value={policyYears(rc)} onChange={(e) => setPolicyDrafts((d) => ({ ...d, [rc]: e.target.value }))} aria-label={t(`restaurants.ops.reports.retention.class.${rc}`, rc)} />
                   </label>
                   {' '}
-                  <button type="button" className="fd-btn fd-btn-sm fd-btn-secondary" disabled={busy} onClick={() => savePolicy(rc)} data-track="restaurant_retention_policy_save">
+                  <button type="button" className="fd-btn fd-btn-sm fd-btn-secondary" disabled={busy || sectionErrors.policies} onClick={() => savePolicy(rc)} data-track="restaurant_retention_policy_save">
                     {t('restaurants.ops.reports.retention.save', 'Save')}
                   </button>
                   {policyFor(rc)?.source ? ` · ${policyFor(rc).source}` : ''}
@@ -1269,7 +1292,7 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
               <label htmlFor="er-reason">{t('restaurants.ops.reports.retention.erasureReason', 'Reason (optional)')}</label>
               <input id="er-reason" value={erasureForm.reason} onChange={(e) => setErasureForm((f) => ({ ...f, reason: e.target.value }))} />
             </div>
-            <button type="submit" className="fd-btn fd-btn-sm" disabled={busy} data-track="restaurant_erasure_request_create">
+            <button type="submit" className="fd-btn fd-btn-sm" disabled={busy || sectionErrors.erasure} data-track="restaurant_erasure_request_create">
               {t('restaurants.ops.reports.retention.requestErasure', 'Request erasure')}
             </button>
           </form>

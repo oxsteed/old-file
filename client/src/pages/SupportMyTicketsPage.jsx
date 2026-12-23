@@ -31,7 +31,7 @@ export default function SupportMyTicketsPage() {
       const { data } = await api.get('/support/my-tickets');
       setTickets(Array.isArray(data?.tickets) ? data.tickets : []);
     } catch {
-      setTickets(null);
+      // D-3152: stale tickets stay under the warning on retry failure.
       setError(true);
     }
   }, []);
@@ -68,7 +68,7 @@ export default function SupportMyTicketsPage() {
           </div>
         )}
 
-        {tickets !== null && tickets.length === 0 && (
+        {tickets !== null && tickets.length === 0 && !error && (
           <div className="mt-6 rounded-2xl border border-line-slate-700 bg-surf-slate-900 p-4">
             <p className="text-sm text-fg-slate">{t('support.hub.ticketsEmpty')}</p>
             <Link

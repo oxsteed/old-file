@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import '../../pages/CreditCashbackStationsPage.css';
+import SectionLoadError from '../../components/SectionLoadError';
 
 // Admin: bonus liability, config/kill switch, stations, AML, complaints,
 // bond escrow (collect on verify, release, forfeit), float lines,
@@ -44,28 +45,46 @@ export default function CreditCashbackStationsAdmin() {
     parPricingHonored: true, receiptGiven: true, pinNotRequested: true, availabilityHonest: true,
   });
 
+  // D-3131: each secondary read settles on its own; failure is named
+  // with an exact retry, stale rows stay, never a false empty list.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const markSectionError = (name) => setSectionErrors((e) => ({ ...e, [name]: true }));
+  const clearSectionError = (name) => setSectionErrors((e) => ({ ...e, [name]: false }));
+  const loadLiquidity = useCallback(async () => {
+    try {
+      const x = await api.get('/credit-cashback/admin/liquidity-forecast');
+      setLiquidity(x.data.stations || []); clearSectionError('liquidity');
+    } catch { markSectionError('liquidity'); }
+  }, []);
+  const loadMystery = useCallback(async () => {
+    try {
+      const x = await api.get('/credit-cashback/admin/mystery-checks');
+      setMystery(x.data.checks || []); clearSectionError('mystery');
+    } catch { markSectionError('mystery'); }
+  }, []);
+  const loadRetailPayables = useCallback(async () => {
+    try {
+      const x = await api.get('/credit-cashback/admin/retail-seller-payables');
+      setRetailPayables(x.data.sellers || []); clearSectionError('retailPayables');
+    } catch { markSectionError('retailPayables'); }
+  }, []);
   const load = useCallback(async () => {
     try {
       const [r, s] = await Promise.all([
         api.get('/credit-cashback/admin/report').then((x) => x.data),
         api.get('/credit-cashback/admin/stations').then((x) => x.data),
       ]);
-      setReport(r); setStations(s);
-      const [liq, mys, ret] = await Promise.all([
-        api.get('/credit-cashback/admin/liquidity-forecast').then((x) => x.data.stations || []).catch(() => []),
-        api.get('/credit-cashback/admin/mystery-checks').then((x) => x.data.checks || []).catch(() => []),
-        api.get('/credit-cashback/admin/retail-seller-payables').then((x) => x.data.sellers || []).catch(() => []),
-      ]);
-      setLiquidity(liq); setMystery(mys); setRetailPayables(ret);
+      setReport(r); setStations(s); clearSectionError('primary');
       if (!stationId && s.stations?.[0]) setStationId(s.stations[0].id);
-    } catch { setError(t('cashback.error')); }
-  }, [t, stationId]);
+    } catch { markSectionError('primary'); setError(t('cashback.error')); }
+    loadLiquidity(); loadMystery(); loadRetailPayables();
+  }, [t, stationId, loadLiquidity, loadMystery, loadRetailPayables]);
   useEffect(() => { load(); }, [load]);
 
   const run = async (fn) => {
     setError(''); setNotice('');
     try { await fn(); setNotice(t('cashback.success')); await load(); }
-    catch (e) { setError(e?.response?.data?.error || t('cashback.error')); }
+    catch { setError(t('cashback.error')); }
   };
   const setEnabled = async (enabled) => {
     await api.put('/credit-cashback/admin/config', { key: 'enabled', value: enabled });
@@ -77,9 +96,10 @@ export default function CreditCashbackStationsAdmin() {
     <main className="cashback-stations-admin">
       <h1>{t('cashback.adminTitle')}</h1>
       {error && <p role="alert">{error}</p>}
+      {sectionErrors.primary && <SectionLoadError compact onRetry={load} />}
       {notice && <p role="status">{notice}</p>}
       <label>
-        <input type="checkbox" checked={Boolean(report?.config?.enabled)}
+        <input type="checkbox" disabled={!report || sectionErrors.primary} checked={Boolean(report?.config?.enabled)}
           onChange={(e) => setEnabled(e.target.checked)} />
         {' '}{t('cashback.killSwitch')}
       </label>
@@ -149,7 +169,7 @@ export default function CreditCashbackStationsAdmin() {
             onChange={(e) => setVerify({ ...verify, identityVerified: e.target.checked })} />
           {' '}{t('cashback.identityVerified')}
         </label>
-        <button type="submit">{t('cashback.verifyStation')}</button>
+        <button type="submit" disabled={!stationId || sectionErrors.primary}>{t('cashback.verifyStation')}</button>
       </form>
 
       <form onSubmit={(e) => { e.preventDefault(); run(async () => {
@@ -181,20 +201,20 @@ export default function CreditCashbackStationsAdmin() {
           <input value={floatForm.currencyCode} maxLength={3}
             onChange={(e) => setFloatForm({ ...floatForm, currencyCode: e.target.value.toUpperCase() })} required />
         </label>
-        <button type="submit">{t('cashback.createFloatLine')}</button>
+        <button type="submit" disabled={!stationId || sectionErrors.primary}>{t('cashback.createFloatLine')}</button>
         <button type="button" onClick={() => run(async () => {
           await api.post('/credit-cashback/admin/float-liability-backfill', {});
         })}>{t('cashback.backfillFloatLiability')}</button>
       </form>
 
       <div>
-        <button type="button" onClick={() => run(async () => {
+        <button type="button" disabled={!stationId || sectionErrors.primary} onClick={() => run(async () => {
           await api.post(`/credit-cashback/admin/stations/${stationId}/bond/release`, {});
         })}>{t('cashback.releaseBond')}</button>
         <label>{t('cashback.forfeitReason')}
           <input value={forfeitReason} onChange={(e) => setForfeitReason(e.target.value)} />
         </label>
-        <button type="button" onClick={() => run(async () => {
+        <button type="button" disabled={!stationId || sectionErrors.primary} onClick={() => run(async () => {
           await api.post(`/credit-cashback/admin/stations/${stationId}/bond/forfeit`, { reason: forfeitReason });
         })}>{t('cashback.forfeitBond')}</button>
       </div>
@@ -205,7 +225,7 @@ export default function CreditCashbackStationsAdmin() {
         <label>{t('cashback.suspendReason')}
           <input value={suspendReason} onChange={(e) => setSuspendReason(e.target.value)} />
         </label>
-        <button type="submit">{t('cashback.suspend')}</button>
+        <button type="submit" disabled={!stationId || sectionErrors.primary}>{t('cashback.suspend')}</button>
       </form>
 
       <form onSubmit={(e) => { e.preventDefault(); run(async () => {
@@ -267,6 +287,7 @@ export default function CreditCashbackStationsAdmin() {
       </form>
 
       <h3>{t('cashback.liquidityTitle')}</h3>
+      {sectionErrors.liquidity && <SectionLoadError compact onRetry={loadLiquidity} />}
       <ul>
         {liquidity.map((l) => (
           <li key={`${l.stationId}-${l.currencyCode}`}>
@@ -278,6 +299,7 @@ export default function CreditCashbackStationsAdmin() {
       </ul>
 
       <h3>{t('cashback.mysteryTitle')}</h3>
+      {sectionErrors.mystery && <SectionLoadError compact onRetry={loadMystery} />}
       <button type="button" disabled={!stationId} onClick={() => run(async () => {
         await api.post('/credit-cashback/admin/mystery-checks', { stationId, kind: 'cash_in' });
       })}>{t('cashback.mysterySchedule')}</button>
@@ -297,7 +319,7 @@ export default function CreditCashbackStationsAdmin() {
             {c.station_name} · {c.kind}
             {' · '}{t(`cashback.mysteryStatus${{ scheduled: 'Scheduled', passed: 'Passed', failed: 'Failed' }[c.status] || 'Scheduled'}`)}
             {c.status === 'scheduled' && (
-              <>{' '}<button type="button" onClick={() => run(async () => {
+              <>{' '}<button type="button" disabled={sectionErrors.mystery} onClick={() => run(async () => {
                 await api.post(`/credit-cashback/admin/mystery-checks/${c.id}/record`, { outcome: mysteryOutcome });
               })}>{t('cashback.mysteryRecord')}</button></>
             )}
@@ -306,6 +328,7 @@ export default function CreditCashbackStationsAdmin() {
       </ul>
 
       <h3>{t('cashback.retailPayableTitle')}</h3>
+      {sectionErrors.retailPayables && <SectionLoadError compact onRetry={loadRetailPayables} />}
       <p>{t('cashback.retailPayableNote')}</p>
       <ul>
         {retailPayables.map((r) => (

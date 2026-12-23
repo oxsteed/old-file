@@ -13,6 +13,7 @@ import {
 } from '../../../api/logistics';
 import { useAuth } from '../../../hooks/useAuth';
 import AdminErrorState from '../../lib/AdminErrorState';
+import SectionLoadError from '../../../components/SectionLoadError';
 import DestructiveConfirmDialog from '../../components/DestructiveConfirmDialog';
 import LogisticsModal from '../../../components/logistics/LogisticsModal';
 import LogisticsStatusPill from '../../../components/logistics/LogisticsStatusPill';
@@ -34,6 +35,7 @@ export default function RefundsAdmin() {
   const [status, setStatus] = useState('');
   const [selected, setSelected] = useState(null);
   const [decisions, setDecisions] = useState([]);
+  const [sectionErrors, setSectionErrors] = useState({});
   const [busy, setBusy] = useState(false);
 
   // Propose form
@@ -61,17 +63,29 @@ export default function RefundsAdmin() {
   }, [status]);
   useEffect(() => { load(); }, [load]);
 
-  const openCase = async (row) => {
-    setSelected(row);
-    setStepUpFresh(false);
+  // D-3133: detail and decisions settle on their own; failure is
+  // named with exact retry, the row snapshot stays, and money actions
+  // block while case state is unknown.
+  const loadDetail = useCallback(async (row) => {
     try {
-      const [detail, decs] = await Promise.all([
-        adminGetRefund(row.id).then((r) => r.data).catch(() => row),
-        adminGetRefundDecisions(row.id).then((r) => r.data).catch(() => []),
-      ]);
-      setSelected(detail);
-      setDecisions(decs || []);
-    } catch { /* keep the row snapshot */ }
+      const r = await adminGetRefund(row.id);
+      setSelected((cur) => (cur && String(cur.id) === String(row.id) ? r.data : cur));
+      setSectionErrors((e) => ({ ...e, detail: false }));
+    } catch { setSectionErrors((e) => ({ ...e, detail: true })); }
+  }, []);
+  const loadDecisions = useCallback(async (row) => {
+    try {
+      const r = await adminGetRefundDecisions(row.id);
+      setDecisions(r.data || []);
+      setSectionErrors((e) => ({ ...e, decisions: false }));
+    } catch { setSectionErrors((e) => ({ ...e, decisions: true })); }
+  }, []);
+  const openCase = async (row) => {
+    const switching = !selected || String(selected.id) !== String(row.id);
+    setSelected(row);
+    if (switching) setDecisions([]);
+    setStepUpFresh(false);
+    loadDetail(row); loadDecisions(row);
   };
 
   const statusLabel = (value) => t(`${NS}.status.${value}`, { defaultValue: String(value).replace(/_/g, ' ') });
@@ -94,8 +108,8 @@ export default function RefundsAdmin() {
       setProposing(false);
       setPForm({ payment_attempt_id: '', amount_usd: '', refund_method: 'stripe', reason: '' });
       load();
-    } catch (err) {
-      toast.error(err?.response?.data?.error || err.message);
+    } catch {
+      toast.error(t('common.failedToUpdate'));
     } finally { setBusy(false); }
   };
 
@@ -107,8 +121,8 @@ export default function RefundsAdmin() {
       toast.success(t(`${NS}.toastStepupOk`));
       setStepUp(null);
       setStepUpFresh(true);
-    } catch (err) {
-      toast.error(err?.response?.data?.error || t(`${NS}.toastStepupFailed`));
+    } catch {
+      toast.error(t(`${NS}.toastStepupFailed`));
       setStepUp({ ...stepUp, verifying: false });
     }
   };
@@ -121,8 +135,8 @@ export default function RefundsAdmin() {
       setStepUpFresh(false);
       openCase(res.data);
       load();
-    } catch (err) {
-      toast.error(err?.response?.data?.error || err.message);
+    } catch {
+      toast.error(t('common.failedToUpdate'));
     } finally { setBusy(false); }
   };
 
@@ -136,8 +150,8 @@ export default function RefundsAdmin() {
       setRejectReason('');
       openCase(res.data);
       load();
-    } catch (err) {
-      toast.error(err?.response?.data?.error || err.message);
+    } catch {
+      toast.error(t('common.failedToUpdate'));
     } finally { setBusy(false); }
   };
 
@@ -151,8 +165,8 @@ export default function RefundsAdmin() {
       else toast.success(t(`${NS}.toastExecuted`));
       openCase(res.data);
       load();
-    } catch (err) {
-      toast.error(err?.response?.data?.error || err.message);
+    } catch {
+      toast.error(t('common.failedToUpdate'));
     } finally { setBusy(false); }
   };
 
@@ -220,6 +234,8 @@ export default function RefundsAdmin() {
       <LogisticsModal open={!!selected} title={selected?.reference} onClose={() => { setSelected(null); setDecisions([]); }}>
         {selected && (
           <>
+            {sectionErrors.detail && <div className="mb-4"><SectionLoadError compact onRetry={() => loadDetail(selected)} /></div>}
+            {sectionErrors.decisions && <div className="mb-4"><SectionLoadError compact onRetry={() => loadDecisions(selected)} /></div>}
             <dl style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '.35rem 1rem', fontSize: '.85rem', marginBottom: '1rem' }}>
               <dt style={{ fontWeight: 700 }}>{t(`${NS}.dAmount`)}</dt><dd>{fmtMoney(selected.amount_cents)}</dd>
               <dt style={{ fontWeight: 700 }}>{t(`${NS}.dMethod`)}</dt><dd>{selected.refund_method || '—'}</dd>
@@ -261,21 +277,21 @@ export default function RefundsAdmin() {
               {selected.status === 'proposed' && !isProposer && (
                 <>
                   {!stepUpFresh ? (
-                    <button className="lx-btn-primary" disabled={busy} onClick={() => setStepUp({ caseId: selected.id, code: '', verifying: false })}>
+                    <button className="lx-btn-primary" disabled={busy || sectionErrors.detail || sectionErrors.decisions} onClick={() => setStepUp({ caseId: selected.id, code: '', verifying: false })}>
                       {t(`${NS}.approveButtonStepup`)}
                     </button>
                   ) : (
-                    <button className="lx-btn-primary" disabled={busy} onClick={() => doApprove()}>
+                    <button className="lx-btn-primary" disabled={busy || sectionErrors.detail || sectionErrors.decisions} onClick={() => doApprove()}>
                       {t(`${NS}.approveButton`)}
                     </button>
                   )}
-                  <button className="lx-btn-secondary" disabled={busy} onClick={() => setRejecting(selected.id)}>
+                  <button className="lx-btn-secondary" disabled={busy || sectionErrors.detail || sectionErrors.decisions} onClick={() => setRejecting(selected.id)}>
                     {t(`${NS}.rejectButton`)}
                   </button>
                 </>
               )}
               {selected.status === 'approved' && (
-                <button className="lx-btn-primary" disabled={busy} onClick={() => setConfirmingExecute(true)}>
+                <button className="lx-btn-primary" disabled={busy || sectionErrors.detail || sectionErrors.decisions} onClick={() => setConfirmingExecute(true)}>
                   {t(`${NS}.executeButton`)}
                 </button>
               )}

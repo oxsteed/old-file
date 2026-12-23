@@ -18,6 +18,7 @@ import PageMeta from '../components/PageMeta';
 import { useAuth } from '../hooks/useAuth';
 import { formatDateTime } from '../lib/format';
 import { createMessageRequestId } from '../lib/messageRequestId';
+import SectionLoadError from '../components/SectionLoadError';
 
 function normalizeCase(responseData) {
   return responseData?.data || responseData || null;
@@ -93,7 +94,7 @@ export default function RestaurantSupportCasePage() {
       setAttachments(data?.attachments || []);
       setEvents(data?.events || []);
     } catch (err) {
-      setError(err.response?.data?.error || t('support.errorLoading', { defaultValue: 'Failed to load support case.' }));
+      setError(t('support.errorLoading')); // D-3152 translated only
     } finally {
       setLoading(false);
     }
@@ -114,7 +115,7 @@ export default function RestaurantSupportCasePage() {
       setActionNotice(t(successKey));
       await loadCase();
     } catch (err) {
-      setSendError(err.response?.data?.error || t('support.replyError', { defaultValue: 'Failed to save update.' }));
+      setSendError(t('support.replyError'));
     } finally {
       setActing(false);
     }
@@ -155,14 +156,14 @@ export default function RestaurantSupportCasePage() {
       if (fileInputRef.current) fileInputRef.current.value = '';
       await loadCase();
     } catch (err) {
-      setSendError(err.response?.data?.error || t('support.replyError', { defaultValue: 'Failed to save update.' }));
-      toast.error(err.response?.data?.error || t('support.replyError', { defaultValue: 'Failed to save update.' }));
+      setSendError(t('support.replyError'));
+      toast.error(t('support.replyError'));
     } finally {
       setSending(false);
     }
   };
 
-  if (loading) {
+  if (loading && !supportCase) {
     return (
       <div className="min-h-screen bg-surf-slate-950 text-fg-white">
         <div className="mx-auto flex min-h-screen max-w-4xl items-center justify-center px-4">
@@ -175,7 +176,7 @@ export default function RestaurantSupportCasePage() {
     );
   }
 
-  if (error || !supportCase) {
+  if (!supportCase) {
     return (
       <div className="min-h-screen bg-surf-slate-950 text-fg-white">
         <PageMeta title={t('support.case', { defaultValue: 'Support case' })} noIndex />
@@ -229,6 +230,7 @@ export default function RestaurantSupportCasePage() {
           </span>
         </div>
 
+        {error && <div className="mb-6"><SectionLoadError onRetry={loadCase} /></div>}
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.95fr)]">
           <div className="space-y-6">
             <Section title={caseTitle} icon={FileText}>
@@ -331,7 +333,7 @@ export default function RestaurantSupportCasePage() {
                       )}
                       <button
                         type="button"
-                        disabled={acting}
+                        disabled={acting || Boolean(error)}
                         onClick={() => { if (window.confirm(t('restaurantSupport.confirmAccept'))) runCustomerAction('accept-resolution', 'restaurantSupport.accepted'); }}
                         className="inline-flex items-center gap-2 rounded-full bg-solid-emerald px-4 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-emerald-hover disabled:opacity-85"
                       >
@@ -342,7 +344,7 @@ export default function RestaurantSupportCasePage() {
                   {['resolved', 'closed'].includes(supportCase.status) && (
                     <button
                       type="button"
-                      disabled={acting}
+                      disabled={acting || Boolean(error)}
                       onClick={() => runCustomerAction('reopen', 'restaurantSupport.reopened')}
                       className="inline-flex items-center gap-2 rounded-full bg-veil/5 px-4 py-2.5 text-sm font-semibold text-fg-slate-strong transition hover:bg-veil/10 disabled:opacity-85"
                     >
@@ -388,7 +390,7 @@ export default function RestaurantSupportCasePage() {
                 <button
                   type="button"
                   onClick={handleSubmit}
-                  disabled={sending}
+                  disabled={sending || Boolean(error)}
                   className="inline-flex items-center gap-2 rounded-full bg-solid-orange px-4 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:opacity-85"
                 >
                   <Send size={15} />

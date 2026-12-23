@@ -24,6 +24,7 @@ import { SuggestDropdown } from '../components/SuggestDropdown';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 import { formatDate as formatLocalizedDate } from '../lib/format';
+import SectionLoadError from '../components/SectionLoadError';
 
 function kindLabel(kind, t) {
   if (kind === 'business') return t('supportAgentPortal.kindBusiness');
@@ -104,7 +105,7 @@ function profileFormFromBusiness(item) {
   };
 }
 
-function OpportunityCard({ item, onApply, t }) {
+function OpportunityCard({ item, onApply, t, applyDisabled }) {
   const location = formatLocation(item.address_city, item.address_state);
   const hasPending = item.my_application_status === 'pending';
   const isApplied = Boolean(item.my_application_status);
@@ -250,7 +251,7 @@ function OpportunityCard({ item, onApply, t }) {
         </div>
         <button
           type="button"
-          disabled={isAlreadyAgent || hasPending || item.my_application_status === 'hired'}
+          disabled={applyDisabled || isAlreadyAgent || hasPending || item.my_application_status === 'hired'}
           onClick={() => onApply(item)}
           className="inline-flex items-center gap-2 rounded-full bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:cursor-not-allowed disabled:bg-surf-slate-700 disabled:text-fg-slate-muted"
         >
@@ -271,6 +272,7 @@ export default function SupportAgentPortalPage() {
   const [managedBusinesses, setManagedBusinesses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [sectionErrors, setSectionErrors] = useState({});
   const [savingAvailability, setSavingAvailability] = useState(false);
   const [savingBusinessId, setSavingBusinessId] = useState(null);
   const [search, setSearch] = useState('');
@@ -281,32 +283,28 @@ export default function SupportAgentPortalPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError(null);
-    try {
-      const [employmentRes, opportunitiesRes, applicationsRes, managedBusinessesRes] = await Promise.all([
-        api.get('/support/agent/me'),
-        api.get('/support/agent/opportunities'),
-        api.get('/support/agent/applications'),
-        api.get('/support/hiring/my-businesses'),
-      ]);
-
-      setEmployments(Array.isArray(employmentRes?.data?.data) ? employmentRes.data.data : []);
-      setOpportunities(Array.isArray(opportunitiesRes?.data?.data) ? opportunitiesRes.data.data : []);
-      setApplications(Array.isArray(applicationsRes?.data?.data) ? applicationsRes.data.data : []);
-      setManagedBusinesses(
-        Array.isArray(managedBusinessesRes?.data?.data)
-          ? managedBusinessesRes.data.data.map(profileFormFromBusiness)
-          : []
-      );
-    } catch (e) {
-      setError(e?.response?.data?.message || e?.message || 'Error');
-      setEmployments([]);
-      setOpportunities([]);
-      setApplications([]);
-      setManagedBusinesses([]);
-    } finally {
-      setLoading(false);
-    }
+    // D-3152: employments, opportunities, applications, and managed
+    // businesses settle apart; stale rows stay under their warning and
+    // counts never read as false zeros while a section is unknown.
+    const [employmentRes, opportunitiesRes, applicationsRes, managedBusinessesRes] = await Promise.allSettled([
+      api.get('/support/agent/me'),
+      api.get('/support/agent/opportunities'),
+      api.get('/support/agent/applications'),
+      api.get('/support/hiring/my-businesses'),
+    ]);
+    const nextErrors = {};
+    const settle = (result, section, apply) => {
+      if (result.status === 'fulfilled') apply(result.value);
+      else nextErrors[section] = true;
+    };
+    settle(employmentRes, 'employments', (res) => setEmployments(Array.isArray(res?.data?.data) ? res.data.data : []));
+    settle(opportunitiesRes, 'opportunities', (res) => setOpportunities(Array.isArray(res?.data?.data) ? res.data.data : []));
+    settle(applicationsRes, 'applications', (res) => setApplications(Array.isArray(res?.data?.data) ? res.data.data : []));
+    settle(managedBusinessesRes, 'managedBusinesses', (res) => setManagedBusinesses(
+      Array.isArray(res?.data?.data) ? res.data.data.map(profileFormFromBusiness) : []
+    ));
+    setSectionErrors(nextErrors);
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -321,7 +319,7 @@ export default function SupportAgentPortalPage() {
       toast.success(isAvailable ? t('supportAgentPortal.online', { defaultValue: 'You are live for support work.' }) : t('supportAgentPortal.offline', { defaultValue: 'You are offline for support work.' }));
       await load();
     } catch (e) {
-      setError(e?.response?.data?.message || e?.message || 'Error');
+      setError(t('common.sectionLoadFailed')); // D-3152 translated only
     } finally {
       setSavingAvailability(false);
     }
@@ -357,7 +355,7 @@ export default function SupportAgentPortalPage() {
       toast.success(t('supportAgentPortal.profileUpdated', { defaultValue: '{business_name} hiring profile updated.' }).replace('{business_name}', business.business_name));
       await load();
     } catch (e) {
-      setError(e?.response?.data?.message || e?.message || 'Error');
+      setError(t('common.sectionLoadFailed')); // D-3152 translated only
     } finally {
       setSavingBusinessId(null);
     }
@@ -401,16 +399,16 @@ export default function SupportAgentPortalPage() {
       setForm(defaultFormState());
       await load();
     } catch (e) {
-      setError(e?.response?.data?.message || e?.message || 'Error');
+      setError(t('common.sectionLoadFailed')); // D-3152 translated only
     } finally {
       setSubmittingApplication(false);
     }
   };
 
   const anyOnline = employments.some((row) => row.is_available);
-  const activeRolesCount = employments.length;
-  const pendingApplicationsCount = applications.filter((item) => item.status === 'pending').length;
-  const openOpportunitiesCount = opportunities.filter((item) => !item.existing_agent_id && item.my_application_status !== 'pending').length;
+  const activeRolesCount = sectionErrors.employments && employments.length === 0 ? '—' : employments.length;
+  const pendingApplicationsCount = sectionErrors.applications && applications.length === 0 ? '—' : applications.filter((item) => item.status === 'pending').length;
+  const openOpportunitiesCount = sectionErrors.opportunities && opportunities.length === 0 ? '—' : opportunities.filter((item) => !item.existing_agent_id && item.my_application_status !== 'pending').length;
 
   const visibleOpportunities = opportunities.filter((item) => {
     const haystack = [
@@ -468,7 +466,7 @@ export default function SupportAgentPortalPage() {
                 <div className="mt-6 flex flex-wrap gap-3">
                   <button
                     type="button"
-                    disabled={savingAvailability || anyOnline}
+                    disabled={savingAvailability || anyOnline || sectionErrors.employments}
                     onClick={() => setGlobalAvailability(true)}
                     className="rounded-full bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-surf-slate-700 disabled:text-fg-slate-muted"
                   >
@@ -476,7 +474,7 @@ export default function SupportAgentPortalPage() {
                   </button>
                   <button
                     type="button"
-                    disabled={savingAvailability || !anyOnline}
+                    disabled={savingAvailability || !anyOnline || sectionErrors.employments}
                     onClick={() => setGlobalAvailability(false)}
                     className="rounded-full border border-veil/15 px-5 py-2.5 text-sm font-semibold text-fg-white transition hover:border-line-orange-400/75 disabled:cursor-not-allowed disabled:text-fg-slate-muted"
                   >
@@ -522,9 +520,12 @@ export default function SupportAgentPortalPage() {
           </div>
 
           {error && (
-            <div className="mt-6 rounded-2xl border border-line-red-500/65 bg-red-500/12 p-4 text-sm text-fg-red-strong">
+            <div className="mt-6 rounded-2xl border border-line-red-500/65 bg-red-500/12 p-4 text-sm text-fg-red-strong" role="alert">
               {error}
             </div>
+          )}
+          {Object.values(sectionErrors).some(Boolean) && (
+            <div className="mt-6"><SectionLoadError onRetry={load} /></div>
           )}
 
           <div className="mt-8 grid gap-4 lg:grid-cols-3">
@@ -565,7 +566,7 @@ export default function SupportAgentPortalPage() {
 
                 {loading ? (
                   <p className="mt-6 text-sm text-fg-slate-muted">{t('supportAgentPortal.loading')}</p>
-                ) : employments.length === 0 ? (
+                ) : employments.length === 0 && !sectionErrors.employments ? (
                   <div className="mt-6 rounded-3xl border border-dashed border-veil/10 bg-white/[0.03] p-6">
                     <p className="text-base font-medium text-fg-white">{t('supportAgentPortal.emptyTitle')}</p>
                     <p className="mt-2 text-sm leading-6 text-fg-slate-muted">
@@ -634,7 +635,7 @@ export default function SupportAgentPortalPage() {
 
                 {loading ? (
                   <p className="mt-6 text-sm text-fg-slate-muted">{t('supportAgentPortal.loadingApplications', { defaultValue: 'Loading applications…' })}</p>
-                ) : applications.length === 0 ? (
+                ) : applications.length === 0 && !sectionErrors.applications ? (
                   <div className="mt-6 rounded-3xl border border-dashed border-veil/10 bg-white/[0.03] p-6">
                     <p className="text-base font-medium text-fg-white">{t('supportAgentPortal.noApplicationsYet', { defaultValue: 'No applications yet' })}</p>
                     <p className="mt-2 text-sm leading-6 text-fg-slate-muted">{t('supportAgentPortal.noApplicationsYetBody', { defaultValue: 'Once you apply to a business, the status will show up here so you can see who is pending, hired, or asking for a stronger fit.' })}</p>
@@ -722,7 +723,7 @@ export default function SupportAgentPortalPage() {
 
               {loading ? (
                 <p className="mt-6 text-sm text-fg-slate-muted">{t('supportAgentPortal.loadingBusinesses', { defaultValue: 'Loading businesses…' })}</p>
-              ) : visibleOpportunities.length === 0 ? (
+              ) : visibleOpportunities.length === 0 && !sectionErrors.opportunities ? (
                 <div className="mt-6 rounded-3xl border border-dashed border-veil/10 bg-white/[0.03] p-6">
                   <p className="text-base font-medium text-fg-white">{t('supportAgentPortal.noBusinessesMatch', { defaultValue: 'No businesses match this view' })}</p>
                   <p className="mt-2 text-sm leading-6 text-fg-slate-muted">{t('supportAgentPortal.noBusinessesMatchBody', { defaultValue: 'Try a broader search or switch filters. This board only shows businesses that explicitly turned on support-agent hiring, so it stays focused on real openings rather than a generic directory.' })}</p>
@@ -730,14 +731,14 @@ export default function SupportAgentPortalPage() {
               ) : (
                 <div className="mt-6 space-y-4">
                   {visibleOpportunities.map((item) => (
-                    <OpportunityCard key={item.business_id} item={item} onApply={openApply} />
+                    <OpportunityCard key={item.business_id} item={item} onApply={openApply} t={t} applyDisabled={Boolean(sectionErrors.applications || sectionErrors.employments)} />
                   ))}
                 </div>
               )}
             </section>
           </div>
 
-          {managedBusinesses.length > 0 && (
+          {(managedBusinesses.length > 0 || sectionErrors.managedBusinesses) && (
             <section className="mt-10 rounded-[1.75rem] border border-veil/10 bg-surf-slate-950/45 p-6 shadow-[0_24px_60px_rgba(0,0,0,0.28)]">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
@@ -851,7 +852,7 @@ export default function SupportAgentPortalPage() {
                       <button
                         type="button"
                         onClick={() => saveHiringProfile(business)}
-                        disabled={savingBusinessId === business.business_id}
+                        disabled={savingBusinessId === business.business_id || sectionErrors.managedBusinesses}
                         className="inline-flex items-center gap-2 rounded-full bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:cursor-not-allowed disabled:bg-surf-slate-700 disabled:text-fg-slate-muted"
                       >
                         <SendHorizonal size={15} />
@@ -970,7 +971,7 @@ export default function SupportAgentPortalPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submittingApplication || !form.jobTitle.trim()}
+                  disabled={submittingApplication || !form.jobTitle.trim() || sectionErrors.applications || sectionErrors.employments}
                   className="inline-flex items-center gap-2 rounded-full bg-solid-orange px-5 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:cursor-not-allowed disabled:bg-surf-slate-700 disabled:text-fg-slate-muted"
                 >
                   <SendHorizonal size={15} />

@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Lock } from 'lucide-react';
 import { fetchAccessSector, fetchSectorInvites } from '../../../api/accessControl';
 import { formatDate } from '../../lib/accessControlModel';
 import { selectionState, toggleAll, toggleKey } from '../../lib/sectorModel';
 import BulkBar from './BulkBar';
+import SectionLoadError from '../../../components/SectionLoadError';
 import {
   Check, K, LEVEL_CHIP, LevelSegment, Note, Tag, btnGhost, btnSolid, kicker, muted, panel,
 } from './ui';
@@ -20,16 +21,37 @@ export default function SectorDetail({
   const [detail, setDetail] = useState(null);
   const [invites, setInvites] = useState([]);
   const [selected, setSelected] = useState(() => new Set());
-
-  const load = useCallback(async () => {
-    const [d, inv] = await Promise.all([
-      fetchAccessSector(sectorKey).catch(() => null),
-      fetchSectorInvites({ sector: sectorKey }).catch(() => ({ invites: [] })),
-    ]);
-    setDetail(d);
-    setInvites(inv?.invites || []);
+  // D-3133: detail and invites settle on their own; failure is named
+  // with exact retry, stale rows stay, level/invite actions block
+  // while their state is unknown. A sector switch clears wrong-context
+  // rows before refetching.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const markSectionError = (name) => setSectionErrors((e) => ({ ...e, [name]: true }));
+  const clearSectionError = (name) => setSectionErrors((e) => ({ ...e, [name]: false }));
+  const loadDetail = useCallback(async () => {
+    try {
+      setDetail(await fetchAccessSector(sectorKey));
+      clearSectionError('detail');
+    } catch { markSectionError('detail'); }
   }, [sectorKey]);
-  useEffect(() => { load(); }, [load, refreshToken]);
+  const loadInvites = useCallback(async () => {
+    try {
+      const inv = await fetchSectorInvites({ sector: sectorKey });
+      setInvites(inv?.invites || []);
+      clearSectionError('invites');
+    } catch { markSectionError('invites'); }
+  }, [sectorKey]);
+  const loadedSectorRef = useRef(null);
+  useEffect(() => {
+    if (loadedSectorRef.current !== sectorKey) {
+      loadedSectorRef.current = sectorKey;
+      setDetail(null);
+      setInvites([]);
+      setSelected(new Set());
+      setSectionErrors({});
+    }
+    loadDetail(); loadInvites();
+  }, [loadDetail, loadInvites, refreshToken, sectorKey]);
 
   const s = detail?.sector;
   const features = s?.features || [];
@@ -40,7 +62,9 @@ export default function SectorDetail({
   const pendingFeatures = features.filter((f) => f.pendingChange);
   const firstPending = pending || pendingFeatures[0]?.pendingChange;
 
-  if (!s) return <p className={`text-sm ${muted}`}>{t(`${K}.loading`)}</p>;
+  if (!s) return sectionErrors.detail
+    ? <SectionLoadError compact onRetry={loadDetail} />
+    : <p className={`text-sm ${muted}`}>{t(`${K}.loading`)}</p>;
 
   const levelCount = (l) => features.filter((f) => f.effectiveLevel === l).length;
   const featureSummary = ['public', 'pro', 'invite_only', 'off']
@@ -49,6 +73,7 @@ export default function SectorDetail({
     .join(' · ');
 
   function bulk(levelTo) {
+    if (sectionErrors.detail) return;
     const chosen = features.filter((f) => selected.has(f.key));
     const levels = new Set(chosen.map((f) => f.level));
     onBulk({ kind: 'feature', keys: [...selected], level: levelTo, fromLevel: levels.size === 1 ? [...levels][0] : null, onApplied: () => setSelected(new Set()) });
@@ -56,6 +81,7 @@ export default function SectorDetail({
 
   return (
     <section className="space-y-5" data-testid="sector-detail">
+      {sectionErrors.detail && <SectionLoadError compact onRetry={loadDetail} />}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className={`text-xs ${muted}`}>
@@ -74,7 +100,7 @@ export default function SectorDetail({
         <div className={`${panel} p-4`}>
           <p className="text-xs font-semibold text-gray-700 dark:text-gray-300">{t(`${K}.detail.sectorAccess`)}</p>
           <div className="mt-2">
-            <LevelSegment t={t} value={s.level} disabled={s.staffOnly || Boolean(pending)} onChange={(l) => onBulk({ kind: 'sector', keys: [s.key], level: l, fromLevel: s.level })} testId="sector-level" />
+            <LevelSegment t={t} value={s.level} disabled={s.staffOnly || Boolean(pending) || sectionErrors.detail} onChange={(l) => onBulk({ kind: 'sector', keys: [s.key], level: l, fromLevel: s.level })} testId="sector-level" />
           </div>
           <p className={`mt-2 text-xs ${muted}`}>{starterKeys.includes(s.key) ? t(`${K}.detail.inStarter`) : t(`${K}.detail.notInStarter`)}</p>
         </div>
@@ -139,7 +165,7 @@ export default function SectorDetail({
                           size="xs"
                           value={f.level}
                           lockedLevels={locked ? ['public', 'pro'] : []}
-                          disabled={Boolean(f.pendingChange)}
+                          disabled={Boolean(f.pendingChange) || sectionErrors.detail}
                           label={t(`${K}.sectors.accessFor`, { name: featureName(f.key) })}
                           onChange={(l) => onBulk({ kind: 'feature', keys: [f.key], level: l, fromLevel: f.level })}
                         />
@@ -161,12 +187,13 @@ export default function SectorDetail({
           <div className={`${panel} p-4`}>
             <p className={kicker}>{t(`${K}.detail.selectedSector`)}</p>
             <h3 className="mt-1 text-base font-bold text-gray-900 dark:text-white">{sectorName(s.key)}</h3>
-            <div className="mt-2"><LevelSegment t={t} value={s.level} disabled={s.staffOnly || Boolean(pending)} onChange={(l) => onBulk({ kind: 'sector', keys: [s.key], level: l, fromLevel: s.level })} /></div>
+            <div className="mt-2"><LevelSegment t={t} value={s.level} disabled={s.staffOnly || Boolean(pending) || sectionErrors.detail} onChange={(l) => onBulk({ kind: 'sector', keys: [s.key], level: l, fromLevel: s.level })} /></div>
             {licensed.length ? <Note tone="warn" className="mt-3">{t(`${K}.detail.licensedNote`, { count: licensed.length })}</Note> : null}
             <div className="mt-4 flex items-center justify-between">
               <h4 className="text-sm font-bold text-gray-900 dark:text-white">{t(`${K}.detail.invites`)}</h4>
-              <button type="button" className={btnSolid} disabled={s.level === 'off' || s.staffOnly} onClick={() => onInvite([s.key])}>{t(`${K}.detail.inviteUsers`)}</button>
+              <button type="button" className={btnSolid} disabled={s.level === 'off' || s.staffOnly || sectionErrors.invites || sectionErrors.detail} onClick={() => onInvite([s.key])}>{t(`${K}.detail.inviteUsers`)}</button>
             </div>
+            {sectionErrors.invites && <div className="mt-2"><SectionLoadError compact onRetry={loadInvites} /></div>}
             {invites.length ? (
               <table className="mt-2 w-full text-[12.5px]">
                 <thead><tr className="text-[11px] text-fg-gray-muted"><th className="py-1 text-start">{t(`${K}.sectorInvite.colEmail`)}</th><th className="py-1 text-start">{t(`${K}.sectorInvite.colStatus`)}</th></tr></thead>
@@ -179,7 +206,7 @@ export default function SectorDetail({
                   ))}
                 </tbody>
               </table>
-            ) : <p className={`mt-2 text-xs ${muted}`}>{t(`${K}.detail.noInvites`)}</p>}
+            ) : !sectionErrors.invites ? <p className={`mt-2 text-xs ${muted}`}>{t(`${K}.detail.noInvites`)}</p> : null}
             <p className={`mt-3 text-xs ${muted}`}>{t(`${K}.detail.inviteNote`)}</p>
           </div>
           <div className={`${panel} p-4`}>
@@ -199,7 +226,7 @@ export default function SectorDetail({
         </aside>
       </div>
 
-      <BulkBar t={t} count={selected.size} hint={t(`${K}.bulk.featureHint`)} onSet={bulk} onClear={() => setSelected(new Set())} testId="feature-bulk-bar" />
+      <BulkBar t={t} count={sectionErrors.detail ? 0 : selected.size} hint={t(`${K}.bulk.featureHint`)} onSet={bulk} onClear={() => setSelected(new Set())} testId="feature-bulk-bar" />
     </section>
   );
 }

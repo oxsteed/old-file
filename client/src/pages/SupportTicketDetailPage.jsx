@@ -8,6 +8,7 @@ import PageMeta from '../components/PageMeta';
 import { useAuth } from '../hooks/useAuth';
 import { formatDateTime } from '../lib/format';
 import { createMessageRequestId } from '../lib/messageRequestId';
+import SectionLoadError from '../components/SectionLoadError';
 
 function normalizeTicket(responseData) {
   return responseData?.data || responseData || null;
@@ -61,7 +62,7 @@ export default function SupportTicketDetailPage() {
       setTicket(data?.ticket || null);
       setMessages(data?.messages || []);
     } catch (err) {
-      setError(err.response?.data?.error || t('support.errorLoading', { defaultValue: 'Failed to load support ticket.' }));
+      setError(t('support.errorLoading')); // D-3152: translated only, stale ticket stays
     } finally {
       setLoading(false);
     }
@@ -107,14 +108,14 @@ export default function SupportTicketDetailPage() {
       toast.success(t('support.replySent', { defaultValue: 'Reply sent.' }));
       await loadTicket();
     } catch (err) {
-      setReplyError(err.response?.data?.error || t('support.replyError', { defaultValue: 'Failed to send reply.' }));
-      toast.error(err.response?.data?.error || t('support.replyError', { defaultValue: 'Failed to send reply.' }));
+      setReplyError(t('support.replyError'));
+      toast.error(t('support.replyError'));
     } finally {
       setSending(false);
     }
   };
 
-  if (loading) {
+  if (loading && !ticket) {
     return (
       <div className="min-h-screen bg-surf-slate-950 text-fg-white">
         <div className="mx-auto flex min-h-screen max-w-4xl items-center justify-center px-4">
@@ -127,7 +128,7 @@ export default function SupportTicketDetailPage() {
     );
   }
 
-  if (error || !ticket) {
+  if (!ticket) {
     return (
       <div className="min-h-screen bg-surf-slate-950 text-fg-white">
         <PageMeta title={t('support.ticketDetails', { defaultValue: 'Support Ticket' })} noIndex />
@@ -181,6 +182,7 @@ export default function SupportTicketDetailPage() {
           </span>
         </div>
 
+        {error && <div className="mb-6"><SectionLoadError onRetry={loadTicket} /></div>}
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.95fr)]">
           <div className="space-y-6">
             <Section title={ticket.subject || t('support.ticket', { defaultValue: 'Ticket' })} icon={Ticket}>
@@ -270,7 +272,7 @@ export default function SupportTicketDetailPage() {
                     {t('support.closedReplyNotice', { defaultValue: 'This ticket is closed. Reopen it from the support center if you need to add more details.' })}
                   </p>
                   {replyError && <p role="alert" className="text-fg-rose">{replyError}</p>}
-                  <button type="button" onClick={handleReopen} disabled={sending}
+                  <button type="button" onClick={handleReopen} disabled={sending || Boolean(error)}
                     className="inline-flex min-h-11 items-center gap-2 rounded-full bg-solid-orange px-5 py-3 font-semibold text-on-solid focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-85">
                     <RefreshCw size={16} aria-hidden="true" />
                     {t(sending ? 'reviewW11.reopening' : 'reviewW11.reopenTicket')}
@@ -289,7 +291,7 @@ export default function SupportTicketDetailPage() {
                   <button
                     type="button"
                     onClick={handleReply}
-                    disabled={sending}
+                    disabled={sending || Boolean(error)}
                     className="inline-flex items-center gap-2 rounded-full bg-solid-orange px-4 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:opacity-85"
                   >
                     <Send size={15} />

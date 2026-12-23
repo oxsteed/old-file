@@ -9,6 +9,7 @@ import {
   setMessageSoundEnabled,
 } from '../../utils/msgNotify';
 import './MsgNotify.css';
+import SectionLoadError from '../SectionLoadError';
 
 const TIMEZONES = [
   'America/New_York',
@@ -41,6 +42,8 @@ export default function NotificationSettingsPanel({ mode = 'conversation', conve
   });
   const [away, setAway] = useState({ away: false, message: '' });
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -52,22 +55,30 @@ export default function NotificationSettingsPanel({ mode = 'conversation', conve
           setLevel(data?.level || 'all');
           setEmailDigest(Boolean(data?.email_digest));
         } else {
-          const [dndRes, awayRes] = await Promise.all([
-            api.get('/messages/notify/dnd'),
-            api.get('/messages/notify/away'),
+          const settle = (promise) => promise
+            .then((value) => ({ value, error: false }))
+            .catch(() => ({ value: null, error: true }));
+          const [dndSettled, awaySettled] = await Promise.all([
+            settle(api.get('/messages/notify/dnd')),
+            settle(api.get('/messages/notify/away')),
           ]);
           if (cancelled) return;
-          if (dndRes.data) setDnd((prev) => ({ ...prev, ...dndRes.data }));
-          if (awayRes.data) setAway({ away: Boolean(awayRes.data.away), message: awayRes.data.message || '' });
+          setLoadError(dndSettled.error || awaySettled.error);
+          if (!dndSettled.error && dndSettled.value.data) setDnd((prev) => ({ ...prev, ...dndSettled.value.data }));
+          if (!awaySettled.error && awaySettled.value.data) setAway({ away: Boolean(awaySettled.value.data.away), message: awaySettled.value.data.message || '' });
+          return;
         }
+        if (!cancelled) setLoadError(false);
       } catch {
-        if (!cancelled) toast.error(t('msgNotify.loadFailed'));
+        // D-3142: unknown notification state is named in the panel and
+        // its controls stay blocked; defaults never pose as saved.
+        if (!cancelled) setLoadError(true);
       } finally {
         if (!cancelled) setLoaded(true);
       }
     })();
     return () => { cancelled = true; };
-  }, [isConversation, conversationId, t]);
+  }, [isConversation, conversationId, t, retry]);
 
   const savePrefs = async (nextLevel, nextDigest) => {
     setLevel(nextLevel);
@@ -78,7 +89,7 @@ export default function NotificationSettingsPanel({ mode = 'conversation', conve
         email_digest: nextDigest,
       });
     } catch (err) {
-      toast.error(err.response?.data?.error || t('msgNotify.saveFailed'));
+      toast.error(t('msgNotify.saveFailed'));
     }
   };
 
@@ -87,7 +98,7 @@ export default function NotificationSettingsPanel({ mode = 'conversation', conve
     try {
       await api.put('/messages/notify/dnd', next);
     } catch (err) {
-      toast.error(err.response?.data?.error || t('msgNotify.saveFailed'));
+      toast.error(t('msgNotify.saveFailed'));
     }
   };
 
@@ -99,7 +110,7 @@ export default function NotificationSettingsPanel({ mode = 'conversation', conve
         message: next.message,
       });
     } catch (err) {
-      toast.error(err.response?.data?.error || t('msgNotify.saveFailed'));
+      toast.error(t('msgNotify.saveFailed'));
     }
   };
 
@@ -126,9 +137,10 @@ export default function NotificationSettingsPanel({ mode = 'conversation', conve
         ) : null}
       </header>
 
+      {loadError ? <SectionLoadError compact onRetry={() => { setLoaded(false); setRetry((n) => n + 1); }} /> : null}
       {!loaded ? (
         <p className="msg-notify-panel-loading">{t('common.loading')}</p>
-      ) : isConversation ? (
+      ) : loadError && isConversation ? null : isConversation ? (
         <div className="msg-notify-panel-body">
           <fieldset className="msg-notify-fieldset">
             <legend>{t('msgNotify.desktopNotifications')}</legend>
@@ -173,7 +185,7 @@ export default function NotificationSettingsPanel({ mode = 'conversation', conve
             {soundOn ? t('msgNotify.soundOn') : t('msgNotify.soundOff')}
           </button>
 
-          <fieldset className="msg-notify-fieldset">
+          <fieldset className="msg-notify-fieldset" disabled={loadError}>
             <legend>
               <Moon size={14} aria-hidden />
               {t('msgNotify.dnd')}
@@ -241,7 +253,7 @@ export default function NotificationSettingsPanel({ mode = 'conversation', conve
             ) : null}
           </fieldset>
 
-          <fieldset className="msg-notify-fieldset">
+          <fieldset className="msg-notify-fieldset" disabled={loadError}>
             <legend>{t('msgNotify.away')}</legend>
             <label className="msg-notify-check">
               <input

@@ -7,6 +7,7 @@ import SessionRecoveryPanel from './SessionRecoveryPanel';
 import WritingAssistant from './writing/WritingAssistant';
 import SupportLauncher from './SupportLauncher';
 import SupportTicketForm from './support/SupportTicketForm';
+import SectionLoadError from './SectionLoadError';
 import { buildSupportTicketPrefill } from './support/supportTicketState';
 import { useCapabilities } from '../hooks/useCapabilities';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -327,7 +328,7 @@ function AISupportWidget({ storageScope, signedIn, initialRequest, variant = 'pa
       setCallbackPhone('');
       setCallbackWindow('');
     } catch (err) {
-      setCallbackError(err.response?.data?.error || t('supportWidget.callbackFailed'));
+      setCallbackError(t('supportWidget.callbackFailed')); // D-3152 translated only
     } finally {
       setCallbackSubmitting(false);
     }
@@ -425,6 +426,9 @@ function markProactiveDismissed() {
   // Item 10: signed-in users see the conversation the assistant remembers
   // (server thread), e.g. after switching devices. Local history is kept
   // when it already contains every saved turn. Clear deletes both.
+  const [threadError, setThreadError] = useState(false);
+  const [clearError, setClearError] = useState(false);
+  const [threadNonce, setThreadNonce] = useState(0);
   useEffect(() => {
     if (!signedIn) return undefined;
     let cancelled = false;
@@ -432,6 +436,7 @@ function markProactiveDismissed() {
       .then(() => api.get('/chat/support-thread'))
       .then(({ data }) => {
         if (cancelled) return;
+        setThreadError(false);
         setMessages((prev) => {
           const merged = mergeServerThread(prev, data?.messages, {
             role: 'assistant', content: t('supportWidget.welcomeBack'), ts: new Date().toISOString(),
@@ -439,10 +444,12 @@ function markProactiveDismissed() {
           return merged || prev;
         });
       })
-      .catch(() => { /* memory is best-effort */ });
+      // D-3152: remembered-thread failure warns with exact retry and
+      // keeps local history; it never reads as no prior conversation.
+      .catch(() => { if (!cancelled) setThreadError(true); });
     return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signedIn, storageScope]);
+  }, [signedIn, storageScope, threadNonce]);
 
   // Item 9: proactive nudges from the user's own state (failed payment,
   // dispute waiting on them, stalled verification, job with no bids). At
@@ -615,7 +622,7 @@ function markProactiveDismissed() {
     const fromReplyId = latestReplyId(messages);
     if (!signedIn) {
       // Item 5: count the guest handoff for the reply it followed.
-      if (fromReplyId) api.post('/chat/feedback', { reply_id: fromReplyId, handoff_followed: true }).catch(() => {});
+      if (fromReplyId) api.post('/chat/feedback', { reply_id: fromReplyId, handoff_followed: true }).catch(() => { /* analytics count only */ });
       navigate('/support/escalation', { state: escalationState() });
       return true;
     }
@@ -708,7 +715,9 @@ function markProactiveDismissed() {
   const handleDismissAction = useCallback((action) => {
     if (!isRenderableAction(action)) return;
     setActionState(action.id, 'dismissed');
-    api.post(`/chat/actions/${encodeURIComponent(action.id)}/dismiss`).catch(() => {});
+    // D-3152: a failed dismiss reverts instead of claiming dismissed.
+    api.post(`/chat/actions/${encodeURIComponent(action.id)}/dismiss`)
+      .catch(() => setActionState(action.id, 'proposed'));
   }, [setActionState]);
 
   // Gap #3: attach a screenshot or photo to the next message.
@@ -853,21 +862,26 @@ function markProactiveDismissed() {
 
   // 2. Thumbs feedback (item 5): stored per reply; clicking the same thumb
   // again removes it; thumbs-down offers an optional reason.
-  const sendFeedback = (replyId, value, reason) => {
+  const sendFeedback = (replyId, value, reason, revert) => {
     if (!replyId) return;
     api.post('/chat/feedback', { reply_id: replyId, value, ...(reason ? { reason } : {}) })
-      .catch(() => { /* non-critical */ });
+      // D-3152: optimistic feedback reverts when it did not save.
+      .catch(() => { if (revert) revert(); });
   };
   const handleFeedback = (idx, value) => {
     const msg = messages[idx];
     const next = nextFeedback(msg?.feedback, value);
     setMessages(prev => prev.map((m, i) => i === idx ? { ...m, feedback: next, feedbackReason: null } : m));
-    sendFeedback(msg?.replyId, next);
+    sendFeedback(msg?.replyId, next, undefined, () => {
+      setMessages(prev => prev.map((m, i) => i === idx ? { ...m, feedback: msg?.feedback ?? null } : m));
+    });
   };
   const handleFeedbackReason = (idx, reason) => {
     const msg = messages[idx];
     setMessages(prev => prev.map((m, i) => i === idx ? { ...m, feedbackReason: reason } : m));
-    sendFeedback(msg?.replyId, 'down', reason);
+    sendFeedback(msg?.replyId, 'down', reason, () => {
+      setMessages(prev => prev.map((m, i) => i === idx ? { ...m, feedbackReason: msg?.feedbackReason ?? null } : m));
+    });
   };
 
   const handleClearChat = () => {
@@ -882,11 +896,14 @@ function markProactiveDismissed() {
     if (signedIn) {
       Promise.resolve()
         .then(() => api.delete('/chat/support-thread'))
-        .catch(() => { /* best-effort */ });
+        .then(() => setClearError(false))
+        // D-3152: a failed server delete after clearing is named, so
+        // the user knows the saved copy may still exist.
+        .catch(() => setClearError(true));
     }
   };
 
-  const showSuggestions = messages.length <= 1 && !loading;
+  const showSuggestions = messages.length <= 1 && !loading && !threadError;
 
   // 6. Mobile full-screen vs desktop popup layout
   const isFullScreen = !isPage && isMobile && open;
@@ -1111,6 +1128,8 @@ function markProactiveDismissed() {
                   className="flex-1 overflow-y-auto px-4 py-3 space-y-4"
                   style={isPage || isFullScreen ? {} : { minHeight: '260px', maxHeight: '52vh' }}
                 >
+                  {threadError && <SectionLoadError compact onRetry={() => setThreadNonce((n) => n + 1)} />}
+                  {clearError && <p role="alert">{t('supportWidget.clearFailed')}</p>}
                   {messages.map((m, i) => (
                     <div key={i} className={`flex items-end gap-2 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                       {m.role === 'assistant' && (
