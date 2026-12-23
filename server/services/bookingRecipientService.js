@@ -21,6 +21,8 @@ const logger = require('../utils/logger');
 const { sendNotification } = require('./notificationService');
 const { broadcastToUser } = require('./socketService');
 const { sendEmail } = require('../utils/email');
+const { bearerTokenCandidates, matchesBearerToken } = require('../security/bearerTokens');
+const { decryptBookingUpdateEmail } = require('../security/contactFields');
 
 const VISIT_REMINDER_TYPES = Object.freeze({
   reminder: 'booking_visit_reminder',
@@ -82,17 +84,34 @@ async function resolveParty(booking, { userId = null, token = null } = {}) {
     // RS-01: a voided/declined/expired/refunded sponsorship token
     // resolves to nobody, matching the account path below. The link
     // reveals no service, date, or amount once it is revoked.
-    if (booking.recipient_token && String(booking.recipient_token) === token) {
+    // D-2860: stored forms are v1 hashes; legacy plaintext dual-reads
+    // through the same compare, and a leaked stored hash never matches.
+    if (matchesBearerToken(token, booking.recipient_token)) {
       return { role: 'recipient', via: 'token', userId: uid, token };
     }
-    if (booking.status_token && String(booking.status_token) === token) {
+    if (matchesBearerToken(token, booking.status_token)) {
       return { role: 'site_contact', via: 'token', userId: uid, token };
+    }
+    // D-2860: an alternate-delivery credential resolves to its link
+    // kind for this booking only, until revoked with the role link.
+    const { rows: deliveryRows } = await pool.query(
+      `SELECT id, link_kind FROM booking_link_deliveries
+        WHERE booking_id = $1 AND token = ANY($2::text[]) AND revoked_at IS NULL
+        LIMIT 1`,
+      [booking.id, bearerTokenCandidates(token)]
+    );
+    if (deliveryRows.length) {
+      return {
+        role: deliveryRows[0].link_kind === 'recipient' ? 'recipient' : 'site_contact',
+        via: 'token', userId: uid, token,
+        deliveryId: String(deliveryRows[0].id),
+      };
     }
     const { rows } = await pool.query(
       `SELECT id, sponsor_user_id FROM booking_sponsorships
-        WHERE invite_token = $1 AND booking_id = $2
+        WHERE invite_token = ANY($1::text[]) AND booking_id = $2
           AND status IN ('invited', 'accepted', 'paid') LIMIT 1`,
-      [token, booking.id]
+      [bearerTokenCandidates(token), booking.id]
     );
     if (rows.length) {
       return {
@@ -118,6 +137,22 @@ async function resolveParty(booking, { userId = null, token = null } = {}) {
     }
   }
   return null;
+}
+
+/**
+ * D-2860: alternate-delivery credentials die with the role link they
+ * were delivered under. Renewal/revocation revokes every delivery;
+ * replacement/removal revokes only that kind. Best-effort callers log.
+ */
+async function revokeLinkDeliveries(bookingId, kind = null, db = pool) {
+  const { rowCount } = await db.query(
+    `UPDATE booking_link_deliveries
+        SET revoked_at = CURRENT_TIMESTAMP
+      WHERE booking_id = $1 AND revoked_at IS NULL
+        AND ($2::text IS NULL OR link_kind = $2)`,
+    [bookingId, kind]
+  );
+  return rowCount;
 }
 
 async function loadBooking(bookingId) {
@@ -182,24 +217,23 @@ async function notifyAccountParty(args) {
 async function emailTokenParties(booking, kind, { subject, text }) {
   try {
     const { rows } = await pool.query(
-      `SELECT link_kind, email FROM booking_link_update_emails WHERE booking_id = $1`,
+      `SELECT link_kind, email, email_encrypted, booking_id
+         FROM booking_link_update_emails WHERE booking_id = $1`,
       [booking.id]
     );
     for (const row of rows) {
       // G3-12 (item 146): a token party who opted out stops getting
-      // emails. The opt-out is recorded by token hash; the token for a
-      // link kind is the booking's own token for that role.
+      // emails. D-2860: the stable party_ref is the opt-out identity;
+      // the stored role token is a hash and is never read back here.
       try {
-        const token = row.link_kind === 'recipient'
-          ? booking.recipient_token
-          : row.link_kind === 'site_contact' ? booking.status_token : null;
-        if (await isMuted(booking.id, { token, partyRef: row.link_kind })) continue;
+        if (await isMuted(booking.id, { partyRef: row.link_kind })) continue;
       } catch (err) {
         logger.warn('Recipient mute check failed; emailing anyway', { error: err.message });
       }
       try {
         await sendEmail({
-          to: row.email,
+          // D-2862: decrypt at send time; legacy plaintext dual-reads.
+          to: decryptBookingUpdateEmail(row),
           subject,
           text: `${text}\n\nService: ${booking.service_name || ''}\nDate: ${booking.requested_date || ''}\n`,
         });
@@ -467,7 +501,8 @@ async function sendVisitReminders() {
     // out only when the role's reminder row is newly inserted above, or
     // when no account party exists for that role.
     const { rows: emailRows } = await pool.query(
-      `SELECT link_kind, email FROM booking_link_update_emails WHERE booking_id = $1`,
+      `SELECT link_kind, email, email_encrypted, booking_id
+         FROM booking_link_update_emails WHERE booking_id = $1`,
       [booking.id]
     );
     for (const emailRow of emailRows) {
@@ -480,13 +515,10 @@ async function sendVisitReminders() {
         [booking.id, emailRow.link_kind]
       );
       if (already.rows.length) continue;
-      const token = emailRow.link_kind === 'recipient'
-        ? booking.recipient_token
-        : emailRow.link_kind === 'site_contact' ? booking.status_token : null;
-      if (await isMuted(booking.id, { token, partyRef: emailRow.link_kind })) continue;
+      if (await isMuted(booking.id, { partyRef: emailRow.link_kind })) continue;
       try {
         await sendEmail({
-          to: emailRow.email,
+          to: decryptBookingUpdateEmail(emailRow),
           subject: 'Reminder: your visit is tomorrow',
           text: `Reminder: the visit for ${booking.service_name} is tomorrow, ${booking.requested_date}.\n`,
         });
@@ -517,7 +549,8 @@ async function sendVisitReminders() {
  */
 async function notifyRemovedPartyByEmail(booking, kind) {
   const { rows } = await pool.query(
-    `SELECT email FROM booking_link_update_emails WHERE booking_id = $1 AND link_kind = $2`,
+    `SELECT email, email_encrypted, booking_id FROM booking_link_update_emails
+      WHERE booking_id = $1 AND link_kind = $2`,
     [booking.id, kind]
   );
   if (!rows.length) return 'none';
@@ -525,7 +558,7 @@ async function notifyRemovedPartyByEmail(booking, kind) {
   for (const row of rows) {
     try {
       await sendEmail({
-        to: row.email,
+        to: decryptBookingUpdateEmail(row),
         subject: 'Your access to a booking visit has ended',
         text: `Your access to the visit for ${booking.service_name} on ${booking.requested_date} has been removed by the booker. The status link no longer works.`,
       });
@@ -542,6 +575,7 @@ module.exports = {
   tokenHash,
   isTokenShape,
   resolveParty,
+  revokeLinkDeliveries,
   loadBooking,
   isMuted,
   notifyAccountParty,

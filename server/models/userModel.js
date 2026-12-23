@@ -4,6 +4,7 @@ const { ROLES } = require('../constants/roles');
 const { TERMS_CONFIG } = require('../constants/termsConfig');
 const { hashIP } = require('../utils/encryption');
 const { issueBearerToken, bearerTokenCandidates } = require('../security/bearerTokens');
+const { userContactBlindIndexes } = require('../security/contactFields');
 
 const SALT_ROUNDS = 12;
 
@@ -137,9 +138,10 @@ exports.create = async ({
        email, password_hash, first_name, last_name,
        role, phone, last_known_ip_hash,
        preferred_language,
-       email_verify_token, email_verify_expires
+       email_verify_token, email_verify_expires,
+       email_blind_index, phone_blind_index
      )
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
      RETURNING id, email, first_name, last_name,
                role, created_at, email_verified`,
     [
@@ -153,6 +155,8 @@ exports.create = async ({
       language,
       storedVerifyToken,
       verifyExpiry,
+      userContactBlindIndexes(email, phone).email_blind_index,
+      userContactBlindIndexes(email, phone).phone_blind_index,
     ]
   );
 

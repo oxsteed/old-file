@@ -83,6 +83,7 @@ describe('plaintext sweeper (zero-plaintext proof)', () => {
             .filter((r) => r.token && !r.token.startsWith('v1.')).length,
           contact_blind_indexes: state.pending
             .filter((r) => !r.email_blind_index || !r.phone_blind_index).length,
+          contact_encryption: 0, user_contact_blind_indexes: 0,
         }] };
         return { rows: state.ccpa.filter((r) => !r.content.startsWith('v2.')) };
       }
@@ -161,6 +162,11 @@ describe('plaintext sweeper (zero-plaintext proof)', () => {
         [row.email_blind_index, row.phone_blind_index] = [params[0], params[1]];
         return { rows: [], rowCount: 1 };
       }
+      if (text.includes('AS remaining')) return { rows: [{ remaining: 0 }] }; // D-2863 per-surface proof
+      // D-2862 contact surfaces: no legacy rows in this fixture.
+      if (/FROM (booking_link_update_emails|booking_link_deliveries|users)/.test(text)) {
+        return { rows: [] };
+      }
       // D-2501 identity surfaces: no legacy rows in this fixture.
       if (/FROM (delivery_vehicles|w9_records|work_agreement_signatures|work_agreement_change_orders|verify_identities)/.test(text)) {
         return { rows: [] };
@@ -217,6 +223,7 @@ describe('plaintext sweeper (zero-plaintext proof)', () => {
       if (/FROM (delivery_vehicles|w9_records|work_agreement_signatures|work_agreement_change_orders|verify_identities)/.test(text)) {
         return { rows: [] };
       }
+      if (/FROM (booking_link_update_emails|booking_link_deliveries|users)/.test(text)) return { rows: [] };
       if (text.includes('AS pk') && text.includes('"pending_registrations"')) return { rows: [{ pk: 'pr1', value: 'a'.repeat(64) }] };
       if (text.includes('AS pk') && text.includes('"learner_portfolio_links"')) return { rows: [{ pk: 'll1', value: 'b'.repeat(64) }] };
       if (text.includes('AS pk')) return { rows: [] };

@@ -30,6 +30,10 @@ const { scheduleSupportMessageNotifications } = require('../services/supportNoti
 const { sendEmail } = require('../utils/email');
 const { recordException } = require('../services/reconciliationExceptions');
 const recipientSvc = require('../services/bookingRecipientService');
+const { issueBearerToken, bearerTokenCandidates } = require('../security/bearerTokens');
+const {
+  encryptBookingUpdateEmail, bookingUpdateEmailBlindIndex, userEmailBlindIndex,
+} = require('../security/contactFields');
 
 const SITE_ACTION_TYPES = [
   'acknowledge_instructions', 'request_callback', 'suggest_window',
@@ -47,10 +51,6 @@ const SUPPORT_KINDS = ['general', 'missed_provider', 'payment', 'callback'];
 const SUPPORT_CATEGORIES = { general: 'general', missed_provider: 'general', payment: 'billing', callback: 'general' };
 const MAX_SPONSORSHIP_CENTS = 5000000;
 const MIN_SPONSORSHIP_CENTS = 50;
-
-function newToken() {
-  return crypto.randomBytes(32).toString('hex');
-}
 
 function inviteLinkUsable(booking) {
   if (!booking) return false;
@@ -225,10 +225,22 @@ async function loadTokenBooking(req, res, allowedRoles, opts = {}) {
     sendError(res, 404, 'Booking status link not found');
     return null;
   }
-  const { rows } = await pool.query(
-    `SELECT * FROM booking_requests WHERE status_token = $1 OR recipient_token = $1`,
-    [token]
+  // D-2860: candidate lookup dual-reads v1 hashes and legacy plaintext.
+  const candidates = bearerTokenCandidates(token);
+  let { rows } = await pool.query(
+    `SELECT * FROM booking_requests
+      WHERE status_token = ANY($1::text[]) OR recipient_token = ANY($1::text[])`,
+    [candidates]
   );
+  if (!rows.length) {
+    // D-2860: alternate-delivery credential for its link kind.
+    ({ rows } = await pool.query(
+      `SELECT b.* FROM booking_link_deliveries d
+         JOIN booking_requests b ON b.id = d.booking_id
+        WHERE d.token = ANY($1::text[]) AND d.revoked_at IS NULL`,
+      [candidates]
+    ));
+  }
   let booking = rows[0] || null;
   let party = null;
   if (booking) {
@@ -238,8 +250,8 @@ async function loadTokenBooking(req, res, allowedRoles, opts = {}) {
     // A sponsorship invite token lives on its own row, not on the booking.
     const { rows: sponsorRows } = await pool.query(
       `SELECT b.*, s.status AS sponsorship_status, s.id AS sponsorship_id, s.sponsor_user_id AS sponsorship_sponsor_user_id FROM booking_sponsorships s JOIN booking_requests b ON b.id = s.booking_id
-        WHERE s.invite_token = $1 LIMIT 1`,
-      [token]
+        WHERE s.invite_token = ANY($1::text[]) LIMIT 1`,
+      [candidates]
     );
     booking = sponsorRows[0] || null;
     if (booking) party = await recipientSvc.resolveParty(booking, { userId: req.user?.id, token });
@@ -303,6 +315,7 @@ function sponsorshipShape(row, viewer) {
     paymentDeadlineAt: row.payment_deadline_at || null,
     paidAt: row.paid_at || null,
     refundedAt: row.refunded_at || null,
+    inviteTokenOnFile: Boolean(row.invite_token), // D-2860: never read back
     canRespond: isOwnSponsor && row.status === 'invited',
     canPay: isOwnSponsor && row.status === 'accepted',
     createdAt: row.created_at,
@@ -955,8 +968,10 @@ async function resolveUserIdByEmail(email) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return null;
   try {
     const { rows } = await pool.query(
-      `SELECT id FROM users WHERE lower(email) = $1 AND deleted_at IS NULL AND is_active = TRUE LIMIT 1`,
-      [clean]
+      `SELECT id FROM users
+        WHERE (email_blind_index = $2 OR lower(email) = $1)
+          AND deleted_at IS NULL AND is_active = TRUE LIMIT 1`,
+      [clean, userEmailBlindIndex(clean)]
     );
     return rows[0] ? String(rows[0].id) : null;
   } catch (err) {
@@ -1008,7 +1023,7 @@ exports.replaceContact = async (req, res) => {
     const loaded = await loadAccountBooking(req, res, ['booker']);
     if (!loaded) return;
     const { booking } = loaded;
-    const kind = String(req.body?.kind || '');
+    const kind = String(req.body?.kind || req.body?.role || '');
     if (kind !== 'recipient' && kind !== 'site_contact') {
       return sendValidationError(res, { kind: 'Kind must be recipient or site_contact' });
     }
@@ -1027,7 +1042,8 @@ exports.replaceContact = async (req, res) => {
     }
     const oldUserId = kind === 'recipient' ? booking.recipient_user_id : booking.site_contact_user_id;
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    const token = newToken();
+    // D-2860: hash at rest; plaintext shown once in this response.
+    const { token, stored: storedToken } = issueBearerToken();
     let updated;
     if (kind === 'recipient') {
       const { rows } = await pool.query(
@@ -1038,7 +1054,7 @@ exports.replaceContact = async (req, res) => {
                 status_token_expires_at = $6, status_token_revoked_at = NULL,
                 updated_at = CURRENT_TIMESTAMP
           WHERE id = $1 RETURNING *`,
-        [booking.id, userId, name, phone, token, expiresAt]
+        [booking.id, userId, name, phone, storedToken, expiresAt]
       );
       updated = rows[0];
     } else {
@@ -1048,10 +1064,12 @@ exports.replaceContact = async (req, res) => {
                 status_token = $5, status_token_expires_at = $6, status_token_revoked_at = NULL,
                 updated_at = CURRENT_TIMESTAMP
           WHERE id = $1 RETURNING *`,
-        [booking.id, userId, name, phone, token, expiresAt]
+        [booking.id, userId, name, phone, storedToken, expiresAt]
       );
       updated = rows[0];
     }
+    await recipientSvc.revokeLinkDeliveries(booking.id, kind).catch((err) =>
+      logger.warn('Failed to revoke replaced-kind deliveries', { bookingId: booking.id, error: err.message }));
     await logBookingAudit(booking.id, `${kind}_replaced`, req.user.id, 'booker', booking.status, booking.status);
     await notifyRemovedParty(booking, oldUserId);
     // R50 (D-588): a removed named-only party gets the notice on their
@@ -1072,7 +1090,7 @@ exports.replaceContact = async (req, res) => {
           type: isRecipient ? 'booking_recipient_invite' : 'booking_site_contact_link',
           body: `${booking.service_name}, ${booking.requested_date}`,
           data: { bookingId: booking.id },
-          action_url: `/bookings/status/${token}`,
+          action_url: '/my-bookings', // D-2860: authenticated, no token stored in the notification
           idempotencyKey: `booking-contact-replaced:${booking.id}:${kind}:${userId}`,
         });
       } catch (err) {
@@ -1144,6 +1162,8 @@ exports.removeGuestAccess = async (req, res) => {
       );
       updated = rows[0];
     }
+    await recipientSvc.revokeLinkDeliveries(booking.id, kind).catch((err) =>
+      logger.warn('Failed to revoke removed-kind deliveries', { bookingId: booking.id, error: err.message }));
     await logBookingAudit(booking.id, `${kind}_access_removed`, req.user.id, 'booker', booking.status, booking.status);
     await notifyRemovedParty(booking, oldUserId);
     const channel = oldUserId
@@ -1218,10 +1238,20 @@ exports.requestTokenLinkRenewal = async (req, res) => {
     if (!recipientSvc.isTokenShape(token)) {
       return sendError(res, 404, 'Booking status link not found');
     }
-    const { rows } = await pool.query(
-      `SELECT * FROM booking_requests WHERE status_token = $1 OR recipient_token = $1`,
-      [token]
+    const candidates = bearerTokenCandidates(token);
+    let { rows } = await pool.query(
+      `SELECT * FROM booking_requests
+        WHERE status_token = ANY($1::text[]) OR recipient_token = ANY($1::text[])`,
+      [candidates]
     );
+    if (!rows.length) {
+      ({ rows } = await pool.query(
+        `SELECT b.* FROM booking_link_deliveries d
+           JOIN booking_requests b ON b.id = d.booking_id
+          WHERE d.token = ANY($1::text[]) AND d.revoked_at IS NULL`,
+        [candidates]
+      ));
+    }
     const booking = rows[0] || null;
     if (!booking) return sendError(res, 404, 'Booking status link not found');
     if (booking.status_token_revoked_at) {
@@ -1249,8 +1279,12 @@ exports.renewStatusLink = async (req, res) => {
       return sendError(res, 400, 'This booking has no status link to renew', 'no_status_link');
     }
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    const recipientToken = booking.recipient_token ? newToken() : null;
-    const statusToken = booking.status_token ? newToken() : null;
+    // D-2860: rotate to fresh shown-once links; only hashes are stored
+    // and every alternate delivery of the old links is revoked.
+    const recipientIssue = booking.recipient_token ? issueBearerToken() : null;
+    const statusIssue = booking.status_token ? issueBearerToken() : null;
+    const recipientToken = recipientIssue?.token || null;
+    const statusToken = statusIssue?.token || null;
     const { rows } = await pool.query(
       `UPDATE booking_requests
           SET recipient_token = COALESCE($2, recipient_token),
@@ -1258,7 +1292,7 @@ exports.renewStatusLink = async (req, res) => {
               status_token_expires_at = $4, status_token_revoked_at = NULL,
               updated_at = CURRENT_TIMESTAMP
         WHERE id = $1 RETURNING *`,
-      [booking.id, recipientToken, statusToken, expiresAt]
+      [booking.id, recipientIssue?.stored || null, statusIssue?.stored || null, expiresAt]
     );
     const updated = rows[0];
     await pool.query(
@@ -1266,8 +1300,10 @@ exports.renewStatusLink = async (req, res) => {
         WHERE booking_id = $1 AND status = 'requested'`,
       [booking.id]
     );
+    await recipientSvc.revokeLinkDeliveries(booking.id).catch((err) =>
+      logger.warn('Failed to revoke deliveries on renewal', { bookingId: booking.id, error: err.message }));
     await logBookingAudit(booking.id, 'status_link_renewed', req.user.id, 'booker', booking.status, booking.status);
-    // Re-deliver the fresh links to the account parties.
+    // Account parties re-open authenticated; no token in notifications.
     if (updated.recipient_user_id && recipientToken) {
       await recipientSvc.notifyAccountParty({
         booking: updated,
@@ -1275,7 +1311,7 @@ exports.renewStatusLink = async (req, res) => {
         type: 'booking_recipient_invite',
         body: `${updated.service_name}, ${updated.requested_date}`,
         data: { bookingId: updated.id },
-        actionUrl: `/bookings/status/${recipientToken}`,
+        actionUrl: '/my-bookings',
         idempotencyKey: `booking-link-renewed:${updated.id}:recipient`,
       });
     }
@@ -1286,7 +1322,7 @@ exports.renewStatusLink = async (req, res) => {
         type: 'booking_site_contact_link',
         body: `${updated.service_name}, ${updated.requested_date}`,
         data: { bookingId: updated.id },
-        actionUrl: `/bookings/status/${statusToken}`,
+        actionUrl: '/my-bookings',
         idempotencyKey: `booking-link-renewed:${updated.id}:site-contact`,
       });
     }
@@ -1308,9 +1344,13 @@ exports.renewStatusLink = async (req, res) => {
 // ─── alternate contact delivery (item 115) ────────────────────────────────
 
 /**
- * Deliver a status link to an alternate contact. An account gets the link
- * by notification; a named alternate is recorded and the link is returned
- * for the booker to forward by hand (the existing copy-link pattern).
+ * Deliver a status link to an alternate contact (D-2860). The delivery
+ * mints its own hashed credential for the link kind instead of copying
+ * the booking's role token, so nothing usable is read back and renewal,
+ * replacement, or removal revokes it with the role link. An account
+ * alternate is notified to open the booking authenticated; a named
+ * alternate's link is returned once for the booker to forward by hand.
+ * The delivery address is recorded only as a blind index (D-2862).
  */
 exports.deliverLinkToAlternate = async (req, res) => {
   try {
@@ -1325,15 +1365,17 @@ exports.deliverLinkToAlternate = async (req, res) => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return sendValidationError(res, { email: 'A valid email address is required' });
     }
-    const token = kind === 'recipient' ? booking.recipient_token : booking.status_token;
-    if (!token) {
+    const roleLinkOnFile = kind === 'recipient' ? booking.recipient_token : booking.status_token;
+    if (!roleLinkOnFile || booking.status_token_revoked_at) {
       return sendError(res, 400, 'This booking has no link of that kind', 'no_status_link');
     }
     const userId = await resolveUserIdByEmail(email);
+    const { token, stored: storedToken } = issueBearerToken();
     const { rows } = await pool.query(
-      `INSERT INTO booking_link_deliveries (booking_id, link_kind, delivered_to_email, delivered_to_user_id, delivered_by)
-       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-      [booking.id, kind, email, userId, req.user.id]
+      `INSERT INTO booking_link_deliveries
+         (booking_id, link_kind, delivered_to_email_blind_index, delivered_to_user_id, delivered_by, token)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [booking.id, kind, bookingUpdateEmailBlindIndex(email), userId, req.user.id, storedToken]
     );
     let delivered = false;
     if (userId) {
@@ -1343,7 +1385,7 @@ exports.deliverLinkToAlternate = async (req, res) => {
         type: kind === 'recipient' ? 'booking_recipient_invite' : 'booking_site_contact_link',
         body: `${booking.service_name}, ${booking.requested_date}`,
         data: { bookingId: booking.id },
-        actionUrl: `/bookings/status/${token}`,
+        actionUrl: '/my-bookings',
         idempotencyKey: `booking-link-delivery:${booking.id}:${kind}:${rows[0].id}`,
       });
     }
@@ -1354,8 +1396,8 @@ exports.deliverLinkToAlternate = async (req, res) => {
         kind,
         email,
         delivered,
-        // Returned only so the booker can forward it by hand when the
-        // alternate has no account; the booker already holds this token.
+        // Shown once so the booker can forward it by hand when the
+        // alternate has no account; only its hash is stored.
         link: delivered ? null : `/bookings/status/${token}`,
       },
     });
@@ -1373,20 +1415,28 @@ exports.deliverLinkToAlternate = async (req, res) => {
 async function doRegisterUpdateEmail(booking, party, rawEmail) {
   const email = String(rawEmail || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+  // D-2862: ciphertext + blind index only; plaintext email is never
+  // written. Dedupe rides the blind-index unique index.
+  const cols = encryptBookingUpdateEmail(booking.id, email);
   await pool.query(
-    `INSERT INTO booking_link_update_emails (booking_id, link_kind, email)
-     VALUES ($1, $2, $3)
-     ON CONFLICT (booking_id, link_kind, email) DO NOTHING`,
-    [booking.id, party.role, email]
+    `INSERT INTO booking_link_update_emails
+       (booking_id, link_kind, email_encrypted, email_blind_index)
+     VALUES ($1, $2, $3, $4)
+     ON CONFLICT (booking_id, link_kind, email_blind_index)
+       WHERE email_blind_index IS NOT NULL DO NOTHING`,
+    [booking.id, party.role, cols.email_encrypted, cols.email_blind_index]
   );
   return email;
 }
 
 async function doRemoveUpdateEmail(booking, party, rawEmail) {
   const email = String(rawEmail || '').trim().toLowerCase();
+  // D-2862: removal by blind index, with legacy plaintext dual-read.
   await pool.query(
-    `DELETE FROM booking_link_update_emails WHERE booking_id = $1 AND link_kind = $2 AND email = $3`,
-    [booking.id, party.role, email]
+    `DELETE FROM booking_link_update_emails
+      WHERE booking_id = $1 AND link_kind = $2
+        AND (email_blind_index = $3 OR email = $4)`,
+    [booking.id, party.role, bookingUpdateEmailBlindIndex(email), email]
   );
 }
 
@@ -1900,7 +1950,8 @@ exports.createSponsorship = async (req, res) => {
     } else {
       deadline = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     }
-    const token = newToken();
+    // D-2860: hash at rest; plaintext shown once and emailed below.
+    const { token, stored: storedToken } = issueBearerToken();
     // G3-36 (D-581): the cap check and the insert run under a
     // booking-scoped advisory lock, so two concurrent invites cannot
     // both pass the check and together exceed the gross.
@@ -1930,7 +1981,7 @@ exports.createSponsorship = async (req, res) => {
            (booking_id, sponsor_user_id, sponsor_name, sponsor_email, amount_cents,
             status, invite_token, payment_deadline_at, invited_by)
          VALUES ($1, $2, $3, $4, $5, 'invited', $6, $7, $8) RETURNING *`,
-        [booking.id, sponsorUserId, sponsorName, email, amountCents, token, deadline, req.user.id]
+        [booking.id, sponsorUserId, sponsorName, email, amountCents, storedToken, deadline, req.user.id]
       );
       sponsorship = rows[0];
       await client.query('COMMIT');
@@ -1948,7 +1999,7 @@ exports.createSponsorship = async (req, res) => {
         type: 'booking_sponsor_invite',
         body: `${booking.service_name}, ${booking.requested_date}`,
         data: { sponsorshipId: sponsorship.id },
-        actionUrl: `/bookings/status/${token}`,
+        actionUrl: '/my-bookings', // D-2860: authenticated sponsor access, no token stored in the notification
         idempotencyKey: `booking-sponsor-invite:${sponsorship.id}`,
       });
     }

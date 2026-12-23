@@ -6,6 +6,8 @@ import com.oxsteed.auth.HttpTransport
 import com.oxsteed.core.CustomerApi
 import com.oxsteed.core.LeKinds
 import com.oxsteed.core.LeOfflineQueue
+import com.oxsteed.core.LeRecord
+import com.oxsteed.core.LeRemainder
 import com.oxsteed.core.LePendingState
 import com.oxsteed.core.LeSnapshot
 import com.oxsteed.core.LeSyncResult
@@ -115,6 +117,41 @@ class LocalEconomyTest {
         } catch (e: ApiException) {
             assertEquals(0, e.status)
         }
+    }
+
+    @Test
+    fun remainderRecordsParseAndValidateOnlineOnlyIntents() {
+        val document = LeRecord.fromJson(
+            JSONObject(
+                """{"id":"d1","kind":"land","status":"active","title":"Plot","reference":"REF-1"}""",
+            ),
+        )!!
+        assertEquals("Plot", document.title)
+        assertEquals("REF-1", document.reference)
+        val referral = LeRecord.fromJson(
+            JSONObject(
+                """{"id":"r1","kind":"transport","status":"pending","destinationFacilityName":"Clinic"}""",
+            ),
+        )!!
+        assertEquals("Clinic", referral.facilityName)
+        // Vault references are codes, never links or free text.
+        assertTrue(LeRemainder.documentReferenceValid("REF-1"))
+        assertFalse(LeRemainder.documentReferenceValid("https://example.com/x"))
+        assertFalse(LeRemainder.documentReferenceValid("two words"))
+        assertFalse(LeRemainder.documentReferenceValid("  "))
+        // Withdrawal intents never exceed the saved balance the server sent.
+        assertTrue(LeRemainder.withdrawalRequestValid(500, 500))
+        assertFalse(LeRemainder.withdrawalRequestValid(501, 500))
+        assertFalse(LeRemainder.withdrawalRequestValid(0, 500))
+        assertFalse(LeRemainder.withdrawalRequestValid(500, null))
+        // Remainder kinds are never offline-queueable submissions.
+        assertNull(
+            PendingLeSubmission.fromJson(
+                JSONObject(
+                    """{"clientSubmissionId":"x","kind":"document","payloadJson":"{}","createdAtMillis":1}""",
+                ),
+            ),
+        )
     }
 
     private fun fakeApi(transport: HttpTransport): LocalEconomyApi {

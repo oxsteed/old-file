@@ -32,6 +32,7 @@ const {
 } = require('../security/phase2IdentityFields');
 const { hashBearerToken, BEARER_TOKEN_SURFACES } = require('../security/bearerTokens');
 const { blindIndex } = require('../utils/blindIndex');
+const { encryptBookingUpdateEmail } = require('../security/contactFields');
 
 const V1_SQL_PATTERN = '^[0-9a-fA-F]{32}:[0-9a-fA-F]{32}:';
 
@@ -192,6 +193,8 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
     birthYear: { converted: 0, errors: 0, remainingPlaintext: 0 },
     bearerTokens: { converted: 0, errors: 0, remainingPlaintext: 0, bySurface: {} },
     contactBlindIndexes: { converted: 0, errors: 0, remainingPlaintext: 0 },
+    contactEncryption: { converted: 0, errors: 0, remainingPlaintext: 0 },
+    userContactBlindIndexes: { converted: 0, errors: 0, remainingPlaintext: 0 },
   };
   const limit = batchSize * maxBatches;
 
@@ -596,6 +599,121 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
     }
   }
 
+  // Contact encryption (D-2862): legacy booking update emails encrypt
+  // into email_encrypted + email_blind_index and the plaintext nulls in
+  // the same guarded update. Legacy delivery addresses are reduced to
+  // their blind index and nulled: no reader ever needed the plaintext.
+  {
+    const where = "email IS NOT NULL AND email <> ''";
+    const { rows } = await db.query(
+      `SELECT id, booking_id, email FROM booking_link_update_emails WHERE ${where} LIMIT $1`,
+      [dryRun ? limit : batchSize]);
+    if (dryRun) {
+      surfaces.contactEncryption.converted += rows.length;
+    } else {
+      let remaining = rows;
+      for (let batch = 0; batch < maxBatches && remaining.length; batch += 1) {
+        let progressed = 0;
+        for (const row of remaining) {
+          try {
+            const cols = encryptBookingUpdateEmail(row.booking_id, row.email);
+            const { rowCount } = await db.query(
+              `UPDATE booking_link_update_emails
+                  SET email_encrypted = $1, email_blind_index = $2, email = NULL
+                WHERE id = $3 AND email = $4`,
+              [cols.email_encrypted, cols.email_blind_index, row.id, row.email]);
+            if (rowCount === 1) { surfaces.contactEncryption.converted += 1; progressed += 1; }
+          } catch (err) {
+            surfaces.contactEncryption.errors += 1;
+            logger.error('Plaintext sweep: booking update email left untouched', {
+              rowId: row.id, error: err.message,
+            });
+          }
+        }
+        if (!progressed) break;
+        if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+        ({ rows: remaining } = await db.query(
+          `SELECT id, booking_id, email FROM booking_link_update_emails WHERE ${where} LIMIT $1`,
+          [batchSize]));
+      }
+    }
+    const deliveryWhere = "delivered_to_email IS NOT NULL AND delivered_to_email <> ''";
+    const { rows: deliveryRows } = await db.query(
+      `SELECT id, delivered_to_email FROM booking_link_deliveries WHERE ${deliveryWhere} LIMIT $1`,
+      [dryRun ? limit : batchSize]);
+    if (dryRun) {
+      surfaces.contactEncryption.converted += deliveryRows.length;
+    } else {
+      let remaining = deliveryRows;
+      for (let batch = 0; batch < maxBatches && remaining.length; batch += 1) {
+        let progressed = 0;
+        for (const row of remaining) {
+          try {
+            const { rowCount } = await db.query(
+              `UPDATE booking_link_deliveries
+                  SET delivered_to_email_blind_index = $1, delivered_to_email = NULL
+                WHERE id = $2 AND delivered_to_email = $3`,
+              [blindIndex('contact-email', 'email', row.delivered_to_email),
+                row.id, row.delivered_to_email]);
+            if (rowCount === 1) { surfaces.contactEncryption.converted += 1; progressed += 1; }
+          } catch (err) {
+            surfaces.contactEncryption.errors += 1;
+            logger.error('Plaintext sweep: delivery email left untouched', {
+              rowId: row.id, error: err.message,
+            });
+          }
+        }
+        if (!progressed) break;
+        if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+        ({ rows: remaining } = await db.query(
+          `SELECT id, delivered_to_email FROM booking_link_deliveries WHERE ${deliveryWhere} LIMIT $1`,
+          [batchSize]));
+      }
+    }
+  }
+
+  // User contact blind indexes (D-2862): backfill missing indexes from
+  // the plaintext columns, guarded on the exact email/phone read.
+  // Plaintext columns stay named phase2-contact debt until cutover.
+  {
+    const where = `((email IS NOT NULL AND email <> '' AND email_blind_index IS NULL)
+      OR (phone IS NOT NULL AND phone <> '' AND phone_blind_index IS NULL))`;
+    const { rows } = await db.query(
+      `SELECT id, email, phone FROM users WHERE ${where} LIMIT $1`,
+      [dryRun ? limit : batchSize]);
+    if (dryRun) {
+      surfaces.userContactBlindIndexes.converted = rows.length;
+    } else {
+      let remaining = rows;
+      for (let batch = 0; batch < maxBatches && remaining.length; batch += 1) {
+        let progressed = 0;
+        for (const row of remaining) {
+          try {
+            const { rowCount } = await db.query(
+              `UPDATE users
+                  SET email_blind_index = $1, phone_blind_index = $2
+                WHERE id = $3 AND email IS NOT DISTINCT FROM $4
+                  AND phone IS NOT DISTINCT FROM $5`,
+              [blindIndex('contact-email', 'email', row.email),
+                blindIndex('contact-phone', 'phone', row.phone),
+                row.id, row.email, row.phone]);
+            if (rowCount === 1) { surfaces.userContactBlindIndexes.converted += 1; progressed += 1; }
+          } catch (err) {
+            surfaces.userContactBlindIndexes.errors += 1;
+            logger.error('Plaintext sweep: user contact blind index left untouched', {
+              rowId: row.id, error: err.message,
+            });
+          }
+        }
+        if (!progressed) break;
+        if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+        ({ rows: remaining } = await db.query(
+          `SELECT id, email, phone FROM users WHERE ${where} LIMIT $1`,
+          [batchSize]));
+      }
+    }
+  }
+
   if (!dryRun) {
     // Remaining-plaintext proof is generated from the same surface list
     // the sweep converts (D-2820): a new surface cannot be swept but
@@ -630,7 +748,14 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
            WHERE birth_year IS NOT NULL) AS birth_year,
          ${bearerTokenRemainingSql} AS bearer_tokens,
          (SELECT COUNT(*)::int FROM pending_registrations
-           WHERE email_blind_index IS NULL OR phone_blind_index IS NULL) AS contact_blind_indexes`,
+           WHERE email_blind_index IS NULL OR phone_blind_index IS NULL) AS contact_blind_indexes,
+         ((SELECT COUNT(*)::int FROM booking_link_update_emails
+             WHERE email IS NOT NULL AND email <> '')
+          + (SELECT COUNT(*)::int FROM booking_link_deliveries
+             WHERE delivered_to_email IS NOT NULL AND delivered_to_email <> '')) AS contact_encryption,
+         (SELECT COUNT(*)::int FROM users
+           WHERE (email IS NOT NULL AND email <> '' AND email_blind_index IS NULL)
+              OR (phone IS NOT NULL AND phone <> '' AND phone_blind_index IS NULL)) AS user_contact_blind_indexes`,
       [V1_SQL_PATTERN]);
     surfaces.ccpaExports.remainingPlaintext = counts.rows[0].ccpa;
     surfaces.pushTokens.remainingPlaintext = counts.rows[0].push;
@@ -641,7 +766,18 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
     surfaces.signatures.remainingPlaintext = counts.rows[0].signatures;
     surfaces.birthYear.remainingPlaintext = counts.rows[0].birth_year;
     surfaces.bearerTokens.remainingPlaintext = counts.rows[0].bearer_tokens;
+    // Per-surface remaining proof (D-2863): exact counts after the
+    // sweep, not the dry-run floor, so the admin tab never understates.
+    for (const surface of BEARER_TOKEN_SURFACES) {
+      const { rows: surfaceRows } = await db.query(
+        `SELECT COUNT(*)::int AS remaining FROM ${qualifiedTable(surface.table)}
+          WHERE ${quoteIdent(surface.column)} IS NOT NULL AND ${quoteIdent(surface.column)} <> ''
+            AND ${quoteIdent(surface.column)} NOT LIKE 'v1.%'`);
+      surfaces.bearerTokens.bySurface[surface.key].remainingPlaintext = surfaceRows[0].remaining;
+    }
     surfaces.contactBlindIndexes.remainingPlaintext = counts.rows[0].contact_blind_indexes;
+    surfaces.contactEncryption.remainingPlaintext = counts.rows[0].contact_encryption;
+    surfaces.userContactBlindIndexes.remainingPlaintext = counts.rows[0].user_contact_blind_indexes;
   } else {
     surfaces.pushTokens.remainingPlaintext = surfaces.pushTokens.converted;
     surfaces.integrationTokens.remainingPlaintext = surfaces.integrationTokens.converted;
@@ -652,6 +788,8 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
     surfaces.birthYear.remainingPlaintext = surfaces.birthYear.converted;
     surfaces.bearerTokens.remainingPlaintext = surfaces.bearerTokens.converted;
     surfaces.contactBlindIndexes.remainingPlaintext = surfaces.contactBlindIndexes.converted;
+    surfaces.contactEncryption.remainingPlaintext = surfaces.contactEncryption.converted;
+    surfaces.userContactBlindIndexes.remainingPlaintext = surfaces.userContactBlindIndexes.converted;
   }
 
   const converted = Object.values(surfaces).reduce((n, x) => n + x.converted, 0);

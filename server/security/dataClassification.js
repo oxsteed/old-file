@@ -66,6 +66,13 @@ const ENCRYPTED_COLUMNS = new Set([
   'public.le_care_plans.needs_ciphertext',
   'public.le_safety_checkins.detail_ciphertext',
   'public.le_partner_reviews.detail_ciphertext',
+  // Local Economy remainder (D-2902/D-2903/D-2905): document title and
+  // reference, referral reason and withdrawal dispute detail are
+  // ciphertext only, bound to the resident.
+  'public.le_documents.title_ciphertext',
+  'public.le_documents.reference_ciphertext',
+  'public.le_referrals.reason_ciphertext',
+  'public.le_savings_withdrawals.dispute_detail_ciphertext',
   // Phase 2 checkpoint 2A (spec 6.5): writers encrypt, legacy plaintext
   // dual-reads until the plaintext sweeper reports zero remaining.
   'public.ccpa_data_exports.content',
@@ -81,6 +88,8 @@ const ENCRYPTED_COLUMNS = new Set([
   'public.work_agreement_change_orders.proposer_signature_data_encrypted',
   'public.work_agreement_change_orders.decider_signature_data_encrypted',
   'public.verify_identities.birth_year_encrypted',
+  // Contact slice (D-2862).
+  'public.booking_link_update_emails.email_encrypted',
 ]);
 
 /**
@@ -154,8 +163,24 @@ const OVERRIDES = {
   'public.pending_registrations.email_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-email purpose) for resume/dedupe without reading plaintext email (D-2642)'],
   'public.pending_registrations.phone_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-phone purpose) for lookup without reading plaintext phone (D-2642)'],
   'public.messages.content': ['S2', 'plaintext-debt', 'phase-messages: field-encrypt with messaging DEK'],
-  'public.users.email': ['S2', 'plaintext-debt', 'phase2-contact: encrypt + blind index'],
-  'public.users.phone': ['S2', 'plaintext-debt', 'phase2-contact: encrypt + blind index'],
+  // Booking/chat/contact slice (D-2860..D-2862): shown once at
+  // issuance/replacement/renewal/delivery or replaced by authenticated
+  // access; writers store only the v1 hash, legacy plaintext dual-reads
+  // until swept. Booking update email is field-encrypted; users email/
+  // phone plaintext stays debt with the blind-index path live.
+  'public.booking_requests.recipient_token': ['S1', 'hashed', 'v1 bearer hash (D-2860); shown once at create/replace/renew, account recipient is authenticated, legacy plaintext dual-read until swept'],
+  'public.booking_requests.status_token': ['S1', 'hashed', 'v1 bearer hash (D-2860); shown once at create/replace/renew, account site contact is authenticated, legacy plaintext dual-read until swept'],
+  'public.booking_sponsorships.invite_token': ['S1', 'hashed', 'v1 bearer hash (D-2860); shown once at invite and emailed to the sponsor, legacy plaintext dual-read until swept'],
+  'public.booking_link_deliveries.token': ['S1', 'hashed', 'v1 bearer hash (D-2860); alternate-delivery credential shown once at delivery, revoked with the role link'],
+  'public.chat_agreements.token': ['S1', 'hashed', 'v1 bearer hash (D-2861); markers/cards carry no token, participant/guest access only, legacy plaintext dual-read until swept'],
+  'public.booking_link_update_emails.email': ['S2', 'plaintext-debt', 'phase2-contact: legacy plaintext dual-read only; new writes use email_encrypted + email_blind_index (D-2862), sweeper nulls this column, drop after zero-plaintext proof'],
+  'public.booking_link_update_emails.email_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-email purpose) for dedupe/removal without reading plaintext (D-2862)'],
+  'public.booking_link_deliveries.delivered_to_email': ['S2', 'plaintext-debt', 'phase2-contact: legacy plaintext only; new deliveries record delivered_to_email_blind_index and never the address (D-2862), sweeper nulls this column'],
+  'public.booking_link_deliveries.delivered_to_email_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-email purpose) proving the delivery address without storing it (D-2862)'],
+  'public.users.email_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-email purpose) for login/contact lookup (D-2862)'],
+  'public.users.phone_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-phone purpose) for phone lookup (D-2862)'],
+  'public.users.email': ['S2', 'plaintext-debt', 'phase2-contact: blind index live (D-2862); encrypt at the full dual-read cutover'],
+  'public.users.phone': ['S2', 'plaintext-debt', 'phase2-contact: blind index live (D-2862); encrypt at the full dual-read cutover'],
   'public.users.password_hash': ['S1', 'hashed', 'bcrypt cost 12'],
   'public.verify_embeddings.ciphertext': ['S2', 'encrypted', 'per-tenant HKDF, parent key versioned Phase 1'],
   'public.encryption_rotation_runs.report': ['O1', 'plaintext-justified', 'Operational sweep counts and key ids only; never contains plaintext or key material.'],
@@ -315,6 +340,33 @@ const OVERRIDES = {
   'public.le_partner_grants.created_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
   'public.le_partner_reviews.decision': ['O1', 'plaintext-justified', 'Closed partner decision enum (approved/rejected), check-constrained; not user content.'],
   'public.le_partner_grants.scope': ['O1', 'plaintext-justified', 'Closed partner-scope enum, check-constrained; not user content.'],
+  // Local Economy remainder (D-2900..D-2906): closed enums, dedupe and
+  // idempotency keys, lot codes and actor FKs are operational. The
+  // notification outbox stores no narrative or amount; document title
+  // and reference, referral reason and dispute detail are encrypted
+  // (above); receipt references reconcile attested cash settlement.
+  'public.le_notification_outbox.event_kind': ['O1', 'plaintext-justified', 'Closed local-economy event-kind enum, check-constrained; not user content.'],
+  'public.le_notification_outbox.entity_kind': ['O1', 'plaintext-justified', 'Closed entity-kind label generated by the service; not user content.'],
+  'public.le_notification_outbox.dedupe_key': ['O1', 'plaintext-justified', 'Service-generated notification deduplication key; carries no user content.'],
+  'public.le_notification_outbox.last_error_code': ['O1', 'plaintext-justified', 'Closed delivery error code from the notification worker; never a response body.'],
+  'public.le_documents.kind': ['O1', 'plaintext-justified', 'Closed document-kind enum, check-constrained; not user content.'],
+  'public.le_documents.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
+  'public.le_document_shares.scope': ['O1', 'plaintext-justified', 'Closed document-share scope enum, check-constrained; not user content.'],
+  'public.le_referrals.kind': ['O1', 'plaintext-justified', 'Closed referral-kind enum, check-constrained; not user content.'],
+  'public.le_referrals.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
+  'public.le_inventory_lots.lot_code': ['O1', 'plaintext-justified', 'Operator lot/batch code for FEFO stock truth; carries no user content.'],
+  'public.le_inventory_lots.received_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_savings_withdrawals.receipt_ref': ['O1', 'plaintext-justified', 'Operator cash-receipt reference needed to reconcile attested payout; carries no user content.'],
+  'public.le_savings_withdrawals.attested_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_savings_withdrawals.resolved_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_savings_withdrawals.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
+  'public.le_settlement_batches.created_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_settlement_batches.approved_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_settlement_batches.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
+  'public.le_settlement_lines.kind': ['O1', 'plaintext-justified', 'Closed settlement-line kind enum, check-constrained; not user content.'],
+  'public.le_settlement_lines.receipt_ref': ['O1', 'plaintext-justified', 'Operator cash-receipt reference needed to reconcile attested payout; carries no user content.'],
+  'public.le_settlement_lines.attested_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_settlement_lines.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
 };
 
 const O1_JUSTIFICATIONS = {

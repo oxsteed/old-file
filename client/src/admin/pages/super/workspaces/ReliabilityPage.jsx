@@ -716,7 +716,9 @@ function EncryptionTab() {
                   <p>{t('wsReliability.encryption.converted')}: <span className="font-medium">{result.converted ?? 0}</span>
                     {' · '}{t('wsReliability.encryption.errors')}: <span className="font-medium">{result.errors ?? 0}</span></p>
                   <p>{t('wsReliability.encryption.bearerTokensRemaining')}: <span className="font-medium">{result.plaintextSecrets?.surfaces?.bearerTokens?.remainingPlaintext ?? '-'}</span>
-                    {' · '}{t('wsReliability.encryption.contactBlindIndexesRemaining')}: <span className="font-medium">{result.plaintextSecrets?.surfaces?.contactBlindIndexes?.remainingPlaintext ?? '-'}</span></p>
+                    {' · '}{t('wsReliability.encryption.contactBlindIndexesRemaining')}: <span className="font-medium">{result.plaintextSecrets?.surfaces?.contactBlindIndexes?.remainingPlaintext ?? '-'}</span>
+                    {' · '}{t('wsReliability.encryption.contactEncryptionRemaining')}: <span className="font-medium">{result.plaintextSecrets?.surfaces?.contactEncryption?.remainingPlaintext ?? '-'}</span>
+                    {' · '}{t('wsReliability.encryption.userContactBlindIndexesRemaining')}: <span className="font-medium">{result.plaintextSecrets?.surfaces?.userContactBlindIndexes?.remainingPlaintext ?? '-'}</span></p>
                   {result.plaintextSecrets?.surfaces?.bearerTokens?.bySurface && (
                     <p>{t('wsReliability.encryption.bearerSurfacesRemaining')}:{' '}
                       {Object.entries(result.plaintextSecrets.surfaces.bearerTokens.bySurface)

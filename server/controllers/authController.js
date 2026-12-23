@@ -42,6 +42,7 @@ const { readDeviceFingerprint } = require('../utils/deviceFingerprint'); // Revi
 const { normalizeStoredPublicUrl } = require('../utils/storage');
 const { issueBearerToken, bearerTokenCandidates, isStoredBearerHash } = require('../security/bearerTokens');
 const { blindIndex } = require('../utils/blindIndex');
+const { userContactBlindIndexes, userEmailBlindIndex } = require('../security/contactFields');
 const { liftExpiredSuspension } = require('../utils/suspension');
 const {
   isValidReferralLinkCode,
@@ -476,8 +477,9 @@ async function login(req, res, next) {
               ca.onboarding_complete AS connect_onboarding_complete
        FROM users u
        LEFT JOIN connect_accounts ca ON ca.user_id = u.id
-      WHERE u.email = $1 AND u.deleted_at IS NULL`,
-      [normalizedEmail]
+      WHERE (u.email_blind_index = $2 OR u.email = $1) AND u.deleted_at IS NULL`,
+      // D-2862: blind-index login lookup, plaintext dual-read until cutover.
+      [normalizedEmail, userEmailBlindIndex(normalizedEmail)]
     );
     if (!rows[0]) {
       throw new AppError('Invalid email or password', 401, 'auth_failed');
@@ -1856,7 +1858,8 @@ async function verifyRegistrationOTP(req, res) {
            terms_accepted_at, terms_version, terms_acceptance_ip, terms_acceptance_ua, referral_code,
            trial_started_at, trial_ends_at, referred_by,
            onboarding_status, onboarding_completed, profile_completed, tier_selected, terms_accepted,
-           contact_completed, membership_tier, default_mode, signup_device_fingerprint
+           contact_completed, membership_tier, default_mode, signup_device_fingerprint,
+           email_blind_index, phone_blind_index
          ) VALUES (
            $1,$2,$3,$4,$5,$6,$7,$8,$9,
            $10,$11,
@@ -1864,7 +1867,7 @@ async function verifyRegistrationOTP(req, res) {
            $13,$14,$15,$16,$17,
            $18,$19,$20,
            'onboarding_complete', TRUE, TRUE, TRUE, TRUE,
-           TRUE, 'tier1', $22, $23
+           TRUE, 'tier1', $22, $23, $24, $25
          ) RETURNING *`,
         [
           pending.email, pending.password_hash, pending.first_name, pending.last_name, pending.phone, pending.zip_code,
@@ -1874,6 +1877,9 @@ async function verifyRegistrationOTP(req, res) {
           pending.terms_accepted_at, pending.terms_version, pending.terms_acceptance_ip, pending.terms_acceptance_ua, referralCode,
           trial_started_at, trial_ends_at, referrerId,
           pendingRole, pendingDefaultMode, pending.signup_device_fingerprint || null,
+          // D-2862: contact blind indexes from birth.
+          userContactBlindIndexes(pending.email, pending.phone).email_blind_index,
+          userContactBlindIndexes(pending.email, pending.phone).phone_blind_index,
         ]
       );
       const growthRole = ['customer', 'helper'].includes(pendingRole) ? pendingRole : 'customer';
@@ -2840,6 +2846,7 @@ async function confirmEmailChange(req, res, next) {
         await client.query(
           `UPDATE users
            SET email = $1,
+               email_blind_index = $3,
                email_verified = TRUE,
                pending_email = NULL,
                email_change_old_token = NULL,
@@ -2849,7 +2856,7 @@ async function confirmEmailChange(req, res, next) {
                email_change_new_confirmed_at = NULL,
                updated_at = NOW()
            WHERE id = $2`,
-          [user.pending_email, req.user.id],
+          [user.pending_email, req.user.id, userEmailBlindIndex(user.pending_email)],
         );
         return { applied: true, oldEmail: user.email, newEmail: user.pending_email };
       }

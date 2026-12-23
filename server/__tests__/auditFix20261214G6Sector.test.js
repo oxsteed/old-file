@@ -98,7 +98,13 @@ describe('RS-01 revoked sponsor link reveals nothing', () => {
   });
 
   test('live sponsor token still resolves', async () => {
-    mockQuery.mockResolvedValue({ rows: [{ id: 'sp-1', sponsor_user_id: null }] });
+    // D-2860: delivery-credential lookup runs first and finds nothing
+    // for a sponsor token; the sponsorship lookup resolves it.
+    mockQuery.mockImplementation(async (sql) => (
+      String(sql).includes('booking_link_deliveries')
+        ? { rows: [] }
+        : { rows: [{ id: 'sp-1', sponsor_user_id: null }] }
+    ));
     const party = await recipientSvc.resolveParty(booking, { token });
     expect(party.role).toBe('sponsor');
     expect(party.sponsorshipId).toBe('sp-1');
@@ -241,7 +247,10 @@ describe('G6R-N1 permission-scoped inbox and threads (D-2179)', () => {
 
   test('incoming strips status token and phones without full scope', () => {
     const src = read('server/services/bookingRequestLifecycle.js');
-    expect(src).toContain('mapped.statusToken = null');
+    // D-2860: the read shape itself carries on-file flags only, so no
+    // inbox row can carry a usable status link to strip.
+    expect(src).toContain('statusTokenOnFile: Boolean(row.status_token)');
+    expect(src).not.toContain('statusToken: row.status_token');
     expect(src).toContain('mapped.recipientPhone = null');
     expect(src).toContain('mapped.siteContactPhone = null');
     expect(src).toContain('memberScopes.has(Number(row.business_id))');

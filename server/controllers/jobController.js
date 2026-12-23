@@ -2219,8 +2219,7 @@ async function afterJobCompleted(result, actorId) {
               updated_at = CURRENT_TIMESTAMP
         WHERE converted_to_job_id = $1 AND status = 'accepted'
         RETURNING id, customer_id, helper_id, service_name, requested_date,
-                  recipient_user_id, site_contact_user_id,
-                  recipient_token, status_token`,
+                  recipient_user_id, site_contact_user_id`,
       [result.id]
     );
     for (const row of linked) {
