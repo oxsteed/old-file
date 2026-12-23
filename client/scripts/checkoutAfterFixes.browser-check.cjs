@@ -160,6 +160,10 @@ test('checkout after-fixes: gating, invalidation, truth rows, mobile and dark', 
     assert.match(await page.locator('body').textContent(), /No cashback preview/);
     assert.match(await page.locator('body').textContent(), /powered by Stripe/);
     assert.equal(await page.locator('.ox-checkout__manual').evaluate((el) => el.open), false, 'manual proof starts collapsed');
+    await page.locator('.ox-checkout__manual summary').click();
+    assert.equal(await page.locator('.ox-checkout__manual button').isDisabled(), true, 'manual proof disabled until fulfillment complete');
+    assert.match(await page.locator('#ox-checkout-manual-why').textContent(), /address/i, 'manual proof disabled reason visible');
+    assert.match(await page.locator('body').textContent(), /Subtotal before tax and shipping/);
     assert.equal(await page.locator('.site-footer').count(), 0, 'marketing footer absent');
     assert.ok(await page.locator('.ox-checkout__footer a[href="/legal/credit-terms"]').count(), 'minimal footer links Credit terms');
 
@@ -176,7 +180,7 @@ test('checkout after-fixes: gating, invalidation, truth rows, mobile and dark', 
     await page.getByRole('button', { name: /Pay \$164\.10/ }).first().waitFor();
     assert.match(await page.locator('body').textContent(), /Final shipping/);
     const manualButton = page.locator('.ox-checkout__manual button');
-    assert.equal(await manualButton.isDisabled(), false, 'manual proof disabled during card payment');
+    assert.equal(await manualButton.isDisabled(), true, 'manual proof disabled during card payment');
 
     // Editing the address invalidates the intent by snapshot hash.
     await page.getByLabel(/^City/).fill('Dayton');
