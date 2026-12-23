@@ -232,7 +232,7 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
                 <span className="msg-stage-label">{t(`msgShell.stage.${stageContext.stage}`)}</span>
                 {stageContext.primary ? (
                   <button type="button" className="msg-stage-primary"
-                    onClick={() => dispatchThreadPanelAction(stageContext.primary.id)} data-track-private>
+                    onClick={() => (stageContext.primary.id === 'quoteHistory' ? onOpenQuoteHistory?.() : dispatchThreadPanelAction(stageContext.primary.id))} data-track-private>
                     {t(stageContext.primary.labelKey)}
                   </button>
                 ) : null}
@@ -370,7 +370,7 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
                 onClick={() => dispatchThreadPanelAction('pop')} data-track-private
               >
                 <FileText size={14} aria-hidden />
-                {t('messages.popShare.button')}
+                {t('messages.popShare.title')}
               </button>
             ) : null}
             {isProviderSide ? (
