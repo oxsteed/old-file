@@ -73,6 +73,8 @@ import com.oxsteed.core.CheckoutStore
 import com.oxsteed.core.CustomerApi
 import com.oxsteed.core.EarnerApi
 import com.oxsteed.core.LocalEconomyApi
+import com.oxsteed.core.OperatorApi
+import com.oxsteed.core.OperatorQueueStore
 import com.oxsteed.core.LocalEconomyStore
 import com.oxsteed.core.DeepLinkRouter
 import com.oxsteed.core.FoodOrder
@@ -85,6 +87,7 @@ import com.oxsteed.ui.BookingScreen
 import com.oxsteed.ui.FoodScreen
 import com.oxsteed.ui.PendingAttemptsCard
 import com.oxsteed.ui.RestaurantScreen
+import com.oxsteed.ui.StationConfirmScreen
 import com.oxsteed.ui.WorkScreen
 import com.oxsteed.ui.ConversationScreen
 import com.oxsteed.ui.ConversationsScreen
@@ -166,6 +169,10 @@ private fun SignedInShell(
     val api = remember(session) { CustomerApi(session) }
     val checkoutApi = remember(api) { CheckoutApi(api) }
     val earnerApi = remember(api) { EarnerApi(api) }
+    val operatorApi = remember(api) { OperatorApi(api) }
+    val operatorQueueStore = remember(context) {
+        OperatorQueueStore(context.applicationContext)
+    }
     val checkoutStore = remember(context) { CheckoutStore(context.applicationContext) }
     val localEconomyApi = remember(api) { LocalEconomyApi(api) }
     val localEconomyStore = remember(context) {
@@ -182,6 +189,13 @@ private fun SignedInShell(
     }
     val localEconomyAvailable =
         (localEconomyState as? LoadState.Content)?.data == true
+    // Operator surfaces are server-proven only (D-2880): the Work tab
+    // and its runner/dispatch/portal/station sections exist only after
+    // workspaces or stations prove this account operates them. Offline
+    // or unproven, nothing of the surface shows.
+    val (operatorState, _) = rememberLoad(onlineForProbe) { operatorApi.access() }
+    val operatorAccess = (operatorState as? LoadState.Content)?.data
+    val hasOperatorSurface = operatorAccess?.hasOperatorSurface == true
     val pendingStore = remember(context) { PendingMessageStore(context.applicationContext) }
     var personaError by remember { mutableStateOf<String?>(null) }
     val personaFailed = stringResource(R.string.persona_switch_failed)
@@ -214,11 +228,13 @@ private fun SignedInShell(
         nav.navigate(route) { launchSingleTop = true }
     }
 
-    // Persona-adaptive tabs: earners get Work instead of Discover;
-    // customers keep Discover (food checkout lives behind it and Home).
+    // Persona-adaptive tabs: earners and server-proven operators get
+    // Work instead of Discover; customers keep Discover (food checkout
+    // lives behind it and Home). The runner persona no longer lands on
+    // Discover (D-2881).
     val tabs = buildList {
         add(Tab("home", R.string.home, Icons.Filled.Home))
-        if (user.persona == Persona.Helper || user.persona == Persona.Restaurant) {
+        if (user.persona != Persona.Customer || hasOperatorSurface) {
             add(Tab("work", R.string.work, Icons.Filled.Work))
         } else {
             add(Tab("discover", R.string.discover, Icons.Filled.Search))
@@ -308,6 +324,7 @@ private fun SignedInShell(
                         }
                     },
                     onRoute = { route -> nav.navigate(route) { launchSingleTop = true } },
+                    hasOperatorSurface = hasOperatorSurface,
                 )
             }
             composable("discover") {
@@ -366,6 +383,11 @@ private fun SignedInShell(
                     persona = user.persona,
                     tenantName = user.businessName,
                     onRoute = { route -> nav.navigate(route) { launchSingleTop = true } },
+                    operatorApi = operatorApi,
+                    operatorAccess = operatorAccess,
+                    queueStore = operatorQueueStore,
+                    userId = user.id,
+                    online = online,
                 )
             }
             composable("orders") {
@@ -407,6 +429,15 @@ private fun SignedInShell(
                 )
             }
             composable("wallet") { WalletScreen(api) }
+            composable("station-confirm/{token}/{sessionId}") { entry ->
+                StationConfirmScreen(
+                    api = operatorApi,
+                    token = entry.arguments?.getString("token") ?: "",
+                    sessionId = entry.arguments?.getString("sessionId")
+                        ?.toLongOrNull()?.takeIf { it > 0 },
+                    onBack = { nav.popBackStack() },
+                )
+            }
             composable("local-economy") {
                 if (localEconomyAvailable) {
                     LocalEconomyScreen(localEconomyApi, localEconomyStore, user.id)
@@ -448,6 +479,10 @@ private fun SignedInShell(
                             pendingStore.clear(user.id)
                             checkoutStore.clear(user.id)
                             localEconomyStore.clear(user.id)
+                            // Signed operator queues stay: they are
+                            // encrypted, scoped to this user, and hold
+                            // punch/custody evidence another account
+                            // cannot see or replay (D-2883).
                             onSignOut()
                         },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -486,6 +521,7 @@ fun HomeScreen(
     pushAvailable: Boolean,
     onPersona: (Persona) -> Unit,
     onRoute: (String) -> Unit,
+    hasOperatorSurface: Boolean = false,
 ) {
     val persona = user.persona
     val tenantName = user.businessName?.takeIf { it.isNotBlank() }
@@ -587,6 +623,14 @@ fun HomeScreen(
                     is LoadState.Failed -> stringResource(R.string.load_failed)
                     LoadState.Loading -> "…"
                 },
+                actionRes = R.string.work,
+                onClick = { onRoute("work") },
+            )
+        }
+        if (hasOperatorSurface) {
+            SummaryCard(
+                titleRes = R.string.work,
+                value = stringResource(R.string.op_home_card),
                 actionRes = R.string.work,
                 onClick = { onRoute("work") },
             )

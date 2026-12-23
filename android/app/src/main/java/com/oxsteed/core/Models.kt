@@ -360,8 +360,36 @@ object DeepLinkRouter {
                     "messages"
                 }
             }
-            "wallet", "credit", "oxsteed-credit" -> "wallet"
-            "work", "jobs", "helper", "earnings" -> "work"
+            "wallet", "credit" -> "wallet"
+            "oxsteed-credit" -> {
+                // Station QR: /oxsteed-credit/station-confirm?t=<token>&s=<id>
+                // opens the consent preview; the token is a plain
+                // base64url segment or the link stays unopened.
+                if (segments.getOrNull(1) == "station-confirm") {
+                    val query = link.substringAfter('?', "").substringBefore('#')
+                    val params = query.split('&').mapNotNull { pair ->
+                        val parts = pair.split('=', limit = 2)
+                        if (parts.size == 2) {
+                            parts[0] to URLDecoder.decode(parts[1], "UTF-8")
+                        } else {
+                            null
+                        }
+                    }.toMap()
+                    val token = params["t"]
+                    val sessionId = params["s"]?.toLongOrNull() ?: 0L
+                    if (!token.isNullOrBlank() &&
+                        token.all { it.isLetterOrDigit() || it == '-' || it == '_' }
+                    ) {
+                        "station-confirm/$token/$sessionId"
+                    } else {
+                        null
+                    }
+                } else {
+                    "wallet"
+                }
+            }
+            "work", "jobs", "helper", "earnings", "runner", "dispatch",
+            "portal", "station", "stations" -> "work"
             "food" -> when {
                 // /food/orders is the order history surface, not the
                 // restaurant list; keep its established destination.
