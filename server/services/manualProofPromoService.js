@@ -62,9 +62,11 @@ async function priceManualProofCart(db, { userId, cartId, body }) {
   const { applyDynamicPricingToCartItems } = require('./checkoutPricing');
   const repriced = await applyDynamicPricingToCartItems({ items: items.rows, customerId: userId });
   let subtotal = 0;
+  const eligibleLines = [];
   for (const item of repriced) {
     const unit = item.adjusted_price_cents != null ? item.adjusted_price_cents : item.price_cents;
     subtotal += item.quantity * unit;
+    eligibleLines.push({ category: item.category, productId: item.product_id, amountCents: item.quantity * unit });
   }
   const tax = calculateTax(subtotal, fulfillment.shippingAddress || {});
   const shipping = fulfillment.method === 'shipping'
@@ -74,6 +76,7 @@ async function priceManualProofCart(db, { userId, cartId, body }) {
     totalCents: subtotal + tax + shipping,
     eligibleCategories: items.rows.map((i) => i.category).filter(Boolean),
     eligibleProductIds: items.rows.map((i) => i.product_id),
+    eligibleLines,
   };
 }
 
@@ -90,6 +93,7 @@ async function evaluateManualProofPromo(db, { userId, cartId, body, code, amount
     grossCents: priced.subtotalCents, fundableCents: priced.subtotalCents,
     eligibleCategories: priced.eligibleCategories,
     eligibleProductIds: priced.eligibleProductIds,
+    eligibleLines: priced.eligibleLines,
   });
   const discountedTotalCents = priced.totalCents - evaluation.discountCents;
   if (Number(amountCents) !== discountedTotalCents) {
@@ -120,6 +124,7 @@ async function reserveManualProofPromo(client, { userId, paymentRequest, code, p
     fundableCents: priced.subtotalCents,
     eligibleCategories: priced.eligibleCategories,
     eligibleProductIds: priced.eligibleProductIds,
+    eligibleLines: priced.eligibleLines,
     providerReference: referenceId,
     adjustmentKind: 'manual_proof_reserve',
     adjustmentReason: 'manual_proof_pending',

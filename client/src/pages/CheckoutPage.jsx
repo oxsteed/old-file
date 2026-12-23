@@ -12,6 +12,7 @@ import { createSubmitGuard } from '../utils/submitGuard';
 import { formatMoney } from '../shared/money.js';
 import { resolveCheckoutCurrency } from '../utils/checkoutCurrency';
 import BonusTenderToggle from '../components/BonusTenderToggle.jsx';
+import AddressAutocomplete from '../components/AddressAutocomplete';
 import {
   attachCheckoutIntent,
   cancelCheckoutIntent,
@@ -19,6 +20,8 @@ import {
   createCheckoutSession,
   deriveCheckoutState,
   editCheckoutSession,
+  pickupWindowPayload,
+  shippingAddressPayload,
 } from '../utils/checkoutSession';
 import { legalLinksForSurface } from '../shared/legalLinks.js';
 import { isPageHiddenCached } from '../utils/pageVisibilityMatch.js';
@@ -127,6 +130,9 @@ function CheckoutPageContent() {
   const [reloadKey, setReloadKey] = useState(0);
   const [paymentRecordOpen, setPaymentRecordOpen] = useState(false);
   const [manualQuote, setManualQuote] = useState(null);
+  const [promoPreview, setPromoPreview] = useState(null);
+  const [promoBusy, setPromoBusy] = useState(false);
+  const [promoError, setPromoError] = useState('');
   const [manualRecord, setManualRecord] = useState(null);
   const [manualBusy, setManualBusy] = useState(false);
   const [manualError, setManualError] = useState('');
@@ -136,8 +142,28 @@ function CheckoutPageContent() {
   const [session, setSession] = useState(() => createCheckoutSession({ cartId }));
 
   const { inputs } = session;
-  const { fulfillmentMethod, address, pickupWindow, bonus } = inputs;
+  const { fulfillmentMethod, address, pickupWindow, bonus, credit } = inputs;
   const items = orderDetails?.items || [];
+  const pickupLocations = orderDetails?.pickupLocations || [];
+  const pickupAvailable = orderDetails?.pickupAvailable === true;
+  const pickupLocationList = (compact) => pickupLocations.filter((l) => l.known).map((loc) => {
+    const addr = [loc.address?.street, loc.address?.city, loc.address?.state, loc.address?.zip, loc.address?.country].filter(Boolean).join(', ');
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    return (
+      <div key={String(loc.sellerBusinessId)} className="ox-checkout__pickup-location">
+        <strong>{t('checkout.pickupAt', { name: loc.name })}</strong>
+        <span>{addr}</span>
+        {loc.itemNames?.length > 0 && <span className="ox-checkout__muted">{loc.itemNames.join(', ')}</span>}
+        {!compact && loc.hours?.length > 0 && (
+          <span>{t('checkout.pickupHours')}: {loc.hours.map((h) => `${days[h.dayOfWeek] || ''} ${h.isClosed ? t('checkout.pickupClosed') : `${String(h.startTime || '').slice(0, 5)}-${String(h.endTime || '').slice(0, 5)}`}`).join(' · ')}</span>
+        )}
+        <span>
+          <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${loc.name} ${addr}`)}`} target="_blank" rel="noreferrer" data-track="ui.137ad6cada.15">{t('checkout.pickupDirections')}</a>
+          {loc.phone && <> · <a href={`tel:${loc.phone}`} data-track="ui.137ad6cada.16">{loc.phone}</a></>}
+        </span>
+      </div>
+    );
+  });
   const derived = deriveCheckoutState(session, { items, loading, error, intentLoading });
   const intent = derived.intentValid ? session.intent : null;
   const cardPaid = session.cardPaid;
@@ -216,19 +242,13 @@ function CheckoutPageContent() {
       const response = await api.post(`/carts/${cartId}/payment-intent`, {
         cartId,
         fulfillmentMethod,
-        ...(fulfillmentMethod === 'shipping'
-          ? { shippingAddress: { ...address, country: address.country.trim().toUpperCase() } }
-          : {}),
-        ...(fulfillmentMethod === 'pickup' && pickupWindow.start
-          ? {
-              pickupWindowStart: new Date(pickupWindow.start).toISOString(),
-              pickupWindowEnd: new Date(pickupWindow.end).toISOString(),
-            }
-          : {}),
-        ...(inputs.promoCode ? { discountCode: inputs.promoCode } : {}),
+        ...(fulfillmentMethod === 'shipping' ? shippingAddressPayload(inputs) : {}),
+        ...pickupWindowPayload(inputs),
+        ...(inputs.promoCode.trim() ? { discountCode: inputs.promoCode.trim() } : {}),
         ...(referralLinkCode ? { referralLinkCode } : {}),
         ...(user?.email ? { email: user.email } : {}),
         useBonus: bonus.useBonus,
+        useCredit: credit.useCredit,
         bonusAmountMinor: bonus.useBonus && bonus.appliedMinor > 0 ? bonus.appliedMinor : undefined,
       });
       const created = response.data?.data;
@@ -266,14 +286,20 @@ function CheckoutPageContent() {
   const subtotalCents = intent?.subtotal ?? orderDetails?.subtotal ?? 0;
   const taxCents = intent?.tax ?? orderDetails?.tax ?? 0;
   const shippingCents = intent?.shipping ?? orderDetails?.shipping ?? 0;
-  const discountCents = intent?.discount ?? orderDetails?.discount ?? 0;
+  const previewDiscount = promoPreview && promoPreview.snapshotHash === session.snapshotHash
+    && promoPreview.code === inputs.promoCode.trim() ? promoPreview.discount : 0;
+  const discountCents = intent?.discount ?? (previewDiscount || orderDetails?.discount || 0);
   const feesCents = intent?.fees ?? orderDetails?.fees ?? 0;
   const totalCents = intent?.total ?? orderDetails?.total ?? 0;
   const bonusAppliedCents = intent?.bonus_paid_minor
     ?? (bonus.useBonus ? Math.min(bonus.appliedMinor, totalCents) : 0);
+  const creditAvailableMinor = orderDetails?.credit_tender?.eligible
+    ? Math.max(0, Number(orderDetails.credit_tender.available_minor) || 0) : 0;
+  const creditAppliedCents = intent?.credit_paid_minor
+    ?? (credit.useCredit ? Math.min(creditAvailableMinor, Math.max(0, totalCents - bonusAppliedCents)) : 0);
   const dueCents = intent
-    ? (intent.charge_total ?? Math.max(0, totalCents - bonusAppliedCents))
-    : Math.max(0, totalCents - bonusAppliedCents);
+    ? (intent.charge_total ?? Math.max(0, totalCents - bonusAppliedCents - creditAppliedCents))
+    : Math.max(0, totalCents - bonusAppliedCents - creditAppliedCents);
   const taxIsEstimate = intent ? intent.taxIsEstimate === true : orderDetails?.taxIsEstimate !== false;
   const shippingIsEstimate = intent
     ? intent.shippingIsEstimate === true
@@ -305,20 +331,45 @@ function CheckoutPageContent() {
     }
   };
 
+  // D-3165: Apply previews the exact server discount before Continue.
+  // The quote reserves nothing; intent re-evaluates and must match.
+  const applyPromo = async () => {
+    setPromoError('');
+    if (!derived.prerequisites.complete) {
+      setPromoError(t(fulfillmentMethod === 'pickup' ? 'checkout.pickupWindowInvalid' : 'checkout.addressRequired'));
+      return;
+    }
+    setPromoBusy(true);
+    try {
+      const response = await api.post(`/carts/${cartId}/promo-quote`, {
+        cartId, fulfillmentMethod,
+        ...(fulfillmentMethod === 'shipping' ? shippingAddressPayload(inputs) : {}),
+        ...pickupWindowPayload(inputs),
+        discountCode: inputs.promoCode.trim(),
+      });
+      const quote = response.data?.data;
+      if (!quote || !Number.isSafeInteger(quote.discount)) throw new Error(t('checkout.promoInvalid'));
+      setPromoPreview({ code: inputs.promoCode.trim(), discount: quote.discount, snapshotHash: session.snapshotHash });
+    } catch (err) {
+      setPromoPreview(null);
+      setPromoError(t('checkout.promoInvalid'));
+    } finally { setPromoBusy(false); }
+  };
+
   // D-2581: a manual proof with a promo code records the discounted
   // total the server quotes for this exact snapshot and reserves the
   // code while the proof is pending. No quote, no record: an invalid
   // code stops here instead of recording unpriced terms.
   const openManualProof = async () => {
     setManualError('');
-    if (!inputs.promoCode) {
-      setManualQuote(null);
-      setPaymentRecordOpen(true);
-      return;
-    }
     if (!derived.prerequisites.complete) {
       setManualError(t(fulfillmentMethod === 'pickup'
-        ? 'checkout.payWhyPickup' : 'checkout.payWhyAddress'));
+        ? 'checkout.pickupWindowInvalid' : 'checkout.addressRequired'));
+      return;
+    }
+    if (!inputs.promoCode.trim()) {
+      setManualQuote(null);
+      setPaymentRecordOpen(true);
       return;
     }
     setManualBusy(true);
@@ -326,16 +377,9 @@ function CheckoutPageContent() {
       const response = await api.post(`/carts/${cartId}/promo-quote`, {
         cartId,
         fulfillmentMethod,
-        ...(fulfillmentMethod === 'shipping'
-          ? { shippingAddress: { ...address, country: address.country.trim().toUpperCase() } }
-          : {}),
-        ...(fulfillmentMethod === 'pickup' && pickupWindow.start
-          ? {
-              pickupWindowStart: new Date(pickupWindow.start).toISOString(),
-              pickupWindowEnd: new Date(pickupWindow.end).toISOString(),
-            }
-          : {}),
-        discountCode: inputs.promoCode,
+        ...(fulfillmentMethod === 'shipping' ? shippingAddressPayload(inputs) : {}),
+        ...pickupWindowPayload(inputs),
+        discountCode: inputs.promoCode.trim(),
       });
       const quote = response.data?.data;
       if (!quote || !Number.isSafeInteger(quote.discountedTotal)) {
@@ -504,6 +548,8 @@ function CheckoutPageContent() {
                         type="button"
                         role="radio"
                         aria-checked={fulfillmentMethod === 'pickup'}
+                        disabled={Boolean(orderDetails) && !pickupAvailable}
+                        aria-describedby={Boolean(orderDetails) && !pickupAvailable ? 'ox-checkout-pickup-unavailable' : undefined}
                         onClick={() => edit({ fulfillmentMethod: 'pickup' })}
                         className="ox-checkout__choice"
                         data-track="ui.137ad6cada.10"
@@ -515,13 +561,29 @@ function CheckoutPageContent() {
                         <span className="ox-checkout__choice-desc">{t('checkout.pickupDesc')}</span>
                       </button>
                     </div>
+                    {Boolean(orderDetails) && !pickupAvailable && (
+                      <p id="ox-checkout-pickup-unavailable" className="ox-checkout__error" role="status">{t('checkout.pickupUnavailable')}</p>
+                    )}
 
                     {fulfillmentMethod === 'shipping' ? (
                       <div className="ox-checkout__panel">
                         <div className="ox-checkout__fields">
                           <label className="ox-checkout__field ox-checkout__field--full">
                             <span>{t('checkout.addressStreet')} *</span>
-                            <input value={address.street} onChange={(e) => edit({ address: { ...address, street: e.target.value } })} autoComplete="street-address" required />
+                            <AddressAutocomplete
+                              value={address.street}
+                              onChange={(street) => edit({ address: { ...address, street } })}
+                              onSelect={(place) => edit({ address: {
+                                ...address,
+                                street: place.addressLine1 || address.street,
+                                city: place.city || address.city,
+                                state: place.state || address.state,
+                                zip: place.zip || address.zip,
+                                country: (place.country || address.country || '').slice(0, 2),
+                              } })}
+                              autoComplete="street-address"
+                              required
+                            />
                           </label>
                           <label className="ox-checkout__field">
                             <span>{t('checkout.addressCity')} *</span>
@@ -557,16 +619,21 @@ function CheckoutPageContent() {
                     ) : (
                       <div className="ox-checkout__panel">
                         <p className="ox-checkout__muted">{t('checkout.pickupNote')}</p>
+                        {pickupLocationList(false)}
+                        <p className="ox-checkout__muted">{t('checkout.pickupInstructions')}</p>
                         <div className="ox-checkout__fields">
                           <label className="ox-checkout__field">
                             <span>{t('checkout.pickupWindowStart')}</span>
-                            <input type="datetime-local" value={pickupWindow.start} onChange={(e) => edit({ pickupWindow: { ...pickupWindow, start: e.target.value } })} />
+                            <input type="datetime-local" value={pickupWindow.start} aria-invalid={!derived.prerequisites.complete} aria-describedby={!derived.prerequisites.complete ? 'ox-checkout-pickup-error' : undefined} onChange={(e) => edit({ pickupWindow: { ...pickupWindow, start: e.target.value } })} />
                           </label>
                           <label className="ox-checkout__field">
                             <span>{t('checkout.pickupWindowEnd')}</span>
-                            <input type="datetime-local" value={pickupWindow.end} onChange={(e) => edit({ pickupWindow: { ...pickupWindow, end: e.target.value } })} />
+                            <input type="datetime-local" value={pickupWindow.end} aria-invalid={!derived.prerequisites.complete} aria-describedby={!derived.prerequisites.complete ? 'ox-checkout-pickup-error' : undefined} onChange={(e) => edit({ pickupWindow: { ...pickupWindow, end: e.target.value } })} />
                           </label>
                         </div>
+                        {!derived.prerequisites.complete && (
+                          <p id="ox-checkout-pickup-error" className="ox-checkout__error" role="alert">{t('checkout.pickupWindowInvalid')}</p>
+                        )}
                         {intent?.pickupCode && (
                           <p><strong>{t('checkout.pickupCode', { code: intent.pickupCode })}</strong></p>
                         )}
@@ -716,6 +783,7 @@ function CheckoutPageContent() {
                           </li>
                         ))}
                       </ul>
+                      {fulfillmentMethod === 'pickup' && pickupLocationList(true)}
                       {!cardPaid && (
                         <div className="ox-checkout__promo">
                           <label className="ox-checkout__field" htmlFor="ox-checkout-promo">
@@ -733,8 +801,14 @@ function CheckoutPageContent() {
                               aria-describedby="ox-checkout-promo-hint"
                             />
                           </label>
+                          {inputs.promoCode.trim() && (
+                            <button type="button" className="ox-checkout__ghost" onClick={applyPromo} disabled={promoBusy || cardPaying || cardConfirmed} data-track-private>
+                              {t('checkout.promoApply')}
+                            </button>
+                          )}
+                          {promoError && <p className="ox-checkout__error" role="alert">{promoError}</p>}
                           <p id="ox-checkout-promo-hint" className="ox-checkout__promo-hint" role="status">
-                            {discountCents > 0 && intent
+                            {discountCents > 0 && (intent || previewDiscount)
                               ? t('checkout.promoApplied', { amount: money(discountCents) })
                               : inputs.promoCode
                                 ? t('checkout.promoPending')
@@ -797,6 +871,10 @@ function CheckoutPageContent() {
                           <span className="k">{t('bonusTender.summaryLine')}</span>
                           <span className="v">{bonusAppliedCents > 0 ? `-${money(bonusAppliedCents)}` : t('checkout.bonusNone')}</span>
                         </div>
+                        <div className="ox-checkout__row">
+                          <span className="k">{t('checkout.creditTenderTitle')}</span>
+                          <span className="v">{creditAppliedCents > 0 ? `-${money(creditAppliedCents)}` : t('checkout.creditTenderNone')}</span>
+                        </div>
                       </div>
                       <div className="ox-checkout__total">
                         <span className="k">{t('checkout.total')}</span>
@@ -818,7 +896,17 @@ function CheckoutPageContent() {
                         </div>
                       )}
                       <div className="ox-checkout__credit">
-                        <h3>{t('checkout.creditTitle')}</h3>
+                        <h3>{t('checkout.creditTenderTitle')}</h3>
+                        {creditAvailableMinor > 0 ? (
+                          <>
+                            <p>{t('checkout.creditTenderAvailable', { amount: money(creditAvailableMinor) })}</p>
+                            <label>
+                              <input type="checkbox" checked={credit.useCredit} disabled={cardPaying || cardConfirmed}
+                                onChange={(e) => edit({ credit: { useCredit: e.target.checked } })} data-track-private />
+                              {' '}{t('checkout.creditTenderUse')}
+                            </label>
+                          </>
+                        ) : <p>{t('checkout.creditTenderUnavailable')}</p>}
                         <p>{bonusAppliedCents > 0
                           ? t('bonusTender.summaryLine')
                           : t('checkout.creditNone')}</p>
@@ -884,20 +972,13 @@ function CheckoutPageContent() {
         sourceLabel={orderDetails?.cartId ? `${t('checkout.cartCheckout')} · ${orderDetails.cartId}` : t('checkout.cartCheckout')}
         amountCents={manualQuote && manualQuote.snapshotHash === session.snapshotHash
           ? manualQuote.discountedTotal : totalCents}
-        promoCode={inputs.promoCode || null}
+        promoCode={inputs.promoCode.trim() || null}
         promoDiscountCents={manualQuote && manualQuote.snapshotHash === session.snapshotHash
           ? manualQuote.discount : null}
         checkoutBody={{
           fulfillmentMethod,
-          ...(fulfillmentMethod === 'shipping'
-            ? { shippingAddress: { ...address, country: address.country.trim().toUpperCase() } }
-            : {}),
-          ...(fulfillmentMethod === 'pickup' && pickupWindow.start
-            ? {
-                pickupWindowStart: new Date(pickupWindow.start).toISOString(),
-                pickupWindowEnd: new Date(pickupWindow.end).toISOString(),
-              }
-            : {}),
+          ...(fulfillmentMethod === 'shipping' ? shippingAddressPayload(inputs) : {}),
+          ...pickupWindowPayload(inputs),
         }}
         currencyCode={checkoutCurrency}
         payerId={null}
