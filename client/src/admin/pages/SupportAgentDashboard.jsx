@@ -115,29 +115,29 @@ function MissedConversationCard({ conversation, onUpdated }) {
               <Mail size={14} /> {conversation.customer_email}
             </a>
           ) : (
-            <div className="mt-2 text-sm text-gray-500">{t('adminSupportAgentDashboard.noVerifiedEmail')}</div>
+            <div className="mt-2 text-sm text-fg-gray-muted">{t('adminSupportAgentDashboard.noVerifiedEmail')}</div>
           )}
           <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
             <div>
-              <dt className="text-xs uppercase tracking-wider text-gray-600">{t('adminSupportAgentDashboard.labelRequested')}</dt>
+              <dt className="text-xs uppercase tracking-wider text-fg-gray">{t('adminSupportAgentDashboard.labelRequested')}</dt>
               <dd className="mt-1 text-gray-700 dark:text-gray-300">{formatDateTime(conversation.created_at, t('adminSupportAgentDashboard.notAvailable'))}</dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-wider text-gray-600">{t('adminSupportAgentDashboard.labelWaitEnded')}</dt>
+              <dt className="text-xs uppercase tracking-wider text-fg-gray">{t('adminSupportAgentDashboard.labelWaitEnded')}</dt>
               <dd className="mt-1 text-gray-700 dark:text-gray-300">{formatDateTime(conversation.live_wait_ended_at, t('adminSupportAgentDashboard.notAvailable'))}</dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-wider text-gray-600">{t('adminSupportAgentDashboard.labelStatus')}</dt>
+              <dt className="text-xs uppercase tracking-wider text-fg-gray">{t('adminSupportAgentDashboard.labelStatus')}</dt>
               <dd className="mt-1 capitalize text-gray-700 dark:text-gray-300">{String(conversation.status || '').replaceAll('_', ' ')}</dd>
             </div>
           </dl>
           <div className="mt-4 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 p-4">
-            <div className="text-xs uppercase tracking-wider text-gray-600">{t('adminSupportAgentDashboard.labelLatestMessage')}</div>
+            <div className="text-xs uppercase tracking-wider text-fg-gray">{t('adminSupportAgentDashboard.labelLatestMessage')}</div>
             <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-gray-700 dark:text-gray-300">
               {conversation.last_message || t('adminSupportAgentDashboard.noMessageProvided')}
             </p>
           </div>
-          <div className="mt-3 break-all font-mono text-[11px] text-gray-600">
+          <div className="mt-3 break-all font-mono text-[11px] text-fg-gray">
             {t('adminSupportAgentDashboard.conversationId', { id: conversation.id })}
           </div>
         </div>
@@ -145,7 +145,7 @@ function MissedConversationCard({ conversation, onUpdated }) {
           type="button"
           onClick={() => setShowEmail((value) => !value)}
           disabled={!conversation.customer_email}
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-500 disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-solid-orange px-4 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:cursor-not-allowed disabled:opacity-85"
         >
           <Mail size={15} /> {showEmail ? t('adminSupportAgentDashboard.closeEmail') : t('adminSupportAgentDashboard.emailCustomer')}
         </button>
@@ -154,26 +154,26 @@ function MissedConversationCard({ conversation, onUpdated }) {
       {showEmail && (
         <form onSubmit={sendFollowUp} className="mt-5 space-y-3 border-t border-gray-200 dark:border-gray-800 pt-5">
           <div>
-            <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-gray-500">{t('adminSupportAgentDashboard.labelTo')}</label>
+            <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-fg-gray-muted">{t('adminSupportAgentDashboard.labelTo')}</label>
             <input
               value={conversation.customer_email}
               readOnly
-              className="w-full rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 px-4 py-3 text-sm text-gray-600 dark:text-gray-400"
+              className="w-full rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 px-4 py-3 text-sm text-fg-gray dark:text-gray-400"
             />
           </div>
           <div>
-            <label htmlFor={`subject-${conversation.id}`} className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-gray-500">{t('adminSupportAgentDashboard.labelSubject')}</label>
+            <label htmlFor={`subject-${conversation.id}`} className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-fg-gray-muted">{t('adminSupportAgentDashboard.labelSubject')}</label>
             <input
               id={`subject-${conversation.id}`}
               value={subject}
               onChange={(event) => setSubject(event.target.value)}
               maxLength={200}
               required
-              className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-4 py-3 text-sm text-gray-900 dark:text-white focus:border-orange-500 focus:outline-none"
+              className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-4 py-3 text-sm text-gray-900 dark:text-white focus:border-line-orange-500 focus:outline-none"
             />
           </div>
           <div>
-            <label htmlFor={`message-${conversation.id}`} className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-gray-500">{t('adminSupportAgentDashboard.labelMessage')}</label>
+            <label htmlFor={`message-${conversation.id}`} className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-fg-gray-muted">{t('adminSupportAgentDashboard.labelMessage')}</label>
             <textarea
               id={`message-${conversation.id}`}
               value={content}
@@ -181,15 +181,15 @@ function MissedConversationCard({ conversation, onUpdated }) {
               maxLength={5000}
               rows={6}
               required
-              className="w-full resize-y rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-4 py-3 text-sm leading-6 text-gray-900 dark:text-white focus:border-orange-500 focus:outline-none"
+              className="w-full resize-y rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-4 py-3 text-sm leading-6 text-gray-900 dark:text-white focus:border-line-orange-500 focus:outline-none"
             />
           </div>
           <div className="flex items-center justify-between gap-4">
-            <p className="text-xs text-gray-600">{t('adminSupportAgentDashboard.emailRecordedNote')}</p>
+            <p className="text-xs text-fg-gray">{t('adminSupportAgentDashboard.emailRecordedNote')}</p>
             <button
               type="submit"
               disabled={sending || !subject.trim() || !content.trim()}
-              className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-500 disabled:opacity-40"
+              className="inline-flex items-center gap-2 rounded-xl bg-solid-orange px-4 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:opacity-85"
             >
               {sending ? <RefreshCw size={15} className="animate-spin" /> : <Send size={15} />}
               {sending ? t('adminSupportAgentDashboard.sending') : t('adminSupportAgentDashboard.sendEmail')}
@@ -233,7 +233,7 @@ export default function SupportAgentDashboard() {
     return (
       <SupportPageShell>
         <div className="flex min-h-[70vh] items-center justify-center">
-          <div className="h-10 w-10 animate-spin rounded-full border-4 border-orange-500 border-t-transparent" />
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-line-orange-500 border-t-transparent" />
         </div>
       </SupportPageShell>
     );
@@ -324,7 +324,7 @@ export default function SupportAgentDashboard() {
                       <div className={`h-3 w-3 rounded-full ${agent.live_ready ? 'bg-green-500 shadow-[0_0_12px_rgba(34,197,94,0.5)]' : 'bg-amber-500'}`} />
                       <div>
                         <div className="text-sm font-semibold text-gray-900 dark:text-white">{agent.name}</div>
-                        <div className="mt-1 text-xs text-gray-500">{agent.role}</div>
+                        <div className="mt-1 text-xs text-fg-gray-muted">{agent.role}</div>
                       </div>
                     </div>
                     <SupportTag tone={agent.live_ready ? 'orange' : 'default'}>{agent.live_ready ? t('adminSupportAgentDashboard.activeChats', { count: agent.active_chats || 0 }) : (agent.availability_reason || t('adminSupportAgentDashboard.notLiveReady')).replaceAll('_', ' ')}</SupportTag>
@@ -352,11 +352,11 @@ export default function SupportAgentDashboard() {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="text-sm font-semibold text-gray-900 dark:text-white">{conv.customer_name}</div>
-                      <div className="mt-1 text-xs text-gray-500">{conv.agent_name}</div>
+                      <div className="mt-1 text-xs text-fg-gray-muted">{conv.agent_name}</div>
                     </div>
                     <SupportTag tone="blue">{formatDuration(conv.duration_seconds)}</SupportTag>
                   </div>
-                  <div className="mt-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 px-3 py-2 text-sm leading-6 text-gray-600 dark:text-gray-400">
+                  <div className="mt-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 px-3 py-2 text-sm leading-6 text-fg-gray dark:text-gray-400">
                     {conv.last_message || t('adminSupportAgentDashboard.noPreview')}
                   </div>
                 </div>
@@ -399,7 +399,7 @@ export default function SupportAgentDashboard() {
               <Activity size={15} className="text-fg-orange" />
               {t('adminSupportAgentDashboard.pulseQueue')}
             </div>
-            <div className="mt-2 text-sm leading-6 text-gray-500">
+            <div className="mt-2 text-sm leading-6 text-fg-gray-muted">
               {t('adminSupportAgentDashboard.pulseQueueBody')}
             </div>
           </div>
@@ -408,7 +408,7 @@ export default function SupportAgentDashboard() {
               <Clock size={15} className="text-fg-blue" />
               {t('adminSupportAgentDashboard.pulseResponse')}
             </div>
-            <div className="mt-2 text-sm leading-6 text-gray-500">
+            <div className="mt-2 text-sm leading-6 text-fg-gray-muted">
               {t('adminSupportAgentDashboard.pulseResponseBody')}
             </div>
           </div>
@@ -417,7 +417,7 @@ export default function SupportAgentDashboard() {
               <TrendingUp size={15} className="text-fg-green" />
               {t('adminSupportAgentDashboard.pulseResolution')}
             </div>
-            <div className="mt-2 text-sm leading-6 text-gray-500">
+            <div className="mt-2 text-sm leading-6 text-fg-gray-muted">
               {t('adminSupportAgentDashboard.pulseResolutionBody')}
             </div>
           </div>

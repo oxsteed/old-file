@@ -87,7 +87,7 @@ export default function DestructiveConfirmDialog({
                 {description ? (
                   <p
                     id="destructive-confirm-description"
-                    className="mt-2 text-sm text-gray-600 dark:text-gray-300"
+                    className="mt-2 text-sm text-fg-gray dark:text-gray-300"
                   >
                     {description}
                   </p>
@@ -131,7 +131,7 @@ export default function DestructiveConfirmDialog({
                 type="button"
                 disabled={!typeOk}
                 onClick={onConfirm}
-                className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50" data-track-private
+                className="rounded-md bg-solid-red px-4 py-2 text-sm font-medium text-on-solid hover:bg-solid-red-hover disabled:cursor-not-allowed disabled:opacity-85" data-track-private
               >
                 {confirmLabel || t('destructiveConfirm.confirm')}
               </button>

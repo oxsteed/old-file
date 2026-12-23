@@ -52,20 +52,20 @@ export default function CountrySettings() {
         onClick={() => selectable && choose(entry)}
         className={`w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl border text-left transition ${
           isSelected
-            ? 'border-orange-500/50 bg-orange-500/10'
-            : 'border-gray-800 bg-gray-900'
-        } ${selectable ? 'hover:border-gray-600 cursor-pointer' : 'opacity-60 cursor-default'}`}
+            ? 'border-line-orange-500/85 bg-orange-500/10'
+            : 'border-line-gray-800 bg-surf-gray-900'
+        } ${selectable ? 'hover:border-line-gray-600 cursor-pointer' : 'opacity-60 cursor-default'}`}
         aria-pressed={isSelected} data-track="ui.67aa023f55.1"
       >
-        <span className="text-2xl w-11 h-11 flex items-center justify-center rounded-xl bg-gray-800 shrink-0">
+        <span className="text-2xl w-11 h-11 flex items-center justify-center rounded-xl bg-surf-gray-800 shrink-0">
           {entry.flag_emoji || '🌍'}
         </span>
         <span className="flex-1 min-w-0">
-          <span className={`block text-sm font-bold ${selectable ? 'text-white' : 'text-fg-gray-muted'}`}>
+          <span className={`block text-sm font-bold ${selectable ? 'text-fg-white' : 'text-fg-gray-muted'}`}>
             {entry.name}
           </span>
           {Array.isArray(entry.locales) && entry.locales.length > 0 && (
-            <span className="block text-[11px] text-gray-500 font-medium mt-0.5">
+            <span className="block text-[11px] text-fg-gray-muted font-medium mt-0.5">
               {entry.locales.map((l) => l.toUpperCase()).join(' · ')}
             </span>
           )}
@@ -82,14 +82,14 @@ export default function CountrySettings() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white flex flex-col">
+    <div className="min-h-screen bg-surf-gray-950 text-fg-white flex flex-col">
       <Navbar />
 
       <main className="flex-1">
         <div className="max-w-2xl mx-auto px-4 py-10">
           <Link
             to="/dashboard"
-            className="inline-flex items-center gap-2 text-fg-gray-muted hover:text-white mb-8 transition text-sm"
+            className="inline-flex items-center gap-2 text-fg-gray-muted hover:text-fg-white mb-8 transition text-sm"
           >
             <ArrowLeft size={16} />
             {t('common.goBack')}
@@ -100,7 +100,7 @@ export default function CountrySettings() {
               <Globe size={20} className="text-fg-orange-muted" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-white">{t('country.title')}</h1>
+              <h1 className="text-2xl font-bold text-fg-white">{t('country.title')}</h1>
               <p className="text-sm text-fg-gray-muted mt-0.5">{t('country.subtitle')}</p>
             </div>
           </div>
@@ -129,7 +129,7 @@ export default function CountrySettings() {
                     {t('country.comingSoon')}
                   </h2>
                   <div className="space-y-2.5">{comingSoon.map((c) => row(c, false))}</div>
-                  <p className="text-xs text-gray-500 mt-3">{t('country.comingSoonHint')}</p>
+                  <p className="text-xs text-fg-gray-muted mt-3">{t('country.comingSoonHint')}</p>
                 </section>
               )}
             </div>

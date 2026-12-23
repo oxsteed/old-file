@@ -269,7 +269,7 @@ export default function ContinuityIntakeRequestPage() {
                 />
               </div>
             </div>
-            <div className="mt-4 rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-4 text-sm text-fg-gray">
+            <div className="mt-4 rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-4 text-sm text-fg-gray">
               <p><strong>{t('continuityIntakePage.form.labels.trustSignals')}</strong> {(workspace?.settings?.trust_artifacts || []).join(', ') || t('continuityIntakePage.form.fallbacks.configuredInsideHub')}</p>
               <p className="mt-3"><strong>{t('continuityIntakePage.form.labels.prepExpectations')}</strong> {workspace?.settings?.prep_expectations || t('continuityIntakePage.form.fallbacks.configuredInsideHub')}</p>
             </div>

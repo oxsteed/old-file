@@ -51,7 +51,7 @@ const delta = (cur, prev) => {
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 function Skeleton({ className = '' }) {
-  return <div className={`animate-pulse rounded bg-gray-800 ${className}`} />;
+  return <div className={`animate-pulse rounded bg-surf-gray-800 ${className}`} />;
 }
 
 function DeltaBadge({ value }) {
@@ -68,11 +68,11 @@ function DeltaBadge({ value }) {
 
 function KpiCard({ icon: Icon, label, value, sub, deltaPct, loading, accent = 'emerald' }) {
   const colors = {
-    emerald: 'text-fg-emerald-muted bg-emerald-500/10 border-emerald-500/20',
-    orange: 'text-fg-orange-muted  bg-orange-500/10  border-orange-500/20',
-    blue: 'text-fg-blue-muted    bg-blue-500/10    border-blue-500/20',
-    purple: 'text-fg-purple-muted  bg-purple-500/10  border-purple-500/20',
-    rose: 'text-fg-rose-muted    bg-rose-500/10    border-rose-500/20',
+    emerald: 'text-fg-emerald-muted bg-emerald-500/10 border-line-emerald-500/55',
+    orange: 'text-fg-orange-muted  bg-orange-500/10  border-line-orange-500/55',
+    blue: 'text-fg-blue-muted    bg-blue-500/10    border-line-blue-500/55',
+    purple: 'text-fg-purple-muted  bg-purple-500/10  border-line-purple-500/55',
+    rose: 'text-fg-rose-muted    bg-rose-500/10    border-line-rose-500/55',
   };
   const c = colors[accent] ?? colors.emerald;
   return (
@@ -83,7 +83,7 @@ function KpiCard({ icon: Icon, label, value, sub, deltaPct, loading, accent = 'e
       </div>
       {loading
         ? <Skeleton className="h-7 w-24" />
-        : <p className="text-2xl font-bold text-white">{value}</p>
+        : <p className="text-2xl font-bold text-fg-white">{value}</p>
       }
       {!loading && (
         <div className="flex items-center gap-2">
@@ -97,7 +97,7 @@ function KpiCard({ icon: Icon, label, value, sub, deltaPct, loading, accent = 'e
 
 // Simple SVG bar chart (no deps)
 function MiniBarChart({ data = [], height = 64, emptyLabel }) {
-  if (!data.length) return <p className="text-xs text-gray-600 text-center py-4">{emptyLabel}</p>;
+  if (!data.length) return <p className="text-xs text-fg-gray text-center py-4">{emptyLabel}</p>;
   const maxVal = Math.max(...data.map(d => d.value), 1);
   return (
     <svg viewBox={`0 0 ${data.length * 24} ${height}`} className="w-full" preserveAspectRatio="none">
@@ -123,7 +123,7 @@ function MiniBarChart({ data = [], height = 64, emptyLabel }) {
 
 // Multi-series area chart (SVG, no deps)
 function AreaChart({ rows = [], height = 120, noDataLabel, series }) {
-  if (!rows.length) return <p className="text-xs text-gray-600 text-center py-4">{noDataLabel}</p>;
+  if (!rows.length) return <p className="text-xs text-fg-gray text-center py-4">{noDataLabel}</p>;
   const w = 600; const h = height;
   const maxVal = Math.max(...rows.flatMap(r => series.map(s => Number(r[s.key] ?? 0))), 1);
   const xStep = w / Math.max(rows.length - 1, 1);
@@ -186,7 +186,7 @@ function PipelineRow({ status, count, total, labels }) {
     archived: { color: 'bg-gray-500', icon: GitBranch },
   };
   const known = Object.prototype.hasOwnProperty.call(cfg, status);
-  const c = known ? cfg[status] : { color: 'bg-gray-600', icon: GitBranch };
+  const c = known ? cfg[status] : { color: 'bg-surf-gray-600', icon: GitBranch };
   const Icon = c.icon;
   const barW = total > 0 ? Math.round((count / total) * 100) : 0;
   const label = (known && labels[status]) || labels.unknown;
@@ -195,10 +195,10 @@ function PipelineRow({ status, count, total, labels }) {
     <div className="flex items-center gap-3">
       <Icon size={14} className="text-fg-gray-muted shrink-0" />
       <p className="text-sm leading-tight text-fg-gray w-32 shrink-0">{label}</p>
-      <div className="flex-1 h-1.5 rounded-full bg-gray-800">
+      <div className="flex-1 h-1.5 rounded-full bg-surf-gray-800">
         <div className={`h-full rounded-full ${c.color}`} style={{ width: `${barW}%` }} />
       </div>
-      <p className="text-sm font-semibold text-white w-6 text-right">{count}</p>
+      <p className="text-sm font-semibold text-fg-white w-6 text-right">{count}</p>
     </div>
   );
 }
@@ -210,7 +210,7 @@ function PipelineRow({ status, count, total, labels }) {
 function DatasetRecoveryNote({ dataset }) {
   const { t } = useTranslation();
   return (
-    <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
+    <div className="rounded-xl border border-line-amber-500/65 bg-amber-500/10 p-3">
       <p className="text-xs text-fg-gray leading-relaxed">
         {t('investorDashboard.datasetRecovery.copy', { dataset: t(`investorDashboard.entityReporting.datasets.labels.${dataset}`) })}
       </p>
@@ -357,7 +357,7 @@ export default function InvestorDashboardPage() {
 
   return (
     <PageShell>
-      <div className="min-h-screen bg-gray-950 text-white px-4 py-8 md:px-8">
+      <div className="min-h-screen bg-surf-gray-950 text-fg-white px-4 py-8 md:px-8">
         <div className="max-w-7xl mx-auto space-y-6">
 
           {/* ── Header ─────────────────────────────────────────────── */}
@@ -368,15 +368,15 @@ export default function InvestorDashboardPage() {
             </div>
             <div className="flex items-center gap-2">
               {/* Period selector */}
-              <div className="flex rounded-xl bg-gray-900 border border-gray-800 overflow-hidden text-sm">
+              <div className="flex rounded-xl bg-surf-gray-900 border border-line-gray-800 overflow-hidden text-sm">
                 {periods.map((p) => (
                   <button
                     key={p.key}
                     onClick={() => setPeriod(p.key)}
                     className={`px-3 py-1.5 transition-colors ${
                       period === p.key
-                        ? 'bg-emerald-600 text-white font-semibold'
-                        : 'text-fg-gray-muted hover:text-white'
+                        ? 'bg-solid-emerald text-on-solid font-semibold'
+                        : 'text-fg-gray-muted hover:text-fg-white'
                     }`} data-track="ui.183b878c73.1"
                   >
                     {p.label}
@@ -385,7 +385,7 @@ export default function InvestorDashboardPage() {
               </div>
               <button
                 onClick={() => load(period)}
-                className="p-2 rounded-xl bg-gray-900 border border-gray-800 text-fg-gray-muted hover:text-white"
+                className="p-2 rounded-xl bg-surf-gray-900 border border-line-gray-800 text-fg-gray-muted hover:text-fg-white"
                 title={t('investorDashboard.actions.refresh')} data-track="ui.183b878c73.2"
               >
                 <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
@@ -397,8 +397,8 @@ export default function InvestorDashboardPage() {
               what is missing and where to re-apply, instead of the bare
               server message. Any other load failure stays a plain error. */}
           {error && (errorCode === 'investor_audience_required' || errorCode === 'access_required' || errorCode === 'investor_dataset_not_granted') ? (
-            <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
-              <p className="text-sm font-semibold text-white">{t('investorDashboard.scopeRecovery.title')}</p>
+            <div className="rounded-2xl border border-line-amber-500/75 bg-amber-500/10 p-4">
+              <p className="text-sm font-semibold text-fg-white">{t('investorDashboard.scopeRecovery.title')}</p>
               <p className="mt-1 text-sm text-fg-gray leading-relaxed">
                 {errorDataset
                   ? t('investorDashboard.scopeRecovery.copyDataset', { dataset: t(`investorDashboard.entityReporting.datasets.labels.${errorDataset}`) })
@@ -409,15 +409,15 @@ export default function InvestorDashboardPage() {
               </Link>
             </div>
           ) : error ? (
-            <div className="rounded-xl bg-red-500/10 border border-red-500/20 text-fg-red-muted text-sm p-3">
+            <div className="rounded-xl bg-red-500/10 border border-line-red-500/55 text-fg-red-muted text-sm p-3">
               {error}
             </div>
           ) : null}
 
           {/* Slice 5g, 731: reporting-only mode copy. */}
           {reportingOnly && (
-            <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
-              <p className="text-sm font-semibold text-white">{t('investorDashboard.reportingOnly.title')}</p>
+            <div className="rounded-2xl border border-line-amber-500/75 bg-amber-500/10 p-4">
+              <p className="text-sm font-semibold text-fg-white">{t('investorDashboard.reportingOnly.title')}</p>
               <p className="mt-1 text-sm text-fg-gray leading-relaxed">{t('investorDashboard.reportingOnly.copy')}</p>
               <Link to="/invest" className="mt-2 inline-block text-sm font-semibold text-fg-orange-muted hover:text-fg-orange">
                 {t('investorDashboard.reportingOnly.action')}
@@ -449,8 +449,8 @@ export default function InvestorDashboardPage() {
             <p className="text-xs text-fg-gray-muted">{t('investorDashboard.freshness.current', { date: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(kpiFreshness.computedAt)) })}</p>
           )}
           {!loading && kpiFreshness?.state === 'partial' && (
-            <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
-              <p className="text-sm font-semibold text-white">{t('investorDashboard.freshness.partialTitle')}</p>
+            <div className="rounded-2xl border border-line-amber-500/75 bg-amber-500/10 p-4">
+              <p className="text-sm font-semibold text-fg-white">{t('investorDashboard.freshness.partialTitle')}</p>
               <p className="mt-1 text-sm text-fg-gray leading-relaxed">
                 {t('investorDashboard.freshness.partialCopy', { sources: (kpiFreshness.unavailableSources ?? []).map((source) => t(`investorDashboard.freshness.sources.${source}`)).join(', ') })}
               </p>
@@ -491,10 +491,10 @@ export default function InvestorDashboardPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
 
             {/* Revenue chart */}
-            <div className="lg:col-span-2 rounded-2xl border border-gray-800 bg-gray-900 p-5">
+            <div className="lg:col-span-2 rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-5">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="font-semibold text-sm text-fg-gray-strong">{t('investorDashboard.charts.revenueBySource')}</h2>
-                <BarChart2 size={15} className="text-gray-500" />
+                <BarChart2 size={15} className="text-fg-gray-muted" />
               </div>
               {loading
                 ? <Skeleton className="h-28 w-full" />
@@ -512,10 +512,10 @@ export default function InvestorDashboardPage() {
             </div>
 
             {/* Franchise pipeline */}
-            <div className="rounded-2xl border border-gray-800 bg-gray-900 p-5">
+            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-5">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="font-semibold text-sm text-fg-gray-strong">{t('investorDashboard.pipeline.title')}</h2>
-                <GitBranch size={15} className="text-gray-500" />
+                <GitBranch size={15} className="text-fg-gray-muted" />
               </div>
               {/* G-45: franchise pipeline is scoped to the investor's positions. */}
               {!loading && franchise?.scope?.type === 'position' && (
@@ -542,12 +542,12 @@ export default function InvestorDashboardPage() {
                           labels={pipelineLabels}
                         />
                       ))}
-                      <p className="text-xs text-gray-500 pt-1">
+                      <p className="text-xs text-fg-gray-muted pt-1">
                         {t('investorDashboard.pipeline.total', { count: fmt(franchise.total) })}
                       </p>
                     </div>
                   )
-                  : <p className="text-xs text-gray-600">{t('investorDashboard.pipeline.empty')}</p>
+                  : <p className="text-xs text-fg-gray">{t('investorDashboard.pipeline.empty')}</p>
               }
             </div>
           </div>
@@ -556,10 +556,10 @@ export default function InvestorDashboardPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
 
             {/* Weekly job trend */}
-            <div className="rounded-2xl border border-gray-800 bg-gray-900 p-5">
+            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-5">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="font-semibold text-sm text-fg-gray-strong">{t('investorDashboard.trends.weekly')}</h2>
-                <TrendingUp size={15} className="text-gray-500" />
+                <TrendingUp size={15} className="text-fg-gray-muted" />
               </div>
               {loading
                 ? <Skeleton className="h-16 w-full" />
@@ -568,7 +568,7 @@ export default function InvestorDashboardPage() {
                 : <MiniBarChart data={weeklyBars} height={64} emptyLabel={t('investorDashboard.noData')} />
               }
               {!loading && datasetAllowed('supply_demand') && (
-                <div className="mt-2 flex items-center justify-between text-xs text-gray-500">
+                <div className="mt-2 flex items-center justify-between text-xs text-fg-gray-muted">
                   <span>{t('investorDashboard.trends.helpersAvailableNow', { count: fmt(supDem?.helpers_available) })}</span>
                   <span>{t('investorDashboard.trends.listed', { count: fmt(supDem?.helpers_listed) })}</span>
                 </div>
@@ -576,10 +576,10 @@ export default function InvestorDashboardPage() {
             </div>
 
             {/* Top categories */}
-            <div className="lg:col-span-2 rounded-2xl border border-gray-800 bg-gray-900 p-5">
+            <div className="lg:col-span-2 rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-5">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="font-semibold text-sm text-fg-gray-strong">{t('investorDashboard.charts.topCategories')}</h2>
-                <Zap size={15} className="text-gray-500" />
+                <Zap size={15} className="text-fg-gray-muted" />
               </div>
               {loading
                 ? <div className="space-y-2">{[1, 2, 3].map(i => <Skeleton key={i} className="h-4" />)}</div>
@@ -589,7 +589,7 @@ export default function InvestorDashboardPage() {
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
-                        <tr className="text-xs text-gray-500 border-b border-gray-800">
+                        <tr className="text-xs text-fg-gray-muted border-b border-line-gray-800">
                           <th className="text-left pb-2 font-normal">{t('investorDashboard.charts.table.category')}</th>
                           <th className="text-right pb-2 font-normal">{t('investorDashboard.charts.table.jobs')}</th>
                           <th className="text-right pb-2 font-normal">{t('investorDashboard.charts.table.completed')}</th>
@@ -598,7 +598,7 @@ export default function InvestorDashboardPage() {
                       </thead>
                       <tbody>
                         {(supDem?.categories ?? []).slice(0, 8).map(cat => (
-                          <tr key={cat.category} className="border-b border-gray-800/50">
+                          <tr key={cat.category} className="border-b border-line-gray-800/72">
                             <td className="py-1.5 text-fg-gray-strong">{cat.category}</td>
                             <td className="py-1.5 text-right text-fg-gray">{fmt(cat.total)}</td>
                             <td className="py-1.5 text-right text-fg-emerald-muted">{fmt(cat.completed)}</td>
@@ -607,7 +607,7 @@ export default function InvestorDashboardPage() {
                         ))}
                         {!(supDem?.categories?.length) && (
                           <tr>
-                            <td colSpan={4} className="py-4 text-center text-xs text-gray-600">{t('investorDashboard.charts.noCategoryData')}</td>
+                            <td colSpan={4} className="py-4 text-center text-xs text-fg-gray">{t('investorDashboard.charts.noCategoryData')}</td>
                           </tr>
                         )}
                       </tbody>
@@ -619,7 +619,7 @@ export default function InvestorDashboardPage() {
           </div>
 
           {/* ── User health summary ─────────────────────────────────── */}
-          <div className="rounded-2xl border border-gray-800 bg-gray-900 p-5">
+          <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-5">
             <h2 className="font-semibold text-sm text-fg-gray-strong mb-4">{t('investorDashboard.users.title')}</h2>
             {loading
               ? <div className="grid grid-cols-2 md:grid-cols-4 gap-3">{[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-12" />)}</div>
@@ -631,9 +631,9 @@ export default function InvestorDashboardPage() {
                     { label: t('investorDashboard.users.helpers'), value: fmt(k.total_helpers) },
                     { label: t('investorDashboard.users.verifiedUsers'), value: fmt(k.verified_users) },
                   ].map(item => (
-                    <div key={item.label} className="rounded-xl bg-gray-800/50 p-3">
-                      <p className="text-xs text-gray-500 mb-0.5">{item.label}</p>
-                      <p className="text-lg font-bold text-white">{item.value}</p>
+                    <div key={item.label} className="rounded-xl bg-surf-gray-800/50 p-3">
+                      <p className="text-xs text-fg-gray-muted mb-0.5">{item.label}</p>
+                      <p className="text-lg font-bold text-fg-white">{item.value}</p>
                     </div>
                   ))}
                 </div>

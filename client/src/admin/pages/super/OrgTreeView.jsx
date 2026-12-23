@@ -59,13 +59,13 @@ function TreeNode({ node, depth, ancestors, expandCmd, forceOpen }) {
   return (
     <div>
       <div
-        className="flex items-center gap-2 py-1.5 pr-2 rounded-lg hover:bg-gray-950"
+        className="flex items-center gap-2 py-1.5 pr-2 rounded-lg hover:bg-surf-gray-950"
         style={{ paddingLeft: `${depth * 22 + 8}px` }}
       >
         {hasKids ? (
           <button
             onClick={() => setOpen((o) => !o)}
-            className="text-gray-500 hover:text-fg-gray flex-shrink-0"
+            className="text-fg-gray-muted hover:text-fg-gray flex-shrink-0"
             aria-label={isOpen ? t('adminOrgChart.collapse') : t('adminOrgChart.expand')}
             aria-expanded={isOpen}
           >
@@ -82,12 +82,12 @@ function TreeNode({ node, depth, ancestors, expandCmd, forceOpen }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">
             {node.is_csuite && <Crown size={12} className="text-fg-yellow-muted flex-shrink-0" />}
-            <span className="text-white text-sm font-medium truncate">{node.name}</span>
-            <span className="text-[10px] text-gray-500 flex-shrink-0">
+            <span className="text-fg-white text-sm font-medium truncate">{node.name}</span>
+            <span className="text-[10px] text-fg-gray-muted flex-shrink-0">
               {t('adminOrgChart.level', { level: node.seniority_level })}
             </span>
           </div>
-          <div className="text-xs text-gray-500 truncate">
+          <div className="text-xs text-fg-gray-muted truncate">
             {assignee ? (
               <span className="inline-flex items-center gap-1.5">
                 {assignee.profile_photo_url ? (
@@ -97,14 +97,14 @@ function TreeNode({ node, depth, ancestors, expandCmd, forceOpen }) {
                     className="w-4 h-4 rounded-full object-cover inline"
                   />
                 ) : (
-                  <span className="w-4 h-4 rounded-full bg-gray-700 text-fg-gray text-[8px] font-semibold inline-flex items-center justify-center">
+                  <span className="w-4 h-4 rounded-full bg-surf-gray-700 text-fg-gray text-[8px] font-semibold inline-flex items-center justify-center">
                     {initials}
                   </span>
                 )}
                 <span className="text-fg-gray-muted">{personName(assignee)}</span>
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 text-gray-600">
+              <span className="inline-flex items-center gap-1 text-fg-gray">
                 <UserX size={11} /> {t('adminOrgChart.vacant')}
                 <Link
                   to="/admin/corporate/assignments"
@@ -177,9 +177,9 @@ export default function OrgTreeView({ titles }) {
 
   if (!roots.length && !searching) {
     return (
-      <div className="bg-gray-900 border border-gray-800 rounded-xl p-10 text-center">
+      <div className="bg-surf-gray-900 border border-line-gray-800 rounded-xl p-10 text-center">
         <p className="text-fg-gray font-medium mb-1">{t('adminOrgChart.emptyTitle')}</p>
-        <p className="text-gray-500 text-sm">{t('adminOrgChart.emptyBody')}</p>
+        <p className="text-fg-gray-muted text-sm">{t('adminOrgChart.emptyBody')}</p>
       </div>
     );
   }
@@ -212,7 +212,7 @@ export default function OrgTreeView({ titles }) {
           <button
             type="button"
             onClick={() => setExpandCmd((c) => ({ open: true, n: c.n + 1 }))}
-            className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800"
+            className="p-1.5 rounded-lg text-fg-gray-muted hover:text-gray-900 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800"
             title={t('adminOrgChart.expandAll')}
             aria-label={t('adminOrgChart.expandAll')}
           >
@@ -221,7 +221,7 @@ export default function OrgTreeView({ titles }) {
           <button
             type="button"
             onClick={() => setExpandCmd((c) => ({ open: false, n: c.n + 1 }))}
-            className="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800"
+            className="p-1.5 rounded-lg text-fg-gray-muted hover:text-gray-900 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800"
             title={t('adminOrgChart.collapseAll')}
             aria-label={t('adminOrgChart.collapseAll')}
           >
@@ -233,7 +233,7 @@ export default function OrgTreeView({ titles }) {
       {/* Tree body */}
       <div className="p-4 overflow-x-auto">
         {roots.length === 0 ? (
-          <p className="text-sm text-gray-500 dark:text-gray-400 text-center py-6">
+          <p className="text-sm text-fg-gray-muted dark:text-gray-400 text-center py-6">
             {t('adminOrgChart.noSearchResults', { query: query.trim() })}
           </p>
         ) : (

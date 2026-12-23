@@ -27,7 +27,7 @@ function FieldInput({ field, value, onChange, error }) {
     onChange: (e) => onChange(field.name, e.target.value),
     required: !!field.required,
     placeholder: field.placeholder || '',
-    className: `w-full py-2.5 px-3 bg-gray-800/50 border rounded-lg text-white text-sm placeholder-gray-500 transition-all focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 ${error ? 'border-red-500 bg-red-900/20' : 'border-gray-700'}`,
+    className: `w-full py-2.5 px-3 bg-surf-gray-800/50 border rounded-lg text-fg-white text-sm placeholder:text-fg-gray-muted transition-all focus:outline-none focus:border-line-orange-500 focus:ring-2 focus:ring-line-orange-500/55 ${error ? 'border-line-red-500 bg-red-500/11' : 'border-line-gray-700'}`,
   };
   if (field.type === 'textarea') {
     return <textarea {...common} rows={field.rows || 4} />;
@@ -191,7 +191,7 @@ export default function PlatformApprovalModal({
               })}
             </p>
           </div>
-          <button type="button" onClick={onClose} aria-label={t('common.close', { defaultValue: 'Close' })} className="p-1 rounded-md hover:bg-white/5" data-track="ui.979b18d47a.1">
+          <button type="button" onClick={onClose} aria-label={t('common.close', { defaultValue: 'Close' })} className="p-1 rounded-md hover:bg-veil/5" data-track="ui.979b18d47a.1">
             <X size={18} className="text-fg-gray-muted" />
           </button>
         </header>
@@ -199,7 +199,7 @@ export default function PlatformApprovalModal({
         <div className="px-5 py-4 overflow-y-auto" style={{ flex: 1 }}>
           {loading ? (
             <div className="flex items-center justify-center py-10">
-              <div className="w-6 h-6 border-2 border-orange-500/20 border-t-orange-500 rounded-full animate-spin" />
+              <div className="w-6 h-6 border-2 border-line-orange-500/55 border-t-orange-500 rounded-full animate-spin" />
             </div>
           ) : (
             <>
@@ -226,7 +226,7 @@ export default function PlatformApprovalModal({
                         {f.label}{f.required && <span className="text-fg-red-muted ms-0.5">*</span>}
                       </label>
                       <FieldInput field={f} value={formData[f.name]} onChange={handleChange} error={errors[f.name]} />
-                      {f.hint && <span className="text-[11px] text-gray-500">{f.hint}</span>}
+                      {f.hint && <span className="text-[11px] text-fg-gray-muted">{f.hint}</span>}
                       {errors[f.name] && (
                         <span className="text-[11px] text-fg-red-muted">
                           {errors[f.name] === 'required' && t('platformApproval.fieldErrorRequired', { defaultValue: 'This field is required.' })}
@@ -249,7 +249,7 @@ export default function PlatformApprovalModal({
           <button
             type="button"
             onClick={onClose}
-            className="text-sm px-3 py-2 rounded-md text-fg-gray hover:bg-white/5" data-track="ui.979b18d47a.3"
+            className="text-sm px-3 py-2 rounded-md text-fg-gray hover:bg-veil/5" data-track="ui.979b18d47a.3"
           >
             {status === 'approved' ? t('common.done', { defaultValue: 'Done' }) : t('common.close', { defaultValue: 'Close' })}
           </button>
@@ -258,7 +258,7 @@ export default function PlatformApprovalModal({
               type="button"
               onClick={handleSubmit}
               disabled={submitting}
-              className="text-sm px-4 py-2 rounded-md bg-orange-500 hover:bg-orange-600 text-white font-semibold disabled:opacity-60" data-track="ui.979b18d47a.4"
+              className="text-sm px-4 py-2 rounded-md bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold disabled:opacity-85" data-track="ui.979b18d47a.4"
             >
               {submitting
                 ? t('platformApproval.submitting', { defaultValue: 'Submitting...' })

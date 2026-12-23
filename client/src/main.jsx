@@ -48,16 +48,16 @@ function warmServiceWorkerAssets() {
 
 function sentryRootFallback({ error, resetError }) {
   return (
-    <div className="min-h-screen bg-gray-950 text-fg-gray-strong flex flex-col items-center justify-center px-6 py-16">
-      <p className="text-lg font-semibold text-white mb-2">{i18next.t('errorBoundary.title')}</p>
-      <p className="text-sm text-gray-500 text-center max-w-md mb-6">
+    <div className="min-h-screen bg-surf-gray-950 text-fg-gray-strong flex flex-col items-center justify-center px-6 py-16">
+      <p className="text-lg font-semibold text-fg-white mb-2">{i18next.t('errorBoundary.title')}</p>
+      <p className="text-sm text-fg-gray-muted text-center max-w-md mb-6">
         {error instanceof Error ? error.message : i18next.t('errorBoundary.message')}
       </p>
       <div className="flex flex-wrap gap-3 justify-center">
         <button
           type="button"
           onClick={resetError}
-          className="px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium"
+          className="px-4 py-2 rounded-lg bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-medium"
         >
           {i18next.t('errorBoundary.tryAgain')}
         </button>
@@ -66,7 +66,7 @@ function sentryRootFallback({ error, resetError }) {
           onClick={() => {
             window.location.href = '/';
           }}
-          className="px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-fg-gray-strong text-sm font-medium border border-gray-700"
+          className="px-4 py-2 rounded-lg bg-surf-gray-800 hover:bg-surf-gray-700 text-fg-gray-strong text-sm font-medium border border-line-gray-700"
         >
           {i18next.t('errorBoundary.goHome')}
         </button>

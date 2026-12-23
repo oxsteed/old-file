@@ -27,7 +27,7 @@ function Avatar({ row, size = 36 }) {
   return (
     <div
       style={{ width: size, height: size, fontSize: Math.floor(size * 0.4) }}
-      className="rounded-full bg-gray-700 flex items-center justify-center text-fg-gray-strong font-semibold"
+      className="rounded-full bg-surf-gray-700 flex items-center justify-center text-fg-gray-strong font-semibold"
     >
       {initials}
     </div>
@@ -59,11 +59,11 @@ function DepartmentPositionSection({ department, titles }) {
           <Building2 size={18} style={{ color: department.color || '#7c3aed' }} />
           <div>
             <div className="text-gray-900 dark:text-white font-semibold">{department.name}</div>
-            <div className="text-xs text-gray-500">{t('adminOrgChart.filledStats', { filled, total: titles.length })}</div>
+            <div className="text-xs text-fg-gray-muted">{t('adminOrgChart.filledStats', { filled, total: titles.length })}</div>
           </div>
         </div>
-        {open ? <ChevronDown size={18} className="text-gray-500" />
-              : <ChevronRight size={18} className="text-gray-500" />}
+        {open ? <ChevronDown size={18} className="text-fg-gray-muted" />
+              : <ChevronRight size={18} className="text-fg-gray-muted" />}
       </button>
 
       {open && (
@@ -71,7 +71,7 @@ function DepartmentPositionSection({ department, titles }) {
           {seniorityKeys.map(level => (
             <div key={level}>
               <div className="flex items-center gap-2 mb-2">
-                <div className="text-xs uppercase text-gray-500 tracking-wide">
+                <div className="text-xs uppercase text-fg-gray-muted tracking-wide">
                   {t('adminOrgChart.level', { level })}
                 </div>
                 <div className="flex-1 h-px bg-gray-200 dark:bg-gray-800" />
@@ -101,14 +101,14 @@ function DepartmentPositionSection({ department, titles }) {
                       </div>
                       {x.assignee ? (
                         <>
-                          <div className="text-xs text-gray-600 dark:text-gray-400 truncate">{userName(x.assignee)}</div>
-                          <div className="text-xs text-gray-500 truncate mt-0.5 flex items-center gap-1">
+                          <div className="text-xs text-fg-gray dark:text-gray-400 truncate">{userName(x.assignee)}</div>
+                          <div className="text-xs text-fg-gray-muted truncate mt-0.5 flex items-center gap-1">
                             <MapPin size={10} />
                             {x.assignee.country_code || t('adminOrgChart.global')}
                           </div>
                         </>
                       ) : (
-                        <div className="text-xs text-gray-500 flex items-center gap-1.5 mt-0.5">
+                        <div className="text-xs text-fg-gray-muted flex items-center gap-1.5 mt-0.5">
                           {t('adminOrgChart.vacant')}
                           <Link
                             to="/admin/corporate/assignments"
@@ -180,7 +180,7 @@ export default function CorporateOrgChart() {
     <div className="p-6 max-w-7xl mx-auto">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-semibold text-white flex items-center gap-2">
+          <h1 className="text-2xl font-semibold text-fg-white flex items-center gap-2">
             <UsersIcon size={22} />
             {t('adminOrgChart.title')}
           </h1>
@@ -192,7 +192,7 @@ export default function CorporateOrgChart() {
           <div
             role="tablist"
             aria-label={t('adminOrgChart.viewLabel')}
-            className="flex bg-gray-800 border border-gray-700 rounded-lg p-0.5"
+            className="flex bg-surf-gray-800 border border-line-gray-700 rounded-lg p-0.5"
           >
             {['tree', 'department'].map((v) => (
               <button
@@ -202,7 +202,7 @@ export default function CorporateOrgChart() {
                 onClick={() => setView(v)}
                 className={`px-3 py-1.5 text-sm rounded-md ${
                   view === v
-                    ? 'bg-gray-700 text-white font-medium'
+                    ? 'bg-surf-gray-700 text-fg-white font-medium'
                     : 'text-fg-gray-muted hover:text-fg-gray-strong'
                 }`}
               >
@@ -210,19 +210,19 @@ export default function CorporateOrgChart() {
               </button>
             ))}
           </div>
-          <Filter size={14} className="text-gray-500" />
+          <Filter size={14} className="text-fg-gray-muted" />
           <input
             type="text"
             placeholder={t('adminOrgChart.countryPlaceholder')}
             value={country}
             onChange={(e) => setCountry(e.target.value.toUpperCase().slice(0, 2))}
-            className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm"
+            className="bg-surf-gray-800 border border-line-gray-700 rounded-lg px-3 py-2 text-fg-white text-sm"
           />
         </div>
       </div>
 
       {error && (
-        <div className="bg-red-900/30 border border-red-900 rounded-lg px-4 py-3 mb-4 text-fg-red text-sm">
+        <div className="bg-red-500/12 border border-red-900 rounded-lg px-4 py-3 mb-4 text-fg-red text-sm">
           {error}
         </div>
       )}
@@ -235,19 +235,19 @@ export default function CorporateOrgChart() {
         chart?.titles?.length ? (
           <OrgTreeView titles={chart.titles} />
         ) : (
-          <div className="bg-gray-900 border border-gray-800 rounded-xl p-10 text-center">
-            <UsersIcon size={32} className="text-gray-600 mx-auto mb-3" />
+          <div className="bg-surf-gray-900 border border-line-gray-800 rounded-xl p-10 text-center">
+            <UsersIcon size={32} className="text-fg-gray mx-auto mb-3" />
             <p className="text-fg-gray font-medium mb-1">{t('adminOrgChart.emptyTitle')}</p>
-            <p className="text-gray-500 text-sm">
+            <p className="text-fg-gray-muted text-sm">
               {t('adminOrgChart.emptyBody')}
             </p>
           </div>
         )
       ) : !deptGroups.length ? (
-        <div className="bg-gray-900 border border-gray-800 rounded-xl p-10 text-center">
-          <UsersIcon size={32} className="text-gray-600 mx-auto mb-3" />
+        <div className="bg-surf-gray-900 border border-line-gray-800 rounded-xl p-10 text-center">
+          <UsersIcon size={32} className="text-fg-gray mx-auto mb-3" />
           <p className="text-fg-gray font-medium mb-1">{t('adminOrgChart.emptyTitle')}</p>
-          <p className="text-gray-500 text-sm">
+          <p className="text-fg-gray-muted text-sm">
             {t('adminOrgChart.emptyBody')}
           </p>
         </div>

@@ -75,7 +75,7 @@ function DepartmentModal({ initial, onClose, onSaved }) {
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
             {initial ? t('corporateOrg.departments.editDepartment') : t('corporateOrg.departments.newDepartment')}
           </h2>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
+          <button onClick={onClose} className="text-fg-gray-muted hover:text-gray-700 dark:hover:text-gray-300">
             <X size={18} />
           </button>
         </div>
@@ -83,7 +83,7 @@ function DepartmentModal({ initial, onClose, onSaved }) {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-sm text-gray-600 dark:text-gray-400">{t('corporateOrg.departments.form.codeLabel')}</label>
+              <label className="mb-1 block text-sm text-fg-gray dark:text-gray-400">{t('corporateOrg.departments.form.codeLabel')}</label>
               <input
                 type="text"
                 value={form.code}
@@ -93,7 +93,7 @@ function DepartmentModal({ initial, onClose, onSaved }) {
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm text-gray-600 dark:text-gray-400">{t('corporateOrg.departments.form.nameLabel')}</label>
+              <label className="mb-1 block text-sm text-fg-gray dark:text-gray-400">{t('corporateOrg.departments.form.nameLabel')}</label>
               <input
                 type="text"
                 value={form.name}
@@ -104,7 +104,7 @@ function DepartmentModal({ initial, onClose, onSaved }) {
           </div>
 
           <div>
-            <label className="mb-1 block text-sm text-gray-600 dark:text-gray-400">{t('corporateOrg.departments.form.descriptionLabel')}</label>
+            <label className="mb-1 block text-sm text-fg-gray dark:text-gray-400">{t('corporateOrg.departments.form.descriptionLabel')}</label>
             <textarea
               value={form.description}
               onChange={(event) => setF('description', event.target.value)}
@@ -115,7 +115,7 @@ function DepartmentModal({ initial, onClose, onSaved }) {
 
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="mb-1 block text-sm text-gray-600 dark:text-gray-400">{t('corporateOrg.departments.form.colorLabel')}</label>
+              <label className="mb-1 block text-sm text-fg-gray dark:text-gray-400">{t('corporateOrg.departments.form.colorLabel')}</label>
               <input
                 type="color"
                 value={form.color}
@@ -124,7 +124,7 @@ function DepartmentModal({ initial, onClose, onSaved }) {
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm text-gray-600 dark:text-gray-400">{t('corporateOrg.departments.form.iconLabel')}</label>
+              <label className="mb-1 block text-sm text-fg-gray dark:text-gray-400">{t('corporateOrg.departments.form.iconLabel')}</label>
               <input
                 type="text"
                 value={form.icon}
@@ -134,7 +134,7 @@ function DepartmentModal({ initial, onClose, onSaved }) {
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm text-gray-600 dark:text-gray-400">{t('corporateOrg.departments.form.sortLabel')}</label>
+              <label className="mb-1 block text-sm text-fg-gray dark:text-gray-400">{t('corporateOrg.departments.form.sortLabel')}</label>
               <input
                 type="number"
                 value={form.sort_order}
@@ -154,19 +154,19 @@ function DepartmentModal({ initial, onClose, onSaved }) {
           </label>
 
           {error && (
-            <div className="flex items-center gap-2 rounded-lg border border-red-900 bg-red-900/30 px-3 py-2 text-sm text-fg-red">
+            <div className="flex items-center gap-2 rounded-lg border border-red-900 bg-red-500/12 px-3 py-2 text-sm text-fg-red">
               <AlertTriangle size={16} /> {error}
             </div>
           )}
 
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white">
               {t('corporateOrg.departments.form.cancel')}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600 disabled:opacity-50"
+              className="flex items-center gap-2 rounded-lg bg-solid-orange px-4 py-2 text-sm font-medium text-on-solid hover:bg-solid-orange-hover disabled:opacity-85"
             >
               {saving && <Loader2 size={14} className="animate-spin" />}
               {t('corporateOrg.departments.form.save')}
@@ -219,14 +219,14 @@ function TitleModal({ initial, departments, onClose, onSaved }) {
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
             {initial ? t('corporateOrg.departments.editTitle') : t('corporateOrg.departments.newTitle')}
           </h2>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
+          <button onClick={onClose} className="text-fg-gray-muted hover:text-gray-700 dark:hover:text-gray-300">
             <X size={18} />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="mb-1 block text-sm text-gray-600 dark:text-gray-400">{t('corporateOrg.departments.form.departmentLabel')}</label>
+            <label className="mb-1 block text-sm text-fg-gray dark:text-gray-400">{t('corporateOrg.departments.form.departmentLabel')}</label>
             <select
               value={form.department_id}
               onChange={(event) => setF('department_id', Number(event.target.value))}
@@ -240,7 +240,7 @@ function TitleModal({ initial, departments, onClose, onSaved }) {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-sm text-gray-600 dark:text-gray-400">{t('corporateOrg.departments.form.codeLabel')}</label>
+              <label className="mb-1 block text-sm text-fg-gray dark:text-gray-400">{t('corporateOrg.departments.form.codeLabel')}</label>
               <input
                 type="text"
                 value={form.code}
@@ -250,7 +250,7 @@ function TitleModal({ initial, departments, onClose, onSaved }) {
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm text-gray-600 dark:text-gray-400">{t('corporateOrg.departments.form.nameLabel')}</label>
+              <label className="mb-1 block text-sm text-fg-gray dark:text-gray-400">{t('corporateOrg.departments.form.nameLabel')}</label>
               <input
                 type="text"
                 value={form.name}
@@ -261,7 +261,7 @@ function TitleModal({ initial, departments, onClose, onSaved }) {
           </div>
 
           <div>
-            <label className="mb-1 block text-sm text-gray-600 dark:text-gray-400">{t('corporateOrg.departments.form.descriptionLabel')}</label>
+            <label className="mb-1 block text-sm text-fg-gray dark:text-gray-400">{t('corporateOrg.departments.form.descriptionLabel')}</label>
             <textarea
               value={form.description}
               onChange={(event) => setF('description', event.target.value)}
@@ -272,7 +272,7 @@ function TitleModal({ initial, departments, onClose, onSaved }) {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-sm text-gray-600 dark:text-gray-400">{t('corporateOrg.departments.form.seniorityLabel')}</label>
+              <label className="mb-1 block text-sm text-fg-gray dark:text-gray-400">{t('corporateOrg.departments.form.seniorityLabel')}</label>
               <input
                 type="number"
                 min="1"
@@ -283,7 +283,7 @@ function TitleModal({ initial, departments, onClose, onSaved }) {
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm text-gray-600 dark:text-gray-400">{t('adminCorporateDeptsSortOrder')}</label>
+              <label className="mb-1 block text-sm text-fg-gray dark:text-gray-400">{t('adminCorporateDeptsSortOrder')}</label>
               <input
                 type="number"
                 value={form.sort_order}
@@ -313,19 +313,19 @@ function TitleModal({ initial, departments, onClose, onSaved }) {
           </div>
 
           {error && (
-            <div className="flex items-center gap-2 rounded-lg border border-red-900 bg-red-900/30 px-3 py-2 text-sm text-fg-red">
+            <div className="flex items-center gap-2 rounded-lg border border-red-900 bg-red-500/12 px-3 py-2 text-sm text-fg-red">
               <AlertTriangle size={16} /> {error}
             </div>
           )}
 
           <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white">
+            <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white">
               {t('corporateOrg.departments.form.cancel')}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600 disabled:opacity-50"
+              className="flex items-center gap-2 rounded-lg bg-solid-orange px-4 py-2 text-sm font-medium text-on-solid hover:bg-solid-orange-hover disabled:opacity-85"
             >
               {saving && <Loader2 size={14} className="animate-spin" />}
               {t('corporateOrg.departments.form.save')}
@@ -382,7 +382,7 @@ function PermissionsEditor({ department, catalog, onSaved }) {
       <div className="max-h-[400px] space-y-3 overflow-y-auto">
         {Object.entries(grouped).map(([group, permissions]) => (
           <div key={group}>
-            <div className="mb-1 text-xs uppercase text-gray-500">{group}</div>
+            <div className="mb-1 text-xs uppercase text-fg-gray-muted">{group}</div>
             <div className="space-y-1">
               {permissions.map((permission) => (
                 <label key={permission.code} className="flex items-start gap-2 rounded px-2 py-1 text-sm text-gray-700 dark:text-gray-300 hover:bg-white dark:hover:bg-gray-900">
@@ -395,7 +395,7 @@ function PermissionsEditor({ department, catalog, onSaved }) {
                   <div className="min-w-0 flex-1">
                     <code className="text-xs text-fg-orange">{permission.code}</code>
                     {permission.description && (
-                      <div className="text-xs text-gray-500">{permission.description}</div>
+                      <div className="text-xs text-fg-gray-muted">{permission.description}</div>
                     )}
                   </div>
                 </label>
@@ -409,7 +409,7 @@ function PermissionsEditor({ department, catalog, onSaved }) {
         <button
           onClick={save}
           disabled={saving}
-          className="flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600 disabled:opacity-50"
+          className="flex items-center gap-2 rounded-lg bg-solid-orange px-4 py-2 text-sm font-medium text-on-solid hover:bg-solid-orange-hover disabled:opacity-85"
         >
           {saving && <Loader2 size={14} className="animate-spin" />}
           {t('corporateOrg.departments.savePermissions')}
@@ -423,11 +423,11 @@ function MetricCard({ icon: Icon, label, value, hint }) {
   return (
     <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/80 dark:bg-gray-900/80 p-4">
       <div className="mb-3 flex items-center justify-between">
-        <div className="text-xs uppercase tracking-[0.18em] text-gray-500">{label}</div>
-        <Icon size={16} className="text-gray-500" />
+        <div className="text-xs uppercase tracking-[0.18em] text-fg-gray-muted">{label}</div>
+        <Icon size={16} className="text-fg-gray-muted" />
       </div>
       <div className="text-2xl font-semibold text-gray-900 dark:text-white">{value}</div>
-      <div className="mt-1 text-sm text-gray-600 dark:text-gray-400">{hint}</div>
+      <div className="mt-1 text-sm text-fg-gray dark:text-gray-400">{hint}</div>
     </div>
   );
 }
@@ -435,10 +435,10 @@ function MetricCard({ icon: Icon, label, value, hint }) {
 function CoveragePill({ status }) {
   const { t } = useTranslation();
   const styles = {
-    assigned: 'bg-emerald-500/15 text-fg-emerald border-emerald-500/30',
-    country: 'bg-emerald-500/15 text-fg-emerald border-emerald-500/30',
-    global: 'bg-blue-500/15 text-fg-blue border-blue-500/30',
-    open: 'bg-amber-500/15 text-fg-amber border-amber-500/30',
+    assigned: 'bg-emerald-500/15 text-fg-emerald border-line-emerald-500/65',
+    country: 'bg-emerald-500/15 text-fg-emerald border-line-emerald-500/65',
+    global: 'bg-blue-500/15 text-fg-blue border-line-blue-500/65',
+    open: 'bg-amber-500/15 text-fg-amber border-line-amber-500/65',
   };
   const labels = {
     assigned: t('adminCorporateDeptsStatusAssigned'),
@@ -464,7 +464,7 @@ function PriorityRoleCard({ item, selectedCountry, onEdit }) {
             {item.title?.is_csuite && <Crown size={13} className="text-fg-yellow-muted" />}
             <div className="font-medium text-gray-900 dark:text-white">{item.title?.name || formatCodeLabel(item.code)}</div>
           </div>
-          <div className="mt-1 text-xs text-gray-500">
+          <div className="mt-1 text-xs text-fg-gray-muted">
             {item.title ? `L${item.title.seniority_level} - ${item.title.code}` : item.code}
           </div>
         </div>
@@ -476,7 +476,7 @@ function PriorityRoleCard({ item, selectedCountry, onEdit }) {
       </div>
 
       {selectedCountry && (
-        <div className="mt-3 text-xs text-gray-600 dark:text-gray-400">
+        <div className="mt-3 text-xs text-fg-gray dark:text-gray-400">
           {item.status === 'country' && t('adminCorporateDeptsAssignedInCountry', { country: selectedCountry })}
           {item.status === 'global' && t('adminCorporateDeptsGlobalCoverage', { country: selectedCountry })}
           {item.status === 'open' && t('adminCorporateDeptsNoCoverage', { country: selectedCountry })}
@@ -484,15 +484,15 @@ function PriorityRoleCard({ item, selectedCountry, onEdit }) {
       )}
 
       {!selectedCountry && item.status === 'assigned' && (
-        <div className="mt-3 text-xs text-gray-600 dark:text-gray-400">
+        <div className="mt-3 text-xs text-fg-gray dark:text-gray-400">
           {t('adminCorporateDeptsAssignedSomewhere')}
         </div>
       )}
 
-      <div className="mt-4 flex items-center justify-between text-xs text-gray-500">
+      <div className="mt-4 flex items-center justify-between text-xs text-fg-gray-muted">
         <span>{t('adminCorporateDeptsActiveSeats', { count: item.assignmentCount })}</span>
         {item.title && (
-          <button onClick={() => onEdit(item.title)} className="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white">
+          <button onClick={() => onEdit(item.title)} className="text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white">
             {t('corporateOrg.departments.editTitle')}
           </button>
         )}
@@ -636,7 +636,7 @@ export default function CorporateDepartments() {
 
   if (loading) {
     return (
-      <div className="p-10 text-center text-gray-600 dark:text-gray-400">
+      <div className="p-10 text-center text-fg-gray dark:text-gray-400">
         <Loader2 className="mr-2 inline animate-spin" size={18} /> {t('common.loading')}
       </div>
     );
@@ -654,27 +654,27 @@ export default function CorporateDepartments() {
             <Shield size={22} />
             {t('corporateOrg.departments.pageTitle')}
           </h1>
-          <p className="mt-1 max-w-3xl text-sm text-gray-600 dark:text-gray-400">
+          <p className="mt-1 max-w-3xl text-sm text-fg-gray dark:text-gray-400">
             {t('adminCorporateDeptsSubtitle')}
           </p>
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <label className="flex items-center gap-2 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-gray-700 dark:text-gray-300">
-            <Globe2 size={15} className="text-gray-500" />
+            <Globe2 size={15} className="text-fg-gray-muted" />
             <span>{t('adminCorporateDeptsCountryLaunch')}</span>
             <input
               type="text"
               value={countryCode}
               onChange={(event) => setCountryCode(event.target.value.toUpperCase().slice(0, 2))}
               placeholder="US"
-              className="w-16 border-0 bg-transparent p-0 text-right text-gray-900 dark:text-white placeholder:text-gray-500 focus:outline-none"
+              className="w-16 border-0 bg-transparent p-0 text-right text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none"
             />
           </label>
 
           <button
             onClick={() => setDeptModal({})}
-            className="flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-medium text-white hover:bg-orange-600"
+            className="flex items-center gap-2 rounded-lg bg-solid-orange px-4 py-2 text-sm font-medium text-on-solid hover:bg-solid-orange-hover"
           >
             <Plus size={16} /> {t('corporateOrg.departments.newDepartment')}
           </button>
@@ -709,7 +709,7 @@ export default function CorporateDepartments() {
       </div>
 
       <div className="mb-6 grid grid-cols-1 gap-4 xl:grid-cols-[1.4fr_0.9fr]">
-        <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gradient-to-br from-gray-950 via-gray-900 to-gray-900 p-5">
+        <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gradient-to-br from-surf-gray-950 via-surf-gray-900 to-surf-gray-900 p-5">
           <div className="mb-4 flex items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 text-sm font-medium text-fg-orange">
@@ -719,12 +719,12 @@ export default function CorporateDepartments() {
               <h2 className="mt-2 text-xl font-semibold text-gray-900 dark:text-white">
                 {selectedCountry ? t('adminCorporateDeptsConsoleStaffed', { country: selectedCountry }) : t('adminCorporateDeptsConsoleStructure')}
               </h2>
-              <p className="mt-2 max-w-3xl text-sm leading-6 text-gray-600 dark:text-gray-400">
+              <p className="mt-2 max-w-3xl text-sm leading-6 text-fg-gray dark:text-gray-400">
                 {t('adminCorporateDeptsConsoleText')}
               </p>
             </div>
             {selectedCountry && (
-              <div className="rounded-full border border-orange-500/30 bg-orange-500/10 px-3 py-1 text-xs font-medium text-fg-orange">
+              <div className="rounded-full border border-line-orange-500/65 bg-orange-500/10 px-3 py-1 text-xs font-medium text-fg-orange">
                 {t('adminCorporateDeptsFocusMarket', { country: selectedCountry })}
               </div>
             )}
@@ -732,27 +732,27 @@ export default function CorporateDepartments() {
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70 p-4">
-              <div className="text-xs uppercase tracking-[0.18em] text-gray-500">{t('adminCorporateDeptsCountryStaffedDepts')}</div>
+              <div className="text-xs uppercase tracking-[0.18em] text-fg-gray-muted">{t('adminCorporateDeptsCountryStaffedDepts')}</div>
               <div className="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">
                 {selectedCountry ? dashboard.staffedDepartmentsInCountry : dashboard.activeDepartments}
               </div>
-              <div className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+              <div className="mt-1 text-sm text-fg-gray dark:text-gray-400">
                 {selectedCountry ? t('adminCorporateDeptsDirectOwnership', { country: selectedCountry }) : t('adminCorporateDeptsSomeoneAssigned')}
               </div>
             </div>
             <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70 p-4">
-              <div className="text-xs uppercase tracking-[0.18em] text-gray-500">{t('adminCorporateDeptsPriorityOpen')}</div>
+              <div className="text-xs uppercase tracking-[0.18em] text-fg-gray-muted">{t('adminCorporateDeptsPriorityOpen')}</div>
               <div className="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">{dashboard.openLaunchRoles.length}</div>
-              <div className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+              <div className="mt-1 text-sm text-fg-gray dark:text-gray-400">
                 {t('adminCorporateDeptsPriorityOpenHint')}
               </div>
             </div>
             <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70 p-4">
-              <div className="text-xs uppercase tracking-[0.18em] text-gray-500">{t('adminCorporateDeptsGlobalBackstop')}</div>
+              <div className="text-xs uppercase tracking-[0.18em] text-fg-gray-muted">{t('adminCorporateDeptsGlobalBackstop')}</div>
               <div className="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">
                 {dashboard.totalCriticalRoles - dashboard.openLaunchRoles.length}
               </div>
-              <div className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+              <div className="mt-1 text-sm text-fg-gray dark:text-gray-400">
                 {t('adminCorporateDeptsGlobalBackstopHint')}
               </div>
             </div>
@@ -768,7 +768,7 @@ export default function CorporateDepartments() {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="font-medium text-gray-900 dark:text-white">{role.title?.name || formatCodeLabel(role.code)}</div>
-                      <div className="mt-1 text-xs text-gray-500">{role.departmentName}</div>
+                      <div className="mt-1 text-xs text-fg-gray-muted">{role.departmentName}</div>
                     </div>
                     <CoveragePill status={role.status} />
                   </div>
@@ -776,7 +776,7 @@ export default function CorporateDepartments() {
               ))}
             </div>
           ) : (
-            <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4">
+            <div className="rounded-xl border border-line-emerald-500/55 bg-emerald-500/10 p-4">
               <div className="flex items-center gap-2 text-sm font-medium text-fg-emerald">
                 <CheckCircle2 size={16} />
                 {t('adminCorporateDeptsNoOpenRoles')}
@@ -806,8 +806,8 @@ export default function CorporateDepartments() {
                     <Building2 size={18} style={{ color: department.color || '#7c3aed' }} className="mt-1" />
                     <div>
                       <div className="text-lg font-semibold text-gray-900 dark:text-white">{department.name}</div>
-                      <div className="mt-1 text-sm text-gray-600 dark:text-gray-400">{playbook.mission}</div>
-                      <div className="mt-2 flex flex-wrap gap-2 text-xs text-gray-500">
+                      <div className="mt-1 text-sm text-fg-gray dark:text-gray-400">{playbook.mission}</div>
+                      <div className="mt-2 flex flex-wrap gap-2 text-xs text-fg-gray-muted">
                         <span>{t('corporateOrg.departments.metaTitles', { count: department.titles?.length || 0 })}</span>
                         <span>{t('corporateOrg.departments.metaPermissions', { count: department.permissions?.length || 0 })}</span>
                         <span>{t('adminCorporateDeptsActiveSeats', { count: item.totalAssignments })}</span>
@@ -818,7 +818,7 @@ export default function CorporateDepartments() {
 
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                     <div className="min-w-[220px]">
-                      <div className="mb-1 flex items-center justify-between text-xs text-gray-500">
+                      <div className="mb-1 flex items-center justify-between text-xs text-fg-gray-muted">
                         <span>{t('adminCorporateDeptsLaunchCoverage')}</span>
                         <span>{item.criticalCovered}/{item.criticalTotal || 0}</span>
                       </div>
@@ -846,15 +846,15 @@ export default function CorporateDepartments() {
                           event.stopPropagation();
                           setDeptModal(department);
                         }}
-                        className="p-1 text-gray-500 hover:text-gray-900 dark:hover:text-white"
+                        className="p-1 text-fg-gray-muted hover:text-gray-900 dark:hover:text-white"
                         title={t('corporateOrg.departments.editDepartment')}
                       >
                         <Edit3 size={15} />
                       </button>
                       {isOpen ? (
-                        <ChevronDown size={18} className="text-gray-500" />
+                        <ChevronDown size={18} className="text-fg-gray-muted" />
                       ) : (
-                        <ChevronRight size={18} className="text-gray-500" />
+                        <ChevronRight size={18} className="text-fg-gray-muted" />
                       )}
                     </div>
                   </div>
@@ -866,7 +866,7 @@ export default function CorporateDepartments() {
                   <div className="mb-5 grid grid-cols-1 gap-4 xl:grid-cols-[1.2fr_0.9fr]">
                     <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-4">
                       <div className="text-sm font-medium text-gray-900 dark:text-white">{t('adminCorporateDeptsWhatOwns')}</div>
-                      <p className="mt-2 text-sm leading-6 text-gray-600 dark:text-gray-400">{playbook.launchObjective}</p>
+                      <p className="mt-2 text-sm leading-6 text-fg-gray dark:text-gray-400">{playbook.launchObjective}</p>
                       <div className="mt-4 flex flex-wrap gap-2">
                         {(playbook.owns || []).map((itemText) => (
                           <span key={itemText} className="rounded-full border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-1 text-xs text-gray-700 dark:text-gray-300">
@@ -880,7 +880,7 @@ export default function CorporateDepartments() {
                       <div className="text-sm font-medium text-gray-900 dark:text-white">
                         {selectedCountry ? t('adminCorporateDeptsLaunchNote', { country: selectedCountry }) : t('adminCorporateDeptsFounderNote')}
                       </div>
-                      <p className="mt-2 text-sm leading-6 text-gray-600 dark:text-gray-400">
+                      <p className="mt-2 text-sm leading-6 text-fg-gray dark:text-gray-400">
                         {selectedCountry
                           ? t('adminCorporateDeptsLaunchNoteText', { country: selectedCountry })
                           : t('adminCorporateDeptsFounderNoteText')}
@@ -918,7 +918,7 @@ export default function CorporateDepartments() {
                   <div className="mb-5 flex items-center justify-between">
                     <div>
                       <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('adminCorporateDeptsHiringSequence')}</h3>
-                      <p className="mt-1 text-xs text-gray-500">
+                      <p className="mt-1 text-xs text-fg-gray-muted">
                         {t('adminCorporateDeptsHiringSequenceHint')}
                       </p>
                     </div>
@@ -940,7 +940,7 @@ export default function CorporateDepartments() {
                       />
                     ))}
                     {!priorityRoles.length && (
-                      <div className="col-span-full rounded-xl border border-dashed border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-4 text-sm text-gray-500">
+                      <div className="col-span-full rounded-xl border border-dashed border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 p-4 text-sm text-fg-gray-muted">
                         {t('adminCorporateDeptsNoPlaybook')}
                       </div>
                     )}
@@ -964,20 +964,20 @@ export default function CorporateDepartments() {
                                   {title.is_csuite && <Crown size={13} className="text-fg-yellow-muted" />}
                                   <div className="truncate text-sm font-medium text-gray-900 dark:text-white">{title.name}</div>
                                 </div>
-                                <div className="mt-1 text-xs text-gray-500">
+                                <div className="mt-1 text-xs text-fg-gray-muted">
                                   L{title.seniority_level} - {title.code}
                                 </div>
                               </div>
                               <button
                                 onClick={() => setTitleModal(title)}
-                                className="p-1 text-gray-500 hover:text-gray-900 dark:hover:text-white"
+                                className="p-1 text-fg-gray-muted hover:text-gray-900 dark:hover:text-white"
                                 title={t('corporateOrg.departments.editTitle')}
                               >
                                 <Edit3 size={13} />
                               </button>
                             </div>
 
-                            <div className="text-sm leading-6 text-gray-600 dark:text-gray-400">{focus}</div>
+                            <div className="text-sm leading-6 text-fg-gray dark:text-gray-400">{focus}</div>
 
                             <div className="mt-4 flex flex-wrap gap-2">
                               <span className="rounded-full border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-2.5 py-1 text-xs text-gray-700 dark:text-gray-300">
@@ -989,7 +989,7 @@ export default function CorporateDepartments() {
                                 </span>
                               )}
                               {title.is_csuite && (
-                                <span className="rounded-full border border-yellow-500/30 bg-yellow-500/10 px-2.5 py-1 text-xs text-fg-yellow">
+                                <span className="rounded-full border border-line-yellow-500/65 bg-yellow-500/10 px-2.5 py-1 text-xs text-fg-yellow">
                                   {t('adminCorporateDeptsCSuite')}
                                 </span>
                               )}
@@ -999,7 +999,7 @@ export default function CorporateDepartments() {
                       })}
 
                     {!department.titles?.length && (
-                      <div className="col-span-full text-xs italic text-gray-500">
+                      <div className="col-span-full text-xs italic text-fg-gray-muted">
                         {t('corporateOrg.departments.noTitles')}
                       </div>
                     )}

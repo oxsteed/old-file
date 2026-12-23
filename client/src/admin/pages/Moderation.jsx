@@ -91,14 +91,14 @@ function ContentFlagsSection() {
   };
 
   return (
-    <div className="bg-slate-800/50 border border-slate-700 rounded-xl overflow-hidden">
-      <div className="flex items-center gap-3 flex-wrap p-4 border-b border-slate-700">
+    <div className="bg-surf-slate-800/50 border border-line-slate-700 rounded-xl overflow-hidden">
+      <div className="flex items-center gap-3 flex-wrap p-4 border-b border-line-slate-700">
         <label className="flex items-center gap-2 text-sm text-fg-gray">
           {t('admin.moderationFlagsStatus')}
           <select
             value={status}
             onChange={(e) => { setStatus(e.target.value); setPage(1); }}
-            className="rounded-lg border border-slate-600 bg-slate-800 px-2 py-1.5 text-sm text-white"
+            className="rounded-lg border border-line-slate-600 bg-surf-slate-800 px-2 py-1.5 text-sm text-fg-white"
           >
             {FLAG_STATUSES.map((value) => (
               <option key={value} value={value} className="capitalize">{value}</option>
@@ -111,7 +111,7 @@ function ContentFlagsSection() {
       </div>
 
       {flagError && (
-        <div role="alert" className="mx-4 mt-4 flex items-start gap-2 rounded-xl border border-red-700 bg-red-900/40 px-4 py-3 text-sm text-fg-red">
+        <div role="alert" className="mx-4 mt-4 flex items-start gap-2 rounded-xl border border-line-red-700 bg-red-500/14 px-4 py-3 text-sm text-fg-red">
           <AlertTriangle size={16} className="mt-0.5 shrink-0" />
           <div className="flex-1">{flagError}</div>
           <button type="button" onClick={() => setFlagError(null)} className="shrink-0 text-fg-red-muted hover:text-fg-red-strong underline text-xs">
@@ -136,21 +136,21 @@ function ContentFlagsSection() {
           <p className="text-fg-gray-muted font-medium">{t('admin.moderationFlagsEmpty')}</p>
         </div>
       ) : (
-        <div className="divide-y divide-slate-700">
+        <div className="divide-y divide-line-slate-700">
           {flags.map((flag) => (
             <div key={flag.id} className="p-4">
               <div className="flex items-start justify-between gap-4 flex-wrap">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap mb-1">
-                    <span className="font-medium text-white">{flag.type}</span>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-slate-700 text-fg-gray capitalize">{flag.priority}</span>
-                    <span className="text-xs text-gray-500">{flag.target_type} · {flag.target_id}</span>
+                    <span className="font-medium text-fg-white">{flag.type}</span>
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-surf-slate-700 text-fg-gray capitalize">{flag.priority}</span>
+                    <span className="text-xs text-fg-gray-muted">{flag.target_type} · {flag.target_id}</span>
                   </div>
                   <p className="text-fg-gray-muted text-sm line-clamp-2">{flaggedText(flag.reason)}</p>
                   {flag.resolution && (
                     <p className="text-fg-gray-muted text-sm mt-1">{flag.resolution}</p>
                   )}
-                  <div className="flex items-center gap-3 mt-1.5 text-xs text-gray-500 flex-wrap">
+                  <div className="flex items-center gap-3 mt-1.5 text-xs text-fg-gray-muted flex-wrap">
                     <span>{t('admin.moderationFlagsReportedBy')} <span className="text-fg-gray">{reporterName(flag)}</span></span>
                     <span className="capitalize">{flag.status}</span>
                     <span>{new Date(flag.created_at).toLocaleDateString()}</span>
@@ -166,14 +166,14 @@ function ContentFlagsSection() {
                       placeholder={t('admin.moderationFlagsResolutionPlaceholder')}
                       aria-label={t('admin.moderationFlagsResolutionLabel')}
                       maxLength={2000}
-                      className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-1.5 text-sm text-white placeholder:text-gray-500"
+                      className="rounded-lg border border-line-slate-600 bg-surf-slate-800 px-3 py-1.5 text-sm text-fg-white placeholder:text-fg-gray-muted"
                     />
                     <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={() => review(flag, 'resolved').catch(() => {})}
                         disabled={!!acting}
-                        className="flex items-center gap-1 px-3 py-1.5 bg-green-500/20 text-fg-green-muted rounded-lg hover:bg-green-500/30 text-xs font-medium disabled:opacity-50 transition-colors"
+                        className="flex items-center gap-1 px-3 py-1.5 bg-green-500/20 text-fg-green-muted rounded-lg hover:bg-green-500/30 text-xs font-medium disabled:opacity-85 transition-colors"
                       >
                         <CheckCircle size={14} /> {t('admin.moderationFlagsResolve')}
                       </button>
@@ -181,7 +181,7 @@ function ContentFlagsSection() {
                         type="button"
                         onClick={() => setDismissing(flag)}
                         disabled={!!acting}
-                        className="flex items-center gap-1 px-3 py-1.5 bg-slate-500/20 text-fg-gray rounded-lg hover:bg-slate-500/30 text-xs font-medium disabled:opacity-50 transition-colors"
+                        className="flex items-center gap-1 px-3 py-1.5 bg-slate-500/20 text-fg-gray rounded-lg hover:bg-slate-500/30 text-xs font-medium disabled:opacity-85 transition-colors"
                       >
                         <XCircle size={14} /> {t('admin.moderationFlagsDismiss')}
                       </button>
@@ -195,12 +195,12 @@ function ContentFlagsSection() {
       )}
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between p-4 border-t border-slate-700">
+        <div className="flex items-center justify-between p-4 border-t border-line-slate-700">
           <button
             type="button"
             disabled={page <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="px-3 py-1.5 rounded-lg border border-slate-600 text-sm text-fg-gray-strong disabled:opacity-50"
+            className="px-3 py-1.5 rounded-lg border border-line-slate-600 text-sm text-fg-gray-strong disabled:opacity-85"
           >
             {t('admin.moderationFlagsPrevious')}
           </button>
@@ -209,7 +209,7 @@ function ContentFlagsSection() {
             type="button"
             disabled={page >= totalPages}
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            className="px-3 py-1.5 rounded-lg border border-slate-600 text-sm text-fg-gray-strong disabled:opacity-50"
+            className="px-3 py-1.5 rounded-lg border border-line-slate-600 text-sm text-fg-gray-strong disabled:opacity-85"
           >
             {t('admin.moderationFlagsNext')}
           </button>
@@ -290,7 +290,7 @@ export default function Moderation() {
       <div className="flex items-center gap-3 mb-6">
         <Shield size={22} className="text-fg-orange-muted" />
         <div>
-          <h1 className="text-2xl font-bold text-white">{t('admin.moderation.title', { defaultValue: 'Content Moderation' })}</h1>
+          <h1 className="text-2xl font-bold text-fg-white">{t('admin.moderation.title', { defaultValue: 'Content Moderation' })}</h1>
           <p className="text-fg-gray-muted text-sm">
             {tab === 'jobs'
               ? t('admin.moderation.queueSubtitle', { defaultValue: '{{count}} job{{plural}} flagged or reported', count: items.length, plural: items.length !== 1 ? 's' : '' })
@@ -305,7 +305,7 @@ export default function Moderation() {
           role="tab"
           aria-selected={tab === 'jobs'}
           onClick={() => setTab('jobs')}
-          className={`px-3 py-1.5 rounded-lg text-sm font-medium ${tab === 'jobs' ? 'bg-orange-500/20 text-fg-orange' : 'bg-slate-800 text-fg-gray hover:bg-slate-700'}`}
+          className={`px-3 py-1.5 rounded-lg text-sm font-medium ${tab === 'jobs' ? 'bg-orange-500/20 text-fg-orange' : 'bg-surf-slate-800 text-fg-gray hover:bg-surf-slate-700'}`}
         >
           {t('admin.moderationJobsTab')}
         </button>
@@ -314,7 +314,7 @@ export default function Moderation() {
           role="tab"
           aria-selected={tab === 'flags'}
           onClick={() => setTab('flags')}
-          className={`px-3 py-1.5 rounded-lg text-sm font-medium ${tab === 'flags' ? 'bg-orange-500/20 text-fg-orange' : 'bg-slate-800 text-fg-gray hover:bg-slate-700'}`}
+          className={`px-3 py-1.5 rounded-lg text-sm font-medium ${tab === 'flags' ? 'bg-orange-500/20 text-fg-orange' : 'bg-surf-slate-800 text-fg-gray hover:bg-surf-slate-700'}`}
         >
           {t('admin.moderationFlagsTab')}
         </button>
@@ -323,7 +323,7 @@ export default function Moderation() {
       {actionError && (
         <div
           role="alert"
-          className="mb-4 flex items-start gap-2 rounded-xl border border-red-700 bg-red-900/40 px-4 py-3 text-sm text-fg-red"
+          className="mb-4 flex items-start gap-2 rounded-xl border border-line-red-700 bg-red-500/14 px-4 py-3 text-sm text-fg-red"
         >
           <AlertTriangle size={16} className="mt-0.5 shrink-0" />
           <div className="flex-1">{actionError}</div>
@@ -338,7 +338,7 @@ export default function Moderation() {
       )}
 
       {tab === 'jobs' ? (
-      <div className="bg-slate-800/50 border border-slate-700 rounded-xl overflow-hidden">
+      <div className="bg-surf-slate-800/50 border border-line-slate-700 rounded-xl overflow-hidden">
         {loading ? (
           <div className="text-center text-fg-gray-muted py-16">{t('admin.moderation.loading', { defaultValue: 'Loading…' })}</div>
         ) : error ? (
@@ -355,27 +355,27 @@ export default function Moderation() {
             <p className="text-fg-gray-muted font-medium">{t('admin.moderation.emptyQueue', { defaultValue: 'Queue is clear - no flagged or reported jobs.' })}</p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-700">
+          <div className="divide-y divide-line-slate-700">
             {items.map(item => (
-              <div key={item.id} className="p-4 hover:bg-slate-700/30 transition-colors">
+              <div key={item.id} className="p-4 hover:bg-surf-slate-700/30 transition-colors">
                 <div className="flex items-start justify-between gap-4 flex-wrap">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
                       <Link
                         to={`/admin/jobs/${item.id}`}
-                        className="font-medium text-white hover:text-fg-orange transition-colors truncate"
+                        className="font-medium text-fg-white hover:text-fg-orange transition-colors truncate"
                       >
                         {item.title}
                       </Link>
                       {item.report_count > 0 && (
-                        <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-red-900/60 text-fg-red-muted shrink-0">
+                        <span className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-red-500/16 text-fg-red-muted shrink-0">
                           <AlertTriangle size={11} />
                           {t('admin.moderation.reportCount', { defaultValue: '{{count}} report{{plural}}', count: item.report_count, plural: Number(item.report_count) !== 1 ? 's' : '' })}
                         </span>
                       )}
                     </div>
                     <p className="text-fg-gray-muted text-sm line-clamp-2">{item.description}</p>
-                    <div className="flex items-center gap-3 mt-1.5 text-xs text-gray-500 flex-wrap">
+                    <div className="flex items-center gap-3 mt-1.5 text-xs text-fg-gray-muted flex-wrap">
                       <span>{t('admin.moderation.by', { defaultValue: 'By:' })} <span className="text-fg-gray">{item.client_name}</span></span>
                       {item.category_name && <span>{item.category_name}</span>}
                       <span className="capitalize">{item.status}</span>
@@ -385,7 +385,7 @@ export default function Moderation() {
 
                   {grantLoading ? (
                     <div className="flex gap-2 shrink-0 items-center">
-                      <span className="text-xs text-gray-500">{t('admin.moderation.checkingPermissions', { defaultValue: 'Checking permissions…' })}</span>
+                      <span className="text-xs text-fg-gray-muted">{t('admin.moderation.checkingPermissions', { defaultValue: 'Checking permissions…' })}</span>
                     </div>
                   ) : canTakeAction ? (
                   <div className="flex gap-2 shrink-0">
@@ -394,7 +394,7 @@ export default function Moderation() {
                         onClick={() => setDialog({ item, action: 'unflag' })}
                         disabled={!!acting}
                         title={t('admin.moderation.dismissTitle', { defaultValue: 'Dismiss - remove admin flag' })}
-                        className="flex items-center gap-1 px-3 py-1.5 bg-green-500/20 text-fg-green-muted rounded-lg hover:bg-green-500/30 text-xs font-medium disabled:opacity-50 transition-colors"
+                        className="flex items-center gap-1 px-3 py-1.5 bg-green-500/20 text-fg-green-muted rounded-lg hover:bg-green-500/30 text-xs font-medium disabled:opacity-85 transition-colors"
                       >
                         <CheckCircle size={14} /> {t('admin.moderation.dismiss', { defaultValue: 'Dismiss' })}
                       </button>
@@ -403,7 +403,7 @@ export default function Moderation() {
                       onClick={() => setDialog({ item, action: 'flag' })}
                       disabled={!!acting}
                       title={t('admin.moderation.flagTitle', { defaultValue: 'Flag for further review' })}
-                      className="flex items-center gap-1 px-3 py-1.5 bg-yellow-500/20 text-fg-yellow-muted rounded-lg hover:bg-yellow-500/30 text-xs font-medium disabled:opacity-50 transition-colors"
+                      className="flex items-center gap-1 px-3 py-1.5 bg-yellow-500/20 text-fg-yellow-muted rounded-lg hover:bg-yellow-500/30 text-xs font-medium disabled:opacity-85 transition-colors"
                     >
                       <Flag size={14} /> {t('admin.moderation.flag', { defaultValue: 'Flag' })}
                     </button>
@@ -411,7 +411,7 @@ export default function Moderation() {
                       onClick={() => setDialog({ item, action: 'cancel' })}
                       disabled={!!acting}
                       title={t('admin.moderation.removeTitle', { defaultValue: 'Cancel job - removes from marketplace' })}
-                      className="flex items-center gap-1 px-3 py-1.5 bg-red-500/20 text-fg-red-muted rounded-lg hover:bg-red-500/30 text-xs font-medium disabled:opacity-50 transition-colors"
+                      className="flex items-center gap-1 px-3 py-1.5 bg-red-500/20 text-fg-red-muted rounded-lg hover:bg-red-500/30 text-xs font-medium disabled:opacity-85 transition-colors"
                     >
                       <XCircle size={14} /> {t('admin.moderation.remove', { defaultValue: 'Remove' })}
                     </button>

@@ -30,7 +30,7 @@ function StatsBar({ stats }) {
         <div key={label}
           className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-3 text-center">
           <p className="text-xl font-bold text-gray-900 dark:text-white">{value ?? '-'}</p>
-          <p className="text-xs text-gray-500 mt-0.5">{label}</p>
+          <p className="text-xs text-fg-gray-muted mt-0.5">{label}</p>
         </div>
       ))}
     </div>
@@ -98,7 +98,7 @@ export default function SearchLogs() {
             <Search size={20} className="text-fg-orange-muted" />
             {t('adminSearchLogsTitle')}
           </h1>
-          <p className="text-gray-600 dark:text-gray-400 text-sm mt-1">
+          <p className="text-fg-gray dark:text-gray-400 text-sm mt-1">
             {t('adminSearchLogsSubtitle')}
           </p>
         </div>
@@ -112,9 +112,9 @@ export default function SearchLogs() {
       </div>
 
       {statsError && !logsError && (
-        <div className="flex items-center justify-between gap-3 mb-6 px-4 py-3 bg-red-900/30 border border-red-700/60 rounded-xl text-fg-red text-sm">
+        <div className="flex items-center justify-between gap-3 mb-6 px-4 py-3 bg-red-500/12 border border-line-red-700/90 rounded-xl text-fg-red text-sm">
           <span>{statsError.response?.data?.error || t('adminSearchLogsStatsFailed')}</span>
-          <button onClick={retryAll} className="px-3 py-1.5 rounded-lg bg-red-700/60 hover:bg-red-700 text-white text-xs font-semibold">
+          <button onClick={retryAll} className="px-3 py-1.5 rounded-lg bg-solid-red hover:bg-solid-red-hover text-on-solid text-xs font-semibold">
             {t('common.retry')}
           </button>
         </div>
@@ -137,8 +137,8 @@ export default function SearchLogs() {
                 onClick={() => setTopTab(tab)}
                 className={`px-4 py-2.5 text-xs font-semibold capitalize transition ${
                   topTab === tab
-                    ? 'text-fg-orange-muted border-b-2 border-orange-400'
-                    : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
+                    ? 'text-fg-orange-muted border-b-2 border-line-orange-400'
+                    : 'text-fg-gray-muted hover:text-gray-700 dark:hover:text-gray-300'
                 }`}
               >
                 {t(tab === 'queries' ? 'adminSearchLogsTopQueries' : 'adminSearchLogsTopSearchers')}
@@ -151,7 +151,7 @@ export default function SearchLogs() {
                 <div key={i}
                   className="flex items-center justify-between px-4 py-2.5">
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="text-xs text-gray-600 w-5 text-right shrink-0">
+                    <span className="text-xs text-fg-gray w-5 text-right shrink-0">
                       {i + 1}
                     </span>
                     <p className="text-sm text-gray-900 dark:text-white font-mono truncate">{q.query}</p>
@@ -160,14 +160,14 @@ export default function SearchLogs() {
                     <span className="text-xs text-fg-orange-muted font-semibold">
                       ×{q.search_count}
                     </span>
-                    <span className="text-xs text-gray-500 hidden sm:block">
+                    <span className="text-xs text-fg-gray-muted hidden sm:block">
                       {ts(q.last_searched_at)}
                     </span>
                   </div>
                 </div>
               ))}
               {!statsData.top_queries?.length && (
-                <p className="text-gray-500 text-sm text-center py-4">{t('adminSearchLogsNoData')}</p>
+                <p className="text-fg-gray-muted text-sm text-center py-4">{t('adminSearchLogsNoData')}</p>
               )}
             </div>
           )}
@@ -177,26 +177,26 @@ export default function SearchLogs() {
                 <div key={i}
                   className="flex items-center justify-between px-4 py-2.5">
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="text-xs text-gray-600 w-5 text-right shrink-0">
+                    <span className="text-xs text-fg-gray w-5 text-right shrink-0">
                       {i + 1}
                     </span>
                     <div className="min-w-0">
                       <p className="text-sm text-gray-900 dark:text-white truncate">{a.admin_name}</p>
-                      <p className="text-xs text-gray-500 truncate">{a.admin_email}</p>
+                      <p className="text-xs text-fg-gray-muted truncate">{a.admin_email}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0 ml-3">
                     <span className="text-xs text-fg-orange-muted font-semibold">
                       {t('adminSearchLogsSearches', { count: a.search_count })}
                     </span>
-                    <span className="text-xs text-gray-500 hidden sm:block">
+                    <span className="text-xs text-fg-gray-muted hidden sm:block">
                       {ts(a.last_search_at)}
                     </span>
                   </div>
                 </div>
               ))}
               {!statsData.top_admins?.length && (
-                <p className="text-gray-500 text-sm text-center py-4">{t('adminSearchLogsNoData')}</p>
+                <p className="text-fg-gray-muted text-sm text-center py-4">{t('adminSearchLogsNoData')}</p>
               )}
             </div>
           )}
@@ -210,14 +210,14 @@ export default function SearchLogs() {
           placeholder={t('adminSearchLogsFilterQueryPlaceholder')}
           value={inputFilters.q}
           onChange={e => handleFilterChange('q', e.target.value)}
-          className="px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 w-52"
+          className="px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 w-52"
         />
         <input
           type="text"
           placeholder={t('adminSearchLogsFilterAdminPlaceholder')}
           value={inputFilters.admin_id}
           onChange={e => handleFilterChange('admin_id', e.target.value)}
-          className="px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 w-64"
+          className="px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 w-64"
         />
       </div>
 
@@ -228,11 +228,11 @@ export default function SearchLogs() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-200 dark:border-gray-800 text-left">
-                <th className="px-4 py-3 text-xs font-semibold text-gray-600 dark:text-gray-400">{t('adminSearchLogsColAdmin')}</th>
-                <th className="px-4 py-3 text-xs font-semibold text-gray-600 dark:text-gray-400">{t('adminSearchLogsColQuery')}</th>
-                <th className="px-4 py-3 text-xs font-semibold text-gray-600 dark:text-gray-400">{t('adminSearchLogsColTypes')}</th>
-                <th className="px-4 py-3 text-xs font-semibold text-gray-600 dark:text-gray-400 text-right">{t('adminSearchLogsColResults')}</th>
-                <th className="px-4 py-3 text-xs font-semibold text-gray-600 dark:text-gray-400 text-right">{t('adminSearchLogsColTime')}</th>
+                <th className="px-4 py-3 text-xs font-semibold text-fg-gray dark:text-gray-400">{t('adminSearchLogsColAdmin')}</th>
+                <th className="px-4 py-3 text-xs font-semibold text-fg-gray dark:text-gray-400">{t('adminSearchLogsColQuery')}</th>
+                <th className="px-4 py-3 text-xs font-semibold text-fg-gray dark:text-gray-400">{t('adminSearchLogsColTypes')}</th>
+                <th className="px-4 py-3 text-xs font-semibold text-fg-gray dark:text-gray-400 text-right">{t('adminSearchLogsColResults')}</th>
+                <th className="px-4 py-3 text-xs font-semibold text-fg-gray dark:text-gray-400 text-right">{t('adminSearchLogsColTime')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
@@ -244,7 +244,7 @@ export default function SearchLogs() {
                 </tr>
               ) : logs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-gray-500 text-sm">
+                  <td colSpan={5} className="py-8 text-center text-fg-gray-muted text-sm">
                     {t('adminSearchLogsEmpty')}
                   </td>
                 </tr>
@@ -253,7 +253,7 @@ export default function SearchLogs() {
                   <tr key={log.id} className="hover:bg-gray-100/40 dark:hover:bg-gray-800/40 transition">
                     <td className="px-4 py-3">
                       <p className="text-gray-900 dark:text-white text-xs font-medium">{log.admin_name}</p>
-                      <p className="text-gray-500 text-xs">{log.admin_email}</p>
+                      <p className="text-fg-gray-muted text-xs">{log.admin_email}</p>
                     </td>
                     <td className="px-4 py-3">
                       <span className="font-mono text-fg-orange text-xs">{log.query}</span>
@@ -271,7 +271,7 @@ export default function SearchLogs() {
                     <td className="px-4 py-3 text-right text-gray-900 dark:text-white text-xs">
                       {log.result_count}
                     </td>
-                    <td className="px-4 py-3 text-right text-gray-600 dark:text-gray-400 text-xs whitespace-nowrap">
+                    <td className="px-4 py-3 text-right text-fg-gray dark:text-gray-400 text-xs whitespace-nowrap">
                       {ts(log.created_at)}
                     </td>
                   </tr>
@@ -284,21 +284,21 @@ export default function SearchLogs() {
         {/* Pagination */}
         {totalPages > 1 && (
           <div className="px-4 py-3 border-t border-gray-200 dark:border-gray-800 flex items-center justify-between">
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-fg-gray-muted">
               {t('adminSearchLogsPagination', { page: currentPage, totalPages, total })}
             </p>
             <div className="flex gap-2">
               <button
                 disabled={offset === 0}
                 onClick={() => setOffset(o => Math.max(0, o - LIMIT))}
-                className="px-3 py-1.5 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-xs text-gray-700 dark:text-gray-300 rounded-lg transition disabled:opacity-40"
+                className="px-3 py-1.5 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-xs text-gray-700 dark:text-gray-300 rounded-lg transition disabled:opacity-85"
               >
                 {t('common.previous')}
               </button>
               <button
                 disabled={offset + LIMIT >= total}
                 onClick={() => setOffset(o => o + LIMIT)}
-                className="px-3 py-1.5 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-xs text-gray-700 dark:text-gray-300 rounded-lg transition disabled:opacity-40"
+                className="px-3 py-1.5 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-xs text-gray-700 dark:text-gray-300 rounded-lg transition disabled:opacity-85"
               >
                 {t('common.next')}
               </button>

@@ -2234,9 +2234,9 @@ function BusinessHubInner() {
               <TabErrorBoundary label={t('businessHub.tabServicesLabel', { defaultValue: 'Services' })} resetKey="services">
               {servicesLoading ? <p className="bh-loading">{t('businessHub.loadingServices')}</p> :
               <div className="space-y-6">
-                <div className="rounded-3xl border border-gray-800 bg-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
+                <div className="rounded-3xl border border-line-gray-800 bg-surf-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
                   <div className="mb-4">
-                    <h2 className="text-xl font-semibold text-white">{t('businessHub.rooms.servicesBookingTitle')}</h2>
+                    <h2 className="text-xl font-semibold text-fg-white">{t('businessHub.rooms.servicesBookingTitle')}</h2>
                     <p className="mt-1 text-sm leading-6 text-fg-gray-muted">
                       {t('businessHub.rooms.servicesBookingDescription')}
                     </p>
@@ -2248,9 +2248,9 @@ function BusinessHubInner() {
                   />
                 </div>
                 {bizId && canEditBizProfile && (
-                  <div className="rounded-3xl border border-gray-800 bg-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
+                  <div className="rounded-3xl border border-line-gray-800 bg-surf-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
                     <div className="mb-4">
-                      <h3 className="text-lg font-semibold text-white">{t('businessHub.rooms.bookableServiceTitle')}</h3>
+                      <h3 className="text-lg font-semibold text-fg-white">{t('businessHub.rooms.bookableServiceTitle')}</h3>
                       <p className="mt-1 text-sm leading-6 text-fg-gray-muted">
                         {t('businessHub.rooms.bookableServiceDescription')}
                       </p>
@@ -4523,16 +4523,16 @@ function ServicesTab({ services, businessId, onNew, onEdit, onDelete }) {
   return (
     <div className="space-y-4">
       {list.map(svc => (
-        <div key={svc.id} className="bg-gray-900 border border-gray-800 rounded-lg p-4">
+        <div key={svc.id} className="bg-surf-gray-900 border border-line-gray-800 rounded-lg p-4">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex-1">
-              <h4 className="font-semibold text-white">{svc.name}</h4>
+              <h4 className="font-semibold text-fg-white">{svc.name}</h4>
               {svc.description && <p className="text-sm text-fg-gray-muted mt-1">{svc.description}</p>}
               <p className="text-sm text-fg-orange-muted mt-2">${svc.price || 0}{svc.price_unit === 'hour' ? '/hr' : ''}</p>
               {!svc.is_active && <span style={{ fontSize: '0.75rem', color: '#f87171', marginLeft: '0.5rem' }}>({t('businessHub.rooms.inactive')})</span>}
             </div>
             <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-              <button className="min-h-[44px] flex-1 px-3 py-1 text-sm bg-gray-800 hover:bg-gray-700 rounded transition sm:flex-none" onClick={() => onEdit(svc)} data-track="ui.83b215c0c9.84">{t('businessHub.btnEdit')}</button>
+              <button className="min-h-[44px] flex-1 px-3 py-1 text-sm bg-surf-gray-800 hover:bg-surf-gray-700 rounded transition sm:flex-none" onClick={() => onEdit(svc)} data-track="ui.83b215c0c9.84">{t('businessHub.btnEdit')}</button>
               <button className="min-h-[44px] flex-1 px-3 py-1 text-sm bg-red-500/10 hover:bg-red-500/20 text-fg-red-muted rounded transition sm:flex-none" onClick={() => onDelete(svc)} data-track="ui.83b215c0c9.85">{t('businessHub.btnDelete')}</button>
             </div>
           </div>
@@ -4564,11 +4564,11 @@ function GalleryTab({ gallery, businessId, onNew, onEdit, onDelete }) {
     <div className="space-y-4">
       <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-4">
         {gallery.map(photo => (
-          <div key={photo.id} className="relative bg-gray-900 rounded-lg overflow-hidden border border-gray-800 group">
+          <div key={photo.id} className="relative bg-surf-gray-900 rounded-lg overflow-hidden border border-line-gray-800 group">
             <img src={photo.url} alt={photo.alt || photo.caption || t('businessHub.galleryPhoto')} className="w-full h-48 object-cover" loading="lazy" />
             <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-2">
-              <button className="px-3 py-1 text-sm bg-orange-600 hover:bg-orange-700 rounded text-white" onClick={() => onEdit(photo)} data-track="ui.83b215c0c9.88">{t('businessHub.btnEdit')}</button>
-              <button className="px-3 py-1 text-sm bg-red-600 hover:bg-red-700 rounded text-white" onClick={() => onDelete(photo)} data-track="ui.83b215c0c9.89">{t('businessHub.btnDelete')}</button>
+              <button className="px-3 py-1 text-sm bg-solid-orange hover:bg-solid-orange-hover rounded text-on-solid" onClick={() => onEdit(photo)} data-track="ui.83b215c0c9.88">{t('businessHub.btnEdit')}</button>
+              <button className="px-3 py-1 text-sm bg-solid-red hover:bg-solid-red-hover rounded text-on-solid" onClick={() => onDelete(photo)} data-track="ui.83b215c0c9.89">{t('businessHub.btnDelete')}</button>
             </div>
           </div>
         ))}
@@ -4598,14 +4598,14 @@ function PoliciesTab({ policies, businessId, onNew, onEdit, onDelete }) {
   return (
     <div className="space-y-4">
       {policies.map(policy => (
-        <div key={policy.id} className="bg-gray-900 border border-gray-800 rounded-lg p-4">
+        <div key={policy.id} className="bg-surf-gray-900 border border-line-gray-800 rounded-lg p-4">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex-1">
-              <h4 className="font-semibold text-white">{policy.title}</h4>
+              <h4 className="font-semibold text-fg-white">{policy.title}</h4>
               <p className="text-sm text-fg-gray-muted mt-2" style={{ whiteSpace: 'pre-wrap' }}>{policy.content}</p>
             </div>
             <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-              <button className="min-h-[44px] flex-1 px-3 py-1 text-sm bg-gray-800 hover:bg-gray-700 rounded transition sm:flex-none" onClick={() => onEdit(policy)} data-track="ui.83b215c0c9.92">{t('businessHub.btnEdit')}</button>
+              <button className="min-h-[44px] flex-1 px-3 py-1 text-sm bg-surf-gray-800 hover:bg-surf-gray-700 rounded transition sm:flex-none" onClick={() => onEdit(policy)} data-track="ui.83b215c0c9.92">{t('businessHub.btnEdit')}</button>
               <button className="min-h-[44px] flex-1 px-3 py-1 text-sm bg-red-500/10 hover:bg-red-500/20 text-fg-red-muted rounded transition sm:flex-none" onClick={() => onDelete(policy)} data-track="ui.83b215c0c9.93">{t('businessHub.btnDelete')}</button>
             </div>
           </div>
@@ -4637,19 +4637,19 @@ function FAQsTab({ faqs, businessId, onNew, onEdit, onDelete }) {
   return (
     <div className="space-y-3">
       {faqs.map(faq => (
-        <div key={faq.id} className="bg-gray-900 border border-gray-800 rounded-lg">
+        <div key={faq.id} className="bg-surf-gray-900 border border-line-gray-800 rounded-lg">
           <button
             onClick={() => setExpandedId(expandedId === faq.id ? null : faq.id)}
-            className="w-full px-4 py-3 flex justify-between items-center hover:bg-gray-800/50 transition" data-track="ui.83b215c0c9.96"
+            className="w-full px-4 py-3 flex justify-between items-center hover:bg-surf-gray-800/50 transition" data-track="ui.83b215c0c9.96"
           >
-            <h4 className="font-semibold text-white text-left">{faq.question}</h4>
+            <h4 className="font-semibold text-fg-white text-left">{faq.question}</h4>
             <span className="text-fg-gray-muted">{expandedId === faq.id ? '−' : '+'}</span>
           </button>
           {expandedId === faq.id && (
-            <div className="px-4 py-3 border-t border-gray-800 bg-gray-900/50">
+            <div className="px-4 py-3 border-t border-line-gray-800 bg-surf-gray-900/50">
               <p className="text-fg-gray text-sm" style={{ whiteSpace: 'pre-wrap' }}>{faq.answer}</p>
               <div className="flex gap-2 mt-3">
-                <button className="px-3 py-1 text-sm bg-gray-800 hover:bg-gray-700 rounded transition" onClick={() => onEdit(faq)} data-track="ui.83b215c0c9.97">{t('businessHub.btnEdit')}</button>
+                <button className="px-3 py-1 text-sm bg-surf-gray-800 hover:bg-surf-gray-700 rounded transition" onClick={() => onEdit(faq)} data-track="ui.83b215c0c9.97">{t('businessHub.btnEdit')}</button>
                 <button className="px-3 py-1 text-sm bg-red-500/10 hover:bg-red-500/20 text-fg-red-muted rounded transition" onClick={() => onDelete(faq)} data-track="ui.83b215c0c9.98">{t('businessHub.btnDelete')}</button>
               </div>
             </div>
@@ -4669,19 +4669,19 @@ function HoursTab({ hours, businessId, onEdit }) {
   const list = Array.isArray(hours) ? hours : [];
 
   return (
-    <div className="bg-gray-900 border border-gray-800 rounded-lg p-6">
+    <div className="bg-surf-gray-900 border border-line-gray-800 rounded-lg p-6">
       <div className="flex justify-between items-center mb-6">
-        <h3 className="text-lg font-semibold text-white">{t('businessHub.businessHours')}</h3>
+        <h3 className="text-lg font-semibold text-fg-white">{t('businessHub.businessHours')}</h3>
         <button className="bh-btn sm" onClick={onEdit} data-track="ui.83b215c0c9.100">{t('businessHub.btnEdit')}</button>
       </div>
       <div className="space-y-4">
         {[0, 1, 2, 3, 4, 5, 6].map(dayNum => {
           const dayHours = list.find(h => h.day_of_week === dayNum);
           return (
-            <div key={dayNum} className="flex items-center justify-between p-4 bg-gray-800/50 rounded-lg">
+            <div key={dayNum} className="flex items-center justify-between p-4 bg-surf-gray-800/50 rounded-lg">
               <span className="font-medium text-fg-gray min-w-[100px]">{days[dayNum]}</span>
               {dayHours?.is_closed ? (
-                <span className="text-gray-500 italic">{t('businessHub.closed')}</span>
+                <span className="text-fg-gray-muted italic">{t('businessHub.closed')}</span>
               ) : (
                 <span className="text-fg-gray">
                   {dayHours?.start_time || '-'} – {dayHours?.end_time || '-'}

@@ -19,11 +19,11 @@ const STATUS_KEY_SUFFIX = {
 };
 
 const STATUS_BADGES = {
-  new: 'bg-blue-500/15 text-fg-blue border-blue-500/25',
-  reviewing: 'bg-yellow-500/15 text-fg-yellow border-yellow-500/25',
-  quoted: 'bg-orange-500/15 text-fg-orange border-orange-500/25',
-  contacted: 'bg-purple-500/15 text-fg-purple border-purple-500/25',
-  closed: 'bg-green-500/15 text-fg-green border-green-500/25',
+  new: 'bg-blue-500/15 text-fg-blue border-line-blue-500/60',
+  reviewing: 'bg-yellow-500/15 text-fg-yellow border-line-yellow-500/60',
+  quoted: 'bg-orange-500/15 text-fg-orange border-line-orange-500/60',
+  contacted: 'bg-purple-500/15 text-fg-purple border-line-purple-500/60',
+  closed: 'bg-green-500/15 text-fg-green border-line-green-500/60',
   cancelled: 'bg-gray-500/15 text-gray-700 dark:text-gray-300 border-gray-500/20',
 };
 
@@ -45,7 +45,7 @@ function FieldCard({ icon: Icon, label, value, href }) {
         <Icon size={15} />
       </div>
       <div className="min-w-0">
-        <div className="text-[11px] uppercase tracking-[0.2em] text-gray-500">{label}</div>
+        <div className="text-[11px] uppercase tracking-[0.2em] text-fg-gray-muted">{label}</div>
         <div className="mt-1 break-words text-sm text-gray-900 dark:text-white">{value || '—'}</div>
       </div>
     </div>
@@ -53,7 +53,7 @@ function FieldCard({ icon: Icon, label, value, href }) {
 
   if (!href) return content;
   return (
-    <a href={href} className="block transition hover:border-orange-500/40">
+    <a href={href} className="block transition hover:border-line-orange-500/75">
       {content}
     </a>
   );
@@ -205,7 +205,7 @@ export default function QuoteRequestsInbox() {
             {t('adminQuoteRequests.inboxLabel')}
           </div>
           <h1 className="mt-2 text-3xl font-semibold">{t('adminQuoteRequests.heading')}</h1>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-gray-600 dark:text-gray-400">
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-fg-gray dark:text-gray-400">
             {t('adminQuoteRequests.description')}
           </p>
         </div>
@@ -213,19 +213,19 @@ export default function QuoteRequestsInbox() {
         <div className="grid grid-cols-3 gap-3">
           <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 px-4 py-3">
             <div className="text-2xl font-semibold text-gray-900 dark:text-white">{total}</div>
-            <div className="mt-1 text-xs uppercase tracking-[0.16em] text-gray-500">{t('adminQuoteRequests.statTotal')}</div>
+            <div className="mt-1 text-xs uppercase tracking-[0.16em] text-fg-gray-muted">{t('adminQuoteRequests.statTotal')}</div>
           </div>
           <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 px-4 py-3">
             <div className="text-2xl font-semibold text-fg-blue">
               {requests.filter((item) => item.status === 'new').length}
             </div>
-            <div className="mt-1 text-xs uppercase tracking-[0.16em] text-gray-500">{t('adminQuoteRequests.statNew')}</div>
+            <div className="mt-1 text-xs uppercase tracking-[0.16em] text-fg-gray-muted">{t('adminQuoteRequests.statNew')}</div>
           </div>
           <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 px-4 py-3">
             <div className="text-2xl font-semibold text-fg-orange">
               {requests.filter((item) => ['reviewing', 'quoted', 'contacted'].includes(item.status)).length}
             </div>
-            <div className="mt-1 text-xs uppercase tracking-[0.16em] text-gray-500">{t('adminQuoteRequests.statActive')}</div>
+            <div className="mt-1 text-xs uppercase tracking-[0.16em] text-fg-gray-muted">{t('adminQuoteRequests.statActive')}</div>
           </div>
         </div>
       </div>
@@ -256,7 +256,7 @@ export default function QuoteRequestsInbox() {
                     <option key={option.value} value={option.value}>{option.label}</option>
                   ))}
                 </select>
-                <button type="submit" className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 transition hover:border-orange-500/40 hover:text-gray-900 dark:hover:text-white">
+                <button type="submit" className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 px-3 py-2 text-sm text-gray-700 dark:text-gray-200 transition hover:border-line-orange-500/75 hover:text-gray-900 dark:hover:text-white">
                   {t('common.search')}
                 </button>
                 <button
@@ -291,9 +291,9 @@ export default function QuoteRequestsInbox() {
 
           <div className="min-h-0 flex-1 overflow-y-auto p-2">
             {loading ? (
-              <div className="flex items-center justify-center py-16 text-sm text-gray-500">{t('adminQuoteRequests.loadingList')}</div>
+              <div className="flex items-center justify-center py-16 text-sm text-fg-gray-muted">{t('adminQuoteRequests.loadingList')}</div>
             ) : requests.length === 0 ? (
-              <div className="flex h-full items-center justify-center py-16 text-center text-sm text-gray-500">
+              <div className="flex h-full items-center justify-center py-16 text-center text-sm text-fg-gray-muted">
                 {t('adminQuoteRequests.noResults')}
               </div>
             ) : (
@@ -304,7 +304,7 @@ export default function QuoteRequestsInbox() {
                     onClick={() => setSelectedId(request.id)}
                     className={`w-full rounded-2xl border p-4 text-left transition ${
                       String(selectedRequest?.id) === String(request.id)
-                        ? 'border-orange-500/50 bg-orange-500/10'
+                        ? 'border-line-orange-500/85 bg-orange-500/10'
                         : 'border-gray-200 dark:border-gray-800 bg-gray-50/40 dark:bg-gray-950/40 hover:border-gray-300 dark:hover:border-gray-700 hover:bg-gray-50/70 dark:hover:bg-gray-950/70'
                     }`}
                   >
@@ -318,10 +318,10 @@ export default function QuoteRequestsInbox() {
                             {STATUS_KEY_SUFFIX[request.status] ? t(`adminQuoteRequests.status${STATUS_KEY_SUFFIX[request.status]}`) : request.status}
                           </span>
                         </div>
-                        <div className="mt-1 truncate text-xs text-gray-500">{request.email}</div>
-                        <div className="mt-1 truncate text-xs text-gray-500">{request.service_category} · {request.service_location}</div>
+                        <div className="mt-1 truncate text-xs text-fg-gray-muted">{request.email}</div>
+                        <div className="mt-1 truncate text-xs text-fg-gray-muted">{request.service_category} · {request.service_location}</div>
                       </div>
-                      <div className="text-right text-[11px] text-gray-500">
+                      <div className="text-right text-[11px] text-fg-gray-muted">
                         #{request.id}
                         <div className="mt-1">{formatDate(request.created_at)}</div>
                       </div>
@@ -332,12 +332,12 @@ export default function QuoteRequestsInbox() {
             )}
           </div>
 
-          <div className="flex items-center justify-between gap-3 border-t border-gray-200 dark:border-gray-800 p-4 text-sm text-gray-600 dark:text-gray-400">
+          <div className="flex items-center justify-between gap-3 border-t border-gray-200 dark:border-gray-800 p-4 text-sm text-fg-gray dark:text-gray-400">
             <button
               type="button"
               onClick={() => goToPage(page - 1)}
               disabled={page <= 1}
-              className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 px-3 py-2 disabled:opacity-40"
+              className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 px-3 py-2 disabled:opacity-85"
             >
               {t('adminQuoteRequests.previous')}
             </button>
@@ -346,7 +346,7 @@ export default function QuoteRequestsInbox() {
               type="button"
               onClick={() => goToPage(page + 1)}
               disabled={page >= totalPages}
-              className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 px-3 py-2 disabled:opacity-40"
+              className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 px-3 py-2 disabled:opacity-85"
             >
               {t('adminQuoteRequests.next')}
             </button>
@@ -355,11 +355,11 @@ export default function QuoteRequestsInbox() {
 
         <main className="min-h-0 flex-1 rounded-[28px] border border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70 p-5">
           {!visibleRequest ? (
-            <div className="flex h-full items-center justify-center text-sm text-gray-500">
+            <div className="flex h-full items-center justify-center text-sm text-fg-gray-muted">
               {t('adminQuoteRequests.pickRequest')}
             </div>
           ) : detailLoading ? (
-            <div className="flex h-full items-center justify-center text-sm text-gray-500">
+            <div className="flex h-full items-center justify-center text-sm text-fg-gray-muted">
               {t('adminQuoteRequests.loadingRequest')}
             </div>
           ) : (
@@ -373,7 +373,7 @@ export default function QuoteRequestsInbox() {
                   <h2 className="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">
                     {selectedRequest.first_name} {selectedRequest.last_name}
                   </h2>
-                  <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+                  <p className="mt-2 text-sm text-fg-gray dark:text-gray-400">
                     {selectedRequest.company_name || t('adminQuoteRequests.noCompany')}
                   </p>
                 </div>
@@ -382,7 +382,7 @@ export default function QuoteRequestsInbox() {
                   <span className={`rounded-full border px-3 py-1.5 text-xs font-medium ${STATUS_BADGES[selectedRequest.status] || STATUS_BADGES.new}`}>
                     {STATUS_KEY_SUFFIX[selectedRequest.status] ? t(`adminQuoteRequests.status${STATUS_KEY_SUFFIX[selectedRequest.status]}`) : selectedRequest.status}
                   </span>
-                  <div className="rounded-full border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 px-3 py-1.5 text-xs text-gray-600 dark:text-gray-400">
+                  <div className="rounded-full border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 px-3 py-1.5 text-xs text-fg-gray dark:text-gray-400">
                     {t('adminQuoteRequests.updatedAt', { date: formatDate(selectedRequest.updated_at) })}
                   </div>
                 </div>
@@ -409,7 +409,7 @@ export default function QuoteRequestsInbox() {
                   <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('adminQuoteRequests.adminActions')}</h3>
                   <div className="mt-4 grid gap-3">
                     <label className="grid gap-2 text-sm">
-                      <span className="text-gray-600 dark:text-gray-400">{t('adminQuoteRequests.statusLabel')}</span>
+                      <span className="text-fg-gray dark:text-gray-400">{t('adminQuoteRequests.statusLabel')}</span>
                       <select
                         value={draft.status}
                         onChange={(event) => setDraft((current) => ({ ...current, status: event.target.value }))}
@@ -422,7 +422,7 @@ export default function QuoteRequestsInbox() {
                     </label>
 
                     <label className="grid gap-2 text-sm">
-                      <span className="text-gray-600 dark:text-gray-400">{t('adminQuoteRequests.internalNotes')}</span>
+                      <span className="text-fg-gray dark:text-gray-400">{t('adminQuoteRequests.internalNotes')}</span>
                       <textarea
                         value={draft.admin_notes}
                         onChange={(event) => setDraft((current) => ({ ...current, admin_notes: event.target.value }))}
@@ -437,7 +437,7 @@ export default function QuoteRequestsInbox() {
                         type="button"
                         onClick={handleSave}
                         disabled={saving}
-                        className="rounded-xl bg-orange-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-orange-600 disabled:opacity-50"
+                        className="rounded-xl bg-solid-orange px-4 py-2 text-sm font-medium text-on-solid transition hover:bg-solid-orange-hover disabled:opacity-85"
                       >
                         {saving ? t('adminQuoteRequests.saving') : t('adminQuoteRequests.saveChanges')}
                       </button>

@@ -51,19 +51,19 @@ function CreateAdminModal({ onCreated, onClose, promptStepUp }) {
       <div className="bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-xl p-6 w-full max-w-md shadow-2xl">
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-gray-900 dark:text-white font-semibold text-lg">{t('adminAdminAccounts.modalTitle')}</h2>
-          <button onClick={onClose} aria-label={t('adminAdminAccounts.closeAriaLabel')} className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"><X size={18} /></button>
+          <button onClick={onClose} aria-label={t('adminAdminAccounts.closeAriaLabel')} className="text-fg-gray-muted hover:text-gray-700 dark:hover:text-gray-300"><X size={18} /></button>
         </div>
 
         {pendingRequest ? (
           <div className="text-center py-4">
             <div className="flex justify-center mb-3"><CheckCircle2 size={40} className="text-fg-green-muted" /></div>
             <p className="text-gray-900 dark:text-white font-medium mb-1">{t('adminAdminAccounts.requestPendingTitle')}</p>
-            <p className="text-gray-600 dark:text-gray-400 text-sm mb-4">{t('adminAdminAccounts.requestPendingBody')}</p>
-            <p className="text-fg-yellow-muted text-xs bg-yellow-500/10 border border-yellow-500/30 rounded-lg px-3 py-2">
+            <p className="text-fg-gray dark:text-gray-400 text-sm mb-4">{t('adminAdminAccounts.requestPendingBody')}</p>
+            <p className="text-fg-yellow-muted text-xs bg-yellow-500/10 border border-line-yellow-500/65 rounded-lg px-3 py-2">
               {t('adminAdminAccounts.tempPasswordWarning')}
             </p>
             <button onClick={onClose}
-              className="mt-4 w-full bg-gray-200 dark:bg-gray-700 hover:bg-gray-600 text-gray-900 dark:text-white py-2 rounded-lg text-sm">
+              className="mt-4 w-full bg-gray-200 dark:bg-gray-700 hover:bg-surf-gray-600 text-gray-900 dark:text-white py-2 rounded-lg text-sm">
               {t('adminAdminAccounts.closeButton')}
             </button>
           </div>
@@ -71,25 +71,25 @@ function CreateAdminModal({ onCreated, onClose, promptStepUp }) {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">{t('adminAdminAccounts.fieldFirstName')}</label>
+                <label className="block text-xs text-fg-gray dark:text-gray-400 mb-1">{t('adminAdminAccounts.fieldFirstName')}</label>
                 <input value={form.first_name} onChange={e => setF('first_name', e.target.value)} required
-                  className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 text-sm focus:border-orange-500 focus:outline-none" />
+                  className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 text-sm focus:border-line-orange-500 focus:outline-none" />
               </div>
               <div>
-                <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">{t('adminAdminAccounts.fieldLastName')}</label>
+                <label className="block text-xs text-fg-gray dark:text-gray-400 mb-1">{t('adminAdminAccounts.fieldLastName')}</label>
                 <input value={form.last_name} onChange={e => setF('last_name', e.target.value)} required
-                  className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 text-sm focus:border-orange-500 focus:outline-none" />
+                  className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 text-sm focus:border-line-orange-500 focus:outline-none" />
               </div>
             </div>
             <div>
-              <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">{t('adminAdminAccounts.fieldEmail')}</label>
+              <label className="block text-xs text-fg-gray dark:text-gray-400 mb-1">{t('adminAdminAccounts.fieldEmail')}</label>
               <input type="email" value={form.email} onChange={e => setF('email', e.target.value)} required
-                className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 text-sm focus:border-orange-500 focus:outline-none" />
+                className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 text-sm focus:border-line-orange-500 focus:outline-none" />
             </div>
             <div>
-              <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">{t('adminAdminAccounts.fieldRole')}</label>
+              <label className="block text-xs text-fg-gray dark:text-gray-400 mb-1">{t('adminAdminAccounts.fieldRole')}</label>
               <select value={form.role} onChange={e => setF('role', e.target.value)}
-                className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 text-sm focus:border-orange-500 focus:outline-none">
+                className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 text-sm focus:border-line-orange-500 focus:outline-none">
                 <option value="admin">{t('adminAdminAccounts.roleAdminOption')}</option>
                 {me?.role === 'super_admin' && (
                   <option value="super_admin">{t('adminAdminAccounts.roleSuperAdminOption')}</option>
@@ -97,21 +97,21 @@ function CreateAdminModal({ onCreated, onClose, promptStepUp }) {
               </select>
             </div>
             <div>
-              <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">
-                {t('adminAdminAccounts.fieldTempPassword')} <span className="text-gray-500">({t('adminAdminAccounts.minCharsHint')})</span>
+              <label className="block text-xs text-fg-gray dark:text-gray-400 mb-1">
+                {t('adminAdminAccounts.fieldTempPassword')} <span className="text-fg-gray-muted">({t('adminAdminAccounts.minCharsHint')})</span>
               </label>
               <input type="password" value={form.temporary_password}
                 onChange={e => setF('temporary_password', e.target.value)} required minLength={12}
-                className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 text-sm focus:border-orange-500 focus:outline-none" />
+                className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 text-sm focus:border-line-orange-500 focus:outline-none" />
             </div>
             {err && <p className="text-fg-red-muted text-sm">{err}</p>}
             <div className="flex gap-3 pt-1">
               <button type="submit" disabled={saving}
-                className="flex-1 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white py-2 rounded-lg text-sm font-medium">
+                className="flex-1 bg-solid-orange hover:bg-solid-orange-hover disabled:opacity-85 text-on-solid py-2 rounded-lg text-sm font-medium">
                 {saving ? t('adminAdminAccounts.creatingButton') : t('adminAdminAccounts.createAccountButton')}
               </button>
               <button type="button" onClick={onClose}
-                className="flex-1 bg-gray-200 dark:bg-gray-700 hover:bg-gray-600 text-gray-900 dark:text-white py-2 rounded-lg text-sm font-medium">
+                className="flex-1 bg-gray-200 dark:bg-gray-700 hover:bg-surf-gray-600 text-gray-900 dark:text-white py-2 rounded-lg text-sm font-medium">
                 {t('adminAdminAccounts.cancelButton')}
               </button>
             </div>
@@ -154,34 +154,34 @@ function ActivityDrawer({ admin, onClose }) {
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-300 dark:border-gray-700 sticky top-0 bg-white dark:bg-gray-900">
           <div>
             <h2 className="text-gray-900 dark:text-white font-semibold">{admin.first_name} {admin.last_name}</h2>
-            <p className="text-gray-600 dark:text-gray-400 text-xs">{t('adminAdminAccounts.loggedActionsCount', { count: total })}</p>
+            <p className="text-fg-gray dark:text-gray-400 text-xs">{t('adminAdminAccounts.loggedActionsCount', { count: total })}</p>
           </div>
-          <button onClick={onClose} aria-label={t('adminAdminAccounts.closeAriaLabel')} className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"><X size={18} /></button>
+          <button onClick={onClose} aria-label={t('adminAdminAccounts.closeAriaLabel')} className="text-fg-gray-muted hover:text-gray-700 dark:hover:text-gray-300"><X size={18} /></button>
         </div>
 
         <div className="flex-1 p-5">
-          {loading && <p className="text-gray-600 dark:text-gray-400 text-sm">{t('adminAdminAccounts.loadingText')}</p>}
+          {loading && <p className="text-fg-gray dark:text-gray-400 text-sm">{t('adminAdminAccounts.loadingText')}</p>}
           {!loading && error && <AdminErrorState onRetry={reload} />}
           {!loading && !error && log.length === 0 && (
-            <p className="text-gray-500 text-sm">{t('adminAdminAccounts.emptyActivity')}</p>
+            <p className="text-fg-gray-muted text-sm">{t('adminAdminAccounts.emptyActivity')}</p>
           )}
           {!error && (
           <div className="space-y-2">
             {log.map(entry => (
-              <div key={entry.id} className="bg-gray-100/60 dark:bg-gray-800/60 border border-gray-700/50 rounded-lg px-4 py-3">
+              <div key={entry.id} className="bg-gray-100/60 dark:bg-gray-800/60 border border-line-gray-700/80 rounded-lg px-4 py-3">
                 <div className="flex items-center justify-between mb-1">
                   <span className={`text-xs font-mono font-medium ${ACTION_COLOR[entry.action] || 'text-gray-700 dark:text-gray-300'}`}>
                     {entry.action}
                   </span>
-                  <span className="text-gray-500 text-xs">
+                  <span className="text-fg-gray-muted text-xs">
                     {adminDateTime(entry.created_at)}
                   </span>
                 </div>
                 {entry.description && (
-                  <p className="text-gray-600 dark:text-gray-400 text-xs">{entry.description}</p>
+                  <p className="text-fg-gray dark:text-gray-400 text-xs">{entry.description}</p>
                 )}
                 {entry.target_type && (
-                  <p className="text-gray-600 text-xs mt-0.5">
+                  <p className="text-fg-gray text-xs mt-0.5">
                     {entry.target_type} · {String(entry.target_id).slice(0, 8)}…
                   </p>
                 )}
@@ -218,22 +218,22 @@ function StepUpDialog({ open, verifying, error, onSubmit, onCancel }) {
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4">
       <div className="bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-xl p-6 w-full max-w-sm shadow-2xl">
         <h2 className="text-gray-900 dark:text-white font-semibold text-lg mb-1">{t('adminAdminAccounts.stepUpTitle')}</h2>
-        <p className="text-gray-600 dark:text-gray-400 text-sm mb-4">{t('adminAdminAccounts.stepUpBody')}</p>
+        <p className="text-fg-gray dark:text-gray-400 text-sm mb-4">{t('adminAdminAccounts.stepUpBody')}</p>
         <form onSubmit={(e) => { e.preventDefault(); onSubmit(code); }} className="space-y-4">
           <div>
-            <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">{t('adminAdminAccounts.stepUpCodeLabel')}</label>
+            <label className="block text-xs text-fg-gray dark:text-gray-400 mb-1">{t('adminAdminAccounts.stepUpCodeLabel')}</label>
             <input ref={inputRef} value={code} inputMode="numeric" autoComplete="one-time-code" required minLength={6} maxLength={6}
               onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 text-sm tracking-widest focus:border-orange-500 focus:outline-none" />
+              className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 text-sm tracking-widest focus:border-line-orange-500 focus:outline-none" />
           </div>
           {error && <p className="text-fg-red-muted text-sm">{error}</p>}
           <div className="flex gap-3 pt-1">
             <button type="submit" disabled={verifying || code.length !== 6}
-              className="flex-1 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white py-2 rounded-lg text-sm font-medium">
+              className="flex-1 bg-solid-orange hover:bg-solid-orange-hover disabled:opacity-85 text-on-solid py-2 rounded-lg text-sm font-medium">
               {verifying ? t('adminAdminAccounts.loadingText') : t('adminAdminAccounts.stepUpVerifyButton')}
             </button>
             <button type="button" onClick={onCancel}
-              className="flex-1 bg-gray-200 dark:bg-gray-700 hover:bg-gray-600 text-gray-900 dark:text-white py-2 rounded-lg text-sm font-medium">
+              className="flex-1 bg-gray-200 dark:bg-gray-700 hover:bg-surf-gray-600 text-gray-900 dark:text-white py-2 rounded-lg text-sm font-medium">
               {t('adminAdminAccounts.cancelButton')}
             </button>
           </div>
@@ -401,7 +401,7 @@ export default function AdminAccounts() {
     <div className="p-6">
       {confirmDialog}
       {toast && (
-        <div className="fixed top-6 right-6 z-50 bg-green-600 text-white px-4 py-2 rounded-lg shadow-lg text-sm">
+        <div className="fixed top-6 right-6 z-50 bg-solid-green text-on-solid px-4 py-2 rounded-lg shadow-lg text-sm">
           {toast}
         </div>
       )}
@@ -409,10 +409,10 @@ export default function AdminAccounts() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('adminAdminAccounts.title')}</h1>
-          <p className="text-gray-600 dark:text-gray-400 text-sm mt-1">{t('adminAdminAccounts.subtitle')}</p>
+          <p className="text-fg-gray dark:text-gray-400 text-sm mt-1">{t('adminAdminAccounts.subtitle')}</p>
         </div>
         <button onClick={() => setShowCreate(true)}
-          className="flex items-center gap-2 bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-lg text-sm font-medium">
+          className="flex items-center gap-2 bg-solid-orange hover:bg-solid-orange-hover text-on-solid px-4 py-2 rounded-lg text-sm font-medium">
           <UserPlus size={16} /> {t('adminAdminAccounts.newAdminButton')}
         </button>
       </div>
@@ -425,23 +425,23 @@ export default function AdminAccounts() {
         <table className="w-full text-sm min-w-[760px]">
           <thead>
             <tr className="border-b border-gray-300 dark:border-gray-700">
-              <th className="text-left text-gray-600 dark:text-gray-400 font-medium px-4 py-3">{t('adminAdminAccounts.tableAdmin')}</th>
-              <th className="text-left text-gray-600 dark:text-gray-400 font-medium px-4 py-3">{t('adminAdminAccounts.tableRole')}</th>
-              <th className="text-left text-gray-600 dark:text-gray-400 font-medium px-4 py-3">{t('adminAdminAccounts.tableStatus')}</th>
-              <th className="text-left text-gray-600 dark:text-gray-400 font-medium px-4 py-3">{t('adminAdminAccounts.tableActionsLogged')}</th>
-              <th className="text-left text-gray-600 dark:text-gray-400 font-medium px-4 py-3">{t('adminAdminAccounts.tableLastAction')}</th>
-              <th className="text-left text-gray-600 dark:text-gray-400 font-medium px-4 py-3">{t('adminAdminAccounts.tableControls')}</th>
+              <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminAdminAccounts.tableAdmin')}</th>
+              <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminAdminAccounts.tableRole')}</th>
+              <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminAdminAccounts.tableStatus')}</th>
+              <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminAdminAccounts.tableActionsLogged')}</th>
+              <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminAdminAccounts.tableLastAction')}</th>
+              <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminAdminAccounts.tableControls')}</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={6} className="text-center text-gray-600 dark:text-gray-400 py-12">{t('adminAdminAccounts.loadingText')}</td></tr>
+              <tr><td colSpan={6} className="text-center text-fg-gray dark:text-gray-400 py-12">{t('adminAdminAccounts.loadingText')}</td></tr>
             ) : admins.length === 0 ? (
-              <tr><td colSpan={6} className="text-center text-gray-600 dark:text-gray-400 py-12">{t('adminAdminAccounts.emptyState')}</td></tr>
+              <tr><td colSpan={6} className="text-center text-fg-gray dark:text-gray-400 py-12">{t('adminAdminAccounts.emptyState')}</td></tr>
             ) : admins.map(admin => {
               const isMe = admin.id === me?.id;
               return (
-                <tr key={admin.id} className="border-b border-gray-700/50 hover:bg-gray-200/20 dark:hover:bg-gray-700/20">
+                <tr key={admin.id} className="border-b border-line-gray-700/80 hover:bg-gray-200/20 dark:hover:bg-gray-700/20">
                   <td className="px-4 py-3">
                     <p className="text-gray-900 dark:text-white font-medium">
                       <Link to={`/admin/users/${admin.id}`} className="hover:underline">
@@ -449,7 +449,7 @@ export default function AdminAccounts() {
                       </Link>
                       {isMe && <span className="ml-2 text-xs text-fg-orange-muted">{t('adminAdminAccounts.youLabel')}</span>}
                     </p>
-                    <p className="text-gray-500 text-xs">{admin.email}</p>
+                    <p className="text-fg-gray-muted text-xs">{admin.email}</p>
                   </td>
                   <td className="px-4 py-3">
                     <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
@@ -468,7 +468,7 @@ export default function AdminAccounts() {
                     </span>
                   </td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{admin.action_count || 0}</td>
-                  <td className="px-4 py-3 text-gray-600 dark:text-gray-400 text-xs">
+                  <td className="px-4 py-3 text-fg-gray dark:text-gray-400 text-xs">
                     {admin.last_action_at ? adminDate(admin.last_action_at) : '-'}
                   </td>
                   <td className="px-4 py-3">
@@ -524,19 +524,19 @@ export default function AdminAccounts() {
             <p className="text-fg-yellow-muted text-xs mt-1">{t('adminAdminAccounts.loneSuperAdminHint')}</p>
           )}
           {requestsLoading ? (
-            <p className="text-gray-600 dark:text-gray-400 text-sm mt-3">{t('adminAdminAccounts.loadingText')}</p>
+            <p className="text-fg-gray dark:text-gray-400 text-sm mt-3">{t('adminAdminAccounts.loadingText')}</p>
           ) : pendingRequests.length === 0 ? (
-            <p className="text-gray-600 dark:text-gray-400 text-sm mt-3">{t('adminAdminAccounts.pendingRequestsEmpty')}</p>
+            <p className="text-fg-gray dark:text-gray-400 text-sm mt-3">{t('adminAdminAccounts.pendingRequestsEmpty')}</p>
           ) : (
             <div className="space-y-2 mt-3">
               {pendingRequests.map(request => (
-                <div key={request.id} className="bg-gray-100/60 dark:bg-gray-800/60 border border-gray-700/50 rounded-lg px-4 py-3">
+                <div key={request.id} className="bg-gray-100/60 dark:bg-gray-800/60 border border-line-gray-700/80 rounded-lg px-4 py-3">
                   <div className="flex items-center justify-between gap-3 flex-wrap">
                     <div>
                       <p className="text-gray-900 dark:text-white text-sm font-medium">
                         {t(`adminAdminAccounts.requestAction_${request.action_type}`)}: {request.payload?.email || request.payload?.user_id}
                       </p>
-                      <p className="text-gray-600 dark:text-gray-400 text-xs mt-0.5">
+                      <p className="text-fg-gray dark:text-gray-400 text-xs mt-0.5">
                         {t('adminAdminAccounts.requestedByLabel', { email: request.requested_by_email })} · {adminDateTime(request.requested_at)} · {t('adminAdminAccounts.expiresLabel', { date: adminDate(request.expires_at) })}
                       </p>
                     </div>
@@ -555,7 +555,7 @@ export default function AdminAccounts() {
                       )}
                       {request.requested_by === me?.id && (
                         <button onClick={() => cancelRequest(request)}
-                          className="text-gray-600 dark:text-gray-400 hover:text-fg-gray text-xs font-medium">
+                          className="text-fg-gray dark:text-gray-400 hover:text-fg-gray text-xs font-medium">
                           {t('adminAdminAccounts.cancelButton')}
                         </button>
                       )}
@@ -593,9 +593,9 @@ export default function AdminAccounts() {
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-300 dark:border-gray-700 sticky top-0 bg-white dark:bg-gray-900">
               <div>
                 <h2 className="text-gray-900 dark:text-white font-semibold">{t('adminAdminAccounts.allowlistTitle', { name: `${allowlistAdmin.first_name} ${allowlistAdmin.last_name}` })}</h2>
-                <p className="text-gray-600 dark:text-gray-400 text-xs">{allowlistAdmin.email}</p>
+                <p className="text-fg-gray dark:text-gray-400 text-xs">{allowlistAdmin.email}</p>
               </div>
-              <button onClick={() => setAllowlistAdmin(null)} aria-label={t('adminAdminAccounts.closeAriaLabel')} className="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"><X size={18} /></button>
+              <button onClick={() => setAllowlistAdmin(null)} aria-label={t('adminAdminAccounts.closeAriaLabel')} className="text-fg-gray-muted hover:text-gray-700 dark:hover:text-gray-300"><X size={18} /></button>
             </div>
             <div className="flex-1 p-5">
               <SessionAllowlistManager targetId={allowlistAdmin.id} />

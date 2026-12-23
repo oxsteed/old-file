@@ -52,7 +52,7 @@ export default function ForgotPasswordPage({ embedded = false } = {}) {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-4 py-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] rounded-xl text-[var(--color-text)] placeholder-[var(--color-text-faint)] focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition"
+                className="w-full px-4 py-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] rounded-xl text-[var(--color-text)] placeholder-[var(--color-text-faint)] focus:outline-none focus:ring-2 focus:ring-line-orange-500 focus:border-transparent transition"
                 placeholder="you@example.com"
                 autoComplete="email"
               />
@@ -60,7 +60,7 @@ export default function ForgotPasswordPage({ embedded = false } = {}) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-xl shadow-lg shadow-orange-500/25 disabled:opacity-50 transition" data-track-private
+              className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold rounded-xl shadow-lg shadow-orange-500/25 disabled:opacity-85 transition" data-track-private
             >
               {loading ? t('forgotPassword.sending') : (<><Mail size={18} /> {t('forgotPassword.sendButton')}</>)}
             </button>

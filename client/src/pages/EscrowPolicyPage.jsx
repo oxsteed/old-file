@@ -114,17 +114,17 @@ export default function EscrowPolicyPage() {
         description={t(pk('description'))}
       />
 
-      <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950 text-fg-gray flex flex-col">
+      <div className="min-h-screen bg-gradient-to-br from-surf-gray-950 via-surf-gray-900 to-surf-gray-950 text-fg-gray flex flex-col">
         {/* Hero Section */}
-        <div className="bg-gradient-to-r from-emerald-600/20 via-emerald-500/10 to-transparent border-b border-gray-800">
+        <div className="bg-gradient-to-r from-emerald-600/20 via-emerald-500/10 to-transparent border-b border-line-gray-800">
           <div className="max-w-4xl mx-auto px-4 py-12 flex items-start gap-6">
             <div className="bg-emerald-500/20 p-4 rounded-xl shrink-0">
               <Lock className="w-10 h-10 text-fg-emerald-muted" />
             </div>
             <div>
-              <h1 className="text-4xl font-bold text-white mb-2">{t(pk('title'))}</h1>
+              <h1 className="text-4xl font-bold text-fg-white mb-2">{t(pk('title'))}</h1>
               <p className="text-fg-gray-muted text-lg mb-4">{t(pk('subtitle'))}</p>
-              <p className="text-gray-500 text-sm">{t(pk('lastUpdated'))}</p>
+              <p className="text-fg-gray-muted text-sm">{t(pk('lastUpdated'))}</p>
             </div>
           </div>
         </div>
@@ -133,7 +133,7 @@ export default function EscrowPolicyPage() {
           <div className="max-w-6xl mx-auto px-4 py-12 flex gap-10 items-start">
             {/* Sidebar TOC */}
             <aside className="sticky top-20 shrink-0 w-52 max-lg:hidden">
-              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-4">
+              <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-wide mb-4">
                 {t(pk('onThisPage'))}
               </p>
               <nav className="flex flex-col gap-2 text-sm">
@@ -178,11 +178,11 @@ export default function EscrowPolicyPage() {
 
               {/* Section 1: Fund Holding Mechanism */}
               <section id="mechanism" className="mb-12">
-                <h2 className="text-3xl font-bold text-white mb-6 flex items-center gap-3">
+                <h2 className="text-3xl font-bold text-fg-white mb-6 flex items-center gap-3">
                   <DollarSign className="w-8 h-8 text-fg-emerald-muted" />
                   {t(pk('sections.mechanism'))}
                 </h2>
-                <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-6 space-y-4">
+                <div className="bg-surf-gray-900/50 border border-line-gray-700 rounded-lg p-6 space-y-4">
                   <p className="text-fg-gray leading-relaxed">
                     {highlightText(t(pk('mechanism.intro')))}
                   </p>
@@ -202,10 +202,10 @@ export default function EscrowPolicyPage() {
 
               {/* Section 2: Authorization */}
               <section id="authorization" className="mb-12">
-                <h2 className="text-3xl font-bold text-white mb-6">
+                <h2 className="text-3xl font-bold text-fg-white mb-6">
                   {t(pk('sections.authorization'))}
                 </h2>
-                <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-6 space-y-4">
+                <div className="bg-surf-gray-900/50 border border-line-gray-700 rounded-lg p-6 space-y-4">
                   <p className="text-fg-gray leading-relaxed">
                     {highlightText(t(pk('authorization.intro')))}
                   </p>
@@ -225,10 +225,10 @@ export default function EscrowPolicyPage() {
 
               {/* Section 3: Fund Ownership */}
               <section id="ownership" className="mb-12">
-                <h2 className="text-3xl font-bold text-white mb-6">
+                <h2 className="text-3xl font-bold text-fg-white mb-6">
                   {t(pk('sections.ownership'))}
                 </h2>
-                <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-6 space-y-4">
+                <div className="bg-surf-gray-900/50 border border-line-gray-700 rounded-lg p-6 space-y-4">
                   <p className="text-fg-gray leading-relaxed">
                     {highlightText(t(pk('ownership.intro')))}
                   </p>
@@ -262,7 +262,7 @@ export default function EscrowPolicyPage() {
 
               {/* Section 4: OxSteed Liability */}
               <section id="liability" className="mb-12">
-                <h2 className="text-3xl font-bold text-white mb-6 flex items-center gap-3">
+                <h2 className="text-3xl font-bold text-fg-white mb-6 flex items-center gap-3">
                   <AlertCircle className="w-8 h-8 text-fg-yellow-muted" />
                   {t(pk('sections.liability'))}
                 </h2>
@@ -270,24 +270,24 @@ export default function EscrowPolicyPage() {
                   <p className="text-fg-gray leading-relaxed">
                     {highlightText(t(pk('liability.intro')))}
                   </p>
-                  <div className="bg-gray-900/50 rounded p-4 border border-gray-700">
-                    <h3 className="font-semibold text-white mb-2">
+                  <div className="bg-surf-gray-900/50 rounded p-4 border border-line-gray-700">
+                    <h3 className="font-semibold text-fg-white mb-2">
                       {t(pk('liability.serviceInterruptionTitle'))}
                     </h3>
                     <p className="text-fg-gray">
                       {highlightText(t(pk('liability.serviceInterruptionDesc')))}
                     </p>
                   </div>
-                  <div className="bg-gray-900/50 rounded p-4 border border-gray-700">
-                    <h3 className="font-semibold text-white mb-2">
+                  <div className="bg-surf-gray-900/50 rounded p-4 border border-line-gray-700">
+                    <h3 className="font-semibold text-fg-white mb-2">
                       {t(pk('liability.securityTitle'))}
                     </h3>
                     <p className="text-fg-gray">
                       {highlightText(t(pk('liability.securityDesc')))}
                     </p>
                   </div>
-                  <div className="bg-gray-900/50 rounded p-4 border border-gray-700">
-                    <h3 className="font-semibold text-white mb-2">
+                  <div className="bg-surf-gray-900/50 rounded p-4 border border-line-gray-700">
+                    <h3 className="font-semibold text-fg-white mb-2">
                       {t(pk('liability.recoveryTitle'))}
                     </h3>
                     <p className="text-fg-gray">
@@ -299,13 +299,13 @@ export default function EscrowPolicyPage() {
 
               {/* Section 5: Release & Refunds */}
               <section id="release" className="mb-12">
-                <h2 className="text-3xl font-bold text-white mb-6 flex items-center gap-3">
+                <h2 className="text-3xl font-bold text-fg-white mb-6 flex items-center gap-3">
                   <CheckCircle className="w-8 h-8 text-fg-emerald-muted" />
                   {t(pk('sections.release'))}
                 </h2>
                 <div className="space-y-6">
-                  <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-6">
-                    <h3 className="text-lg font-semibold text-white mb-4">
+                  <div className="bg-surf-gray-900/50 border border-line-gray-700 rounded-lg p-6">
+                    <h3 className="text-lg font-semibold text-fg-white mb-4">
                       {t(pk('release.jobCompletionTitle'))}
                     </h3>
                     <p className="text-fg-gray mb-4">
@@ -318,8 +318,8 @@ export default function EscrowPolicyPage() {
                     </div>
                   </div>
 
-                  <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-6">
-                    <h3 className="text-lg font-semibold text-white mb-4">
+                  <div className="bg-surf-gray-900/50 border border-line-gray-700 rounded-lg p-6">
+                    <h3 className="text-lg font-semibold text-fg-white mb-4">
                       {t(pk('release.refundTitle'))}
                     </h3>
                     <p className="text-fg-gray mb-4">
@@ -334,8 +334,8 @@ export default function EscrowPolicyPage() {
                     </div>
                   </div>
 
-                  <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-6">
-                    <h3 className="text-lg font-semibold text-white mb-4">
+                  <div className="bg-surf-gray-900/50 border border-line-gray-700 rounded-lg p-6">
+                    <h3 className="text-lg font-semibold text-fg-white mb-4">
                       {t(pk('release.disputeTitle'))}
                     </h3>
                     <p className="text-fg-gray">
@@ -347,7 +347,7 @@ export default function EscrowPolicyPage() {
 
               {/* Section 6: Important Notices */}
               <section id="timeline" className="mb-12">
-                <h2 className="text-3xl font-bold text-white mb-8">
+                <h2 className="text-3xl font-bold text-fg-white mb-8">
                   {t(pk('sections.timeline'))}
                 </h2>
                 <div className="relative">
@@ -355,17 +355,17 @@ export default function EscrowPolicyPage() {
                     {escrowTimeline.map((item, index) => (
                       <div key={item.stage} className="flex gap-6 items-start">
                         <div className="flex flex-col items-center">
-                          <div className="w-12 h-12 bg-emerald-600 rounded-full flex items-center justify-center font-bold text-white relative z-10">
+                          <div className="w-12 h-12 bg-solid-emerald rounded-full flex items-center justify-center font-bold text-on-solid relative z-10">
                             {item.stage}
                           </div>
                           {index < escrowTimeline.length - 1 && (
-                            <div className="w-1 h-16 bg-gradient-to-b from-emerald-600 to-gray-700 mt-2" />
+                            <div className="w-1 h-16 bg-gradient-to-b from-emerald-600 to-surf-gray-700 mt-2" />
                           )}
                         </div>
                         <div className="pt-2 flex-1">
                           <div className="flex items-center gap-2 mb-2">
-                            <h3 className="text-lg font-semibold text-white">{item.label}</h3>
-                            <span className="text-xs bg-gray-700 px-2 py-1 rounded text-fg-gray">
+                            <h3 className="text-lg font-semibold text-fg-white">{item.label}</h3>
+                            <span className="text-xs bg-surf-gray-700 px-2 py-1 rounded text-fg-gray">
                               {item.time}
                             </span>
                           </div>
@@ -403,20 +403,20 @@ export default function EscrowPolicyPage() {
 
               {/* Section 7: FAQs */}
               <section id="faqs" className="mb-12">
-                <h2 className="text-3xl font-bold text-white mb-8">
+                <h2 className="text-3xl font-bold text-fg-white mb-8">
                   {t(pk('sections.faqs'))}
                 </h2>
                 <div className="space-y-4">
                   {faqs.map((faq, index) => (
                     <div
                       key={index}
-                      className="bg-gray-900/50 border border-gray-700 rounded-lg overflow-hidden hover:border-gray-600 transition"
+                      className="bg-surf-gray-900/50 border border-line-gray-700 rounded-lg overflow-hidden hover:border-line-gray-600 transition"
                     >
                       <button
                         onClick={() => setExpandedFAQ(expandedFAQ === index ? null : index)}
-                        className="w-full px-6 py-4 flex items-center justify-between hover:bg-gray-800/50 transition text-left" data-track="ui.83bc429df3.8"
+                        className="w-full px-6 py-4 flex items-center justify-between hover:bg-surf-gray-800/50 transition text-left" data-track="ui.83bc429df3.8"
                       >
-                        <h4 className="font-semibold text-white">
+                        <h4 className="font-semibold text-fg-white">
                           {highlightText(faq.q)}
                         </h4>
                         {expandedFAQ === index ? (
@@ -426,7 +426,7 @@ export default function EscrowPolicyPage() {
                         )}
                       </button>
                       {expandedFAQ === index && (
-                        <div className="px-6 py-4 bg-gray-950/50 border-t border-gray-700 text-fg-gray">
+                        <div className="px-6 py-4 bg-surf-gray-950/50 border-t border-line-gray-700 text-fg-gray">
                           {highlightText(faq.a)}
                         </div>
                       )}
@@ -437,7 +437,7 @@ export default function EscrowPolicyPage() {
 
               {/* Acceptance Section */}
               <section className="mb-12 bg-emerald-500/5 border border-emerald-900/30 rounded-lg p-8">
-                <h2 className="text-2xl font-bold text-white mb-6">
+                <h2 className="text-2xl font-bold text-fg-white mb-6">
                   {t(pk('acceptance.title'))}
                 </h2>
                 <div className="space-y-4">
@@ -445,12 +445,12 @@ export default function EscrowPolicyPage() {
                     {highlightText(t(pk('acceptance.intro')))}
                   </p>
 
-                  <label className="flex items-start gap-3 p-4 bg-gray-900/50 border border-gray-700 rounded-lg hover:bg-gray-900 transition cursor-pointer">
+                  <label className="flex items-start gap-3 p-4 bg-surf-gray-900/50 border border-line-gray-700 rounded-lg hover:bg-surf-gray-900 transition cursor-pointer">
                     <input
                       type="checkbox"
                       checked={acceptanceChecked}
                       onChange={(e) => setAcceptanceChecked(e.target.checked)}
-                      className="w-5 h-5 rounded border-gray-600 text-emerald-600 focus:ring-2 focus:ring-emerald-400 mt-0.5" data-track="ui.83bc429df3.9"
+                      className="w-5 h-5 rounded border-line-gray-600 text-emerald-600 focus:ring-2 focus:ring-line-emerald-400 mt-0.5" data-track="ui.83bc429df3.9"
                     />
                     <span className="text-fg-gray">
                       {highlightText(t(pk('acceptance.checkbox')))}
@@ -460,14 +460,14 @@ export default function EscrowPolicyPage() {
                   {acceptanceChecked && !showSignature && (
                     <button
                       onClick={() => setShowSignature(true)}
-                      className="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold transition w-full" data-track="ui.83bc429df3.10"
+                      className="px-6 py-3 bg-solid-emerald hover:bg-solid-emerald-hover text-on-solid rounded-lg font-semibold transition w-full" data-track="ui.83bc429df3.10"
                     >
                       {t(pk('acceptance.signBtn'))}
                     </button>
                   )}
 
                   {showSignature && (
-                    <form onSubmit={handleSignatureSubmit} className="space-y-4 p-6 bg-gray-800/50 rounded-lg border border-gray-700" data-track="ui.83bc429df3.11">
+                    <form onSubmit={handleSignatureSubmit} className="space-y-4 p-6 bg-surf-gray-800/50 rounded-lg border border-line-gray-700" data-track="ui.83bc429df3.11">
                       <div>
                         <label className="block text-sm font-medium text-fg-gray mb-2">
                           {t(pk('acceptance.form.signature'))}
@@ -478,23 +478,23 @@ export default function EscrowPolicyPage() {
                           value={signature}
                           onChange={(e) => setSignature(e.target.value)}
                           placeholder={t(pk('acceptance.form.signaturePlaceholder'))}
-                          className="w-full px-4 py-3 bg-gray-900 border border-gray-600 rounded text-fg-gray-strong focus:outline-none focus:border-emerald-400 font-serif text-lg"
+                          className="w-full px-4 py-3 bg-surf-gray-900 border border-line-gray-600 rounded text-fg-gray-strong focus:outline-none focus:border-line-emerald-400 font-serif text-lg"
                         />
                       </div>
-                      <p className="text-xs text-gray-500">
+                      <p className="text-xs text-fg-gray-muted">
                         {t(pk('acceptance.form.signatureNote'))}
                       </p>
                       <div className="flex gap-3">
                         <button
                           type="submit"
-                          className="px-6 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded font-semibold transition" data-track="ui.83bc429df3.12"
+                          className="px-6 py-2 bg-solid-emerald hover:bg-solid-emerald-hover text-on-solid rounded font-semibold transition" data-track="ui.83bc429df3.12"
                         >
                           {t(pk('acceptance.form.submit'))}
                         </button>
                         <button
                           type="button"
                           onClick={() => setShowSignature(false)}
-                          className="px-6 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded font-semibold transition" data-track="ui.83bc429df3.13"
+                          className="px-6 py-2 bg-surf-gray-700 hover:bg-surf-gray-600 text-fg-white rounded font-semibold transition" data-track="ui.83bc429df3.13"
                         >
                           {t('common.cancel')}
                         </button>
@@ -522,7 +522,7 @@ export default function EscrowPolicyPage() {
                 </p>
                 <a
                   href="/support/escalation"
-                  className="inline-block px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold transition" data-track="ui.83bc429df3.14"
+                  className="inline-block px-6 py-3 bg-solid-emerald hover:bg-solid-emerald-hover text-on-solid rounded-lg font-semibold transition" data-track="ui.83bc429df3.14"
                 >
                   {t(pk('contactSupport.btn'))}
                 </a>

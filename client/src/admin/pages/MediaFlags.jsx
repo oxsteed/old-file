@@ -448,7 +448,7 @@ export default function MediaFlagsPage() {
           message={
             <>
               <p>@{reviewDialog.flag.actor_handle}: {reviewDialog.flag.post_body?.slice(0, 140)}{reviewDialog.flag.post_body?.length > 140 ? '…' : ''}</p>
-              <p className="mt-1 text-gray-600 dark:text-gray-400">{t('media.admin.flags.reviewReasonReported')} {reviewDialog.flag.reason}</p>
+              <p className="mt-1 text-fg-gray dark:text-gray-400">{t('media.admin.flags.reviewReasonReported')} {reviewDialog.flag.reason}</p>
             </>
           }
           confirmLabel={REVIEW_DIALOG_CONFIG[reviewDialog.action].confirm}
@@ -489,7 +489,7 @@ export default function MediaFlagsPage() {
                 onChange={(e) => setRestoreReason(e.target.value)}
                 rows={3}
                 placeholder={t('media.admin.flags.restoreReasonPlaceholder')}
-                className="w-full rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm p-2 focus:outline-none focus:border-blue-500"
+                className="w-full rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm p-2 focus:outline-none focus:border-line-blue-500"
               />
             </div>
             {restoreDialog.flag.status === 'dmca' && (
@@ -498,12 +498,12 @@ export default function MediaFlagsPage() {
                   {t('media.admin.flags.restoreCounterNoticeLabel')} <span className="text-fg-red-muted">*</span>
                 </label>
                 {restoreNoticesLoading ? (
-                  <p className="text-sm text-gray-600 dark:text-gray-400">{t('media.admin.flags.restoreNoticesLoading')}</p>
+                  <p className="text-sm text-fg-gray dark:text-gray-400">{t('media.admin.flags.restoreNoticesLoading')}</p>
                 ) : restoreNotices.length ? (
                   <select
                     value={restoreCounterNotice}
                     onChange={(e) => setRestoreCounterNotice(e.target.value)}
-                    className="w-full rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm p-2 focus:outline-none focus:border-blue-500"
+                    className="w-full rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm p-2 focus:outline-none focus:border-line-blue-500"
                   >
                     <option value="">{t('media.admin.flags.restoreCounterNoticeSelect')}</option>
                     {restoreNotices.map((notice) => (
@@ -513,9 +513,9 @@ export default function MediaFlagsPage() {
                     ))}
                   </select>
                 ) : (
-                  <p className="text-sm text-gray-600 dark:text-gray-400">{t('media.admin.flags.restoreNoNotices')}</p>
+                  <p className="text-sm text-fg-gray dark:text-gray-400">{t('media.admin.flags.restoreNoNotices')}</p>
                 )}
-                <p className="mt-1 text-xs text-gray-600 dark:text-gray-400">
+                <p className="mt-1 text-xs text-fg-gray dark:text-gray-400">
                   {t('media.admin.flags.restoreCounterNoticeHint')}
                 </p>
                 <div className="mt-3 rounded-md border border-gray-300 dark:border-gray-700 p-3">
@@ -525,20 +525,20 @@ export default function MediaFlagsPage() {
                     value={recordRef}
                     onChange={(e) => setRecordRef(e.target.value)}
                     placeholder={t('media.admin.flags.recordNoticeRefPlaceholder')}
-                    className="mt-2 w-full rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm p-2 focus:outline-none focus:border-blue-500"
+                    className="mt-2 w-full rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm p-2 focus:outline-none focus:border-line-blue-500"
                   />
                   <textarea
                     value={recordStatement}
                     onChange={(e) => setRecordStatement(e.target.value)}
                     rows={2}
                     placeholder={t('media.admin.flags.recordNoticeStatementPlaceholder')}
-                    className="mt-2 w-full rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm p-2 focus:outline-none focus:border-blue-500"
+                    className="mt-2 w-full rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm p-2 focus:outline-none focus:border-line-blue-500"
                   />
                   <button
                     type="button"
                     onClick={handleRecordCounterNotice}
                     disabled={recordPending}
-                    className="mt-2 px-3 py-1.5 rounded-md text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50"
+                    className="mt-2 px-3 py-1.5 rounded-md text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-85"
                   >
                     {recordPending ? t('media.admin.flags.recordNoticeSubmitting') : t('media.admin.flags.recordNoticeSubmit')}
                   </button>
@@ -553,7 +553,7 @@ export default function MediaFlagsPage() {
                 type="button"
                 onClick={() => setRestoreDialog(null)}
                 disabled={restorePending}
-                className="px-4 py-2 rounded-md text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50"
+                className="px-4 py-2 rounded-md text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-85"
               >
                 {t('media.admin.flags.restoreCancel')}
               </button>
@@ -561,7 +561,7 @@ export default function MediaFlagsPage() {
                 type="button"
                 onClick={handleRestore}
                 disabled={restorePending}
-                className="px-4 py-2 rounded-md text-sm font-medium text-white bg-blue-600 hover:bg-blue-500 disabled:opacity-50"
+                className="px-4 py-2 rounded-md text-sm font-medium text-on-solid bg-solid-blue hover:bg-solid-blue-hover disabled:opacity-85"
               >
                 {restorePending ? t('media.admin.flags.restoreSubmitting') : t('media.admin.flags.restoreSubmit')}
               </button>

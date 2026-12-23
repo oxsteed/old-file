@@ -321,7 +321,7 @@ export default function LearnMentorsAdmin() {
           <Users size={22} className="text-fg-orange-muted" />
           {t('adminLearnMentors.title')}
         </h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+        <p className="text-sm text-fg-gray-muted dark:text-gray-400 mt-0.5">
           {t('adminLearnMentors.description')}
         </p>
       </div>
@@ -334,7 +334,7 @@ export default function LearnMentorsAdmin() {
               <h2 className="text-base font-800 text-gray-900 dark:text-white">
                 {t('adminLearnMentors.queueTitle')}
               </h2>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              <p className="text-xs text-fg-gray-muted dark:text-gray-400 mt-0.5">
                 {t('adminLearnMentors.queueDesc')}
               </p>
             </div>
@@ -345,8 +345,8 @@ export default function LearnMentorsAdmin() {
                   onClick={() => setMentorStatus(s)}
                   className={`px-2.5 py-1 rounded-full text-xs font-700 transition-colors ${
                     mentorStatus === s
-                      ? 'bg-orange-500 text-white'
-                      : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                      ? 'bg-solid-orange text-on-solid'
+                      : 'bg-gray-100 dark:bg-gray-800 text-fg-gray dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
                   }`}>
                   {statusLabels[s] ?? s}
                 </button>
@@ -374,13 +374,13 @@ export default function LearnMentorsAdmin() {
                   <div className="min-w-0">
                     <p className="text-sm font-700 text-gray-900 dark:text-white">{m.displayName}</p>
                     {m.bio && <p className="text-sm text-gray-700 dark:text-gray-300">{m.bio}</p>}
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                    <p className="text-xs text-fg-gray-muted dark:text-gray-400">
                       {(m.skills || []).join(', ')}
                       {(m.categories || []).length > 0 ? ` · ${(m.categories || []).join(', ')}` : ''}
                       {(m.languages || []).length > 0 ? ` · ${(m.languages || []).join(', ')}` : ''}
                     </p>
                     {m.reviewNote && (
-                      <p className="text-xs text-gray-500 dark:text-gray-400 italic">{m.reviewNote}</p>
+                      <p className="text-xs text-fg-gray-muted dark:text-gray-400 italic">{m.reviewNote}</p>
                     )}
                   </div>
                   <StatusBadge status={m.approvalStatus} />
@@ -396,7 +396,7 @@ export default function LearnMentorsAdmin() {
                     <button
                       disabled={reviewBusy === m.mentorId}
                       onClick={() => handleMentorReview(m.mentorId, 'approve')}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-green-600 hover:bg-green-700 text-white text-xs font-700 disabled:opacity-50"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-solid-green hover:bg-solid-green-hover text-on-solid text-xs font-700 disabled:opacity-85"
                     >
                       <CheckCircle size={13} />
                       {t('adminLearnMentors.approve')}
@@ -404,7 +404,7 @@ export default function LearnMentorsAdmin() {
                     <button
                       disabled={reviewBusy === m.mentorId}
                       onClick={() => handleMentorReview(m.mentorId, 'reject')}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-700 disabled:opacity-50"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-solid-red hover:bg-solid-red-hover text-on-solid text-xs font-700 disabled:opacity-85"
                     >
                       <XCircle size={13} />
                       {t('adminLearnMentors.reject')}
@@ -424,7 +424,7 @@ export default function LearnMentorsAdmin() {
             <Map size={16} />
             {t('adminLearnMentors.mappingsTitle')}
           </h2>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+          <p className="text-xs text-fg-gray-muted dark:text-gray-400 mt-0.5">
             {t('adminLearnMentors.mappingsDesc')}
           </p>
         </div>
@@ -445,13 +445,13 @@ export default function LearnMentorsAdmin() {
                 <li key={m.id} className="py-3 flex items-start justify-between gap-3">
                   <div>
                     <p className="text-sm font-700 text-gray-900 dark:text-white">{m.skill}</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                    <p className="text-xs text-fg-gray-muted dark:text-gray-400">
                       {(m.guideIds || []).map((id) => guideOptions.find((g) => g.id === id)?.title || id).join(', ')}
                     </p>
                   </div>
                   <button
                     onClick={() => handleMappingDelete(m.id)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-700"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-solid-red hover:bg-solid-red-hover text-on-solid text-xs font-700"
                   >
                     <XCircle size={13} />
                     {t('adminLearnMentors.delete')}
@@ -462,7 +462,7 @@ export default function LearnMentorsAdmin() {
           )}
           <form onSubmit={handleMappingSave} className="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-4">
             <div>
-              <label className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400" htmlFor="lrn-mapping-skill">
+              <label className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400" htmlFor="lrn-mapping-skill">
                 {t('adminLearnMentors.mappingSkillLabel')}
               </label>
               <input
@@ -474,7 +474,7 @@ export default function LearnMentorsAdmin() {
               />
             </div>
             <div>
-              <label className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400" htmlFor="lrn-mapping-guides">
+              <label className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400" htmlFor="lrn-mapping-guides">
                 {t('adminLearnMentors.mappingGuidesLabel')}
               </label>
               <select
@@ -489,12 +489,12 @@ export default function LearnMentorsAdmin() {
                   <option key={g.id} value={g.id}>{g.title}</option>
                 ))}
               </select>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{t('adminLearnMentors.mappingGuidesHint')}</p>
+              <p className="text-xs text-fg-gray-muted dark:text-gray-400 mt-1">{t('adminLearnMentors.mappingGuidesHint')}</p>
             </div>
             <button
               type="submit"
               disabled={mappingBusy || !mappingSkill.trim() || mappingGuides.length === 0}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-700 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-700 disabled:opacity-85"
             >
               {t('adminLearnMentors.mappingSave')}
             </button>
@@ -509,7 +509,7 @@ export default function LearnMentorsAdmin() {
             <Languages size={16} />
             {t('adminLearnMentors.translationsTitle')}
           </h2>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+          <p className="text-xs text-fg-gray-muted dark:text-gray-400 mt-0.5">
             {t('adminLearnMentors.translationsDesc')}
           </p>
         </div>
@@ -517,11 +517,11 @@ export default function LearnMentorsAdmin() {
           {translationError && <p role="alert" className="text-sm text-red-600 dark:text-red-400 mb-3">{translationError}</p>}
           {translationSaved && <p className="text-sm text-green-700 dark:text-green-400 mb-3">{t('adminLearnMentors.translationSaved')}</p>}
           <div className="mb-3">
-            <p className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            <p className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400">
               {t('adminLearnMentors.translationCoverageTitle')}
             </p>
             {translationCoverageFailed && (
-              <p className="text-sm text-gray-600 dark:text-gray-300">{t('adminLearnMentors.translationCoverageUnavailable')}</p>
+              <p className="text-sm text-fg-gray dark:text-gray-300">{t('adminLearnMentors.translationCoverageUnavailable')}</p>
             )}
             {translationCoverage && (
               <ul className="text-sm text-gray-700 dark:text-gray-200">
@@ -541,7 +541,7 @@ export default function LearnMentorsAdmin() {
           <form onSubmit={handleTranslationSave} className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400" htmlFor="lrn-translation-guide">
+                <label className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400" htmlFor="lrn-translation-guide">
                   {t('adminLearnMentors.translationGuideLabel')}
                 </label>
                 <select
@@ -557,7 +557,7 @@ export default function LearnMentorsAdmin() {
                 </select>
               </div>
               <div>
-                <label className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400" htmlFor="lrn-translation-locale">
+                <label className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400" htmlFor="lrn-translation-locale">
                   {t('adminLearnMentors.translationLocaleLabel')}
                 </label>
                 <select
@@ -573,7 +573,7 @@ export default function LearnMentorsAdmin() {
               </div>
             </div>
             <div>
-              <label className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400" htmlFor="lrn-translation-title">
+              <label className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400" htmlFor="lrn-translation-title">
                 {t('adminLearnMentors.translationTitleLabel')}
               </label>
               <input
@@ -586,7 +586,7 @@ export default function LearnMentorsAdmin() {
               />
             </div>
             <div>
-              <label className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400" htmlFor="lrn-translation-intro">
+              <label className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400" htmlFor="lrn-translation-intro">
                 {t('adminLearnMentors.translationIntroLabel')}
               </label>
               <textarea
@@ -599,7 +599,7 @@ export default function LearnMentorsAdmin() {
               />
             </div>
             <div>
-              <label className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400" htmlFor="lrn-translation-steps">
+              <label className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400" htmlFor="lrn-translation-steps">
                 {t('adminLearnMentors.translationStepsLabel')}
               </label>
               <textarea
@@ -612,7 +612,7 @@ export default function LearnMentorsAdmin() {
               />
             </div>
             <div>
-              <label className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400" htmlFor="lrn-translation-skills">
+              <label className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400" htmlFor="lrn-translation-skills">
                 {t('adminLearnMentors.translationSkillsLabel')}
               </label>
               <textarea
@@ -628,7 +628,7 @@ export default function LearnMentorsAdmin() {
               <button
                 type="submit"
                 disabled={translationBusy || !translationGuide || !translationTitle.trim()}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-700 disabled:opacity-85"
               >
                 <BookOpen size={14} />
                 {t('adminLearnMentors.translationSave')}
@@ -637,7 +637,7 @@ export default function LearnMentorsAdmin() {
                 type="button"
                 disabled={translationBusy || !translationGuide}
                 onClick={handleTranslationDelete}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-solid-red hover:bg-solid-red-hover text-on-solid text-xs font-700 disabled:opacity-85"
               >
                 <XCircle size={13} />
                 {t('adminLearnMentors.delete')}
@@ -654,14 +654,14 @@ export default function LearnMentorsAdmin() {
             <GitBranch size={16} />
             {t('adminLearnMentors.prerequisitesTitle')}
           </h2>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+          <p className="text-xs text-fg-gray-muted dark:text-gray-400 mt-0.5">
             {t('adminLearnMentors.prerequisitesDesc')}
           </p>
         </div>
         <div className="px-5 py-4 space-y-3">
           {prereqError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{prereqError}</p>}
           <div>
-            <label className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400" htmlFor="lrn-prereq-guide">
+            <label className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400" htmlFor="lrn-prereq-guide">
               {t('adminLearnMentors.prerequisitesGuideLabel')}
             </label>
             <select
@@ -689,12 +689,12 @@ export default function LearnMentorsAdmin() {
                 <li key={p.id} className="py-3 flex items-start justify-between gap-3">
                   <div>
                     <p className="text-sm font-700 text-gray-900 dark:text-white">{p.title}</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">{p.id}</p>
+                    <p className="text-xs text-fg-gray-muted dark:text-gray-400">{p.id}</p>
                   </div>
                   <button
                     onClick={() => handlePrereqDelete(p.id)}
                     disabled={prereqBusy}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-700 disabled:opacity-50"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-solid-red hover:bg-solid-red-hover text-on-solid text-xs font-700 disabled:opacity-85"
                   >
                     <XCircle size={13} />
                     {t('adminLearnMentors.delete')}
@@ -706,7 +706,7 @@ export default function LearnMentorsAdmin() {
           {prereqGuide && (
             <form onSubmit={handlePrereqAdd} className="space-y-3 border-t border-gray-200 dark:border-gray-700 pt-4">
               <div>
-                <label className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400" htmlFor="lrn-prereq-add">
+                <label className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400" htmlFor="lrn-prereq-add">
                   {t('adminLearnMentors.prerequisitesAddLabel')}
                 </label>
                 <select
@@ -720,12 +720,12 @@ export default function LearnMentorsAdmin() {
                     <option key={g.id} value={g.id}>{g.title}</option>
                   ))}
                 </select>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{t('adminLearnMentors.prerequisitesHint')}</p>
+                <p className="text-xs text-fg-gray-muted dark:text-gray-400 mt-1">{t('adminLearnMentors.prerequisitesHint')}</p>
               </div>
               <button
                 type="submit"
                 disabled={prereqBusy || !prereqAdd}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-700 disabled:opacity-85"
               >
                 {t('adminLearnMentors.prerequisitesAdd')}
               </button>

@@ -20,8 +20,8 @@ function convStatusBadge(status) {
   switch (status) {
     case 'active':   return 'bg-green-500/20 text-fg-green-muted';
     case 'blocked':  return 'bg-red-500/20 text-fg-red-muted';
-    case 'archived': return 'bg-gray-500/20 text-gray-600 dark:text-gray-400';
-    default:         return 'bg-gray-500/20 text-gray-600 dark:text-gray-400';
+    case 'archived': return 'bg-gray-500/20 text-fg-gray dark:text-gray-400';
+    default:         return 'bg-gray-500/20 text-fg-gray dark:text-gray-400';
   }
 }
 
@@ -45,15 +45,15 @@ function TotpStepUpDialog({ open, verifying, error, onSubmit, onCancel, title, b
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => !verifying && onCancel()}>
       <div className="bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-2xl p-6 w-full max-w-sm shadow-2xl" onClick={e => e.stopPropagation()}>
         <h3 className="font-bold text-gray-900 dark:text-white text-sm">{title}</h3>
-        {body ? <p className="text-gray-600 dark:text-gray-400 text-xs mt-2">{body}</p> : null}
+        {body ? <p className="text-fg-gray dark:text-gray-400 text-xs mt-2">{body}</p> : null}
         <form onSubmit={(e) => { e.preventDefault(); if (code.trim() && !verifying) onSubmit(code.trim()); }} className="mt-4 space-y-3">
           <input ref={inputRef} value={code} onChange={e => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" disabled={verifying}
             placeholder={codeLabel || t('superConversations.blockStepupCode')}
-            className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-orange-500" />
+            className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-line-orange-500" />
           {error && <p role="alert" className="text-fg-red-muted text-xs">{error}</p>}
           <div className="flex gap-3">
-            <button type="button" onClick={onCancel} disabled={verifying} className="flex-1 px-3 py-2 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 rounded-lg text-sm disabled:opacity-50">{cancelLabel || t('superConversations.cancel')}</button>
-            <button type="submit" disabled={verifying || !code.trim()} className="flex-1 px-3 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-sm font-semibold disabled:opacity-50">{verifying ? '…' : (verifyLabel || t('superConversations.confirm'))}</button>
+            <button type="button" onClick={onCancel} disabled={verifying} className="flex-1 px-3 py-2 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 rounded-lg text-sm disabled:opacity-85">{cancelLabel || t('superConversations.cancel')}</button>
+            <button type="submit" disabled={verifying || !code.trim()} className="flex-1 px-3 py-2 bg-solid-orange hover:bg-solid-orange-hover text-on-solid rounded-lg text-sm font-semibold disabled:opacity-85">{verifying ? '…' : (verifyLabel || t('superConversations.confirm'))}</button>
           </div>
         </form>
       </div>
@@ -118,15 +118,15 @@ function ThreadDetail({ conv, onStatusChange, actionBusy, breakGlassReason }) {
 
   if (loading) {
     return (
-      <div className="flex-1 flex items-center justify-center text-gray-500">
-        <div className="animate-spin w-6 h-6 border-2 border-orange-500 border-t-transparent rounded-full" />
+      <div className="flex-1 flex items-center justify-center text-fg-gray-muted">
+        <div className="animate-spin w-6 h-6 border-2 border-line-orange-500 border-t-transparent rounded-full" />
       </div>
     );
   }
 
   if (!thread) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center gap-3 text-gray-500 text-sm p-6 text-center">
+      <div className="flex-1 flex flex-col items-center justify-center gap-3 text-fg-gray-muted text-sm p-6 text-center">
         <p>{error || t('superConversations.errorLoadThread')}</p>
         <button
           type="button"
@@ -145,7 +145,7 @@ function ThreadDetail({ conv, onStatusChange, actionBusy, breakGlassReason }) {
   return (
     <div className="flex-1 flex flex-col min-h-0">
       {/* Audit banner */}
-      <div className="px-5 py-2 bg-yellow-900/30 border-b border-yellow-700/30 flex items-center gap-2">
+      <div className="px-5 py-2 bg-yellow-500/12 border-b border-yellow-700/30 flex items-center gap-2">
         <AlertTriangle size={13} className="text-fg-yellow-muted shrink-0" />
         <p className="text-fg-yellow text-xs">
           {t('superConversations.auditBanner', { reason: breakGlassReason })}
@@ -159,10 +159,10 @@ function ThreadDetail({ conv, onStatusChange, actionBusy, breakGlassReason }) {
             <h2 className="text-gray-900 dark:text-white font-semibold text-base">
               {conv.customer_name} ↔ {conv.helper_name}
             </h2>
-            <p className="text-gray-600 dark:text-gray-400 text-xs mt-0.5">
+            <p className="text-fg-gray dark:text-gray-400 text-xs mt-0.5">
               {conv.customer_email} / {conv.helper_email}
               {conv.job_title && (
-                <span className="ml-2 text-gray-500">· Job: {conv.job_title}</span>
+                <span className="ml-2 text-fg-gray-muted">· Job: {conv.job_title}</span>
               )}
             </p>
           </div>
@@ -173,7 +173,7 @@ function ThreadDetail({ conv, onStatusChange, actionBusy, breakGlassReason }) {
 
         {/* Status controls */}
         <div className="flex items-center gap-2 flex-wrap mt-2">
-          <span className="text-gray-500 text-xs">{t('superConversations.setStatus')}</span>
+          <span className="text-fg-gray-muted text-xs">{t('superConversations.setStatus')}</span>
           {[
             { key: 'active', labelKey: 'superConversations.statusActive' },
             { key: 'blocked', labelKey: 'superConversations.statusBlocked' },
@@ -183,14 +183,14 @@ function ThreadDetail({ conv, onStatusChange, actionBusy, breakGlassReason }) {
               key={s.key}
               disabled={actionBusy || currentStatus === s.key}
               onClick={() => { setPendingStatus(s.key); setReason(''); }}
-              className={`px-2.5 py-1 text-xs rounded-lg transition capitalize disabled:opacity-40 ${
+              className={`px-2.5 py-1 text-xs rounded-lg transition capitalize disabled:opacity-85 ${
                   currentStatus === s.key
                     ? 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 cursor-default'
                     : s.key === 'blocked'
-                      ? 'bg-red-900/40 text-fg-red-muted hover:bg-red-900/70'
+                      ? 'bg-red-500/14 text-fg-red-muted hover:bg-surf-red-900/70'
                       : s.key === 'archived'
-                        ? 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
-                        : 'bg-green-900/40 text-fg-green-muted hover:bg-green-900/70'
+                        ? 'bg-gray-100 dark:bg-gray-800 text-fg-gray dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                        : 'bg-green-500/14 text-fg-green-muted hover:bg-surf-green-900/70'
                 }`}
             >
               {t(s.labelKey)}
@@ -198,7 +198,7 @@ function ThreadDetail({ conv, onStatusChange, actionBusy, breakGlassReason }) {
           ))}
           <button
             onClick={reloadThread}
-            className="p-1.5 text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition ml-auto"
+            className="p-1.5 text-fg-gray-muted hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition ml-auto"
           >
             <RefreshCw size={13} />
           </button>
@@ -212,20 +212,20 @@ function ThreadDetail({ conv, onStatusChange, actionBusy, breakGlassReason }) {
               value={reason}
               onChange={e => setReason(e.target.value)}
               placeholder={t('superConversations.reasonPlaceholder', { status: t('superConversations.status' + pendingStatus[0].toUpperCase() + pendingStatus.slice(1)) })}
-              className="flex-1 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-xs px-3 py-2 placeholder-gray-500 focus:border-orange-500 focus:outline-none"
+              className="flex-1 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-xs px-3 py-2 placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none"
               onKeyDown={e => { if (e.key === 'Enter') handleStatusConfirm(); if (e.key === 'Escape') { setPendingStatus(null); setReason(''); } }}
               autoFocus
             />
             <button
               onClick={handleStatusConfirm}
               disabled={!reason.trim() || actionBusy}
-              className="px-3 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-medium rounded-lg transition disabled:opacity-50"
+              className="px-3 py-2 bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-xs font-medium rounded-lg transition disabled:opacity-85"
             >
               {actionBusy ? '…' : t('superConversations.confirm')}
             </button>
             <button
               onClick={() => { setPendingStatus(null); setReason(''); }}
-              className="px-3 py-2 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white text-xs rounded-lg transition"
+              className="px-3 py-2 bg-gray-100 dark:bg-gray-800 text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white text-xs rounded-lg transition"
             >
               {t('superConversations.cancel')}
             </button>
@@ -236,7 +236,7 @@ function ThreadDetail({ conv, onStatusChange, actionBusy, breakGlassReason }) {
       {/* Messages */}
       <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
         {messages && messages.length === 0 ? (
-          <p className="text-gray-500 text-sm text-center py-8">{t('superConversations.noMessages')}</p>
+          <p className="text-fg-gray-muted text-sm text-center py-8">{t('superConversations.noMessages')}</p>
         ) : (messages || []).map(msg => (
           <div key={msg.id} className="flex gap-3">
             <div className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center text-xs font-bold text-gray-700 dark:text-gray-300 shrink-0">
@@ -245,13 +245,13 @@ function ThreadDetail({ conv, onStatusChange, actionBusy, breakGlassReason }) {
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 mb-1 flex-wrap">
                 <span className="text-gray-900 dark:text-white text-xs font-medium">{msg.sender_name || t('superConversations.unknownSender')}</span>
-                <span className="text-gray-500 text-xs">{msg.sender_email || ''}</span>
+                <span className="text-fg-gray-muted text-xs">{msg.sender_email || ''}</span>
                 {msg.message_type && msg.message_type !== 'text' && (
-                  <span className="text-xs bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400 px-1.5 py-0.5 rounded capitalize">
+                  <span className="text-xs bg-gray-200 dark:bg-gray-700 text-fg-gray dark:text-gray-400 px-1.5 py-0.5 rounded capitalize">
                     {msg.message_type}
                   </span>
                 )}
-                <span className="text-gray-600 text-xs ml-auto">{timeAgo(msg.created_at, t)}</span>
+                <span className="text-fg-gray text-xs ml-auto">{timeAgo(msg.created_at, t)}</span>
               </div>
               <div className="bg-gray-100 dark:bg-gray-800 rounded-2xl rounded-tl-sm px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200 leading-relaxed whitespace-pre-wrap break-words">
                 {msg.content}
@@ -279,10 +279,10 @@ function ConvRow({ conv, selected, onClick }) {
         <span className="text-gray-900 dark:text-white text-sm font-medium truncate">
           {conv.customer_name} ↔ {conv.helper_name}
         </span>
-        <span className="text-gray-500 text-xs shrink-0">{timeAgo(conv.last_message_at, t)}</span>
+        <span className="text-fg-gray-muted text-xs shrink-0">{timeAgo(conv.last_message_at, t)}</span>
       </div>
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-gray-500 text-xs truncate max-w-[180px]">
+        <span className="text-fg-gray-muted text-xs truncate max-w-[180px]">
           {conv.customer_email}
         </span>
         <span className={`px-1.5 py-0.5 rounded-full text-xs font-medium ${convStatusBadge(conv.status)}`}>
@@ -290,9 +290,9 @@ function ConvRow({ conv, selected, onClick }) {
         </span>
       </div>
       {conv.job_title && (
-        <p className="text-gray-600 text-xs mt-0.5 truncate">{t('superConversations.jobLabel', { title: conv.job_title })}</p>
+        <p className="text-fg-gray text-xs mt-0.5 truncate">{t('superConversations.jobLabel', { title: conv.job_title })}</p>
       )}
-      <p className="text-gray-600 text-xs mt-0.5">{t('superConversations.messageCount', { count: conv.message_count })}</p>
+      <p className="text-fg-gray text-xs mt-0.5">{t('superConversations.messageCount', { count: conv.message_count })}</p>
     </button>
   );
 }
@@ -309,7 +309,7 @@ function LinkedArtifacts({ thread }) {
   if (!pops.length && !agreements.length && !quotes.length && !bookings.length) return null;
   return (
     <div className="px-5 py-3 border-t border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-950/60 text-xs text-gray-700 dark:text-gray-300 space-y-2">
-      <p className="text-gray-600 dark:text-gray-400 font-semibold uppercase tracking-wide">{t('superConversations.linkedArtifacts')}</p>
+      <p className="text-fg-gray dark:text-gray-400 font-semibold uppercase tracking-wide">{t('superConversations.linkedArtifacts')}</p>
       {quotes.length > 0 && (
         <div>
           <span className="text-fg-orange">{t('superConversations.quotesCount', { count: quotes.length })}</span>
@@ -498,7 +498,7 @@ export default function ConversationsAdmin() {
             </h1>
             <div className="flex items-center gap-2">
               {lastUpdated && !loading && (
-                <span className="hidden lg:inline text-[11px] text-gray-600">
+                <span className="hidden lg:inline text-[11px] text-fg-gray">
                   {t('superConversations.updatedAt', { time: lastUpdated.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) })}
                 </span>
               )}
@@ -507,7 +507,7 @@ export default function ConversationsAdmin() {
               onClick={reload}
                 aria-label={loading ? t('superConversations.refreshing') : t('superConversations.refresh')}
                 title={loading ? t('superConversations.refreshing') : t('superConversations.refresh')}
-                className="p-1.5 text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition disabled:opacity-50"
+                className="p-1.5 text-fg-gray-muted hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition disabled:opacity-85"
                 disabled={loading}
               >
                 <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
@@ -539,8 +539,8 @@ export default function ConversationsAdmin() {
                 onClick={() => setStatusTab(tab.key)}
                 className={`px-3 py-1 rounded-full text-xs font-semibold capitalize transition ${
                   statusTab === tab.key
-                    ? 'bg-orange-500 text-white'
-                    : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                    ? 'bg-solid-orange text-on-solid'
+                    : 'bg-gray-100 dark:bg-gray-800 text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                 }`}
               >
                 {t(tab.labelKey)}
@@ -552,7 +552,7 @@ export default function ConversationsAdmin() {
         {/* List */}
         <div className="flex-1 overflow-y-auto">
           {error && (
-            <div className="m-3 flex items-center justify-between gap-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-fg-red-strong" role="alert">
+            <div className="m-3 flex items-center justify-between gap-3 rounded-lg border border-line-red-500/65 bg-red-500/10 px-3 py-2 text-xs text-fg-red-strong" role="alert">
               <span>{error}</span>
               <button type="button" onClick={reload} className="font-semibold underline underline-offset-2 hover:text-gray-900 dark:hover:text-white">
                 {t('superConversations.tryAgain')}
@@ -560,12 +560,12 @@ export default function ConversationsAdmin() {
             </div>
           )}
           {loading && !convs.length ? (
-            <div className="flex items-center justify-center h-32 text-gray-500 text-sm">
-              <div className="animate-spin w-5 h-5 border-2 border-orange-500 border-t-transparent rounded-full mr-2" />
+            <div className="flex items-center justify-center h-32 text-fg-gray-muted text-sm">
+              <div className="animate-spin w-5 h-5 border-2 border-line-orange-500 border-t-transparent rounded-full mr-2" />
               {t('superConversations.loading')}
             </div>
           ) : convs.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-48 text-gray-500">
+            <div className="flex flex-col items-center justify-center h-48 text-fg-gray-muted">
               <MessageSquare size={32} className="mb-2 text-gray-700" />
               <p className="text-sm">{error ? t('superConversations.listUnavailable') : t('superConversations.empty')}</p>
             </div>
@@ -579,7 +579,7 @@ export default function ConversationsAdmin() {
                   onClick={() => openConv(c)}
                 />
               ))}
-              <p className="text-center text-xs text-gray-600 py-3">
+              <p className="text-center text-xs text-fg-gray py-3">
                 {t('superConversations.showing', { shown: convs.length, total })}
               </p>
             </>
@@ -595,7 +595,7 @@ export default function ConversationsAdmin() {
             <div className="md:hidden px-4 py-2 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
               <button
                 onClick={() => setShowDetail(false)}
-                className="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition"
+                className="flex items-center gap-1 text-sm text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition"
               >
                 {t('superConversations.backToList')}
               </button>
@@ -609,7 +609,7 @@ export default function ConversationsAdmin() {
             />
           </>
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center text-gray-600">
+          <div className="flex-1 flex flex-col items-center justify-center text-fg-gray">
             <MessageSquare size={48} className="mb-3 text-gray-800" />
             <p className="text-sm">{t('superConversations.selectPrompt')}</p>
           </div>
@@ -623,10 +623,10 @@ export default function ConversationsAdmin() {
               <AlertTriangle size={16} />
               <h2 className="font-semibold text-gray-900 dark:text-white">{t('superConversations.breakGlassTitle')}</h2>
             </div>
-            <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
+            <p className="mb-3 text-sm text-fg-gray dark:text-gray-400">
               {t('superConversations.breakGlassBody')}
             </p>
-            <p className="mb-2 text-xs text-gray-500">
+            <p className="mb-2 text-xs text-fg-gray-muted">
               {pendingConv.customer_name} ↔ {pendingConv.helper_name}
             </p>
             <textarea
@@ -646,7 +646,7 @@ export default function ConversationsAdmin() {
               </button>
               <button
                 type="button"
-                className="rounded-lg bg-orange-600 px-3 py-2 text-sm font-medium text-white"
+                className="rounded-lg bg-solid-orange px-3 py-2 text-sm font-medium text-on-solid"
                 onClick={confirmBreakGlass}
               >
                 {t('superConversations.openWithAudit')}

@@ -57,21 +57,21 @@ function AcceptanceCard({ title, percentage, accepted, total, acceptedDate }) {
 
       <div className="flex items-baseline gap-2 mb-2">
         <p className={`text-3xl font-bold ${status.textColor}`}>{percentage}%</p>
-        <p className="text-gray-600 dark:text-gray-400 text-sm">{t('adminComplianceMetricsPage.cardAccepted', { defaultValue: 'Accepted' })}</p>
+        <p className="text-fg-gray dark:text-gray-400 text-sm">{t('adminComplianceMetricsPage.cardAccepted', { defaultValue: 'Accepted' })}</p>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 text-xs text-gray-600 dark:text-gray-400 mb-3">
+      <div className="grid grid-cols-2 gap-2 text-xs text-fg-gray dark:text-gray-400 mb-3">
         <div>
-          <p className="text-gray-500">{t('adminComplianceMetricsPage.cardSigned', { defaultValue: 'Signed' })}</p>
+          <p className="text-fg-gray-muted">{t('adminComplianceMetricsPage.cardSigned', { defaultValue: 'Signed' })}</p>
           <p className={`text-lg font-semibold ${status.textColor}`}>{accepted}</p>
         </div>
         <div>
-          <p className="text-gray-500">{t('adminComplianceMetricsPage.cardPending', { defaultValue: 'Pending' })}</p>
+          <p className="text-fg-gray-muted">{t('adminComplianceMetricsPage.cardPending', { defaultValue: 'Pending' })}</p>
           <p className="text-lg font-semibold text-gray-700 dark:text-gray-300">{notAccepted}</p>
         </div>
       </div>
 
-      <p className="text-gray-500 text-xs">{t('adminComplianceMetricsPage.cardUpdated', { date: acceptedDate, defaultValue: 'Updated {{date}}' })}</p>
+      <p className="text-fg-gray-muted text-xs">{t('adminComplianceMetricsPage.cardUpdated', { date: acceptedDate, defaultValue: 'Updated {{date}}' })}</p>
     </div>
   );
 }
@@ -87,7 +87,7 @@ function DocumentStatusColumn({ title, count, docs, status }) {
     inReview: 'bg-yellow-500/20',
     approved: 'bg-purple-500/20',
     published: 'bg-green-500/20',
-  }[status] || 'bg-gray-700/20';
+  }[status] || 'bg-surf-gray-700/20';
 
   const textColor = {
     created: 'text-fg-blue-muted',
@@ -96,7 +96,7 @@ function DocumentStatusColumn({ title, count, docs, status }) {
     inReview: 'text-fg-yellow-muted',
     approved: 'text-fg-purple-muted',
     published: 'text-fg-green-muted',
-  }[status] || 'text-gray-600 dark:text-gray-400';
+  }[status] || 'text-fg-gray dark:text-gray-400';
 
   return (
     <div className={`rounded-xl border ${bgColor} p-4`}>
@@ -107,12 +107,12 @@ function DocumentStatusColumn({ title, count, docs, status }) {
 
       <div className="space-y-2 max-h-48 overflow-y-auto">
         {(docs || []).length === 0 ? (
-          <p className="text-gray-500 text-xs py-4 text-center">{t('adminComplianceMetricsPage.noDocuments', { defaultValue: 'No documents' })}</p>
+          <p className="text-fg-gray-muted text-xs py-4 text-center">{t('adminComplianceMetricsPage.noDocuments', { defaultValue: 'No documents' })}</p>
         ) : (
           (docs || []).map((doc, idx) => (
             <div key={idx} className="bg-white/50 dark:bg-gray-900/50 rounded p-2 text-xs">
               <p className="text-gray-700 dark:text-gray-300 font-medium truncate">{doc.name || doc.document_name || doc.package_name || doc.type || doc.id}</p>
-              <p className="text-gray-500 text-xs">v{doc.version || doc.document_version || 1}</p>
+              <p className="text-fg-gray-muted text-xs">v{doc.version || doc.document_version || 1}</p>
             </div>
           ))
         )}
@@ -125,9 +125,9 @@ function DocumentStatusColumn({ title, count, docs, status }) {
 
 function AlertBox({ type, title, message, action }) {
   const styles = {
-    danger: 'bg-red-500/20 border-red-500/50 text-fg-red',
-    warning: 'bg-yellow-500/20 border-yellow-500/50 text-fg-yellow',
-    info: 'bg-blue-500/20 border-blue-500/50 text-fg-blue',
+    danger: 'bg-red-500/20 border-line-red-500/85 text-fg-red',
+    warning: 'bg-yellow-500/20 border-line-yellow-500/85 text-fg-yellow',
+    info: 'bg-blue-500/20 border-line-blue-500/85 text-fg-blue',
   };
 
   const icons = {
@@ -163,7 +163,7 @@ function AlertBox({ type, title, message, action }) {
         <button
           type="button"
           onClick={handleAction}
-          className="flex-shrink-0 px-3 py-1 bg-gray-200 dark:bg-gray-700 hover:bg-gray-600 text-gray-900 dark:text-white rounded text-xs transition whitespace-nowrap ml-2"
+          className="flex-shrink-0 px-3 py-1 bg-gray-200 dark:bg-gray-700 hover:bg-surf-gray-600 text-gray-900 dark:text-white rounded text-xs transition whitespace-nowrap ml-2"
         >
           {action.label}
         </button>
@@ -184,7 +184,7 @@ export default function AdminComplianceMetricsPage() {
   if (loading) {
     return (
       <div className="p-6 h-screen flex items-center justify-center">
-        <div className="animate-spin w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full" />
+        <div className="animate-spin w-8 h-8 border-4 border-line-orange-500 border-t-transparent rounded-full" />
       </div>
     );
   }
@@ -268,13 +268,13 @@ export default function AdminComplianceMetricsPage() {
       <div className="flex items-start justify-between">
         <div>
           <h1 className="text-gray-900 dark:text-white font-bold text-3xl mb-2">{t('adminComplianceMetricsPage.title', { defaultValue: 'Compliance Metrics' })}</h1>
-          <p className="text-gray-600 dark:text-gray-400 text-sm">{t('adminComplianceMetricsPage.subtitle', { defaultValue: 'Legal document adoption rates, compliance risks, and trends.' })}</p>
+          <p className="text-fg-gray dark:text-gray-400 text-sm">{t('adminComplianceMetricsPage.subtitle', { defaultValue: 'Legal document adoption rates, compliance risks, and trends.' })}</p>
         </div>
         <button
           onClick={reload}
           disabled={loading}
           aria-label={t('common.refresh')}
-          className="p-2.5 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 rounded-lg hover:text-gray-900 dark:hover:text-white transition disabled:opacity-50"
+          className="p-2.5 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-fg-gray dark:text-gray-400 rounded-lg hover:text-gray-900 dark:hover:text-white transition disabled:opacity-85"
         >
           <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
         </button>
@@ -314,19 +314,19 @@ export default function AdminComplianceMetricsPage() {
           <div className="space-y-3">
             <div className="flex items-start justify-between">
               <div>
-                  <p className="text-gray-600 dark:text-gray-400 text-sm">Requests This Month</p>
+                  <p className="text-fg-gray dark:text-gray-400 text-sm">Requests This Month</p>
                 <p className="text-gray-900 dark:text-white text-3xl font-bold">{ccpaRequestTotal || 0}</p>
               </div>
               <div className="text-right">
-                <p className="text-gray-600 dark:text-gray-400 text-sm">Pending</p>
+                <p className="text-fg-gray dark:text-gray-400 text-sm">Pending</p>
                 <p className="text-fg-yellow-muted text-2xl font-bold">{ccpaPendingCount || 0}</p>
               </div>
             </div>
             <div className="border-t border-gray-300 dark:border-gray-700 pt-3">
-              <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">Avg Response Time</p>
+              <p className="text-fg-gray dark:text-gray-400 text-sm mb-1">Avg Response Time</p>
               <div className="flex items-baseline gap-2">
                 <p className="text-gray-900 dark:text-white text-2xl font-bold">{ccpaResponseTime || 0}</p>
-                <p className="text-gray-500 text-sm">days (goal: 45)</p>
+                <p className="text-fg-gray-muted text-sm">days (goal: 45)</p>
               </div>
             </div>
           </div>
@@ -338,19 +338,19 @@ export default function AdminComplianceMetricsPage() {
           <div className="space-y-3">
               <div className="flex items-start justify-between">
               <div>
-                <p className="text-gray-600 dark:text-gray-400 text-sm">Access Requests</p>
+                <p className="text-fg-gray dark:text-gray-400 text-sm">Access Requests</p>
                 <p className="text-gray-900 dark:text-white text-3xl font-bold">{ccpaRequestTotal || 0}</p>
               </div>
               <div className="text-right">
-                <p className="text-gray-600 dark:text-gray-400 text-sm">Deletions</p>
+                <p className="text-fg-gray dark:text-gray-400 text-sm">Deletions</p>
                 <p className="text-gray-900 dark:text-white text-2xl font-bold">{gdprRequestTotal || 0}</p>
               </div>
             </div>
             <div className="border-t border-gray-300 dark:border-gray-700 pt-3">
-              <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">Avg Response Time</p>
+              <p className="text-fg-gray dark:text-gray-400 text-sm mb-1">Avg Response Time</p>
               <div className="flex items-baseline gap-2">
                 <p className="text-gray-900 dark:text-white text-2xl font-bold">{ccpaResponseTime || 0}</p>
-                <p className="text-gray-500 text-sm">days (goal: 30)</p>
+                <p className="text-fg-gray-muted text-sm">days (goal: 30)</p>
               </div>
             </div>
           </div>

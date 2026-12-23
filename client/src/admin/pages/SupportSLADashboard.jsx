@@ -37,7 +37,7 @@ export default function SupportSLADashboard() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-screen">
-        <div className="animate-spin w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full" />
+        <div className="animate-spin w-8 h-8 border-4 border-line-orange-500 border-t-transparent rounded-full" />
       </div>
     );
   }
@@ -57,7 +57,7 @@ export default function SupportSLADashboard() {
   if (!data) {
     return (
       <div className="flex items-center justify-center h-screen">
-        <div className="animate-spin w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full" />
+        <div className="animate-spin w-8 h-8 border-4 border-line-orange-500 border-t-transparent rounded-full" />
       </div>
     );
   }
@@ -76,10 +76,10 @@ export default function SupportSLADashboard() {
   };
 
   const getComplianceBg = (compliance) => {
-    if (compliance == null) return 'bg-gray-800';
-    if (compliance >= 95) return 'bg-green-900/30';
-    if (compliance >= 85) return 'bg-yellow-900/30';
-    return 'bg-red-900/30';
+    if (compliance == null) return 'bg-surf-gray-800';
+    if (compliance >= 95) return 'bg-green-500/12';
+    if (compliance >= 85) return 'bg-yellow-500/12';
+    return 'bg-red-500/12';
   };
 
   return (
@@ -87,7 +87,7 @@ export default function SupportSLADashboard() {
       <SupportSubNav />
       <div className="flex items-start justify-between mb-8">
         <div>
-          <h1 className="text-white font-bold text-3xl mb-2">{t('adminSupportSla.title')}</h1>
+          <h1 className="text-fg-white font-bold text-3xl mb-2">{t('adminSupportSla.title')}</h1>
           <p className="text-fg-gray-muted text-sm">{t('adminSupportSla.subtitle')}</p>
         </div>
         <button
@@ -96,7 +96,7 @@ export default function SupportSLADashboard() {
           disabled={loading}
           aria-label={t('adminSupportSla.refresh')}
           title={t('adminSupportSla.refresh')}
-          className="p-2.5 bg-gray-700 border border-gray-600 text-fg-gray-muted rounded-lg hover:text-white transition"
+          className="p-2.5 bg-surf-gray-700 border border-line-gray-600 text-fg-gray-muted rounded-lg hover:text-fg-white transition"
         >
           <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
         </button>
@@ -104,7 +104,7 @@ export default function SupportSLADashboard() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-5 mb-8">
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
           <p className="text-fg-gray-muted text-sm mb-2 flex items-center gap-2">
             <Target size={14} />
             {t('adminSupportSla.overallCompliance')}
@@ -112,10 +112,10 @@ export default function SupportSLADashboard() {
           <p className={`text-3xl font-bold ${getComplianceColor(compliance)}`}>
             {compliance == null ? t('adminSupportSla.notAvailable') : `${compliance}%`}
           </p>
-          <p className="text-gray-500 text-xs mt-2">{t('adminSupportSla.targetPercent', { value: 95 })}</p>
-          <p className="text-gray-500 text-xs mt-1">{t('adminSupportSla.governedWindow', { met: stats.compliance_met || 0, eligible: stats.compliance_eligible || 0 })}</p>
+          <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportSla.targetPercent', { value: 95 })}</p>
+          <p className="text-fg-gray-muted text-xs mt-1">{t('adminSupportSla.governedWindow', { met: stats.compliance_met || 0, eligible: stats.compliance_eligible || 0 })}</p>
           {stats.legacy && (
-            <p className="text-gray-500 text-xs mt-1">
+            <p className="text-fg-gray-muted text-xs mt-1">
               {t('adminSupportSla.legacyAllTime', { value: stats.legacy.overall_compliance == null ? t('adminSupportSla.notAvailable') : `${stats.legacy.overall_compliance}%` })}
             </p>
           )}
@@ -126,40 +126,40 @@ export default function SupportSLADashboard() {
           )}
         </div>
 
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
           <p className="text-fg-gray-muted text-sm mb-2 flex items-center gap-2">
             <Clock size={14} />
             {t('adminSupportSla.avgFirstResponse')}
           </p>
-          <p className="text-white text-3xl font-bold">{t('adminSupportSla.minutes', { value: stats.avg_first_response_minutes || 0 })}</p>
-          <p className="text-gray-500 text-xs mt-2">{t('adminSupportSla.targetHour', { value: 1 })}</p>
+          <p className="text-fg-white text-3xl font-bold">{t('adminSupportSla.minutes', { value: stats.avg_first_response_minutes || 0 })}</p>
+          <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportSla.targetHour', { value: 1 })}</p>
         </div>
 
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
           <p className="text-fg-gray-muted text-sm mb-2 flex items-center gap-2">
             <CheckCircle size={14} />
             {t('adminSupportSla.avgResolutionTime')}
           </p>
-          <p className="text-white text-3xl font-bold">{t('adminSupportSla.hours', { value: stats.avg_resolution_hours || 0 })}</p>
-          <p className="text-gray-500 text-xs mt-2">{t('adminSupportSla.targetHours', { value: 24 })}</p>
+          <p className="text-fg-white text-3xl font-bold">{t('adminSupportSla.hours', { value: stats.avg_resolution_hours || 0 })}</p>
+          <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportSla.targetHours', { value: 24 })}</p>
         </div>
 
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
           <p className="text-fg-gray-muted text-sm mb-2 flex items-center gap-2">
             <AlertCircle size={14} />
             {t('adminSupportSla.violations')}
           </p>
-          <p className="text-white text-3xl font-bold">{stats.violation_count || 0}</p>
-          <p className="text-gray-500 text-xs mt-2">{t('adminSupportSla.last30Days')}</p>
+          <p className="text-fg-white text-3xl font-bold">{stats.violation_count || 0}</p>
+          <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportSla.last30Days')}</p>
           {stats.legacy && (
-            <p className="text-gray-500 text-xs mt-1">{t('adminSupportSla.legacyViolations', { count: stats.legacy.violation_count || 0 })}</p>
+            <p className="text-fg-gray-muted text-xs mt-1">{t('adminSupportSla.legacyViolations', { count: stats.legacy.violation_count || 0 })}</p>
           )}
         </div>
       </div>
 
       {/* Compliance Trend */}
-      <div className="bg-gray-800 border border-gray-700 rounded-xl p-6 mb-8">
-        <h2 className="text-white font-bold text-lg mb-4">{t('adminSupportSla.complianceTrend')}</h2>
+      <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6 mb-8">
+        <h2 className="text-fg-white font-bold text-lg mb-4">{t('adminSupportSla.complianceTrend')}</h2>
         {trendData.length > 0 ? (
           <ResponsiveContainer width="100%" height={300}>
             <AreaChart data={trendData}>
@@ -191,13 +191,13 @@ export default function SupportSLADashboard() {
       </div>
 
       {/* Department Comparison */}
-      <div className="bg-gray-800 border border-gray-700 rounded-xl p-6 mb-8">
-        <h2 className="text-white font-bold text-lg mb-4">{t('adminSupportSla.departmentComparison')}</h2>
+      <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6 mb-8">
+        <h2 className="text-fg-white font-bold text-lg mb-4">{t('adminSupportSla.departmentComparison')}</h2>
         {departmentData.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="border-b border-gray-700 bg-gray-700/50">
+                <tr className="border-b border-line-gray-700 bg-surf-gray-700/50">
                   <th className="px-6 py-3 text-left text-fg-gray-muted text-sm font-semibold">{t('adminSupportSla.department')}</th>
                   <th className="px-6 py-3 text-left text-fg-gray-muted text-sm font-semibold">{t('adminSupportSla.compliance')}</th>
                   <th className="px-6 py-3 text-left text-fg-gray-muted text-sm font-semibold">{t('adminSupportSla.avgResponse')}</th>
@@ -207,20 +207,20 @@ export default function SupportSLADashboard() {
               </thead>
               <tbody>
                 {departmentData.map(dept => (
-                  <tr key={dept.id} className="border-b border-gray-700 hover:bg-gray-700/30 transition">
-                    <td className="px-6 py-4 text-white font-medium">{dept.name}</td>
+                  <tr key={dept.id} className="border-b border-line-gray-700 hover:bg-surf-gray-700/30 transition">
+                    <td className="px-6 py-4 text-fg-white font-medium">{dept.name}</td>
                     <td className="px-6 py-4">
                       <span className={`font-semibold ${getComplianceColor(dept.compliance)}`}>
                         {dept.compliance == null ? t('adminSupportSla.notAvailable') : `${dept.compliance}%`}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-white">
+                    <td className="px-6 py-4 text-fg-white">
                       {dept.avg_first_response_minutes == null ? t('adminSupportSla.notAvailable') : t('adminSupportSla.minutes', { value: dept.avg_first_response_minutes })}
                     </td>
-                    <td className="px-6 py-4 text-white">
+                    <td className="px-6 py-4 text-fg-white">
                       {dept.avg_resolution_hours == null ? t('adminSupportSla.notAvailable') : t('adminSupportSla.hours', { value: dept.avg_resolution_hours })}
                     </td>
-                    <td className="px-6 py-4 text-white font-medium">{dept.violations}</td>
+                    <td className="px-6 py-4 text-fg-white font-medium">{dept.violations}</td>
                   </tr>
                 ))}
               </tbody>
@@ -233,8 +233,8 @@ export default function SupportSLADashboard() {
 
       {/* SLA Violations */}
       {violations.length > 0 && (
-        <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
-          <h2 className="text-white font-bold text-lg mb-4 flex items-center gap-2">
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
+          <h2 className="text-fg-white font-bold text-lg mb-4 flex items-center gap-2">
             <AlertCircle size={20} className="text-fg-red-muted" />
             {t('adminSupportSla.recentViolations')}
           </h2>
@@ -243,15 +243,15 @@ export default function SupportSLADashboard() {
               <div key={violation.id} className={`rounded-lg p-4 ${getComplianceBg(0)}`}>
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
-                    <p className="text-white font-medium">{violation.customer_name}</p>
+                    <p className="text-fg-white font-medium">{violation.customer_name}</p>
                     <p className="text-fg-gray-muted text-sm mt-1">{violation.issue_type}</p>
-                    <p className="text-gray-500 text-xs mt-2">
+                    <p className="text-fg-gray-muted text-xs mt-2">
                       {violation.violation_type === 'first_response'
                         ? t('adminSupportSla.firstResponseMissed', { value: violation.minutes_over })
                         : t('adminSupportSla.resolutionMissed', { value: violation.hours_over })}
                     </p>
                   </div>
-                  <span className="px-3 py-1 bg-red-900/50 text-fg-red rounded text-xs font-medium capitalize">
+                  <span className="px-3 py-1 bg-red-500/15 text-fg-red rounded text-xs font-medium capitalize">
                     {t(`adminSupportSla.violationTypes.${violation.violation_type}`, { defaultValue: violation.violation_type })}
                   </span>
                 </div>

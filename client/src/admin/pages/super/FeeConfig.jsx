@@ -121,7 +121,7 @@ function FeeRow({ row, onSave }) {
       <div className="flex items-center justify-between">
         <div>
           <h3 className="font-semibold text-gray-800">{row.label}</h3>
-          <p className="text-sm text-gray-500 mt-0.5">{row.description}</p>
+          <p className="text-sm text-fg-gray-muted mt-0.5">{row.description}</p>
         </div>
         <div className="text-right">
           <span className="text-lg font-bold text-orange-600">
@@ -131,7 +131,7 @@ function FeeRow({ row, onSave }) {
             <button
               onClick={openEdit}
               className="text-xs bg-orange-500 hover:bg-orange-600
-                text-white font-semibold px-3 py-1.5
+                text-fg-white font-semibold px-3 py-1.5
                 rounded-lg transition-colors ml-3">
               {t('superFeeConfig.edit')}
             </button>
@@ -144,10 +144,10 @@ function FeeRow({ row, onSave }) {
         </p>
       )}
       {editing && (
-        <div className="mt-4 space-y-3 border-t border-orange-200 pt-4">
+        <div className="mt-4 space-y-3 border-t border-line-orange-200 pt-4">
           <div className="flex items-center gap-3">
             <div className="flex-1">
-              <label className="text-xs font-medium text-gray-600 mb-1 block">
+              <label className="text-xs font-medium text-fg-gray mb-1 block">
                 {t('superFeeConfig.newValue')}
                 {row.value_type === 'percentage' && ` ${t('superFeeConfig.enterAsPct')}`}
                 {row.value_type === 'cents' && ` ${t('superFeeConfig.enterAsDollars')}`}
@@ -159,11 +159,11 @@ function FeeRow({ row, onSave }) {
                 step={row.value_type === 'percentage' ? '0.1' : '0.01'}
                 className="w-full border border-gray-200 rounded-lg px-3 py-2
                   text-sm focus:outline-none focus:ring-2
-                  focus:ring-orange-300"
+                  focus:ring-line-orange-300"
               />
             </div>
             <div className="flex-1">
-              <label className="text-xs font-medium text-gray-600 mb-1 block">
+              <label className="text-xs font-medium text-fg-gray mb-1 block">
                 {t('superFeeConfig.reasonOptional')}
               </label>
               <input
@@ -173,16 +173,16 @@ function FeeRow({ row, onSave }) {
                 placeholder={t('superFeeConfig.whyPlaceholder')}
                 className="w-full border border-gray-200 rounded-lg px-3 py-2
                   text-sm focus:outline-none focus:ring-2
-                  focus:ring-orange-300"
+                  focus:ring-line-orange-300"
               />
             </div>
           </div>
           <div className="flex gap-2">
             <button
               onClick={handleSave}
-              className="bg-orange-500 hover:bg-orange-600 text-white
+              className="bg-orange-500 hover:bg-orange-600 text-fg-white
                 font-semibold px-4 py-2 rounded-lg text-sm
-                transition-colors disabled:opacity-50">
+                transition-colors disabled:opacity-85">
               {t('superPlatformSettings.save')}
             </button>
             <button
@@ -224,7 +224,7 @@ function ChangeHistory({ history }) {
           hover:bg-gray-50 transition-colors">
         <div className="flex items-center gap-2">
           <h2 className="font-semibold text-gray-800">{t('superFeeConfig.historyTitle')}</h2>
-          <span className="text-xs bg-gray-100 text-gray-500
+          <span className="text-xs bg-gray-100 text-fg-gray-muted
             px-2 py-0.5 rounded-full">
             {history.length}
           </span>
@@ -234,7 +234,7 @@ function ChangeHistory({ history }) {
       <div className="px-5 pb-4" id="fee-config-history">
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-left text-gray-500 border-b">
+            <tr className="text-left text-fg-gray-muted border-b">
               <th className="pb-2">{t('superFeeConfig.colSetting')}</th>
               <th className="pb-2">{t('superFeeConfig.colOld')}</th>
               <th className="pb-2">{t('superFeeConfig.colNew')}</th>
@@ -289,7 +289,7 @@ function PendingFeeApprovals() {
   if (!pending || pending.length === 0) return null;
 
   return (
-    <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6">
+    <div className="bg-amber-50 border border-line-amber-200 rounded-xl p-4 mb-6">
       <h2 className="text-sm font-semibold text-amber-800">
         {t('superFeeConfig.pendingTitle')}
       </h2>
@@ -386,7 +386,7 @@ export default function FeeConfig() {
 
   if (loading) return (
     <div className="flex justify-center py-20">
-      <div className="animate-spin w-8 h-8 border-4 border-orange-500
+      <div className="animate-spin w-8 h-8 border-4 border-line-orange-500
         border-t-transparent rounded-full" />
     </div>
   );
@@ -405,17 +405,17 @@ export default function FeeConfig() {
         <button
           onClick={() => setShowReset(r => !r)}
           className="flex items-center gap-1.5 text-xs font-semibold
-            text-gray-500 hover:text-red-600 px-3 py-2
-            border border-gray-200 hover:border-red-200
+            text-fg-gray-muted hover:text-red-600 px-3 py-2
+            border border-gray-200 hover:border-line-red-200
             rounded-lg transition-colors">
           {t('superFeeConfig.resetToDefaults')}
         </button>
       </div>
 
       {error && (
-        <div className="flex items-center justify-between gap-3 mb-6 px-4 py-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
+        <div className="flex items-center justify-between gap-3 mb-6 px-4 py-3 bg-red-50 border border-line-red-200 rounded-xl text-red-700 text-sm">
           <span>{error}</span>
-          <button onClick={retryLoad} className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold">
+          <button onClick={retryLoad} className="px-3 py-1.5 rounded-lg bg-solid-red hover:bg-solid-red-hover text-on-solid text-xs font-semibold">
             {t('superFinancials.retry')}
           </button>
         </div>
@@ -424,7 +424,7 @@ export default function FeeConfig() {
       <PendingFeeApprovals />
 
       {showReset && (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-6">
+        <div className="bg-red-50 border border-line-red-200 rounded-xl p-4 mb-6">
           <div className="flex items-start gap-2 mb-3">
             <div>
               <p className="text-sm font-semibold text-red-700">
@@ -440,17 +440,17 @@ export default function FeeConfig() {
             value={resetReason}
             onChange={e => setResetReason(e.target.value)}
             placeholder={t('superFeeConfig.resetReasonPlaceholder')}
-            className="w-full border border-red-200 rounded-lg px-3 py-2
+            className="w-full border border-line-red-200 rounded-lg px-3 py-2
               text-sm mb-3 focus:outline-none focus:ring-2
-              focus:ring-red-300"
+              focus:ring-line-red-300"
           />
           <div className="flex gap-2">
             <button
               onClick={handleReset}
               disabled={resetting}
-              className="bg-red-500 hover:bg-red-600 text-white
+              className="bg-red-500 hover:bg-red-600 text-fg-white
                 font-semibold px-4 py-2 rounded-lg text-sm
-                transition-colors disabled:opacity-50">
+                transition-colors disabled:opacity-85">
               {resetting ? t('superFeeConfig.resetting') : t('superFeeConfig.confirmReset')}
             </button>
             <button
@@ -465,7 +465,7 @@ export default function FeeConfig() {
       )}
 
       {trialDurationConfig && (
-        <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-6 mb-8">
+        <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-line-blue-200 rounded-xl p-6 mb-8">
           <div className="flex items-start justify-between">
             <div>
               <h2 className="text-lg font-semibold text-blue-900 mb-2">
@@ -479,7 +479,7 @@ export default function FeeConfig() {
               </p>
             </div>
           </div>
-          <div className="mt-4 border-t border-blue-200 pt-4">
+          <div className="mt-4 border-t border-line-blue-200 pt-4">
             <FeeRow row={trialDurationConfig} onSave={reload} />
           </div>
         </div>

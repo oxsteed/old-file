@@ -14,8 +14,8 @@ import AdminErrorState from '../lib/AdminErrorState';
 // refund, dispute, and proof-confirmation paths.
 const K = 'adminPromo';
 const panel = 'rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-[#111318]';
-const muted = 'text-gray-600 dark:text-gray-400';
-const head = 'px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400';
+const muted = 'text-fg-gray dark:text-gray-400';
+const head = 'px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-fg-gray-muted dark:text-gray-400';
 const cell = 'px-3 py-2 text-sm text-gray-800 dark:text-gray-200';
 
 function money(cents, currency) {

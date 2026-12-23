@@ -59,7 +59,7 @@ export function ElectricianTemplate({ profileData }) {
               style={{ '--tw-ring-color': YELLOW }}
             />
             <div className="flex-1 min-w-0">
-              <h1 className="text-3xl font-black text-white leading-none">{helper.businessName}</h1>
+              <h1 className="text-3xl font-black text-fg-white leading-none">{helper.businessName}</h1>
               <p className="text-sm mt-1" style={{ color: YELLOW }}>{helper.ownerName}</p>
               <p className="text-sm text-fg-slate-muted mt-1">{helper.tagline}</p>
               <div className="flex flex-wrap items-center gap-4 mt-3">
@@ -81,7 +81,7 @@ export function ElectricianTemplate({ profileData }) {
               ].map(s => (
                 <div key={s.l}>
                   <div className="text-2xl font-black" style={{ color: YELLOW }}>{s.v}</div>
-                  <div className="text-xs text-slate-500">{s.l}</div>
+                  <div className="text-xs text-fg-slate-muted">{s.l}</div>
                 </div>
               ))}
             </div>
@@ -108,7 +108,7 @@ export function ElectricianTemplate({ profileData }) {
         {/* Bio */}
         <div className="rounded-2xl p-6 bg-white shadow-sm">
           <SectionHead className="text-slate-900">About</SectionHead>
-          <p className="text-sm text-slate-600 leading-relaxed">{helper.bio}</p>
+          <p className="text-sm text-fg-slate leading-relaxed">{helper.bio}</p>
         </div>
 
         {/* Services — electrical panel grid style */}
@@ -154,7 +154,7 @@ export function ElectricianTemplate({ profileData }) {
         {/* Emergency CTA */}
         <div className="rounded-2xl p-6 text-center" style={{ background: NAVY }}>
           <Zap size={28} className="mx-auto mb-2" style={{ color: YELLOW }} />
-          <p className="font-black text-white text-lg">Electrical Emergency?</p>
+          <p className="font-black text-fg-white text-lg">Electrical Emergency?</p>
           <p className="text-fg-slate-muted text-sm mb-4">Available for urgent calls</p>
           {phone && (
             <a href={`tel:${phone}`}
@@ -168,7 +168,7 @@ export function ElectricianTemplate({ profileData }) {
         {faqs.length > 0 && (
           <div>
             <SectionHead className="text-slate-900">FAQ</SectionHead>
-            <FAQList faqs={faqs} itemClass="bg-white shadow-sm" questionClass="text-slate-900" answerClass="text-slate-600" />
+            <FAQList faqs={faqs} itemClass="bg-white shadow-sm" questionClass="text-slate-900" answerClass="text-fg-slate" />
           </div>
         )}
       </div>
@@ -207,7 +207,7 @@ export function PhotographerTemplate({ profileData }) {
           <Avatar src={helper.avatar} name={helper.ownerName} size={72}
             className="ring-2 ring-white ring-opacity-20" />
         </div>
-        <h1 className="text-4xl font-black text-white" style={{ letterSpacing: '-1px' }}>
+        <h1 className="text-4xl font-black text-fg-white" style={{ letterSpacing: '-1px' }}>
           {helper.businessName}
         </h1>
         <p className="text-sm mt-2 italic" style={{ color: '#A3A3A3' }}>{helper.tagline}</p>
@@ -230,7 +230,7 @@ export function PhotographerTemplate({ profileData }) {
             { v: helper.jobsCompleted ?? 0, l: 'Sessions' },
           ].map(s => (
             <div key={s.l} className="text-center">
-              <div className="text-2xl font-black text-white">{s.v}</div>
+              <div className="text-2xl font-black text-fg-white">{s.v}</div>
               <div className="text-xs" style={{ color: '#737373' }}>{s.l}</div>
             </div>
           ))}
@@ -255,11 +255,11 @@ export function PhotographerTemplate({ profileData }) {
               <div key={s.id} className="flex justify-between items-center py-3"
                 style={{ borderBottom: '1px solid #1F1F1F' }}>
                 <div>
-                  <p className="text-sm font-semibold text-white">{s.name}</p>
+                  <p className="text-sm font-semibold text-fg-white">{s.name}</p>
                   {s.description && <p className="text-xs mt-0.5 italic" style={{ color: '#737373' }}>{s.description}</p>}
                 </div>
                 {s.price > 0 && (
-                  <span className="text-sm font-bold text-white ms-4">
+                  <span className="text-sm font-bold text-fg-white ms-4">
                     ${s.price.toFixed(0)}
                   </span>
                 )}
@@ -277,14 +277,14 @@ export function PhotographerTemplate({ profileData }) {
           </div>
           {reviews.slice(0, 3).map(r => (
             <QuoteBlock key={r.id} text={r.content} author={r.authorName}
-              accentColor="#737373" textClass="text-fg-slate" authorClass="text-slate-500" />
+              accentColor="#737373" textClass="text-fg-slate" authorClass="text-fg-slate-muted" />
           ))}
         </div>
       )}
 
       {/* Contact footer */}
       <div className="border-t py-8 text-center" style={{ borderColor: '#1F1F1F' }}>
-        <LocationChip city={helper.city} state={helper.state} className="justify-center text-slate-500 mb-3" />
+        <LocationChip city={helper.city} state={helper.state} className="justify-center text-fg-slate-muted mb-3" />
         <ContactRow phone={phone} website={website} linkClass="text-fg-slate-muted justify-center" />
       </div>
     </div>
@@ -312,7 +312,7 @@ export function MassageTherapistTemplate({ profileData }) {
 
       {/* HEADER — warm gradient */}
       <div data-surface="inverse" style={{ background: `linear-gradient(135deg, ${BROWN} 0%, ${WARM} 100%)` }}>
-        <div className="max-w-2xl mx-auto px-6 py-12 text-center text-white">
+        <div className="max-w-2xl mx-auto px-6 py-12 text-center text-fg-white">
           <div className="flex justify-center mb-5">
             <Avatar src={helper.avatar} name={helper.ownerName} size={88}
               className="ring-4 ring-white ring-opacity-30" />
@@ -365,7 +365,7 @@ export function MassageTherapistTemplate({ profileData }) {
         {helper.badges?.length > 0 && (
           <div className="flex flex-wrap justify-center gap-2">
             <BadgeList badges={helper.badges}
-              badgeClass="bg-amber-50 text-amber-900 border border-amber-200" />
+              badgeClass="bg-amber-50 text-amber-900 border border-line-amber-200" />
           </div>
         )}
 
@@ -420,7 +420,7 @@ export function MassageTherapistTemplate({ profileData }) {
         {phone && (
           <div className="text-center">
             <a href={`tel:${phone}`}
-              className="inline-block px-8 py-4 rounded-2xl font-black text-white text-sm shadow-lg"
+              className="inline-block px-8 py-4 rounded-2xl font-black text-fg-white text-sm shadow-lg"
               data-surface="inverse" style={{ background: `linear-gradient(135deg, ${BROWN}, ${WARM})` }} data-track="ui.783d14a6bc.3">
               Book Your Session: {phone}
             </a>
@@ -462,7 +462,7 @@ export function AutoMechanicTemplate({ profileData }) {
                 style={{ background: ORANGE, color: '#fff' }} />
             </div>
             <div className="flex-1">
-              <h1 className="text-2xl font-black text-white">{helper.businessName}</h1>
+              <h1 className="text-2xl font-black text-fg-white">{helper.businessName}</h1>
               <p className="text-sm mt-0.5" style={{ color: ORANGE }}>{helper.ownerName}</p>
               <p className="text-sm mt-1 text-fg-gray-muted">{helper.tagline}</p>
 
@@ -491,7 +491,7 @@ export function AutoMechanicTemplate({ profileData }) {
               ].map(s => (
                 <div key={s.l}>
                   <div className="text-2xl font-black" style={{ color: ORANGE }}>{s.v}</div>
-                  <div className="text-xs text-gray-500">{s.l}</div>
+                  <div className="text-xs text-fg-gray-muted">{s.l}</div>
                 </div>
               ))}
             </div>
@@ -520,7 +520,7 @@ export function AutoMechanicTemplate({ profileData }) {
           {/* Bio */}
           <div className="bg-white rounded-2xl p-5 shadow-sm">
             <SectionHead className="text-zinc-900">About</SectionHead>
-            <p className="text-sm text-zinc-600 leading-relaxed">{helper.bio}</p>
+            <p className="text-sm text-fg-zinc leading-relaxed">{helper.bio}</p>
           </div>
 
           {/* Services — flat-rate style */}
@@ -582,7 +582,7 @@ export function AutoMechanicTemplate({ profileData }) {
               { d: 'Sunday', h: 'Closed' },
             ].map(r => (
               <div key={r.d} className="flex justify-between py-1.5 border-b last:border-0 border-zinc-100">
-                <span className="text-xs text-zinc-600">{r.d}</span>
+                <span className="text-xs text-fg-zinc">{r.d}</span>
                 <span className="text-xs font-bold text-zinc-900">{r.h}</span>
               </div>
             ))}
@@ -600,7 +600,7 @@ export function AutoMechanicTemplate({ profileData }) {
             <div className="bg-white rounded-2xl p-4 shadow-sm">
               <p className="text-xs font-black uppercase tracking-widest mb-3 text-zinc-900">FAQ</p>
               <FAQList faqs={faqs} itemClass="bg-zinc-50 mb-1"
-                questionClass="text-zinc-900 text-xs" answerClass="text-zinc-600 text-xs" />
+                questionClass="text-zinc-900 text-xs" answerClass="text-fg-zinc text-xs" />
             </div>
           )}
         </div>
@@ -636,10 +636,10 @@ export function DogWalkerTemplate({ profileData }) {
               className="ring-4 ring-white ring-opacity-40" />
             <div className="flex-1">
               <div className="flex items-center gap-2 mb-1">
-                <Dog size={18} className="text-white" />
+                <Dog size={18} className="text-fg-white" />
                 <span className="text-xs font-black uppercase tracking-widest text-fg-green-strong">Dog Walker</span>
               </div>
-              <h1 className="text-2xl font-black text-white">{helper.businessName}</h1>
+              <h1 className="text-2xl font-black text-fg-white">{helper.businessName}</h1>
               <p className="text-sm text-fg-green-strong">{helper.ownerName}</p>
               <p className="text-sm italic text-fg-green-strong mt-1">{helper.tagline}</p>
               <LocationChip city={helper.city} state={helper.state} className="text-fg-green-strong mt-2" />
@@ -651,7 +651,7 @@ export function DogWalkerTemplate({ profileData }) {
                 { v: helper.jobsCompleted ?? 0, l: 'Walks' },
               ].map(s => (
                 <div key={s.l}>
-                  <div className="text-2xl font-black text-white">{s.v}</div>
+                  <div className="text-2xl font-black text-fg-white">{s.v}</div>
                   <div className="text-xs text-fg-green-strong">{s.l}</div>
                 </div>
               ))}
@@ -748,7 +748,7 @@ export function DogWalkerTemplate({ profileData }) {
         {phone && (
           <div className="text-center py-4">
             <a href={`tel:${phone}`}
-              className="inline-block px-8 py-4 rounded-2xl font-black text-white text-sm"
+              className="inline-block px-8 py-4 rounded-2xl font-black text-fg-white text-sm"
               style={{ background: GREEN }} data-track="ui.783d14a6bc.5">
               Book a Walk: {phone}
             </a>
@@ -783,7 +783,7 @@ export function PrivateChefTemplate({ profileData }) {
 
       {/* Header */}
       <div style={{ background: BURGUNDY }}>
-        <div className="max-w-3xl mx-auto px-8 py-10 text-center text-white">
+        <div className="max-w-3xl mx-auto px-8 py-10 text-center text-fg-white">
           <ChefHat size={32} className="mx-auto mb-4 opacity-80" />
           <h1 className="text-3xl font-black tracking-tight">{helper.businessName}</h1>
           <p className="text-sm mt-1" style={{ color: '#FECDD3' }}>{helper.ownerName} · Private Chef</p>
@@ -842,7 +842,7 @@ export function PrivateChefTemplate({ profileData }) {
         {/* Sample menu — restaurant menu style */}
         <div className="rounded-2xl overflow-hidden" style={{ border: `1px solid ${BURGUNDY}33` }}>
           <div className="py-3 text-center" style={{ background: BURGUNDY }}>
-            <p className="text-xs font-black tracking-widest uppercase text-white opacity-80">Sample Menu Structure</p>
+            <p className="text-xs font-black tracking-widest uppercase text-fg-white opacity-80">Sample Menu Structure</p>
           </div>
           {menuSections.map((m, i) => (
             <div key={m.category}
@@ -904,7 +904,7 @@ export function PrivateChefTemplate({ profileData }) {
         {phone && (
           <div className="text-center py-4">
             <a href={`tel:${phone}`}
-              className="inline-block px-8 py-4 rounded-xl font-black text-white text-sm"
+              className="inline-block px-8 py-4 rounded-xl font-black text-fg-white text-sm"
               style={{ background: BURGUNDY }} data-track="ui.783d14a6bc.6">
               Reserve Your Dinner: {phone}
             </a>
@@ -952,7 +952,7 @@ export function HairStylistTemplate({ profileData }) {
             <Avatar src={helper.avatar} name={helper.ownerName} size={72}
               className="ring-2" style={{ '--tw-ring-color': ROSE }} />
             <div className="flex-1">
-              <h1 className="text-2xl font-black text-white">{helper.businessName}</h1>
+              <h1 className="text-2xl font-black text-fg-white">{helper.businessName}</h1>
               <p className="text-sm mt-0.5" style={{ color: ROSE }}>{helper.ownerName} · Hair Stylist</p>
               <p className="text-sm mt-1 text-fg-gray-muted italic">{helper.tagline}</p>
             </div>
@@ -990,7 +990,7 @@ export function HairStylistTemplate({ profileData }) {
           {/* About */}
           <div className="bg-white rounded-2xl p-5 shadow-sm">
             <SectionHead>About</SectionHead>
-            <p className="text-sm text-gray-600 leading-relaxed">{helper.bio}</p>
+            <p className="text-sm text-fg-gray leading-relaxed">{helper.bio}</p>
           </div>
 
           {/* Service menu — salon price list style */}
@@ -1007,7 +1007,7 @@ export function HairStylistTemplate({ profileData }) {
                       style={{ borderBottom: '1px solid #F3F4F6' }}>
                       <div>
                         <p className="text-sm font-semibold text-gray-900">{s.name}</p>
-                        {s.description && <p className="text-xs text-gray-500 mt-0.5">{s.description}</p>}
+                        {s.description && <p className="text-xs text-fg-gray-muted mt-0.5">{s.description}</p>}
                       </div>
                       {s.price > 0 && <span className="text-sm font-black ms-4" style={{ color: ROSE_DARK }}>${s.price.toFixed(0)}+</span>}
                     </div>
@@ -1037,18 +1037,18 @@ export function HairStylistTemplate({ profileData }) {
         <div className="space-y-4">
           <div className="rounded-2xl p-5 shadow-sm" style={{ background: BLACK }}>
             <Avatar src={helper.avatar} name={helper.ownerName} size={56} className="mb-3 ring-2" style={{ '--tw-ring-color': ROSE }} />
-            <p className="font-black text-white text-sm">{helper.ownerName}</p>
+            <p className="font-black text-fg-white text-sm">{helper.ownerName}</p>
             <div className="flex items-center gap-1 mt-1">
               <StarRating rating={helper.rating} size={12} color={ROSE} />
               <span className="text-xs text-fg-gray-muted ms-1">{helper.reviewCount} reviews</span>
             </div>
-            <p className="text-xs text-gray-500 mt-1">{helper.jobsCompleted} clients served</p>
-            <LocationChip city={helper.city} state={helper.state} className="text-gray-500 mt-2 text-xs" />
+            <p className="text-xs text-fg-gray-muted mt-1">{helper.jobsCompleted} clients served</p>
+            <LocationChip city={helper.city} state={helper.state} className="text-fg-gray-muted mt-2 text-xs" />
           </div>
 
           {phone && (
             <a href={`tel:${phone}`}
-              className="flex items-center justify-center gap-2 py-3 rounded-xl font-black text-sm text-white"
+              className="flex items-center justify-center gap-2 py-3 rounded-xl font-black text-sm text-fg-white"
               style={{ background: ROSE_DARK }} data-track="ui.783d14a6bc.8">
               <Scissors size={14} /> Book Appointment
             </a>
@@ -1057,14 +1057,14 @@ export function HairStylistTemplate({ profileData }) {
           {helper.badges?.length > 0 && (
             <div className="bg-white rounded-2xl p-4 shadow-sm">
               <p className="text-xs font-black uppercase tracking-widest mb-3 text-gray-900">Certifications</p>
-              <BadgeList badges={helper.badges} badgeClass="bg-pink-50 text-pink-900 border border-pink-200" />
+              <BadgeList badges={helper.badges} badgeClass="bg-pink-50 text-pink-900 border border-line-pink-200" />
             </div>
           )}
 
           {faqs.length > 0 && (
             <div className="bg-white rounded-2xl p-4 shadow-sm">
               <SectionHead className="text-gray-900 text-sm">FAQ</SectionHead>
-              <FAQList faqs={faqs} itemClass="bg-gray-50 mb-1" questionClass="text-gray-900 text-xs" answerClass="text-gray-600 text-xs" />
+              <FAQList faqs={faqs} itemClass="bg-gray-50 mb-1" questionClass="text-gray-900 text-xs" answerClass="text-fg-gray text-xs" />
             </div>
           )}
         </div>
@@ -1112,7 +1112,7 @@ export function AccountantTemplate({ profileData }) {
             <Avatar src={helper.avatar} name={helper.ownerName} size={80}
               className="ring-2" style={{ '--tw-ring-color': GOLD }} />
             <div className="flex-1">
-              <h1 className="text-2xl font-black text-white">{helper.businessName}</h1>
+              <h1 className="text-2xl font-black text-fg-white">{helper.businessName}</h1>
               <p className="text-sm mt-0.5" style={{ color: GOLD }}>{helper.ownerName}, CPA</p>
               <p className="text-sm mt-1 text-fg-blue">{helper.tagline}</p>
               <div className="flex flex-wrap gap-3 mt-3">
@@ -1153,7 +1153,7 @@ export function AccountantTemplate({ profileData }) {
           {/* Bio */}
           <div className="bg-white rounded-2xl p-6 shadow-sm">
             <SectionHead className="text-slate-900">About</SectionHead>
-            <p className="text-sm text-slate-600 leading-relaxed">{helper.bio}</p>
+            <p className="text-sm text-fg-slate leading-relaxed">{helper.bio}</p>
           </div>
 
           {/* Software */}
@@ -1217,7 +1217,7 @@ export function AccountantTemplate({ profileData }) {
           {helper.badges?.length > 0 && (
             <div className="bg-white rounded-2xl p-4 shadow-sm">
               <p className="text-xs font-black uppercase tracking-widest mb-3 text-slate-900">Credentials</p>
-              <BadgeList badges={helper.badges} badgeClass="bg-amber-50 text-amber-900 border border-amber-200" />
+              <BadgeList badges={helper.badges} badgeClass="bg-amber-50 text-amber-900 border border-line-amber-200" />
             </div>
           )}
 
@@ -1233,7 +1233,7 @@ export function AccountantTemplate({ profileData }) {
             <div className="bg-white rounded-2xl p-4 shadow-sm">
               <SectionHead className="text-slate-900 text-sm">FAQ</SectionHead>
               <FAQList faqs={faqs} itemClass="bg-slate-50 mb-1"
-                questionClass="text-slate-900 text-xs" answerClass="text-slate-600 text-xs" />
+                questionClass="text-slate-900 text-xs" answerClass="text-fg-slate text-xs" />
             </div>
           )}
         </div>
@@ -1263,7 +1263,7 @@ export function MathTutorTemplate({ profileData }) {
 
       {/* Header */}
       <div data-surface="inverse" style={{ background: `linear-gradient(135deg, ${INDIGO} 0%, #6366F1 100%)` }}>
-        <div className="max-w-3xl mx-auto px-6 py-10 text-center text-white">
+        <div className="max-w-3xl mx-auto px-6 py-10 text-center text-fg-white">
           <div className="flex justify-center mb-4">
             <BookOpen size={32} className="opacity-80" />
           </div>
@@ -1304,10 +1304,10 @@ export function MathTutorTemplate({ profileData }) {
         {/* About */}
         <div className="bg-white rounded-2xl p-6 shadow-sm">
           <SectionHead style={{ color: INDIGO }}>About</SectionHead>
-          <p className="text-sm text-slate-600 leading-relaxed">{helper.bio}</p>
+          <p className="text-sm text-fg-slate leading-relaxed">{helper.bio}</p>
           {helper.badges?.length > 0 && (
             <div className="mt-4">
-              <BadgeList badges={helper.badges} badgeClass="bg-indigo-50 text-indigo-900 border border-indigo-200" />
+              <BadgeList badges={helper.badges} badgeClass="bg-indigo-50 text-indigo-900 border border-line-indigo-200" />
             </div>
           )}
         </div>
@@ -1374,7 +1374,7 @@ export function MathTutorTemplate({ profileData }) {
         {/* Contact */}
         <div className="rounded-2xl p-6 text-center shadow-sm"
           data-surface="inverse" style={{ background: `linear-gradient(135deg, ${INDIGO} 0%, #6366F1 100%)` }}>
-          <p className="font-black text-white mb-1">Ready to improve your grades?</p>
+          <p className="font-black text-fg-white mb-1">Ready to improve your grades?</p>
           <p className="text-sm text-fg-indigo-strong mb-4">First session free for new students</p>
           {phone && (
             <a href={`tel:${phone}`}
@@ -1389,7 +1389,7 @@ export function MathTutorTemplate({ profileData }) {
           <div>
             <SectionHead style={{ color: INDIGO }}>FAQ</SectionHead>
             <FAQList faqs={faqs} itemClass="bg-white shadow-sm"
-              questionClass="text-slate-900" answerClass="text-slate-600" />
+              questionClass="text-slate-900" answerClass="text-fg-slate" />
           </div>
         )}
       </div>
@@ -1447,7 +1447,7 @@ export function PartyEntertainerTemplate({ profileData }) {
           }} />
         ))}
 
-        <div className="max-w-4xl mx-auto px-6 py-10 text-center relative z-10 text-white">
+        <div className="max-w-4xl mx-auto px-6 py-10 text-center relative z-10 text-fg-white">
           <div className="flex justify-center mb-3">
             <PartyPopper size={36} className="opacity-90" />
           </div>
@@ -1500,7 +1500,7 @@ export function PartyEntertainerTemplate({ profileData }) {
         {/* Bio */}
         <div className="bg-white rounded-2xl p-5 shadow-sm">
           <SectionHead style={{ color: PURPLE }}>About the Show</SectionHead>
-          <p className="text-sm text-gray-600 leading-relaxed">{helper.bio}</p>
+          <p className="text-sm text-fg-gray leading-relaxed">{helper.bio}</p>
         </div>
 
         {/* Packages — 3 col */}
@@ -1570,7 +1570,7 @@ export function PartyEntertainerTemplate({ profileData }) {
         {/* Book CTA */}
         <div className="rounded-2xl p-8 text-center shadow-sm" style={{ background: PURPLE }}>
           <PartyPopper size={28} className="mx-auto mb-3 text-fg-yellow" />
-          <p className="text-xl font-black text-white mb-1">Make It Unforgettable! 🎈</p>
+          <p className="text-xl font-black text-fg-white mb-1">Make It Unforgettable! 🎈</p>
           <p className="text-sm text-fg-purple-strong mb-5">Book early, weekends fill up fast</p>
           {phone && (
             <a href={`tel:${phone}`}
@@ -1585,7 +1585,7 @@ export function PartyEntertainerTemplate({ profileData }) {
           <div>
             <SectionHead style={{ color: PURPLE }}>FAQ</SectionHead>
             <FAQList faqs={faqs} itemClass="bg-white shadow-sm"
-              questionClass="text-gray-900" answerClass="text-gray-600" />
+              questionClass="text-gray-900" answerClass="text-fg-gray" />
           </div>
         )}
       </div>
@@ -1690,7 +1690,7 @@ export function CarDealershipTemplate({ profileData }) {
             <Avatar src={helper.avatar} name={helper.ownerName} size={64}
               className="ring-2 rounded-xl" style={{ '--tw-ring-color': RED, borderRadius: 12 }} />
             <div className="flex-1">
-              <h1 className="text-xl font-black text-white leading-tight">{helper.businessName}</h1>
+              <h1 className="text-xl font-black text-fg-white leading-tight">{helper.businessName}</h1>
               <p className="text-sm mt-0.5" style={{ color: SILVER }}>{helper.ownerName}</p>
               <LocationChip city={helper.city} state={helper.state} className="mt-1" style={{ color: SILVER, fontSize: 12 }} />
             </div>
@@ -1751,7 +1751,7 @@ export function CarDealershipTemplate({ profileData }) {
           {/* About */}
           <div className="bg-white rounded-2xl p-5 shadow-sm">
             <SectionHead className="text-slate-900">About Us</SectionHead>
-            <p className="text-sm text-slate-600 leading-relaxed">{helper.bio}</p>
+            <p className="text-sm text-fg-slate leading-relaxed">{helper.bio}</p>
           </div>
 
           {/* Dealer services — 2-col icon cards */}
@@ -1764,7 +1764,7 @@ export function CarDealershipTemplate({ profileData }) {
                   <span className="text-xl flex-shrink-0">{s.icon}</span>
                   <div>
                     <p className="text-sm font-bold text-slate-900">{s.name}</p>
-                    <p className="text-xs text-slate-500 mt-0.5 leading-snug">{s.desc}</p>
+                    <p className="text-xs text-fg-slate-muted mt-0.5 leading-snug">{s.desc}</p>
                   </div>
                 </div>
               ))}
@@ -1790,7 +1790,7 @@ export function CarDealershipTemplate({ profileData }) {
             <div className="flex items-start gap-3">
               <DollarSign size={20} style={{ color: RED, flexShrink: 0, marginTop: 2 }} />
               <div>
-                <p className="font-black text-white mb-2">Financing Available</p>
+                <p className="font-black text-fg-white mb-2">Financing Available</p>
                 <div className="space-y-1">
                   {[
                     'All credit types welcome: good, fair, and rebuilding',
@@ -1837,7 +1837,7 @@ export function CarDealershipTemplate({ profileData }) {
             <div>
               <SectionHead className="text-slate-900">FAQ</SectionHead>
               <FAQList faqs={faqs} itemClass="bg-white shadow-sm"
-                questionClass="text-slate-900" answerClass="text-slate-600" />
+                questionClass="text-slate-900" answerClass="text-fg-slate" />
             </div>
           )}
         </div>
@@ -1869,7 +1869,7 @@ export function CarDealershipTemplate({ profileData }) {
             ].map(r => (
               <div key={r.d} className="flex justify-between py-2"
                 style={{ borderBottom: '1px solid #F1F5F9' }}>
-                <span className="text-xs text-slate-500">{r.d}</span>
+                <span className="text-xs text-fg-slate-muted">{r.d}</span>
                 <span className="text-xs font-bold text-slate-900">{r.h}</span>
               </div>
             ))}
@@ -1878,8 +1878,8 @@ export function CarDealershipTemplate({ profileData }) {
           {/* Test drive CTA */}
           {phone && (
             <div className="rounded-2xl p-5 text-center shadow-sm" style={{ background: RED }}>
-              <Key size={22} className="mx-auto mb-2 text-white" />
-              <p className="font-black text-white text-sm mb-1">Schedule a Test Drive</p>
+              <Key size={22} className="mx-auto mb-2 text-fg-white" />
+              <p className="font-black text-fg-white text-sm mb-1">Schedule a Test Drive</p>
               <p className="text-xs text-fg-red-strong mb-3">No commitment, just come in</p>
               <a href={`tel:${phone}`}
                 className="block py-2.5 px-4 rounded-xl text-xs font-black"

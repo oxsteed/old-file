@@ -156,36 +156,36 @@ export default function DirectBookSlotPage() {
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
             <div className="text-xs font-bold uppercase tracking-[0.2em] text-orange-800 dark:text-orange-300">OxSteed Direct</div>
-            <h1 className="mt-2 text-3xl font-bold text-white">{t('directCatalog.bookTitle', { defaultValue: 'Book a Direct slot' })}</h1>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+            <h1 className="mt-2 text-3xl font-bold text-fg-white">{t('directCatalog.bookTitle', { defaultValue: 'Book a Direct slot' })}</h1>
+            <p className="mt-2 text-sm text-fg-slate dark:text-slate-400">
               {serviceName
                 ? t('directCatalog.bookingFor', { service: serviceName, defaultValue: 'Booking for {{service}}' })
                 : t('directCatalog.bookMissingService', { defaultValue: 'Choose a service from the catalog to book a slot.' })}
             </p>
           </div>
-          <Link to={requestHref} className="rounded-full border border-white/10 px-4 py-2 text-sm font-semibold text-slate-800 dark:text-slate-200 hover:bg-white/10">
+          <Link to={requestHref} className="rounded-full border border-veil/10 px-4 py-2 text-sm font-semibold text-slate-800 dark:text-slate-200 hover:bg-veil/10">
             {t('directCatalog.requestInstead', { defaultValue: 'Request a quote instead' })}
           </Link>
         </div>
 
         {loading ? (
-          <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-slate-900/70 p-6 text-slate-700 dark:text-slate-300">
+          <div className="flex items-center gap-2 rounded-2xl border border-veil/10 bg-surf-slate-900/70 p-6 text-slate-700 dark:text-slate-300">
             <Loader2 className="animate-spin" size={18} />
             {t('directCatalog.loadingSlots', { defaultValue: 'Loading open slots…' })}
           </div>
         ) : (
           <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-            <section className="rounded-3xl border border-white/10 bg-slate-900/70 p-5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-white">
+            <section className="rounded-3xl border border-veil/10 bg-surf-slate-900/70 p-5">
+              <div className="flex items-center gap-2 text-sm font-semibold text-fg-white">
                 <CalendarClock size={18} className="text-orange-800 dark:text-orange-300" />
                 {t('directCatalog.openSlots', { defaultValue: 'Open slots' })}
               </div>
               {error && (
-                <div className="mt-4 rounded-2xl border border-amber-400/20 bg-amber-400/10 p-4 text-sm text-amber-800 dark:text-amber-100">
+                <div className="mt-4 rounded-2xl border border-line-amber-400/55 bg-amber-400/10 p-4 text-sm text-amber-800 dark:text-amber-100">
                   {error}
                   {!slots.length && (
                     <div className="mt-3">
-                      <Link to={requestHref} className="inline-flex items-center gap-1 rounded-lg bg-orange-500 px-3 py-2 text-xs font-bold text-white hover:bg-orange-600">
+                      <Link to={requestHref} className="inline-flex items-center gap-1 rounded-lg bg-solid-orange px-3 py-2 text-xs font-bold text-on-solid hover:bg-solid-orange-hover">
                         {t('directCatalog.request', { defaultValue: 'Request' })} <ArrowRight size={14} />
                       </Link>
                     </div>
@@ -195,7 +195,7 @@ export default function DirectBookSlotPage() {
               <div className="mt-4 space-y-5">
                 {dayGroups.map((group) => (
                   <div key={group.label}>
-                    <div className="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">{group.label}</div>
+                    <div className="text-xs font-bold uppercase tracking-[0.16em] text-fg-slate-muted">{group.label}</div>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {group.slots.map((slot) => {
                         const active = selected?.start === slot.start;
@@ -204,7 +204,7 @@ export default function DirectBookSlotPage() {
                             key={`${slot.start}-${slot.end}`}
                             type="button"
                             onClick={() => setSelected(slot)}
-                            className={`rounded-xl border px-3 py-2 text-sm font-semibold ${active ? 'border-orange-400 bg-orange-500 text-white' : 'border-white/10 bg-white/5 text-slate-800 dark:text-slate-200 hover:border-orange-400/40'}`} data-track="ui.f859045943.1"
+                            className={`rounded-xl border px-3 py-2 text-sm font-semibold ${active ? 'border-line-orange-400 bg-solid-orange text-on-solid' : 'border-veil/10 bg-veil/5 text-slate-800 dark:text-slate-200 hover:border-line-orange-400/75'}`} data-track="ui.f859045943.1"
                           >
                             {formatSlot(slot.start, i18n.resolvedLanguage)}
                             {slot.freeAssigneeCount != null && (
@@ -217,48 +217,48 @@ export default function DirectBookSlotPage() {
                   </div>
                 ))}
                 {!dayGroups.length && !error && (
-                  <p className="text-sm text-slate-500">{t('directCatalog.noSlotsFallback', { defaultValue: 'No instant book times are open right now. You can still request a quote.' })}</p>
+                  <p className="text-sm text-fg-slate-muted">{t('directCatalog.noSlotsFallback', { defaultValue: 'No instant book times are open right now. You can still request a quote.' })}</p>
                 )}
               </div>
             </section>
 
             {!authLoading && !user ? (
-              <section className="rounded-3xl border border-white/10 bg-slate-900/70 p-5">
-                <h2 className="text-lg font-semibold text-white">{t('directCatalog.signInToBook')}</h2>
-                <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{t('directCatalog.signInToBookCopy')}</p>
+              <section className="rounded-3xl border border-veil/10 bg-surf-slate-900/70 p-5">
+                <h2 className="text-lg font-semibold text-fg-white">{t('directCatalog.signInToBook')}</h2>
+                <p className="mt-2 text-sm text-fg-slate dark:text-slate-400">{t('directCatalog.signInToBookCopy')}</p>
                 <Link
                   to="/login"
                   state={{ from: signInFrom }}
-                  className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-3 text-sm font-bold text-white"
+                  className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-solid-orange px-4 py-3 text-sm font-bold text-on-solid"
                 >
                   <LogIn size={16} />
                   {t('auth.signIn')}
                 </Link>
               </section>
             ) : (
-            <form onSubmit={handleSubmit} className="rounded-3xl border border-white/10 bg-slate-900/70 p-5" data-track="ui.f859045943.2">
-              <h2 className="text-lg font-semibold text-white">{t('directCatalog.confirmBooking', { defaultValue: 'Confirm booking' })}</h2>
-              <p className="mt-1 text-xs text-slate-500">
+            <form onSubmit={handleSubmit} className="rounded-3xl border border-veil/10 bg-surf-slate-900/70 p-5" data-track="ui.f859045943.2">
+              <h2 className="text-lg font-semibold text-fg-white">{t('directCatalog.confirmBooking', { defaultValue: 'Confirm booking' })}</h2>
+              <p className="mt-1 text-xs text-fg-slate-muted">
                 {selected
                   ? formatSlot(selected.start, i18n.resolvedLanguage)
                   : t('directCatalog.pickSlotFirst', { defaultValue: 'Pick an open slot first.' })}
               </p>
               <div className="mt-4 grid gap-3">
-                <input required value={form.firstName} onChange={update('firstName')} placeholder={t('directPortal.request.fields.firstName', { defaultValue: 'First name' })} className="rounded-xl border border-white/10 bg-slate-950/80 px-3 py-2.5 text-sm text-white" />
-                <input value={form.lastName} onChange={update('lastName')} placeholder={t('directPortal.request.fields.lastName', { defaultValue: 'Last name' })} className="rounded-xl border border-white/10 bg-slate-950/80 px-3 py-2.5 text-sm text-white" />
-                <input required type="email" value={form.email} onChange={update('email')} placeholder={t('directPortal.request.fields.email', { defaultValue: 'Email' })} className="rounded-xl border border-white/10 bg-slate-950/80 px-3 py-2.5 text-sm text-white" />
-                <input value={form.phone} onChange={update('phone')} placeholder={t('directPortal.request.fields.phone', { defaultValue: 'Phone' })} className="rounded-xl border border-white/10 bg-slate-950/80 px-3 py-2.5 text-sm text-white" />
-                <input required value={form.serviceLocation} onChange={update('serviceLocation')} placeholder={t('directPortal.request.fields.workLocation', { defaultValue: 'Work location' })} className="rounded-xl border border-white/10 bg-slate-950/80 px-3 py-2.5 text-sm text-white" />
+                <input required value={form.firstName} onChange={update('firstName')} placeholder={t('directPortal.request.fields.firstName', { defaultValue: 'First name' })} className="rounded-xl border border-veil/10 bg-surf-slate-950/80 px-3 py-2.5 text-sm text-fg-white" />
+                <input value={form.lastName} onChange={update('lastName')} placeholder={t('directPortal.request.fields.lastName', { defaultValue: 'Last name' })} className="rounded-xl border border-veil/10 bg-surf-slate-950/80 px-3 py-2.5 text-sm text-fg-white" />
+                <input required type="email" value={form.email} onChange={update('email')} placeholder={t('directPortal.request.fields.email', { defaultValue: 'Email' })} className="rounded-xl border border-veil/10 bg-surf-slate-950/80 px-3 py-2.5 text-sm text-fg-white" />
+                <input value={form.phone} onChange={update('phone')} placeholder={t('directPortal.request.fields.phone', { defaultValue: 'Phone' })} className="rounded-xl border border-veil/10 bg-surf-slate-950/80 px-3 py-2.5 text-sm text-fg-white" />
+                <input required value={form.serviceLocation} onChange={update('serviceLocation')} placeholder={t('directPortal.request.fields.workLocation', { defaultValue: 'Work location' })} className="rounded-xl border border-veil/10 bg-surf-slate-950/80 px-3 py-2.5 text-sm text-fg-white" />
                 <div className="grid grid-cols-2 gap-3">
-                  <input value={form.serviceCity} onChange={update('serviceCity')} placeholder={t('directPortal.request.fields.serviceCity', { defaultValue: 'City' })} className="rounded-xl border border-white/10 bg-slate-950/80 px-3 py-2.5 text-sm text-white" />
-                  <input value={form.serviceZipCode} onChange={update('serviceZipCode')} placeholder={t('directPortal.request.fields.serviceZipCode', { defaultValue: 'ZIP' })} className="rounded-xl border border-white/10 bg-slate-950/80 px-3 py-2.5 text-sm text-white" maxLength={5} />
+                  <input value={form.serviceCity} onChange={update('serviceCity')} placeholder={t('directPortal.request.fields.serviceCity', { defaultValue: 'City' })} className="rounded-xl border border-veil/10 bg-surf-slate-950/80 px-3 py-2.5 text-sm text-fg-white" />
+                  <input value={form.serviceZipCode} onChange={update('serviceZipCode')} placeholder={t('directPortal.request.fields.serviceZipCode', { defaultValue: 'ZIP' })} className="rounded-xl border border-veil/10 bg-surf-slate-950/80 px-3 py-2.5 text-sm text-fg-white" maxLength={5} />
                 </div>
-                <textarea rows={3} value={form.details} onChange={update('details')} placeholder={t('directPortal.request.fields.details', { defaultValue: 'Details' })} className="rounded-xl border border-white/10 bg-slate-950/80 px-3 py-2.5 text-sm text-white" />
+                <textarea rows={3} value={form.details} onChange={update('details')} placeholder={t('directPortal.request.fields.details', { defaultValue: 'Details' })} className="rounded-xl border border-veil/10 bg-surf-slate-950/80 px-3 py-2.5 text-sm text-fg-white" />
               </div>
               <button
                 type="submit"
                 disabled={!selected || submitting || !slots.length}
-                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-3 text-sm font-bold text-white disabled:opacity-50" data-track="ui.f859045943.3"
+                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-solid-orange px-4 py-3 text-sm font-bold text-on-solid disabled:opacity-85" data-track="ui.f859045943.3"
               >
                 {submitting ? <Loader2 size={16} className="animate-spin" /> : null}
                 {t('directCatalog.confirmBook', { defaultValue: 'Confirm book' })}

@@ -119,11 +119,11 @@ const UnavailableState: React.FC<{ destination: ChatDestination; helperName: str
   const name = isProviderChatDestination(destination) ? helperName : t('helperProfile.chat.oxsteedSupportPlain');
   return (
     <div className="flex-1 flex flex-col items-center justify-center gap-3 px-6 text-center py-10">
-      <div className="w-12 h-12 rounded-full bg-gray-800 flex items-center justify-center">
-        <MessageCircle className="w-6 h-6 text-gray-500" aria-hidden="true" />
+      <div className="w-12 h-12 rounded-full bg-surf-gray-800 flex items-center justify-center">
+        <MessageCircle className="w-6 h-6 text-fg-gray-muted" aria-hidden="true" />
       </div>
       <div>
-        <p className="text-sm font-medium text-white">{t('messages.isOffline', { name })}</p>
+        <p className="text-sm font-medium text-fg-white">{t('messages.isOffline', { name })}</p>
         <p className="text-xs text-fg-gray-muted mt-1 leading-relaxed">
           {t('messages.leaveMessage')}
         </p>
@@ -156,7 +156,7 @@ const DestinationContextBanner: React.FC<{
 
   return (
     <div
-      className="flex items-start gap-2 px-4 py-2.5 bg-violet-900/20 border-b border-violet-800/50"
+      className="flex items-start gap-2 px-4 py-2.5 bg-violet-500/11 border-b border-violet-800/50"
       aria-label={t('messages.talkingToSupport', { name: helperName, support: t('messages.oxsteedSupport') })}
     >
       <Building2 className="w-3.5 h-3.5 text-fg-violet-muted flex-shrink-0 mt-0.5" aria-hidden="true" />
@@ -170,7 +170,7 @@ const DestinationContextBanner: React.FC<{
         <Link
           to={{ pathname: handoff.pathname, search: handoff.search }}
           state={handoff.state}
-          className="inline-block mt-1.5 text-xs font-semibold text-fg-violet-strong underline hover:text-white"
+          className="inline-block mt-1.5 text-xs font-semibold text-fg-violet-strong underline hover:text-fg-white"
         >
           {t('helperProfile.chat.talkToHumanCta')}
         </Link>
@@ -183,7 +183,7 @@ const DestinationContextBanner: React.FC<{
 const SignInPrompt: React.FC<{ helperName: string; aiAvailable?: boolean }> = ({ helperName, aiAvailable = false }) => {
   const { t } = useTranslation();
   return (
-    <div className="mx-4 my-3 p-3 bg-orange-500/10 border border-orange-500/30 rounded-xl flex items-start gap-2.5">
+    <div className="mx-4 my-3 p-3 bg-orange-500/10 border border-line-orange-500/65 rounded-xl flex items-start gap-2.5">
       <LogIn className="w-4 h-4 text-fg-orange-muted flex-shrink-0 mt-0.5" aria-hidden="true" />
       <div>
         <p className="text-xs text-fg-orange-strong leading-relaxed">
@@ -1330,19 +1330,19 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
 
   return (
     <div
-      className={`relative flex flex-col overflow-hidden h-full ${isDockMode ? 'chat-panel--dock bg-transparent border-0 rounded-none' : `bg-gray-900 border border-gray-800 rounded-2xl ${roomy ? 'shadow-2xl shadow-black/40' : ''}`} ${className}`}
+      className={`relative flex flex-col overflow-hidden h-full ${isDockMode ? 'chat-panel--dock bg-transparent border-0 rounded-none' : `bg-surf-gray-900 border border-line-gray-800 rounded-2xl ${roomy ? 'shadow-2xl shadow-black/40' : ''}`} ${className}`}
       aria-label={t('helperProfile.chat.chatPanel')}
       role="region"
     >
       {confirmDialog}
       {/* ── Header ─────────────────────────────────────────── */}
-      <div className={`chat-panel__header px-4 pt-4 pb-3 border-b border-gray-800 space-y-3 flex-shrink-0 ${isDockMode ? 'chat-panel__header--dock bg-transparent pt-2' : ''}`}>
+      <div className={`chat-panel__header px-4 pt-4 pb-3 border-b border-line-gray-800 space-y-3 flex-shrink-0 ${isDockMode ? 'chat-panel__header--dock bg-transparent pt-2' : ''}`}>
         {/* Title / secondary actions — dock: icon-only secondary (shell language) */}
         <div className={`flex items-center justify-between gap-2 ${dockChrome.compactHeader ? 'chat-panel__title-row--compact' : ''}`}>
           {dockChrome.showPanelTitle ? (
             <div className="flex items-center gap-2 min-w-0">
               <MessageCircle className="w-4 h-4 text-fg-brand-muted" aria-hidden="true" />
-              <h2 className="text-sm font-semibold text-white">{t('messages.chat')}</h2>
+              <h2 className="text-sm font-semibold text-fg-white">{t('messages.chat')}</h2>
             </div>
           ) : (
             <div className="flex items-center gap-2 min-w-0" />
@@ -1437,7 +1437,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
         )}
 
         {searchOpen && (
-          <div className="flex items-center gap-2 rounded-lg border border-gray-700 bg-gray-800 px-3 py-2">
+          <div className="flex items-center gap-2 rounded-lg border border-line-gray-700 bg-surf-gray-800 px-3 py-2">
             <Search className="h-4 w-4 flex-shrink-0 text-fg-gray-muted" aria-hidden="true" />
             <input
               ref={searchInputRef}
@@ -1449,7 +1449,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               }}
               placeholder={t('helperProfile.chat.searchPlaceholder')}
               aria-label={t('helperProfile.chat.searchPlaceholder')}
-              className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder:text-gray-500 focus:outline-none"
+              className="min-w-0 flex-1 bg-transparent text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none"
               autoFocus
             />
             {searchLoading && <span className="text-xs text-fg-gray-muted">{t('helperProfile.chat.searchLoading')}</span>}
@@ -1457,7 +1457,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               <button
                 type="button"
                 onClick={clearSearch}
-                className="p-1 text-fg-gray-muted hover:text-white"
+                className="p-1 text-fg-gray-muted hover:text-fg-white"
                 aria-label={t('helperProfile.chat.clearSearch')} data-track-private
               >
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -1468,7 +1468,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
 
         {showConnectionWarning && realtimeConnectionState !== 'connected' && (
           <div
-            className={`flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-3 py-2 text-xs ${realtimeConnectionState === 'offline' ? 'border border-rose-800/50 bg-rose-950/20 text-fg-rose-strong' : 'border border-amber-800/50 bg-amber-950/20 text-fg-amber-strong'}`}
+            className={`flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-3 py-2 text-xs ${realtimeConnectionState === 'offline' ? 'border border-rose-800/50 bg-rose-500/11 text-fg-rose-strong' : 'border border-amber-800/50 bg-amber-500/11 text-fg-amber-strong'}`}
             role="status"
             aria-live="polite"
           >
@@ -1537,7 +1537,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       {/* ── Bidirectional routing notices (AI ↔ human) ── */}
       {aiAvailable && routingNotice?.kind === 'ai_to_helper' && (
         <div
-          className="mx-4 my-2 p-3 rounded-xl border border-amber-600/40 bg-amber-950/40 text-fg-amber-strong text-xs"
+          className="mx-4 my-2 p-3 rounded-xl border border-amber-600/40 bg-amber-500/14 text-fg-amber-strong text-xs"
           role="status"
         >
           {aiAvailable ? t('helperProfile.chat.aiUnavailableConnecting', { name: helperName }) : t('messages.messageSentWaiting', { name: helperName })}
@@ -1545,7 +1545,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       )}
       {aiAvailable && routingNotice?.kind === 'fallback_to_ai' && isProviderChatDestination(session.destination) && (
         <div
-          className="mx-4 my-2 p-3 rounded-xl border border-sky-700/50 bg-sky-950/40 text-fg-sky-strong text-xs flex items-start justify-between gap-2"
+          className="mx-4 my-2 p-3 rounded-xl border border-sky-700/50 bg-sky-500/14 text-fg-sky-strong text-xs flex items-start justify-between gap-2"
           role="status"
         >
           <span>{t('helperProfile.chat.providerOfflineAiFallback', { name: helperName })}</span>
@@ -1560,13 +1560,13 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       )}
       {routingNotice?.kind === 'offer_connect_live' && isProviderChatDestination(session.destination) && helperIsLive && (
         <div
-          className="mx-4 my-2 p-3 rounded-xl border border-emerald-700/50 bg-emerald-950/40 text-fg-emerald-strong text-xs flex flex-wrap items-center justify-between gap-2"
+          className="mx-4 my-2 p-3 rounded-xl border border-emerald-700/50 bg-emerald-500/14 text-fg-emerald-strong text-xs flex flex-wrap items-center justify-between gap-2"
           role="status"
         >
           <span>{t('helperProfile.chat.providerBackOnline', { name: helperName })}</span>
           <button
             type="button"
-            className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold"
+            className="px-2.5 py-1 rounded-lg bg-solid-emerald hover:bg-solid-emerald-hover text-on-solid font-semibold"
             onClick={() => {
               handleDestinationChange('helper');
               setRoutingNotice(null);
@@ -1579,7 +1579,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       )}
       {routingNotice?.kind === 'verify_for_live' && (
         <div
-          className="mx-4 my-2 p-3 rounded-xl border border-orange-600/40 bg-orange-950/40 text-fg-orange-strong text-xs"
+          className="mx-4 my-2 p-3 rounded-xl border border-orange-600/40 bg-orange-500/14 text-fg-orange-strong text-xs"
           role="status"
         >
           <p>{t('helperProfile.chat.verifyToReachHuman', { name: helperName })}</p>
@@ -1592,7 +1592,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       )}
       {(routingNotice?.kind === 'escalate_support' || escalationOpen) && (
         <div
-          className="mx-4 my-2 p-3 rounded-xl border border-violet-600/40 bg-violet-950/50 text-fg-violet-strong text-xs space-y-2"
+          className="mx-4 my-2 p-3 rounded-xl border border-violet-600/40 bg-violet-500/15 text-fg-violet-strong text-xs space-y-2"
           role="region"
           aria-label={t('helperProfile.chat.escalationPanelAria')}
         >
@@ -1601,7 +1601,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
           <Link
             to={{ pathname: supportHandoff.pathname, search: supportHandoff.search }}
             state={supportHandoff.state}
-            className="inline-flex items-center justify-center w-full sm:w-auto px-3 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold"
+            className="inline-flex items-center justify-center w-full sm:w-auto px-3 py-2 rounded-lg bg-solid-violet hover:bg-solid-violet-hover text-on-solid text-xs font-semibold"
           >
             {t('helperProfile.chat.talkToHumanCta')}
           </Link>
@@ -1621,30 +1621,30 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       )}
 
       {isGuest && isProviderChatDestination(session.destination) && !isDockMode && (
-        <div className="px-4 py-3 border-b border-gray-800 space-y-3 bg-gray-950/40">
+        <div className="px-4 py-3 border-b border-line-gray-800 space-y-3 bg-surf-gray-950/40">
           {!guestContactSaved ? (
             <>
               <p className="text-xs text-fg-gray-muted">{t('messages.guestContactIntro')}</p>
               <div className="space-y-2">
                 <label className="block">
-                  <span className="text-[11px] font-medium text-gray-500 uppercase tracking-wide">{t('messages.guestNameLabel')}</span>
+                  <span className="text-[11px] font-medium text-fg-gray-muted uppercase tracking-wide">{t('messages.guestNameLabel')}</span>
                   <input
                     type="text"
                     value={guestName}
                     onChange={(e) => { setGuestName(e.target.value); setGuestContactSaved(false); }}
                     placeholder={t('messages.guestNamePlaceholder')}
-                    className="mt-1 w-full rounded-lg bg-gray-800 border border-gray-700 px-3 py-2 text-sm text-white placeholder:text-gray-500"
+                    className="mt-1 w-full rounded-lg bg-surf-gray-800 border border-line-gray-700 px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted"
                     autoComplete="name"
                   />
                 </label>
                 <label className="block">
-                  <span className="text-[11px] font-medium text-gray-500 uppercase tracking-wide">{t('messages.guestEmailLabel')}</span>
+                  <span className="text-[11px] font-medium text-fg-gray-muted uppercase tracking-wide">{t('messages.guestEmailLabel')}</span>
                   <input
                     type="email"
                     value={guestEmail}
                     onChange={(e) => { setGuestEmail(e.target.value); setGuestContactSaved(false); }}
                     placeholder={t('messages.guestEmailPlaceholder')}
-                    className="mt-1 w-full rounded-lg bg-gray-800 border border-gray-700 px-3 py-2 text-sm text-white placeholder:text-gray-500"
+                    className="mt-1 w-full rounded-lg bg-surf-gray-800 border border-line-gray-700 px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted"
                     autoComplete="email"
                   />
                 </label>
@@ -1652,15 +1652,15 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               <button
                 type="button"
                 onClick={saveGuestContact}
-                className="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-sm font-semibold transition-colors" data-track-private
+                className="w-full py-2.5 rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid text-sm font-semibold transition-colors" data-track-private
               >
                 {t('messages.guestSaveContact')}
               </button>
-              <p className="text-[11px] text-gray-600">{t('messages.guestSaveContactHint')}</p>
+              <p className="text-[11px] text-fg-gray">{t('messages.guestSaveContactHint')}</p>
             </>
           ) : (
             <div
-              className="rounded-xl border border-emerald-800/60 bg-emerald-950/30 px-3 py-2 flex items-center gap-2"
+              className="rounded-xl border border-emerald-800/60 bg-emerald-500/12 px-3 py-2 flex items-center gap-2"
               role="status"
             >
               <span className="text-fg-emerald-muted text-lg leading-none" aria-hidden="true">✓</span>
@@ -1699,7 +1699,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
           )}
           {searchResults.length > 0 && (
             <>
-              <p className="text-xs text-gray-500 text-center mb-2">
+              <p className="text-xs text-fg-gray-muted text-center mb-2">
                 {searchResults.length === 1
                   ? t('helperProfile.chat.searchResults', { count: searchResults.length })
                   : t('helperProfile.chat.searchResultsPlural', { count: searchResults.length })}
@@ -1713,9 +1713,9 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                   return (
                     <div
                       key={msg.id}
-                      className="p-3 bg-gray-800/50 border border-gray-700/50 rounded-lg text-sm text-fg-gray"
+                      className="p-3 bg-surf-gray-800/50 border border-line-gray-700/80 rounded-lg text-sm text-fg-gray"
                     >
-                      <p className="text-xs text-gray-500 mb-1">
+                      <p className="text-xs text-fg-gray-muted mb-1">
                         {sender}{timestamp ? ` • ${new Date(timestamp).toLocaleString()}` : ''}
                       </p>
                       <p className="line-clamp-2 text-fg-gray-strong">{msg.content}</p>
@@ -1747,7 +1747,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
           >
             {loadingOlder && (
               <p
-                className="px-4 pt-2 text-center text-xs text-gray-500"
+                className="px-4 pt-2 text-center text-xs text-fg-gray-muted"
                 role="status"
                 aria-label={t('messages.loadOlderMessages')}
               >
@@ -1756,9 +1756,9 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
             )}
             {displayTimeline.length === 0 && !sending ? (
               <div className={`messages-thread-empty chat-panel__empty ${isDockMode ? 'chat-panel__empty--dock' : ''} flex flex-col items-center justify-center gap-2 px-6 py-10 text-center h-full min-h-[10rem]`}>
-                <MessageCircle className="w-8 h-8 text-gray-600" aria-hidden="true" />
+                <MessageCircle className="w-8 h-8 text-fg-gray" aria-hidden="true" />
                 <p className="text-sm text-fg-gray font-medium">{t('messages.noMessagesStart')}</p>
-                <p className="text-xs text-gray-500 leading-relaxed max-w-xs">
+                <p className="text-xs text-fg-gray-muted leading-relaxed max-w-xs">
                   {t('helperProfile.messenger.emptyPrompt')}
                 </p>
               </div>
@@ -1847,7 +1847,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                 const container = timelineScrollRef.current;
                 container?.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
               }}
-              className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full border border-gray-600 bg-gray-800 px-3.5 py-2 text-xs font-medium text-white shadow-lg hover:bg-gray-700"
+              className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full border border-line-gray-600 bg-surf-gray-800 px-3.5 py-2 text-xs font-medium text-fg-white shadow-lg hover:bg-surf-gray-700"
               aria-label={`${t('messages.jumpToLatest')}${unreadCount ? ` (${unreadCount})` : ''}`} data-track-private
             >
               <span aria-hidden="true">↓</span>
@@ -2297,8 +2297,8 @@ const textMsg = buildSlotRequestMessage({
 
       {/* ── Footer ──────────────────────────────────────────── */}
       {!isDockMode && (
-      <div className="px-4 py-2 bg-gray-950/40 border-t border-gray-800/50 flex-shrink-0">
-        <p className="text-xs text-gray-600 text-center">
+      <div className="px-4 py-2 bg-surf-gray-950/40 border-t border-line-gray-800/72 flex-shrink-0">
+        <p className="text-xs text-fg-gray text-center">
           {isProviderChatDestination(session.destination)
             ? t(aiAvailable
                 ? 'helperProfile.messenger.v2AssistantFooter'

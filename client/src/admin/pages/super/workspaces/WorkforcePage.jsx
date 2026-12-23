@@ -36,20 +36,20 @@ function StatusBadge({ status }) {
   const { t } = useTranslation();
   if (status === 'revoked') {
     return (
-      <span className="px-2 py-0.5 text-xs rounded-full bg-red-900 text-fg-red font-medium">
+      <span className="px-2 py-0.5 text-xs rounded-full bg-surf-red-900 text-fg-red font-medium">
         {t('wsWorkforce.statusRevoked')}
       </span>
     );
   }
   if (status === 'expired') {
     return (
-      <span className="px-2 py-0.5 text-xs rounded-full bg-yellow-900 text-fg-yellow font-medium">
+      <span className="px-2 py-0.5 text-xs rounded-full bg-surf-yellow-900 text-fg-yellow font-medium">
         {t('wsWorkforce.statusExpired')}
       </span>
     );
   }
   return (
-    <span className="px-2 py-0.5 text-xs rounded-full bg-green-900 text-fg-green font-medium">
+    <span className="px-2 py-0.5 text-xs rounded-full bg-surf-green-900 text-fg-green font-medium">
       {t('wsWorkforce.statusActive')}
     </span>
   );
@@ -95,13 +95,13 @@ function StaffTab() {
       ) : error ? (
         <AdminErrorState onRetry={reload} />
       ) : staff.length === 0 ? (
-        <p className="text-gray-500 text-sm text-center py-12">{t('wsWorkforce.noStaff')}</p>
+        <p className="text-fg-gray-muted text-sm text-center py-12">{t('wsWorkforce.noStaff')}</p>
       ) : (
         <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm min-w-[820px]">
               <thead>
-                <tr className="text-left text-xs text-gray-500 border-b border-gray-200 dark:border-gray-800">
+                <tr className="text-left text-xs text-fg-gray-muted border-b border-gray-200 dark:border-gray-800">
                   <th className="px-4 py-3 font-semibold">{t('wsWorkforce.colName')}</th>
                   <th className="px-4 py-3 font-semibold">{t('wsWorkforce.colRole')}</th>
                   <th className="px-4 py-3 font-semibold">{t('wsWorkforce.colStatus')}</th>
@@ -116,64 +116,64 @@ function StaffTab() {
                   <tr key={s.id} className="hover:bg-gray-100/40 dark:hover:bg-gray-800/40">
                     <td className="px-4 py-3">
                       <p className="font-medium text-gray-900 dark:text-white">{s.name}</p>
-                      <p className="text-xs text-gray-500">{s.email}</p>
+                      <p className="text-xs text-fg-gray-muted">{s.email}</p>
                     </td>
                     <td className="px-4 py-3">
                       <span className={`px-2 py-0.5 text-xs rounded-full font-medium ${
                         s.role === 'super_admin'
-                          ? 'bg-purple-900 text-fg-purple'
-                          : 'bg-blue-900 text-fg-blue'
+                          ? 'bg-surf-purple-900 text-fg-purple'
+                          : 'bg-surf-blue-900 text-fg-blue'
                       }`}>
                         {s.role === 'super_admin' ? t('wsWorkforce.roleSuperAdmin') : t('wsWorkforce.roleAdmin')}
                       </span>
                     </td>
                     <td className="px-4 py-3">
                       {s.is_active ? (
-                        <span className="px-2 py-0.5 text-xs rounded-full bg-green-900 text-fg-green font-medium">
+                        <span className="px-2 py-0.5 text-xs rounded-full bg-surf-green-900 text-fg-green font-medium">
                           {t('wsWorkforce.activeYes')}
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 text-xs rounded-full bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400 font-medium">
+                        <span className="px-2 py-0.5 text-xs rounded-full bg-gray-200 dark:bg-gray-700 text-fg-gray dark:text-gray-400 font-medium">
                           {t('wsWorkforce.activeNo')}
                         </span>
                       )}
                     </td>
                     <td className="px-4 py-3">
                       {s.two_factor_status === 'totp' ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-full bg-green-900 text-fg-green font-medium">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-full bg-surf-green-900 text-fg-green font-medium">
                           <ShieldCheck size={11} /> {t('wsWorkforce.totpOn')}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-full bg-red-900 text-fg-red font-medium">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-full bg-surf-red-900 text-fg-red font-medium">
                           <ShieldAlert size={11} /> {t('wsWorkforce.totpOff')}
                         </span>
                       )}
                     </td>
                     <td className="px-4 py-3">
                       <span className="inline-flex items-center gap-1 text-xs text-gray-700 dark:text-gray-300">
-                        <Fingerprint size={12} className="text-gray-500" />
+                        <Fingerprint size={12} className="text-fg-gray-muted" />
                         {Number(s.passkey_count) || 0}
                       </span>
                     </td>
                     <td className="px-4 py-3 max-w-[220px]">
                       {(s.grant_scopes || []).length === 0 ? (
-                        <span className="text-xs text-gray-600">{t('wsWorkforce.noScopes')}</span>
+                        <span className="text-xs text-fg-gray">{t('wsWorkforce.noScopes')}</span>
                       ) : (
                         <div className="flex flex-wrap gap-1">
                           {(s.grant_scopes || []).slice(0, 4).map((sc) => (
-                            <span key={sc} className="px-1.5 py-0.5 bg-purple-900/50 text-fg-purple text-xs rounded font-mono">
+                            <span key={sc} className="px-1.5 py-0.5 bg-purple-500/15 text-fg-purple text-xs rounded font-mono">
                               {sc}
                             </span>
                           ))}
                           {(s.grant_scopes || []).length > 4 && (
-                            <span className="text-xs text-gray-500">
+                            <span className="text-xs text-fg-gray-muted">
                               {t('wsWorkforce.moreScopes', { count: s.grant_scopes.length - 4 })}
                             </span>
                           )}
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-xs text-gray-600 dark:text-gray-400 whitespace-nowrap">
+                    <td className="px-4 py-3 text-xs text-fg-gray dark:text-gray-400 whitespace-nowrap">
                       {ts(s.last_login_at)}
                     </td>
                   </tr>
@@ -237,14 +237,14 @@ function CreateDelegationForm({ staff, scopes, onCreated }) {
 
       <div className="grid sm:grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">
+          <label className="block text-xs font-semibold text-fg-gray dark:text-gray-400 mb-1.5">
             {t('wsWorkforce.granteeLabel')}
           </label>
           <select
             required
             value={form.grantee_id}
             onChange={(e) => setForm((f) => ({ ...f, grantee_id: e.target.value }))}
-            className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-purple-500"
+            className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-line-purple-500"
           >
             <option value="">{t('wsWorkforce.granteePlaceholder')}</option>
             {staff.filter((s) => s.is_active).map((s) => (
@@ -256,7 +256,7 @@ function CreateDelegationForm({ staff, scopes, onCreated }) {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">
+          <label className="block text-xs font-semibold text-fg-gray dark:text-gray-400 mb-1.5">
             {t('wsWorkforce.expiresLabel')}
           </label>
           <input
@@ -266,14 +266,14 @@ function CreateDelegationForm({ staff, scopes, onCreated }) {
             max={maxDate}
             value={form.expires_at}
             onChange={(e) => setForm((f) => ({ ...f, expires_at: e.target.value }))}
-            className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-purple-500"
+            className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-line-purple-500"
           />
-          <p className="text-[11px] text-gray-600 mt-1">{t('wsWorkforce.maxDaysHint')}</p>
+          <p className="text-[11px] text-fg-gray mt-1">{t('wsWorkforce.maxDaysHint')}</p>
         </div>
       </div>
 
       <div className="mt-4">
-        <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">
+        <label className="block text-xs font-semibold text-fg-gray dark:text-gray-400 mb-1.5">
           {t('wsWorkforce.scopesLabel')}
         </label>
         <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto p-2 bg-gray-100/50 dark:bg-gray-800/50 rounded-lg">
@@ -285,8 +285,8 @@ function CreateDelegationForm({ staff, scopes, onCreated }) {
               title={sc.description}
               className={`px-2 py-1 text-xs rounded font-mono transition ${
                 form.scopes.includes(sc.key)
-                  ? 'bg-purple-600 text-white'
-                  : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
+                  ? 'bg-solid-purple text-on-solid'
+                  : 'bg-gray-100 dark:bg-gray-800 text-fg-gray dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
               }`}
             >
               {sc.key}
@@ -296,21 +296,21 @@ function CreateDelegationForm({ staff, scopes, onCreated }) {
       </div>
 
       <div className="mt-4">
-        <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">
+        <label className="block text-xs font-semibold text-fg-gray dark:text-gray-400 mb-1.5">
           {t('wsWorkforce.reasonLabel')}{' '}
-          <span className="text-gray-600">({t('wsWorkforce.optional')})</span>
+          <span className="text-fg-gray">({t('wsWorkforce.optional')})</span>
         </label>
         <input
           type="text"
           placeholder={t('wsWorkforce.reasonPlaceholder')}
           value={form.reason}
           onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))}
-          className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
+          className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-purple-500"
         />
       </div>
 
       {error && (
-        <div className="flex items-start gap-2 p-3 mt-4 bg-red-950 border border-red-800 rounded-lg text-fg-red text-xs">
+        <div className="flex items-start gap-2 p-3 mt-4 bg-surf-red-950 border border-line-red-800 rounded-lg text-fg-red text-xs">
           <AlertCircle size={13} className="shrink-0 mt-0.5" />
           {error}
         </div>
@@ -320,7 +320,7 @@ function CreateDelegationForm({ staff, scopes, onCreated }) {
         <button
           type="submit"
           disabled={saving || !form.grantee_id || form.scopes.length === 0 || !form.expires_at}
-          className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold rounded-lg transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
+          className="px-4 py-2 bg-solid-purple hover:bg-solid-purple-hover text-on-solid text-sm font-semibold rounded-lg transition disabled:opacity-85 disabled:cursor-not-allowed flex items-center gap-2"
         >
           {saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
           {saving ? t('wsWorkforce.creating') : t('wsWorkforce.createButton')}
@@ -388,8 +388,8 @@ function DelegationsTab() {
       {flash && (
         <div className={`flex items-center gap-2 p-3 rounded-xl mb-4 text-sm border ${
           flash.type === 'success'
-            ? 'bg-green-950 border-green-800 text-fg-green'
-            : 'bg-red-950 border-red-800 text-fg-red'
+            ? 'bg-surf-green-950 border-green-800 text-fg-green'
+            : 'bg-surf-red-950 border-line-red-800 text-fg-red'
         }`}>
           {flash.type === 'success' ? <Check size={14} /> : <AlertCircle size={14} />}
           {flash.text}
@@ -408,13 +408,13 @@ function DelegationsTab() {
       )}
 
       <div className="flex items-center gap-3 mb-5">
-        <label className="text-xs font-semibold text-gray-600 dark:text-gray-400">
+        <label className="text-xs font-semibold text-fg-gray dark:text-gray-400">
           {t('wsWorkforce.statusFilterLabel')}
         </label>
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-1.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-purple-500"
+          className="px-3 py-1.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-line-purple-500"
         >
           <option value="all">{t('wsWorkforce.statusAll')}</option>
           <option value="active">{t('wsWorkforce.statusActive')}</option>
@@ -423,7 +423,7 @@ function DelegationsTab() {
         </select>
       </div>
 
-      <p className="flex items-start gap-2 text-xs text-gray-500 mb-4">
+      <p className="flex items-start gap-2 text-xs text-fg-gray-muted mb-4">
         <Clock size={12} className="shrink-0 mt-0.5" />
         {t('wsWorkforce.registryNote')}
       </p>
@@ -435,7 +435,7 @@ function DelegationsTab() {
       ) : error ? (
         <AdminErrorState onRetry={reload} />
       ) : delegations.length === 0 ? (
-        <p className="text-gray-500 text-sm text-center py-12">{t('wsWorkforce.noDelegations')}</p>
+        <p className="text-fg-gray-muted text-sm text-center py-12">{t('wsWorkforce.noDelegations')}</p>
       ) : (
         <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl overflow-hidden">
           <div className="divide-y divide-gray-200 dark:divide-gray-800">
@@ -447,17 +447,17 @@ function DelegationsTab() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <p className="text-sm font-medium text-gray-900 dark:text-white">{d.grantee_name}</p>
-                        <span className="text-xs text-gray-500">{d.grantee_email}</span>
+                        <span className="text-xs text-fg-gray-muted">{d.grantee_email}</span>
                         <StatusBadge status={d.effective_status} />
                       </div>
                       <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
                         {(d.scopes || []).map((s) => (
-                          <span key={s} className="px-1.5 py-0.5 bg-purple-900/50 text-fg-purple text-xs rounded font-mono">
+                          <span key={s} className="px-1.5 py-0.5 bg-purple-500/15 text-fg-purple text-xs rounded font-mono">
                             {s}
                           </span>
                         ))}
                       </div>
-                      <div className="flex items-center gap-3 mt-1.5 text-xs text-gray-500">
+                      <div className="flex items-center gap-3 mt-1.5 text-xs text-fg-gray-muted">
                         <span>{t('wsWorkforce.grantedBy', { name: d.grantor_name })}</span>
                         <span>·</span>
                         <span>{t('wsWorkforce.expiresOn', { date: dateOnly(d.expires_at) })}</span>
@@ -480,7 +480,7 @@ function DelegationsTab() {
                       <button
                         onClick={() => handleRevoke(d.id)}
                         disabled={revoking === d.id}
-                        className="px-3 py-1.5 bg-red-900/50 hover:bg-red-900 text-fg-red-muted hover:text-fg-red text-xs font-medium rounded-lg transition shrink-0 disabled:opacity-40 flex items-center gap-1.5"
+                        className="px-3 py-1.5 bg-red-500/15 hover:bg-surf-red-900 text-fg-red-muted hover:text-fg-red text-xs font-medium rounded-lg transition shrink-0 disabled:opacity-85 flex items-center gap-1.5"
                       >
                         {revoking === d.id ? <Loader2 size={11} className="animate-spin" /> : <X size={11} />}
                         {t('wsWorkforce.revoke')}
@@ -535,13 +535,13 @@ function LifecycleTab() {
       ) : error ? (
         <AdminErrorState onRetry={reload} />
       ) : events.length === 0 ? (
-        <p className="text-gray-500 text-sm text-center py-12">{t('wsWorkforce.noEvents')}</p>
+        <p className="text-fg-gray-muted text-sm text-center py-12">{t('wsWorkforce.noEvents')}</p>
       ) : (
         <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm min-w-[680px]">
               <thead>
-                <tr className="text-left text-xs text-gray-500 border-b border-gray-200 dark:border-gray-800">
+                <tr className="text-left text-xs text-fg-gray-muted border-b border-gray-200 dark:border-gray-800">
                   <th className="px-4 py-3 font-semibold">{t('wsWorkforce.colAction')}</th>
                   <th className="px-4 py-3 font-semibold">{t('wsWorkforce.colActor')}</th>
                   <th className="px-4 py-3 font-semibold">{t('wsWorkforce.colTarget')}</th>
@@ -559,14 +559,14 @@ function LifecycleTab() {
                           {actionLabel(ev.action)}
                         </span>
                         {ev.description && (
-                          <p className="text-xs text-gray-500 mt-0.5 ml-5">{ev.description}</p>
+                          <p className="text-xs text-fg-gray-muted mt-0.5 ml-5">{ev.description}</p>
                         )}
                       </td>
                       <td className="px-4 py-3 text-xs text-gray-700 dark:text-gray-300">{ev.actor_name}</td>
-                      <td className="px-4 py-3 text-xs text-gray-500 font-mono">
+                      <td className="px-4 py-3 text-xs text-fg-gray-muted font-mono">
                         {ev.target_key || ev.target_id || '-'}
                       </td>
-                      <td className="px-4 py-3 text-xs text-gray-600 dark:text-gray-400 whitespace-nowrap">
+                      <td className="px-4 py-3 text-xs text-fg-gray dark:text-gray-400 whitespace-nowrap">
                         {ts(ev.created_at)}
                       </td>
                     </tr>
@@ -599,7 +599,7 @@ export default function WorkforcePage() {
           <Users size={20} className="text-fg-purple-muted" />
           {t('wsWorkforce.title')}
         </h1>
-        <p className="text-gray-600 dark:text-gray-400 text-sm mt-1">
+        <p className="text-fg-gray dark:text-gray-400 text-sm mt-1">
           {t('wsWorkforce.subtitle')}
         </p>
       </div>
@@ -611,8 +611,8 @@ export default function WorkforcePage() {
             onClick={() => setTab(id)}
             className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg transition ${
               tab === id
-                ? 'bg-purple-600 text-white'
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'
+                ? 'bg-solid-purple text-on-solid'
+                : 'text-fg-gray dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800'
             }`}
           >
             <Icon size={14} />

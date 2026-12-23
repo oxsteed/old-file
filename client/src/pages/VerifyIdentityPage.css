@@ -19,11 +19,6 @@
 .media-identity-embedded .verify-identity-benefits strong { color: var(--color-text); }
 .media-identity-embedded .verify-identity-benefits span { color: var(--color-text-muted); }
 .media-identity-embedded .verify-identity-card { border-color: var(--color-border); background: var(--color-surface-2); box-shadow: none; }
-.media-identity-embedded .verify-identity-card :where(.text-white) { color: var(--color-text); }
-.media-identity-embedded .verify-identity-card :where(.text-gray-500) { color: var(--color-text-muted); }
-.media-identity-embedded .verify-identity-card :where(button.bg-orange-500, a.bg-orange-500, .bg-orange-500.text-white) { color: var(--color-on-action); }
-.media-identity-embedded .verify-identity-card :where(.bg-gray-900, .bg-gray-950, [class*="bg-gray-800"], [class*="bg-gray-700"]) { background: var(--color-surface); }
-.media-identity-embedded .verify-identity-card :where([class*="border-gray-"]) { border-color: var(--color-border); }
 
 .verify-identity-nav {
   border-bottom: 1px solid rgba(148, 163, 184, 0.16);
@@ -189,14 +184,6 @@
 .verify-identity-stepper .is-active span {
   background: rgba(249, 115, 22, 0.18);
   color: #fed7aa;
-}
-
-.verify-identity-card :where(.bg-gray-900, .bg-gray-950) {
-  background: transparent;
-}
-
-.verify-identity-card :where(.border-gray-800) {
-  border-color: rgba(148, 163, 184, 0.16);
 }
 
 @media (max-width: 900px) {

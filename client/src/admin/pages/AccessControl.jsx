@@ -29,17 +29,17 @@ import {
 
 const K = 'accessControl.admin';
 const panel = 'rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-[#111318]';
-const input = 'w-full rounded-lg border border-gray-300 bg-gray-100 px-3 py-2 text-sm text-gray-900 placeholder-gray-500 focus:border-orange-500 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white';
-const btn = 'rounded-lg border border-orange-600/60 px-2.5 py-1.5 text-xs font-semibold text-orange-800 hover:bg-orange-500/10 disabled:cursor-not-allowed disabled:opacity-40 dark:border-orange-500/60 dark:text-orange-200';
-const btnSolid = 'rounded-lg border border-orange-700 bg-orange-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-800 disabled:cursor-not-allowed disabled:opacity-40';
-const btnDanger = 'rounded-lg border border-red-600/50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40 dark:text-red-300';
-const muted = 'text-gray-600 dark:text-gray-400';
+const input = 'w-full rounded-lg border border-gray-300 bg-gray-100 px-3 py-2 text-sm text-gray-900 placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white';
+const btn = 'rounded-lg border border-orange-600/60 px-2.5 py-1.5 text-xs font-semibold text-orange-800 hover:bg-orange-500/10 disabled:cursor-not-allowed disabled:opacity-85 dark:border-orange-500/60 dark:text-orange-200';
+const btnSolid = 'rounded-lg border border-orange-700 bg-solid-orange px-3 py-1.5 text-xs font-semibold text-on-solid hover:bg-solid-orange-hover disabled:cursor-not-allowed disabled:opacity-85';
+const btnDanger = 'rounded-lg border border-red-600/50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-85 dark:text-red-300';
+const muted = 'text-fg-gray dark:text-gray-400';
 
 const LEVEL_STYLE = {
-  public: 'bg-green-600 text-white',
-  pro: 'bg-violet-600 text-white',
-  invite_only: 'bg-orange-600 text-white',
-  off: 'bg-gray-700 text-white dark:bg-gray-600',
+  public: 'bg-solid-green text-on-solid',
+  pro: 'bg-solid-violet text-on-solid',
+  invite_only: 'bg-solid-orange text-on-solid',
+  off: 'bg-surf-gray-700 text-fg-white dark:bg-gray-600',
 };
 const LEVEL_CHIP = {
   public: 'bg-green-500/10 text-green-800 dark:text-green-300',
@@ -173,7 +173,7 @@ export default function AccessControl() {
       </header>
 
       {pending.map((f) => (
-        <div key={f.key} role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-yellow-500/50 bg-yellow-500/10 p-3 text-sm text-yellow-900 dark:text-yellow-200" data-testid="pending-banner">
+        <div key={f.key} role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-line-yellow-500/85 bg-yellow-500/10 p-3 text-sm text-yellow-900 dark:text-yellow-200" data-testid="pending-banner">
           <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="flex-1">
             {t(`${K}.pending.banner`, {
@@ -201,7 +201,7 @@ export default function AccessControl() {
       ))}
 
       {pendingSectors.map((s) => (
-        <div key={s.key} role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-yellow-500/50 bg-yellow-500/10 p-3 text-sm text-yellow-900 dark:text-yellow-200" data-testid="pending-sector-banner">
+        <div key={s.key} role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-line-yellow-500/85 bg-yellow-500/10 p-3 text-sm text-yellow-900 dark:text-yellow-200" data-testid="pending-sector-banner">
           <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="flex-1">
             {t(`${K}.pending.sectorBanner`, {
@@ -252,7 +252,7 @@ export default function AccessControl() {
             key={tile.key}
             type="button"
             onClick={() => { setTab('features'); setLevelFilter(levelFilter === tile.key ? 'all' : tile.key); }}
-            className={`${panel} p-4 text-start transition hover:border-orange-500/60 ${levelFilter === tile.key ? 'ring-2 ring-orange-500/60' : ''}`}
+            className={`${panel} p-4 text-start transition hover:border-line-orange-500/85 ${levelFilter === tile.key ? 'ring-2 ring-line-orange-500/85' : ''}`}
           >
             <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${LEVEL_CHIP[tile.key]}`}>{t(`accessControl.level.${tile.key}`)}</span>
             <span className="mt-2 block text-3xl font-bold text-gray-900 dark:text-white">{tile.value}</span>
@@ -311,7 +311,7 @@ export default function AccessControl() {
         <section className="space-y-4">
           <div className="flex flex-wrap gap-2">
             <div className="relative min-w-[16rem] flex-1">
-              <Search className="pointer-events-none absolute start-3 top-2.5 h-4 w-4 text-gray-500" aria-hidden="true" />
+              <Search className="pointer-events-none absolute start-3 top-2.5 h-4 w-4 text-fg-gray-muted" aria-hidden="true" />
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t(`${K}.search`)} aria-label={t(`${K}.search`)} className={`${input} ps-9`} />
             </div>
             <select value={levelFilter} onChange={(e) => setLevelFilter(e.target.value)} aria-label={t(`${K}.filterLevel`)} className={`${input} w-auto`}>
@@ -325,7 +325,7 @@ export default function AccessControl() {
             const groupKeys = group.items.map((f) => f.key);
             return (
               <div key={group.sector} className={`${panel} overflow-hidden`}>
-                <h2 className="flex items-center gap-3 border-b border-gray-200 bg-gray-50 px-4 py-2 text-xs font-bold uppercase tracking-wide text-gray-600 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400">
+                <h2 className="flex items-center gap-3 border-b border-gray-200 bg-gray-50 px-4 py-2 text-xs font-bold uppercase tracking-wide text-fg-gray dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400">
                   <SelectBox state={selectionState(featureSel, groupKeys)} onChange={() => setFeatureSel(toggleAll(featureSel, groupKeys))} label={t(`${K}.sectors.selectGroup`, { group: t(`accessControl.sector.${group.sector}`) })} />
                   {t(`accessControl.sector.${group.sector}`)} · {group.items.length}
                 </h2>
@@ -416,7 +416,7 @@ export default function AccessControl() {
         />
       ) : null}
       {toast ? (
-        <div role="status" className={`fixed bottom-4 end-4 z-[70] max-w-sm rounded-lg px-4 py-3 text-sm shadow-lg ${toast.tone === 'ok' ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900' : 'bg-red-600 text-white'}`}>
+        <div role="status" className={`fixed bottom-4 end-4 z-[70] max-w-sm rounded-lg px-4 py-3 text-sm shadow-lg ${toast.tone === 'ok' ? 'bg-surf-gray-900 text-fg-white dark:bg-white dark:text-gray-900' : 'bg-solid-red text-on-solid'}`}>
           <div className="flex items-start gap-3">
             <span className="flex-1">{toast.text}</span>
             <button type="button" onClick={() => setToast(null)} aria-label={t(`${K}.close`)}><X className="h-4 w-4" /></button>
@@ -469,7 +469,7 @@ function FeatureRow({ feature, name, t, onLevel, onOpen, selected = false, onSel
       {onSelect ? <SelectBox state={selected} onChange={onSelect} label={name} /> : null}
       <button type="button" onClick={onOpen} className="min-w-[12rem] flex-1 text-start">
         <span className="block text-sm font-semibold text-gray-900 hover:text-orange-700 dark:text-white dark:hover:text-orange-300">{name}</span>
-        <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500">
+        <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-fg-gray-muted">
           <code dir="ltr">{feature.key}</code>
           <LicenseChip feature={feature} t={t} />
           {feature.legalHold?.held ? <span className="rounded-full bg-orange-500/15 px-2 py-0.5 font-semibold text-orange-800 dark:text-orange-300">{t(`${K}.legalHold.chip`)}</span> : null}
@@ -497,7 +497,7 @@ function ConfirmDialog({ t, title, body, note, cta, onConfirm, onClose, danger =
         {note ? <p className="mt-3 rounded-lg bg-yellow-500/10 p-3 text-xs text-yellow-900 dark:text-yellow-200">{note}</p> : null}
         <label htmlFor="ac-reason" className="mt-4 block text-xs font-semibold text-gray-700 dark:text-gray-300">{t(`${K}.confirm.reason`)}</label>
         <textarea id="ac-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} className={`mt-1 ${input}`} placeholder={t(`${K}.confirm.reasonPlaceholder`)} />
-        <p className="mt-1 text-[11px] text-gray-500">{t(`${K}.confirm.reasonHint`)}</p>
+        <p className="mt-1 text-[11px] text-fg-gray-muted">{t(`${K}.confirm.reasonHint`)}</p>
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" className={btn} onClick={onClose}>{t(`${K}.confirm.cancel`)}</button>
           <button
@@ -550,9 +550,9 @@ function FeaturePanel({ featureKey, refreshToken, t, name, language, previewAudi
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold text-gray-900 dark:text-white">{name(featureKey)}</h2>
-            <p className="text-xs text-gray-500"><code dir="ltr">{featureKey}</code> · {f ? t(`accessControl.sector.${f.sector}`) : ''}</p>
+            <p className="text-xs text-fg-gray-muted"><code dir="ltr">{featureKey}</code> · {f ? t(`accessControl.sector.${f.sector}`) : ''}</p>
           </div>
-          <button type="button" onClick={onClose} aria-label={t(`${K}.close`)} className="rounded p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-white/5"><X className="h-5 w-5" /></button>
+          <button type="button" onClick={onClose} aria-label={t(`${K}.close`)} className="rounded p-1 text-fg-gray-muted hover:bg-gray-100 dark:hover:bg-white/5"><X className="h-5 w-5" /></button>
         </div>
         {!f ? <p className={`mt-6 text-sm ${muted}`}>{t(`${K}.loading`)}</p> : (
           <div className="mt-4 space-y-5">
@@ -790,7 +790,7 @@ function FeaturePanel({ featureKey, refreshToken, t, name, language, previewAudi
               <p className={`mt-2 text-xs ${muted}`}>{t(`${K}.invites.autoGrant`)}</p>
               {detail.legacyInvites?.length ? (
                 <div className="mt-3">
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-gray-500">{t(`${K}.invites.legacy`)}</p>
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-fg-gray-muted">{t(`${K}.invites.legacy`)}</p>
                   <ul className="mt-1 space-y-1 text-xs">
                     {detail.legacyInvites.slice(0, 20).map((i) => (
                       <li key={i.id} className="flex items-center justify-between gap-2">
@@ -863,7 +863,7 @@ function FeaturePanel({ featureKey, refreshToken, t, name, language, previewAudi
                       <span className={muted}>{formatDate(h.created_at, language)}</span>
                     </div>
                     <p className={muted}>{h.reason}</p>
-                    <p className="text-gray-500">
+                    <p className="text-fg-gray-muted">
                       {t(`${K}.history.status.${h.status}`)} · {h.requested_by_name || '—'}{h.decided_by_name && h.decided_by !== h.requested_by ? ` · ${t(`${K}.history.approvedBy`, { name: h.decided_by_name })}` : ''}
                     </p>
                   </li>
@@ -1034,7 +1034,7 @@ function AuditTab({ t, name, language }) {
   return (
     <section className={`${panel} overflow-x-auto`}>
       <table className="w-full text-start text-sm">
-        <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-600 dark:bg-white/[0.03] dark:text-gray-400">
+        <thead className="bg-gray-50 text-xs uppercase tracking-wide text-fg-gray dark:bg-white/[0.03] dark:text-gray-400">
           <tr>
             <th className="px-4 py-2 text-start">{t(`${K}.audit.when`)}</th>
             <th className="px-4 py-2 text-start">{t(`${K}.audit.admin`)}</th>

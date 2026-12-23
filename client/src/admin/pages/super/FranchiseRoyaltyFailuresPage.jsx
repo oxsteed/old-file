@@ -44,13 +44,13 @@ export default function FranchiseRoyaltyFailuresPage() {
       <div className="flex items-start justify-between">
         <div>
           <h1 className="text-gray-900 dark:text-white font-bold text-3xl mb-2">{t(`${NS}.title`)}</h1>
-          <p className="text-gray-600 dark:text-gray-400 text-sm">{t(`${NS}.subtitle`)}</p>
+          <p className="text-fg-gray dark:text-gray-400 text-sm">{t(`${NS}.subtitle`)}</p>
         </div>
         <button
           onClick={reload}
           disabled={loading}
           aria-label={t('common.refresh')}
-          className="p-2.5 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 rounded-lg hover:text-gray-900 dark:hover:text-white transition disabled:opacity-50"
+          className="p-2.5 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-fg-gray dark:text-gray-400 rounded-lg hover:text-gray-900 dark:hover:text-white transition disabled:opacity-85"
         >
           <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
         </button>
@@ -59,14 +59,14 @@ export default function FranchiseRoyaltyFailuresPage() {
       {error && <AdminErrorState onRetry={reload} />}
 
       <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-4">
-        <label className="block text-gray-600 dark:text-gray-400 text-sm mb-2">{t(`${NS}.statusFilterLabel`)}</label>
+        <label className="block text-fg-gray dark:text-gray-400 text-sm mb-2">{t(`${NS}.statusFilterLabel`)}</label>
         <select
           value={status}
           onChange={(e) => {
             setStatus(e.target.value);
             setPage(1);
           }}
-          className="w-full md:w-64 px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-orange-500"
+          className="w-full md:w-64 px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-line-orange-500"
         >
           {STATUS_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>{t(`${NS}.${opt.labelKey}`)}</option>
@@ -79,13 +79,13 @@ export default function FranchiseRoyaltyFailuresPage() {
           <table className="w-full text-sm">
             <thead className="bg-white dark:bg-gray-900 border-b border-gray-300 dark:border-gray-700">
               <tr>
-                <th className="px-6 py-4 text-left text-gray-600 dark:text-gray-400 font-semibold">{t(`${NS}.thSource`)}</th>
-                <th className="px-6 py-4 text-left text-gray-600 dark:text-gray-400 font-semibold">{t(`${NS}.thAmount`)}</th>
-                <th className="px-6 py-4 text-left text-gray-600 dark:text-gray-400 font-semibold">{t(`${NS}.thAttempts`)}</th>
-                <th className="px-6 py-4 text-left text-gray-600 dark:text-gray-400 font-semibold">{t(`${NS}.thError`)}</th>
-                <th className="px-6 py-4 text-left text-gray-600 dark:text-gray-400 font-semibold">{t(`${NS}.thNextRetry`)}</th>
-                <th className="px-6 py-4 text-left text-gray-600 dark:text-gray-400 font-semibold">{t(`${NS}.thParkedAt`)}</th>
-                <th className="px-6 py-4 text-left text-gray-600 dark:text-gray-400 font-semibold">{t(`${NS}.thCreatedAt`)}</th>
+                <th className="px-6 py-4 text-left text-fg-gray dark:text-gray-400 font-semibold">{t(`${NS}.thSource`)}</th>
+                <th className="px-6 py-4 text-left text-fg-gray dark:text-gray-400 font-semibold">{t(`${NS}.thAmount`)}</th>
+                <th className="px-6 py-4 text-left text-fg-gray dark:text-gray-400 font-semibold">{t(`${NS}.thAttempts`)}</th>
+                <th className="px-6 py-4 text-left text-fg-gray dark:text-gray-400 font-semibold">{t(`${NS}.thError`)}</th>
+                <th className="px-6 py-4 text-left text-fg-gray dark:text-gray-400 font-semibold">{t(`${NS}.thNextRetry`)}</th>
+                <th className="px-6 py-4 text-left text-fg-gray dark:text-gray-400 font-semibold">{t(`${NS}.thParkedAt`)}</th>
+                <th className="px-6 py-4 text-left text-fg-gray dark:text-gray-400 font-semibold">{t(`${NS}.thCreatedAt`)}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
@@ -93,13 +93,13 @@ export default function FranchiseRoyaltyFailuresPage() {
                 <tr>
                   <td colSpan="7" className="px-6 py-12 text-center">
                     <div className="flex justify-center">
-                      <div className="animate-spin w-6 h-6 border-2 border-orange-500 border-t-transparent rounded-full" />
+                      <div className="animate-spin w-6 h-6 border-2 border-line-orange-500 border-t-transparent rounded-full" />
                     </div>
                   </td>
                 </tr>
               ) : error ? null : failures.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="px-6 py-12 text-center text-gray-600 dark:text-gray-400">
+                  <td colSpan="7" className="px-6 py-12 text-center text-fg-gray dark:text-gray-400">
                     {t(`${NS}.noEntries`)}
                   </td>
                 </tr>
@@ -109,7 +109,7 @@ export default function FranchiseRoyaltyFailuresPage() {
                     <td className="px-6 py-4 text-gray-700 dark:text-gray-300">
                       <p className="font-mono text-xs">{failure.source_type}:{failure.source_id}</p>
                       {(failure.city || failure.region) && (
-                        <p className="text-gray-500 text-xs">{[failure.city, failure.region].filter(Boolean).join(', ')}</p>
+                        <p className="text-fg-gray-muted text-xs">{[failure.city, failure.region].filter(Boolean).join(', ')}</p>
                       )}
                     </td>
                     <td className="px-6 py-4 text-gray-700 dark:text-gray-300 whitespace-nowrap">
@@ -136,21 +136,21 @@ export default function FranchiseRoyaltyFailuresPage() {
         </div>
 
         <div className="bg-white dark:bg-gray-900 border-t border-gray-300 dark:border-gray-700 px-6 py-4 flex items-center justify-between">
-          <p className="text-gray-600 dark:text-gray-400 text-sm">
+          <p className="text-fg-gray dark:text-gray-400 text-sm">
             {t(`${NS}.pagination`, { from: totalCount === 0 ? 0 : (page - 1) * limit + 1, to: Math.min(page * limit, totalCount), total: totalCount })}
           </p>
           <div className="flex gap-2">
             <button
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page === 1}
-              className="px-3 py-1 bg-gray-200 dark:bg-gray-700 hover:bg-gray-600 text-gray-700 dark:text-gray-300 rounded text-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-3 py-1 bg-gray-200 dark:bg-gray-700 hover:bg-surf-gray-600 text-gray-700 dark:text-gray-300 rounded text-sm transition disabled:opacity-85 disabled:cursor-not-allowed"
             >
               {t(`${NS}.previous`)}
             </button>
             <button
               onClick={() => setPage((p) => Math.min(pages, p + 1))}
               disabled={page === pages}
-              className="px-3 py-1 bg-gray-200 dark:bg-gray-700 hover:bg-gray-600 text-gray-700 dark:text-gray-300 rounded text-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-3 py-1 bg-gray-200 dark:bg-gray-700 hover:bg-surf-gray-600 text-gray-700 dark:text-gray-300 rounded text-sm transition disabled:opacity-85 disabled:cursor-not-allowed"
             >
               {t(`${NS}.next`)}
             </button>

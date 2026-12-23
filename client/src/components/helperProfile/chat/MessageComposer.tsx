@@ -141,7 +141,7 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
 
   return (
     <div
-      className={`${roomy ? 'px-4 py-4' : 'px-3 py-3'} bg-gray-900 border-t border-gray-800 ${
+      className={`${roomy ? 'px-4 py-4' : 'px-3 py-3'} bg-surf-gray-900 border-t border-line-gray-800 ${
         isDisabled ? 'opacity-60' : ''
       }`}
       aria-label={t('helperProfile.chat.messageComposer')}
@@ -155,7 +155,7 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
 
       {/* Pending attachment preview */}
       {pendingAttachment && (
-        <div className="flex items-center gap-2 mb-2 px-1 py-1.5 bg-gray-800 border border-gray-700 rounded-lg text-xs text-fg-gray">
+        <div className="flex items-center gap-2 mb-2 px-1 py-1.5 bg-surf-gray-800 border border-line-gray-700 rounded-lg text-xs text-fg-gray">
           {pendingAttachment.mimeType.startsWith('image/') ? (
             <img
               src={pendingAttachment.url}
@@ -168,7 +168,7 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
           <span className="flex-1 truncate">{pendingAttachment.name}</span>
           <button
             onClick={() => setPendingAttachment(null)}
-            className="p-0.5 rounded text-gray-500 hover:text-fg-red-muted transition-colors"
+            className="p-0.5 rounded text-fg-gray-muted hover:text-fg-red-muted transition-colors"
             aria-label={t('common.remove') || 'Remove'} data-track-private
           >
             <X className="w-3.5 h-3.5" />

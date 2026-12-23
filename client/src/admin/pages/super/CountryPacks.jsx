@@ -9,9 +9,9 @@ import useDestructiveConfirm from '../../hooks/useDestructiveConfirm';
 // Activating a country is a one-row status flip — never a deploy.
 
 const STATUS_STYLES = {
-  active: 'bg-green-500/10 text-fg-green-muted border-green-500/30',
-  coming_soon: 'bg-amber-500/10 text-fg-amber-muted border-amber-500/30',
-  disabled: 'bg-gray-500/10 text-gray-600 dark:text-gray-400 border-gray-500/30',
+  active: 'bg-green-500/10 text-fg-green-muted border-line-green-500/65',
+  coming_soon: 'bg-amber-500/10 text-fg-amber-muted border-line-amber-500/65',
+  disabled: 'bg-gray-500/10 text-fg-gray dark:text-gray-400 border-gray-500/30',
 };
 
 const STATUS_LABEL_KEYS = {
@@ -81,7 +81,7 @@ export default function CountryPacks() {
         </div>
         <div>
           <h1 className="text-xl font-bold text-gray-900 dark:text-white">{t('superCountryPacks.title')}</h1>
-          <p className="text-sm text-gray-600 dark:text-gray-400">
+          <p className="text-sm text-fg-gray dark:text-gray-400">
             {t('superCountryPacks.subtitle')}
           </p>
         </div>
@@ -90,7 +90,7 @@ export default function CountryPacks() {
       <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl overflow-hidden">
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-left text-xs uppercase tracking-wider text-gray-500 border-b border-gray-200 dark:border-gray-800">
+            <tr className="text-left text-xs uppercase tracking-wider text-fg-gray-muted border-b border-gray-200 dark:border-gray-800">
               <th className="px-4 py-3">{t('superCountryPacks.colCountry')}</th>
               <th className="px-4 py-3">{t('superCountryPacks.colStatus')}</th>
               <th className="px-4 py-3">{t('superCountryPacks.colCurrency')}</th>
@@ -118,7 +118,7 @@ export default function CountryPacks() {
             })}
             {packs.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-gray-500">
+                <td colSpan={7} className="px-4 py-10 text-center text-fg-gray-muted">
                   {t('superCountryPacks.empty')}
                 </td>
               </tr>
@@ -140,7 +140,7 @@ function FragmentRow({ pack: p, cfg, busy, expanded, onToggleExpand, onSetStatus
             <span className="text-xl">{p.flag_emoji || '🌍'}</span>
             <span>
               <span className="block font-semibold text-gray-900 dark:text-white">{p.name}</span>
-              <span className="block text-[11px] text-gray-500">{p.code}</span>
+              <span className="block text-[11px] text-fg-gray-muted">{p.code}</span>
             </span>
           </button>
         </td>
@@ -154,7 +154,7 @@ function FragmentRow({ pack: p, cfg, busy, expanded, onToggleExpand, onSetStatus
           {(cfg.locales || [p.default_locale]).map((l) => l.toUpperCase()).join(' · ')}
         </td>
         <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{(cfg.enabled_personas || []).length}</td>
-        <td className="px-4 py-3 text-gray-600 dark:text-gray-400 text-xs">{(cfg.payment_methods || []).join(', ') || '—'}</td>
+        <td className="px-4 py-3 text-fg-gray dark:text-gray-400 text-xs">{(cfg.payment_methods || []).join(', ') || '—'}</td>
         <td className="px-4 py-3">
           <div className="flex justify-end gap-1.5">
             {busy ? (
@@ -172,7 +172,7 @@ function FragmentRow({ pack: p, cfg, busy, expanded, onToggleExpand, onSetStatus
                   </ActionBtn>
                 )}
                 {p.status !== 'disabled' && (
-                  <ActionBtn title={t('superCountryPacks.disable')} color="text-gray-600 dark:text-gray-400 hover:bg-gray-500/10" onClick={() => onSetStatus(p, 'disabled')}>
+                  <ActionBtn title={t('superCountryPacks.disable')} color="text-fg-gray dark:text-gray-400 hover:bg-gray-500/10" onClick={() => onSetStatus(p, 'disabled')}>
                     <EyeOff size={14} />
                   </ActionBtn>
                 )}
@@ -184,7 +184,7 @@ function FragmentRow({ pack: p, cfg, busy, expanded, onToggleExpand, onSetStatus
       {expanded && (
         <tr className="bg-gray-50/60 dark:bg-gray-950/60">
           <td colSpan={7} className="px-6 py-4">
-            <pre className="text-[11px] text-gray-600 dark:text-gray-400 whitespace-pre-wrap break-all">
+            <pre className="text-[11px] text-fg-gray dark:text-gray-400 whitespace-pre-wrap break-all">
               {JSON.stringify(cfg, null, 2)}
             </pre>
           </td>

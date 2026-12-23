@@ -36,17 +36,17 @@ function dateTime(value, t) {
 function statusTone(status) {
   switch (status) {
     case 'approved':
-      return 'border-emerald-500/30 bg-emerald-500/10 text-fg-emerald';
+      return 'border-line-emerald-500/65 bg-emerald-500/10 text-fg-emerald';
     case 'pending':
-      return 'border-sky-500/30 bg-sky-500/10 text-fg-sky';
+      return 'border-line-sky-500/65 bg-sky-500/10 text-fg-sky';
     case 'rejected':
-      return 'border-red-500/30 bg-red-500/10 text-fg-red';
+      return 'border-line-red-500/65 bg-red-500/10 text-fg-red';
     case 'suspended':
-      return 'border-amber-500/30 bg-amber-500/10 text-fg-amber';
+      return 'border-line-amber-500/65 bg-amber-500/10 text-fg-amber';
     case 'clawed_back':
-      return 'border-red-500/30 bg-red-500/10 text-fg-red';
+      return 'border-line-red-500/65 bg-red-500/10 text-fg-red';
     default:
-      return 'border-gray-300 dark:border-gray-700 bg-white/70 dark:bg-gray-900/70 text-gray-600 dark:text-gray-400';
+      return 'border-gray-300 dark:border-gray-700 bg-white/70 dark:bg-gray-900/70 text-fg-gray dark:text-gray-400';
   }
 }
 
@@ -71,7 +71,7 @@ function SectionHeader({ eyebrow, title, detail, action }) {
       <div>
         {eyebrow && <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-fg-orange">{eyebrow}</p>}
         <h2 className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{title}</h2>
-        {detail && <p className="mt-1 text-sm leading-6 text-gray-500">{detail}</p>}
+        {detail && <p className="mt-1 text-sm leading-6 text-fg-gray-muted">{detail}</p>}
       </div>
       {action}
     </div>
@@ -97,11 +97,11 @@ function DecisionDialog({ modal, busy, onChange, onClose, onConfirm, onPreview }
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-orange">{t('restaurantTopups.admin.confirmAction')}</p>
             <h2 id="topup-decision-dialog-title" className="mt-2 text-xl font-semibold text-gray-900 dark:text-white">{modal.title}</h2>
           </div>
-          <button type="button" onClick={onClose} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white" aria-label={t('restaurantTopups.admin.closeDialog')}>
+          <button type="button" onClick={onClose} className="rounded-lg p-2 text-fg-gray-muted hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white" aria-label={t('restaurantTopups.admin.closeDialog')}>
             <XCircle className="h-5 w-5" />
           </button>
         </div>
-        <p className="mt-3 text-sm leading-6 text-gray-600 dark:text-gray-400">{modal.description}</p>
+        <p className="mt-3 text-sm leading-6 text-fg-gray dark:text-gray-400">{modal.description}</p>
         {modal.kind === 'clawback' && (
           <>
             <label className="mt-5 block text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -112,19 +112,19 @@ function DecisionDialog({ modal, busy, onChange, onClose, onConfirm, onPreview }
                 onBlur={() => onPreview?.()}
                 inputMode="numeric"
                 placeholder={t('restaurantTopups.admin.clawbackTopupIdPlaceholder')}
-                className="mt-2 w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-gray-900 dark:text-white placeholder:text-gray-600 outline-none focus:border-orange-400"
+                className="mt-2 w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-gray-900 dark:text-white placeholder:text-fg-gray outline-none focus:border-line-orange-400"
               />
             </label>
             <button
               type="button"
               onClick={onPreview}
               disabled={busy || modal.topupPreviewLoading || !modal.topupId?.trim()}
-              className="mt-2 rounded-xl border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
+              className="mt-2 rounded-xl border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85"
             >
               {modal.topupPreviewLoading ? t('restaurantTopups.admin.clawbackPreviewLoading') : t('restaurantTopups.admin.clawbackPreviewButton')}
             </button>
             {modal.topupPreviewError && (
-              <div className="mt-3 rounded-xl border border-red-500/30 bg-red-950/30 px-3 py-2 text-sm text-fg-red" role="alert">
+              <div className="mt-3 rounded-xl border border-line-red-500/65 bg-red-500/12 px-3 py-2 text-sm text-fg-red" role="alert">
                 {modal.topupPreviewError}
               </div>
             )}
@@ -139,7 +139,7 @@ function DecisionDialog({ modal, busy, onChange, onClose, onConfirm, onPreview }
               </div>
             )}
             {!modal.topupPreview && !modal.topupPreviewLoading && !modal.topupPreviewError && (
-              <p className="mt-3 text-sm leading-6 text-gray-500">{t('restaurantTopups.admin.clawbackPreviewHint')}</p>
+              <p className="mt-3 text-sm leading-6 text-fg-gray-muted">{t('restaurantTopups.admin.clawbackPreviewHint')}</p>
             )}
           </>
         )}
@@ -152,13 +152,13 @@ function DecisionDialog({ modal, busy, onChange, onClose, onConfirm, onPreview }
               rows={3}
               maxLength={500}
               placeholder={t('restaurantTopups.admin.decisionReasonPlaceholder')}
-              className="mt-2 w-full resize-y rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-gray-900 dark:text-white placeholder:text-gray-600 outline-none focus:border-orange-400"
+              className="mt-2 w-full resize-y rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-gray-900 dark:text-white placeholder:text-fg-gray outline-none focus:border-line-orange-400"
             />
           </label>
         )}
         <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <button type="button" onClick={onClose} disabled={busy} className="rounded-xl border border-gray-300 dark:border-gray-700 px-4 py-3 text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50">{t('common.cancel')}</button>
-          <button type="button" onClick={onConfirm} disabled={!canConfirm} className="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-50">
+          <button type="button" onClick={onClose} disabled={busy} className="rounded-xl border border-gray-300 dark:border-gray-700 px-4 py-3 text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85">{t('common.cancel')}</button>
+          <button type="button" onClick={onConfirm} disabled={!canConfirm} className="inline-flex items-center justify-center gap-2 rounded-xl bg-solid-orange px-4 py-3 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover disabled:cursor-not-allowed disabled:opacity-85">
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
             {modal.confirmLabel}
           </button>
@@ -363,9 +363,9 @@ export default function RestaurantTopupApprovals() {
   };
 
   const actionButtonClass = (kind) => {
-    if (kind === 'approve') return 'rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500';
-    if (kind === 'reject') return 'rounded-lg border border-red-500/30 px-3 py-2 text-xs font-semibold text-fg-red hover:bg-red-500/10';
-    return 'rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-semibold text-fg-amber hover:bg-amber-500/10';
+    if (kind === 'approve') return 'rounded-lg bg-solid-emerald px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-emerald-hover';
+    if (kind === 'reject') return 'rounded-lg border border-line-red-500/65 px-3 py-2 text-xs font-semibold text-fg-red hover:bg-red-500/10';
+    return 'rounded-lg border border-line-amber-500/65 px-3 py-2 text-xs font-semibold text-fg-amber hover:bg-amber-500/10';
   };
 
   const actionIcon = (kind) => {
@@ -385,7 +385,7 @@ export default function RestaurantTopupApprovals() {
             title={t('restaurantTopups.admin.title')}
             detail={t('restaurantTopups.admin.subtitle')}
             action={(
-              <button type="button" onClick={() => load()} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50">
+              <button type="button" onClick={() => load()} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85">
                 <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
                 {t('restaurantTopups.admin.refresh')}
               </button>
@@ -400,7 +400,7 @@ export default function RestaurantTopupApprovals() {
                 role="tab"
                 aria-selected={status === value}
                 onClick={() => changeStatus(value)}
-                className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${status === value ? 'border-orange-500/60 bg-orange-500/10 text-fg-orange-strong' : 'border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'}`}
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${status === value ? 'border-line-orange-500/85 bg-orange-500/10 text-fg-orange-strong' : 'border-gray-300 dark:border-gray-700 text-fg-gray dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'}`}
               >
                 {t(`restaurantTopups.admin.filter${value[0].toUpperCase()}${value.slice(1)}`)}
               </button>
@@ -408,13 +408,13 @@ export default function RestaurantTopupApprovals() {
           </div>
 
           {error && (
-            <div className="mt-4 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-950/30 px-3 py-2 text-sm text-fg-red" role="alert">
+            <div className="mt-4 flex items-start gap-2 rounded-xl border border-line-red-500/65 bg-red-500/12 px-3 py-2 text-sm text-fg-red" role="alert">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
           )}
           {notice && (
-            <div className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-950/30 px-3 py-2 text-sm text-fg-emerald" role="status">
+            <div className="mt-4 flex items-start gap-2 rounded-xl border border-line-emerald-500/65 bg-emerald-500/12 px-3 py-2 text-sm text-fg-emerald" role="status">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{notice}</span>
             </div>
@@ -422,14 +422,14 @@ export default function RestaurantTopupApprovals() {
 
           <div className="mt-5">
             {loading ? (
-              <div className="flex items-center gap-2 text-sm text-gray-500" aria-busy="true">
+              <div className="flex items-center gap-2 text-sm text-fg-gray-muted" aria-busy="true">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 {t('restaurantTopups.admin.loading')}
               </div>
             ) : !applications.length ? (
               <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/35 dark:bg-gray-950/35 p-6 text-center">
                 <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('restaurantTopups.admin.emptyTitle')}</p>
-                <p className="mt-1 text-xs text-gray-500">{t('restaurantTopups.admin.emptyDetail')}</p>
+                <p className="mt-1 text-xs text-fg-gray-muted">{t('restaurantTopups.admin.emptyDetail')}</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -441,18 +441,18 @@ export default function RestaurantTopupApprovals() {
                           <StatusBadge status={application.status} />
                           <span className="text-base font-semibold text-gray-900 dark:text-white">{application.restaurantName || t('restaurantTopups.admin.unknownRestaurant')}</span>
                         </div>
-                        <p className="mt-2 text-xs text-gray-500">
+                        <p className="mt-2 text-xs text-fg-gray-muted">
                           {t('restaurantTopups.admin.appliedAt', { date: dateTime(application.appliedAt, t) })}
                           {' · '}
                           {t('restaurantTopups.admin.restaurantMeta', { currency: application.restaurantCurrency || 'USD', state: application.restaurantStatus || '-' })}
                         </p>
                         {application.decidedAt && (
-                          <p className="mt-1 text-xs text-gray-500">
+                          <p className="mt-1 text-xs text-fg-gray-muted">
                             {t('restaurantTopups.admin.decidedAt', { date: dateTime(application.decidedAt, t) })}
                           </p>
                         )}
                         {application.decisionReason && (
-                          <p className="mt-2 text-xs leading-5 text-gray-600 dark:text-gray-400">
+                          <p className="mt-2 text-xs leading-5 text-fg-gray dark:text-gray-400">
                             <span className="font-semibold text-gray-700 dark:text-gray-300">{t('restaurantTopups.admin.reasonLabel')}</span>{' '}
                             {application.decisionReason}
                           </p>
@@ -480,12 +480,12 @@ export default function RestaurantTopupApprovals() {
 
           {pageCount > 1 && (
             <div className="mt-5 flex items-center justify-between gap-3">
-              <p className="text-xs text-gray-500">{t('restaurantTopups.admin.pageOf', { page, pages: pageCount })}</p>
+              <p className="text-xs text-fg-gray-muted">{t('restaurantTopups.admin.pageOf', { page, pages: pageCount })}</p>
               <div className="flex gap-2">
-                <button type="button" onClick={() => changePage(page - 1)} disabled={page <= 1} className="rounded-lg border border-gray-300 dark:border-gray-700 p-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50" aria-label={t('restaurantTopups.admin.previousPage')}>
+                <button type="button" onClick={() => changePage(page - 1)} disabled={page <= 1} className="rounded-lg border border-gray-300 dark:border-gray-700 p-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85" aria-label={t('restaurantTopups.admin.previousPage')}>
                   <ChevronLeft className="h-4 w-4" />
                 </button>
-                <button type="button" onClick={() => changePage(page + 1)} disabled={page >= pageCount} className="rounded-lg border border-gray-300 dark:border-gray-700 p-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50" aria-label={t('restaurantTopups.admin.nextPage')}>
+                <button type="button" onClick={() => changePage(page + 1)} disabled={page >= pageCount} className="rounded-lg border border-gray-300 dark:border-gray-700 p-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85" aria-label={t('restaurantTopups.admin.nextPage')}>
                   <ChevronRight className="h-4 w-4" />
                 </button>
               </div>
@@ -498,7 +498,7 @@ export default function RestaurantTopupApprovals() {
             title={t('restaurantTopups.admin.clawbackTitle')}
             detail={t('restaurantTopups.admin.clawbackCopy')}
             action={(
-              <button type="button" onClick={openClawback} className="inline-flex items-center gap-2 rounded-xl border border-red-500/30 px-3 py-2 text-xs font-semibold text-fg-red hover:bg-red-500/10">
+              <button type="button" onClick={openClawback} className="inline-flex items-center gap-2 rounded-xl border border-line-red-500/65 px-3 py-2 text-xs font-semibold text-fg-red hover:bg-red-500/10">
                 <AlertTriangle className="h-4 w-4" />
                 {t('restaurantTopups.admin.clawbackButton')}
               </button>

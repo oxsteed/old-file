@@ -17,27 +17,27 @@ const CONFIG: Record<
   live: {
     icon: Wifi,
     dot: 'bg-emerald-400 animate-pulse',
-    badge: 'bg-emerald-900/50 text-fg-emerald-muted border-emerald-800',
+    badge: 'bg-emerald-500/15 text-fg-emerald-muted border-emerald-800',
   },
   ai_assistant: {
     icon: Bot,
     dot: 'bg-sky-400',
-    badge: 'bg-sky-900/50 text-fg-sky-muted border-sky-800',
+    badge: 'bg-sky-500/15 text-fg-sky-muted border-sky-800',
   },
   offline: {
     icon: WifiOff,
     dot: 'bg-gray-500',
-    badge: 'bg-gray-800 text-fg-gray-muted border-gray-700',
+    badge: 'bg-surf-gray-800 text-fg-gray-muted border-line-gray-700',
   },
   message_mode: {
     icon: Mail,
     dot: 'bg-amber-400',
-    badge: 'bg-amber-900/40 text-fg-amber-muted border-amber-800',
+    badge: 'bg-amber-500/14 text-fg-amber-muted border-amber-800',
   },
   connecting: {
     icon: Loader2,
     dot: 'bg-gray-400 animate-spin',
-    badge: 'bg-gray-800 text-fg-gray-muted border-gray-700',
+    badge: 'bg-surf-gray-800 text-fg-gray-muted border-line-gray-700',
   },
 };
 

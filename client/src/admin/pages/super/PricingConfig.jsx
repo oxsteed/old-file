@@ -102,7 +102,7 @@ export default function PricingConfig() {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-white p-8">
       <div className="max-w-4xl mx-auto">
         <h1 className="text-2xl font-bold mb-2">{t('pricingPage.admin.title')}</h1>
-        <p className="text-gray-600 dark:text-gray-400 text-sm mb-8">{t('pricingPage.admin.subtitle')}</p>
+        <p className="text-fg-gray dark:text-gray-400 text-sm mb-8">{t('pricingPage.admin.subtitle')}</p>
         {error && <p role="alert" className="text-fg-red-muted mb-4">{error}</p>}
         {message && <p className="text-green-600 mb-4">{message}</p>}
 
@@ -156,7 +156,7 @@ export default function PricingConfig() {
             {t('pricingPage.admin.effectiveFrom')}
             <input type="datetime-local" value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} className="ml-2 bg-gray-100 dark:bg-gray-800 rounded px-3 py-2" />
           </label>
-          <button type="button" onClick={createDraft} className="bg-orange-500 hover:bg-orange-600 text-white px-5 py-2 rounded font-medium">
+          <button type="button" onClick={createDraft} className="bg-solid-orange hover:bg-solid-orange-hover text-on-solid px-5 py-2 rounded font-medium">
             {t('pricingPage.admin.createDraft')}
           </button>
           <button type="button" onClick={rollback} className="border border-gray-300 dark:border-gray-700 px-5 py-2 rounded font-medium">
@@ -181,7 +181,7 @@ export default function PricingConfig() {
           {drafts.map((draft) => (
             <li key={draft.id} className="flex items-center gap-4 py-2 border-t border-gray-200 dark:border-gray-800">
               <span>{draft.channel} v{draft.version}: {valueLabel(draft)}</span>
-              <button type="button" onClick={() => approve(draft.id)} className="bg-orange-500 hover:bg-orange-600 text-white px-4 py-1 rounded">
+              <button type="button" onClick={() => approve(draft.id)} className="bg-solid-orange hover:bg-solid-orange-hover text-on-solid px-4 py-1 rounded">
                 {t('pricingPage.admin.approve')}
               </button>
             </li>

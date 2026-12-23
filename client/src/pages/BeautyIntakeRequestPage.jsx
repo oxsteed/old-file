@@ -256,7 +256,7 @@ export default function BeautyIntakeRequestPage() {
               <label><input type="checkbox" checked={form.photo_release} onChange={(e) => updateField('photo_release', e.target.checked)} data-track="ui.81dbbd09a6.3" /> {t('beautyIntakePage.form.consent.photoRelease')}</label>
               <label><input type="checkbox" checked={form.fragrance_sensitivity} onChange={(e) => updateField('fragrance_sensitivity', e.target.checked)} data-track="ui.81dbbd09a6.4" /> {t('beautyIntakePage.form.consent.fragranceSensitivity')}</label>
             </div>
-            <div className="mt-4 rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-4 text-sm text-fg-gray">
+            <div className="mt-4 rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-4 text-sm text-fg-gray">
               <p><strong>{t('beautyIntakePage.form.labels.depositPolicy')}</strong> {workspace?.settings?.deposit_policy || configuredFallback}</p>
               <p className="mt-3"><strong>{t('beautyIntakePage.form.labels.prepGuidance')}</strong> {workspace?.settings?.prep_instructions || configuredFallback}</p>
             </div>

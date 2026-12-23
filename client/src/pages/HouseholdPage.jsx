@@ -852,14 +852,14 @@ export default function HouseholdPage() {
 
         {loading && <p className="mt-6 text-sm text-muted">{t('household.loading')}</p>}
         {failed && (
-          <p className="mt-6 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p className="mt-6 rounded-md border border-line-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
             {t('household.partialLoadFailed')}{' '}
             <button type="button" className="underline" onClick={load}>{t('household.retry')}</button>
             {loadErrors.length > 0 && <span className="text-muted"> ({loadErrors.join(', ')})</span>}
           </p>
         )}
         {error && (
-          <p className="mt-4 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+          <p className="mt-4 rounded-md border border-line-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
         )}
         {notice && (
           <p className="mt-4 rounded-md border border-border bg-surface px-3 py-2 text-sm">{notice}</p>

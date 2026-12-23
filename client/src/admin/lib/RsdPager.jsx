@@ -16,7 +16,7 @@ export default function RsdPager({ offset, limit, total, onPage }) {
         type="button"
         disabled={!canPrev}
         onClick={() => onPage(Math.max(0, offset - limit))}
-        className="rounded-lg bg-slate-800 px-3 py-1.5 text-sm font-semibold text-fg-gray-strong disabled:opacity-40"
+        className="rounded-lg bg-surf-slate-800 px-3 py-1.5 text-sm font-semibold text-fg-gray-strong disabled:opacity-85"
       >
         {t('common.previous')}
       </button>
@@ -24,7 +24,7 @@ export default function RsdPager({ offset, limit, total, onPage }) {
         type="button"
         disabled={!canNext}
         onClick={() => onPage(offset + limit)}
-        className="rounded-lg bg-slate-800 px-3 py-1.5 text-sm font-semibold text-fg-gray-strong disabled:opacity-40"
+        className="rounded-lg bg-surf-slate-800 px-3 py-1.5 text-sm font-semibold text-fg-gray-strong disabled:opacity-85"
       >
         {t('common.next')}
       </button>

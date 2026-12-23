@@ -273,7 +273,7 @@ function BusinessRoleDashboardContent({ mode, viewerId }) {
             </div>
             <Link
                   to="/vortex"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border text-sm font-semibold transition hover:bg-white/5"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border text-sm font-semibold transition hover:bg-veil/5"
               style={{ borderColor: 'var(--color-border)' }}
             >
               <Building2 size={15} />
@@ -305,10 +305,10 @@ function BusinessRoleDashboardContent({ mode, viewerId }) {
                   )}
                 </p>
                 <div className="flex gap-3 flex-wrap mt-6">
-                  <Link to="/vortex" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition">
+                  <Link to="/vortex" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold transition">
                     {tx('businessRoleDashboard.joinWithCode')} <ArrowRight size={15} />
                   </Link>
-                  <Link to="/settings" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border text-sm font-semibold transition hover:bg-white/5" style={{ borderColor: 'rgba(148,163,184,0.16)' }}>
+                  <Link to="/settings" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border text-sm font-semibold transition hover:bg-veil/5" style={{ borderColor: 'rgba(148,163,184,0.16)' }}>
                     {tx('businessRoleDashboard.reviewAccountSettings')}
                   </Link>
                 </div>

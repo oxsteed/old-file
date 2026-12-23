@@ -62,7 +62,7 @@ export default function MarketplaceReturnsPage() {
 
         <div className="mb-6">
           <h1 className="text-3xl font-bold text-gray-900 dark:text-white">{t('marketplaceReturns.heading')}</h1>
-          <p className="text-gray-600 dark:text-gray-400">{t('marketplaceReturns.subheadingMerchant')}</p>
+          <p className="text-fg-gray dark:text-gray-400">{t('marketplaceReturns.subheadingMerchant')}</p>
         </div>
 
         <div className="mb-4 flex items-center gap-2">
@@ -99,7 +99,7 @@ export default function MarketplaceReturnsPage() {
             />
             {total > 0 && (
               <div className="flex items-center justify-between border-t border-gray-200 bg-gray-50 px-6 py-4 dark:border-gray-700 dark:bg-gray-700">
-                <div className="text-sm text-gray-600 dark:text-gray-400">
+                <div className="text-sm text-fg-gray dark:text-gray-400">
                   {t('adminOrderManagement.paginationShowing', {
                     from: skip + 1,
                     to: Math.min(skip + limit, total),
@@ -110,14 +110,14 @@ export default function MarketplaceReturnsPage() {
                   <button
                     disabled={skip === 0}
                     onClick={() => setSkip(Math.max(0, skip - limit))}
-                    className="rounded px-3 py-1 text-sm font-medium disabled:opacity-50 hover:bg-gray-200 dark:hover:bg-gray-600"
+                    className="rounded px-3 py-1 text-sm font-medium disabled:opacity-85 hover:bg-gray-200 dark:hover:bg-gray-600"
                   >
                     {t('adminOrderManagement.previous')}
                   </button>
                   <button
                     disabled={skip + limit >= total}
                     onClick={() => setSkip(skip + limit)}
-                    className="rounded px-3 py-1 text-sm font-medium disabled:opacity-50 hover:bg-gray-200 dark:hover:bg-gray-600"
+                    className="rounded px-3 py-1 text-sm font-medium disabled:opacity-85 hover:bg-gray-200 dark:hover:bg-gray-600"
                   >
                     {t('adminOrderManagement.next')}
                   </button>

@@ -27,8 +27,8 @@ const BusinessEmployeeDashboard = lazyWithRetry(() => import('./BusinessEmployee
 
 function Spinner() {
   return (
-    <div className="flex items-center justify-center min-h-screen bg-gray-950">
-      <div className="w-8 h-8 border-2 border-orange-500/20 border-t-orange-500 rounded-full animate-spin" />
+    <div className="flex items-center justify-center min-h-screen bg-surf-gray-950">
+      <div className="w-8 h-8 border-2 border-line-orange-500/55 border-t-orange-500 rounded-full animate-spin" />
     </div>
   );
 }

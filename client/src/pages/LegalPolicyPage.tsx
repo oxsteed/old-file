@@ -215,17 +215,17 @@ export default function LegalPolicyPage({
         { name: 'Home', url: `${getPublicSiteUrl()}/` },
         { name: t(pk('title')), url: `${getPublicSiteUrl()}${typeof window !== 'undefined' ? window.location.pathname : ''}` },
       ])} />}
-      <div className="min-h-screen bg-gray-950 text-fg-gray flex flex-col">
-        <div className="bg-gradient-to-r from-orange-600/20 via-orange-500/10 to-transparent border-b border-gray-800">
+      <div className="min-h-screen bg-surf-gray-950 text-fg-gray flex flex-col">
+        <div className="bg-gradient-to-r from-orange-600/20 via-orange-500/10 to-transparent border-b border-line-gray-800">
           <div className="max-w-4xl mx-auto px-4 py-10 flex items-center gap-4">
             <div className="bg-orange-500/20 p-3 rounded-xl">
               <HeroIcon className="w-8 h-8 text-fg-orange-muted" />
             </div>
             <div>
-              <h1 className="text-3xl font-bold text-white">{t(pk('title'))}</h1>
+              <h1 className="text-3xl font-bold text-fg-white">{t(pk('title'))}</h1>
               <p className="text-fg-gray-muted text-sm mt-1">{updatedLabel || t(pk('lastUpdated'))}</p>
               {i18n.language !== 'en' && (
-                <p className="text-gray-500 text-xs mt-2 max-w-xl">
+                <p className="text-fg-gray-muted text-xs mt-2 max-w-xl">
                   {t(pk('translationDisclaimer'))}
                 </p>
               )}
@@ -239,7 +239,7 @@ export default function LegalPolicyPage({
               className="sticky top-20 shrink-0 w-52 max-lg:hidden"
               aria-label={t(pk('onThisPageAria'))}
             >
-              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">
+              <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-wide mb-3">
                 {t(pk('onThisPage'))}
               </p>
               <nav className="flex flex-col gap-1 text-sm">

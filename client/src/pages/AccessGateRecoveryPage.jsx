@@ -53,16 +53,16 @@ export default function AccessGateRecoveryPage() {
   }, [params, t]);
 
   return (
-    <div className="min-h-screen bg-gray-950 text-fg-gray-strong flex items-center justify-center px-4">
-      <div className="max-w-md w-full bg-gray-900/80 border border-gray-800 rounded-xl p-6 shadow-xl">
+    <div className="min-h-screen bg-surf-gray-950 text-fg-gray-strong flex items-center justify-center px-4">
+      <div className="max-w-md w-full bg-surf-gray-900/80 border border-line-gray-800 rounded-xl p-6 shadow-xl">
         <h1 className="text-xl font-semibold mb-3">{t('accessGateRecovery.title')}</h1>
         <div
           className={`px-3 py-2 rounded mb-4 text-sm ${
             status === 'ok'
-              ? 'bg-emerald-900/40 border border-emerald-700 text-fg-emerald-strong'
+              ? 'bg-emerald-500/14 border border-emerald-700 text-fg-emerald-strong'
               : status === 'error'
-              ? 'bg-rose-900/40 border border-rose-700 text-fg-rose-strong'
-              : 'bg-gray-800/60 border border-gray-700 text-fg-gray-strong'
+              ? 'bg-rose-500/14 border border-rose-700 text-fg-rose-strong'
+              : 'bg-surf-gray-800/60 border border-line-gray-700 text-fg-gray-strong'
           }`}
         >
           {message}
@@ -76,14 +76,14 @@ export default function AccessGateRecoveryPage() {
           <button
             type="button"
           onClick={() => navigate('/admin/login')}
-          className="flex-1 bg-orange-600 hover:bg-orange-700 text-white font-semibold py-2 rounded-lg" data-track="ui.7c1f1ce816.1"
+          className="flex-1 bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold py-2 rounded-lg" data-track="ui.7c1f1ce816.1"
         >
           {t('accessGateRecovery.cta.adminLogin')}
           </button>
           <button
             type="button"
             onClick={() => navigate('/logistics')}
-            className="flex-1 bg-gray-700 hover:bg-gray-600 text-fg-gray-strong font-semibold py-2 rounded-lg" data-track="ui.7c1f1ce816.2"
+            className="flex-1 bg-surf-gray-700 hover:bg-surf-gray-600 text-fg-gray-strong font-semibold py-2 rounded-lg" data-track="ui.7c1f1ce816.2"
           >
             {t('accessGateRecovery.cta.logisticsHome')}
           </button>

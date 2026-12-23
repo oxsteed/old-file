@@ -27,7 +27,7 @@ export default function EmptyState({ icon: Icon, title, copy, actions, className
       <div>
         <p className="text-gray-900 font-semibold text-lg">{title}</p>
         {copy ? (
-          <p className="text-gray-500 text-sm mt-1 max-w-sm leading-relaxed">{copy}</p>
+          <p className="text-fg-gray-muted text-sm mt-1 max-w-sm leading-relaxed">{copy}</p>
         ) : null}
       </div>
 

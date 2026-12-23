@@ -31,8 +31,8 @@ const JobAutoExpiryWarning: React.FC<JobAutoExpiryWarningProps> = ({
     <div
       className={`flex items-start gap-3 p-4 rounded-lg border ${
         isUrgent
-          ? 'bg-red-900/20 border-red-700/50'
-          : 'bg-amber-900/20 border-amber-700/50'
+          ? 'bg-red-500/11 border-line-red-700/85'
+          : 'bg-amber-500/11 border-amber-700/50'
       }`}
     >
       {isUrgent ? (

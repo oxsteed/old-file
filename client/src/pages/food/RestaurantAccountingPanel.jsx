@@ -14,7 +14,7 @@ export default function RestaurantAccountingPanel({ restaurant, t }) {
   useEffect(()=>{const i=integrations.find(i=>i.provider===provider);setCompany(i?.externalCompanyId||'');setMapping(i?.accountMapping||Object.fromEntries(accounts.map((a,i)=>[a,defaults[i]])));},[provider,integrations]);
   async function run(fn){setBusy(true);setMessage('');try{await fn();await load();}catch(e){setMessage(apiErrorMessage(e));}finally{setBusy(false);}}
   return <div className="space-y-4">
-    <p className="text-sm text-gray-600 dark:text-gray-300">{t(prefix+'description')}</p>
+    <p className="text-sm text-fg-gray dark:text-gray-300">{t(prefix+'description')}</p>
     <p role="status" className="text-sm">{message}</p>
     <form onSubmit={e=>{e.preventDefault();run(()=>saveAccountingIntegration(restaurant.id,provider,{status:'configured',externalCompanyId:company,accountMapping:mapping}));}} className="space-y-3" data-track="ui.12407f1614.1">
       <label className="block">{t(prefix+'provider')}<select value={provider} onChange={e=>setProvider(e.target.value)} className="input w-full" disabled={busy}><option value="quickbooks">QuickBooks</option><option value="xero">Xero</option></select></label>

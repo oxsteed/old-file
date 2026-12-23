@@ -81,7 +81,7 @@ export default function HelperOnboardingChecklist() {
   }, 'helperOnboarding.finalized');
 
   const Row = ({ done, label, children }) => (
-    <li className="flex flex-col gap-2 border-b border-white/10 py-3">
+    <li className="flex flex-col gap-2 border-b border-veil/10 py-3">
       <div className="flex items-center gap-2">
         <span aria-hidden="true">{done ? '✓' : '○'}</span>
         <span className="font-medium">{label}</span>
@@ -95,7 +95,7 @@ export default function HelperOnboardingChecklist() {
     <label className="flex flex-col text-sm gap-1">
       {t(labelKey)}
       <input
-        className="rounded bg-white/10 px-2 py-1 text-start"
+        className="rounded bg-veil/10 px-2 py-1 text-start"
         value={profile[name]}
         onChange={(e) => setProfile((p) => ({ ...p, [name]: e.target.value }))}
         required={name !== 'bio'}
@@ -104,7 +104,7 @@ export default function HelperOnboardingChecklist() {
   );
 
   return (
-    <section className="my-6 rounded-xl border border-orange-400/40 p-4" aria-labelledby="helper-onboarding-heading" data-testid="helper-onboarding-checklist">
+    <section className="my-6 rounded-xl border border-line-orange-400/75 p-4" aria-labelledby="helper-onboarding-heading" data-testid="helper-onboarding-checklist">
       <h2 id="helper-onboarding-heading" className="text-lg font-semibold">{t('helperOnboarding.title')}</h2>
       <p className="text-sm opacity-80">{t('helperOnboarding.intro')}</p>
       <ul className="mt-2">
@@ -143,7 +143,7 @@ export default function HelperOnboardingChecklist() {
         type="button"
         onClick={finalize}
         disabled={busy || (status.missing || []).length > 0}
-        className="mt-4 rounded bg-orange-500 px-4 py-2 disabled:opacity-50" data-track="ui.6b938e0bab.5"
+        className="mt-4 rounded bg-orange-500 px-4 py-2 disabled:opacity-85" data-track="ui.6b938e0bab.5"
       >
         {t('helperOnboarding.finalize')}
       </button>

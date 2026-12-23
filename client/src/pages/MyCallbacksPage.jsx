@@ -16,7 +16,7 @@ const STATUS_TONE = {
   pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300',
   contacted: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300',
   completed: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300',
-  cancelled: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300',
+  cancelled: 'bg-gray-100 text-fg-gray dark:bg-gray-800 dark:text-gray-300',
 };
 
 export default function MyCallbacksPage() {
@@ -54,7 +54,7 @@ export default function MyCallbacksPage() {
             {t('myCallbacks.title')}
           </h1>
         </div>
-        <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 mb-6">
+        <p className="text-sm text-fg-gray dark:text-gray-400 mt-1 mb-6">
           {t('myCallbacks.subtitle')}
         </p>
 
@@ -66,13 +66,13 @@ export default function MyCallbacksPage() {
           </div>
         ) : failed ? (
           <div className="text-center py-16">
-            <p className="text-gray-600 dark:text-gray-300 font-medium mb-4">
+            <p className="text-fg-gray dark:text-gray-300 font-medium mb-4">
               {t('myCallbacks.loadFailed')}
             </p>
             <button
               type="button"
               onClick={load}
-              className="inline-flex items-center min-h-[44px] px-5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold"
+              className="inline-flex items-center min-h-[44px] px-5 rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid text-sm font-semibold"
             >
               {t('common.retry')}
             </button>
@@ -94,7 +94,7 @@ export default function MyCallbacksPage() {
                   <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${STATUS_TONE[cb.status] || STATUS_TONE.cancelled}`}>
                     {t(`myCallbacks.status.${STATUS_TONE[cb.status] ? cb.status : 'cancelled'}`)}
                   </span>
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-fg-gray dark:text-gray-300">
                     {cb.channel === 'phone'
                       ? t('myCallbacks.channelPhone')
                       : t('myCallbacks.channelInApp')}
@@ -102,26 +102,26 @@ export default function MyCallbacksPage() {
                 </div>
                 <dl className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-sm">
                   <div className="flex gap-2 min-w-0">
-                    <dt className="text-gray-500 dark:text-gray-400 shrink-0">{t('myCallbacks.window')}</dt>
+                    <dt className="text-fg-gray-muted dark:text-gray-400 shrink-0">{t('myCallbacks.window')}</dt>
                     <dd className="text-gray-900 dark:text-gray-100 break-words">{cb.requested_window}</dd>
                   </div>
                   <div className="flex gap-2 min-w-0">
-                    <dt className="text-gray-500 dark:text-gray-400 shrink-0">{t('myCallbacks.timezone')}</dt>
+                    <dt className="text-fg-gray-muted dark:text-gray-400 shrink-0">{t('myCallbacks.timezone')}</dt>
                     <dd className="text-gray-900 dark:text-gray-100 break-words">{cb.timezone}</dd>
                   </div>
                   <div className="flex gap-2 min-w-0">
-                    <dt className="text-gray-500 dark:text-gray-400 shrink-0">{t('myCallbacks.requestedOn')}</dt>
+                    <dt className="text-fg-gray-muted dark:text-gray-400 shrink-0">{t('myCallbacks.requestedOn')}</dt>
                     <dd className="text-gray-900 dark:text-gray-100">{formatDateTime(cb.created_at)}</dd>
                   </div>
                   {cb.contacted_at && (
                     <div className="flex gap-2 min-w-0">
-                      <dt className="text-gray-500 dark:text-gray-400 shrink-0">{t('myCallbacks.contactedOn')}</dt>
+                      <dt className="text-fg-gray-muted dark:text-gray-400 shrink-0">{t('myCallbacks.contactedOn')}</dt>
                       <dd className="text-gray-900 dark:text-gray-100">{formatDateTime(cb.contacted_at)}</dd>
                     </div>
                   )}
                   {cb.completed_at && (
                     <div className="flex gap-2 min-w-0">
-                      <dt className="text-gray-500 dark:text-gray-400 shrink-0">{t('myCallbacks.completedOn')}</dt>
+                      <dt className="text-fg-gray-muted dark:text-gray-400 shrink-0">{t('myCallbacks.completedOn')}</dt>
                       <dd className="text-gray-900 dark:text-gray-100">{formatDateTime(cb.completed_at)}</dd>
                     </div>
                   )}

@@ -180,7 +180,7 @@ export default function InvestEntityManagePage() {
   return (
     <PageShell>
       <div className="mx-auto max-w-5xl px-4 py-8">
-        <h1 className="text-2xl font-bold text-white">{t('invest.entity.manage.title')}</h1>
+        <h1 className="text-2xl font-bold text-fg-white">{t('invest.entity.manage.title')}</h1>
         {opportunity ? (
           <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{opportunity.title}</p>
         ) : null}
@@ -207,7 +207,7 @@ export default function InvestEntityManagePage() {
                 {' - '}
                 {t('invest.entity.manage.status.progress', { percent: progress.percent })}
               </p>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-fg-gray-muted">
                 {t('invest.entity.manage.status.deadline', { date: formatInvestDate(opportunity.deadlineAt) || t('invest.common.notSet') })}
               </p>
               {opportunity.closingConditionsApprovedAt ? (
@@ -255,9 +255,9 @@ export default function InvestEntityManagePage() {
                 <EmptyState icon={Inbox} title={t('invest.entity.manage.questions.empty.title')} copy={t('invest.entity.manage.questions.empty.copy')} />
               ) : null}
               {openQuestions.map((q) => (
-                <div key={q.id} className="rounded-xl border border-gray-800 bg-gray-800/50 px-4 py-3">
-                  <p className="text-sm font-medium text-white">{q.question}</p>
-                  <p className="mt-1 text-xs text-gray-500">{formatInvestDate(q.createdAt)}</p>
+                <div key={q.id} className="rounded-xl border border-line-gray-800 bg-surf-gray-800/50 px-4 py-3">
+                  <p className="text-sm font-medium text-fg-white">{q.question}</p>
+                  <p className="mt-1 text-xs text-fg-gray-muted">{formatInvestDate(q.createdAt)}</p>
                   <div className="mt-3 flex flex-col gap-2">
                     <textarea
                       rows={3}
@@ -275,10 +275,10 @@ export default function InvestEntityManagePage() {
                 </div>
               ))}
               {answeredQuestions.map((q) => (
-                <div key={q.id} className="rounded-xl border border-gray-800 bg-gray-800/50 px-4 py-3">
-                  <p className="text-sm font-medium text-white">{q.question}</p>
+                <div key={q.id} className="rounded-xl border border-line-gray-800 bg-surf-gray-800/50 px-4 py-3">
+                  <p className="text-sm font-medium text-fg-white">{q.question}</p>
                   <p className="mt-1 text-sm text-fg-gray leading-relaxed">{q.answer}</p>
-                  <p className="mt-1 text-xs text-gray-500">{t('invest.entity.manage.questions.answeredLabel')}</p>
+                  <p className="mt-1 text-xs text-fg-gray-muted">{t('invest.entity.manage.questions.answeredLabel')}</p>
                 </div>
               ))}
             </InvestSection>
@@ -304,15 +304,15 @@ export default function InvestEntityManagePage() {
                 <EmptyState icon={Inbox} title={t('invest.entity.manage.updates.empty.title')} copy={t('invest.entity.manage.updates.empty.copy')} />
               ) : null}
               {updates.map((u) => (
-                <div key={u.id} className="rounded-xl border border-gray-800 bg-gray-800/50 px-4 py-3">
+                <div key={u.id} className="rounded-xl border border-line-gray-800 bg-surf-gray-800/50 px-4 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-medium text-white">{u.title}</p>
+                    <p className="text-sm font-medium text-fg-white">{u.title}</p>
                     <span className={`text-xs font-semibold ${u.status === 'overdue' ? 'text-fg-amber' : 'text-fg-gray-muted'}`}>
                       {updateStatusLabel(u.status, t)}
                     </span>
                   </div>
                   <p className="mt-1 text-sm text-fg-gray leading-relaxed">{u.body}</p>
-                  <p className="mt-1 text-xs text-gray-500">
+                  <p className="mt-1 text-xs text-fg-gray-muted">
                     {u.status === 'overdue'
                       ? t('invest.entity.manage.updates.overdue', { date: formatInvestDate(u.dueAt) || '' })
                       : formatInvestDate(u.dueAt) || formatInvestDate(u.publishedAt) || ''}
@@ -351,9 +351,9 @@ export default function InvestEntityManagePage() {
                 <EmptyState icon={Inbox} title={t('invest.entity.manage.amendments.empty.title')} copy={t('invest.entity.manage.amendments.empty.copy')} />
               ) : null}
               {amendments.map((a) => (
-                <div key={a.id} className="rounded-xl border border-gray-800 bg-gray-800/50 px-4 py-3">
+                <div key={a.id} className="rounded-xl border border-line-gray-800 bg-surf-gray-800/50 px-4 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-medium text-white">{a.changes?.summary || t('invest.entity.manage.amendments.untitled')}</p>
+                    <p className="text-sm font-medium text-fg-white">{a.changes?.summary || t('invest.entity.manage.amendments.untitled')}</p>
                     <span className="text-xs font-semibold text-fg-gray-muted">{amendmentStatusLabel(a.status, t)}</span>
                   </div>
                   {a.status === 'proposed' ? (
@@ -399,8 +399,8 @@ export default function InvestEntityManagePage() {
                 <EmptyState icon={Inbox} title={t('invest.entity.manage.agreements.empty.title')} copy={t('invest.entity.manage.agreements.empty.copy')} />
               ) : null}
               {versions.map((v) => (
-                <div key={v.id} className="rounded-xl border border-gray-800 bg-gray-800/50 px-4 py-3">
-                  <p className="text-sm font-medium text-white">{t('invest.my.agreementVersion', { version: v.versionNumber })}</p>
+                <div key={v.id} className="rounded-xl border border-line-gray-800 bg-surf-gray-800/50 px-4 py-3">
+                  <p className="text-sm font-medium text-fg-white">{t('invest.my.agreementVersion', { version: v.versionNumber })}</p>
                   {opportunity && opportunity.currentAgreementVersionId === v.id ? (
                     <p className="mt-1 text-xs font-semibold text-fg-emerald">{t('invest.entity.manage.agreements.current')}</p>
                   ) : null}

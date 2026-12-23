@@ -77,11 +77,11 @@ export default function RestaurantMediaFlags() {
 
   return (
     <div className="p-6">
-      <h1 className="mb-1 text-xl font-bold text-white">{t('adminRestaurantMediaFlags.title')}</h1>
+      <h1 className="mb-1 text-xl font-bold text-fg-white">{t('adminRestaurantMediaFlags.title')}</h1>
       <p className="mb-4 text-sm text-fg-gray-muted">{t('adminRestaurantMediaFlags.subtitle')}</p>
 
       <div className="mb-4 flex flex-wrap gap-2">
-        <select value={status} onChange={applyFilter(setStatus)} className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white">
+        <select value={status} onChange={applyFilter(setStatus)} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white">
           {['open', 'resolved', 'dismissed'].map((value) => (
             <option key={value} value={value}>{value}</option>
           ))}
@@ -91,41 +91,41 @@ export default function RestaurantMediaFlags() {
           onChange={applyFilter(setRestaurantId)}
           placeholder={t('adminRestaurantMediaFlags.restaurantIdPlaceholder')}
           inputMode="numeric"
-          className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white"
+          className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white"
         />
         <input
           value={note}
           onChange={(event) => setNote(event.target.value)}
           placeholder={t('adminRestaurantMediaFlags.reviewNotePlaceholder')}
-          className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white"
+          className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white"
         />
       </div>
 
       {actionError && (
-        <div className="mb-4 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{actionError}</div>
+        <div className="mb-4 rounded border border-line-red-500/65 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{actionError}</div>
       )}
       {notice && (
-        <div className="mb-4 rounded border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">{notice}</div>
+        <div className="mb-4 rounded border border-line-emerald-500/65 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">{notice}</div>
       )}
       {loading && <p className="text-fg-gray-muted">{t('common.loading')}</p>}
       {loadError && !loading && (
         <AdminErrorState message={serverErrorMessage(loadError, t('adminRestaurantMediaFlags.loadFailed'))} onRetry={reload} />
       )}
       {!loading && !loadError && flags.length === 0 && (
-        <p className="text-gray-500">{t('adminRestaurantMediaFlags.empty')}</p>
+        <p className="text-fg-gray-muted">{t('adminRestaurantMediaFlags.empty')}</p>
       )}
       {!loading && !loadError && flags.length > 0 && (
         <div className="space-y-3">
           {flags.map((flag) => (
-            <div key={flag.id} className="rounded-xl border border-slate-800 bg-slate-900 p-4">
+            <div key={flag.id} className="rounded-xl border border-line-slate-800 bg-surf-slate-900 p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="font-semibold text-white">
+                <span className="font-semibold text-fg-white">
                   {flag.restaurant_name || t('adminRestaurantMediaFlags.restaurant', { id: flag.restaurant_id })}
                 </span>
                 <span className="text-xs text-fg-gray-muted">{flag.status} · {flag.reason}</span>
               </div>
               <p className="mt-1 text-sm text-fg-gray-muted">{flag.caption || flag.video_url || ''}</p>
-              <p className="mt-1 text-xs text-gray-500">
+              <p className="mt-1 text-xs text-fg-gray-muted">
                 {flag.flagged_by_email ? `${t('adminRestaurantMediaFlags.flaggedBy')} ${flag.flagged_by_email} · ` : ''}
                 {adminDateTime(flag.created_at)}
                 {flag.decided_by_email ? ` · ${t('adminRestaurantMediaFlags.decidedBy')} ${flag.decided_by_email}` : ''}
@@ -135,22 +135,22 @@ export default function RestaurantMediaFlags() {
               <div className="mt-3 flex flex-wrap gap-2">
                 {flag.status === 'open' && (
                   <>
-                    <button type="button" disabled={busy} onClick={() => setConfirm({ flag, action: 'dismiss', title: t('adminRestaurantMediaFlags.dismiss') })} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
+                    <button type="button" disabled={busy} onClick={() => setConfirm({ flag, action: 'dismiss', title: t('adminRestaurantMediaFlags.dismiss') })} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
                       {t('adminRestaurantMediaFlags.dismiss')}
                     </button>
-                    <button type="button" disabled={busy} onClick={() => setConfirm({ flag, action: 'remove', title: t('adminRestaurantMediaFlags.remove') })} className="rounded-lg bg-red-900/60 px-3 py-2 text-sm font-semibold text-fg-red-strong">
+                    <button type="button" disabled={busy} onClick={() => setConfirm({ flag, action: 'remove', title: t('adminRestaurantMediaFlags.remove') })} className="rounded-lg bg-red-500/16 px-3 py-2 text-sm font-semibold text-fg-red-strong">
                       {t('adminRestaurantMediaFlags.remove')}
                     </button>
                   </>
                 )}
                 {flag.media_status === 'hidden' && (
-                  <button type="button" disabled={busy} onClick={() => setConfirm({ flag, action: 'restore', title: t('adminRestaurantMediaFlags.restore') })} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
+                  <button type="button" disabled={busy} onClick={() => setConfirm({ flag, action: 'restore', title: t('adminRestaurantMediaFlags.restore') })} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
                     {t('adminRestaurantMediaFlags.restore')}
                   </button>
                 )}
               </div>
               {flag.media_status === 'hidden' && (
-                <p className="mt-2 text-xs text-gray-500">{t('adminRestaurantMediaFlags.restoreNote')}</p>
+                <p className="mt-2 text-xs text-fg-gray-muted">{t('adminRestaurantMediaFlags.restoreNote')}</p>
               )}
             </div>
           ))}

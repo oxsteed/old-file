@@ -47,11 +47,11 @@ export default function ReviewsList({ userId }) {
     if (loadFailed) {
       return (
         <div role="alert" className="text-center py-10">
-          <p className="text-sm text-gray-500 mb-4">{t('jobDetail.reviewsLoadFailed')}</p>
+          <p className="text-sm text-fg-gray-muted mb-4">{t('jobDetail.reviewsLoadFailed')}</p>
           <button
             type="button"
             onClick={() => fetchReviews(true)}
-            className="px-5 py-2.5 border border-gray-200 text-gray-600 text-sm font-medium rounded-xl hover:bg-gray-50 transition" data-track="ui.bb48ed4fdc.3"
+            className="px-5 py-2.5 border border-gray-200 text-fg-gray text-sm font-medium rounded-xl hover:bg-gray-50 transition" data-track="ui.bb48ed4fdc.3"
           >
             {t('common.retry')}
           </button>
@@ -87,7 +87,7 @@ export default function ReviewsList({ userId }) {
                 />
               ))}
             </div>
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-xs text-fg-gray-muted mt-1">
               {t('jobDetail.reviewCount', { count: totalReviews })}
             </p>
           </div>
@@ -102,7 +102,7 @@ export default function ReviewsList({ userId }) {
               return (
                 <div key={star}
                      className="flex items-center gap-2 text-xs">
-                  <span className="text-gray-500 w-6 text-end shrink-0">
+                  <span className="text-fg-gray-muted w-6 text-end shrink-0">
                     {star}
                   </span>
                   <Star size={10}
@@ -140,7 +140,7 @@ export default function ReviewsList({ userId }) {
       {hasMore && !loading && (
         <button
           onClick={() => fetchReviews(false)}
-          className="w-full py-3 border border-gray-200 text-gray-500
+          className="w-full py-3 border border-gray-200 text-fg-gray-muted
                      text-sm font-medium rounded-xl hover:bg-gray-50
                      transition flex items-center justify-center gap-2" data-track="ui.bb48ed4fdc.1"
         >
@@ -212,7 +212,7 @@ function ReviewCard({ review }) {
 
       {/* Body */}
       {review.body && (
-        <p className="text-sm text-gray-600 leading-relaxed">
+        <p className="text-sm text-fg-gray leading-relaxed">
           {review.body}
         </p>
       )}
@@ -224,7 +224,7 @@ function ReviewCard({ review }) {
 
       {/* Response from reviewee */}
       {review.response && (
-        <div className="mt-3 bg-orange-50 border border-orange-100
+        <div className="mt-3 bg-orange-50 border border-line-orange-100
                         rounded-lg p-3">
           <p className="text-xs font-semibold text-orange-700 mb-1">
             {t('jobDetail.responseFromOwner')}

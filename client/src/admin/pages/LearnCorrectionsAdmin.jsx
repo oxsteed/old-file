@@ -57,7 +57,7 @@ export default function LearnCorrectionsAdmin() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold">{t('adminLearnCorrectionsPage.title')}</h1>
-          <p className="text-sm text-gray-500">{t('adminLearnCorrectionsPage.subtitle')}</p>
+          <p className="text-sm text-fg-gray-muted">{t('adminLearnCorrectionsPage.subtitle')}</p>
         </div>
         <button
           type="button"
@@ -76,7 +76,7 @@ export default function LearnCorrectionsAdmin() {
             key={option}
             type="button"
             onClick={() => setStatus(option)}
-            className={`rounded-full border px-3 py-1 text-sm ${status === option ? 'bg-gray-900 text-white' : ''}`}
+            className={`rounded-full border px-3 py-1 text-sm ${status === option ? 'bg-surf-gray-900 text-fg-white' : ''}`}
           >
             {t(`adminLearnCorrectionsPage.status.${option}`)}
           </button>
@@ -85,9 +85,9 @@ export default function LearnCorrectionsAdmin() {
 
       {error && <AdminErrorState error={error} onRetry={reload} />}
       {decideError && <p role="alert" className="text-sm text-red-600">{decideError}</p>}
-      {loading && <p className="text-sm text-gray-500">{t('common.loading')}</p>}
+      {loading && <p className="text-sm text-fg-gray-muted">{t('common.loading')}</p>}
       {!loading && corrections.length === 0 && (
-        <p className="text-sm text-gray-500">{t('adminLearnCorrectionsPage.empty')}</p>
+        <p className="text-sm text-fg-gray-muted">{t('adminLearnCorrectionsPage.empty')}</p>
       )}
 
       <ul className="space-y-4">
@@ -99,14 +99,14 @@ export default function LearnCorrectionsAdmin() {
                 {t(`adminLearnCorrectionsPage.status.${correction.status}`)}
               </span>
             </div>
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-fg-gray">
               {correction.learnerDisplayName}
               {' · '}
               {new Date(correction.createdAt).toLocaleDateString()}
             </p>
             <p className="text-sm">{correction.reason}</p>
             {correction.decisionNote && (
-              <p className="text-sm text-gray-600">
+              <p className="text-sm text-fg-gray">
                 {t('adminLearnCorrectionsPage.decisionNote', { note: correction.decisionNote })}
               </p>
             )}
@@ -122,7 +122,7 @@ export default function LearnCorrectionsAdmin() {
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    className="rounded-md bg-green-600 px-3 py-2 text-sm text-white disabled:opacity-50"
+                    className="rounded-md bg-solid-green px-3 py-2 text-sm text-on-solid disabled:opacity-85"
                     disabled={deciding === correction.id}
                     onClick={() => handleDecide(correction.id, 'approved')}
                   >
@@ -130,7 +130,7 @@ export default function LearnCorrectionsAdmin() {
                   </button>
                   <button
                     type="button"
-                    className="rounded-md bg-red-600 px-3 py-2 text-sm text-white disabled:opacity-50"
+                    className="rounded-md bg-solid-red px-3 py-2 text-sm text-on-solid disabled:opacity-85"
                     disabled={deciding === correction.id}
                     onClick={() => handleDecide(correction.id, 'rejected')}
                   >

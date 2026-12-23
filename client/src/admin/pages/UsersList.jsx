@@ -76,7 +76,7 @@ function positiveQueryInt(value, fallback) {
 // Utilities
 // ---------------------------------------------------------------------------
 function activityInfo(lastLoginAt, t) {
-  if (!lastLoginAt) return { color: 'bg-gray-600', label: t('adminUsers.list.neverLoggedIn'), key: 'never' };
+  if (!lastLoginAt) return { color: 'bg-surf-gray-600', label: t('adminUsers.list.neverLoggedIn'), key: 'never' };
   const diffH = (Date.now() - new Date(lastLoginAt)) / 3_600_000;
   if (diffH < 1)   return { color: 'bg-green-400',  label: t('adminUsers.list.onlineRecently'), key: 'online' };
   if (diffH < 168) return { color: 'bg-yellow-400', label: t('adminUsers.list.activeThisWeek'), key: 'recent' };
@@ -190,10 +190,10 @@ function CreateUserModal({ onClose, onCreated }) {
         <div className="bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-2xl p-6 w-full max-w-md shadow-2xl"
           onClick={e => e.stopPropagation()}>
           <h3 className="font-bold text-gray-900 dark:text-white text-base mb-2">{t('adminUsers.list.createRequestFiledTitle')}</h3>
-          <p className="text-sm text-gray-600 dark:text-gray-400">{t('adminUsers.list.createRequestFiledBody')}</p>
+          <p className="text-sm text-fg-gray dark:text-gray-400">{t('adminUsers.list.createRequestFiledBody')}</p>
           <div className="flex gap-3 pt-4">
             <button type="button" onClick={onClose}
-              className="flex-1 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-sm font-semibold transition">
+              className="flex-1 px-4 py-2 bg-solid-orange hover:bg-solid-orange-hover text-on-solid rounded-lg text-sm font-semibold transition">
               {t('adminUsers.list.close')}
             </button>
           </div>
@@ -211,32 +211,32 @@ function CreateUserModal({ onClose, onCreated }) {
         onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5">
           <h3 className="font-bold text-gray-900 dark:text-white text-base">{t('adminUsers.list.createTitle')}</h3>
-          <button onClick={onClose} disabled={busy} aria-label={t('common.close', { defaultValue: 'Close' })} className="text-gray-500 hover:text-gray-900 dark:hover:text-white transition"><X size={18} aria-hidden="true" /></button>
+          <button onClick={onClose} disabled={busy} aria-label={t('common.close', { defaultValue: 'Close' })} className="text-fg-gray-muted hover:text-gray-900 dark:hover:text-white transition"><X size={18} aria-hidden="true" /></button>
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             {[['first_name', t('adminUsers.list.firstName')], ['last_name', t('adminUsers.list.lastName')]].map(([k, label]) => (
               <div key={k}>
-                <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">{label}</label>
+                <label className="block text-xs font-medium text-fg-gray dark:text-gray-400 mb-1">{label}</label>
                 <input required value={form[k]} onChange={e => set(k, e.target.value)}
-                  className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-orange-500" />
+                  className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500" />
               </div>
             ))}
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">{t('adminUsers.list.email')}</label>
+            <label className="block text-xs font-medium text-fg-gray dark:text-gray-400 mb-1">{t('adminUsers.list.email')}</label>
             <input type="email" required value={form.email} onChange={e => set('email', e.target.value)}
-              className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-orange-500" />
+              className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500" />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">{t('adminUsers.list.password')} <span className="text-gray-600">{t('adminUsers.list.minChars')}</span></label>
+            <label className="block text-xs font-medium text-fg-gray dark:text-gray-400 mb-1">{t('adminUsers.list.password')} <span className="text-fg-gray">{t('adminUsers.list.minChars')}</span></label>
             <input type="password" required minLength={8} value={form.password} onChange={e => set('password', e.target.value)}
-              className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-orange-500" />
+              className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500" />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">{t('adminUsers.list.accountType')}</label>
+            <label className="block text-xs font-medium text-fg-gray dark:text-gray-400 mb-1">{t('adminUsers.list.accountType')}</label>
             <select value={form.account_type} onChange={e => set('account_type', e.target.value)}
-              className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-700 dark:text-gray-300 focus:outline-none focus:border-orange-500">
+              className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-700 dark:text-gray-300 focus:outline-none focus:border-line-orange-500">
               {QUICK_CREATE_ACCOUNT_TYPES.map((accountType) => (
                 <option key={accountType.value} value={accountType.value}>
                   {t(`adminUsers.list.accountTypes.${accountType.value}`)}
@@ -247,11 +247,11 @@ function CreateUserModal({ onClose, onCreated }) {
           {error && <p className="text-fg-red-muted text-xs">{error}</p>}
           <div className="flex gap-3 pt-1">
             <button type="button" onClick={onClose} disabled={busy}
-              className="flex-1 px-4 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm font-medium hover:bg-gray-200 dark:hover:bg-gray-700 transition disabled:opacity-50">
+              className="flex-1 px-4 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm font-medium hover:bg-gray-200 dark:hover:bg-gray-700 transition disabled:opacity-85">
               {t('adminUsers.list.cancel')}
             </button>
             <button type="submit" disabled={busy}
-              className="flex-1 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-sm font-semibold transition disabled:opacity-50">
+              className="flex-1 px-4 py-2 bg-solid-orange hover:bg-solid-orange-hover text-on-solid rounded-lg text-sm font-semibold transition disabled:opacity-85">
               {busy ? t('adminUsers.list.creating') : t('adminUsers.list.createUser')}
             </button>
           </div>
@@ -296,7 +296,7 @@ function TotpStepUpDialog({ open, verifying, error, onSubmit, onCancel }) {
           <form onSubmit={(e) => { e.preventDefault(); if (code.trim() && !verifying) onSubmit(code.trim()); }}>
             <div className="px-6 py-5">
               <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{t('adminUsers.list.resetStepupTitle')}</h3>
-              <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('adminUsers.list.resetStepupBody')}</p>
+              <p className="mt-2 text-sm text-fg-gray dark:text-gray-400">{t('adminUsers.list.resetStepupBody')}</p>
               <label className="mt-4 block">
                 <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">{t('adminUsers.list.resetStepupCode')}</span>
                 <input
@@ -306,14 +306,14 @@ function TotpStepUpDialog({ open, verifying, error, onSubmit, onCancel }) {
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   disabled={verifying}
-                  className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2.5 font-mono text-sm text-gray-900 dark:text-white outline-none focus:border-orange-400"
+                  className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2.5 font-mono text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400"
                 />
               </label>
               {error && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
             </div>
             <div className="flex justify-end gap-3 px-6 py-4 bg-gray-50 dark:bg-gray-900">
-              <button type="button" onClick={onCancel} disabled={verifying} className="rounded-lg border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50">{t('adminUsers.list.resetStepupCancel')}</button>
-              <button type="submit" disabled={verifying || !code.trim()} className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-500 disabled:opacity-50">{t('adminUsers.list.resetStepupVerify')}</button>
+              <button type="button" onClick={onCancel} disabled={verifying} className="rounded-lg border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85">{t('adminUsers.list.resetStepupCancel')}</button>
+              <button type="submit" disabled={verifying || !code.trim()} className="rounded-lg bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85">{t('adminUsers.list.resetStepupVerify')}</button>
             </div>
           </form>
         </div>
@@ -417,28 +417,28 @@ function ResetPasswordModal({ user, onClose }) {
           <h3 className="font-bold text-gray-900 dark:text-white text-sm flex items-center gap-2">
             <Key size={15} className="text-fg-orange-muted" /> {t('adminUsers.list.resetPassword')}
           </h3>
-          <button onClick={onClose} aria-label={t('common.close', { defaultValue: 'Close' })} className="text-gray-500 hover:text-gray-900 dark:hover:text-white transition"><X size={16} aria-hidden="true" /></button>
+          <button onClick={onClose} aria-label={t('common.close', { defaultValue: 'Close' })} className="text-fg-gray-muted hover:text-gray-900 dark:hover:text-white transition"><X size={16} aria-hidden="true" /></button>
         </div>
         {done ? (
           <div className="text-center py-4">
             <CheckCircle size={32} className="text-fg-green-muted mx-auto mb-2" aria-hidden="true" />
             <p className="text-gray-900 dark:text-white text-sm font-medium">{t('adminUsers.list.resetSuccess')}</p>
-            <p className="text-gray-600 dark:text-gray-400 text-xs mt-1">{t('adminUsers.list.sessionsInvalidated', { name: user.first_name })}</p>
-            <button onClick={onClose} className="mt-4 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg text-sm hover:bg-gray-600 transition">{t('common.close', { defaultValue: 'Close' })}</button>
+            <p className="text-fg-gray dark:text-gray-400 text-xs mt-1">{t('adminUsers.list.sessionsInvalidated', { name: user.first_name })}</p>
+            <button onClick={onClose} className="mt-4 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg text-sm hover:bg-surf-gray-600 transition">{t('common.close', { defaultValue: 'Close' })}</button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
-            <p className="text-gray-600 dark:text-gray-400 text-xs">{t('adminUsers.list.settingPassword', { name: `${user.first_name} ${user.last_name}` })}</p>
+            <p className="text-fg-gray dark:text-gray-400 text-xs">{t('adminUsers.list.settingPassword', { name: `${user.first_name} ${user.last_name}` })}</p>
             <div>
-              <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">{t('adminUsers.list.newPassword')} <span className="text-gray-600">{t('adminUsers.list.minChars')}</span></label>
+              <label className="block text-xs font-medium text-fg-gray dark:text-gray-400 mb-1">{t('adminUsers.list.newPassword')} <span className="text-fg-gray">{t('adminUsers.list.minChars')}</span></label>
               <input type="password" required minLength={8} value={pw} onChange={e => setPw(e.target.value)}
-                className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-orange-500" />
+                className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-line-orange-500" />
             </div>
             {targetIsAdmin ? (
               <div>
                 <input type="text" required maxLength={500} value={reason} onChange={e => setReason(e.target.value)}
                   placeholder={t('admin.setPasswordReasonPlaceholder')}
-                  className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-orange-500" />
+                  className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-line-orange-500" />
               </div>
             ) : null}
             {err && (
@@ -453,11 +453,11 @@ function ResetPasswordModal({ user, onClose }) {
             )}
             <div className="flex gap-3">
               <button type="button" onClick={onClose} disabled={busy}
-                className="flex-1 px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm hover:bg-gray-200 dark:hover:bg-gray-700 transition disabled:opacity-50">
+                className="flex-1 px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm hover:bg-gray-200 dark:hover:bg-gray-700 transition disabled:opacity-85">
                 {t('adminUsers.list.cancel')}
               </button>
               <button type="submit" disabled={busy || pw.length < 8}
-                className="flex-1 px-3 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-sm font-semibold transition disabled:opacity-50">
+                className="flex-1 px-3 py-2 bg-solid-orange hover:bg-solid-orange-hover text-on-solid rounded-lg text-sm font-semibold transition disabled:opacity-85">
                 {busy ? t('adminUsers.list.resetting') : t('adminUsers.list.reset')}
               </button>
             </div>
@@ -491,7 +491,7 @@ function QuickActionsMenu({ user, isSuper, canMessage, onMessage, onToggleBan, o
       {confirmDialog}
       <button onClick={() => setOpen(o => !o)} disabled={busy}
         aria-label={t('common.moreActions', { defaultValue: 'More actions' })}
-        className="p-1.5 rounded-lg text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition disabled:opacity-40">
+        className="p-1.5 rounded-lg text-fg-gray-muted hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition disabled:opacity-85">
         <MoreHorizontal size={15} aria-hidden="true" />
       </button>
       {open && (
@@ -524,19 +524,19 @@ function QuickActionsMenu({ user, isSuper, canMessage, onMessage, onToggleBan, o
                   setBusy(false);
                 }
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-left rounded-lg text-fg-orange hover:bg-orange-900/25 transition"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-left rounded-lg text-fg-orange hover:bg-orange-500/13 transition"
             >
               <RotateCcw size={13} /> {t('adminUsers.list.cancelDeletion')}
             </button>
           )}
           <button onClick={doToggleBan}
             className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs text-left rounded-lg transition
-              ${user.is_active ? 'text-fg-red-muted hover:bg-red-900/30' : 'text-fg-green-muted hover:bg-green-900/30'}`}>
+              ${user.is_active ? 'text-fg-red-muted hover:bg-red-500/12' : 'text-fg-green-muted hover:bg-green-500/12'}`}>
             {user.is_active ? <><Ban size={13} /> {t('adminUsers.list.suspend')}</> : <><CheckCircle size={13} /> {t('adminUsers.list.reactivate')}</>}
           </button>
           {isSuper && (
             <button onClick={() => { setOpen(false); onResetPw(user); }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-left rounded-lg text-fg-orange-muted hover:bg-orange-900/20 transition">
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-left rounded-lg text-fg-orange-muted hover:bg-orange-500/11 transition">
               <Key size={13} /> {t('adminUsers.list.resetPasswordAction')}
             </button>
           )}
@@ -552,7 +552,7 @@ function QuickActionsMenu({ user, isSuper, canMessage, onMessage, onToggleBan, o
 function StatsBar({ summary, t, onSelectStatus }) {
   if (!summary) return null;
   const stats = [
-    { label: t('adminUsers.list.totalUsers'), value: adminNumber(summary.total), color: 'text-white' },
+    { label: t('adminUsers.list.totalUsers'), value: adminNumber(summary.total), color: 'text-fg-white' },
     { label: t('adminUsers.list.active'), value: adminNumber(summary.active), color: 'text-fg-green-muted' },
     { label: t('adminUsers.list.suspended'), value: adminNumber(summary.suspended), color: 'text-fg-red-muted' },
     { label: t('adminUsers.list.helpers'), value: adminNumber(summary.helpers), color: 'text-fg-orange-muted' },
@@ -574,7 +574,7 @@ function StatsBar({ summary, t, onSelectStatus }) {
         {stats.map(({ label, value, color }) => (
           <div key={label} className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl px-3 py-3 text-center">
             <p className={`text-lg font-bold ${color}`}>{value}</p>
-            <p className="text-gray-500 text-xs mt-0.5">{label}</p>
+            <p className="text-fg-gray-muted text-xs mt-0.5">{label}</p>
           </div>
         ))}
       </div>
@@ -582,13 +582,13 @@ function StatsBar({ summary, t, onSelectStatus }) {
         {splitStats.map(({ key, value }) => (
           <button key={key} type="button" onClick={() => onSelectStatus?.(key)}
             title={t('adminUsers.list.statusLabels.' + key)}
-            className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl px-3 py-2 text-center hover:border-orange-500 transition">
+            className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl px-3 py-2 text-center hover:border-line-orange-500 transition">
             <p className="text-base font-bold text-fg-red-muted">{value}</p>
-            <p className="text-gray-500 text-xs mt-0.5">{t('adminUsers.list.statusLabels.' + key)}</p>
+            <p className="text-fg-gray-muted text-xs mt-0.5">{t('adminUsers.list.statusLabels.' + key)}</p>
           </button>
         ))}
       </div>
-      <p className="text-gray-500 text-xs mt-2">{t('adminUsers.list.summaryCacheNote')}</p>
+      <p className="text-fg-gray-muted text-xs mt-2">{t('adminUsers.list.summaryCacheNote')}</p>
     </div>
   );
 }
@@ -602,7 +602,7 @@ function SortHeader({ col, label, currentSort, currentOrder, onSort }) {
     <th className="px-4 py-3 text-left">
       <button onClick={() => onSort(col)}
         className={`flex items-center gap-1 text-xs uppercase tracking-wider font-semibold transition
-          ${active ? 'text-fg-orange-muted' : 'text-gray-600 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'}`}>
+          ${active ? 'text-fg-orange-muted' : 'text-fg-gray dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'}`}>
         {label}
         <span className="ml-0.5">
           {active
@@ -892,8 +892,8 @@ export default function UsersList() {
       {/* ── Toast ── */}
       {toastMsg && (
         <div className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-xl shadow-2xl text-sm font-medium transition-all
-          ${toastMsg.type === 'error' ? 'bg-red-900 text-fg-red-strong border border-red-700'
-                                      : 'bg-green-900 text-fg-green-strong border border-green-700'}`}>
+          ${toastMsg.type === 'error' ? 'bg-surf-red-900 text-fg-red-strong border border-line-red-700'
+                                      : 'bg-surf-green-900 text-fg-green-strong border border-line-green-700'}`}>
           {toastMsg.text}
         </div>
       )}
@@ -902,25 +902,25 @@ export default function UsersList() {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('adminUsers.list.title')}</h1>
-          <p className="text-gray-600 dark:text-gray-400 text-sm mt-0.5">{t('adminUsers.list.matchingFilters', { count: adminNumber(total) })}</p>
-          {lastUpdated && <p className="mt-1 text-xs text-gray-600">{t('adminUsers.list.updated', { time: lastUpdated.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) })}</p>}
+          <p className="text-fg-gray dark:text-gray-400 text-sm mt-0.5">{t('adminUsers.list.matchingFilters', { count: adminNumber(total) })}</p>
+          {lastUpdated && <p className="mt-1 text-xs text-fg-gray">{t('adminUsers.list.updated', { time: lastUpdated.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) })}</p>}
         </div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={fetchUsers} disabled={loading}
-            className="flex items-center gap-2 px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition disabled:opacity-50"
+            className="flex items-center gap-2 px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition disabled:opacity-85"
             title={t('common.refresh', { defaultValue: 'Refresh' })}
             aria-label={t('common.refresh', { defaultValue: 'Refresh' })}>
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} aria-hidden="true" /> {t('adminUsers.list.refresh')}
           </button>
           {isSuper && (
             <button onClick={() => setShowCreate(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold rounded-lg transition">
+              className="flex items-center gap-2 px-4 py-2 bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold rounded-lg transition">
               <UserPlus size={15} /> {t('adminUsers.list.createUser')}
             </button>
           )}
           {(isSuper || canExport) && (
             <button onClick={handleExport}
-              className="flex items-center gap-2 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-sm font-medium rounded-lg hover:bg-gray-600 transition">
+              className="flex items-center gap-2 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-sm font-medium rounded-lg hover:bg-surf-gray-600 transition">
               <Download size={15} /> {t('adminUsers.list.exportCsv')}
             </button>
           )}
@@ -928,9 +928,9 @@ export default function UsersList() {
       </div>
 
       {error && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-red-500/65 bg-red-500/10 px-4 py-3 text-sm text-fg-red">
           <span>{error?.response?.data?.error || error?.message || t('adminUsers.list.unavailable')}</span>
-          <button type="button" onClick={fetchUsers} disabled={loading} className="rounded-lg border border-red-400/30 px-3 py-1.5 text-xs font-semibold hover:bg-red-500/10 disabled:opacity-50">{t('adminUsers.list.tryAgain')}</button>
+          <button type="button" onClick={fetchUsers} disabled={loading} className="rounded-lg border border-line-red-400/65 px-3 py-1.5 text-xs font-semibold hover:bg-red-500/10 disabled:opacity-85">{t('adminUsers.list.tryAgain')}</button>
         </div>
       )}
 
@@ -958,10 +958,10 @@ export default function UsersList() {
 
         {/* Location */}
         <div className="relative min-w-40">
-          <MapPin size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
+          <MapPin size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-gray-muted" />
           <input type="text" placeholder={t('adminUsers.list.locationPlaceholder')}
             value={filters.location} onChange={e => update('location', e.target.value)}
-            className="w-full pl-8 pr-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-orange-500" />
+            className="w-full pl-8 pr-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500" />
         </div>
 
         {/* Role / Plan dropdowns */}
@@ -970,7 +970,7 @@ export default function UsersList() {
           { key: 'plan', options: PLANS, label: t('adminUsers.list.allPlans') },
         ].map(({ key, options, label }) => (
           <select key={key} value={filters[key]} onChange={e => update(key, e.target.value)}
-            className="px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-700 dark:text-gray-300 focus:outline-none focus:border-orange-500">
+            className="px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-700 dark:text-gray-300 focus:outline-none focus:border-line-orange-500">
             <option value="">{label}</option>
             {options.filter(Boolean).map(o => <option key={o} value={o} className="capitalize">{o}</option>)}
           </select>
@@ -978,7 +978,7 @@ export default function UsersList() {
 
         {/* Status: translated labels (Dec 1 audit batch B1, D-1132) */}
         <select value={filters.status} onChange={e => update('status', e.target.value)}
-          className="px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-700 dark:text-gray-300 focus:outline-none focus:border-orange-500">
+          className="px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-700 dark:text-gray-300 focus:outline-none focus:border-line-orange-500">
           <option value="">{t('adminUsers.list.allStatus')}</option>
           {STATUSES.filter(Boolean).map(o => (
             <option key={o} value={o}>{o === 'active' ? t('adminUsers.list.active') : t('adminUsers.list.statusLabels.' + o)}</option>
@@ -988,7 +988,7 @@ export default function UsersList() {
         {/* Verified: identity OR background verified (dashboard stats parity) */}
         <select value={filters.verified} onChange={e => update('verified', e.target.value)}
           aria-label={t('adminUsers.list.verified')}
-          className="px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-700 dark:text-gray-300 focus:outline-none focus:border-orange-500">
+          className="px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-700 dark:text-gray-300 focus:outline-none focus:border-line-orange-500">
           <option value="">{t('adminUsers.list.allVerified')}</option>
           <option value="true">{t('common.yes')}</option>
           <option value="false">{t('common.no')}</option>
@@ -996,31 +996,31 @@ export default function UsersList() {
 
         {/* Sort by */}
         <select value={filters.sort} onChange={e => onSort(e.target.value)}
-          className="px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-700 dark:text-gray-300 focus:outline-none focus:border-orange-500">
+          className="px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-700 dark:text-gray-300 focus:outline-none focus:border-line-orange-500">
           {SORT_COLS.map(c => <option key={c.key} value={c.key}>{t('adminUsers.list.sortBy', { label: t(`adminUsers.list.sort.${c.key}`) })}</option>)}
         </select>
 
         {/* Page size */}
         <select value={filters.limit} onChange={e => update('limit', Number(e.target.value))}
-          className="px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-700 dark:text-gray-300 focus:outline-none focus:border-orange-500">
+          className="px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-700 dark:text-gray-300 focus:outline-none focus:border-line-orange-500">
           {PAGE_SIZES.map(n => <option key={n} value={n}>{t('adminUsers.list.perPage', { count: n })}</option>)}
         </select>
       </div>
 
       {/* ── Bulk Actions ── */}
       {someSelected && (
-        <div className="flex items-center gap-3 mb-3 px-4 py-2.5 bg-orange-500/10 border border-orange-500/30 rounded-xl">
+        <div className="flex items-center gap-3 mb-3 px-4 py-2.5 bg-orange-500/10 border border-line-orange-500/65 rounded-xl">
           <span className="text-fg-orange text-sm font-medium">{t('adminUsers.list.selected', { count: selected.size })}</span>
           <button onClick={() => openBulkBan(true)} disabled={bulkBusy}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-red-900/50 text-fg-red rounded-lg text-xs font-medium hover:bg-red-900 transition disabled:opacity-50">
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-red-500/15 text-fg-red rounded-lg text-xs font-medium hover:bg-surf-red-900 transition disabled:opacity-85">
             <Ban size={12} /> {t('adminUsers.list.suspendSelected')}
           </button>
           <button onClick={() => openBulkBan(false)} disabled={bulkBusy}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-green-900/50 text-fg-green rounded-lg text-xs font-medium hover:bg-green-900 transition disabled:opacity-50">
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-green-500/15 text-fg-green rounded-lg text-xs font-medium hover:bg-surf-green-900 transition disabled:opacity-85">
             <CheckCircle size={12} /> {t('adminUsers.list.reactivateSelected')}
           </button>
           <button onClick={() => setSelected(new Set())}
-            className="ml-auto text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition">
+            className="ml-auto text-fg-gray-muted hover:text-gray-700 dark:hover:text-gray-300 transition">
             <X size={14} />
           </button>
         </div>
@@ -1036,30 +1036,30 @@ export default function UsersList() {
                 <th className="px-4 py-3 w-8">
                   <button onClick={toggleAll}
                     aria-label={allSelected ? t('common.clearSelection', { defaultValue: 'Clear selection' }) : t('common.selectAll', { defaultValue: 'Select all users on this page' })}
-                    className="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition">
+                    className="text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition">
                     {allSelected
                       ? <div className="w-4 h-4 rounded bg-orange-500 flex items-center justify-center"><div className="w-2.5 h-0.5 bg-white rounded" /></div>
                       : <div className="w-4 h-4 rounded border border-gray-300 dark:border-gray-600" />}
                   </button>
                 </th>
                 <SortHeader col="first_name" label={t('adminUsers.list.user')} currentSort={filters.sort} currentOrder={filters.order} onSort={onSort} />
-                <th className="px-4 py-3 text-left text-xs uppercase tracking-wider font-semibold text-gray-600 dark:text-gray-400">{t('adminUsers.list.location')}</th>
-                <th className="px-4 py-3 text-left text-xs uppercase tracking-wider font-semibold text-gray-600 dark:text-gray-400">{t('adminUsers.list.role')}</th>
-                <th className="px-4 py-3 text-left text-xs uppercase tracking-wider font-semibold text-gray-600 dark:text-gray-400">{t('adminUsers.list.plan')}</th>
+                <th className="px-4 py-3 text-left text-xs uppercase tracking-wider font-semibold text-fg-gray dark:text-gray-400">{t('adminUsers.list.location')}</th>
+                <th className="px-4 py-3 text-left text-xs uppercase tracking-wider font-semibold text-fg-gray dark:text-gray-400">{t('adminUsers.list.role')}</th>
+                <th className="px-4 py-3 text-left text-xs uppercase tracking-wider font-semibold text-fg-gray dark:text-gray-400">{t('adminUsers.list.plan')}</th>
                 <SortHeader col="avg_rating" label={t('adminUsers.list.rating')} currentSort={filters.sort} currentOrder={filters.order} onSort={onSort} />
-                <th className="px-4 py-3 text-left text-xs uppercase tracking-wider font-semibold text-gray-600 dark:text-gray-400">{t('adminUsers.list.jobs')}</th>
-                <th className="px-4 py-3 text-left text-xs uppercase tracking-wider font-semibold text-gray-600 dark:text-gray-400">{t('adminUsers.list.verified')}</th>
-                <th className="px-4 py-3 text-left text-xs uppercase tracking-wider font-semibold text-gray-600 dark:text-gray-400">{t('adminUsers.list.status')}</th>
+                <th className="px-4 py-3 text-left text-xs uppercase tracking-wider font-semibold text-fg-gray dark:text-gray-400">{t('adminUsers.list.jobs')}</th>
+                <th className="px-4 py-3 text-left text-xs uppercase tracking-wider font-semibold text-fg-gray dark:text-gray-400">{t('adminUsers.list.verified')}</th>
+                <th className="px-4 py-3 text-left text-xs uppercase tracking-wider font-semibold text-fg-gray dark:text-gray-400">{t('adminUsers.list.status')}</th>
                 <SortHeader col="created_at" label={t('adminUsers.list.joined')} currentSort={filters.sort} currentOrder={filters.order} onSort={onSort} />
                 <SortHeader col="last_login_at" label={t('adminUsers.list.lastActive')} currentSort={filters.sort} currentOrder={filters.order} onSort={onSort} />
                 <th className="px-4 py-3 w-10" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-700/50">
+            <tbody className="divide-y divide-line-gray-700/80">
               {loading ? (
-                <tr><td colSpan={12} className="px-4 py-12 text-center text-gray-500">{t('adminUsers.list.loading')}</td></tr>
+                <tr><td colSpan={12} className="px-4 py-12 text-center text-fg-gray-muted">{t('adminUsers.list.loading')}</td></tr>
               ) : users.length === 0 ? (
-                <tr><td colSpan={12} className="px-4 py-12 text-center text-gray-500">{error ? t('adminUsers.list.unavailable') : t('adminUsers.list.noUsers')}</td></tr>
+                <tr><td colSpan={12} className="px-4 py-12 text-center text-fg-gray-muted">{error ? t('adminUsers.list.unavailable') : t('adminUsers.list.noUsers')}</td></tr>
               ) : users.map(user => {
                 const activity = activityInfo(user.last_login_at, t);
                 const isSelected = selected.has(user.id);
@@ -1069,7 +1069,7 @@ export default function UsersList() {
 
                     {/* Checkbox */}
                     <td className="px-4 py-3">
-                      <button onClick={() => toggleOne(user.id)} aria-label={isSelected ? `Deselect ${user.first_name} ${user.last_name}` : `Select ${user.first_name} ${user.last_name}`} className="text-gray-600 dark:text-gray-400 hover:text-fg-orange-muted transition">
+                      <button onClick={() => toggleOne(user.id)} aria-label={isSelected ? `Deselect ${user.first_name} ${user.last_name}` : `Select ${user.first_name} ${user.last_name}`} className="text-fg-gray dark:text-gray-400 hover:text-fg-orange-muted transition">
                         {isSelected
                           ? <div className="w-4 h-4 rounded bg-orange-500 flex items-center justify-center"><div className="w-2.5 h-0.5 bg-white rounded" /></div>
                           : <div className="w-4 h-4 rounded border border-gray-300 dark:border-gray-600" />}
@@ -1090,7 +1090,7 @@ export default function UsersList() {
                             className="font-medium text-gray-900 dark:text-white text-sm hover:text-fg-orange transition truncate block">
                             {user.first_name} {user.last_name}
                           </Link>
-                          <p className="text-xs text-gray-600 dark:text-gray-400 truncate">{user.email}</p>
+                          <p className="text-xs text-fg-gray dark:text-gray-400 truncate">{user.email}</p>
                         </div>
                       </div>
                     </td>
@@ -1099,13 +1099,13 @@ export default function UsersList() {
                     <td className="px-4 py-3">
                       {user.city || user.state ? (
                         <div className="flex items-center gap-1 text-gray-700 dark:text-gray-300 text-xs">
-                          <MapPin size={11} className="text-gray-500 flex-shrink-0" />
+                          <MapPin size={11} className="text-fg-gray-muted flex-shrink-0" />
                           <span className="truncate max-w-28">
                             {[user.city, user.state].filter(Boolean).join(', ')}
                           </span>
                         </div>
                       ) : (
-                        <span className="text-gray-600 text-xs">-</span>
+                        <span className="text-fg-gray text-xs">-</span>
                       )}
                     </td>
 
@@ -1120,12 +1120,12 @@ export default function UsersList() {
                     <td className="px-4 py-3">
                       {user.plan_slug ? (
                         <span className={`px-2 py-0.5 rounded-full text-xs font-medium capitalize ${
-                          user.plan_slug === 'elite'  ? 'bg-purple-900 text-fg-purple' :
-                          user.plan_slug === 'pro'    ? 'bg-blue-900 text-fg-blue'   :
-                          user.plan_slug === 'broker' ? 'bg-indigo-900 text-fg-indigo' :
-                                                        'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400'
+                          user.plan_slug === 'elite'  ? 'bg-surf-purple-900 text-fg-purple' :
+                          user.plan_slug === 'pro'    ? 'bg-surf-blue-900 text-fg-blue'   :
+                          user.plan_slug === 'broker' ? 'bg-surf-indigo-900 text-fg-indigo' :
+                                                        'bg-gray-200 dark:bg-gray-700 text-fg-gray dark:text-gray-400'
                         }`}>{user.plan_slug}</span>
-                      ) : <span className="text-gray-600 text-xs">{t('adminUsers.list.free')}</span>}
+                      ) : <span className="text-fg-gray text-xs">{t('adminUsers.list.free')}</span>}
                     </td>
 
                     {/* Rating */}
@@ -1135,16 +1135,16 @@ export default function UsersList() {
                           <Star size={11} className="text-fg-yellow-muted fill-yellow-400" />
                           <span className="text-gray-700 dark:text-gray-300 text-xs">{parseFloat(user.avg_rating).toFixed(1)}</span>
                           {user.total_reviews > 0 && (
-                            <span className="text-gray-600 text-xs">({user.total_reviews})</span>
+                            <span className="text-fg-gray text-xs">({user.total_reviews})</span>
                           )}
                         </div>
-                      ) : <span className="text-gray-600 text-xs">-</span>}
+                      ) : <span className="text-fg-gray text-xs">-</span>}
                     </td>
 
                     {/* Jobs */}
                     <td className="px-4 py-3 text-gray-700 dark:text-gray-300 text-xs whitespace-nowrap">
                       <span title={t('adminUsers.list.posted')}>{user.jobs_posted ?? 0}</span>
-                      <span className="text-gray-600 mx-1">/</span>
+                      <span className="text-fg-gray mx-1">/</span>
                       <span title={t('adminUsers.list.completedAsHelper')}>{user.jobs_completed_as_helper ?? 0}</span>
                     </td>
 
@@ -1167,7 +1167,7 @@ export default function UsersList() {
                           </span>
                         )}
                         {!user.email_verified && !user.is_identity_verified && !user.is_background_checked && (
-                          <span className="text-gray-600 text-xs">-</span>
+                          <span className="text-fg-gray text-xs">-</span>
                         )}
                       </div>
                     </td>
@@ -1175,12 +1175,12 @@ export default function UsersList() {
                     {/* Status */}
                     <td className="px-4 py-3">
                       {user.deletion_scheduled_at && !user.deleted_at ? (
-                        <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-orange-900/50 text-fg-orange-muted border border-orange-500/30" title={`Deletion scheduled: ${adminDate(user.deletion_scheduled_at)}`}>
+                        <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-orange-500/15 text-fg-orange-muted border border-line-orange-500/65" title={`Deletion scheduled: ${adminDate(user.deletion_scheduled_at)}`}>
                           {user.deletion_type === 'self' ? t('adminUsers.list.selfDeleted') : t('adminUsers.list.pendingDeletion')}
                         </span>
                       ) : (
                         <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                          user.is_active ? 'bg-green-900 text-fg-green-muted' : 'bg-red-900 text-fg-red-muted'
+                          user.is_active ? 'bg-surf-green-900 text-fg-green-muted' : 'bg-surf-red-900 text-fg-red-muted'
                         }`}>
                           {user.is_active ? t('adminUsers.list.active') : t('adminUsers.list.statusLabels.' + userStatusKey(user))}
                         </span>
@@ -1188,14 +1188,14 @@ export default function UsersList() {
                     </td>
 
                     {/* Joined */}
-                    <td className="px-4 py-3 text-gray-600 dark:text-gray-400 text-xs whitespace-nowrap">
+                    <td className="px-4 py-3 text-fg-gray dark:text-gray-400 text-xs whitespace-nowrap">
                       {fmtDate(user.created_at)}
                     </td>
 
                     {/* Last Active */}
-                    <td className="px-4 py-3 text-gray-600 dark:text-gray-400 text-xs whitespace-nowrap">
+                    <td className="px-4 py-3 text-fg-gray dark:text-gray-400 text-xs whitespace-nowrap">
                       <span title={user.last_login_at ? adminDateTime(user.last_login_at) : t('adminUsers.list.never')}>
-                        {user.last_login_at ? fmtRelative(user.last_login_at, t) : <span className="text-gray-600">{t('adminUsers.list.never')}</span>}
+                        {user.last_login_at ? fmtRelative(user.last_login_at, t) : <span className="text-fg-gray">{t('adminUsers.list.never')}</span>}
                       </span>
                     </td>
 
@@ -1222,16 +1222,16 @@ export default function UsersList() {
         {/* ── Pagination ── */}
         {pages > 0 && (
           <div className="flex items-center justify-between px-4 py-3 border-t border-gray-300 dark:border-gray-700">
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-fg-gray-muted">
               {t('adminUsers.list.pageSummary', { page: filters.page, pages, count: adminNumber(total) })}
             </p>
             <div className="flex items-center gap-1">
               <button onClick={() => setPage(1)} disabled={filters.page <= 1}
                 aria-label={t('common.firstPage', { defaultValue: 'First page' })}
-                className="px-2 py-1.5 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-xs rounded-lg disabled:opacity-40 hover:bg-gray-600 transition">«</button>
+                className="px-2 py-1.5 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-xs rounded-lg disabled:opacity-85 hover:bg-surf-gray-600 transition">«</button>
               <button onClick={() => setPage(Math.max(1, filters.page - 1))} disabled={filters.page <= 1}
                 aria-label={t('common.previous', { defaultValue: 'Previous page' })}
-                className="px-3 py-1.5 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-xs rounded-lg disabled:opacity-40 hover:bg-gray-600 transition">{t('adminUsers.list.previous')}</button>
+                className="px-3 py-1.5 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-xs rounded-lg disabled:opacity-85 hover:bg-surf-gray-600 transition">{t('adminUsers.list.previous')}</button>
 
               {/* Page number pills */}
               {Array.from({ length: Math.min(5, pages) }, (_, i) => {
@@ -1246,18 +1246,18 @@ export default function UsersList() {
                     aria-current={p === filters.page ? 'page' : undefined}
                     className={`px-3 py-1.5 text-xs rounded-lg transition ${
                       p === filters.page
-                        ? 'bg-orange-500 text-white font-semibold'
-                        : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-600'
+                        ? 'bg-solid-orange text-on-solid font-semibold'
+                        : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-surf-gray-600'
                     }`}>{p}</button>
                 );
               })}
 
               <button onClick={() => setPage(Math.min(pages, filters.page + 1))} disabled={filters.page >= pages}
                 aria-label={t('common.next', { defaultValue: 'Next page' })}
-                className="px-3 py-1.5 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-xs rounded-lg disabled:opacity-40 hover:bg-gray-600 transition">{t('adminUsers.list.next')}</button>
+                className="px-3 py-1.5 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-xs rounded-lg disabled:opacity-85 hover:bg-surf-gray-600 transition">{t('adminUsers.list.next')}</button>
               <button onClick={() => setPage(pages)} disabled={filters.page >= pages}
                 aria-label={t('common.lastPage', { defaultValue: 'Last page' })}
-                className="px-2 py-1.5 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-xs rounded-lg disabled:opacity-40 hover:bg-gray-600 transition">»</button>
+                className="px-2 py-1.5 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-xs rounded-lg disabled:opacity-85 hover:bg-surf-gray-600 transition">»</button>
             </div>
           </div>
         )}
@@ -1271,25 +1271,25 @@ export default function UsersList() {
               <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2 text-sm">
                 <MessageSquare size={15} className="text-fg-blue-muted" /> {t('adminUsers.list.messageTitle', { name: msgTarget.first_name })}
               </h2>
-              <button onClick={closeMessage} aria-label={t('common.close', { defaultValue: 'Close' })} className="text-gray-500 hover:text-gray-900 dark:hover:text-white transition p-1"><X size={15} aria-hidden="true" /></button>
+              <button onClick={closeMessage} aria-label={t('common.close', { defaultValue: 'Close' })} className="text-fg-gray-muted hover:text-gray-900 dark:hover:text-white transition p-1"><X size={15} aria-hidden="true" /></button>
             </div>
             <form onSubmit={handleSendMessage} className="p-5">
-              <p className="text-xs text-gray-600 dark:text-gray-400 mb-3">
+              <p className="text-xs text-fg-gray dark:text-gray-400 mb-3">
                 {t('adminUsers.list.messageAudit', { name: msgTarget.first_name })}
               </p>
               <textarea autoFocus required rows={5} maxLength={4000} value={msgText}
                 onChange={e => setMsgText(e.target.value)}
                 placeholder={t('adminUsers.list.messagePlaceholder', { name: msgTarget.first_name })}
-                className="w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 resize-none" />
+                className="w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-blue-500 resize-none" />
               <div className="flex justify-between items-center mt-4">
-                <span className="text-xs text-gray-500">{msgText.length} / 4000</span>
+                <span className="text-xs text-fg-gray-muted">{msgText.length} / 4000</span>
                 <div className="flex gap-2">
                   <button type="button" onClick={closeMessage} disabled={msgSending}
-                    className="px-4 py-2 text-sm rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-600 disabled:opacity-50 transition">
+                    className="px-4 py-2 text-sm rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-surf-gray-600 disabled:opacity-85 transition">
                     {t('adminUsers.list.cancel')}
                   </button>
                   <button type="submit" disabled={msgSending || !msgText.trim()}
-                    className="px-4 py-2 text-sm rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 transition font-medium">
+                    className="px-4 py-2 text-sm rounded-lg bg-solid-blue text-on-solid hover:bg-solid-blue-hover disabled:opacity-85 transition font-medium">
                     {msgSending ? t('adminUsers.list.sending') : t('adminUsers.list.sendMessage')}
                   </button>
                 </div>
@@ -1308,25 +1308,25 @@ export default function UsersList() {
                 <Ban size={15} className={banTarget.is_active ? 'text-fg-red-muted' : 'text-fg-green-muted'} />
                 {banTarget.is_active ? t('adminUsers.list.suspend') : t('adminUsers.list.reactivate')} {banTarget.first_name}
               </h2>
-              <button onClick={closeBan} aria-label={t('common.close', { defaultValue: 'Close' })} className="text-gray-500 hover:text-gray-900 dark:hover:text-white transition p-1"><X size={15} aria-hidden="true" /></button>
+              <button onClick={closeBan} aria-label={t('common.close', { defaultValue: 'Close' })} className="text-fg-gray-muted hover:text-gray-900 dark:hover:text-white transition p-1"><X size={15} aria-hidden="true" /></button>
             </div>
             <form onSubmit={handleConfirmBan} className="p-5">
-              <p className="text-xs text-gray-600 dark:text-gray-400 mb-3">
+              <p className="text-xs text-fg-gray dark:text-gray-400 mb-3">
                 {t('adminUsers.list.banReasonAudit')}
               </p>
               <textarea autoFocus required rows={3} maxLength={500} value={banReason}
                 onChange={e => setBanReason(e.target.value)}
                 placeholder={t('adminUsers.list.banReasonPlaceholder')}
-                className="w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 resize-none" />
+                className="w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-blue-500 resize-none" />
               <div className="flex justify-between items-center mt-4">
-                <span className="text-xs text-gray-500">{banReason.length} / 500</span>
+                <span className="text-xs text-fg-gray-muted">{banReason.length} / 500</span>
                 <div className="flex gap-2">
                   <button type="button" onClick={closeBan} disabled={banSaving}
-                    className="px-4 py-2 text-sm rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-600 disabled:opacity-50 transition">
+                    className="px-4 py-2 text-sm rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-surf-gray-600 disabled:opacity-85 transition">
                     {t('adminUsers.list.cancel')}
                   </button>
                   <button type="submit" disabled={banSaving || !banReason.trim()}
-                    className={`px-4 py-2 text-sm rounded-lg text-white disabled:opacity-50 transition font-medium ${banTarget.is_active ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'}`}>
+                    className={`px-4 py-2 text-sm rounded-lg text-on-solid disabled:opacity-85 transition font-medium ${banTarget.is_active ? 'bg-solid-red hover:bg-solid-red-hover' : 'bg-solid-green hover:bg-solid-green-hover'}`}>
                     {banTarget.is_active ? t('adminUsers.list.suspend') : t('adminUsers.list.reactivate')}
                   </button>
                 </div>
@@ -1345,28 +1345,28 @@ export default function UsersList() {
                 <Ban size={15} className={bulkBan.suspend ? 'text-fg-red-muted' : 'text-fg-green-muted'} />
                 {bulkBan.suspend ? t('adminUsers.list.suspendSelected') : t('adminUsers.list.reactivateSelected')}
               </h2>
-              <button onClick={closeBulkBan} aria-label={t('common.close', { defaultValue: 'Close' })} className="text-gray-500 hover:text-gray-900 dark:hover:text-white transition p-1"><X size={15} aria-hidden="true" /></button>
+              <button onClick={closeBulkBan} aria-label={t('common.close', { defaultValue: 'Close' })} className="text-fg-gray-muted hover:text-gray-900 dark:hover:text-white transition p-1"><X size={15} aria-hidden="true" /></button>
             </div>
             <form onSubmit={handleConfirmBulkBan} className="p-5">
-              <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">
+              <p className="text-xs text-fg-gray dark:text-gray-400 mb-1">
                 {t('adminUsers.list.selected', { count: bulkBan.count })}
               </p>
-              <p className="text-xs text-gray-600 dark:text-gray-400 mb-3">
+              <p className="text-xs text-fg-gray dark:text-gray-400 mb-3">
                 {t('adminUsers.list.banReasonAudit')}
               </p>
               <textarea autoFocus required rows={3} maxLength={500} value={bulkBanReason}
                 onChange={e => setBulkBanReason(e.target.value)}
                 placeholder={t('adminUsers.list.banReasonPlaceholder')}
-                className="w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 resize-none" />
+                className="w-full px-3 py-2.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-blue-500 resize-none" />
               <div className="flex justify-between items-center mt-4">
-                <span className="text-xs text-gray-500">{bulkBanReason.length} / 500</span>
+                <span className="text-xs text-fg-gray-muted">{bulkBanReason.length} / 500</span>
                 <div className="flex gap-2">
                   <button type="button" onClick={closeBulkBan} disabled={bulkBusy}
-                    className="px-4 py-2 text-sm rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-600 disabled:opacity-50 transition">
+                    className="px-4 py-2 text-sm rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-surf-gray-600 disabled:opacity-85 transition">
                     {t('adminUsers.list.cancel')}
                   </button>
                   <button type="submit" disabled={bulkBusy || !bulkBanReason.trim()}
-                    className={`px-4 py-2 text-sm rounded-lg text-white disabled:opacity-50 transition font-medium ${bulkBan.suspend ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'}`}>
+                    className={`px-4 py-2 text-sm rounded-lg text-on-solid disabled:opacity-85 transition font-medium ${bulkBan.suspend ? 'bg-solid-red hover:bg-solid-red-hover' : 'bg-solid-green hover:bg-solid-green-hover'}`}>
                     {bulkBan.suspend ? t('adminUsers.list.suspend') : t('adminUsers.list.reactivate')}
                   </button>
                 </div>

@@ -16,7 +16,7 @@ export default function SupportTicketDetailPage() {
     <div className="flex h-full flex-col gap-4 p-8">
       <Link
         to="/admin/support"
-        className="inline-flex w-fit items-center gap-2 text-sm font-medium text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
+        className="inline-flex w-fit items-center gap-2 text-sm font-medium text-fg-gray-muted hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
       >
         ← {t('adminSupportTickets.detail.backToInbox')}
       </Link>

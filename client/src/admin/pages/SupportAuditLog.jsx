@@ -14,23 +14,23 @@ import '../lib/suggestDropdownAdmin.css';
 function AuditLogEntry({ entry }) {
   const { t } = useTranslation();
   const getActionColor = (action) => {
-    if (action.includes('create') || action.includes('add')) return 'text-fg-green-muted bg-green-900/20';
-    if (action.includes('delete') || action.includes('remove')) return 'text-fg-red-muted bg-red-900/20';
-    if (action.includes('update') || action.includes('modify')) return 'text-fg-yellow-muted bg-yellow-900/20';
-    if (action.includes('login') || action.includes('access')) return 'text-fg-blue-muted bg-blue-900/20';
-    return 'text-gray-600 dark:text-gray-400 bg-white/20 dark:bg-gray-900/20';
+    if (action.includes('create') || action.includes('add')) return 'text-fg-green-muted bg-green-500/11';
+    if (action.includes('delete') || action.includes('remove')) return 'text-fg-red-muted bg-red-500/11';
+    if (action.includes('update') || action.includes('modify')) return 'text-fg-yellow-muted bg-yellow-500/11';
+    if (action.includes('login') || action.includes('access')) return 'text-fg-blue-muted bg-blue-500/11';
+    return 'text-fg-gray dark:text-gray-400 bg-veil/20 dark:bg-gray-900/20';
   };
 
   return (
     <div className="bg-gray-200 dark:bg-gray-700 rounded-lg p-4 hover:bg-gray-200/80 dark:hover:bg-gray-700/80 transition">
       <div className="flex items-start justify-between mb-2">
         <div className="flex items-start gap-3 flex-1">
-          <div className="w-10 h-10 rounded-full bg-gray-600 flex items-center justify-center text-gray-900 dark:text-white text-sm">
+          <div className="w-10 h-10 rounded-full bg-surf-gray-600 flex items-center justify-center text-gray-900 dark:text-white text-sm">
             {entry.user_name?.[0] || '?'}
           </div>
           <div className="flex-1">
             <p className="text-gray-900 dark:text-white font-medium">{entry.user_name || t('adminSupportAuditLog.systemFallback')}</p>
-            <p className="text-gray-600 dark:text-gray-400 text-sm">{entry.email || t('adminSupportAuditLog.systemEmailFallback', { defaultValue: 'system@oxsteed.com' })}</p>
+            <p className="text-fg-gray dark:text-gray-400 text-sm">{entry.email || t('adminSupportAuditLog.systemEmailFallback', { defaultValue: 'system@oxsteed.com' })}</p>
           </div>
         </div>
         <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getActionColor(entry.action)}`}>
@@ -41,16 +41,16 @@ function AuditLogEntry({ entry }) {
       <p className="text-gray-700 dark:text-gray-200 text-sm mb-2">{entry.description}</p>
 
       {entry.changes && Object.keys(entry.changes).length > 0 && (
-        <div className="bg-gray-600/30 rounded p-2 mb-2 text-xs space-y-1">
+        <div className="bg-surf-gray-600/30 rounded p-2 mb-2 text-xs space-y-1">
           {Object.entries(entry.changes).map(([key, value]) => (
             <div key={key} className="text-gray-700 dark:text-gray-300">
-              <span className="text-gray-600 dark:text-gray-400 font-semibold">{key}:</span> {JSON.stringify(value)}
+              <span className="text-fg-gray dark:text-gray-400 font-semibold">{key}:</span> {JSON.stringify(value)}
             </div>
           ))}
         </div>
       )}
 
-      <div className="flex items-center justify-between text-xs text-gray-500 pt-2 border-t border-gray-300 dark:border-gray-600">
+      <div className="flex items-center justify-between text-xs text-fg-gray-muted pt-2 border-t border-gray-300 dark:border-gray-600">
         <span>{new Date(entry.created_at).toLocaleString()}</span>
         {entry.ip_address && <span>{entry.ip_address}</span>}
       </div>
@@ -70,7 +70,7 @@ function FilterPanel({ filters, onFilterChange, searchSuggestItems = [] }) {
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div>
-          <label className="block text-gray-600 dark:text-gray-400 text-sm mb-2">{t('adminSupportAuditLog.fieldSearch')}</label>
+          <label className="block text-fg-gray dark:text-gray-400 text-sm mb-2">{t('adminSupportAuditLog.fieldSearch')}</label>
           <SuggestDropdown
             id="support-audit-log-search"
             items={searchSuggestItems}
@@ -85,11 +85,11 @@ function FilterPanel({ filters, onFilterChange, searchSuggestItems = [] }) {
         </div>
 
         <div>
-          <label className="block text-gray-600 dark:text-gray-400 text-sm mb-2">{t('adminSupportAuditLog.fieldActionType')}</label>
+          <label className="block text-fg-gray dark:text-gray-400 text-sm mb-2">{t('adminSupportAuditLog.fieldActionType')}</label>
           <select
             value={filters.action}
             onChange={e => onFilterChange({ ...filters, action: e.target.value })}
-            className="w-full px-4 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-900 dark:text-white text-sm focus:outline-none focus:border-orange-500"
+            className="w-full px-4 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-900 dark:text-white text-sm focus:outline-none focus:border-line-orange-500"
           >
             <option value="">{t('adminSupportAuditLog.allActionsOption')}</option>
             <option value="create">{t('adminSupportAuditLog.actionCreate')}</option>
@@ -101,11 +101,11 @@ function FilterPanel({ filters, onFilterChange, searchSuggestItems = [] }) {
         </div>
 
         <div>
-          <label className="block text-gray-600 dark:text-gray-400 text-sm mb-2">{t('adminSupportAuditLog.fieldDateRange')}</label>
+          <label className="block text-fg-gray dark:text-gray-400 text-sm mb-2">{t('adminSupportAuditLog.fieldDateRange')}</label>
           <select
             value={filters.dateRange}
             onChange={e => onFilterChange({ ...filters, dateRange: e.target.value })}
-            className="w-full px-4 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-900 dark:text-white text-sm focus:outline-none focus:border-orange-500"
+            className="w-full px-4 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-900 dark:text-white text-sm focus:outline-none focus:border-line-orange-500"
           >
             <option value="7d">{t('adminSupportAuditLog.range7d')}</option>
             <option value="30d">{t('adminSupportAuditLog.range30d')}</option>
@@ -117,7 +117,7 @@ function FilterPanel({ filters, onFilterChange, searchSuggestItems = [] }) {
         <div className="flex items-end gap-2">
           <button
             onClick={() => onFilterChange({ search: '', action: '', dateRange: '7d' })}
-            className="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-700 hover:bg-gray-600 text-gray-700 dark:text-gray-300 rounded-lg text-sm transition"
+            className="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-700 hover:bg-surf-gray-600 text-gray-700 dark:text-gray-300 rounded-lg text-sm transition"
           >
             {t('adminSupportAuditLog.clearFiltersButton')}
           </button>
@@ -218,19 +218,19 @@ export default function SupportAuditLog() {
             <History size={28} className="text-fg-orange-muted" />
             {t('adminSupportAuditLog.title')}
           </h1>
-          <p className="text-gray-600 dark:text-gray-400 text-sm">{t('adminSupportAuditLog.subtitle')}</p>
+          <p className="text-fg-gray dark:text-gray-400 text-sm">{t('adminSupportAuditLog.subtitle')}</p>
         </div>
         <div className="flex items-center gap-3">
           <button
             onClick={loadLogs}
             disabled={loading}
-            className="p-2.5 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 rounded-lg hover:text-gray-900 dark:hover:text-white transition disabled:opacity-50"
+            className="p-2.5 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-fg-gray dark:text-gray-400 rounded-lg hover:text-gray-900 dark:hover:text-white transition disabled:opacity-85"
           >
             <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
           </button>
           <button
             onClick={handleExport}
-            className="flex items-center gap-2 px-4 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-lg transition font-medium"
+            className="flex items-center gap-2 px-4 py-2.5 bg-solid-orange hover:bg-solid-orange-hover text-on-solid rounded-lg transition font-medium"
           >
             <Download size={16} />
             {t('adminSupportAuditLog.exportCsvButton')}
@@ -241,35 +241,35 @@ export default function SupportAuditLog() {
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-5 mb-8">
         <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-6">
-          <p className="text-gray-600 dark:text-gray-400 text-sm mb-2">{t('adminSupportAuditLog.statsTotalEntries')}</p>
+          <p className="text-fg-gray dark:text-gray-400 text-sm mb-2">{t('adminSupportAuditLog.statsTotalEntries')}</p>
           <p className="text-gray-900 dark:text-white text-3xl font-bold">{stats.total_entries || 0}</p>
-          <p className="text-gray-500 text-xs mt-2">{t('adminSupportAuditLog.lifetimeCaption')}</p>
+          <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportAuditLog.lifetimeCaption')}</p>
         </div>
 
         <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-6">
-          <p className="text-gray-600 dark:text-gray-400 text-sm mb-2 flex items-center gap-2">
+          <p className="text-fg-gray dark:text-gray-400 text-sm mb-2 flex items-center gap-2">
             <User size={14} />
             {t('adminSupportAuditLog.statsActiveUsers')}
           </p>
           <p className="text-gray-900 dark:text-white text-3xl font-bold">{stats.users_active || 0}</p>
-          <p className="text-gray-500 text-xs mt-2">{t('adminSupportAuditLog.thisPeriodCaption')}</p>
+          <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportAuditLog.thisPeriodCaption')}</p>
         </div>
 
         <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-6">
-          <p className="text-gray-600 dark:text-gray-400 text-sm mb-2 flex items-center gap-2">
+          <p className="text-fg-gray dark:text-gray-400 text-sm mb-2 flex items-center gap-2">
             <FileText size={14} />
             {t('adminSupportAuditLog.statsActionsToday')}
           </p>
           <p className="text-gray-900 dark:text-white text-3xl font-bold">{stats.actions_today || 0}</p>
-          <p className="text-gray-500 text-xs mt-2">{t('adminSupportAuditLog.last24HoursCaption')}</p>
+          <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportAuditLog.last24HoursCaption')}</p>
         </div>
 
         <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-6">
-          <p className="text-gray-600 dark:text-gray-400 text-sm mb-2">{t('adminSupportAuditLog.statsLastEntry')}</p>
+          <p className="text-fg-gray dark:text-gray-400 text-sm mb-2">{t('adminSupportAuditLog.statsLastEntry')}</p>
           <p className="text-gray-900 dark:text-white font-semibold">
             {stats.last_entry ? new Date(stats.last_entry).toLocaleTimeString() : '–'}
           </p>
-          <p className="text-gray-500 text-xs mt-2">{t('adminSupportAuditLog.mostRecentCaption')}</p>
+          <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportAuditLog.mostRecentCaption')}</p>
         </div>
       </div>
 
@@ -285,12 +285,12 @@ export default function SupportAuditLog() {
 
         {loading ? (
           <div className="flex items-center justify-center py-12">
-            <div className="animate-spin w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full" />
+            <div className="animate-spin w-8 h-8 border-4 border-line-orange-500 border-t-transparent rounded-full" />
           </div>
         ) : logs.length === 0 ? (
           <div className="text-center py-12 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl">
-            <FileText size={40} className="mx-auto mb-3 text-gray-600" />
-            <p className="text-gray-600 dark:text-gray-400">{t('adminSupportAuditLog.emptyState')}</p>
+            <FileText size={40} className="mx-auto mb-3 text-fg-gray" />
+            <p className="text-fg-gray dark:text-gray-400">{t('adminSupportAuditLog.emptyState')}</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -302,7 +302,7 @@ export default function SupportAuditLog() {
       </div>
 
       {/* Compliance Info */}
-      <div className="bg-blue-900/20 border border-blue-700 rounded-xl p-6 mt-8">
+      <div className="bg-blue-500/11 border border-blue-700 rounded-xl p-6 mt-8">
         <h3 className="text-fg-blue-muted font-bold mb-2">{t('adminSupportAuditLog.complianceTitle')}</h3>
         <p className="text-gray-700 dark:text-gray-300 text-sm">
           {t('adminSupportAuditLog.complianceText')}

@@ -75,7 +75,7 @@ export default function LenderRaisePage() {
   return (
     <PageShell>
       <div className="mx-auto max-w-6xl px-4 py-8">
-        <h1 className="text-2xl font-bold text-white">{raise.title}</h1>
+        <h1 className="text-2xl font-bold text-fg-white">{raise.title}</h1>
         <p className="mt-2 text-sm text-fg-gray-muted">
           {t('lender.raise.terms', {
             rate: (Number(raise.annual_rate_bps) / 100).toFixed(2),
@@ -96,12 +96,12 @@ export default function LenderRaisePage() {
           />
         </div>
 
-        <section className="mt-8 rounded-2xl border border-gray-700 bg-gray-900 p-5">
-          <h2 className="text-base font-semibold text-white">{t('lender.raise.fundTitle')}</h2>
+        <section className="mt-8 rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-5">
+          <h2 className="text-base font-semibold text-fg-white">{t('lender.raise.fundTitle')}</h2>
           <LenderNotice tone="info">{t('lender.raise.fundNotice')}</LenderNotice>
           <label className="mt-4 block text-sm text-fg-gray-strong">
             {t('lender.raise.paymentMethod')}
-            <select className="mt-2 w-full max-w-xs rounded-lg border border-gray-600 bg-gray-800 px-3 py-2 text-white" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
+            <select className="mt-2 w-full max-w-xs rounded-lg border border-line-gray-600 bg-surf-gray-800 px-3 py-2 text-fg-white" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
               <option value="card">{t('lender.raise.methods.card')}</option>
               <option value="ach">{t('lender.raise.methods.ach')}</option>
               <option value="proof">{t('lender.raise.methods.proof')}</option>

@@ -103,13 +103,13 @@ export default function BidAcceptanceModal({
             type="button"
             onClick={onCancel}
             aria-label={t('common.close')}
-            className="shrink-0 px-2 py-1 text-xl leading-none text-gray-500 hover:text-gray-800 dark:hover:text-gray-200" data-track="ui.23ac95a2f4.6"
+            className="shrink-0 px-2 py-1 text-xl leading-none text-fg-gray-muted hover:text-gray-800 dark:hover:text-gray-200" data-track="ui.23ac95a2f4.6"
           >
             ✕
           </button>
         </div>
 
-        <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
+        <p className="text-sm text-fg-gray dark:text-gray-400 mb-6">
           {t('bidAcceptanceModal.selectPaymentExplanation') || 'Select how you\'ll pay for this job. Each option has different cancellation terms.'}
         </p>
 
@@ -123,8 +123,8 @@ export default function BidAcceptanceModal({
               onClick={() => setSelectedPaymentMethod('off_platform')}
               className={`border-2 rounded-lg p-4 cursor-pointer transition ${
                 selectedPaymentMethod === 'off_platform'
-                  ? 'border-orange-500 bg-orange-50 dark:bg-orange-900/20'
-                  : 'border-gray-300 dark:border-gray-600 hover:border-orange-300 dark:hover:border-orange-700'
+                  ? 'border-line-orange-500 bg-orange-50 dark:bg-orange-900/20'
+                  : 'border-gray-300 dark:border-gray-600 hover:border-line-orange-300 dark:hover:border-orange-700'
               }`}
             >
               <div className="flex items-start gap-3">
@@ -141,12 +141,12 @@ export default function BidAcceptanceModal({
                   <h3 className="font-semibold text-lg mb-1">
                     {t('bidAcceptanceModal.customPayment') || 'Direct Customer-Helper Payment'}
                   </h3>
-                  <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
+                  <p className="text-sm text-fg-gray dark:text-gray-400 mb-3">
                     {t('bidAcceptanceModal.customDescription') || 'Pay outside OxSteed and keep the record in the app.'}
                   </p>
 
                   {/* Custom Terms Display */}
-                  <div className="bg-orange-50 dark:bg-orange-900/20 p-3 rounded border border-orange-200 dark:border-orange-700">
+                  <div className="bg-orange-50 dark:bg-orange-900/20 p-3 rounded border border-line-orange-200 dark:border-orange-700">
                     <p className="text-sm font-semibold mb-2">
                       {t('bidAcceptanceModal.customTerms') || 'Helper\'s Terms:'}
                     </p>
@@ -155,12 +155,12 @@ export default function BidAcceptanceModal({
                         {helperPolicies.custom_policy.terms}
                       </p>
                     ) : (
-                      <p className="text-sm text-gray-500 italic">
+                      <p className="text-sm text-fg-gray-muted italic">
                         {t('bidAcceptanceModal.noTermsProvided') || 'No specific terms provided'}
                       </p>
                     )}
 
-                    <div className="text-xs text-gray-600 dark:text-gray-400 space-y-1 mt-2 pt-2 border-t border-purple-200 dark:border-purple-700">
+                    <div className="text-xs text-fg-gray dark:text-gray-400 space-y-1 mt-2 pt-2 border-t border-line-purple-200 dark:border-purple-700">
                       <p>
                         <strong>{t('bidAcceptanceModal.depositRequired') || 'Deposit Required'}:</strong>{' '}
                         {helperPolicies?.custom_policy?.deposit_percent ?? 50}%
@@ -178,7 +178,7 @@ export default function BidAcceptanceModal({
                     {selectedPaymentMethod === 'off_platform' &&
                       Array.isArray(helperPolicies?.custom_policy?.payment_details) &&
                       helperPolicies.custom_policy.payment_details.length > 0 && (
-                        <div className="mt-2 pt-2 border-t border-orange-200 dark:border-orange-700">
+                        <div className="mt-2 pt-2 border-t border-line-orange-200 dark:border-orange-700">
                           <p className="text-sm font-semibold mb-2">
                             {t('bidAcceptanceModal.howToPayTitle', 'How to pay')}
                           </p>
@@ -201,12 +201,12 @@ export default function BidAcceptanceModal({
                                   </p>
                                 )}
                                 {detail.handle && (
-                                  <p className="text-xs text-gray-600 dark:text-gray-400">
+                                  <p className="text-xs text-fg-gray dark:text-gray-400">
                                     {detail.handle}
                                   </p>
                                 )}
                                 {detail.instructions && (
-                                  <p className="text-xs text-gray-600 dark:text-gray-400">
+                                  <p className="text-xs text-fg-gray dark:text-gray-400">
                                     {detail.instructions}
                                   </p>
                                 )}
@@ -229,8 +229,8 @@ export default function BidAcceptanceModal({
               onClick={() => setSelectedPaymentMethod('oxsteed')}
               className={`border-2 rounded-lg p-4 cursor-pointer transition ${
                 selectedPaymentMethod === 'oxsteed'
-                  ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                  : 'border-gray-300 dark:border-gray-600 hover:border-blue-300 dark:hover:border-blue-700'
+                  ? 'border-line-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                  : 'border-gray-300 dark:border-gray-600 hover:border-line-blue-300 dark:hover:border-blue-700'
               }`}
             >
               <div className="flex items-start gap-3">
@@ -247,18 +247,18 @@ export default function BidAcceptanceModal({
                   <h3 className="font-semibold text-lg mb-1">
                     {t('bidAcceptanceModal.oxsteadPayment') || 'OxSteed Platform Payment'}
                   </h3>
-                  <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
+                  <p className="text-sm text-fg-gray dark:text-gray-400 mb-3">
                     {t('bidAcceptanceModal.oxsteadDescription') || 'Pay via OxSteed with built-in cancellation protection'}
                   </p>
 
-                  <div className="bg-blue-50 dark:bg-blue-900/20 p-3 rounded border border-blue-200 dark:border-blue-700">
+                  <div className="bg-blue-50 dark:bg-blue-900/20 p-3 rounded border border-line-blue-200 dark:border-blue-700">
                     <p className="text-sm font-semibold mb-2">
                       {t('bidAcceptanceModal.youAndHelperProtected') || 'You and the helper are both protected'}
                     </p>
                     <p className="text-sm font-semibold">
                       {t('bidAcceptanceModal.cancellationFeeStructure') || 'Cancellation Fee Structure:'}
                     </p>
-                    <ul className="text-xs text-gray-600 dark:text-gray-400 space-y-1 mt-1">
+                    <ul className="text-xs text-fg-gray dark:text-gray-400 space-y-1 mt-1">
                       <li>
                         <strong>{t('bidAcceptanceModal.threeDaysPlus') || '3+ days before'}:</strong>{' '}
                         {t('bidAcceptanceModal.freeNoFee') || 'Free (no cancellation fee)'}
@@ -288,7 +288,7 @@ export default function BidAcceptanceModal({
 
           {/* No Valid Options */}
           {!canSelectCustom && !canSelectProtected && (
-            <div className="bg-red-50 dark:bg-red-900/20 p-4 rounded border border-red-200 dark:border-red-700">
+            <div className="bg-red-50 dark:bg-red-900/20 p-4 rounded border border-line-red-200 dark:border-red-700">
               <p className="text-sm text-red-800 dark:text-red-200">
                 {t('bidAcceptanceModal.noPaymentMethods') || 'This helper has not configured any payment methods. Please contact support.'}
               </p>
@@ -297,7 +297,7 @@ export default function BidAcceptanceModal({
         </div>
 
         {/* Info Box */}
-        <div className="bg-yellow-50 dark:bg-yellow-900/10 p-3 rounded-lg border border-yellow-200 dark:border-yellow-700 mb-6">
+        <div className="bg-yellow-50 dark:bg-yellow-900/10 p-3 rounded-lg border border-line-yellow-200 dark:border-yellow-700 mb-6">
           <p className="text-xs text-yellow-800 dark:text-yellow-200">
             <strong>{t('bidAcceptanceModal.noteTitle') || 'Note'}:</strong>{' '}
             {t('bidAcceptanceModal.noteBody') || 'Once you accept the bid, the payment method cannot be changed. Make sure you understand the cancellation terms before confirming.'}
@@ -309,14 +309,14 @@ export default function BidAcceptanceModal({
           <button
             onClick={onCancel}
             disabled={loading}
-            className="flex-1 px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition disabled:opacity-50 disabled:cursor-not-allowed font-medium" data-track="ui.23ac95a2f4.4"
+            className="flex-1 px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition disabled:opacity-85 disabled:cursor-not-allowed font-medium" data-track="ui.23ac95a2f4.4"
           >
             {t('bidAcceptanceModal.cancel') || 'Cancel'}
           </button>
           <button
             onClick={handleConfirm}
             disabled={loading || (railOptions ? !railSelection?.ready : !selectedPaymentMethod)}
-            className="flex-1 px-4 py-3 bg-orange-500 hover:bg-orange-600 disabled:bg-orange-400 text-white rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed font-semibold" data-track="ui.23ac95a2f4.5"
+            className="flex-1 px-4 py-3 bg-solid-orange hover:bg-solid-orange-hover disabled:bg-solid-orange-hover text-on-solid rounded-lg transition disabled:opacity-85 disabled:cursor-not-allowed font-semibold" data-track="ui.23ac95a2f4.5"
           >
             {loading
               ? t('bidAcceptanceModal.accepting') || 'Accepting...'

@@ -71,42 +71,42 @@ const QUICK_REPLIES = [
 const AUTHOR_CONFIG: Record<MessageAuthorType, AuthorConfig> = {
   user: {
     icon: User,
-    bubble: 'bg-brand-500 text-white',
+    bubble: 'bg-solid-brand text-on-solid',
     labelColor: 'text-fg-brand-muted',
     align: 'right',
     iconBg: 'bg-brand-600',
-    iconColor: 'text-white',
+    iconColor: 'text-fg-white',
   },
   oxsteed_ai: {
     icon: Bot,
-    bubble: 'bg-gray-800 text-fg-gray-strong border border-gray-700',
+    bubble: 'bg-surf-gray-800 text-fg-gray-strong border border-line-gray-700',
     labelColor: 'text-fg-sky-muted',
     align: 'left',
-    iconBg: 'bg-sky-900/60',
+    iconBg: 'bg-sky-500/16',
     iconColor: 'text-fg-sky-muted',
   },
   oxsteed_human: {
     icon: Building2,
-    bubble: 'bg-gray-800 text-fg-gray-strong border border-gray-700',
+    bubble: 'bg-surf-gray-800 text-fg-gray-strong border border-line-gray-700',
     labelColor: 'text-fg-violet-muted',
     align: 'left',
-    iconBg: 'bg-violet-900/60',
+    iconBg: 'bg-violet-500/16',
     iconColor: 'text-fg-violet-muted',
   },
   helper_ai: {
     icon: Bot,
-    bubble: 'bg-gray-800 text-fg-gray-strong border border-gray-700',
+    bubble: 'bg-surf-gray-800 text-fg-gray-strong border border-line-gray-700',
     labelColor: 'text-fg-emerald-muted',
     align: 'left',
-    iconBg: 'bg-emerald-900/60',
+    iconBg: 'bg-emerald-500/16',
     iconColor: 'text-fg-emerald-muted',
   },
   helper_human: {
     icon: UserCheck,
-    bubble: 'bg-gray-800 text-fg-gray-strong border border-brand-800/50',
+    bubble: 'bg-surf-gray-800 text-fg-gray-strong border border-brand-800/50',
     labelColor: 'text-fg-brand-muted',
     align: 'left',
-    iconBg: 'bg-brand-900/60',
+    iconBg: 'bg-brand-500/28',
     iconColor: 'text-fg-brand-muted',
   },
 };
@@ -360,11 +360,11 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
 
           {/* Keep delivery and read receipts distinct. */}
           {isUser && message.isRead ? (
-            <div className="text-xs text-gray-500 mt-1 text-end" role="status">
+            <div className="text-xs text-fg-gray-muted mt-1 text-end" role="status">
               {t('helperProfile.chat.seen')}
             </div>
           ) : isUser && message.deliveryStatus ? (
-            <div className="mt-1 flex items-center justify-end gap-2 text-xs text-gray-500" role="status">
+            <div className="mt-1 flex items-center justify-end gap-2 text-xs text-fg-gray-muted" role="status">
               <span>{t(`chatLiveStatus.${message.deliveryStatus}`, { ns: 'common' })}</span>
               {message.deliveryStatus === 'failed' && onRetry && (
                 <button
@@ -397,7 +397,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
                 className={`p-1 rounded-md transition-colors ${
                   feedback === 'up'
                     ? 'text-fg-emerald-muted bg-emerald-100 dark:bg-emerald-900/30'
-                    : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700 dark:hover:text-gray-300'
+                    : 'text-fg-gray-muted hover:text-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700 dark:hover:text-gray-300'
                 }`}
                 title={t('helperProfile.chat.helpful')}
                 aria-label={t('helperProfile.chat.helpfulLabel')} data-track-private
@@ -410,7 +410,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
                 className={`p-1 rounded-md transition-colors ${
                   feedback === 'down'
                     ? 'text-fg-red-muted bg-red-100 dark:bg-red-900/30'
-                    : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700 dark:hover:text-gray-300'
+                    : 'text-fg-gray-muted hover:text-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700 dark:hover:text-gray-300'
                 }`}
                 title={t('helperProfile.chat.notHelpful')}
                 aria-label={t('helperProfile.chat.notHelpfulLabel')} data-track-private
@@ -423,7 +423,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
                 className={`p-1 rounded-md transition-colors ${
                   showQuickRepliesMenu
                     ? 'text-fg-blue-muted bg-blue-100 dark:bg-blue-900/30'
-                    : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700 dark:hover:text-gray-300'
+                    : 'text-fg-gray-muted hover:text-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700 dark:hover:text-gray-300'
                 }`}
                 title={t('helperProfile.chat.quickReplies')}
                 aria-label={t('helperProfile.chat.quickReplies')} data-track-private
@@ -437,7 +437,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
         {/* Timestamp */}
         <time
           dateTime={message.timestamp}
-          className="text-xs text-gray-600"
+          className="text-xs text-fg-gray"
         >
           {formatTimestamp(message.timestamp)}
         </time>
@@ -468,14 +468,14 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
   if (!statusEvent) return bubbleEl;
   const eventPill = (
     <div className="flex items-center gap-2 justify-center" role="status" aria-label={statusEvent.eventText}>
-      <div className="flex-1 h-px bg-gray-800" aria-hidden="true" />
-      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-medium bg-gray-800/60 text-fg-gray-muted border-gray-700 max-w-[80%] text-center">
+      <div className="flex-1 h-px bg-surf-gray-800" aria-hidden="true" />
+      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-medium bg-surf-gray-800/60 text-fg-gray-muted border-line-gray-700 max-w-[80%] text-center">
         <span>{statusEvent.eventText}</span>
         <time dateTime={message.timestamp} className="text-xs opacity-60 ms-1">
           {formatTimestamp(message.timestamp)}
         </time>
       </div>
-      <div className="flex-1 h-px bg-gray-800" aria-hidden="true" />
+      <div className="flex-1 h-px bg-surf-gray-800" aria-hidden="true" />
     </div>
   );
   if (!statusEvent.followUp && !statusBookingParsed) return eventPill;

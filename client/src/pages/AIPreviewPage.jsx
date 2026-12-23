@@ -13,8 +13,8 @@ import { useCapabilities } from '../hooks/useCapabilities';
 
 function Section({ title, children, className = '' }) {
   return (
-    <div className={`bg-gray-900/50 border border-gray-700/40 rounded-2xl p-5 ${className}`}>
-      <h3 className="text-xs font-semibold uppercase tracking-widest text-gray-500 mb-4">{title}</h3>
+    <div className={`bg-surf-gray-900/50 border border-line-gray-700/70 rounded-2xl p-5 ${className}`}>
+      <h3 className="text-xs font-semibold uppercase tracking-widest text-fg-gray-muted mb-4">{title}</h3>
       {children}
     </div>
   );
@@ -22,9 +22,9 @@ function Section({ title, children, className = '' }) {
 
 function Badge({ text, color = 'gray' }) {
   const colors = {
-    green:  'bg-green-500/15 text-fg-green-muted border-green-500/30',
-    orange: 'bg-orange-500/15 text-fg-orange-muted border-orange-500/30',
-    gray:   'bg-gray-700/40 text-fg-gray-muted border-gray-600/30',
+    green:  'bg-green-500/15 text-fg-green-muted border-line-green-500/65',
+    orange: 'bg-orange-500/15 text-fg-orange-muted border-line-orange-500/65',
+    gray:   'bg-surf-gray-700/40 text-fg-gray-muted border-line-gray-600/60',
   };
   return (
     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${colors[color] || colors.gray}`}>
@@ -38,7 +38,7 @@ function ContextCards({ ctx, t }) {
   return (
     <div className="space-y-4 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-semibold text-white">{ctx.name}</span>
+        <span className="font-semibold text-fg-white">{ctx.name}</span>
         {ctx.location && <span className="text-fg-gray-muted">{ctx.location}</span>}
         <Badge
           text={ctx.isAvailableNow ? t('aiPreview.badgeAvailable') : t('aiPreview.badgeUnavailable')}
@@ -46,11 +46,11 @@ function ContextCards({ ctx, t }) {
         />
       </div>
       <div>
-        <p className="text-xs font-semibold uppercase tracking-widest text-gray-600 mb-1">{t('aiPreview.availabilityLabel')}</p>
-        <pre className="text-xs text-fg-gray whitespace-pre-wrap font-sans bg-black/30 rounded-lg p-3 border border-gray-800">{ctx.availabilitySummary}</pre>
+        <p className="text-xs font-semibold uppercase tracking-widest text-fg-gray mb-1">{t('aiPreview.availabilityLabel')}</p>
+        <pre className="text-xs text-fg-gray whitespace-pre-wrap font-sans bg-black/30 rounded-lg p-3 border border-line-gray-800">{ctx.availabilitySummary}</pre>
       </div>
       <div>
-        <p className="text-xs font-semibold uppercase tracking-widest text-gray-600 mb-1">{t('aiPreview.skillsLabel')}</p>
+        <p className="text-xs font-semibold uppercase tracking-widest text-fg-gray mb-1">{t('aiPreview.skillsLabel')}</p>
         <ul className="list-disc list-inside text-fg-gray space-y-0.5">
           {(ctx.skills || []).map(s => (
             <li key={s.skill_name}>{s.skill_name}{s.hourly_rate != null ? `: $${parseFloat(s.hourly_rate).toFixed(0)}/hr` : ''}</li>
@@ -58,31 +58,31 @@ function ContextCards({ ctx, t }) {
         </ul>
       </div>
       <div>
-        <p className="text-xs font-semibold uppercase tracking-widest text-gray-600 mb-1">{t('aiPreview.faqsLabel')}</p>
+        <p className="text-xs font-semibold uppercase tracking-widest text-fg-gray mb-1">{t('aiPreview.faqsLabel')}</p>
         {(ctx.faqs || []).length
           ? (ctx.faqs || []).map(f => (
-            <div key={f.id} className="mb-2 border-l-2 border-orange-500/40 pl-3">
+            <div key={f.id} className="mb-2 border-l-2 border-line-orange-500/75 pl-3">
               <p className="font-medium text-fg-gray-strong">{f.question}</p>
               <p className="text-fg-gray-muted text-xs mt-0.5">{f.answer}</p>
             </div>
           ))
-          : <p className="text-gray-600 italic">{t('aiPreview.noFAQs')}</p>}
+          : <p className="text-fg-gray italic">{t('aiPreview.noFAQs')}</p>}
       </div>
       <div>
-        <p className="text-xs font-semibold uppercase tracking-widest text-gray-600 mb-1">{t('aiPreview.productsLabel')}</p>
+        <p className="text-xs font-semibold uppercase tracking-widest text-fg-gray mb-1">{t('aiPreview.productsLabel')}</p>
         {(ctx.products || []).length
           ? (ctx.products || []).map(p => (
             <div key={p.id} className="text-fg-gray text-xs mb-1">
               {p.name}: ${((p.price_cents || 0) / 100).toFixed(2)}
             </div>
           ))
-          : <p className="text-gray-600 italic">{t('aiPreview.noProducts')}</p>}
+          : <p className="text-fg-gray italic">{t('aiPreview.noProducts')}</p>}
       </div>
       <div>
-        <p className="text-xs font-semibold uppercase tracking-widest text-gray-600 mb-1">{t('aiPreview.knowledgeLabel')}</p>
+        <p className="text-xs font-semibold uppercase tracking-widest text-fg-gray mb-1">{t('aiPreview.knowledgeLabel')}</p>
         {ctx.aiKnowledge
-          ? <pre className="text-xs text-fg-gray whitespace-pre-wrap font-sans bg-black/30 rounded-lg p-3 border border-gray-800 max-h-48 overflow-y-auto">{ctx.aiKnowledge}</pre>
-          : <p className="text-gray-600 italic">{t('aiPreview.noKnowledge')}</p>}
+          ? <pre className="text-xs text-fg-gray whitespace-pre-wrap font-sans bg-black/30 rounded-lg p-3 border border-line-gray-800 max-h-48 overflow-y-auto">{ctx.aiKnowledge}</pre>
+          : <p className="text-fg-gray italic">{t('aiPreview.noKnowledge')}</p>}
       </div>
     </div>
   );
@@ -229,24 +229,24 @@ export default function AIPreviewPage({ profileType = 'helper' }) {
   return (
     <PageShell>
       <PageMeta title={t('aiPreview.title')} />
-      <div className="max-w-5xl mx-auto px-4 py-8 text-white">
+      <div className="max-w-5xl mx-auto px-4 py-8 text-fg-white">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
             <h1 className="text-2xl font-bold">{t('aiPreview.title')}</h1>
             <p className="text-sm text-fg-gray-muted mt-1">{t('aiPreview.subtitle')}</p>
           </div>
           <div className="flex gap-2">
-            <button type="button" onClick={loadContext} className="px-4 py-2 rounded-lg bg-gray-800 border border-gray-600 text-sm" data-track="ui.02b9f89d71.1">
+            <button type="button" onClick={loadContext} className="px-4 py-2 rounded-lg bg-surf-gray-800 border border-line-gray-600 text-sm" data-track="ui.02b9f89d71.1">
               {t('aiPreview.refreshBtn')}
             </button>
-            <Link to={editLink} className="px-4 py-2 rounded-lg bg-orange-500 text-white text-sm font-semibold">
+            <Link to={editLink} className="px-4 py-2 rounded-lg bg-solid-orange text-on-solid text-sm font-semibold">
               {t('aiPreview.editKnowledgeBtn')}
             </Link>
           </div>
         </div>
 
         {error && <p className="text-fg-red-muted text-sm mb-4">{error}</p>}
-        {loading && <p className="text-gray-500">{t('common.loading')}</p>}
+        {loading && <p className="text-fg-gray-muted">{t('common.loading')}</p>}
 
         {!loading && rawContext && (
           <div className="space-y-6">
@@ -255,20 +255,20 @@ export default function AIPreviewPage({ profileType = 'helper' }) {
             </Section>
 
             <Section title={t('aiPreview.sectionPrompt')}>
-              <pre className="text-xs text-fg-gray-muted whitespace-pre-wrap font-mono max-h-64 overflow-y-auto bg-black/40 p-3 rounded-lg border border-gray-800">{promptPreview}</pre>
-              <p className="text-xs text-gray-500 mt-2">{t('aiPreview.promptTruncated')}</p>
+              <pre className="text-xs text-fg-gray-muted whitespace-pre-wrap font-mono max-h-64 overflow-y-auto bg-black/40 p-3 rounded-lg border border-line-gray-800">{promptPreview}</pre>
+              <p className="text-xs text-fg-gray-muted mt-2">{t('aiPreview.promptTruncated')}</p>
             </Section>
 
             <Section title={t('aiPreview.sectionSandbox')}>
-              <p className="text-xs text-gray-500 mb-3">{t('aiPreview.sandboxDisclaimer')}</p>
-              <div className="bg-black/30 rounded-xl border border-gray-800 p-4 min-h-[160px] max-h-72 overflow-y-auto mb-3 space-y-2">
+              <p className="text-xs text-fg-gray-muted mb-3">{t('aiPreview.sandboxDisclaimer')}</p>
+              <div className="bg-black/30 rounded-xl border border-line-gray-800 p-4 min-h-[160px] max-h-72 overflow-y-auto mb-3 space-y-2">
                 {messages.map((m, i) => (
                   <div key={i} className={`text-sm ${m.role === 'user' ? 'text-fg-orange-strong' : 'text-fg-gray'}`}>
-                    <span className="font-semibold text-gray-500">{m.role === 'user' ? t('aiPreview.sandboxYou') : t('aiPreview.sandboxAI')}: </span>
+                    <span className="font-semibold text-fg-gray-muted">{m.role === 'user' ? t('aiPreview.sandboxYou') : t('aiPreview.sandboxAI')}: </span>
                     {m.content}
                   </div>
                 ))}
-                {sending && <p className="text-xs text-gray-500">{t('aiPreview.sandboxThinking')}</p>}
+                {sending && <p className="text-xs text-fg-gray-muted">{t('aiPreview.sandboxThinking')}</p>}
                 <div ref={bottomRef} />
               </div>
               <div className="flex gap-2">
@@ -277,15 +277,15 @@ export default function AIPreviewPage({ profileType = 'helper' }) {
                   onChange={e => setInput(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), sendSandbox())}
                   placeholder={t('aiPreview.sandboxPlaceholder')}
-                  className="flex-1 rounded-lg bg-gray-900 border border-gray-700 px-3 py-2 text-sm"
+                  className="flex-1 rounded-lg bg-surf-gray-900 border border-line-gray-700 px-3 py-2 text-sm"
                 />
-              <button type="button" onClick={sendSandbox} disabled={sending} className="px-4 py-2 rounded-lg bg-orange-500 text-white text-sm font-semibold disabled:opacity-50" data-track="ui.02b9f89d71.2">
+              <button type="button" onClick={sendSandbox} disabled={sending} className="px-4 py-2 rounded-lg bg-solid-orange text-on-solid text-sm font-semibold disabled:opacity-85" data-track="ui.02b9f89d71.2">
                   {t('aiPreview.sandboxSend')}
                 </button>
                 <button
                   type="button"
                   onClick={() => { setMessages([]); setThreadId(null); }}
-                  className="px-3 py-2 rounded-lg bg-gray-800 border border-gray-600 text-sm" data-track="ui.02b9f89d71.3"
+                  className="px-3 py-2 rounded-lg bg-surf-gray-800 border border-line-gray-600 text-sm" data-track="ui.02b9f89d71.3"
                 >
                   {t('aiPreview.sandboxClear')}
                 </button>

@@ -61,7 +61,7 @@ function StatusBadge({ status }) {
   const getStatusLabel = useJobStatusLabel();
   const label = getStatusLabel(status);
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_COLORS[status] || 'bg-gray-700 text-fg-gray-muted'}`}>
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_COLORS[status] || 'bg-surf-gray-700 text-fg-gray-muted'}`}>
       {label}
     </span>
   );
@@ -72,7 +72,7 @@ function BidCountBadge({ count }) {
   if (!count && count !== 0) return null;
   return (
     <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-      count > 0 ? 'bg-orange-500/15 text-fg-orange-muted' : 'bg-gray-700/40 text-gray-500'
+      count > 0 ? 'bg-orange-500/15 text-fg-orange-muted' : 'bg-surf-gray-700/40 text-fg-gray-muted'
     }`}>
       <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0" />
@@ -258,7 +258,7 @@ export default function MyJobsPage() {
   }, [getStatusLabel, t]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-950">
+    <div className="min-h-screen flex flex-col bg-surf-gray-950">
       <PageMeta title={t('dashboard.myJobs')} noIndex />
       <Navbar />
       <main className="flex-1 max-w-3xl mx-auto w-full px-4 py-8">
@@ -266,8 +266,8 @@ export default function MyJobsPage() {
         {/* Header with Tabs */}
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-white">{t('dashboard.myJobs')}</h1>
-            <p className="text-sm text-gray-500 mt-0.5">
+            <h1 className="text-2xl font-bold text-fg-white">{t('dashboard.myJobs')}</h1>
+            <p className="text-sm text-fg-gray-muted mt-0.5">
               {activeTab === 'assigned'
                 ? t('myJobs.assignedSubtitle')
                 : activeTab === 'jobs'
@@ -277,7 +277,7 @@ export default function MyJobsPage() {
           </div>
           <Link
             to="/post-job"
-            className="flex items-center gap-1.5 bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-4 py-2 rounded-xl transition"
+            className="flex items-center gap-1.5 bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold px-4 py-2 rounded-xl transition"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
@@ -291,12 +291,12 @@ export default function MyJobsPage() {
         )}
 
         {/* Tab Navigation */}
-        <div className="flex gap-2 mb-6 border-b border-gray-700/40">
+        <div className="flex gap-2 mb-6 border-b border-line-gray-700/70">
           <button
             onClick={() => setActiveTab('jobs')}
             className={`px-4 py-3 text-sm font-semibold transition border-b-2 ${
               activeTab === 'jobs'
-                ? 'text-white border-orange-500'
+                ? 'text-fg-white border-line-orange-500'
                 : 'text-fg-gray-muted border-transparent hover:text-fg-gray'
             }`} data-track="ui.d96328887d.1"
           >
@@ -306,7 +306,7 @@ export default function MyJobsPage() {
             onClick={() => setActiveTab('bookings')}
             className={`px-4 py-3 text-sm font-semibold transition border-b-2 ${
               activeTab === 'bookings'
-                ? 'text-white border-orange-500'
+                ? 'text-fg-white border-line-orange-500'
                 : 'text-fg-gray-muted border-transparent hover:text-fg-gray'
             }`} data-track="ui.d96328887d.2"
           >
@@ -316,7 +316,7 @@ export default function MyJobsPage() {
             onClick={() => setActiveTab('calendar')}
             className={`px-4 py-3 text-sm font-semibold transition border-b-2 ${
               activeTab === 'calendar'
-                ? 'text-white border-orange-500'
+                ? 'text-fg-white border-line-orange-500'
                 : 'text-fg-gray-muted border-transparent hover:text-fg-gray'
             }`} data-track="ui.d96328887d.3"
           >
@@ -326,7 +326,7 @@ export default function MyJobsPage() {
             onClick={() => setActiveTab('assigned')}
             className={`px-4 py-3 text-sm font-semibold transition border-b-2 ${
               activeTab === 'assigned'
-                ? 'text-white border-orange-500'
+                ? 'text-fg-white border-line-orange-500'
                 : 'text-fg-gray-muted border-transparent hover:text-fg-gray'
             }`} data-track="ui.d96328887d.4"
           >
@@ -345,8 +345,8 @@ export default function MyJobsPage() {
                 onClick={() => setFilter(s)}
                 className={`flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                   filter === s
-                    ? 'bg-orange-500 text-white'
-                    : 'bg-gray-800 text-fg-gray-muted hover:text-white hover:bg-gray-700'
+                    ? 'bg-solid-orange text-on-solid'
+                    : 'bg-surf-gray-800 text-fg-gray-muted hover:text-fg-white hover:bg-surf-gray-700'
                 }`} data-track="ui.d96328887d.5"
               >
                 {s === 'all'
@@ -364,7 +364,7 @@ export default function MyJobsPage() {
 
         {/* Error */}
         {error && (
-          <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-sm text-fg-red-muted flex items-center justify-between">
+          <div className="mb-4 p-3 bg-red-500/10 border border-line-red-500/55 rounded-xl text-sm text-fg-red-muted flex items-center justify-between">
             <span>{t('myJobs.loadError', { defaultValue: 'Failed to load jobs.' })}</span>
             <button onClick={fetchJobs} className="text-fg-orange-muted hover:text-fg-orange font-medium" data-track="ui.d96328887d.6">
               {t('dashboard.pulse.retry')}
@@ -376,9 +376,9 @@ export default function MyJobsPage() {
         {loading && (
           <div className="space-y-3">
             {[1, 2, 3].map(i => (
-              <div key={i} className="bg-gray-900/60 border border-gray-700/40 rounded-2xl p-5 animate-pulse">
-                <div className="h-4 bg-gray-800 rounded w-2/5 mb-3" />
-                <div className="h-3 bg-gray-800 rounded w-3/5" />
+              <div key={i} className="bg-surf-gray-900/60 border border-line-gray-700/70 rounded-2xl p-5 animate-pulse">
+                <div className="h-4 bg-surf-gray-800 rounded w-2/5 mb-3" />
+                <div className="h-3 bg-surf-gray-800 rounded w-3/5" />
               </div>
             ))}
           </div>
@@ -388,7 +388,7 @@ export default function MyJobsPage() {
         {!loading && !error && (
           <>
             {activeTab === 'jobs' && displayed.length === 0 && (
-              <div className="bg-gray-900/50 border border-gray-700/40 rounded-2xl p-12 text-center">
+              <div className="bg-surf-gray-900/50 border border-line-gray-700/70 rounded-2xl p-12 text-center">
                 <svg className="w-12 h-12 text-gray-700 mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <rect x="2" y="7" width="20" height="14" rx="2" strokeWidth={1.5}/>
                   <path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2" strokeWidth={1.5}/>
@@ -401,7 +401,7 @@ export default function MyJobsPage() {
                 {filter === 'all' && (
                   <Link
                     to="/post-job"
-                    className="inline-flex items-center gap-1.5 bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-4 py-2 rounded-xl transition"
+                    className="inline-flex items-center gap-1.5 bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold px-4 py-2 rounded-xl transition"
                   >
                     {t('dashboard.jobs.postFirst')}
                   </Link>
@@ -410,7 +410,7 @@ export default function MyJobsPage() {
             )}
 
             {activeTab === 'bookings' && bookingRequests.length === 0 && (
-              <div className="bg-gray-900/50 border border-gray-700/40 rounded-2xl p-12 text-center">
+              <div className="bg-surf-gray-900/50 border border-line-gray-700/70 rounded-2xl p-12 text-center">
                 <svg className="w-12 h-12 text-gray-700 mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
                 </svg>
@@ -432,7 +432,7 @@ export default function MyJobsPage() {
               return (
                 <div
                   key={job.id}
-                  className="bg-gray-900/50 border border-gray-700/40 rounded-2xl p-5 hover:border-gray-600 transition group"
+                  className="bg-surf-gray-900/50 border border-line-gray-700/70 rounded-2xl p-5 hover:border-line-gray-600 transition group"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
@@ -445,10 +445,10 @@ export default function MyJobsPage() {
                           </span>
                         )}
                       </div>
-                      <h2 className="text-white font-semibold text-base group-hover:text-fg-orange-muted transition truncate">
+                      <h2 className="text-fg-white font-semibold text-base group-hover:text-fg-orange-muted transition truncate">
                         {job.title}
                       </h2>
-                      <p className="text-xs text-gray-500 mt-0.5">
+                      <p className="text-xs text-fg-gray-muted mt-0.5">
                         {[job.category_name, job.location_city, job.location_state].filter(Boolean).join(' · ')}
                         {job.scheduled_date && (
                           <span> · {new Date(job.scheduled_date).toLocaleDateString()}</span>
@@ -469,7 +469,7 @@ export default function MyJobsPage() {
                     <div className="flex flex-col gap-2 flex-shrink-0">
                       <Link
                         to={`/jobs/${job.id}`}
-                        className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-fg-gray hover:text-white transition text-center"
+                        className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-surf-gray-800 hover:bg-surf-gray-700 text-fg-gray hover:text-fg-white transition text-center"
                       >
                         {t('common.view', { defaultValue: 'View' })}
                       </Link>
@@ -484,7 +484,7 @@ export default function MyJobsPage() {
                       {isOpen && hasBids && (
                         <Link
                           to={`/jobs/${job.id}`}
-                          className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white transition text-center"
+                          className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-solid-orange hover:bg-solid-orange-hover text-on-solid transition text-center"
                         >
                           {t('myJobs.reviewBids', { defaultValue: 'Review Bids' })}
                         </Link>
@@ -502,11 +502,11 @@ export default function MyJobsPage() {
 
                   {/* Assigned helper */}
                   {job.assigned_helper_id && job.preferred_helper_name && (
-                    <div className="mt-3 pt-3 border-t border-gray-700/40 flex items-center gap-2">
-                      <div className="w-5 h-5 rounded-full bg-blue-900/60 flex items-center justify-center flex-shrink-0 text-[10px] font-bold text-fg-blue">
+                    <div className="mt-3 pt-3 border-t border-line-gray-700/70 flex items-center gap-2">
+                      <div className="w-5 h-5 rounded-full bg-blue-500/16 flex items-center justify-center flex-shrink-0 text-[10px] font-bold text-fg-blue">
                         {job.preferred_helper_name.charAt(0).toUpperCase()}
                       </div>
-                      <p className="text-xs text-gray-500">
+                      <p className="text-xs text-fg-gray-muted">
                         {t('myJobs.assignedTo', { defaultValue: 'Assigned to' })}{' '}
                         <span className="text-fg-gray font-medium">{job.preferred_helper_name}</span>
                       </p>
@@ -527,8 +527,8 @@ export default function MyJobsPage() {
                 onClick={() => setCalendarViewMode('month')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                   calendarViewMode === 'month'
-                    ? 'bg-orange-500 text-white'
-                    : 'bg-gray-800 text-fg-gray-muted hover:text-white hover:bg-gray-700'
+                    ? 'bg-solid-orange text-on-solid'
+                    : 'bg-surf-gray-800 text-fg-gray-muted hover:text-fg-white hover:bg-surf-gray-700'
                 }`} data-track="ui.d96328887d.8"
               >
                 {t('calendar.month', { defaultValue: 'Month' })}
@@ -537,8 +537,8 @@ export default function MyJobsPage() {
                 onClick={() => setCalendarViewMode('week')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                   calendarViewMode === 'week'
-                    ? 'bg-orange-500 text-white'
-                    : 'bg-gray-800 text-fg-gray-muted hover:text-white hover:bg-gray-700'
+                    ? 'bg-solid-orange text-on-solid'
+                    : 'bg-surf-gray-800 text-fg-gray-muted hover:text-fg-white hover:bg-surf-gray-700'
                 }`} data-track="ui.d96328887d.9"
               >
                 {t('calendar.week', { defaultValue: 'Week' })}
@@ -547,8 +547,8 @@ export default function MyJobsPage() {
                 onClick={() => setCalendarViewMode('day')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                   calendarViewMode === 'day'
-                    ? 'bg-orange-500 text-white'
-                    : 'bg-gray-800 text-fg-gray-muted hover:text-white hover:bg-gray-700'
+                    ? 'bg-solid-orange text-on-solid'
+                    : 'bg-surf-gray-800 text-fg-gray-muted hover:text-fg-white hover:bg-surf-gray-700'
                 }`} data-track="ui.d96328887d.10"
               >
                 {t('calendar.day', { defaultValue: 'Day' })}
@@ -557,8 +557,8 @@ export default function MyJobsPage() {
                 onClick={() => setCalendarViewMode('agenda')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                   calendarViewMode === 'agenda'
-                    ? 'bg-orange-500 text-white'
-                    : 'bg-gray-800 text-fg-gray-muted hover:text-white hover:bg-gray-700'
+                    ? 'bg-solid-orange text-on-solid'
+                    : 'bg-surf-gray-800 text-fg-gray-muted hover:text-fg-white hover:bg-surf-gray-700'
                 }`} data-track="ui.d96328887d.11"
               >
                 {t('calendar.agenda', { defaultValue: 'Agenda' })}
@@ -566,7 +566,7 @@ export default function MyJobsPage() {
             </div>
 
             {/* Legend */}
-            <div className="mb-4 p-3 bg-gray-900/40 border border-gray-700/40 rounded-xl">
+            <div className="mb-4 p-3 bg-surf-gray-900/40 border border-line-gray-700/70 rounded-xl">
               <p className="text-xs font-semibold text-fg-gray mb-2">{t('calendar.legend', { defaultValue: 'Legend' })}:</p>
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="flex items-center gap-2">
@@ -589,7 +589,7 @@ export default function MyJobsPage() {
             </div>
 
             {/* Calendar Component */}
-            <div className="bg-gray-900/50 border border-gray-700/40 rounded-2xl p-5">
+            <div className="bg-surf-gray-900/50 border border-line-gray-700/70 rounded-2xl p-5">
               <CustomerCalendarView
                 viewMode={calendarViewMode}
                 selectedDate={calendarSelectedDate}
@@ -601,7 +601,7 @@ export default function MyJobsPage() {
             {/* Event Details Modal */}
             {selectedEvent && (
               <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-                <div className="bg-gray-900 border border-gray-700 rounded-2xl max-w-md w-full p-6">
+                <div className="bg-surf-gray-900 border border-line-gray-700 rounded-2xl max-w-md w-full p-6">
                   <div className="flex items-start justify-between mb-4">
                     <div>
                       <div className="flex items-center gap-2 mb-2">
@@ -615,11 +615,11 @@ export default function MyJobsPage() {
                             : t('myJobs.directBooking', { defaultValue: 'Direct Booking' })}
                         </span>
                       </div>
-                      <h3 className="text-white font-semibold text-lg">{selectedEvent.title}</h3>
+                      <h3 className="text-fg-white font-semibold text-lg">{selectedEvent.title}</h3>
                     </div>
                     <button
                       onClick={() => setSelectedEvent(null)}
-                      className="text-fg-gray-muted hover:text-white transition" data-track="ui.d96328887d.12"
+                      className="text-fg-gray-muted hover:text-fg-white transition" data-track="ui.d96328887d.12"
                     >
                       ✕
                     </button>
@@ -627,7 +627,7 @@ export default function MyJobsPage() {
 
                   <div className="space-y-3 mb-5">
                     <div className="text-sm">
-                      <p className="text-gray-500 text-xs mb-1">{t('myJobs.status', { defaultValue: 'Status' })}</p>
+                      <p className="text-fg-gray-muted text-xs mb-1">{t('myJobs.status', { defaultValue: 'Status' })}</p>
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
                         selectedEvent.status === 'open' || selectedEvent.status === 'published' || selectedEvent.status === 'matched'
                           ? 'bg-emerald-500/15 text-fg-emerald-muted'
@@ -642,7 +642,7 @@ export default function MyJobsPage() {
                     </div>
 
                     <div className="text-sm">
-                      <p className="text-gray-500 text-xs mb-1">{t('myJobs.dateTime', { defaultValue: 'Date & Time' })}</p>
+                      <p className="text-fg-gray-muted text-xs mb-1">{t('myJobs.dateTime', { defaultValue: 'Date & Time' })}</p>
                       <p className="text-fg-gray">
                         {new Date(selectedEvent.scheduled_start_time).toLocaleDateString(undefined, {
                           weekday: 'long',
@@ -665,13 +665,13 @@ export default function MyJobsPage() {
 
                     {selectedEvent.price && (
                       <div className="text-sm">
-                        <p className="text-gray-500 text-xs mb-1">{t('myJobs.price', { defaultValue: 'Price' })}</p>
+                        <p className="text-fg-gray-muted text-xs mb-1">{t('myJobs.price', { defaultValue: 'Price' })}</p>
                         <p className="text-fg-emerald-muted font-semibold">${selectedEvent.price}</p>
                       </div>
                     )}
 
                     <div className="text-sm">
-                      <p className="text-gray-500 text-xs mb-1">{t('myJobs.helper', { defaultValue: 'Helper' })}</p>
+                      <p className="text-fg-gray-muted text-xs mb-1">{t('myJobs.helper', { defaultValue: 'Helper' })}</p>
                       <p className="text-fg-gray">{selectedEvent.helper_name}</p>
                     </div>
                   </div>
@@ -679,13 +679,13 @@ export default function MyJobsPage() {
                   <div className="flex gap-2">
                     <Link
                       to={selectedEvent.type === 'job' ? `/jobs/${selectedEvent.job_id}` : '/my-bookings'}
-                      className="flex-1 bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-4 py-2 rounded-xl transition text-center"
+                      className="flex-1 bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold px-4 py-2 rounded-xl transition text-center"
                     >
                       {t('common.view', { defaultValue: 'View' })}
                     </Link>
                     <button
                       onClick={() => setSelectedEvent(null)}
-                      className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-fg-gray font-semibold rounded-xl transition" data-track="ui.d96328887d.13"
+                      className="px-4 py-2 bg-surf-gray-800 hover:bg-surf-gray-700 text-fg-gray font-semibold rounded-xl transition" data-track="ui.d96328887d.13"
                     >
                       {t('common.close', { defaultValue: 'Close' })}
                     </button>
@@ -712,7 +712,7 @@ export default function MyJobsPage() {
                       ? 'bg-red-500/15 text-fg-red-muted'
                       : booking.status === 'expired'
                         ? 'bg-gray-500/15 text-fg-gray-muted'
-                        : 'bg-gray-700/15 text-fg-gray-muted';
+                        : 'bg-surf-gray-700/15 text-fg-gray-muted';
 
               const startDate = new Date(booking.start_time || booking.requested_date);
               const endDate = new Date(booking.end_time || booking.requested_end_time);
@@ -721,7 +721,7 @@ export default function MyJobsPage() {
               return (
                 <div
                   key={booking.id}
-                  className="bg-gray-900/50 border border-gray-700/40 rounded-2xl p-5 hover:border-gray-600 transition"
+                  className="bg-surf-gray-900/50 border border-line-gray-700/70 rounded-2xl p-5 hover:border-line-gray-600 transition"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
@@ -730,10 +730,10 @@ export default function MyJobsPage() {
                           {getStatusLabel(booking.status)}
                         </span>
                       </div>
-                      <h2 className="text-white font-semibold text-base truncate">
+                      <h2 className="text-fg-white font-semibold text-base truncate">
                         {booking.service_name || t('myJobs.serviceRequest', { defaultValue: 'Service Request' })}
                       </h2>
-                      <p className="text-xs text-gray-500 mt-0.5">
+                      <p className="text-xs text-fg-gray-muted mt-0.5">
                         {t('myJobs.requestedOn', { defaultValue: 'Requested on' })} {createdDate.toLocaleDateString()}
                       </p>
 
@@ -768,7 +768,7 @@ export default function MyJobsPage() {
                     {/* Actions */}
                     <div className="flex flex-col items-end gap-2 flex-shrink-0">
                       {booking.status === 'pending' && booking.expires_at && (
-                        <span className="text-xs text-gray-500">
+                        <span className="text-xs text-fg-gray-muted">
                           {new Date(booking.expires_at) > new Date()
                             ? t('myJobs.expiresIn', {
                                 days: Math.ceil((new Date(booking.expires_at) - new Date()) / (1000 * 60 * 60 * 24))
@@ -779,7 +779,7 @@ export default function MyJobsPage() {
                       <div className="flex gap-2 flex-wrap justify-end">
                         <Link
                           to="/my-bookings"
-                          className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-fg-gray hover:text-white transition"
+                          className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-surf-gray-800 hover:bg-surf-gray-700 text-fg-gray hover:text-fg-white transition"
                         >
                           {t('common.view', { defaultValue: 'View' })}
                         </Link>
@@ -823,8 +823,8 @@ export default function MyJobsPage() {
         {/* Cancellation Modal */}
         {cancelModal.isOpen && (
           <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-            <div className="bg-gray-900 border border-gray-700 rounded-2xl max-w-md w-full p-6">
-              <h3 className="text-lg font-semibold text-white mb-4">
+            <div className="bg-surf-gray-900 border border-line-gray-700 rounded-2xl max-w-md w-full p-6">
+              <h3 className="text-lg font-semibold text-fg-white mb-4">
                 {cancelModal.type === 'job'
                   ? t('myJobs.cancelJobTitle', { defaultValue: 'Cancel Job?' })
                   : t('myJobs.cancelBookingTitle', { defaultValue: 'Cancel Booking Request?' })}
@@ -835,7 +835,7 @@ export default function MyJobsPage() {
                   ? t('myJobs.cancelJobDesc', { defaultValue: 'This will remove your job posting. Helpers won\'t be able to bid anymore.' })
                   : t('myJobs.cancelBookingDesc', { defaultValue: 'This will cancel your booking request with the helper.' })}
               </p>
-              <p className="text-xs text-gray-500 mb-4">
+              <p className="text-xs text-fg-gray-muted mb-4">
                 {t('myJobs.cancelUndoNote', { defaultValue: 'You will have 5 seconds to undo after confirming.' })}
               </p>
 
@@ -848,7 +848,7 @@ export default function MyJobsPage() {
                     value={cancelReason}
                     onChange={(e) => setCancelReason(e.target.value)}
                     placeholder={t('myJobs.cancelReasonPlaceholder', { defaultValue: 'Tell us why you\'re cancelling...' })}
-                    className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 resize-none"
+                    className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-lg px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 resize-none"
                     rows="3"
                   />
                 </div>
@@ -860,13 +860,13 @@ export default function MyJobsPage() {
                     setCancelModal({ type: null, id: null, isOpen: false });
                     setCancelReason('');
                   }}
-                  className="flex-1 px-4 py-2 bg-gray-800 hover:bg-gray-700 text-fg-gray font-semibold rounded-lg transition" data-track="ui.d96328887d.17"
+                  className="flex-1 px-4 py-2 bg-surf-gray-800 hover:bg-surf-gray-700 text-fg-gray font-semibold rounded-lg transition" data-track="ui.d96328887d.17"
                 >
                   {t('common.keepCancel', { defaultValue: 'Keep it' })}
                 </button>
                 <button
                   onClick={cancelModal.type === 'job' ? handleCancelJob : handleCancelBooking}
-                  className="flex-1 px-4 py-2 bg-red-500 hover:bg-red-600 text-white font-semibold rounded-lg transition" data-track="ui.d96328887d.18"
+                  className="flex-1 px-4 py-2 bg-solid-red hover:bg-solid-red-hover text-on-solid font-semibold rounded-lg transition" data-track="ui.d96328887d.18"
                 >
                   {t('myJobs.confirmCancel', { defaultValue: 'Yes, cancel' })}
                 </button>

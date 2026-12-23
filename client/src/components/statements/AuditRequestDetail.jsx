@@ -244,9 +244,9 @@ export default function AuditRequestDetail({ apiClient, requestId, onBack }) {
     }
   };
 
-  if (status === 'loading') return <p role="status" className="text-sm text-gray-500">{text('loading')}</p>;
+  if (status === 'loading') return <p role="status" className="text-sm text-fg-gray-muted">{text('loading')}</p>;
   if (status === 'error' || !request) {
-    return <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+    return <div role="alert" className="rounded-xl border border-line-red-300 bg-red-50 p-4 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
       <p>{error || text('loadError')}</p>
       <button type="button" onClick={load} className="mt-3 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold dark:border-gray-700">{text('retry')}</button>
     </div>;
@@ -257,18 +257,18 @@ export default function AuditRequestDetail({ apiClient, requestId, onBack }) {
       <div>
         {onBack && <button type="button" onClick={onBack} className="text-xs font-semibold text-sky-600 hover:underline dark:text-sky-400">{text('back')}</button>}
         <h2 className="mt-1 text-lg font-bold text-gray-900 dark:text-white"><bdi>{request.title}</bdi></h2>
-        <p className="mt-1 text-sm text-gray-600 dark:text-gray-400"><bdi>{request.scope}</bdi></p>
-        <p className="mt-2 text-xs text-gray-500">
+        <p className="mt-1 text-sm text-fg-gray dark:text-gray-400"><bdi>{request.scope}</bdi></p>
+        <p className="mt-2 text-xs text-fg-gray-muted">
           {text(`type${request.auditType.charAt(0).toUpperCase()}${request.auditType.slice(1)}`)} · {statusLabel(request.status)} · {text('createdAt')} {formatDate(request.createdAt)}
           {request.auditorEmail && <> · <bdi>{request.auditorEmail}</bdi></>}
         </p>
       </div>
       {canManage && request.status !== 'closed' && <div>
         <div className="flex gap-2">
-          {request.status === 'open' && <button type="button" disabled={busy} onClick={() => moveStatus('in_review')} className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold disabled:opacity-50 dark:border-gray-700">{text('moveToReview')}</button>}
-          <button type="button" disabled={busy} onClick={() => moveStatus('closed')} className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold disabled:opacity-50 dark:border-gray-700">{text('closeRequest')}</button>
+          {request.status === 'open' && <button type="button" disabled={busy} onClick={() => moveStatus('in_review')} className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold disabled:opacity-85 dark:border-gray-700">{text('moveToReview')}</button>}
+          <button type="button" disabled={busy} onClick={() => moveStatus('closed')} className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold disabled:opacity-85 dark:border-gray-700">{text('closeRequest')}</button>
         </div>
-        <p className="mt-2 text-xs text-gray-500">{text('closeNotifies')}</p>
+        <p className="mt-2 text-xs text-fg-gray-muted">{text('closeNotifies')}</p>
       </div>}
     </div>
     {notice && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">{notice}</p>}
@@ -276,19 +276,19 @@ export default function AuditRequestDetail({ apiClient, requestId, onBack }) {
 
     <section aria-labelledby="audit-evidence-heading" className="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
       <h3 id="audit-evidence-heading" className="text-sm font-bold text-gray-900 dark:text-white">{text('evidenceTitle')}</h3>
-      <p className="mt-1 text-xs text-gray-500">{text('evidenceDescription')}</p>
-      {!evidence.length && <p className="mt-3 text-sm text-gray-500">{text('noEvidence')}</p>}
+      <p className="mt-1 text-xs text-fg-gray-muted">{text('evidenceDescription')}</p>
+      {!evidence.length && <p className="mt-3 text-sm text-fg-gray-muted">{text('noEvidence')}</p>}
       <ul className="mt-3 space-y-2">
         {evidence.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-gray-900">
           <span className="font-mono text-xs break-all">{item.documentId}</span>
           <span className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-gray-500">{text(item.status === 'approved' ? 'evidenceApproved' : item.status === 'rejected' ? 'evidenceRejected' : 'evidenceProposed')}</span>
-            {item.status === 'approved' && <button type="button" disabled={busy} onClick={() => mintLink(item.documentId)} className="rounded-lg border border-gray-300 px-2 py-1 text-xs font-semibold disabled:opacity-50 dark:border-gray-700">{text('getLink')}</button>}
+            <span className="text-xs text-fg-gray-muted">{text(item.status === 'approved' ? 'evidenceApproved' : item.status === 'rejected' ? 'evidenceRejected' : 'evidenceProposed')}</span>
+            {item.status === 'approved' && <button type="button" disabled={busy} onClick={() => mintLink(item.documentId)} className="rounded-lg border border-gray-300 px-2 py-1 text-xs font-semibold disabled:opacity-85 dark:border-gray-700">{text('getLink')}</button>}
             {canManage && item.status === 'proposed' && <>
-              <button type="button" disabled={busy} onClick={() => decideEvidence(item.id, 'approve')} className="rounded-lg bg-emerald-600 px-2 py-1 text-xs font-semibold text-white disabled:opacity-50">{text('approve')}</button>
-              <button type="button" disabled={busy} onClick={() => decideEvidence(item.id, 'reject')} className="rounded-lg border border-gray-300 px-2 py-1 text-xs font-semibold disabled:opacity-50 dark:border-gray-700">{text('reject')}</button></>}
+              <button type="button" disabled={busy} onClick={() => decideEvidence(item.id, 'approve')} className="rounded-lg bg-solid-emerald px-2 py-1 text-xs font-semibold text-on-solid disabled:opacity-85">{text('approve')}</button>
+              <button type="button" disabled={busy} onClick={() => decideEvidence(item.id, 'reject')} className="rounded-lg border border-gray-300 px-2 py-1 text-xs font-semibold disabled:opacity-85 dark:border-gray-700">{text('reject')}</button></>}
           </span>
-          {links[item.documentId] && <p className="w-full text-xs text-gray-600 dark:text-gray-400">
+          {links[item.documentId] && <p className="w-full text-xs text-fg-gray dark:text-gray-400">
             <span className="break-all">{links[item.documentId].url}</span><br />
             {text('linkExpiresAt', { date: formatDate(links[item.documentId].expiresAt) })}
           </p>}
@@ -300,21 +300,21 @@ export default function AuditRequestDetail({ apiClient, requestId, onBack }) {
             placeholder="00000000-0000-0000-0000-000000000000"
             className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-900" />
         </label>
-        <button type="submit" disabled={busy || !documentId.trim()} className="rounded-lg bg-orange-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{text('propose')}</button>
-        <p className="w-full text-xs text-gray-500">{text('documentIdHelp')}</p>
+        <button type="submit" disabled={busy || !documentId.trim()} className="rounded-lg bg-solid-orange px-3 py-2 text-xs font-semibold text-on-solid disabled:opacity-85">{text('propose')}</button>
+        <p className="w-full text-xs text-fg-gray-muted">{text('documentIdHelp')}</p>
       </form>}
     </section>
 
     {canManage && <section aria-labelledby="audit-shares-heading" className="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
       <h3 id="audit-shares-heading" className="text-sm font-bold text-gray-900 dark:text-white">{text('sharesTitle')}</h3>
-      <p className="mt-1 text-xs text-gray-500">{text('sharesDescription')}</p>
-      {!shares.length && <p className="mt-3 text-sm text-gray-500">{text('noShares')}</p>}
+      <p className="mt-1 text-xs text-fg-gray-muted">{text('sharesDescription')}</p>
+      {!shares.length && <p className="mt-3 text-sm text-fg-gray-muted">{text('noShares')}</p>}
       <ul className="mt-3 space-y-2">
         {shares.map((share) => <li key={share.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-gray-900">
           <span>{share.auditorName ? <><bdi>{share.auditorName}</bdi>{share.auditorEmail && <> · <bdi>{share.auditorEmail}</bdi></>}</> : <span className="font-mono text-xs break-all">{share.auditorUserId}</span>}</span>
-          <span className="flex items-center gap-2 text-xs text-gray-500">
+          <span className="flex items-center gap-2 text-xs text-fg-gray-muted">
             <span>{share.active ? text('shareActive') : share.revokedAt ? text('shareRevoked') : text('shareExpired')} · {text('expiresLabel')} {formatDate(share.expiresAt)}</span>
-            {share.active && <button type="button" disabled={busy} onClick={() => revokeShare(share.id)} className="rounded-lg border border-gray-300 px-2 py-1 text-xs font-semibold disabled:opacity-50 dark:border-gray-700">{text('revoke')}</button>}
+            {share.active && <button type="button" disabled={busy} onClick={() => revokeShare(share.id)} className="rounded-lg border border-gray-300 px-2 py-1 text-xs font-semibold disabled:opacity-85 dark:border-gray-700">{text('revoke')}</button>}
           </span>
         </li>)}
       </ul>
@@ -337,8 +337,8 @@ export default function AuditRequestDetail({ apiClient, requestId, onBack }) {
             <option value="2592000">{text('expires30Days')}</option>
           </select>
         </label>
-        <button type="submit" disabled={busy || !auditorSelected} className="rounded-lg bg-orange-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{text('grant')}</button>
-        <p className="w-full text-xs text-gray-500">{auditorSearching ? text('auditorSearching') : auditorQuery.trim().length >= 3 && !auditorCandidates.length ? text('auditorNoResults') : text('auditorSearchHint')}</p>
+        <button type="submit" disabled={busy || !auditorSelected} className="rounded-lg bg-solid-orange px-3 py-2 text-xs font-semibold text-on-solid disabled:opacity-85">{text('grant')}</button>
+        <p className="w-full text-xs text-fg-gray-muted">{auditorSearching ? text('auditorSearching') : auditorQuery.trim().length >= 3 && !auditorCandidates.length ? text('auditorNoResults') : text('auditorSearchHint')}</p>
         {!auditorSelected && auditorCandidates.length > 0 && <ul className="w-full space-y-1" role="listbox" aria-label={text('auditorSearchLabel')}>
           {auditorCandidates.map((candidate) => <li key={candidate.id}>
             <button type="button" role="option" aria-selected="false" onClick={() => { setAuditorSelected(candidate); setAuditorCandidates([]); }}
@@ -348,16 +348,16 @@ export default function AuditRequestDetail({ apiClient, requestId, onBack }) {
           </li>)}
         </ul>}
       </form>
-      <p className="mt-2 text-xs text-gray-500">{text('auditorInviteHint')}</p>
+      <p className="mt-2 text-xs text-fg-gray-muted">{text('auditorInviteHint')}</p>
       <h3 id="audit-invitations-heading" className="mt-6 text-sm font-bold text-gray-900 dark:text-white">{text('invitationsTitle')}</h3>
-      <p className="mt-1 text-xs text-gray-500">{text('invitationsDescription')}</p>
-      {!invitations.length && <p className="mt-3 text-sm text-gray-500">{text('noInvitations')}</p>}
+      <p className="mt-1 text-xs text-fg-gray-muted">{text('invitationsDescription')}</p>
+      {!invitations.length && <p className="mt-3 text-sm text-fg-gray-muted">{text('noInvitations')}</p>}
       <ul className="mt-3 space-y-2">
         {invitations.map((invitation) => <li key={invitation.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-gray-900">
-          <span><bdi>{invitation.email}</bdi>{' '}<span className="text-xs text-gray-500">{text(invitation.status === 'accepted' ? 'invitationStatusAccepted' : invitation.status === 'revoked' ? 'invitationStatusRevoked' : invitation.status === 'expired' ? 'invitationStatusExpired' : 'invitationStatusPending')}</span></span>
-          <span className="flex items-center gap-2 text-xs text-gray-500">
+          <span><bdi>{invitation.email}</bdi>{' '}<span className="text-xs text-fg-gray-muted">{text(invitation.status === 'accepted' ? 'invitationStatusAccepted' : invitation.status === 'revoked' ? 'invitationStatusRevoked' : invitation.status === 'expired' ? 'invitationStatusExpired' : 'invitationStatusPending')}</span></span>
+          <span className="flex items-center gap-2 text-xs text-fg-gray-muted">
             <span>{text('invitationExpiresAt', { date: formatDate(invitation.expiresAt) })}</span>
-            {invitation.status === 'pending' && <button type="button" disabled={busy} onClick={() => revokeInvitation(invitation.id)} className="rounded-lg border border-gray-300 px-2 py-1 text-xs font-semibold disabled:opacity-50 dark:border-gray-700">{text('revoke')}</button>}
+            {invitation.status === 'pending' && <button type="button" disabled={busy} onClick={() => revokeInvitation(invitation.id)} className="rounded-lg border border-gray-300 px-2 py-1 text-xs font-semibold disabled:opacity-85 dark:border-gray-700">{text('revoke')}</button>}
           </span>
         </li>)}
       </ul>
@@ -375,19 +375,19 @@ export default function AuditRequestDetail({ apiClient, requestId, onBack }) {
             <option value="2592000">{text('expires30Days')}</option>
           </select>
         </label>
-        <button type="submit" disabled={busy || !inviteEmail.trim()} className="rounded-lg bg-orange-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{text('invite')}</button>
+        <button type="submit" disabled={busy || !inviteEmail.trim()} className="rounded-lg bg-solid-orange px-3 py-2 text-xs font-semibold text-on-solid disabled:opacity-85">{text('invite')}</button>
       </form>}
     </section>}
 
     <section aria-labelledby="audit-scope-review-heading" className="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
       <h3 id="audit-scope-review-heading" className="text-sm font-bold text-gray-900 dark:text-white">{text('scopeReviewTitle')}</h3>
-      <p className="mt-1 text-xs text-gray-500">{text('scopeReviewDescription')}</p>
-      {!scopeReviews.length && <p className="mt-3 text-sm text-gray-500">{text('noScopeReviews')}</p>}
+      <p className="mt-1 text-xs text-fg-gray-muted">{text('scopeReviewDescription')}</p>
+      {!scopeReviews.length && <p className="mt-3 text-sm text-fg-gray-muted">{text('noScopeReviews')}</p>}
       <ul className="mt-3 space-y-2">
         {[...scopeReviews].reverse().map((review) => <li key={review.id} className="rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-gray-900">
           <p>{text(review.decision === 'acknowledged' ? 'scopeAcknowledged' : 'scopeNeedsClarification')}</p>
-          {review.note && <p className="mt-1 text-xs text-gray-600 dark:text-gray-400"><bdi>{review.note}</bdi></p>}
-          <p className="mt-1 text-xs text-gray-500">{formatDate(review.createdAt)}</p>
+          {review.note && <p className="mt-1 text-xs text-fg-gray dark:text-gray-400"><bdi>{review.note}</bdi></p>}
+          <p className="mt-1 text-xs text-fg-gray-muted">{formatDate(review.createdAt)}</p>
         </li>)}
       </ul>
       {isAuditor && request.status !== 'closed' && <form className="mt-4 flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); submitScopeReview(); }}>
@@ -403,31 +403,31 @@ export default function AuditRequestDetail({ apiClient, requestId, onBack }) {
             placeholder={text('scopeNotePlaceholder')}
             className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-900" />
         </label>
-        <button type="submit" disabled={busy} className="rounded-lg bg-orange-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{text('scopeSubmit')}</button>
+        <button type="submit" disabled={busy} className="rounded-lg bg-solid-orange px-3 py-2 text-xs font-semibold text-on-solid disabled:opacity-85">{text('scopeSubmit')}</button>
       </form>}
     </section>
 
     <section aria-labelledby="audit-corrections-heading" className="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
       <h3 id="audit-corrections-heading" className="text-sm font-bold text-gray-900 dark:text-white">{text('correctionsTitle')}</h3>
-      <p className="mt-1 text-xs text-gray-500">{text('correctionsDescription')}</p>
-      {!corrections.length && <p className="mt-3 text-sm text-gray-500">{text('noCorrections')}</p>}
+      <p className="mt-1 text-xs text-fg-gray-muted">{text('correctionsDescription')}</p>
+      {!corrections.length && <p className="mt-3 text-sm text-fg-gray-muted">{text('noCorrections')}</p>}
       <ul className="mt-3 space-y-2">
         {corrections.map((correction) => <li key={correction.id} className="rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-gray-900">
           <p><bdi>{correction.detail}</bdi></p>
-          <p className="mt-1 text-xs text-gray-500">
+          <p className="mt-1 text-xs text-fg-gray-muted">
             {correction.evidenceId ? <span className="font-mono break-all">{correction.evidenceId}</span> : <bdi>{correction.recordRef}</bdi>}
             {' · '}{text(correction.status === 'addressed' ? 'correctionStatusAddressed' : correction.status === 'declined' ? 'correctionStatusDeclined' : 'correctionStatusRequested')}
             {' · '}{formatDate(correction.createdAt)}
           </p>
-          {correction.resolutionNote && <p className="mt-1 text-xs text-gray-600 dark:text-gray-400"><bdi>{correction.resolutionNote}</bdi></p>}
+          {correction.resolutionNote && <p className="mt-1 text-xs text-fg-gray dark:text-gray-400"><bdi>{correction.resolutionNote}</bdi></p>}
           {canManage && correction.status === 'requested' && <div className="mt-2 flex flex-wrap items-end gap-2">
             <label className="grow text-xs font-semibold text-gray-700 dark:text-gray-300">{text('correctionResolveNoteLabel')}
               <input value={resolutionNote} onChange={(event) => setResolutionNote(event.target.value)}
                 placeholder={text('correctionResolveNotePlaceholder')}
                 className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-900" />
             </label>
-            <button type="button" disabled={busy} onClick={() => resolveCorrection(correction.id, 'addressed')} className="rounded-lg bg-emerald-600 px-2 py-1 text-xs font-semibold text-white disabled:opacity-50">{text('correctionMarkAddressed')}</button>
-            <button type="button" disabled={busy} onClick={() => resolveCorrection(correction.id, 'declined')} className="rounded-lg border border-gray-300 px-2 py-1 text-xs font-semibold disabled:opacity-50 dark:border-gray-700">{text('correctionMarkDeclined')}</button>
+            <button type="button" disabled={busy} onClick={() => resolveCorrection(correction.id, 'addressed')} className="rounded-lg bg-solid-emerald px-2 py-1 text-xs font-semibold text-on-solid disabled:opacity-85">{text('correctionMarkAddressed')}</button>
+            <button type="button" disabled={busy} onClick={() => resolveCorrection(correction.id, 'declined')} className="rounded-lg border border-gray-300 px-2 py-1 text-xs font-semibold disabled:opacity-85 dark:border-gray-700">{text('correctionMarkDeclined')}</button>
           </div>}
         </li>)}
       </ul>
@@ -449,18 +449,18 @@ export default function AuditRequestDetail({ apiClient, requestId, onBack }) {
             placeholder={text('correctionDetailPlaceholder')}
             className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-900" />
         </label>
-        <button type="submit" disabled={busy || !correctionDetail.trim() || (correctionTarget === '' && !correctionRef.trim())} className="rounded-lg bg-orange-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{text('correctionSubmit')}</button>
+        <button type="submit" disabled={busy || !correctionDetail.trim() || (correctionTarget === '' && !correctionRef.trim())} className="rounded-lg bg-solid-orange px-3 py-2 text-xs font-semibold text-on-solid disabled:opacity-85">{text('correctionSubmit')}</button>
       </form>}
     </section>
 
     {canManage && <section aria-labelledby="audit-annotations-heading" className="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
       <h3 id="audit-annotations-heading" className="text-sm font-bold text-gray-900 dark:text-white">{text('annotationsTitle')}</h3>
-      <p className="mt-1 text-xs text-gray-500">{text('annotationsDescription')}</p>
-      {!annotations.length && <p className="mt-3 text-sm text-gray-500">{text('noAnnotations')}</p>}
+      <p className="mt-1 text-xs text-fg-gray-muted">{text('annotationsDescription')}</p>
+      {!annotations.length && <p className="mt-3 text-sm text-fg-gray-muted">{text('noAnnotations')}</p>}
       <ul className="mt-3 space-y-2">
         {annotations.map((item) => <li key={item.id} className="rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-gray-900">
           <p><bdi>{item.note}</bdi></p>
-          <p className="mt-1 text-xs text-gray-500">{item.authorRole} · {formatDate(item.createdAt)}</p>
+          <p className="mt-1 text-xs text-fg-gray-muted">{item.authorRole} · {formatDate(item.createdAt)}</p>
         </li>)}
       </ul>
       <form className="mt-4 flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); addAnnotation(); }}>
@@ -469,18 +469,18 @@ export default function AuditRequestDetail({ apiClient, requestId, onBack }) {
             placeholder={text('annotationNotePlaceholder')}
             className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-900" />
         </label>
-        <button type="submit" disabled={busy || !annotationNote.trim()} className="rounded-lg bg-orange-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{text('annotationAdd')}</button>
+        <button type="submit" disabled={busy || !annotationNote.trim()} className="rounded-lg bg-solid-orange px-3 py-2 text-xs font-semibold text-on-solid disabled:opacity-85">{text('annotationAdd')}</button>
       </form>
     </section>}
 
     <section aria-labelledby="audit-messages-heading" className="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
       <h3 id="audit-messages-heading" className="text-sm font-bold text-gray-900 dark:text-white">{text('messagesTitle')}</h3>
-      <p className="mt-1 text-xs text-gray-500">{text('messagesDescription')}</p>
-      {!messages.length && <p className="mt-3 text-sm text-gray-500">{text('noMessages')}</p>}
+      <p className="mt-1 text-xs text-fg-gray-muted">{text('messagesDescription')}</p>
+      {!messages.length && <p className="mt-3 text-sm text-fg-gray-muted">{text('noMessages')}</p>}
       <ul className="mt-3 space-y-2">
         {messages.map((item) => <li key={item.id} className="rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-gray-900">
           <p><bdi>{item.message}</bdi></p>
-          <p className="mt-1 text-xs text-gray-500">{item.authorRole} · {formatDate(item.createdAt)}</p>
+          <p className="mt-1 text-xs text-fg-gray-muted">{item.authorRole} · {formatDate(item.createdAt)}</p>
         </li>)}
       </ul>
       <form className="mt-4 flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); sendMessage(); }}>
@@ -488,19 +488,19 @@ export default function AuditRequestDetail({ apiClient, requestId, onBack }) {
           <textarea value={message} onChange={(event) => setMessage(event.target.value)} required rows={2}
             className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-900" />
         </label>
-        <button type="submit" disabled={busy || !message.trim()} className="rounded-lg bg-orange-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{text('send')}</button>
+        <button type="submit" disabled={busy || !message.trim()} className="rounded-lg bg-solid-orange px-3 py-2 text-xs font-semibold text-on-solid disabled:opacity-85">{text('send')}</button>
       </form>
     </section>
 
     <section aria-labelledby="audit-receipts-heading" className="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
       <h3 id="audit-receipts-heading" className="text-sm font-bold text-gray-900 dark:text-white">{text('receiptsTitle')}</h3>
-      <p className="mt-1 text-xs text-gray-500">{text('receiptsDescription')}</p>
-      {!receipts.length && <p className="mt-3 text-sm text-gray-500">{text('noReceipts')}</p>}
+      <p className="mt-1 text-xs text-fg-gray-muted">{text('receiptsDescription')}</p>
+      {!receipts.length && <p className="mt-3 text-sm text-fg-gray-muted">{text('noReceipts')}</p>}
       <ul className="mt-3 space-y-2">
         {receipts.map((receipt) => <li key={receipt.id} className="rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-gray-900">
           <p>{text('receivedBy')} <span className="font-mono text-xs break-all">{receipt.receivedBy}</span> · {text('receivedAt')} {formatDate(receipt.createdAt)}</p>
-          <p className="mt-1 text-xs text-gray-500">{text('packageLabel')}: {(receipt.package || []).length} {text('packageDocuments')}</p>
-          {receipt.note && <p className="mt-1 text-xs text-gray-600 dark:text-gray-400"><bdi>{receipt.note}</bdi></p>}
+          <p className="mt-1 text-xs text-fg-gray-muted">{text('packageLabel')}: {(receipt.package || []).length} {text('packageDocuments')}</p>
+          {receipt.note && <p className="mt-1 text-xs text-fg-gray dark:text-gray-400"><bdi>{receipt.note}</bdi></p>}
         </li>)}
       </ul>
       {isAuditor && <form className="mt-4 flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); recordReceipt(); }}>
@@ -509,7 +509,7 @@ export default function AuditRequestDetail({ apiClient, requestId, onBack }) {
             placeholder={text('notePlaceholder')}
             className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-900" />
         </label>
-        <button type="submit" disabled={busy} className="rounded-lg bg-orange-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{text('recordReceipt')}</button>
+        <button type="submit" disabled={busy} className="rounded-lg bg-solid-orange px-3 py-2 text-xs font-semibold text-on-solid disabled:opacity-85">{text('recordReceipt')}</button>
       </form>}
     </section>
   </div>;

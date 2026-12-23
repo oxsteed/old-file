@@ -46,25 +46,25 @@ const FilterSection: React.FC<{
   const [open, setOpen] = useState(defaultOpen);
 
   return (
-    <div className="border-b border-gray-800 last:border-0">
+    <div className="border-b border-line-gray-800 last:border-0">
       <button
         onClick={() => setOpen((p) => !p)}
         className="w-full flex items-center justify-between py-3.5 px-1 text-start group"
         aria-expanded={open} data-track="ui.1851426bba.1"
       >
-        <span className="flex items-center gap-2 text-sm font-semibold text-fg-gray-strong group-hover:text-white transition-colors">
-          <Icon className="w-4 h-4 text-gray-500" aria-hidden="true" />
+        <span className="flex items-center gap-2 text-sm font-semibold text-fg-gray-strong group-hover:text-fg-white transition-colors">
+          <Icon className="w-4 h-4 text-fg-gray-muted" aria-hidden="true" />
           {title}
           {badge && badge > 0 ? (
-            <span className="w-4 h-4 rounded-full bg-brand-500 text-white text-xs flex items-center justify-center font-bold">
+            <span className="w-4 h-4 rounded-full bg-solid-brand text-on-solid text-xs flex items-center justify-center font-bold">
               {badge}
             </span>
           ) : null}
         </span>
         {open ? (
-          <ChevronUp className="w-4 h-4 text-gray-500" aria-hidden="true" />
+          <ChevronUp className="w-4 h-4 text-fg-gray-muted" aria-hidden="true" />
         ) : (
-          <ChevronDown className="w-4 h-4 text-gray-500" aria-hidden="true" />
+          <ChevronDown className="w-4 h-4 text-fg-gray-muted" aria-hidden="true" />
         )}
       </button>
       {open && <div className="pb-4 space-y-1.5">{children}</div>}
@@ -84,12 +84,12 @@ const CheckboxRow: React.FC<{
       type="checkbox"
       checked={checked}
       onChange={(e) => onChange(e.target.checked)}
-      className="w-4 h-4 rounded border-gray-600 bg-gray-800 text-fg-brand-muted focus:ring-brand-500 focus:ring-offset-gray-900 cursor-pointer"
+      className="w-4 h-4 rounded border-line-gray-600 bg-surf-gray-800 text-fg-brand-muted focus:ring-brand-500 focus:ring-offset-gray-900 cursor-pointer"
       aria-label={label} data-track="ui.1851426bba.2"
     />
     <span
-      className={`text-sm flex-1 leading-snug group-hover:text-white transition-colors ${
-        checked ? 'text-white' : 'text-fg-gray-muted'
+      className={`text-sm flex-1 leading-snug group-hover:text-fg-white transition-colors ${
+        checked ? 'text-fg-white' : 'text-fg-gray-muted'
       }`}
     >
       {label}
@@ -119,7 +119,7 @@ const SkillGroup: React.FC<{
         <span className="flex items-center gap-1.5">
           {translateJobCategory(t, category)}
           {activeCount > 0 && (
-            <span className="w-4 h-4 rounded-full bg-brand-500/80 text-white text-xs flex items-center justify-center">
+            <span className="w-4 h-4 rounded-full bg-solid-brand text-on-solid text-xs flex items-center justify-center">
               {activeCount}
             </span>
           )}
@@ -127,7 +127,7 @@ const SkillGroup: React.FC<{
         {open ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
       </button>
       {open && (
-        <div className="ps-3 mt-1 space-y-1.5 border-s border-gray-800">
+        <div className="ps-3 mt-1 space-y-1.5 border-s border-line-gray-800">
           {skills.map((sk) => (
             <CheckboxRow
               key={sk}
@@ -164,13 +164,13 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
   };
 
   return (
-    <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden">
+    <div className="bg-surf-gray-900 border border-line-gray-800 rounded-2xl overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3.5 border-b border-gray-800">
-        <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+      <div className="flex items-center justify-between px-4 py-3.5 border-b border-line-gray-800">
+        <h2 className="text-sm font-semibold text-fg-white flex items-center gap-2">
           {t('helpersDir.filters')}
           {activeCount > 0 && (
-            <span className="px-1.5 py-0.5 bg-brand-500 text-white text-xs rounded-full font-bold">
+            <span className="px-1.5 py-0.5 bg-solid-brand text-on-solid text-xs rounded-full font-bold">
               {activeCount}
             </span>
           )}
@@ -190,8 +190,8 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
       <div className="px-4 py-2">
 
         {/* ── Quick toggles ─────────────────────────────────── */}
-        <div className="py-3 border-b border-gray-800 space-y-2">
-          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">{t('helpersDir.quickFilters')}</p>
+        <div className="py-3 border-b border-line-gray-800 space-y-2">
+          <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-wider mb-2">{t('helpersDir.quickFilters')}</p>
           <label className="flex items-center justify-between cursor-pointer">
             <span className="text-sm text-fg-gray flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
@@ -202,7 +202,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
               aria-checked={filters.availableToday}
               onClick={() => onChange({ availableToday: !filters.availableToday })}
               className={`relative w-9 h-5 rounded-full transition-colors ${
-                filters.availableToday ? 'bg-brand-500' : 'bg-gray-700'
+                filters.availableToday ? 'bg-brand-500' : 'bg-surf-gray-700'
               }`} data-track="ui.1851426bba.5"
             >
               <span
@@ -222,7 +222,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
               aria-checked={filters.backgroundChecked}
               onClick={() => onChange({ backgroundChecked: !filters.backgroundChecked })}
               className={`relative w-9 h-5 rounded-full transition-colors ${
-                filters.backgroundChecked ? 'bg-brand-500' : 'bg-gray-700'
+                filters.backgroundChecked ? 'bg-brand-500' : 'bg-surf-gray-700'
               }`} data-track="ui.1851426bba.6"
             >
               <span
@@ -242,7 +242,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
               aria-checked={filters.verified}
               onClick={() => onChange({ verified: !filters.verified })}
               className={`relative w-9 h-5 rounded-full transition-colors ${
-                filters.verified ? 'bg-brand-500' : 'bg-gray-700'
+                filters.verified ? 'bg-brand-500' : 'bg-surf-gray-700'
               }`} data-track="ui.1851426bba.7"
             >
               <span
@@ -258,7 +258,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
         <FilterSection title={t('helpersDir.locationDistance')} icon={MapPin}>
           <div className="space-y-3">
             <div>
-              <label htmlFor="zip-filter" className="text-xs text-gray-500 mb-1.5 block">
+              <label htmlFor="zip-filter" className="text-xs text-fg-gray-muted mb-1.5 block">
                 {t('helpersDir.yourZip')}
               </label>
               <input
@@ -269,11 +269,11 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                 value={filters.zipCode}
                 onChange={(e) => onChange({ zipCode: e.target.value.replace(/\D/g, '') })}
                 placeholder={t('helpersDir.zipPlaceholder')}
-                className="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-xl px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-1 focus:ring-brand-500"
               />
             </div>
             <div>
-              <p className="text-xs text-gray-500 mb-2">{t('helpersDir.maxDistance')}</p>
+              <p className="text-xs text-fg-gray-muted mb-2">{t('helpersDir.maxDistance')}</p>
               <div className="flex flex-wrap gap-2">
                 {DISTANCE_OPTIONS.map((d) => (
                   <button
@@ -283,8 +283,8 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                     }
                     className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
                       filters.maxDistance === d
-                        ? 'bg-brand-500 text-white'
-                        : 'bg-gray-800 text-fg-gray-muted hover:bg-gray-700 border border-gray-700'
+                        ? 'bg-solid-brand text-on-solid'
+                        : 'bg-surf-gray-800 text-fg-gray-muted hover:bg-surf-gray-700 border border-line-gray-700'
                     }`} data-track="ui.1851426bba.8"
                   >
                     {t('helpersDir.milesAway', { miles: d })}
@@ -380,8 +380,8 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                 onClick={() => onChange({ minRating: opt.value })}
                 className={`flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-medium transition-colors ${
                   filters.minRating === opt.value
-                    ? 'bg-brand-500 text-white'
-                    : 'bg-gray-800 text-fg-gray-muted hover:bg-gray-700 border border-gray-700'
+                    ? 'bg-solid-brand text-on-solid'
+                    : 'bg-surf-gray-800 text-fg-gray-muted hover:bg-surf-gray-700 border border-line-gray-700'
                 }`}
                 aria-pressed={filters.minRating === opt.value} data-track="ui.1851426bba.9"
               >
@@ -399,7 +399,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
           <div className="space-y-3">
             <div className="flex gap-2 items-center">
               <div className="flex-1">
-                <label className="text-xs text-gray-500 block mb-1">{t('helpersDir.priceMin')}</label>
+                <label className="text-xs text-fg-gray-muted block mb-1">{t('helpersDir.priceMin')}</label>
                 <input
                   type="number"
                   min={0}
@@ -411,12 +411,12 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                     onChange({ priceRange: min > 0 || max < 500 ? [min, max] : null });
                   }}
                   placeholder="0"
-                  className="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-xl px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-1 focus:ring-brand-500"
                 />
               </div>
-              <span className="text-gray-600 mt-5">–</span>
+              <span className="text-fg-gray mt-5">–</span>
               <div className="flex-1">
-                <label className="text-xs text-gray-500 block mb-1">{t('helpersDir.priceMax')}</label>
+                <label className="text-xs text-fg-gray-muted block mb-1">{t('helpersDir.priceMax')}</label>
                 <input
                   type="number"
                   min={0}
@@ -428,7 +428,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                     onChange({ priceRange: max > 0 ? [min, max] : null });
                   }}
                   placeholder={t('helpersDir.priceAny')}
-                  className="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-xl px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-1 focus:ring-brand-500"
                 />
               </div>
             </div>
@@ -443,7 +443,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                 <button
                   key={key}
                   onClick={() => onChange({ priceRange: range })}
-                  className="px-2.5 py-1 rounded-lg text-xs bg-gray-800 text-fg-gray-muted hover:bg-gray-700 border border-gray-700 transition-colors" data-track="ui.1851426bba.10"
+                  className="px-2.5 py-1 rounded-lg text-xs bg-surf-gray-800 text-fg-gray-muted hover:bg-surf-gray-700 border border-line-gray-700 transition-colors" data-track="ui.1851426bba.10"
                 >
                   {t(`helpersDir.${key}`)}
                 </button>

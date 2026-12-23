@@ -38,14 +38,14 @@ export default function ReturnsQueueTable({ returns, loading, emptyText, renderA
   if (loading) {
     return (
       <div className="p-8 text-center">
-        <p className="mt-2 text-gray-600 dark:text-gray-400">{t('marketplaceReturns.loading')}</p>
+        <p className="mt-2 text-fg-gray dark:text-gray-400">{t('marketplaceReturns.loading')}</p>
       </div>
     );
   }
 
   if (!returns || returns.length === 0) {
     return (
-      <div className="p-8 text-center text-gray-500 dark:text-gray-400">
+      <div className="p-8 text-center text-fg-gray-muted dark:text-gray-400">
         <p>{emptyText || t('marketplaceReturns.empty')}</p>
       </div>
     );
@@ -73,22 +73,22 @@ export default function ReturnsQueueTable({ returns, loading, emptyText, renderA
               <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">
                 {renderOrderLink ? renderOrderLink(row) : `#${row.orderId}`}
               </td>
-              <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">
+              <td className="px-6 py-4 text-sm text-fg-gray dark:text-gray-400">
                 {row.customerName || row.customerEmail}
                 {row.customerName && row.customerEmail && (
                   <span className="block text-xs">{row.customerEmail}</span>
                 )}
               </td>
-              <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">{row.reason}</td>
+              <td className="px-6 py-4 text-sm text-fg-gray dark:text-gray-400">{row.reason}</td>
               <td className="px-6 py-4 text-sm">
                 <span className={`inline-block px-2 py-1 rounded text-xs font-medium ${statusColors[row.status] || 'bg-gray-100 text-gray-800'}`}>
                   {statusLabel(row.status)}
                 </span>
                 {row.adminNote && (
-                  <span className="block text-xs text-gray-500 dark:text-gray-400">{row.adminNote}</span>
+                  <span className="block text-xs text-fg-gray-muted dark:text-gray-400">{row.adminNote}</span>
                 )}
               </td>
-              <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">{formatDate(row.createdAt)}</td>
+              <td className="px-6 py-4 text-sm text-fg-gray dark:text-gray-400">{formatDate(row.createdAt)}</td>
               <td className="px-6 py-4 text-sm text-right font-semibold text-gray-900 dark:text-white">
                 {formatPrice(row.orderTotalCents)}
               </td>

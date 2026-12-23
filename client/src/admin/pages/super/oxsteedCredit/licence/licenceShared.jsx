@@ -81,8 +81,8 @@ export async function downloadLicenceFile(path, filename, params) {
 export function Notices({ notice, error }) {
   return (
     <>
-      {notice && <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-fg-emerald">{notice}</p>}
-      {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-fg-red">{error}</p>}
+      {notice && <p role="status" className="rounded-xl border border-line-emerald-500/65 bg-emerald-500/10 px-3 py-2 text-sm text-fg-emerald">{notice}</p>}
+      {error && <p role="alert" className="rounded-xl border border-line-red-500/65 bg-red-500/10 px-3 py-2 text-sm text-fg-red">{error}</p>}
     </>
   );
 }
@@ -93,7 +93,7 @@ export function Panel({ title, detail, actions, children }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-3xl">
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{title}</h2>
-          {detail && <p className="mt-1 text-xs leading-5 text-gray-500">{detail}</p>}
+          {detail && <p className="mt-1 text-xs leading-5 text-fg-gray-muted">{detail}</p>}
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
@@ -105,14 +105,14 @@ export function Panel({ title, detail, actions, children }) {
 export function ActionButton({ onClick, disabled, children, tone = 'default', type = 'button' }) {
   const tones = {
     default: 'border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800',
-    primary: 'border-transparent bg-orange-600 text-white hover:bg-orange-500',
-    danger: 'border-red-500/40 text-fg-red hover:bg-red-500/10',
+    primary: 'border-transparent bg-solid-orange text-on-solid hover:bg-solid-orange-hover',
+    danger: 'border-line-red-500/75 text-fg-red hover:bg-red-500/10',
   };
-  return <button type={type} onClick={onClick} disabled={disabled} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold disabled:opacity-50 ${tones[tone]}`}>{children}</button>;
+  return <button type={type} onClick={onClick} disabled={disabled} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold disabled:opacity-85 ${tones[tone]}`}>{children}</button>;
 }
 
 export function Field({ label, children }) {
-  return <label className="block text-xs font-semibold text-gray-500"><span className="mb-1 block">{label}</span>{children}</label>;
+  return <label className="block text-xs font-semibold text-fg-gray-muted"><span className="mb-1 block">{label}</span>{children}</label>;
 }
 
 export const inputClass = 'w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-sm text-gray-900 dark:text-white';
@@ -146,7 +146,7 @@ export function cellValue(value, column, row) {
  */
 export function LicenceTable({ rows, columns, actions, empty, loading, error, onRetry }) {
   const { t } = useTranslation('credit');
-  if (loading && (!rows || rows.length === 0)) return <p role="status" className="text-sm text-gray-500">{t('adminLicence.loading')}</p>;
+  if (loading && (!rows || rows.length === 0)) return <p role="status" className="text-sm text-fg-gray-muted">{t('adminLicence.loading')}</p>;
   if (error && (!rows || rows.length === 0)) {
     return (
       <div className="space-y-2">
@@ -155,12 +155,12 @@ export function LicenceTable({ rows, columns, actions, empty, loading, error, on
       </div>
     );
   }
-  if (!rows || rows.length === 0) return <p className="text-sm text-gray-500">{empty || t('adminLicence.empty')}</p>;
+  if (!rows || rows.length === 0) return <p className="text-sm text-fg-gray-muted">{empty || t('adminLicence.empty')}</p>;
   return (
     <div className="overflow-x-auto">
       <table className="min-w-full text-start text-xs">
         <thead>
-          <tr className="border-b border-gray-200 dark:border-gray-800 text-gray-500">
+          <tr className="border-b border-gray-200 dark:border-gray-800 text-fg-gray-muted">
             {columns.map((c) => <th key={c.key} scope="col" className="px-2 py-2 text-start font-semibold">{t(`adminLicence.col.${c.label || c.key}`)}</th>)}
             {actions && <th scope="col" className="px-2 py-2 text-start font-semibold">{t('adminLicence.col.actions')}</th>}
           </tr>

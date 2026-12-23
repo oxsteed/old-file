@@ -11,19 +11,19 @@ export default function CreateUser() {
     <div className="max-w-4xl mx-auto px-4 py-6">
       <button
         onClick={() => navigate(-1)}
-        className="inline-flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 mb-4"
+        className="inline-flex items-center gap-1 text-sm text-fg-gray dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 mb-4"
       >
         <ArrowLeft size={14} />
         {t('common.back')}
       </button>
 
       <div className="flex items-center gap-3 mb-6">
-        <div className="p-2 rounded-md bg-orange-900/40 border border-orange-800">
+        <div className="p-2 rounded-md bg-orange-500/14 border border-orange-800">
           <UserPlus size={20} className="text-fg-orange-muted" />
         </div>
         <div>
           <h1 className="text-xl font-semibold text-fg-gray-strong">{t('adminCreateUserTitle')}</h1>
-          <p className="text-sm text-gray-600 dark:text-gray-400">
+          <p className="text-sm text-fg-gray dark:text-gray-400">
             {t('adminCreateUserDescription')}
           </p>
         </div>

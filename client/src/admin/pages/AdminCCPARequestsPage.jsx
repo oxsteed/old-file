@@ -58,7 +58,7 @@ function StatusBadge({ status }) {
     processing: 'bg-blue-500/20 text-fg-blue-muted',
     awaiting_user: 'bg-purple-500/20 text-fg-purple-muted',
     completed: 'bg-green-500/20 text-fg-green-muted',
-    expired: 'bg-gray-500/20 text-gray-600 dark:text-gray-400',
+    expired: 'bg-gray-500/20 text-fg-gray dark:text-gray-400',
     denied: 'bg-red-500/20 text-fg-red-muted',
   };
 
@@ -112,7 +112,7 @@ function RequestDetailModal({ request, onClose, onStatusChange }) {
       <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl max-w-2xl w-full max-h-[90vh] overflow-auto">
         <div className="sticky top-0 bg-gray-100 dark:bg-gray-800 border-b border-gray-300 dark:border-gray-700 px-6 py-4 flex items-center justify-between">
           <h2 className="text-gray-900 dark:text-white font-bold">{t('adminCcpaRequests.modal.title')}</h2>
-          <button onClick={onClose} aria-label={t('common.aria.closeButton')} className="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white">✕</button>
+          <button onClick={onClose} aria-label={t('common.aria.closeButton')} className="text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white">✕</button>
         </div>
 
         <div className="p-6 space-y-6">
@@ -121,19 +121,19 @@ function RequestDetailModal({ request, onClose, onStatusChange }) {
             <h3 className="text-gray-700 dark:text-gray-300 text-sm font-semibold mb-3">{t('adminCcpaRequests.modal.requestInfo')}</h3>
             <div className="grid grid-cols-2 gap-4 text-sm bg-white dark:bg-gray-900 rounded-lg p-4 border border-gray-300 dark:border-gray-700">
               <div>
-                <p className="text-gray-500 mb-1">{t('adminCcpaRequests.modal.fieldRequestId')}</p>
+                <p className="text-fg-gray-muted mb-1">{t('adminCcpaRequests.modal.fieldRequestId')}</p>
                 <p className="text-gray-700 dark:text-gray-300 font-mono text-xs">{request.id}</p>
               </div>
               <div>
-                <p className="text-gray-500 mb-1">{t('adminCcpaRequests.modal.fieldType')}</p>
+                <p className="text-fg-gray-muted mb-1">{t('adminCcpaRequests.modal.fieldType')}</p>
                 <p className="text-gray-700 dark:text-gray-300 capitalize">{typeLabel(request.type)}</p>
               </div>
               <div>
-                <p className="text-gray-500 mb-1">{t('adminCcpaRequests.modal.fieldSubmitted')}</p>
+                <p className="text-fg-gray-muted mb-1">{t('adminCcpaRequests.modal.fieldSubmitted')}</p>
                 <p className="text-gray-700 dark:text-gray-300">{new Date(request.submittedDate).toLocaleDateString()}</p>
               </div>
               <div>
-                <p className="text-gray-500 mb-1">{t('adminCcpaRequests.modal.fieldDueDate')}</p>
+                <p className="text-fg-gray-muted mb-1">{t('adminCcpaRequests.modal.fieldDueDate')}</p>
                 <p className={`${isOverdue ? 'text-fg-red-muted' : isUrgent ? 'text-fg-yellow-muted' : 'text-gray-700 dark:text-gray-300'}`}>
                   {new Date(request.dueDate).toLocaleDateString()}
                 </p>
@@ -146,19 +146,19 @@ function RequestDetailModal({ request, onClose, onStatusChange }) {
             <h3 className="text-gray-700 dark:text-gray-300 text-sm font-semibold mb-3">{t('adminCcpaRequests.modal.userInfo')}</h3>
             <div className="grid grid-cols-2 gap-4 text-sm bg-white dark:bg-gray-900 rounded-lg p-4 border border-gray-300 dark:border-gray-700">
               <div>
-                <p className="text-gray-500 mb-1">{t('adminCcpaRequests.modal.fieldEmail')}</p>
+                <p className="text-fg-gray-muted mb-1">{t('adminCcpaRequests.modal.fieldEmail')}</p>
                 <p className="text-gray-700 dark:text-gray-300">{request.email}</p>
               </div>
               <div>
-                <p className="text-gray-500 mb-1">{t('adminCcpaRequests.modal.fieldName')}</p>
+                <p className="text-fg-gray-muted mb-1">{t('adminCcpaRequests.modal.fieldName')}</p>
                 <p className="text-gray-700 dark:text-gray-300">{request.name}</p>
               </div>
               <div>
-                <p className="text-gray-500 mb-1">{t('adminCcpaRequests.modal.fieldPhone')}</p>
+                <p className="text-fg-gray-muted mb-1">{t('adminCcpaRequests.modal.fieldPhone')}</p>
                 <p className="text-gray-700 dark:text-gray-300">{request.phone || t('adminCcpaRequests.notAvailable')}</p>
               </div>
               <div>
-                <p className="text-gray-500 mb-1">{t('adminCcpaRequests.modal.fieldAddress')}</p>
+                <p className="text-fg-gray-muted mb-1">{t('adminCcpaRequests.modal.fieldAddress')}</p>
                 <p className="text-gray-700 dark:text-gray-300 text-xs">{request.address || t('adminCcpaRequests.notAvailable')}</p>
               </div>
             </div>
@@ -184,7 +184,7 @@ function RequestDetailModal({ request, onClose, onStatusChange }) {
                     <input
                       type="checkbox"
                       defaultChecked={true}
-                      className="w-4 h-4 rounded bg-gray-200 dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-fg-orange-muted focus:ring-orange-500"
+                      className="w-4 h-4 rounded bg-gray-200 dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-fg-orange-muted focus:ring-line-orange-500"
                     />
                     <span className="text-gray-700 dark:text-gray-300 text-sm capitalize">{t(`adminCcpaRequests.${CATEGORY_I18N_KEYS[cat]}`)}</span>
                   </label>
@@ -198,11 +198,11 @@ function RequestDetailModal({ request, onClose, onStatusChange }) {
             <h3 className="text-gray-700 dark:text-gray-300 text-sm font-semibold mb-3">{t('adminCcpaRequests.modal.statusManagement')}</h3>
             <div className="space-y-4 bg-white dark:bg-gray-900 rounded-lg p-4 border border-gray-300 dark:border-gray-700">
               <div>
-                <label className="block text-gray-600 dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.modal.currentStatus')}</label>
+                <label className="block text-fg-gray dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.modal.currentStatus')}</label>
                 <select
                   value={newStatus}
                   onChange={(e) => setNewStatus(e.target.value)}
-                  className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-orange-500"
+                  className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-line-orange-500"
                 >
                   {STATUS_OPTIONS.slice(1).map(opt => (
                     <option key={opt.value} value={opt.value}>{t(`adminCcpaRequests.${opt.i18nKey}`)}</option>
@@ -211,26 +211,26 @@ function RequestDetailModal({ request, onClose, onStatusChange }) {
               </div>
 
               <div>
-                <label className="block text-gray-600 dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.modal.fulfillmentDate')}</label>
+                <label className="block text-fg-gray dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.modal.fulfillmentDate')}</label>
                 <input
                   type="date"
                   value={fulfillmentDate}
                   onChange={(e) => setFulfillmentDate(e.target.value)}
-                  className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-orange-500"
+                  className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-line-orange-500"
                 />
               </div>
 
               <div>
-                <label className="block text-gray-600 dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.modal.adminNotes')}</label>
+                <label className="block text-fg-gray dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.modal.adminNotes')}</label>
                 <textarea
                   value={adminNotes}
                   onChange={(e) => setAdminNotes(e.target.value)}
                   maxLength={500}
                   rows={3}
-                  className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-orange-500 resize-none"
+                  className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-line-orange-500 resize-none"
                   placeholder={t('adminCcpaRequests.modal.adminNotesPlaceholder')}
                 />
-                <p className="text-gray-500 text-xs mt-1">{adminNotes.length}/500</p>
+                <p className="text-fg-gray-muted text-xs mt-1">{adminNotes.length}/500</p>
               </div>
             </div>
           </div>
@@ -239,7 +239,7 @@ function RequestDetailModal({ request, onClose, onStatusChange }) {
         <div className="sticky bottom-0 bg-gray-100 dark:bg-gray-800 border-t border-gray-300 dark:border-gray-700 px-6 py-4 flex justify-between">
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-gray-200 dark:bg-gray-700 hover:bg-gray-600 text-gray-900 dark:text-white rounded-lg transition"
+            className="px-4 py-2 bg-gray-200 dark:bg-gray-700 hover:bg-surf-gray-600 text-gray-900 dark:text-white rounded-lg transition"
           >
             {t('adminCcpaRequests.modal.close')}
           </button>
@@ -260,7 +260,7 @@ function RequestDetailModal({ request, onClose, onStatusChange }) {
                     toast.error(t('adminCcpaRequests.modal.downloadFailed'));
                   }
                 }}
-                className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition"
+                className="flex items-center gap-2 px-4 py-2 bg-solid-emerald hover:bg-solid-emerald-hover text-on-solid rounded-lg transition"
               >
                 <Download size={16} />
                 {t('adminCcpaRequests.modal.prepareDownload')}
@@ -279,7 +279,7 @@ function RequestDetailModal({ request, onClose, onStatusChange }) {
                   toast.error(t('adminCcpaRequests.modal.notificationFailed'));
                 }
               }}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition"
+              className="flex items-center gap-2 px-4 py-2 bg-solid-blue hover:bg-solid-blue-hover text-on-solid rounded-lg transition"
             >
               <Mail size={16} />
               {t('adminCcpaRequests.modal.sendEmail')}
@@ -287,7 +287,7 @@ function RequestDetailModal({ request, onClose, onStatusChange }) {
             <button
               onClick={handleSave}
               disabled={saving}
-              className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg transition disabled:opacity-50"
+              className="px-4 py-2 bg-solid-orange hover:bg-solid-orange-hover text-on-solid rounded-lg transition disabled:opacity-85"
             >
               {saving ? t('adminCcpaRequests.modal.saving') : t('adminCcpaRequests.modal.saveChanges')}
             </button>
@@ -364,13 +364,13 @@ export default function AdminCCPARequestsPage() {
       <div className="flex items-start justify-between">
         <div>
           <h1 className="text-gray-900 dark:text-white font-bold text-3xl mb-2">{t('adminCcpaRequests.title')}</h1>
-          <p className="text-gray-600 dark:text-gray-400 text-sm">{t('adminCcpaRequests.subtitle')}</p>
+          <p className="text-fg-gray dark:text-gray-400 text-sm">{t('adminCcpaRequests.subtitle')}</p>
         </div>
         <button
           onClick={reload}
           disabled={loading}
           aria-label={t('common.refresh')}
-          className="p-2.5 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 rounded-lg hover:text-gray-900 dark:hover:text-white transition disabled:opacity-50"
+          className="p-2.5 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-fg-gray dark:text-gray-400 rounded-lg hover:text-gray-900 dark:hover:text-white transition disabled:opacity-85"
         >
           <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
         </button>
@@ -385,24 +385,24 @@ export default function AdminCCPARequestsPage() {
       {stats && (
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-6">
-            <p className="text-gray-600 dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.stats.total')}</p>
+            <p className="text-fg-gray dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.stats.total')}</p>
             <p className="text-gray-900 dark:text-white text-3xl font-bold">{stats.totalRequests}</p>
           </div>
 
           <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-6">
-            <p className="text-gray-600 dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.status.pending')}</p>
+            <p className="text-fg-gray dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.status.pending')}</p>
             <p className="text-fg-yellow-muted text-3xl font-bold">{stats.pendingRequests}</p>
           </div>
 
           <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-6">
-            <p className="text-gray-600 dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.stats.thisMonth')}</p>
+            <p className="text-fg-gray dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.stats.thisMonth')}</p>
             <p className="text-fg-green-muted text-3xl font-bold">{stats.completedThisMonth}</p>
           </div>
 
           <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-6">
-            <p className="text-gray-600 dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.stats.avgResponse')}</p>
+            <p className="text-fg-gray dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.stats.avgResponse')}</p>
             <p className="text-gray-900 dark:text-white text-3xl font-bold">{stats.avgResponseDays}</p>
-            <p className="text-gray-500 text-xs mt-2">{t('adminCcpaRequests.stats.daysUnit')}</p>
+            <p className="text-fg-gray-muted text-xs mt-2">{t('adminCcpaRequests.stats.daysUnit')}</p>
           </div>
         </div>
       )}
@@ -410,17 +410,17 @@ export default function AdminCCPARequestsPage() {
       {/* SLA Tracker */}
       {stats && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-green-500/20 border border-green-500/50 rounded-xl p-4">
+          <div className="bg-green-500/20 border border-line-green-500/85 rounded-xl p-4">
             <p className="text-fg-green-muted font-semibold text-sm mb-1">{t('adminCcpaRequests.sla.onTrack')}</p>
             <p className="text-fg-green text-2xl font-bold">{stats.onTrack}</p>
           </div>
 
-          <div className="bg-yellow-500/20 border border-yellow-500/50 rounded-xl p-4">
+          <div className="bg-yellow-500/20 border border-line-yellow-500/85 rounded-xl p-4">
             <p className="text-fg-yellow-muted font-semibold text-sm mb-1">{t('adminCcpaRequests.sla.dueSoon')}</p>
             <p className="text-fg-yellow text-2xl font-bold">{stats.dueWithinFiveDays}</p>
           </div>
 
-          <div className="bg-red-500/20 border border-red-500/50 rounded-xl p-4">
+          <div className="bg-red-500/20 border border-line-red-500/85 rounded-xl p-4">
             <p className="text-fg-red-muted font-semibold text-sm mb-1">{t('adminCcpaRequests.sla.overdue')}</p>
             <p className="text-fg-red text-2xl font-bold">{stats.overdue}</p>
           </div>
@@ -430,16 +430,16 @@ export default function AdminCCPARequestsPage() {
       {/* Filters */}
       <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-4 space-y-4">
         <div className="flex items-center gap-2 mb-3">
-          <Filter size={16} className="text-gray-600 dark:text-gray-400" />
+          <Filter size={16} className="text-fg-gray dark:text-gray-400" />
           <span className="text-gray-700 dark:text-gray-300 font-semibold">{t('adminCcpaRequests.filters.title')}</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           {/* Search */}
           <div>
-            <label className="block text-gray-600 dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.filters.searchEmail')}</label>
+            <label className="block text-fg-gray dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.filters.searchEmail')}</label>
             <div className="relative">
-              <Search size={16} className="absolute left-3 top-2.5 text-gray-600 dark:text-gray-400" />
+              <Search size={16} className="absolute left-3 top-2.5 text-fg-gray dark:text-gray-400" />
               <input
                 type="text"
                 placeholder="user@example.com"
@@ -448,21 +448,21 @@ export default function AdminCCPARequestsPage() {
                   setSearch(e.target.value);
                   setPage(1);
                 }}
-                className="w-full pl-10 pr-4 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-orange-500"
+                className="w-full pl-10 pr-4 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-line-orange-500"
               />
             </div>
           </div>
 
           {/* Type */}
           <div>
-            <label className="block text-gray-600 dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.filters.type')}</label>
+            <label className="block text-fg-gray dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.filters.type')}</label>
             <select
               value={type}
               onChange={(e) => {
                 setType(e.target.value);
                 setPage(1);
               }}
-              className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-orange-500"
+              className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-line-orange-500"
             >
               {REQUEST_TYPES.map(opt => (
                 <option key={opt.value} value={opt.value}>{t(`adminCcpaRequests.${opt.i18nKey}`)}</option>
@@ -472,14 +472,14 @@ export default function AdminCCPARequestsPage() {
 
           {/* Status */}
           <div>
-            <label className="block text-gray-600 dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.filters.status')}</label>
+            <label className="block text-fg-gray dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.filters.status')}</label>
             <select
               value={status}
               onChange={(e) => {
                 setStatus(e.target.value);
                 setPage(1);
               }}
-              className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-orange-500"
+              className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-line-orange-500"
             >
               {STATUS_OPTIONS.map(opt => (
                 <option key={opt.value} value={opt.value}>{t(`adminCcpaRequests.${opt.i18nKey}`)}</option>
@@ -489,14 +489,14 @@ export default function AdminCCPARequestsPage() {
 
           {/* Sort */}
           <div>
-            <label className="block text-gray-600 dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.filters.sort')}</label>
+            <label className="block text-fg-gray dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.filters.sort')}</label>
             <select
               value={sort}
               onChange={(e) => {
                 setSort(e.target.value);
                 setPage(1);
               }}
-              className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-orange-500"
+              className="w-full px-3 py-2 bg-gray-200 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-white rounded-lg text-sm focus:outline-none focus:border-line-orange-500"
             >
               {SORT_OPTIONS.map(opt => (
                 <option key={opt.value} value={opt.value}>{t(`adminCcpaRequests.${opt.i18nKey}`)}</option>
@@ -512,13 +512,13 @@ export default function AdminCCPARequestsPage() {
           <table className="w-full text-sm">
             <thead className="bg-white dark:bg-gray-900 border-b border-gray-300 dark:border-gray-700">
               <tr>
-                <th className="px-6 py-4 text-left text-gray-600 dark:text-gray-400 font-semibold">{t('adminCcpaRequests.table.requestId')}</th>
-                <th className="px-6 py-4 text-left text-gray-600 dark:text-gray-400 font-semibold">{t('adminCcpaRequests.table.userEmail')}</th>
-                <th className="px-6 py-4 text-left text-gray-600 dark:text-gray-400 font-semibold">{t('adminCcpaRequests.table.type')}</th>
-                <th className="px-6 py-4 text-left text-gray-600 dark:text-gray-400 font-semibold">{t('adminCcpaRequests.table.submitted')}</th>
-                <th className="px-6 py-4 text-left text-gray-600 dark:text-gray-400 font-semibold">{t('adminCcpaRequests.table.dueDate')}</th>
-                <th className="px-6 py-4 text-left text-gray-600 dark:text-gray-400 font-semibold">{t('adminCcpaRequests.table.status')}</th>
-                <th className="px-6 py-4 text-center text-gray-600 dark:text-gray-400 font-semibold">{t('adminCcpaRequests.table.actions')}</th>
+                <th className="px-6 py-4 text-left text-fg-gray dark:text-gray-400 font-semibold">{t('adminCcpaRequests.table.requestId')}</th>
+                <th className="px-6 py-4 text-left text-fg-gray dark:text-gray-400 font-semibold">{t('adminCcpaRequests.table.userEmail')}</th>
+                <th className="px-6 py-4 text-left text-fg-gray dark:text-gray-400 font-semibold">{t('adminCcpaRequests.table.type')}</th>
+                <th className="px-6 py-4 text-left text-fg-gray dark:text-gray-400 font-semibold">{t('adminCcpaRequests.table.submitted')}</th>
+                <th className="px-6 py-4 text-left text-fg-gray dark:text-gray-400 font-semibold">{t('adminCcpaRequests.table.dueDate')}</th>
+                <th className="px-6 py-4 text-left text-fg-gray dark:text-gray-400 font-semibold">{t('adminCcpaRequests.table.status')}</th>
+                <th className="px-6 py-4 text-center text-fg-gray dark:text-gray-400 font-semibold">{t('adminCcpaRequests.table.actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
@@ -526,19 +526,19 @@ export default function AdminCCPARequestsPage() {
                 <tr>
                   <td colSpan="7" className="px-6 py-12 text-center">
                     <div className="flex justify-center">
-                      <div className="animate-spin w-6 h-6 border-3 border-orange-500 border-t-transparent rounded-full" />
+                      <div className="animate-spin w-6 h-6 border-3 border-line-orange-500 border-t-transparent rounded-full" />
                     </div>
                   </td>
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan="7" className="px-6 py-12 text-center text-gray-600 dark:text-gray-400">
+                  <td colSpan="7" className="px-6 py-12 text-center text-fg-gray dark:text-gray-400">
                     {t('adminCcpaRequests.table.loadFailed')}
                   </td>
                 </tr>
               ) : requests.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="px-6 py-12 text-center text-gray-600 dark:text-gray-400">
+                  <td colSpan="7" className="px-6 py-12 text-center text-fg-gray dark:text-gray-400">
                     {t('adminCcpaRequests.table.empty')}
                   </td>
                 </tr>
@@ -551,7 +551,7 @@ export default function AdminCCPARequestsPage() {
                       <td className="px-6 py-4">
                         <div>
                           <p className="text-gray-900 dark:text-white">{request.email}</p>
-                          <p className="text-gray-500 text-xs">{request.name}</p>
+                          <p className="text-fg-gray-muted text-xs">{request.name}</p>
                         </div>
                       </td>
                       <td className="px-6 py-4 text-gray-700 dark:text-gray-300 capitalize">
@@ -566,7 +566,7 @@ export default function AdminCCPARequestsPage() {
                           <p className={`text-xs ${
                             daysRemaining < 0 ? 'text-fg-red-muted' :
                             daysRemaining < 5 ? 'text-fg-yellow-muted' :
-                            'text-gray-500'
+                            'text-fg-gray-muted'
                           }`}>
                             {daysRemaining < 0 ? t('adminCcpaRequests.daysOverdue', { count: Math.abs(daysRemaining) }) : t('adminCcpaRequests.daysLeft', { count: daysRemaining })}
                           </p>
@@ -578,7 +578,7 @@ export default function AdminCCPARequestsPage() {
                       <td className="px-6 py-4 text-center">
                         <button
                           onClick={() => setSelectedRequest(request)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-gray-200 dark:bg-gray-700 hover:bg-gray-600 text-gray-700 dark:text-gray-300 rounded text-xs transition"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-gray-200 dark:bg-gray-700 hover:bg-surf-gray-600 text-gray-700 dark:text-gray-300 rounded text-xs transition"
                         >
                           <Eye size={14} />
                           {t('adminCcpaRequests.row.view')}
@@ -594,14 +594,14 @@ export default function AdminCCPARequestsPage() {
 
         {/* Pagination */}
         <div className="bg-white dark:bg-gray-900 border-t border-gray-300 dark:border-gray-700 px-6 py-4 flex items-center justify-between">
-          <p className="text-gray-600 dark:text-gray-400 text-sm">
+          <p className="text-fg-gray dark:text-gray-400 text-sm">
             {t('adminCcpaRequests.pagination', { from: (page - 1) * limit + 1, to: Math.min(page * limit, totalCount), total: totalCount })}
           </p>
           <div className="flex gap-2">
             <button
               onClick={() => setPage(p => Math.max(1, p - 1))}
               disabled={page === 1}
-              className="px-3 py-1 bg-gray-200 dark:bg-gray-700 hover:bg-gray-600 text-gray-700 dark:text-gray-300 rounded text-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-3 py-1 bg-gray-200 dark:bg-gray-700 hover:bg-surf-gray-600 text-gray-700 dark:text-gray-300 rounded text-sm transition disabled:opacity-85 disabled:cursor-not-allowed"
             >
               {t('adminCcpaRequests.pagination.previous')}
             </button>
@@ -614,20 +614,20 @@ export default function AdminCCPARequestsPage() {
                     onClick={() => setPage(pageNum)}
                     className={`w-8 h-8 rounded text-sm transition ${
                       pageNum === page
-                        ? 'bg-orange-600 text-white'
-                        : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-600'
+                        ? 'bg-solid-orange text-on-solid'
+                        : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-surf-gray-600'
                     }`}
                   >
                     {pageNum}
                   </button>
                 ) : null;
               })}
-              {pages > 5 && <span className="text-gray-600 dark:text-gray-400">...</span>}
+              {pages > 5 && <span className="text-fg-gray dark:text-gray-400">...</span>}
             </div>
             <button
               onClick={() => setPage(p => Math.min(pages, p + 1))}
               disabled={page === pages}
-              className="px-3 py-1 bg-gray-200 dark:bg-gray-700 hover:bg-gray-600 text-gray-700 dark:text-gray-300 rounded text-sm transition disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-3 py-1 bg-gray-200 dark:bg-gray-700 hover:bg-surf-gray-600 text-gray-700 dark:text-gray-300 rounded text-sm transition disabled:opacity-85 disabled:cursor-not-allowed"
             >
               {t('adminCcpaRequests.pagination.next')}
             </button>

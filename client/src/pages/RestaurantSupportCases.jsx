@@ -89,63 +89,63 @@ export default function RestaurantSupportCases() {
   const to = Math.min(offset + PAGE_LIMIT, total);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
+    <div className="min-h-screen bg-surf-slate-950 text-fg-white">
       <PageMeta title={t('restaurantSupport.title')} />
       <div className="mx-auto max-w-4xl px-4 py-8">
         <h1 className="text-2xl font-bold">{t('restaurantSupport.title')}</h1>
         <p className="mt-1 text-sm text-fg-slate-muted">{t('restaurantSupport.subtitle')}</p>
 
-        <section className="mt-6 rounded-3xl border border-white/10 bg-slate-950/75 p-5">
+        <section className="mt-6 rounded-3xl border border-veil/10 bg-surf-slate-950/75 p-5">
           <h2 className="text-lg font-semibold">{t('restaurantSupport.createTitle')}</h2>
-          {createError && <p role="alert" className="mt-3 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{createError}</p>}
-          {createdId && <p role="status" className="mt-3 rounded border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">{t('restaurantSupport.created')}</p>}
+          {createError && <p role="alert" className="mt-3 rounded border border-line-red-500/65 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{createError}</p>}
+          {createdId && <p role="status" className="mt-3 rounded border border-line-emerald-500/65 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">{t('restaurantSupport.created')}</p>}
           <form onSubmit={create} className="mt-4 space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-sm">
                 {t('restaurantSupport.restaurantId')}
-                <input value={form.restaurantId} onChange={(event) => setForm((current) => ({ ...current, restaurantId: event.target.value }))} inputMode="numeric" className="mt-1 w-full rounded-lg bg-slate-800 px-3 py-2 text-white" />
+                <input value={form.restaurantId} onChange={(event) => setForm((current) => ({ ...current, restaurantId: event.target.value }))} inputMode="numeric" className="mt-1 w-full rounded-lg bg-surf-slate-800 px-3 py-2 text-fg-white" />
               </label>
               <label className="block text-sm">
                 {t('restaurantSupport.orderId')}
-                <input value={form.orderId} onChange={(event) => setForm((current) => ({ ...current, orderId: event.target.value }))} inputMode="numeric" className="mt-1 w-full rounded-lg bg-slate-800 px-3 py-2 text-white" />
+                <input value={form.orderId} onChange={(event) => setForm((current) => ({ ...current, orderId: event.target.value }))} inputMode="numeric" className="mt-1 w-full rounded-lg bg-surf-slate-800 px-3 py-2 text-fg-white" />
               </label>
               <label className="block text-sm">
                 {t('restaurantSupport.issueType')}
-                <select value={form.issueType} onChange={(event) => setForm((current) => ({ ...current, issueType: event.target.value }))} className="mt-1 w-full rounded-lg bg-slate-800 px-3 py-2 text-white">
+                <select value={form.issueType} onChange={(event) => setForm((current) => ({ ...current, issueType: event.target.value }))} className="mt-1 w-full rounded-lg bg-surf-slate-800 px-3 py-2 text-fg-white">
                   {ISSUE_TYPES.map((value) => <option key={value} value={value}>{value}</option>)}
                 </select>
               </label>
               <label className="block text-sm">
                 {t('restaurantSupport.requestedResolution')}
-                <select value={form.requestedResolution} onChange={(event) => setForm((current) => ({ ...current, requestedResolution: event.target.value }))} className="mt-1 w-full rounded-lg bg-slate-800 px-3 py-2 text-white">
+                <select value={form.requestedResolution} onChange={(event) => setForm((current) => ({ ...current, requestedResolution: event.target.value }))} className="mt-1 w-full rounded-lg bg-surf-slate-800 px-3 py-2 text-fg-white">
                   {RESOLUTIONS.map((value) => <option key={value || 'none'} value={value}>{value || t('restaurantSupport.noPreference')}</option>)}
                 </select>
               </label>
             </div>
             <label className="block text-sm">
               {t('restaurantSupport.description')}
-              <textarea value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} rows={4} maxLength={5000} className="mt-1 w-full rounded-lg bg-slate-800 px-3 py-2 text-white" />
+              <textarea value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} rows={4} maxLength={5000} className="mt-1 w-full rounded-lg bg-surf-slate-800 px-3 py-2 text-fg-white" />
             </label>
-            <button type="submit" disabled={creating} className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+            <button type="submit" disabled={creating} className="rounded-lg bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid disabled:opacity-85">
               {creating ? t('common.saving') : t('restaurantSupport.create')}
             </button>
           </form>
         </section>
 
-        <section className="mt-6 rounded-3xl border border-white/10 bg-slate-950/75 p-5">
+        <section className="mt-6 rounded-3xl border border-veil/10 bg-surf-slate-950/75 p-5">
           <h2 className="text-lg font-semibold">{t('restaurantSupport.myCases')}</h2>
           {loading && <p className="mt-3 text-sm text-fg-slate-muted">{t('common.loading')}</p>}
           {loadError && !loading && (
             <div className="mt-3">
               <p role="alert" className="text-sm text-fg-red">{loadError}</p>
-              <button type="button" onClick={() => load(offset)} className="mt-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold">{t('common.retry')}</button>
+              <button type="button" onClick={() => load(offset)} className="mt-2 rounded-lg bg-surf-slate-800 px-3 py-2 text-sm font-semibold">{t('common.retry')}</button>
             </div>
           )}
           {!loading && !loadError && cases.length === 0 && <p className="mt-3 text-sm text-fg-slate-muted">{t('restaurantSupport.empty')}</p>}
           {!loading && !loadError && cases.length > 0 && (
             <div className="mt-3 space-y-3">
               {cases.map((supportCase) => (
-                <Link key={supportCase.id} to={`/restaurants/support/cases/${supportCase.id}`} className="block rounded-xl border border-white/10 bg-slate-900 p-4 hover:border-orange-500/50">
+                <Link key={supportCase.id} to={`/restaurants/support/cases/${supportCase.id}`} className="block rounded-xl border border-veil/10 bg-surf-slate-900 p-4 hover:border-line-orange-500/85">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <span className="font-semibold">{supportCase.public_case_number || `#${supportCase.id}`} · {supportCase.title || supportCase.issue_type}</span>
                     <span className="text-xs text-fg-slate-muted">{supportCase.status}</span>
@@ -158,8 +158,8 @@ export default function RestaurantSupportCases() {
           {!loading && !loadError && total > 0 && (
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <span className="text-sm text-fg-slate-muted">{t('restaurantSupport.showing', { from, to, total })}</span>
-              <button type="button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_LIMIT))} className="rounded-lg bg-slate-800 px-3 py-1.5 text-sm font-semibold disabled:opacity-40">{t('common.previous')}</button>
-              <button type="button" disabled={offset + PAGE_LIMIT >= total} onClick={() => setOffset(offset + PAGE_LIMIT)} className="rounded-lg bg-slate-800 px-3 py-1.5 text-sm font-semibold disabled:opacity-40">{t('common.next')}</button>
+              <button type="button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_LIMIT))} className="rounded-lg bg-surf-slate-800 px-3 py-1.5 text-sm font-semibold disabled:opacity-85">{t('common.previous')}</button>
+              <button type="button" disabled={offset + PAGE_LIMIT >= total} onClick={() => setOffset(offset + PAGE_LIMIT)} className="rounded-lg bg-surf-slate-800 px-3 py-1.5 text-sm font-semibold disabled:opacity-85">{t('common.next')}</button>
             </div>
           )}
         </section>

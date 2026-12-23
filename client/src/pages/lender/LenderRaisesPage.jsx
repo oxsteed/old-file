@@ -28,11 +28,11 @@ export default function LenderRaisesPage() {
   return (
     <PageShell>
       <div className="mx-auto max-w-5xl px-4 py-8">
-        <h1 className="text-2xl font-bold text-white">{t('lender.dashboard.viewRaises')}</h1>
+        <h1 className="text-2xl font-bold text-fg-white">{t('lender.dashboard.viewRaises')}</h1>
         <ul className="mt-6 space-y-3">
           {raises.map((r) => (
-            <li key={r.id} className="rounded-xl border border-gray-700 bg-gray-900 p-4">
-              <h2 className="text-lg font-semibold text-white">{r.title}</h2>
+            <li key={r.id} className="rounded-xl border border-line-gray-700 bg-surf-gray-900 p-4">
+              <h2 className="text-lg font-semibold text-fg-white">{r.title}</h2>
               <p className="text-sm text-fg-gray-muted">{formatUsdCents(r.funded_cents)} / {formatUsdCents(r.goal_cents)}</p>
               <Link className="mt-2 inline-block text-fg-orange" to={`/lender/raises/${r.id}`}>{t('lender.dashboard.openRaise')}</Link>
             </li>

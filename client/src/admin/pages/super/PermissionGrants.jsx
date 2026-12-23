@@ -38,20 +38,20 @@ function GrantStatusBadge({ grant }) {
   const { t } = useTranslation();
   if (grant.revoked_at) {
     return (
-      <span className="px-2 py-0.5 text-xs rounded-full bg-red-900 text-fg-red font-medium">
+      <span className="px-2 py-0.5 text-xs rounded-full bg-surf-red-900 text-fg-red font-medium">
         {t('adminPermissionGrantsRevoked')}
       </span>
     );
   }
   if (isExpired(grant)) {
     return (
-      <span className="px-2 py-0.5 text-xs rounded-full bg-yellow-900 text-fg-yellow font-medium">
+      <span className="px-2 py-0.5 text-xs rounded-full bg-surf-yellow-900 text-fg-yellow font-medium">
         {t('adminPermissionGrantsExpired')}
       </span>
     );
   }
   return (
-    <span className="px-2 py-0.5 text-xs rounded-full bg-green-900 text-fg-green font-medium">
+    <span className="px-2 py-0.5 text-xs rounded-full bg-surf-green-900 text-fg-green font-medium">
       {t('adminPermissionGrantsActive')}
     </span>
   );
@@ -138,7 +138,7 @@ function CreateGrantModal({ scopes, templates = [], onClose, onCreated }) {
           <button
             onClick={onClose}
             aria-label={t('common.close')}
-            className="text-gray-500 hover:text-gray-900 dark:hover:text-white transition p-1"
+            className="text-fg-gray-muted hover:text-gray-900 dark:hover:text-white transition p-1"
           >
             <X size={16} />
           </button>
@@ -147,17 +147,17 @@ function CreateGrantModal({ scopes, templates = [], onClose, onCreated }) {
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           {/* Grantee */}
           <div>
-            <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">
+            <label className="block text-xs font-semibold text-fg-gray dark:text-gray-400 mb-1.5">
               {t('adminPermissionGrantsGranteeLabel')}
             </label>
             {admins.length === 0 ? (
-              <p className="text-xs text-gray-500">{t('adminPermissionGrantsNoAdmins')}</p>
+              <p className="text-xs text-fg-gray-muted">{t('adminPermissionGrantsNoAdmins')}</p>
             ) : (
               <select
                 required
                 value={form.grantee_id}
                 onChange={e => setForm(f => ({ ...f, grantee_id: e.target.value }))}
-                className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-purple-500"
+                className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-line-purple-500"
               >
                 <option value="">{t('adminPermissionGrantsSelectAdmin')}</option>
                 {admins.map(a => (
@@ -171,14 +171,14 @@ function CreateGrantModal({ scopes, templates = [], onClose, onCreated }) {
 
           {templates.length > 0 && (
             <div>
-              <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5" htmlFor="grant-template">
+              <label className="block text-xs font-semibold text-fg-gray dark:text-gray-400 mb-1.5" htmlFor="grant-template">
                 {t('adminPermissionGrantsTemplateLabel')}
               </label>
               <select
                 id="grant-template"
                 value={form.template}
                 onChange={(e) => applyTemplate(e.target.value)}
-                className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-purple-500"
+                className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-line-purple-500"
               >
                 <option value="">{t('adminPermissionGrantsTemplateNone')}</option>
                 {templates.map((tpl) => (
@@ -187,14 +187,14 @@ function CreateGrantModal({ scopes, templates = [], onClose, onCreated }) {
                   </option>
                 ))}
               </select>
-              <p className="text-xs text-gray-500 mt-1">{t('adminPermissionGrantsTemplateHint')}</p>
+              <p className="text-xs text-fg-gray-muted mt-1">{t('adminPermissionGrantsTemplateHint')}</p>
             </div>
           )}
 
           {/* Permissions */}
           <div>
-            <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">
-              {t('adminPermissionGrantsPermissionsLabel')} <span className="text-gray-600">{t('adminPermissionGrantsPermissionsHint')}</span>
+            <label className="block text-xs font-semibold text-fg-gray dark:text-gray-400 mb-1.5">
+              {t('adminPermissionGrantsPermissionsLabel')} <span className="text-fg-gray">{t('adminPermissionGrantsPermissionsHint')}</span>
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-52 overflow-y-auto
                             pr-1">
@@ -205,8 +205,8 @@ function CreateGrantModal({ scopes, templates = [], onClose, onCreated }) {
                     key={s.key}
                     className={`flex items-start gap-2 p-2.5 rounded-lg border cursor-pointer transition text-xs ${
                       checked
-                        ? 'bg-purple-900/40 border-purple-700 text-fg-purple-strong'
-                        : 'bg-gray-100/50 dark:bg-gray-800/50 border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600'
+                        ? 'bg-purple-500/14 border-purple-700 text-fg-purple-strong'
+                        : 'bg-gray-100/50 dark:bg-gray-800/50 border-gray-300 dark:border-gray-700 text-fg-gray dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600'
                     }`}
                   >
                     <input
@@ -217,7 +217,7 @@ function CreateGrantModal({ scopes, templates = [], onClose, onCreated }) {
                     />
                     <div>
                       <p className="font-mono font-medium">{s.key}</p>
-                      <p className="text-gray-500 mt-0.5">{s.description}</p>
+                      <p className="text-fg-gray-muted mt-0.5">{s.description}</p>
                     </div>
                   </label>
                 );
@@ -227,8 +227,8 @@ function CreateGrantModal({ scopes, templates = [], onClose, onCreated }) {
 
           {/* Expiry */}
           <div>
-            <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">
-              {t('adminPermissionGrantsExpiresAt')} <span className="text-gray-600">{t('adminPermissionGrantsExpiresAtHint')}</span>
+            <label className="block text-xs font-semibold text-fg-gray dark:text-gray-400 mb-1.5">
+              {t('adminPermissionGrantsExpiresAt')} <span className="text-fg-gray">{t('adminPermissionGrantsExpiresAtHint')}</span>
             </label>
             <input
               type="datetime-local"
@@ -237,26 +237,26 @@ function CreateGrantModal({ scopes, templates = [], onClose, onCreated }) {
               max={maxDateStr}
               value={form.expires_at}
               onChange={e => setForm(f => ({ ...f, expires_at: e.target.value }))}
-              className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-purple-500"
+              className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-line-purple-500"
             />
           </div>
 
           {/* Notes */}
           <div>
-            <label className="block text-xs font-semibold text-gray-600 dark:text-gray-400 mb-1.5">
-              {t('adminPermissionGrantsNotesLabel')} <span className="text-gray-600">({t('common.optional')})</span>
+            <label className="block text-xs font-semibold text-fg-gray dark:text-gray-400 mb-1.5">
+              {t('adminPermissionGrantsNotesLabel')} <span className="text-fg-gray">({t('common.optional')})</span>
             </label>
             <input
               type="text"
               placeholder={t('adminPermissionGrantsNotesPlaceholder')}
               value={form.notes}
               onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
-              className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
+              className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-purple-500"
             />
           </div>
 
           {error && (
-            <div className="flex items-start gap-2 p-3 bg-red-950 border border-red-800 rounded-lg text-fg-red text-xs">
+            <div className="flex items-start gap-2 p-3 bg-surf-red-950 border border-line-red-800 rounded-lg text-fg-red text-xs">
               <AlertCircle size={13} className="shrink-0 mt-0.5" />
               {error}
             </div>
@@ -273,7 +273,7 @@ function CreateGrantModal({ scopes, templates = [], onClose, onCreated }) {
             <button
               type="submit"
               disabled={saving || !form.grantee_id || form.permissions.length === 0}
-              className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold rounded-lg transition disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
+              className="px-4 py-2 bg-solid-purple hover:bg-solid-purple-hover text-on-solid text-sm font-semibold rounded-lg transition disabled:opacity-85 disabled:cursor-not-allowed flex items-center gap-2"
             >
               {saving ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
               {t('adminPermissionGrantsGrantAccess')}
@@ -351,13 +351,13 @@ export default function PermissionGrants() {
             <Shield size={20} className="text-fg-purple-muted" />
             {t('adminPermissionGrantsTitle')}
           </h1>
-          <p className="text-gray-600 dark:text-gray-400 text-sm mt-1">
+          <p className="text-fg-gray dark:text-gray-400 text-sm mt-1">
             {t('adminPermissionGrantsSubtitle')}
           </p>
         </div>
         <button
           onClick={() => setShowCreate(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold rounded-lg transition shrink-0"
+          className="flex items-center gap-2 px-4 py-2 bg-solid-purple hover:bg-solid-purple-hover text-on-solid text-sm font-semibold rounded-lg transition shrink-0"
         >
           <Plus size={14} />
           {t('adminPermissionGrantsGrantAccess')}
@@ -368,8 +368,8 @@ export default function PermissionGrants() {
       {flash && (
         <div className={`flex items-center gap-2 p-3 rounded-xl mb-4 text-sm border ${
           flash.type === 'success'
-            ? 'bg-green-950 border-green-800 text-fg-green'
-            : 'bg-red-950 border-red-800 text-fg-red'
+            ? 'bg-surf-green-950 border-green-800 text-fg-green'
+            : 'bg-surf-red-950 border-line-red-800 text-fg-red'
         }`}>
           {flash.type === 'success' ? <Check size={14} /> : <AlertCircle size={14} />}
           {flash.text}
@@ -378,7 +378,7 @@ export default function PermissionGrants() {
 
       {/* Filters */}
       <div className="flex items-center gap-3 mb-5">
-        <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 cursor-pointer">
+        <label className="flex items-center gap-2 text-sm text-fg-gray dark:text-gray-400 cursor-pointer">
           <input
             type="checkbox"
             checked={showExpired}
@@ -402,14 +402,14 @@ export default function PermissionGrants() {
             <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
               <h2 className="text-sm font-semibold text-gray-900 dark:text-white">
                 {t('adminPermissionGrantsActiveGrants')}
-                <span className="ml-2 text-xs text-gray-500 font-normal">
+                <span className="ml-2 text-xs text-fg-gray-muted font-normal">
                   ({activeGrants.length})
                 </span>
               </h2>
             </div>
 
             {activeGrants.length === 0 ? (
-              <p className="text-gray-500 text-sm text-center py-8">
+              <p className="text-fg-gray-muted text-sm text-center py-8">
                 {t('adminPermissionGrantsNoActive')}
               </p>
             ) : (
@@ -430,7 +430,7 @@ export default function PermissionGrants() {
           {showExpired && inactiveGrants.length > 0 && (
             <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl overflow-hidden">
               <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800">
-                <h2 className="text-sm font-semibold text-gray-500">
+                <h2 className="text-sm font-semibold text-fg-gray-muted">
                   {t('adminPermissionGrantsExpiredRevoked')}
                   <span className="ml-2 text-xs font-normal">({inactiveGrants.length})</span>
                 </h2>
@@ -476,26 +476,26 @@ function GrantRow({ grant, onRevoke, revoking }) {
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <p className="text-sm font-medium text-gray-900 dark:text-white">{grant.grantee_name}</p>
-            <span className="text-xs text-gray-500">{grant.grantee_email}</span>
+            <span className="text-xs text-fg-gray-muted">{grant.grantee_email}</span>
             <GrantStatusBadge grant={grant} />
           </div>
           <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
             {perms.slice(0, expanded ? perms.length : 3).map(p => (
               <span key={p}
-                className="px-1.5 py-0.5 bg-purple-900/50 text-fg-purple text-xs rounded font-mono">
+                className="px-1.5 py-0.5 bg-purple-500/15 text-fg-purple text-xs rounded font-mono">
                 {p}
               </span>
             ))}
             {!expanded && perms.length > 3 && (
               <button
                 onClick={() => setExpanded(true)}
-                className="text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 flex items-center gap-0.5 transition"
+                className="text-xs text-fg-gray-muted hover:text-gray-700 dark:hover:text-gray-300 flex items-center gap-0.5 transition"
               >
 {t('adminPermissionGrantsMorePerms', { count: perms.length - 3 })} <ChevronDown size={10} />
               </button>
             )}
           </div>
-          <div className="flex items-center gap-3 mt-1.5 text-xs text-gray-500">
+          <div className="flex items-center gap-3 mt-1.5 text-xs text-fg-gray-muted">
             <span>{t('adminPermissionGrantsGrantedBy', { name: grant.grantor_name })}</span>
             <span>·</span>
             {grant.expires_at ? (
@@ -516,7 +516,7 @@ function GrantRow({ grant, onRevoke, revoking }) {
           <button
             onClick={() => onRevoke(grant.id)}
             disabled={revoking}
-            className="px-3 py-1.5 bg-red-900/50 hover:bg-red-900 text-fg-red-muted hover:text-fg-red text-xs font-medium rounded-lg transition shrink-0 disabled:opacity-40 flex items-center gap-1.5"
+            className="px-3 py-1.5 bg-red-500/15 hover:bg-surf-red-900 text-fg-red-muted hover:text-fg-red text-xs font-medium rounded-lg transition shrink-0 disabled:opacity-85 flex items-center gap-1.5"
           >
             {revoking ? <Loader2 size={11} className="animate-spin" /> : <X size={11} />}
             {t('adminPermissionGrantsRevoke')}

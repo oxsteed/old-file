@@ -56,7 +56,7 @@ export default function RevenueChart({ period }) {
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-5">
         <h3 className="font-semibold text-gray-900 dark:text-white text-sm">{t('adminRevenueChart.title')}</h3>
         {totals && (
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-gray-muted dark:text-gray-400">
             <span>{t('adminRevenueChart.total')}: <span className="text-gray-900 dark:text-white font-semibold">{fmt$(totals.job_fee + totals.subscription)}</span></span>
             <span>{t('adminRevenueChart.jobFees')}: <span className="text-orange-600 dark:text-orange-400 font-medium">{fmt$(totals.job_fee)}</span></span>
             <span>{t('adminRevenueChart.subscriptions')}: <span className="text-purple-600 dark:text-purple-400 font-medium">{fmt$(totals.subscription)}</span></span>
@@ -67,12 +67,12 @@ export default function RevenueChart({ period }) {
 
       {loading && (
         <div className="h-64 flex items-center justify-center">
-          <div className="animate-spin w-6 h-6 border-4 border-orange-500 border-t-transparent rounded-full" />
+          <div className="animate-spin w-6 h-6 border-4 border-line-orange-500 border-t-transparent rounded-full" />
         </div>
       )}
 
       {error && (
-        <div className="h-64 flex items-center justify-center text-gray-500 text-sm">
+        <div className="h-64 flex items-center justify-center text-fg-gray-muted text-sm">
           {t('adminRevenueChart.loadFailed')}
         </div>
       )}
@@ -86,13 +86,13 @@ export default function RevenueChart({ period }) {
             ))}
             <div className="absolute inset-0 flex items-center justify-center">
               <div className="text-center">
-                <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{t('adminRevenueChart.noData')}</p>
-                <p className="text-xs text-gray-500 dark:text-gray-600 mt-1 max-w-xs">{t('adminRevenueChart.noDataHint')}</p>
+                <p className="text-sm font-medium text-fg-gray-muted dark:text-gray-400">{t('adminRevenueChart.noData')}</p>
+                <p className="text-xs text-fg-gray-muted dark:text-gray-400 mt-1 max-w-xs">{t('adminRevenueChart.noDataHint')}</p>
               </div>
             </div>
           </div>
           {!totals && (
-            <div className="flex gap-4 text-xs text-gray-500 dark:text-gray-600">
+            <div className="flex gap-4 text-xs text-fg-gray-muted dark:text-gray-400">
               <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-orange-500" />{t('adminRevenueChart.jobFees')}</span>
               <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-purple-500" />{t('adminRevenueChart.subscriptions')}</span>
               <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-red-500" />{t('adminRevenueChart.refunds')}</span>

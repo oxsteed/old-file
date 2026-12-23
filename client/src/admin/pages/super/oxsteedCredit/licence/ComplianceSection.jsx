@@ -214,7 +214,7 @@ export default function ComplianceSection() {
               <Field label={t('adminLicence.narrative')}>
                 <textarea required rows={6} maxLength={20000} value={editing.narrative} onChange={(ev) => setE({ narrative: ev.target.value })} className={inputClass} />
               </Field>
-              <p className="mt-1 text-xs text-gray-500">{t('adminLicence.narrativeHelp')}</p>
+              <p className="mt-1 text-xs text-fg-gray-muted">{t('adminLicence.narrativeHelp')}</p>
             </div>
             <Field label={t('adminLicence.sarActivityFrom')}><input type="date" dir="ltr" value={editing.activityFrom} onChange={(ev) => setE({ activityFrom: ev.target.value })} className={inputClass} /></Field>
             <Field label={t('adminLicence.sarActivityTo')}><input type="date" dir="ltr" value={editing.activityTo} onChange={(ev) => setE({ activityTo: ev.target.value })} className={inputClass} /></Field>

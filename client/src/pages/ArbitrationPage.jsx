@@ -111,17 +111,17 @@ export default function ArbitrationPage() {
         description={t(pk('description'))}
       />
 
-      <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950 text-fg-gray flex flex-col">
+      <div className="min-h-screen bg-gradient-to-br from-surf-gray-950 via-surf-gray-900 to-surf-gray-950 text-fg-gray flex flex-col">
         {/* Hero Section */}
-        <div className="bg-gradient-to-r from-purple-600/20 via-purple-500/10 to-transparent border-b border-gray-800">
+        <div className="bg-gradient-to-r from-purple-600/20 via-purple-500/10 to-transparent border-b border-line-gray-800">
           <div className="max-w-4xl mx-auto px-4 py-12 flex items-start gap-6">
             <div className="bg-purple-500/20 p-4 rounded-xl shrink-0">
               <Scale className="w-10 h-10 text-fg-purple-muted" />
             </div>
             <div>
-              <h1 className="text-4xl font-bold text-white mb-2">{t(pk('title'))}</h1>
+              <h1 className="text-4xl font-bold text-fg-white mb-2">{t(pk('title'))}</h1>
               <p className="text-fg-gray-muted text-lg mb-4">{t(pk('subtitle'))}</p>
-              <p className="text-gray-500 text-sm">{t(pk('lastUpdated'))}</p>
+              <p className="text-fg-gray-muted text-sm">{t(pk('lastUpdated'))}</p>
             </div>
           </div>
         </div>
@@ -130,7 +130,7 @@ export default function ArbitrationPage() {
           <div className="max-w-6xl mx-auto px-4 py-12 flex gap-10 items-start">
             {/* Sidebar TOC */}
             <aside className="sticky top-20 shrink-0 w-52 max-lg:hidden">
-              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-4">
+              <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-wide mb-4">
                 {t(pk('onThisPage'))}
               </p>
               <nav className="flex flex-col gap-2 text-sm">
@@ -178,10 +178,10 @@ export default function ArbitrationPage() {
 
               {/* Section 1: Binding Arbitration */}
               <section id="binding-arbitration" className="mb-12">
-                <h2 className="text-3xl font-bold text-white mb-6">
+                <h2 className="text-3xl font-bold text-fg-white mb-6">
                   {t(pk('sections.bindingArbitration'))}
                 </h2>
-                <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-6 space-y-4">
+                <div className="bg-surf-gray-900/50 border border-line-gray-700 rounded-lg p-6 space-y-4">
                   <p className="text-fg-gray leading-relaxed">
                     {highlightText(t(pk('bindingArbitration.intro')))}
                   </p>
@@ -198,12 +198,12 @@ export default function ArbitrationPage() {
 
               {/* Section 2: Arbitration Process */}
               <section id="process" className="mb-12">
-                <h2 className="text-3xl font-bold text-white mb-6">
+                <h2 className="text-3xl font-bold text-fg-white mb-6">
                   {t(pk('sections.process'))}
                 </h2>
                 <div className="space-y-6">
-                  <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-6">
-                    <h3 className="text-xl font-semibold text-white mb-4">
+                  <div className="bg-surf-gray-900/50 border border-line-gray-700 rounded-lg p-6">
+                    <h3 className="text-xl font-semibold text-fg-white mb-4">
                       {t(pk('process.rulesTitle'))}
                     </h3>
                     <p className="text-fg-gray mb-4">
@@ -222,8 +222,8 @@ export default function ArbitrationPage() {
                     </ul>
                   </div>
 
-                  <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-6">
-                    <h3 className="text-xl font-semibold text-white mb-4">
+                  <div className="bg-surf-gray-900/50 border border-line-gray-700 rounded-lg p-6">
+                    <h3 className="text-xl font-semibold text-fg-white mb-4">
                       {t(pk('process.arbitratorTitle'))}
                     </h3>
                     <p className="text-fg-gray">
@@ -232,20 +232,20 @@ export default function ArbitrationPage() {
                   </div>
 
                   {/* Timeline */}
-                  <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-6">
-                    <h3 className="text-xl font-semibold text-white mb-6">
+                  <div className="bg-surf-gray-900/50 border border-line-gray-700 rounded-lg p-6">
+                    <h3 className="text-xl font-semibold text-fg-white mb-6">
                       {t(pk('process.timelineTitle'))}
                     </h3>
                     <div className="space-y-4">
                       {arbitrationTimeline.map((item) => (
                         <div key={item.phase} className="flex gap-4 items-start">
-                          <div className="w-10 h-10 bg-purple-600 rounded-full flex items-center justify-center font-bold text-white shrink-0">
+                          <div className="w-10 h-10 bg-solid-purple rounded-full flex items-center justify-center font-bold text-on-solid shrink-0">
                             {item.phase}
                           </div>
                           <div className="flex-1">
                             <div className="flex items-center gap-2 mb-1">
-                              <h4 className="font-semibold text-white">{item.label}</h4>
-                              <span className="text-xs bg-gray-700 px-2 py-1 rounded text-fg-gray">
+                              <h4 className="font-semibold text-fg-white">{item.label}</h4>
+                              <span className="text-xs bg-surf-gray-700 px-2 py-1 rounded text-fg-gray">
                                 {item.days}
                               </span>
                             </div>
@@ -260,10 +260,10 @@ export default function ArbitrationPage() {
 
               {/* Section 3: Fees */}
               <section id="fees" className="mb-12">
-                <h2 className="text-3xl font-bold text-white mb-6">
+                <h2 className="text-3xl font-bold text-fg-white mb-6">
                   {t(pk('sections.fees'))}
                 </h2>
-                <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-6 space-y-4">
+                <div className="bg-surf-gray-900/50 border border-line-gray-700 rounded-lg p-6 space-y-4">
                   <p className="text-fg-gray">
                     {highlightText(t(pk('fees.intro')))}
                   </p>
@@ -286,7 +286,7 @@ export default function ArbitrationPage() {
 
               {/* Section 4: Class Action Waiver */}
               <section id="class-action" className="mb-12">
-                <h2 className="text-3xl font-bold text-white mb-6 flex items-center gap-3">
+                <h2 className="text-3xl font-bold text-fg-white mb-6 flex items-center gap-3">
                   <AlertTriangle className="w-8 h-8 text-fg-red-muted" />
                   {t(pk('sections.classAction'))}
                 </h2>
@@ -294,7 +294,7 @@ export default function ArbitrationPage() {
                   <p className="text-fg-gray font-semibold">
                     {highlightText(t(pk('classAction.intro')))}
                   </p>
-                  <div className="bg-red-900/20 rounded p-4 border border-red-900/50">
+                  <div className="bg-red-500/11 rounded p-4 border border-red-900/50">
                     <p className="text-fg-gray italic">
                       {highlightText(t(pk('classAction.impact')))}
                     </p>
@@ -315,10 +315,10 @@ export default function ArbitrationPage() {
 
               {/* Section 5: Exceptions */}
               <section id="exceptions" className="mb-12">
-                <h2 className="text-3xl font-bold text-white mb-6">
+                <h2 className="text-3xl font-bold text-fg-white mb-6">
                   {t(pk('sections.exceptions'))}
                 </h2>
-                <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-6 space-y-4">
+                <div className="bg-surf-gray-900/50 border border-line-gray-700 rounded-lg p-6 space-y-4">
                   <p className="text-fg-gray">
                     {highlightText(t(pk('exceptions.intro')))}
                   </p>
@@ -349,12 +349,12 @@ export default function ArbitrationPage() {
 
               {/* Section 6: Limitation of Liability */}
               <section id="limitation" className="mb-12">
-                <h2 className="text-3xl font-bold text-white mb-6">
+                <h2 className="text-3xl font-bold text-fg-white mb-6">
                   {t(pk('sections.limitation'))}
                 </h2>
                 <div className="space-y-6">
-                  <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-6">
-                    <h3 className="text-lg font-semibold text-white mb-4">
+                  <div className="bg-surf-gray-900/50 border border-line-gray-700 rounded-lg p-6">
+                    <h3 className="text-lg font-semibold text-fg-white mb-4">
                       {t(pk('limitation.capTitle'))}
                     </h3>
                     <p className="text-fg-gray mb-4">
@@ -367,8 +367,8 @@ export default function ArbitrationPage() {
                     </div>
                   </div>
 
-                  <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-6">
-                    <h3 className="text-lg font-semibold text-white mb-4">
+                  <div className="bg-surf-gray-900/50 border border-line-gray-700 rounded-lg p-6">
+                    <h3 className="text-lg font-semibold text-fg-white mb-4">
                       {t(pk('limitation.indirectTitle'))}
                     </h3>
                     <p className="text-fg-gray mb-4">
@@ -386,7 +386,7 @@ export default function ArbitrationPage() {
 
               {/* Section 7: State-Specific Disclaimers */}
               <section id="state-disclaimers" className="mb-12">
-                <h2 className="text-3xl font-bold text-white mb-6 flex items-center gap-3">
+                <h2 className="text-3xl font-bold text-fg-white mb-6 flex items-center gap-3">
                   <FileText className="w-8 h-8 text-fg-blue-muted" />
                   {t(pk('sections.stateDisclaimers'))}
                 </h2>
@@ -394,13 +394,13 @@ export default function ArbitrationPage() {
                   {stateDisclaimers.map((disclosure, index) => (
                     <div
                       key={index}
-                      className="bg-gray-900/50 border border-gray-700 rounded-lg overflow-hidden hover:border-gray-600 transition"
+                      className="bg-surf-gray-900/50 border border-line-gray-700 rounded-lg overflow-hidden hover:border-line-gray-600 transition"
                     >
                       <button
                         onClick={() => setExpandedState(expandedState === index ? null : index)}
-                        className="w-full px-6 py-4 flex items-center justify-between hover:bg-gray-800/50 transition text-left" data-track="ui.7796fd90f5.9"
+                        className="w-full px-6 py-4 flex items-center justify-between hover:bg-surf-gray-800/50 transition text-left" data-track="ui.7796fd90f5.9"
                       >
-                        <span className="font-semibold text-white">
+                        <span className="font-semibold text-fg-white">
                           {disclosure.state} - {disclosure.title}
                         </span>
                         {expandedState === index ? (
@@ -410,7 +410,7 @@ export default function ArbitrationPage() {
                         )}
                       </button>
                       {expandedState === index && (
-                        <div className="px-6 py-4 bg-gray-950/50 border-t border-gray-700 text-fg-gray space-y-3">
+                        <div className="px-6 py-4 bg-surf-gray-950/50 border-t border-line-gray-700 text-fg-gray space-y-3">
                           {disclosure.content.map((point, i) => (
                             <p key={i} className="text-sm leading-relaxed">
                               {highlightText(point)}
@@ -425,10 +425,10 @@ export default function ArbitrationPage() {
 
               {/* Section 8: How to Initiate Arbitration */}
               <section id="initiate" className="mb-12">
-                <h2 className="text-3xl font-bold text-white mb-6">
+                <h2 className="text-3xl font-bold text-fg-white mb-6">
                   {t(pk('sections.initiate'))}
                 </h2>
-                <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-6 space-y-6">
+                <div className="bg-surf-gray-900/50 border border-line-gray-700 rounded-lg p-6 space-y-6">
                   <p className="text-fg-gray">
                     {highlightText(t(pk('initiate.intro')))}
                   </p>
@@ -466,7 +466,7 @@ export default function ArbitrationPage() {
 
               {/* Acceptance Section */}
               <section className="mb-12 bg-purple-500/5 border border-purple-900/30 rounded-lg p-8">
-                <h2 className="text-2xl font-bold text-white mb-6">
+                <h2 className="text-2xl font-bold text-fg-white mb-6">
                   {t(pk('acceptance.title'))}
                 </h2>
                 <div className="space-y-4">
@@ -474,12 +474,12 @@ export default function ArbitrationPage() {
                     {highlightText(t(pk('acceptance.intro')))}
                   </p>
 
-                  <label className="flex items-start gap-3 p-4 bg-gray-900/50 border border-gray-700 rounded-lg hover:bg-gray-900 transition cursor-pointer">
+                  <label className="flex items-start gap-3 p-4 bg-surf-gray-900/50 border border-line-gray-700 rounded-lg hover:bg-surf-gray-900 transition cursor-pointer">
                     <input
                       type="checkbox"
                       checked={acceptanceChecked}
                       onChange={(e) => setAcceptanceChecked(e.target.checked)}
-                      className="w-5 h-5 rounded border-gray-600 text-purple-600 focus:ring-2 focus:ring-purple-400 mt-0.5" data-track="ui.7796fd90f5.10"
+                      className="w-5 h-5 rounded border-line-gray-600 text-purple-600 focus:ring-2 focus:ring-line-purple-400 mt-0.5" data-track="ui.7796fd90f5.10"
                     />
                     <span className="text-fg-gray">
                       {highlightText(t(pk('acceptance.checkbox')))}
@@ -489,14 +489,14 @@ export default function ArbitrationPage() {
                   {acceptanceChecked && !showSignature && (
                     <button
                       onClick={() => setShowSignature(true)}
-                      className="px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-semibold transition w-full" data-track="ui.7796fd90f5.11"
+                      className="px-6 py-3 bg-solid-purple hover:bg-solid-purple-hover text-on-solid rounded-lg font-semibold transition w-full" data-track="ui.7796fd90f5.11"
                     >
                       {t(pk('acceptance.signBtn'))}
                     </button>
                   )}
 
                   {showSignature && (
-                    <form onSubmit={handleSignatureSubmit} className="space-y-4 p-6 bg-gray-800/50 rounded-lg border border-gray-700" data-track="ui.7796fd90f5.12">
+                    <form onSubmit={handleSignatureSubmit} className="space-y-4 p-6 bg-surf-gray-800/50 rounded-lg border border-line-gray-700" data-track="ui.7796fd90f5.12">
                       <div>
                         <label className="block text-sm font-medium text-fg-gray mb-2">
                           {t(pk('acceptance.form.signature'))}
@@ -507,23 +507,23 @@ export default function ArbitrationPage() {
                           value={signature}
                           onChange={(e) => setSignature(e.target.value)}
                           placeholder={t(pk('acceptance.form.signaturePlaceholder'))}
-                          className="w-full px-4 py-3 bg-gray-900 border border-gray-600 rounded text-fg-gray-strong focus:outline-none focus:border-purple-400 font-serif text-lg"
+                          className="w-full px-4 py-3 bg-surf-gray-900 border border-line-gray-600 rounded text-fg-gray-strong focus:outline-none focus:border-line-purple-400 font-serif text-lg"
                         />
                       </div>
-                      <p className="text-xs text-gray-500">
+                      <p className="text-xs text-fg-gray-muted">
                         {t(pk('acceptance.form.signatureNote'))}
                       </p>
                       <div className="flex gap-3">
                         <button
                           type="submit"
-                          className="px-6 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded font-semibold transition" data-track="ui.7796fd90f5.13"
+                          className="px-6 py-2 bg-solid-purple hover:bg-solid-purple-hover text-on-solid rounded font-semibold transition" data-track="ui.7796fd90f5.13"
                         >
                           {t(pk('acceptance.form.submit'))}
                         </button>
                         <button
                           type="button"
                           onClick={() => setShowSignature(false)}
-                          className="px-6 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded font-semibold transition" data-track="ui.7796fd90f5.14"
+                          className="px-6 py-2 bg-surf-gray-700 hover:bg-surf-gray-600 text-fg-white rounded font-semibold transition" data-track="ui.7796fd90f5.14"
                         >
                           {t('common.cancel')}
                         </button>

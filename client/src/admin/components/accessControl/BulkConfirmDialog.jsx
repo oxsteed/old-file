@@ -48,7 +48,7 @@ export default function BulkConfirmDialog({ t, kind, keys, level, fromLevel, nam
   }
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-slate-900/45 p-4 pt-[8vh]" role="dialog" aria-modal="true" aria-labelledby="bulk-title" data-testid="bulk-confirm">
+    <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-surf-slate-900/45 p-4 pt-[8vh]" role="dialog" aria-modal="true" aria-labelledby="bulk-title" data-testid="bulk-confirm">
       <div className={`${panel} w-full max-w-[640px] p-6 shadow-[0_24px_60px_rgba(15,23,42,0.35)]`}>
         <p className={kicker}>{t(`${K}.bulk.confirmKicker`)}</p>
         <h2 id="bulk-title" className="mt-1 text-xl font-bold text-gray-900 dark:text-white">
@@ -58,7 +58,7 @@ export default function BulkConfirmDialog({ t, kind, keys, level, fromLevel, nam
 
         <div className="mt-3 flex items-center gap-2 text-xs font-bold">
           {fromLevel ? <span className={`rounded-md px-2 py-1 ${LEVEL_CHIP[fromLevel]}`}>{t(`accessControl.level.${fromLevel}`)}</span> : <span className={`rounded-md px-2 py-1 ${LEVEL_CHIP.locked}`}>{t(`${K}.bulk.mixed`)}</span>}
-          <ArrowRight className="h-4 w-4 text-gray-500 rtl:rotate-180" aria-hidden="true" />
+          <ArrowRight className="h-4 w-4 text-fg-gray-muted rtl:rotate-180" aria-hidden="true" />
           <span className={`rounded-md px-2 py-1 ${LEVEL_CHIP[level]}`}>{t(`accessControl.level.${level}`)}</span>
         </div>
 
@@ -123,7 +123,7 @@ export default function BulkConfirmDialog({ t, kind, keys, level, fromLevel, nam
 function Row({ label, value, hint, strong = false }) {
   return (
     <tr>
-      <td className="py-2 pe-3 text-gray-700 dark:text-gray-300">{label}{hint ? <span className="block text-[11px] text-gray-500">{hint}</span> : null}</td>
+      <td className="py-2 pe-3 text-gray-700 dark:text-gray-300">{label}{hint ? <span className="block text-[11px] text-fg-gray-muted">{hint}</span> : null}</td>
       <td className={`py-2 text-gray-900 dark:text-white ${strong ? 'font-extrabold' : 'font-bold'}`}>{value}</td>
     </tr>
   );

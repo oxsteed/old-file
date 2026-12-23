@@ -162,7 +162,7 @@ function ActionItemRow({ item, t }) {
     <li className="py-2.5 flex items-start gap-3">
       {isDone
         ? <CheckCircle2 size={16} className="text-fg-green-muted mt-0.5 flex-shrink-0" />
-        : <Circle size={16} className="text-gray-500 mt-0.5 flex-shrink-0" />}
+        : <Circle size={16} className="text-fg-gray-muted mt-0.5 flex-shrink-0" />}
       <div className="flex-1 min-w-0">
         <div className={`text-sm ${isDone ? 'line-through opacity-60' : ''}`} style={{ color: 'var(--color-text)' }}>
           {item.title}
@@ -270,7 +270,7 @@ function ActiveSessionHero({ session, t, onBookReschedule, onScheduleSession, sc
             <button
               type="button"
               onClick={onBookReschedule}
-              className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md bg-orange-500 hover:bg-orange-600 text-white" data-track="ui.719d896ad2.2"
+              className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md bg-solid-orange hover:bg-solid-orange-hover text-on-solid" data-track="ui.719d896ad2.2"
             >
               <CalendarClock size={12} /> {t('consultingPortal.bookReschedule')}
             </button>
@@ -280,7 +280,7 @@ function ActiveSessionHero({ session, t, onBookReschedule, onScheduleSession, sc
               type="button"
               onClick={onScheduleSession}
               disabled={schedulingBusy}
-              className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md bg-orange-500 hover:bg-orange-600 text-white disabled:opacity-60" data-track="ui.719d896ad2.3"
+              className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md bg-solid-orange hover:bg-solid-orange-hover text-on-solid disabled:opacity-85" data-track="ui.719d896ad2.3"
             >
               <CalendarClock size={12} /> {t('consultingPortal.scheduleSession')}
             </button>
@@ -332,7 +332,7 @@ function SchedulePanel({ session, detail, t, onChanged, onReschedule, onCancel }
       </h3>
 
       {proposals.length > 0 && (
-        <div className="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
+        <div className="mb-4 rounded-lg border border-line-amber-500/75 bg-amber-500/5 p-3">
           <div className="text-[11px] font-semibold uppercase tracking-wider mb-2 text-fg-amber">
             {t('consultingPortal.pendingProposals')}
           </div>
@@ -357,7 +357,7 @@ function SchedulePanel({ session, detail, t, onChanged, onReschedule, onCancel }
                       type="button"
                       disabled={busy === `withdraw-${p.id}`}
                       onClick={() => runAction(`withdraw-${p.id}`, () => schedulingApi.withdrawReschedule(session.scheduled_id, p.id), 'scheduling.rescheduleWithdrawn')}
-                      className="text-xs font-semibold px-2.5 py-1.5 rounded-md border border-gray-700 disabled:opacity-60" data-track="ui.719d896ad2.5"
+                      className="text-xs font-semibold px-2.5 py-1.5 rounded-md border border-line-gray-700 disabled:opacity-85" data-track="ui.719d896ad2.5"
                     >
                       {t('scheduling.withdraw')}
                     </button>
@@ -367,7 +367,7 @@ function SchedulePanel({ session, detail, t, onChanged, onReschedule, onCancel }
                         type="button"
                         disabled={busy === `accept-${p.id}`}
                         onClick={() => runAction(`accept-${p.id}`, () => schedulingApi.acceptReschedule(session.scheduled_id, p.id), 'scheduling.rescheduleAccepted')}
-                        className="text-xs font-semibold px-2.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-60" data-track="ui.719d896ad2.6"
+                        className="text-xs font-semibold px-2.5 py-1.5 rounded-md bg-solid-emerald hover:bg-solid-emerald-hover text-on-solid disabled:opacity-85" data-track="ui.719d896ad2.6"
                       >
                         {t('scheduling.accept')}
                       </button>
@@ -375,7 +375,7 @@ function SchedulePanel({ session, detail, t, onChanged, onReschedule, onCancel }
                         type="button"
                         disabled={busy === `decline-${p.id}`}
                         onClick={() => runAction(`decline-${p.id}`, () => schedulingApi.declineReschedule(session.scheduled_id, p.id), 'scheduling.rescheduleDeclined')}
-                        className="text-xs font-semibold px-2.5 py-1.5 rounded-md border border-gray-700 disabled:opacity-60" data-track="ui.719d896ad2.7"
+                        className="text-xs font-semibold px-2.5 py-1.5 rounded-md border border-line-gray-700 disabled:opacity-85" data-track="ui.719d896ad2.7"
                       >
                         {t('scheduling.decline')}
                       </button>
@@ -394,7 +394,7 @@ function SchedulePanel({ session, detail, t, onChanged, onReschedule, onCancel }
             type="button"
             disabled={busy === 'attend'}
             onClick={() => runAction('attend', () => schedulingApi.confirmAttendance(session.scheduled_id), 'scheduling.attendanceConfirmed')}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-60" data-track="ui.719d896ad2.8"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md bg-solid-emerald hover:bg-solid-emerald-hover text-on-solid disabled:opacity-85" data-track="ui.719d896ad2.8"
           >
             <CheckCircle2 size={12} /> {t('scheduling.confirmAttendance')}
           </button>
@@ -414,14 +414,14 @@ function SchedulePanel({ session, detail, t, onChanged, onReschedule, onCancel }
             <button
               type="button"
               onClick={onReschedule}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md bg-orange-500 hover:bg-orange-600 text-white" data-track="ui.719d896ad2.9"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md bg-solid-orange hover:bg-solid-orange-hover text-on-solid" data-track="ui.719d896ad2.9"
             >
               <CalendarClock size={12} /> {t('scheduling.proposeNewTime')}
             </button>
             <button
               type="button"
               onClick={onCancel}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md border border-red-700 text-fg-red hover:bg-red-600/10" data-track="ui.719d896ad2.10"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md border border-line-red-700 text-fg-red hover:bg-red-600/10" data-track="ui.719d896ad2.10"
             >
               {t('scheduling.cancelSession')}
             </button>
@@ -613,7 +613,7 @@ function ParticipatingEngagements({ user }) {
                 type="button"
                 onClick={() => exportRecord(item.id)}
                 disabled={busy === `export-${item.id}`}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-semibold transition hover:border-orange-400 hover:text-fg-orange disabled:opacity-60 border-[rgba(148,163,184,0.22)] text-[var(--color-text)]" data-track="ui.719d896ad2.12"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-semibold transition hover:border-line-orange-400 hover:text-fg-orange disabled:opacity-85 border-[rgba(148,163,184,0.22)] text-[var(--color-text)]" data-track="ui.719d896ad2.12"
               >
                 {t('consultantConfidentiality.export', { defaultValue: 'Export engagement record' })}
               </button>
@@ -637,7 +637,7 @@ function ParticipatingEngagements({ user }) {
                     type="button"
                     onClick={() => acknowledge(item.id)}
                     disabled={busy === `ack-${item.id}`}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition disabled:opacity-60" data-track="ui.719d896ad2.13"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-solid-emerald hover:bg-solid-emerald-hover text-on-solid text-xs font-semibold transition disabled:opacity-85" data-track="ui.719d896ad2.13"
                   >
                     {t('consultantConfidentiality.acknowledge', { defaultValue: 'Acknowledge confidentiality' })}
                   </button>
@@ -913,13 +913,13 @@ export default function ConsultingFullPortal() {
                 <div className="flex flex-wrap gap-3 mt-6">
                   <Link
                     to="/consulting-intake"
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition"
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold transition"
                   >
                     {t('consultingPortal.bookIntake', { defaultValue: 'Book your intake call' })} <ArrowRight size={16} />
                   </Link>
                   <Link
                     to="/business-launch-status"
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border text-sm font-semibold transition hover:border-orange-400 hover:text-fg-orange"
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border text-sm font-semibold transition hover:border-line-orange-400 hover:text-fg-orange"
                     style={{ borderColor: 'rgba(148,163,184,0.22)', color: 'var(--color-text)' }}
                   >
                     {t('consultingPortal.viewLaunchStatus', { defaultValue: 'View launch status' })}
@@ -1267,13 +1267,13 @@ export default function ConsultingFullPortal() {
               <div className="flex flex-col gap-2 mt-3">
                 <Link
                   to="/consulting"
-                  className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md bg-orange-500 hover:bg-orange-600 text-white"
+                  className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md bg-solid-orange hover:bg-solid-orange-hover text-on-solid"
                 >
                   <Plus size={12} /> {t('consultingPortal.addPackage', { defaultValue: 'Add a package' })}
                 </Link>
                 <Link
                   to="/messages"
-                  className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md border hover:bg-white/5"
+                  className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md border hover:bg-veil/5"
                   style={{ borderColor: 'var(--color-border)' }}
                 >
                   <MessageSquare size={12} /> {t('consultingPortal.messageConsultant', { defaultValue: 'Message your consultant' })}

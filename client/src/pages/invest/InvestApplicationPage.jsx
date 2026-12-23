@@ -182,7 +182,7 @@ export default function InvestApplicationPage() {
   return (
     <PageShell>
       <div className="mx-auto max-w-5xl px-4 py-8">
-        <h1 className="text-2xl font-bold text-white">{t('invest.application.title')}</h1>
+        <h1 className="text-2xl font-bold text-fg-white">{t('invest.application.title')}</h1>
         <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{t('invest.application.intro')}</p>
         <div className="mt-4">
           <InvestNotice>{t('invest.application.noBlockNotice')}</InvestNotice>
@@ -199,14 +199,14 @@ export default function InvestApplicationPage() {
 
         {!loading && !error && access.investEnabled && !opportunityId ? (
           <div className="mt-6 flex flex-col gap-4">
-            <h2 className="text-base font-semibold text-white">{t('invest.application.choose.title')}</h2>
+            <h2 className="text-base font-semibold text-fg-white">{t('invest.application.choose.title')}</h2>
             {!chooser || chooser.length === 0 ? (
               <EmptyState icon={SearchX} title={t('invest.directory.empty.title')} copy={t('invest.directory.empty.copy')} />
             ) : (
               <ul className="flex flex-col gap-3">
                 {chooser.map((opp) => (
-                  <li key={opp.id} className="rounded-2xl border border-gray-700 bg-gray-900 p-4">
-                    <Link to={`/invest/apply?opportunityId=${opp.id}`} className="text-base font-semibold text-white hover:text-fg-orange">
+                  <li key={opp.id} className="rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-4">
+                    <Link to={`/invest/apply?opportunityId=${opp.id}`} className="text-base font-semibold text-fg-white hover:text-fg-orange">
                       {opp.title}
                     </Link>
                     <p className="mt-1 text-sm text-fg-gray-muted">
@@ -242,13 +242,13 @@ export default function InvestApplicationPage() {
               <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                 <div>
                   <dt className="text-fg-gray-muted">{t('invest.application.sections.identity.identityVerified')}</dt>
-                  <dd className="mt-1 font-semibold text-white">
+                  <dd className="mt-1 font-semibold text-fg-white">
                     {application?.identityVerified ? t('invest.common.yes') : t('invest.common.notYet')}
                   </dd>
                 </div>
                 <div>
                   <dt className="text-fg-gray-muted">{t('invest.application.sections.identity.authorityVerified')}</dt>
-                  <dd className="mt-1 font-semibold text-white">
+                  <dd className="mt-1 font-semibold text-fg-white">
                     {application?.authorityVerified ? t('invest.common.yes') : t('invest.common.notYet')}
                   </dd>
                 </div>
@@ -313,19 +313,19 @@ export default function InvestApplicationPage() {
               <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
                 <div>
                   <dt className="text-fg-gray-muted">{t('invest.directory.card.minimum')}</dt>
-                  <dd className="mt-1 font-semibold text-white">{formatInvestCents(opportunity.minimumCents, 'USD')}</dd>
+                  <dd className="mt-1 font-semibold text-fg-white">{formatInvestCents(opportunity.minimumCents, 'USD')}</dd>
                 </div>
                 <div>
                   <dt className="text-fg-gray-muted">{t('invest.directory.card.target')}</dt>
-                  <dd className="mt-1 font-semibold text-white">{formatInvestCents(opportunity.targetCents, 'USD')}</dd>
+                  <dd className="mt-1 font-semibold text-fg-white">{formatInvestCents(opportunity.targetCents, 'USD')}</dd>
                 </div>
                 <div>
                   <dt className="text-fg-gray-muted">{t('invest.directory.card.deadline')}</dt>
-                  <dd className="mt-1 font-semibold text-white">{formatInvestDate(opportunity.deadlineAt) || t('invest.common.notSet')}</dd>
+                  <dd className="mt-1 font-semibold text-fg-white">{formatInvestDate(opportunity.deadlineAt) || t('invest.common.notSet')}</dd>
                 </div>
                 <div>
                   <dt className="text-fg-gray-muted">{t('invest.directory.card.structure')}</dt>
-                  <dd className="mt-1 font-semibold text-white">{t('invest.common.structure.revenueShare')}</dd>
+                  <dd className="mt-1 font-semibold text-fg-white">{t('invest.common.structure.revenueShare')}</dd>
                 </div>
               </dl>
               <CheckRow
@@ -343,8 +343,8 @@ export default function InvestApplicationPage() {
               ) : (
                 <ul className="flex flex-col gap-2">
                   {documents.map((doc) => (
-                    <li key={doc.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-800 bg-gray-800/50 px-4 py-3">
-                      <span className="text-sm font-medium text-white">{doc.title}</span>
+                    <li key={doc.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line-gray-800 bg-surf-gray-800/50 px-4 py-3">
+                      <span className="text-sm font-medium text-fg-white">{doc.title}</span>
                       <span className="text-xs text-fg-gray-muted">{documentVisibilityLabel(doc.visibility, t)}</span>
                     </li>
                   ))}
@@ -357,7 +357,7 @@ export default function InvestApplicationPage() {
                 <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
                   <div>
                     <dt className="text-fg-gray-muted">{t('invest.application.sections.agreement.version')}</dt>
-                    <dd className="mt-1 font-semibold text-white">{currentVersion.versionNumber}</dd>
+                    <dd className="mt-1 font-semibold text-fg-white">{currentVersion.versionNumber}</dd>
                   </div>
                   <div className="sm:col-span-2">
                     <dt className="text-fg-gray-muted">{t('invest.application.sections.agreement.hash')}</dt>

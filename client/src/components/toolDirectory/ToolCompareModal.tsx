@@ -127,12 +127,12 @@ const ToolCompareModal: React.FC<ToolCompareModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={t('toolRentalsDir.compareTitle')}>
       <div className="absolute inset-0 bg-black/70" onClick={onClose} aria-hidden="true" />
-      <div className="relative bg-gray-900 border border-gray-800 rounded-t-2xl sm:rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-800 flex-shrink-0">
-          <h2 className="text-base font-semibold text-white">{t('toolRentalsDir.compareTitle')}</h2>
+      <div className="relative bg-surf-gray-900 border border-line-gray-800 rounded-t-2xl sm:rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-line-gray-800 flex-shrink-0">
+          <h2 className="text-base font-semibold text-fg-white">{t('toolRentalsDir.compareTitle')}</h2>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-fg-gray-muted hover:text-white hover:bg-gray-800 transition-colors"
+            className="p-1.5 rounded-lg text-fg-gray-muted hover:text-fg-white hover:bg-surf-gray-800 transition-colors"
             aria-label={t('common.close')} data-track="ui.9c3f1d2a55.1"
           >
             <X className="w-5 h-5" aria-hidden="true" />
@@ -155,7 +155,7 @@ const ToolCompareModal: React.FC<ToolCompareModalProps> = ({
                   {tools.map((tool) => (
                     <th key={tool.id} className="align-bottom p-2 min-w-44 text-start">
                       <div className="flex flex-col gap-2">
-                        <div className="relative h-24 rounded-xl overflow-hidden bg-gray-800 flex items-center justify-center">
+                        <div className="relative h-24 rounded-xl overflow-hidden bg-surf-gray-800 flex items-center justify-center">
                           {tool.image_url ? (
                             <img src={tool.image_url} alt={tool.name} className="w-full h-full object-cover" loading="lazy" />
                           ) : (
@@ -163,13 +163,13 @@ const ToolCompareModal: React.FC<ToolCompareModalProps> = ({
                           )}
                           <button
                             onClick={() => onRemove(tool.id)}
-                            className="absolute top-1.5 end-1.5 w-6 h-6 rounded-full bg-gray-900/80 text-fg-gray hover:text-white flex items-center justify-center"
+                            className="absolute top-1.5 end-1.5 w-6 h-6 rounded-full bg-surf-gray-900/80 text-fg-gray hover:text-fg-white flex items-center justify-center"
                             aria-label={t('toolRentalsDir.compareRemove', { name: tool.name })} data-track="ui.9c3f1d2a55.2"
                           >
                             <X className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
                         </div>
-                        <p className="font-semibold text-white leading-snug">{tool.name}</p>
+                        <p className="font-semibold text-fg-white leading-snug">{tool.name}</p>
                         <button
                           onClick={() => onViewDetails(tool)}
                           className="self-start text-xs font-medium text-fg-brand-muted hover:text-fg-brand transition-colors" data-track="ui.9c3f1d2a55.3"
@@ -183,8 +183,8 @@ const ToolCompareModal: React.FC<ToolCompareModalProps> = ({
               </thead>
               <tbody>
                 {rows.map((row) => (
-                  <tr key={row.label} className="border-t border-gray-800">
-                    <th scope="row" className="text-start p-2 text-xs font-semibold text-gray-500 align-top">
+                  <tr key={row.label} className="border-t border-line-gray-800">
+                    <th scope="row" className="text-start p-2 text-xs font-semibold text-fg-gray-muted align-top">
                       {row.label}
                     </th>
                     {row.values.map((value, i) => (

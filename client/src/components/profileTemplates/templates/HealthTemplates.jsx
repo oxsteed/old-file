@@ -37,7 +37,7 @@ export function FitnessProTemplate({ profileData }) {
                 <div className="flex items-center gap-3 mt-2">
                   <StarRating rating={helper.rating} color="#ef4444" size={13} />
                   <span style={{ color: '#a3a3a3' }} className="text-xs">{helper.reviewCount} clients</span>
-                  <LocationChip city={helper.city} state={helper.state} className="text-gray-500 text-xs" />
+                  <LocationChip city={helper.city} state={helper.state} className="text-fg-gray-muted text-xs" />
                 </div>
               </div>
             </div>
@@ -51,7 +51,7 @@ export function FitnessProTemplate({ profileData }) {
                 <div key={s.l} className="rounded-xl p-3 text-center"
                   style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)' }}>
                   <div className="text-xl font-black" style={{ color: '#ef4444' }}>{s.v}</div>
-                  <div className="text-xs text-gray-500">{s.l}</div>
+                  <div className="text-xs text-fg-gray-muted">{s.l}</div>
                 </div>
               ))}
             </div>
@@ -68,7 +68,7 @@ export function FitnessProTemplate({ profileData }) {
           <div className="flex flex-wrap gap-2">
             {specialties.map(s => (
               <SpecialtyPill key={s} label={s}
-                pillClass="text-fg-red font-semibold text-xs bg-red-950 border border-red-900" />
+                pillClass="text-fg-red font-semibold text-xs bg-surf-red-950 border border-red-900" />
             ))}
           </div>
         </section>
@@ -89,7 +89,7 @@ export function FitnessProTemplate({ profileData }) {
                   style={{ background: '#1a1a1a', border: '1px solid #222' }}>
                   {s.popular && <span className="text-xs font-bold text-fg-red-muted uppercase block mb-1">Most Popular</span>}
                   <p className="font-bold">{s.name}</p>
-                  {s.description && <p className="text-xs text-gray-500 mt-1">{s.description}</p>}
+                  {s.description && <p className="text-xs text-fg-gray-muted mt-1">{s.description}</p>}
                   {s.price > 0 && <p className="text-sm font-black mt-2" style={{ color: '#ef4444' }}>${s.price.toFixed(0)}/{s.priceUnit}</p>}
                 </div>
               ))}
@@ -114,7 +114,7 @@ export function FitnessProTemplate({ profileData }) {
                     <span className="font-semibold text-sm">{r.authorName}</span>
                     <StarRating rating={r.rating} size={11} color="#ef4444" />
                   </div>
-                  <p className="text-xs text-gray-500 line-clamp-3">{r.content}</p>
+                  <p className="text-xs text-fg-gray-muted line-clamp-3">{r.content}</p>
                 </div>
               ))}
             </div>
@@ -122,7 +122,7 @@ export function FitnessProTemplate({ profileData }) {
         )}
 
         {helper.badges.length > 0 && (
-          <BadgeList badges={helper.badges} badgeClass="bg-red-950 text-fg-red border border-red-900" />
+          <BadgeList badges={helper.badges} badgeClass="bg-surf-red-950 text-fg-red border border-red-900" />
         )}
 
         <div className="rounded-2xl p-5 flex flex-wrap gap-4 items-center justify-between"
@@ -131,7 +131,7 @@ export function FitnessProTemplate({ profileData }) {
             <p className="font-black text-lg">Ready to Transform?</p>
             <p className="text-fg-red-strong text-sm">Book your first session today</p>
           </div>
-          <ContactRow phone={phone} website={website} linkClass="text-white font-semibold hover:text-fg-red-strong" />
+          <ContactRow phone={phone} website={website} linkClass="text-fg-white font-semibold hover:text-fg-red-strong" />
         </div>
       </div>
     </div>
@@ -154,7 +154,7 @@ export function WellnessTherapyTemplate({ profileData }) {
     <div className="min-h-screen font-sans" style={{ background: '#f6f9f6', color: '#1a2e1a' }}>
       {/* Soft sage hero */}
       <div data-surface="inverse" style={{ background: 'linear-gradient(135deg, #4a7c59 0%, #2d5a40 100%)' }}>
-        <div className="max-w-3xl mx-auto px-6 py-12 text-white text-center">
+        <div className="max-w-3xl mx-auto px-6 py-12 text-fg-white text-center">
           <Avatar src={helper.avatar} name={helper.ownerName} size={88}
             className="mx-auto mb-4 border-4" style={{ borderColor: 'rgba(255,255,255,0.4)', background: '#1e4433', color: '#a7f3d0' }} />
           <span className="text-xs font-bold uppercase tracking-[0.4em] text-fg-green-strong block mb-2">Wellness & Holistic Therapy</span>
@@ -170,7 +170,7 @@ export function WellnessTherapyTemplate({ profileData }) {
 
       <div className="max-w-3xl mx-auto px-6 py-10 space-y-8">
         {/* Modalities */}
-        <section className="bg-white rounded-2xl p-6 shadow-sm border border-green-100">
+        <section className="bg-white rounded-2xl p-6 shadow-sm border border-line-green-100">
           <SectionHead className="text-green-700">Modalities & Approaches</SectionHead>
           <div className="flex flex-wrap gap-2">
             {modalities.map(m => (
@@ -183,7 +183,7 @@ export function WellnessTherapyTemplate({ profileData }) {
         </section>
 
         {helper.bio && (
-          <section className="bg-white rounded-2xl p-6 shadow-sm border border-green-100">
+          <section className="bg-white rounded-2xl p-6 shadow-sm border border-line-green-100">
             <SectionHead className="text-green-700">About My Practice</SectionHead>
             <p style={{ color: '#2d5a40' }} className="leading-relaxed">{helper.bio}</p>
           </section>
@@ -191,7 +191,7 @@ export function WellnessTherapyTemplate({ profileData }) {
 
         {/* Session types */}
         {services.length > 0 && (
-          <section className="bg-white rounded-2xl p-6 shadow-sm border border-green-100">
+          <section className="bg-white rounded-2xl p-6 shadow-sm border border-line-green-100">
             <SectionHead className="text-green-700">Session Types</SectionHead>
             <div className="space-y-3">
               {services.map(s => (
@@ -212,7 +212,7 @@ export function WellnessTherapyTemplate({ profileData }) {
         )}
 
         {/* How it works */}
-        <section className="bg-white rounded-2xl p-6 shadow-sm border border-green-100">
+        <section className="bg-white rounded-2xl p-6 shadow-sm border border-line-green-100">
           <SectionHead className="text-green-700">The Process</SectionHead>
           <div className="space-y-4">
             {processSteps.map(s => (
@@ -223,7 +223,7 @@ export function WellnessTherapyTemplate({ profileData }) {
         </section>
 
         {reviews.length > 0 && (
-          <section className="bg-white rounded-2xl p-6 shadow-sm border border-green-100">
+          <section className="bg-white rounded-2xl p-6 shadow-sm border border-line-green-100">
             <SectionHead className="text-green-700">Client Experiences</SectionHead>
             <div className="space-y-4">
               {reviews.slice(0, 3).map(r => (
@@ -235,8 +235,8 @@ export function WellnessTherapyTemplate({ profileData }) {
         )}
 
         {helper.badges.length > 0 && (
-          <div className="bg-white rounded-2xl p-5 shadow-sm border border-green-100">
-            <BadgeList badges={helper.badges} badgeClass="bg-green-50 text-green-700 border border-green-200" />
+          <div className="bg-white rounded-2xl p-5 shadow-sm border border-line-green-100">
+            <BadgeList badges={helper.badges} badgeClass="bg-green-50 text-green-700 border border-line-green-200" />
           </div>
         )}
 
@@ -248,7 +248,7 @@ export function WellnessTherapyTemplate({ profileData }) {
         </div>
 
         {faqs.length > 0 && (
-          <section className="bg-white rounded-2xl p-6 shadow-sm border border-green-100">
+          <section className="bg-white rounded-2xl p-6 shadow-sm border border-line-green-100">
             <SectionHead className="text-green-700">FAQ</SectionHead>
             <FAQList faqs={faqs} itemClass="bg-green-50" questionClass="text-green-900" answerClass="text-green-700" />
           </section>
@@ -271,7 +271,7 @@ export function NutritionDietTemplate({ profileData }) {
         {helper.coverImage && (
           <img src={helper.coverImage} alt="food" className="absolute inset-0 w-full h-full object-cover opacity-25" />
         )}
-        <div className="relative max-w-4xl mx-auto px-6 py-10 text-white">
+        <div className="relative max-w-4xl mx-auto px-6 py-10 text-fg-white">
           <div className="flex flex-col sm:flex-row items-center gap-5">
             <Avatar src={helper.avatar} name={helper.ownerName} size={88}
               className="border-4 flex-shrink-0" style={{ borderColor: 'rgba(255,255,255,0.4)', background: '#9a3412', color: '#fed7aa' }} />
@@ -294,7 +294,7 @@ export function NutritionDietTemplate({ profileData }) {
       <div className="max-w-4xl mx-auto px-4 py-8 grid lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-5">
           {/* Dietary specialties */}
-          <section className="bg-white rounded-2xl p-5 shadow-sm border border-orange-100">
+          <section className="bg-white rounded-2xl p-5 shadow-sm border border-line-orange-100">
             <SectionHead className="text-orange-700">Dietary Specialties</SectionHead>
             <div className="flex flex-wrap gap-2">
               {dietaryTypes.map(d => (
@@ -305,14 +305,14 @@ export function NutritionDietTemplate({ profileData }) {
           </section>
 
           {helper.bio && (
-            <section className="bg-white rounded-2xl p-5 shadow-sm border border-orange-100">
+            <section className="bg-white rounded-2xl p-5 shadow-sm border border-line-orange-100">
               <SectionHead className="text-orange-700">My Approach</SectionHead>
               <p style={{ color: '#431407' }} className="leading-relaxed text-sm">{helper.bio}</p>
             </section>
           )}
 
           {services.length > 0 && (
-            <section className="bg-white rounded-2xl p-5 shadow-sm border border-orange-100">
+            <section className="bg-white rounded-2xl p-5 shadow-sm border border-line-orange-100">
               <SectionHead className="text-orange-700">Programs & Consultations</SectionHead>
               <div className="grid sm:grid-cols-2 gap-3">
                 {services.map(s => (
@@ -329,14 +329,14 @@ export function NutritionDietTemplate({ profileData }) {
           )}
 
           {gallery.length > 0 && (
-            <section className="bg-white rounded-2xl p-5 shadow-sm border border-orange-100">
+            <section className="bg-white rounded-2xl p-5 shadow-sm border border-line-orange-100">
               <SectionHead className="text-orange-700">Meal Inspiration</SectionHead>
               <GalleryGrid gallery={gallery} cols={3} rounded="rounded-xl" />
             </section>
           )}
 
           {reviews.length > 0 && (
-            <section className="bg-white rounded-2xl p-5 shadow-sm border border-orange-100">
+            <section className="bg-white rounded-2xl p-5 shadow-sm border border-line-orange-100">
               <SectionHead className="text-orange-700">Client Transformations</SectionHead>
               <div className="space-y-3">
                 {reviews.slice(0, 3).map(r => (
@@ -350,7 +350,7 @@ export function NutritionDietTemplate({ profileData }) {
 
         <div className="space-y-4">
           <div className="rounded-2xl p-5" style={{ background: '#ea580c' }}>
-            <div className="grid grid-cols-3 gap-3 text-center text-white">
+            <div className="grid grid-cols-3 gap-3 text-center text-fg-white">
               {[
                 { v: helper.jobsCompleted ?? 0, l: 'Clients' },
                 { v: helper.rating?.toFixed(1) ?? '5.0', l: 'Rating' },
@@ -364,15 +364,15 @@ export function NutritionDietTemplate({ profileData }) {
             </div>
           </div>
           {helper.badges.length > 0 && (
-            <div className="bg-white rounded-2xl p-5 border border-orange-100 shadow-sm">
-              <BadgeList badges={helper.badges} badgeClass="bg-orange-50 text-orange-700 border border-orange-200" />
+            <div className="bg-white rounded-2xl p-5 border border-line-orange-100 shadow-sm">
+              <BadgeList badges={helper.badges} badgeClass="bg-orange-50 text-orange-700 border border-line-orange-200" />
             </div>
           )}
-          <div className="bg-white rounded-2xl p-5 border border-orange-100 shadow-sm">
+          <div className="bg-white rounded-2xl p-5 border border-line-orange-100 shadow-sm">
             <ContactRow phone={phone} website={website} linkClass="text-orange-600 hover:text-orange-800" />
           </div>
           {faqs.length > 0 && (
-            <div className="bg-white rounded-2xl p-5 border border-orange-100 shadow-sm">
+            <div className="bg-white rounded-2xl p-5 border border-line-orange-100 shadow-sm">
               <SectionHead className="text-orange-700 text-sm">FAQ</SectionHead>
               <FAQList faqs={faqs} itemClass="bg-orange-50" questionClass="text-orange-900" answerClass="text-orange-700" />
             </div>
@@ -393,7 +393,7 @@ export function MentalHealthTemplate({ profileData }) {
     <div className="min-h-screen font-sans" style={{ background: '#f5f9f8', color: '#1a2e2b' }}>
       {/* Soft, non-clinical header */}
       <div data-surface="inverse" style={{ background: 'linear-gradient(135deg, #0f766e 0%, #115e59 100%)' }}>
-        <div className="max-w-3xl mx-auto px-6 py-10 text-white text-center">
+        <div className="max-w-3xl mx-auto px-6 py-10 text-fg-white text-center">
           <Avatar src={helper.avatar} name={helper.ownerName} size={88}
             className="mx-auto mb-4 border-4" style={{ borderColor: 'rgba(255,255,255,0.3)', background: '#134e4a', color: '#99f6e4' }} />
           <span className="text-xs font-bold uppercase tracking-[0.3em] text-fg-teal-strong block mb-2">
@@ -423,7 +423,7 @@ export function MentalHealthTemplate({ profileData }) {
         </div>
 
         {/* Therapeutic approaches */}
-        <section className="bg-white rounded-2xl p-6 shadow-sm border border-teal-100">
+        <section className="bg-white rounded-2xl p-6 shadow-sm border border-line-teal-100">
           <SectionHead className="text-teal-700">Therapeutic Approaches</SectionHead>
           <div className="space-y-2">
             {approaches.map(a => (
@@ -436,14 +436,14 @@ export function MentalHealthTemplate({ profileData }) {
         </section>
 
         {helper.bio && (
-          <section className="bg-white rounded-2xl p-6 shadow-sm border border-teal-100">
+          <section className="bg-white rounded-2xl p-6 shadow-sm border border-line-teal-100">
             <SectionHead className="text-teal-700">About My Practice</SectionHead>
             <p style={{ color: '#1a2e2b' }} className="leading-relaxed">{helper.bio}</p>
           </section>
         )}
 
         {services.length > 0 && (
-          <section className="bg-white rounded-2xl p-6 shadow-sm border border-teal-100">
+          <section className="bg-white rounded-2xl p-6 shadow-sm border border-line-teal-100">
             <SectionHead className="text-teal-700">Session Types</SectionHead>
             <div className="space-y-3">
               {services.map(s => (
@@ -461,14 +461,14 @@ export function MentalHealthTemplate({ profileData }) {
         )}
 
         {helper.badges.length > 0 && (
-          <div className="bg-white rounded-2xl p-5 border border-teal-100 shadow-sm">
+          <div className="bg-white rounded-2xl p-5 border border-line-teal-100 shadow-sm">
             <p className="text-xs font-bold uppercase tracking-wider text-teal-600 mb-3">Credentials & Licenses</p>
-            <BadgeList badges={helper.badges} badgeClass="bg-teal-50 text-teal-700 border border-teal-200" />
+            <BadgeList badges={helper.badges} badgeClass="bg-teal-50 text-teal-700 border border-line-teal-200" />
           </div>
         )}
 
         {reviews.length > 0 && (
-          <section className="bg-white rounded-2xl p-6 shadow-sm border border-teal-100">
+          <section className="bg-white rounded-2xl p-6 shadow-sm border border-line-teal-100">
             <SectionHead className="text-teal-700">Client Experiences</SectionHead>
             <p className="text-xs text-fg-teal-muted mb-4 italic">Reviews shared with client permission. Names may be changed for privacy.</p>
             <div className="space-y-4">
@@ -492,7 +492,7 @@ export function MentalHealthTemplate({ profileData }) {
         </section>
 
         {faqs.length > 0 && (
-          <section className="bg-white rounded-2xl p-6 shadow-sm border border-teal-100">
+          <section className="bg-white rounded-2xl p-6 shadow-sm border border-line-teal-100">
             <SectionHead className="text-teal-700">FAQ</SectionHead>
             <FAQList faqs={faqs} itemClass="bg-teal-50" questionClass="text-teal-900" answerClass="text-teal-700" />
           </section>

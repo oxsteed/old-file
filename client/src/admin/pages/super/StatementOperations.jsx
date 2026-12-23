@@ -38,7 +38,7 @@ function StatePill({ value, t }) {
 function ErrorNote({ message }) {
   if (!message) return null;
   return (
-    <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">
+    <div className="mb-4 rounded-lg border border-line-red-500/65 bg-red-500/10 px-4 py-3 text-sm text-fg-red">
       {message}
     </div>
   );
@@ -48,15 +48,15 @@ function Pager({ page, total, limit, onPage, t }) {
   const pages = Math.max(1, Math.ceil((total || 0) / limit));
   if (pages <= 1) return null;
   return (
-    <div className="mt-4 flex items-center justify-between text-sm text-gray-600 dark:text-gray-400">
+    <div className="mt-4 flex items-center justify-between text-sm text-fg-gray dark:text-gray-400">
       <span>{t('statementOps.pageOf', { page, pages })}</span>
       <div className="flex gap-2">
         <button type="button" disabled={page <= 1} onClick={() => onPage(page - 1)}
-          className="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-3 py-1.5 text-gray-700 dark:text-gray-200 disabled:opacity-40 hover:bg-gray-200 dark:hover:bg-gray-700">
+          className="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-3 py-1.5 text-gray-700 dark:text-gray-200 disabled:opacity-85 hover:bg-gray-200 dark:hover:bg-gray-700">
           {t('statementOps.prev')}
         </button>
         <button type="button" disabled={page >= pages} onClick={() => onPage(page + 1)}
-          className="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-3 py-1.5 text-gray-700 dark:text-gray-200 disabled:opacity-40 hover:bg-gray-200 dark:hover:bg-gray-700">
+          className="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-3 py-1.5 text-gray-700 dark:text-gray-200 disabled:opacity-85 hover:bg-gray-200 dark:hover:bg-gray-700">
           {t('statementOps.next')}
         </button>
       </div>
@@ -79,14 +79,14 @@ export default function StatementOperations() {
       <div className="flex items-start justify-between gap-4 mb-6">
         <div>
           <div className="flex items-center gap-3">
-            <div className="rounded-xl border border-orange-500/20 bg-orange-500/10 p-2">
+            <div className="rounded-xl border border-line-orange-500/55 bg-orange-500/10 p-2">
               <Layers size={19} className="text-fg-orange-muted" />
             </div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('statementOps.title')}</h1>
           </div>
-          <p className="text-gray-600 dark:text-gray-400 text-sm mt-1">{t('statementOps.subtitle')}</p>
+          <p className="text-fg-gray dark:text-gray-400 text-sm mt-1">{t('statementOps.subtitle')}</p>
           {lastLoadedAt && (
-            <p className="text-gray-500 text-xs mt-1">
+            <p className="text-fg-gray-muted text-xs mt-1">
               {t('statementOps.lastLoaded', { when: adminDate(lastLoadedAt) })}
             </p>
           )}
@@ -169,14 +169,14 @@ function RunsTab({ t, canOperate, onLoaded }) {
     <div>
       <ErrorNote message={error} />
       {loading ? (
-        <p className="text-gray-600 dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
+        <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
       ) : runs.length === 0 ? (
-        <p className="text-gray-600 dark:text-gray-400 text-sm">{t('statementOps.runsEmpty')}</p>
+        <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.runsEmpty')}</p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
           <table className="min-w-full text-sm">
             <thead>
-              <tr className="bg-white dark:bg-gray-900 text-left text-gray-600 dark:text-gray-400">
+              <tr className="bg-white dark:bg-gray-900 text-left text-fg-gray dark:text-gray-400">
                 <th className="px-4 py-3 font-medium">{t('statementOps.colRun')}</th>
                 <th className="px-4 py-3 font-medium">{t('statementOps.colProduct')}</th>
                 <th className="px-4 py-3 font-medium">{t('statementOps.colPeriod')}</th>
@@ -225,7 +225,7 @@ function RunsTab({ t, canOperate, onLoaded }) {
                     </td>
                   </tr>
                   {expandedId === run.runId && (
-                    <tr className="border-t border-gray-200 dark:border-gray-800 bg-white/30 dark:bg-gray-900/30">
+                    <tr className="border-t border-gray-200 dark:border-gray-800 bg-veil/30 dark:bg-gray-900/30">
                       <td colSpan={9} className="px-4 py-4">
                         <RunDetail runId={run.runId} t={t} canOperate={canOperate} onChanged={load} />
                       </td>
@@ -298,7 +298,7 @@ function RunDetail({ runId, t, canOperate, onChanged }) {
     }
   };
 
-  if (loading) return <p className="text-gray-600 dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>;
+  if (loading) return <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>;
   if (error) return <ErrorNote message={error} />;
   if (!detail) return null;
 
@@ -311,7 +311,7 @@ function RunDetail({ runId, t, canOperate, onChanged }) {
             <StatePill value={state} t={t} /><span className="font-semibold">{n}</span>
           </span>
         ))}
-        <span className="inline-flex items-center gap-2 rounded-lg bg-gray-100 dark:bg-gray-800 px-3 py-1.5 text-xs text-gray-600 dark:text-gray-400">
+        <span className="inline-flex items-center gap-2 rounded-lg bg-gray-100 dark:bg-gray-800 px-3 py-1.5 text-xs text-fg-gray dark:text-gray-400">
           {t('statementOps.detailAsOf', { when: adminDate(detail.meta?.asOf) })}
         </span>
       </div>
@@ -320,7 +320,7 @@ function RunDetail({ runId, t, canOperate, onChanged }) {
         <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-800">
           <table className="min-w-full text-xs">
             <thead>
-              <tr className="bg-white dark:bg-gray-900 text-left text-gray-600 dark:text-gray-400">
+              <tr className="bg-white dark:bg-gray-900 text-left text-fg-gray dark:text-gray-400">
                 <th className="px-3 py-2 font-medium">{t('statementOps.colJob')}</th>
                 <th className="px-3 py-2 font-medium">{t('statementOps.colOwner')}</th>
                 <th className="px-3 py-2 font-medium">{t('statementOps.colReason')}</th>
@@ -337,7 +337,7 @@ function RunDetail({ runId, t, canOperate, onChanged }) {
                   <td className="px-3 py-2 font-mono text-fg-orange" title={f.jobId}>{shortId(f.jobId)}</td>
                   <td className="px-3 py-2 text-gray-700 dark:text-gray-300">{f.leaseOwner || '-'}</td>
                   <td className="px-3 py-2 text-gray-700 dark:text-gray-300 max-w-xs truncate" title={f.lastError || ''}>{f.lastError || '-'}</td>
-                  <td className="px-3 py-2 font-mono text-gray-600 dark:text-gray-400 max-w-xs truncate" title={f.correlationId || ''}>{f.correlationId || '-'}</td>
+                  <td className="px-3 py-2 font-mono text-fg-gray dark:text-gray-400 max-w-xs truncate" title={f.correlationId || ''}>{f.correlationId || '-'}</td>
                   <td className="px-3 py-2 text-right text-gray-700 dark:text-gray-200">{f.attempts}/{f.maxAttempts}</td>
                   <td className="px-3 py-2 text-gray-700 dark:text-gray-300 whitespace-nowrap">{f.nextRetryAt ? adminDate(f.nextRetryAt) : '-'}</td>
                   <td className="px-3 py-2 text-gray-700 dark:text-gray-300">{f.recommendedAction || '-'}</td>
@@ -359,7 +359,7 @@ function RunDetail({ runId, t, canOperate, onChanged }) {
       {canOperate && (
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" disabled={reconciling} onClick={() => setConfirmReconcile(true)}
-            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-3 py-2 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50">
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-3 py-2 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-85">
             <ShieldCheck size={13} />
             {reconciling ? t('statementOps.reconciling') : t('statementOps.reconcileArtifacts')}
           </button>
@@ -419,7 +419,7 @@ function FailureRow({ f, t, canOperate, onRetry }) {
       <td className="px-4 py-3 font-mono text-fg-orange" title={ref}>{shortId(ref)}</td>
       <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{t(`statementOps.failureType_${f.type}`, { defaultValue: f.type })}</td>
       <td className="px-4 py-3 text-gray-700 dark:text-gray-300 max-w-xs truncate" title={detail || ''}>{detail || '-'}</td>
-      <td className="px-4 py-3">{state ? <StatePill value={state} t={t} /> : <span className="text-gray-500">-</span>}</td>
+      <td className="px-4 py-3">{state ? <StatePill value={state} t={t} /> : <span className="text-fg-gray-muted">-</span>}</td>
       <td className="px-4 py-3 text-right text-gray-700 dark:text-gray-200">{attempts}</td>
       <td className="px-4 py-3 text-gray-700 dark:text-gray-300 whitespace-nowrap">{when ? adminDate(when) : '-'}</td>
       <td className="px-4 py-3 text-right">
@@ -501,14 +501,14 @@ function FailuresTab({ t, canOperate, onLoaded }) {
 
       <ErrorNote message={error} />
       {loading ? (
-        <p className="text-gray-600 dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
+        <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
       ) : items.length === 0 ? (
-        <p className="text-gray-600 dark:text-gray-400 text-sm">{t('statementOps.failuresEmpty')}</p>
+        <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.failuresEmpty')}</p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
           <table className="min-w-full text-sm">
             <thead>
-              <tr className="bg-white dark:bg-gray-900 text-left text-gray-600 dark:text-gray-400">
+              <tr className="bg-white dark:bg-gray-900 text-left text-fg-gray dark:text-gray-400">
                 <th className="px-4 py-3 font-medium">{t('statementOps.colReference')}</th>
                 <th className="px-4 py-3 font-medium">{t('statementOps.colType')}</th>
                 <th className="px-4 py-3 font-medium">{t('statementOps.colDetail')}</th>
@@ -581,12 +581,12 @@ function AmendmentsTab({ t, canDecide, onLoaded }) {
 
   return (
     <div>
-      <p className="mb-4 text-xs text-gray-500">{t('statementOps.amendmentsWorkerNote')}</p>
+      <p className="mb-4 text-xs text-fg-gray-muted">{t('statementOps.amendmentsWorkerNote')}</p>
       <div className="mb-4 flex gap-2">
         {['proposed', 'approved', 'rejected', ''].map((s) => (
           <button key={s || 'all'} type="button"
             onClick={() => { setPage(1); setStatus(s); }}
-            className={`rounded-lg px-3 py-1.5 text-xs border ${status === s ? 'border-orange-500/50 bg-orange-500/10 text-fg-orange' : 'border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'}`}>
+            className={`rounded-lg px-3 py-1.5 text-xs border ${status === s ? 'border-line-orange-500/85 bg-orange-500/10 text-fg-orange' : 'border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'}`}>
             {s === '' ? t('statementOps.all') : t(`statementOps.amendmentStatus_${s}`, { defaultValue: s })}
           </button>
         ))}
@@ -594,14 +594,14 @@ function AmendmentsTab({ t, canDecide, onLoaded }) {
 
       <ErrorNote message={error} />
       {loading ? (
-        <p className="text-gray-600 dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
+        <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
       ) : items.length === 0 ? (
-        <p className="text-gray-600 dark:text-gray-400 text-sm">{t('statementOps.amendmentsEmpty')}</p>
+        <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.amendmentsEmpty')}</p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
           <table className="min-w-full text-sm">
             <thead>
-              <tr className="bg-white dark:bg-gray-900 text-left text-gray-600 dark:text-gray-400">
+              <tr className="bg-white dark:bg-gray-900 text-left text-fg-gray dark:text-gray-400">
                 <th className="px-4 py-3 font-medium">{t('statementOps.colProposal')}</th>
                 <th className="px-4 py-3 font-medium">{t('statementOps.colDocument')}</th>
                 <th className="px-4 py-3 font-medium">{t('statementOps.colReason')}</th>
@@ -615,9 +615,9 @@ function AmendmentsTab({ t, canDecide, onLoaded }) {
               {items.map((p) => (
                 <tr key={p.id} className="border-t border-gray-200 dark:border-gray-800 hover:bg-white/50 dark:hover:bg-gray-900/50">
                   <td className="px-4 py-3 font-mono text-fg-orange" title={p.id}>{shortId(p.id)}</td>
-                  <td className="px-4 py-3 font-mono text-gray-600 dark:text-gray-400 max-w-xs truncate" title={p.issuanceKey}>{p.issuanceKey}</td>
+                  <td className="px-4 py-3 font-mono text-fg-gray dark:text-gray-400 max-w-xs truncate" title={p.issuanceKey}>{p.issuanceKey}</td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300 max-w-xs truncate" title={p.reason}>{p.reason}</td>
-                  <td className="px-4 py-3 font-mono text-gray-600 dark:text-gray-400" title={p.proposedBy}>{shortId(p.proposedBy)}</td>
+                  <td className="px-4 py-3 font-mono text-fg-gray dark:text-gray-400" title={p.proposedBy}>{shortId(p.proposedBy)}</td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300 whitespace-nowrap">{p.proposedAt ? adminDate(p.proposedAt) : '-'}</td>
                   <td className="px-4 py-3"><StatePill value={p.status} t={t} /></td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -702,12 +702,12 @@ function SnapshotsTab({ t, canDecide, onLoaded }) {
 
   return (
     <div>
-      <p className="mb-4 text-xs text-gray-500">{t('statementOps.snapshotsNote')}</p>
+      <p className="mb-4 text-xs text-fg-gray-muted">{t('statementOps.snapshotsNote')}</p>
       <div className="mb-4 flex gap-2">
         {['pending', 'approved', 'rejected', ''].map((s) => (
           <button key={s || 'all'} type="button"
             onClick={() => { setPage(1); setStatus(s); }}
-            className={`rounded-lg px-3 py-1.5 text-xs border ${status === s ? 'border-orange-500/50 bg-orange-500/10 text-fg-orange' : 'border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'}`}>
+            className={`rounded-lg px-3 py-1.5 text-xs border ${status === s ? 'border-line-orange-500/85 bg-orange-500/10 text-fg-orange' : 'border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'}`}>
             {s === '' ? t('statementOps.all') : t(`statementOps.snapshotStatus_${s}`)}
           </button>
         ))}
@@ -715,14 +715,14 @@ function SnapshotsTab({ t, canDecide, onLoaded }) {
 
       <ErrorNote message={error} />
       {loading ? (
-        <p className="text-gray-600 dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
+        <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
       ) : items.length === 0 ? (
-        <p className="text-gray-600 dark:text-gray-400 text-sm">{t('statementOps.snapshotsEmpty')}</p>
+        <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.snapshotsEmpty')}</p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
           <table className="min-w-full text-sm">
             <thead>
-              <tr className="bg-white dark:bg-gray-900 text-left text-gray-600 dark:text-gray-400">
+              <tr className="bg-white dark:bg-gray-900 text-left text-fg-gray dark:text-gray-400">
                 <th className="px-4 py-3 font-medium">{t('statementOps.colSnapshot')}</th>
                 <th className="px-4 py-3 font-medium">{t('statementOps.colIssuanceKey')}</th>
                 <th className="px-4 py-3 font-medium">{t('statementOps.colProduct')}</th>
@@ -738,15 +738,15 @@ function SnapshotsTab({ t, canDecide, onLoaded }) {
               {items.map((s) => (
                 <tr key={s.id} className="border-t border-gray-200 dark:border-gray-800 hover:bg-white/50 dark:hover:bg-gray-900/50">
                   <td className="px-4 py-3 font-mono text-fg-orange" title={s.id}>{shortId(s.id)}</td>
-                  <td className="px-4 py-3 font-mono text-gray-600 dark:text-gray-400 max-w-xs truncate" title={s.issuanceKey}>{s.issuanceKey}</td>
+                  <td className="px-4 py-3 font-mono text-fg-gray dark:text-gray-400 max-w-xs truncate" title={s.issuanceKey}>{s.issuanceKey}</td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{PRODUCT_LABEL_KEYS[s.product] ? t(PRODUCT_LABEL_KEYS[s.product]) : s.product}</td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300 whitespace-nowrap">{s.period?.from} – {s.period?.to}</td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300 text-right">{s.rowCount}</td>
-                  <td className="px-4 py-3 font-mono text-gray-600 dark:text-gray-400" title={s.approval?.decidedBy || ''}>{s.approval?.decidedByName || (s.approval?.decidedBy ? shortId(s.approval.decidedBy) : '–')}</td>
+                  <td className="px-4 py-3 font-mono text-fg-gray dark:text-gray-400" title={s.approval?.decidedBy || ''}>{s.approval?.decidedByName || (s.approval?.decidedBy ? shortId(s.approval.decidedBy) : '–')}</td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300 whitespace-nowrap">{s.approval?.decidedAt ? adminDate(s.approval.decidedAt) : '–'}</td>
                   <td className="px-4 py-3"><StatePill value={s.approval?.status || 'pending'} t={t} />
                     {s.amendment?.superseded && (<div className="mt-1 text-xs text-amber-600 dark:text-amber-400">{t('statementOps.snapshotAmendmentSuperseded')}</div>)}
-                    {!s.amendment?.superseded && s.amendment?.pending && (<div className="mt-1 text-xs text-gray-500">{t('statementOps.snapshotAmendmentPending')}</div>)}
+                    {!s.amendment?.superseded && s.amendment?.pending && (<div className="mt-1 text-xs text-fg-gray-muted">{t('statementOps.snapshotAmendmentPending')}</div>)}
                   </td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
                     {canDecide && s.approval?.status === 'pending' && !s.amendment?.pending && !s.amendment?.superseded && (
@@ -854,13 +854,13 @@ function ReportsTab({ t, onLoaded }) {
 
   return (
     <div>
-      <p className="mb-4 text-xs text-gray-500">{t('statementOps.reportsNote')}</p>
+      <p className="mb-4 text-xs text-fg-gray-muted">{t('statementOps.reportsNote')}</p>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="flex flex-wrap gap-2">
           {['open', 'under_review', 'resolved', 'closed', ''].map((s) => (
             <button key={s || 'all'} type="button"
               onClick={() => { setPage(1); setStatus(s); }}
-              className={`rounded-lg px-3 py-1.5 text-xs border ${status === s ? 'border-orange-500/50 bg-orange-500/10 text-fg-orange' : 'border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'}`}>
+              className={`rounded-lg px-3 py-1.5 text-xs border ${status === s ? 'border-line-orange-500/85 bg-orange-500/10 text-fg-orange' : 'border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'}`}>
               {s === '' ? t('statementOps.all') : t(REPORT_STATUS_LABEL_KEYS[s])}
               {s !== '' && statusCounts[s] != null ? ` (${statusCounts[s]})` : ''}
             </button>
@@ -880,14 +880,14 @@ function ReportsTab({ t, onLoaded }) {
 
       <ErrorNote message={error} />
       {loading ? (
-        <p className="text-gray-600 dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
+        <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
       ) : items.length === 0 ? (
-        <p className="text-gray-600 dark:text-gray-400 text-sm">{t('statementOps.reportsEmpty')}</p>
+        <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.reportsEmpty')}</p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
           <table className="min-w-full text-sm">
             <thead>
-              <tr className="bg-white dark:bg-gray-900 text-left text-gray-600 dark:text-gray-400">
+              <tr className="bg-white dark:bg-gray-900 text-left text-fg-gray dark:text-gray-400">
                 <th className="px-4 py-3 font-medium">{t('statementOps.colReport')}</th>
                 <th className="px-4 py-3 font-medium">{t('statementOps.colReporter')}</th>
                 <th className="px-4 py-3 font-medium">{t('statementOps.colProduct')}</th>
@@ -906,7 +906,7 @@ function ReportsTab({ t, onLoaded }) {
                     {r.reporterName || (r.reporterId ? shortId(r.reporterId) : '-')}
                   </td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{PRODUCT_LABEL_KEYS[r.product] ? t(PRODUCT_LABEL_KEYS[r.product]) : r.product}</td>
-                  <td className="px-4 py-3 font-mono text-gray-600 dark:text-gray-400" title={r.documentId || ''}>
+                  <td className="px-4 py-3 font-mono text-fg-gray dark:text-gray-400" title={r.documentId || ''}>
                     {r.documentId ? shortId(r.documentId) : '-'}
                   </td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300">
@@ -974,19 +974,19 @@ function AuditTab({ t, onLoaded }) {
             placeholder={t('statementOps.filterActionPlaceholder')}
             className="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-2 py-1.5 text-sm text-gray-700 dark:text-gray-200" />
         </label>
-        <span className="text-xs text-gray-500">{t('statementOps.auditImmutableNote')}</span>
+        <span className="text-xs text-fg-gray-muted">{t('statementOps.auditImmutableNote')}</span>
       </div>
 
       <ErrorNote message={error} />
       {loading ? (
-        <p className="text-gray-600 dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
+        <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
       ) : items.length === 0 ? (
-        <p className="text-gray-600 dark:text-gray-400 text-sm">{t('statementOps.auditEmpty')}</p>
+        <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.auditEmpty')}</p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
           <table className="min-w-full text-sm">
             <thead>
-              <tr className="bg-white dark:bg-gray-900 text-left text-gray-600 dark:text-gray-400">
+              <tr className="bg-white dark:bg-gray-900 text-left text-fg-gray dark:text-gray-400">
                 <th className="px-4 py-3 font-medium">{t('statementOps.colTime')}</th>
                 <th className="px-4 py-3 font-medium">{t('statementOps.colActor')}</th>
                 <th className="px-4 py-3 font-medium">{t('statementOps.colAction')}</th>
@@ -1004,12 +1004,12 @@ function AuditTab({ t, onLoaded }) {
                     {e.actorName || (e.actorId ? shortId(e.actorId) : '-')}
                   </td>
                   <td className="px-4 py-3 font-mono text-xs text-gray-700 dark:text-gray-200">{e.action}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-gray-600 dark:text-gray-400 max-w-xs truncate" title={e.targetKey || e.targetId || ''}>
+                  <td className="px-4 py-3 font-mono text-xs text-fg-gray dark:text-gray-400 max-w-xs truncate" title={e.targetKey || e.targetId || ''}>
                     {e.targetKey || (e.targetId ? shortId(String(e.targetId)) : '-')}
                   </td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{e.outcome || '-'}</td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300 max-w-xs truncate" title={e.reason || ''}>{e.reason || '-'}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-gray-600 dark:text-gray-400 max-w-xs truncate" title={e.correlationId || ''}>
+                  <td className="px-4 py-3 font-mono text-xs text-fg-gray dark:text-gray-400 max-w-xs truncate" title={e.correlationId || ''}>
                     {e.correlationId ? shortId(e.correlationId) : '-'}
                   </td>
                 </tr>
@@ -1052,12 +1052,12 @@ function AlertsTab({ t, onLoaded }) {
     <div>
       <ErrorNote message={error} />
       {evaluatedAt && (
-        <p className="mb-4 text-xs text-gray-500">
+        <p className="mb-4 text-xs text-fg-gray-muted">
           {t('statementOps.alertsEvaluatedAt', { when: adminDate(evaluatedAt) })}
         </p>
       )}
       {loading ? (
-        <p className="text-gray-600 dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
+        <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
       ) : alerts.length === 0 ? (
         <div className="rounded-xl border border-green-600/30 bg-green-600/10 px-4 py-6 text-center">
           <CheckCircle2 size={22} className="mx-auto mb-2 text-fg-green-muted" />
@@ -1071,12 +1071,12 @@ function AlertsTab({ t, onLoaded }) {
                 <span className={sevClass[a.severity] || 'stmtops-pill stmtops-pill-gray'}>
                   {t(`statementOps.severity_${a.severity}`, { defaultValue: a.severity })}
                 </span>
-                <span className="font-mono text-xs text-gray-500">{a.code}</span>
+                <span className="font-mono text-xs text-fg-gray-muted">{a.code}</span>
                 <span className="text-sm font-semibold text-fg-gray-strong">{a.title}</span>
               </div>
               <p className="text-sm text-gray-700 dark:text-gray-300">{a.detail}</p>
               {a.recommendedAction && (
-                <p className="mt-1 text-xs text-gray-500">
+                <p className="mt-1 text-xs text-fg-gray-muted">
                   <FileWarning size={11} className="mr-1 inline" />
                   {a.recommendedAction}
                 </p>
@@ -1085,7 +1085,7 @@ function AlertsTab({ t, onLoaded }) {
           ))}
         </div>
       )}
-      <div className="mt-4 flex items-center gap-2 text-xs text-gray-500">
+      <div className="mt-4 flex items-center gap-2 text-xs text-fg-gray-muted">
         <History size={12} />
         <span>{t('statementOps.alertsThresholdNote')}</span>
       </div>
