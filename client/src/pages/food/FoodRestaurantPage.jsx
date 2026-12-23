@@ -69,6 +69,7 @@ import { SuggestDropdown } from '../../components/SuggestDropdown';
 import '../../styles/FoodRestaurantPage.css';
 import PromoCodeField from '../../components/food/PromoCodeField';
 import PublicReservationRequest from './PublicReservationRequest';
+import { isRestaurantAcceptingOnline, isRestaurantOnlineOrderingBlocked } from './restaurantDiscovery';
 import SectionLoadError from '../../components/SectionLoadError';
 
 // Stripe for in-checkout card payments and credit top-ups. Same lazy pattern
@@ -1846,7 +1847,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
   const rating = parseFloat(restaurant.avg_rating || 0) || 0;
   const ratingDisplay = rating > 0 ? rating.toFixed(1) : t('food.restaurant.new');
   const reviewCount = Number(restaurant.review_count || 0) || 0;
-  const isOpen = restaurant.is_open !== false;
+  const isOpen = isRestaurantAcceptingOnline(restaurant);
   // F-24: prefer the structured hours code + params from the server so the
   // status line localizes; hours_message stays as the English fallback.
   const HOURS_DAY_NAME = { sun: 'sunday', mon: 'monday', tue: 'tuesday', wed: 'wednesday', thu: 'thursday', fri: 'friday', sat: 'saturday' };
@@ -1862,8 +1863,16 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
       default: return null;
     }
   })();
-  const openStatus = localizedHoursMessage || restaurant.hours_message || (isOpen ? t('food.restaurant.openNow') : t('food.home.closed'));
-  const todayHours = localizedHoursMessage || restaurant.hours_message || (isOpen ? t('food.restaurant.openNow') : t('food.home.closed'));
+  const acceptingSource = restaurant.accepting_online_source;
+  const pausedStatus = (acceptingSource === 'channel_pause' || acceptingSource === 'legacy_pause')
+    ? t('food.home.discovery.ordersPaused')
+    : acceptingSource === 'channel_disabled'
+      ? t('food.home.discovery.onlineUnavailable')
+      : (acceptingSource === 'restaurant_not_active' || acceptingSource === 'store_inactive')
+        ? t('food.home.discovery.notAcceptingOrders')
+        : null;
+  const openStatus = pausedStatus || localizedHoursMessage || restaurant.hours_message || (isOpen ? t('food.restaurant.openNow') : t('food.home.closed'));
+  const todayHours = pausedStatus || localizedHoursMessage || restaurant.hours_message || (isOpen ? t('food.restaurant.openNow') : t('food.home.closed'));
   const priceRange = settings.priceRange || settings.price_range || '$$';
   const prepMin = Number(restaurant.prep_time_min || 20) || 20;
   const delivTime = t('food.restaurant.minuteRange', { start: prepMin, end: prepMin + 10 });
@@ -1937,7 +1946,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
       photoGrad: gradFor(section.name),
       hasTag: !!firstTag,
       tagLabel: firstTag ? t(`food.restaurant.tags.${firstTag}`, { defaultValue: cap(firstTag) }) : '',
-      canOrder: item.is_available !== false && restaurant.accepts_online_orders !== false,
+      canOrder: item.is_available !== false && !isRestaurantOnlineOrderingBlocked(restaurant),
     };
   };
 
