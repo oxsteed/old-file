@@ -799,10 +799,10 @@ const QRCodeGeneratorPage = () => {
             <BadgeDollarSign size={26} />
           </span>
           <span className="qrg-pay-banner-copy">
-            <strong>{t('qrPay.bannerTitle', { defaultValue: 'Get paid with QR codes' })}</strong>
-            <span>{t('qrPay.bannerBody', { defaultValue: 'Create a QR code customers can scan to pay you directly.' })}</span>
+            <strong>{t('qrPay.bannerTitle')}</strong>
+            <span>{t('qrPay.bannerBody')}</span>
           </span>
-          <span className="qrg-pay-banner-cta">{t('qrPay.bannerCta', { defaultValue: 'Set up QR payments' })}</span>
+          <span className="qrg-pay-banner-cta">{t('qrPay.bannerCta')}</span>
         </Link>
 
         <section className="qrg-operations-panel" aria-labelledby="qrg-operations-title">

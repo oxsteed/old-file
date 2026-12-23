@@ -162,11 +162,11 @@ export default function SupportShiftsManager() {
     if (!ok) return;
     try {
       await adminApi.delete(`/support/shifts/${shiftId}`);
-      toast.success(t('adminSupportShifts.toastDeleted', { defaultValue: 'Shift deleted.' }));
+      toast.success(t('adminSupportShifts.toastDeleted'));
       loadShifts();
     } catch (err) {
       console.error('Failed to delete shift:', err);
-      toast.error(err?.response?.data?.error || t('adminSupportShifts.toastDeleteFailed', { defaultValue: 'Failed to delete the shift.' }));
+      toast.error(err?.response?.data?.error || t('adminSupportShifts.toastDeleteFailed'));
     }
   };
 

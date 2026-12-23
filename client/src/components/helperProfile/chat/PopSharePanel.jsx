@@ -68,7 +68,7 @@ export default function PopSharePanel({
       <div className="messenger-share-panel-head">
         <Receipt size={16} aria-hidden />
         <strong>{t('messages.popShare.title')}</strong>
-        <button type="button" className="messenger-share-close" onClick={onClose} aria-label={t('common.close', { defaultValue: 'Close' })} data-track-private>
+        <button type="button" className="messenger-share-close" onClick={onClose} aria-label={t('common.close')} data-track-private>
           <X size={16} />
         </button>
       </div>

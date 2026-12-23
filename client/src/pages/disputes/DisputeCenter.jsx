@@ -44,7 +44,7 @@ function formatReason(reason, t) {
 
 function resolutionLabel(resolution, t) {
   return resolution
-    ? `${t('disputes.detail.resolutionTitle', { defaultValue: 'Resolution' })}: ${t(
+    ? `${t('disputes.detail.resolutionTitle')}: ${t(
         `disputes.center.resolution.${resolution}`,
         { defaultValue: formatReason(resolution, t) }
       )}`
@@ -68,7 +68,7 @@ export default function DisputeCenter() {
         if (mounted) setDisputes(Array.isArray(data.disputes) ? data.disputes : []);
       } catch (err) {
         console.error(err);
-        if (mounted) setError(t('common.errorLoading', { defaultValue: 'Failed to load disputes' }));
+        if (mounted) setError(t('common.errorLoading'));
       } finally {
         if (mounted) setLoading(false);
       }
@@ -90,7 +90,7 @@ export default function DisputeCenter() {
   return (
     <PageShell>
       <PageMeta
-        title={t('disputes.center.title', { defaultValue: 'Disputes' })}
+        title={t('disputes.center.title')}
         description={t('disputes.center.metaDescription')}
         noIndex
       />

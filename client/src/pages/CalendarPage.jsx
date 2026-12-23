@@ -252,9 +252,9 @@ export default function CalendarPage() {
               <button
                 className={viewMode === 'booking-requests' ? 'active booking-requests-btn' : 'booking-requests-btn'}
                 onClick={() => setViewMode('booking-requests')}
-                title={t('calendar.bookingRequestsView', { defaultValue: 'View direct booking requests' })} data-track="ui.3747b3163a.7"
+                title={t('calendar.bookingRequestsView')} data-track="ui.3747b3163a.7"
               >
-                {t('calendar.bookingRequests', { defaultValue: 'Booking Requests' })}
+                {t('calendar.bookingRequests')}
               </button>
             )}
             <button
@@ -285,10 +285,10 @@ export default function CalendarPage() {
               <button
                 className="block-time-btn"
                 onClick={() => setBlockModalRequest(true)}
-                aria-label={t('calendar.blockTime', { defaultValue: 'Block Time' })} data-track="ui.3747b3163a.9"
+                aria-label={t('calendar.blockTime')} data-track="ui.3747b3163a.9"
               >
                 <span aria-hidden="true">+</span>
-                {t('calendar.blockTime', { defaultValue: 'Block Time' })}
+                {t('calendar.blockTime')}
               </button>
             )}
 
@@ -334,16 +334,16 @@ export default function CalendarPage() {
             </div>
 
             <div className="calendar-legend">
-              <h3>{t('calendar.legendTitle', { defaultValue: 'Legend' })}</h3>
+              <h3>{t('calendar.legendTitle')}</h3>
               <ul>
-                <li><span className="legend-dot confirmed" /> {t('calendar.statusConfirmed', { defaultValue: 'Confirmed' })}</li>
-                <li><span className="legend-dot requested" /> {t('calendar.statusRequested', { defaultValue: 'Requested' })}</li>
-                <li><span className="legend-dot in-progress" /> {t('calendar.statusInProgress', { defaultValue: 'In Progress' })}</li>
-                <li><span className="legend-dot completed" /> {t('calendar.statusCompleted', { defaultValue: 'Completed' })}</li>
+                <li><span className="legend-dot confirmed" /> {t('calendar.statusConfirmed')}</li>
+                <li><span className="legend-dot requested" /> {t('calendar.statusRequested')}</li>
+                <li><span className="legend-dot in-progress" /> {t('calendar.statusInProgress')}</li>
+                <li><span className="legend-dot completed" /> {t('calendar.statusCompleted')}</li>
                 {isHelper && (
                   <>
-                    <li><span className="legend-dot available" /> {t('calendar.blockAvailable', { defaultValue: 'Available' })}</li>
-                    <li><span className="legend-dot busy" /> {t('calendar.blockBusy', { defaultValue: 'Busy' })}</li>
+                    <li><span className="legend-dot available" /> {t('calendar.blockAvailable')}</li>
+                    <li><span className="legend-dot busy" /> {t('calendar.blockBusy')}</li>
                   </>
                 )}
               </ul>
@@ -356,7 +356,7 @@ export default function CalendarPage() {
                 <div>
                   <p className="calendar-main-shell-eyebrow">
                     {viewMode === 'booking-requests'
-                      ? t('calendar.bookingRequests', { defaultValue: 'Booking Requests' })
+                      ? t('calendar.bookingRequests')
                       : `${t('calendar.title')} ${viewMode}`}
                   </p>
                   <h2>{selectedDateLabel}</h2>

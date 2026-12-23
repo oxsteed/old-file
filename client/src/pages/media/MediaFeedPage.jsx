@@ -97,7 +97,7 @@ export default function MediaFeedPage() {
       {tab === 'mine' && <span className="media-mine-label">{t('media.landing.myPosts')}</span>}
       {!user && refresh}
     </div>
-    {error && <div className="media-error" role="alert"><p>{error}</p><button type="button" onClick={() => load(null)} data-track="ui.d87d0e5b40.5">{t('common.retry', { defaultValue: 'Retry' })}</button></div>}
+    {error && <div className="media-error" role="alert"><p>{error}</p><button type="button" onClick={() => load(null)} data-track="ui.d87d0e5b40.5">{t('common.retry')}</button></div>}
     {posts.map(post => <MediaPostCard key={post.id} post={post} />)}
     {loading && <div className="media-skeleton" role="status" aria-label={t('media.landing.loadingFeed')}><div className="skeleton-line" /><div className="skeleton-line" /></div>}
     {!loading && !error && hasMore && posts.length > 0 && <button type="button" onClick={() => load(before)} className="media-load-more" data-track="ui.d87d0e5b40.6">{t('media.feed.loadMore')}</button>}

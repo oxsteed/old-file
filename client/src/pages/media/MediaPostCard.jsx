@@ -179,7 +179,7 @@ export default function MediaPostCard({
       setLikeCount(nextLikeCount);
       onUpdate?.(current => ({ ...current, liked: nextLiked, like_count: nextLikeCount }));
     } catch (err) {
-      setActionMessage(err.response?.data?.error || t('media.post.actionError', { defaultValue: 'That action could not be completed. Try again.' }));
+      setActionMessage(err.response?.data?.error || t('media.post.actionError'));
     } finally { setActionPending(''); }
   };
 
@@ -199,7 +199,7 @@ export default function MediaPostCard({
       onBookmarkChange?.(post.id, nextBookmarked);
       onUpdate?.(current => ({ ...current, bookmarked: nextBookmarked, bookmark_count: nextBookmarkCount }));
     } catch (err) {
-      setActionMessage(err.response?.data?.error || t('media.post.actionError', { defaultValue: 'That action could not be completed. Try again.' }));
+      setActionMessage(err.response?.data?.error || t('media.post.actionError'));
     } finally { setActionPending(''); }
   };
 
@@ -218,7 +218,7 @@ export default function MediaPostCard({
       setRepostCount(nextRepostCount);
       onUpdate?.(current => ({ ...current, reposted: nextReposted, repost_count: nextRepostCount }));
     } catch (err) {
-      setActionMessage(err.response?.data?.error || t('media.post.actionError', { defaultValue: 'That action could not be completed. Try again.' }));
+      setActionMessage(err.response?.data?.error || t('media.post.actionError'));
     } finally { setActionPending(''); }
   };
 
@@ -245,7 +245,7 @@ export default function MediaPostCard({
         onUpdate?.(current => ({ ...current, share_count: nextShareCount }));
       }
     } catch (err) {
-      if (err?.name !== 'AbortError') setActionMessage(err.response?.data?.error || t('media.post.actionError', { defaultValue: 'That action could not be completed. Try again.' }));
+      if (err?.name !== 'AbortError') setActionMessage(err.response?.data?.error || t('media.post.actionError'));
     } finally { setActionPending(''); }
   };
 
@@ -255,9 +255,9 @@ export default function MediaPostCard({
     setReportMessage('');
     try {
       await flagPost(post.id, { reason: reportReason });
-      setReportMessage(t('media.post.reportSent', { defaultValue: 'Report sent. Thank you.' }));
+      setReportMessage(t('media.post.reportSent'));
     } catch (err) {
-      setReportMessage(err.response?.data?.error || t('media.post.reportError', { defaultValue: 'Could not send report.' }));
+      setReportMessage(err.response?.data?.error || t('media.post.reportError'));
     } finally {
       setReporting(false);
     }
@@ -313,7 +313,7 @@ export default function MediaPostCard({
         </Link>
         {shouldTruncateBody && (
           <button type="button" className="media-text-button media-show-more" onClick={() => setBodyExpanded(true)} data-track="ui.2db63f7c96.3">
-            {t('media.post.showMore', { defaultValue: 'Show more' })}
+            {t('media.post.showMore')}
           </button>
         )}
         {post.assets?.length > 0 && (
@@ -374,7 +374,7 @@ export default function MediaPostCard({
         )}
         {post.quoted_unavailable && (
           <div className="media-quoted-embed media-quoted-unavailable" role="status">
-            {t('media.post.quotedUnavailable', { defaultValue: 'The quoted post is no longer available.' })}
+            {t('media.post.quotedUnavailable')}
           </div>
         )}
         {post.links && post.links.length > 0 && (
@@ -414,16 +414,16 @@ export default function MediaPostCard({
           </div>
         )}
         <div className="media-action-row">
-          <Link to={`/media/post/${post.id}`} className="media-action" aria-label={t('media.post.reply', { defaultValue: 'Reply' })}>
+          <Link to={`/media/post/${post.id}`} className="media-action" aria-label={t('media.post.reply')}>
             💬 {formatCount(replyCount)}
           </Link>
           <button onClick={handleRepost} disabled={Boolean(actionPending)} className={`media-action ${reposted ? 'active' : ''}`} aria-label={t('media.post.repost')} aria-pressed={reposted} data-track="ui.2db63f7c96.4">
             🔁 {formatCount(repostCount)}
           </button>
-          <button onClick={handleLike} disabled={Boolean(actionPending)} className={`media-action ${liked ? 'active' : ''}`} aria-label={t('media.post.like', { defaultValue: 'Like' })} aria-pressed={liked} data-track="ui.2db63f7c96.5">
+          <button onClick={handleLike} disabled={Boolean(actionPending)} className={`media-action ${liked ? 'active' : ''}`} aria-label={t('media.post.like')} aria-pressed={liked} data-track="ui.2db63f7c96.5">
             {liked ? '❤️' : '🤍'} {formatCount(likeCount)}
           </button>
-          <button onClick={handleBookmark} disabled={Boolean(actionPending)} className={`media-action ${bookmarked ? 'active' : ''}`} aria-label={t('media.post.bookmark', { defaultValue: 'Bookmark' })} aria-pressed={bookmarked} data-track="ui.2db63f7c96.6">
+          <button onClick={handleBookmark} disabled={Boolean(actionPending)} className={`media-action ${bookmarked ? 'active' : ''}`} aria-label={t('media.post.bookmark')} aria-pressed={bookmarked} data-track="ui.2db63f7c96.6">
             {bookmarked ? '🔖' : '📑'} {formatCount(bookmarkCount)}
           </button>
           <button onClick={handleShare} disabled={Boolean(actionPending)} className="media-action" aria-label={t('media.post.share')} data-track="ui.2db63f7c96.7">
@@ -435,16 +435,16 @@ export default function MediaPostCard({
             </button>
           )}
           <details className="media-report-menu">
-            <summary className="media-action" aria-label={t('media.post.report', { defaultValue: 'Report post' })}>•••</summary>
+            <summary className="media-action" aria-label={t('media.post.report')}>•••</summary>
             <div className="media-report-panel">
-              <label htmlFor={`media-report-${post.id}`}>{t('media.post.reportReason', { defaultValue: 'Why are you reporting this?' })}</label>
+              <label htmlFor={`media-report-${post.id}`}>{t('media.post.reportReason')}</label>
               <select id={`media-report-${post.id}`} value={reportReason} onChange={(event) => setReportReason(event.target.value)}>
-                <option value="spam">{t('media.post.reportSpam', { defaultValue: 'Spam' })}</option>
-                <option value="harassment">{t('media.post.reportHarassment', { defaultValue: 'Harassment' })}</option>
-                <option value="unsafe">{t('media.post.reportUnsafe', { defaultValue: 'Unsafe content' })}</option>
-                <option value="copyright">{t('media.post.reportCopyright', { defaultValue: 'Copyright' })}</option>
+                <option value="spam">{t('media.post.reportSpam')}</option>
+                <option value="harassment">{t('media.post.reportHarassment')}</option>
+                <option value="unsafe">{t('media.post.reportUnsafe')}</option>
+                <option value="copyright">{t('media.post.reportCopyright')}</option>
               </select>
-              <button type="button" onClick={handleReport} disabled={reporting} data-track="ui.2db63f7c96.9">{reporting ? t('media.post.reporting', { defaultValue: 'Sending…' }) : t('media.post.reportSubmit', { defaultValue: 'Report' })}</button>
+              <button type="button" onClick={handleReport} disabled={reporting} data-track="ui.2db63f7c96.9">{reporting ? t('media.post.reporting') : t('media.post.reportSubmit')}</button>
               {reportMessage && <span role="status">{reportMessage}</span>}
             </div>
           </details>

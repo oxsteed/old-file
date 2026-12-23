@@ -132,7 +132,7 @@ export default function ProfileSlugField({ type, businessId, initialSlug, slugUp
   return (
     <div className="profile-slug-field">
       <label className="block text-sm font-semibold mb-1">
-        {t('profileSlug.title', { defaultValue: 'Profile link' })}
+        {t('profileSlug.title')}
       </label>
       <p className="text-xs text-fg-gray-muted dark:text-gray-400 mb-2">
         {t('profileSlug.description', {
@@ -148,7 +148,7 @@ export default function ProfileSlugField({ type, businessId, initialSlug, slugUp
           <input
             value={value}
             onChange={handleChange}
-            placeholder={t('profileSlug.placeholder', { defaultValue: 'your-name' })}
+            placeholder={t('profileSlug.placeholder')}
             maxLength={64}
             autoComplete="off"
             spellCheck={false}
@@ -167,8 +167,8 @@ export default function ProfileSlugField({ type, businessId, initialSlug, slugUp
           className="px-4 py-2 rounded-lg bg-solid-teal hover:bg-solid-teal-hover disabled:opacity-85 disabled:cursor-not-allowed text-on-solid text-sm font-semibold transition" data-track="ui.3e2df510b4.1"
         >
           {saving
-            ? t('profileSlug.saving', { defaultValue: 'Saving…' })
-            : t('profileSlug.save', { defaultValue: 'Save' })}
+            ? t('profileSlug.saving')
+            : t('profileSlug.save')}
         </button>
       </div>
 
@@ -176,12 +176,12 @@ export default function ProfileSlugField({ type, businessId, initialSlug, slugUp
       {status === 'available' && (
         <p className="mt-1.5 text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
           <Link2 className="w-3.5 h-3.5" />
-          {t('profileSlug.available', { defaultValue: 'This link is available!' })}
+          {t('profileSlug.available')}
         </p>
       )}
       {status === 'taken' && (
         <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">
-          {t('profileSlug.taken', { defaultValue: 'That link is taken. Try one of these:' })}
+          {t('profileSlug.taken')}
         </p>
       )}
       {status === 'invalid' && reasonLabel && (
@@ -216,7 +216,7 @@ export default function ProfileSlugField({ type, businessId, initialSlug, slugUp
       {/* Current link */}
       {initialSlug && !dirty && (
         <p className="mt-2 text-xs text-fg-gray-muted dark:text-gray-400">
-          {t('profileSlug.current', { defaultValue: 'Your current link:' })}{' '}
+          {t('profileSlug.current')}{' '}
           <a
             href={`${prefix}${initialSlug}`}
             target="_blank"

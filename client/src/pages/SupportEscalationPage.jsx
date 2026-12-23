@@ -48,27 +48,27 @@ function scheduleChatScroll(element, behavior = 'smooth') {
 
 function ConversationReviewForm({ t, review, rating, setRating, npsScore, setNpsScore, comment, setComment, busy, onSubmit }) {
   if (review) {
-    return <div className="mb-5 rounded-2xl border border-line-emerald-500/55 bg-emerald-500/10 p-4"><p className="font-semibold text-fg-emerald-strong">{t('support.escalation.reviewThanks', { defaultValue: 'Thanks for your feedback.' })}</p><p className="mt-1 text-sm text-fg-slate">{t('support.escalation.reviewSaved', { defaultValue: 'Your review has been saved.' })}</p></div>;
+    return <div className="mb-5 rounded-2xl border border-line-emerald-500/55 bg-emerald-500/10 p-4"><p className="font-semibold text-fg-emerald-strong">{t('support.escalation.reviewThanks')}</p><p className="mt-1 text-sm text-fg-slate">{t('support.escalation.reviewSaved')}</p></div>;
   }
   return <form onSubmit={onSubmit} className="mb-5 rounded-2xl border border-line-slate-700 bg-surf-slate-950/60 p-4" data-track-private>
-    <p className="font-semibold text-fg-white">{t('support.escalation.reviewTitle', { defaultValue: 'How did we do?' })}</p>
-    <p className="mt-1 text-sm text-fg-slate-muted">{t('support.escalation.reviewBody', { defaultValue: 'Please rate your support experience.' })}</p>
-    <div className="mt-3 flex gap-1" role="radiogroup" aria-label={t('support.escalation.reviewTitle', { defaultValue: 'How did we do?' })}>
+    <p className="font-semibold text-fg-white">{t('support.escalation.reviewTitle')}</p>
+    <p className="mt-1 text-sm text-fg-slate-muted">{t('support.escalation.reviewBody')}</p>
+    <div className="mt-3 flex gap-1" role="radiogroup" aria-label={t('support.escalation.reviewTitle')}>
       {[1, 2, 3, 4, 5].map((value) => <button key={value} type="button" onClick={() => setRating(value)} aria-label={`${value} / 5`} aria-pressed={rating === value} className={`rounded-lg p-1 transition ${value <= rating ? 'text-fg-orange' : 'text-fg-slate hover:text-fg-orange-strong'}`} data-track-private><Star size={22} fill="currentColor" /></button>)}
     </div>
-    <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-fg-slate-muted">{t('support.escalation.npsQuestion', { defaultValue: 'How likely are you to recommend OxSteed?' })}</p>
-    <div className="mt-2 grid grid-cols-6 gap-1.5 sm:grid-cols-11" role="radiogroup" aria-label={t('support.escalation.npsQuestion', { defaultValue: 'How likely are you to recommend OxSteed?' })}>
+    <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-fg-slate-muted">{t('support.escalation.npsQuestion')}</p>
+    <div className="mt-2 grid grid-cols-6 gap-1.5 sm:grid-cols-11" role="radiogroup" aria-label={t('support.escalation.npsQuestion')}>
       {Array.from({ length: 11 }, (_, value) => <button key={value} type="button" onClick={() => setNpsScore(value)} aria-label={`${value} / 10`} aria-pressed={npsScore === value} className={`rounded-lg border px-1.5 py-1 text-xs font-semibold transition ${npsScore === value ? 'border-line-orange-400 bg-solid-orange text-on-solid' : 'border-line-slate-700 text-fg-slate-muted hover:border-line-orange-300 hover:text-fg-orange-strong'}`} data-track-private>{value}</button>)}
     </div>
-    <textarea value={comment} onChange={(event) => setComment(event.target.value)} maxLength={1000} rows={2} className="mt-3 w-full rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-2 text-sm text-fg-white" placeholder={t('support.escalation.reviewPlaceholder', { defaultValue: 'Optional feedback' })} />
-    <button type="submit" disabled={busy || !rating || npsScore === null} className="mt-3 rounded-xl bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid disabled:opacity-85" data-track-private>{busy ? t('support.escalation.savingReview', { defaultValue: 'Saving...' }) : t('support.escalation.submitReview', { defaultValue: 'Submit review' })}</button>
+    <textarea value={comment} onChange={(event) => setComment(event.target.value)} maxLength={1000} rows={2} className="mt-3 w-full rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-2 text-sm text-fg-white" placeholder={t('support.escalation.reviewPlaceholder')} />
+    <button type="submit" disabled={busy || !rating || npsScore === null} className="mt-3 rounded-xl bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid disabled:opacity-85" data-track-private>{busy ? t('support.escalation.savingReview') : t('support.escalation.submitReview')}</button>
   </form>;
 }
 
 function ResolutionSummary({ t, summary }) {
   if (!summary) return null;
   return <section className="mb-5 rounded-2xl border border-line-orange-500/60 bg-orange-500/10 p-4" aria-live="polite">
-    <p className="font-semibold text-fg-orange-strong">{t('support.escalation.resolutionSummaryTitle', { defaultValue: 'Resolution summary' })}</p>
+    <p className="font-semibold text-fg-orange-strong">{t('support.escalation.resolutionSummaryTitle')}</p>
     <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-fg-slate-strong">{summary}</p>
   </section>;
 }
@@ -131,7 +131,7 @@ function PublicGuestSupport({ t, handoff }) {
     }
   }, [conversationId, token]);
 
-  useEffect(() => { if (token) { setStep('chat'); load().catch(() => setError(t('support.escalation.sessionExpired', { defaultValue: 'This support session has expired. Please start a new request.' }))); } }, [token, load, t]);
+  useEffect(() => { if (token) { setStep('chat'); load().catch(() => setError(t('support.escalation.sessionExpired'))); } }, [token, load, t]);
 
   useEffect(() => {
     if (!token || !conversationId) return undefined;
@@ -211,7 +211,7 @@ function PublicGuestSupport({ t, handoff }) {
       const response = await api.post('/support/public/conversations', { visitorName: name, visitorEmail: email, message, clientRequestId });
       pendingRequestIdRef.current = null;
       setConversationId(response.data.conversationId); writeSessionStorage('oxs:guest-support-id', response.data.conversationId); setStep('verify');
-    } catch (err) { setError(t('support.escalation.ticketError', { defaultValue: 'Could not start support.' })); }
+    } catch (err) { setError(t('support.escalation.ticketError')); }
     finally { setBusy(false); }
   };
 
@@ -220,14 +220,14 @@ function PublicGuestSupport({ t, handoff }) {
     try {
       const response = await api.post(`/support/public/conversations/${conversationId}/verify`, { visitorEmail: email, code });
       setToken(response.data.guestToken); writeSessionStorage('oxs:guest-support-token', response.data.guestToken); setStep('chat');
-    } catch (err) { setError(t('support.escalation.invalidCode', { defaultValue: 'That code is invalid or expired.' })); }
+    } catch (err) { setError(t('support.escalation.invalidCode')); }
     finally { setBusy(false); }
   };
 
   const resend = async () => {
     setBusy(true); setError('');
     try { await api.post(`/support/public/conversations/${conversationId}/resend-code`, { visitorEmail: email }); }
-    catch (err) { setError(t('support.escalation.resendFailed', { defaultValue: 'Could not resend the code yet.' })); }
+    catch (err) { setError(t('support.escalation.resendFailed')); }
     finally { setBusy(false); }
   };
 
@@ -244,7 +244,7 @@ function PublicGuestSupport({ t, handoff }) {
       pendingMessageIdRef.current = null;
       setReply(''); setReplyFile(null); await load();
     }
-    catch (err) { setError(t('support.escalation.ticketError', { defaultValue: 'Could not send your message.' })); }
+    catch (err) { setError(t('support.escalation.ticketError')); }
     finally { setBusy(false); }
   };
 
@@ -274,7 +274,7 @@ function PublicGuestSupport({ t, handoff }) {
       link.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setError(t('support.escalation.downloadError', { defaultValue: 'Could not download this conversation.' }));
+      setError(t('support.escalation.downloadError'));
     } finally { setDownloadBusy(false); }
   };
 
@@ -286,7 +286,7 @@ function PublicGuestSupport({ t, handoff }) {
       await api.put(`/support/public/conversations/${conversationId}/messages/${messageId}`, { content }, { headers: { Authorization: `Guest ${token}` } });
       setEditingMessageId(null); setEditingContent(''); await load();
     } catch (err) {
-      setError(t('support.escalation.editError', { defaultValue: 'This message can no longer be edited.' }));
+      setError(t('support.escalation.editError'));
     } finally { setBusy(false); }
   };
 
@@ -298,7 +298,7 @@ function PublicGuestSupport({ t, handoff }) {
       const response = await api.post(`/support/public/conversations/${conversationId}/review`, { rating: reviewRating, npsScore: reviewNpsScore, comment: reviewComment }, { headers: { Authorization: `Guest ${token}` } });
       setReview(response.data.data); setReviewComment('');
     } catch (err) {
-      setError(t('support.escalation.reviewError', { defaultValue: 'Could not save your review.' }));
+      setError(t('support.escalation.reviewError'));
     } finally { setReviewBusy(false); }
   };
 
@@ -309,7 +309,7 @@ function PublicGuestSupport({ t, handoff }) {
       await api.post(`/support/public/conversations/${conversationId}/reopen`, {}, { headers: { Authorization: `Guest ${token}` } });
       await load();
     } catch (err) {
-      setError(t('support.escalation.reopenError', { defaultValue: 'Could not reopen this conversation.' }));
+      setError(t('support.escalation.reopenError'));
     } finally { setReopenBusy(false); }
   };
 
@@ -322,16 +322,16 @@ function PublicGuestSupport({ t, handoff }) {
             <div className="flex items-center gap-3 text-fg-orange mb-3">
               <ShieldCheck size={24} aria-hidden="true" />
               <span className="text-sm font-bold uppercase tracking-widest">
-                {t('support.escalation.brandName', { defaultValue: 'OxSteed Support' })}
+                {t('support.escalation.brandName')}
               </span>
             </div>
             <p className="text-fg-slate text-lg leading-7">
-              {t('support.escalation.guestBody', { defaultValue: 'Start a secure support conversation without signing in.' })}
+              {t('support.escalation.guestBody')}
             </p>
             {handoff?.isFromProfile && (
               <div className="mt-4 rounded-2xl border border-line-violet-500/65 bg-violet-500/10 p-4">
                 <p className="font-semibold text-fg-violet-strong">
-                  {t('support.escalation.profileHandoffTitle', { defaultValue: 'Continuing from a profile chat' })}
+                  {t('support.escalation.profileHandoffTitle')}
                 </p>
                 <p className="mt-1 text-sm text-fg-slate">
                   {t('support.escalation.profileHandoffBody', {
@@ -355,7 +355,7 @@ function PublicGuestSupport({ t, handoff }) {
                     onClick={() => navigate(handoff.returnTo)}
                     className="mt-3 text-sm font-semibold text-fg-violet-strong underline hover:text-fg-white" data-track-private
                   >
-                    {t('support.escalation.returnToProfile', { defaultValue: 'Return to profile' })}
+                    {t('support.escalation.returnToProfile')}
                   </button>
                 )}
               </div>
@@ -388,18 +388,18 @@ function PublicGuestSupport({ t, handoff }) {
             <aside className="grid gap-4">
               <section className="guest-support-banner rounded-3xl border p-6">
                 <h2 className="text-fg-white font-semibold text-lg mb-3">
-                  {t('support.escalation.directContactTitle', { defaultValue: 'Need a faster response?' })}
+                  {t('support.escalation.directContactTitle')}
                 </h2>
                 <p className="text-fg-slate text-sm leading-6">
-                  {t('support.escalation.directContactBody', { defaultValue: 'When no specialist is available, call or text OxSteed Support directly.' })}
+                  {t('support.escalation.directContactBody')}
                 </p>
                 <a href="tel:+19374085169" className="block my-4 text-fg-orange text-lg font-semibold" dir="ltr" data-track-private>{OXSTEED_SUPPORT_PHONE}</a>
                 <div className="grid grid-cols-2 gap-3">
                   <a href="tel:+19374085169" className="inline-flex items-center justify-center gap-2 rounded-xl bg-solid-orange px-3 py-3 text-on-solid font-semibold hover:bg-solid-orange-hover" data-track-private>
-                    <Phone size={17} aria-hidden="true" />{t('support.escalation.callSupport', { defaultValue: 'Call' })}
+                    <Phone size={17} aria-hidden="true" />{t('support.escalation.callSupport')}
                   </a>
                   <a href="sms:+19374085169" className="inline-flex items-center justify-center gap-2 rounded-xl border border-line-slate-700 px-3 py-3 text-fg-white font-semibold hover:border-line-orange-500" data-track-private>
-                    <MessageSquare size={17} aria-hidden="true" />{t('support.escalation.textSupport', { defaultValue: 'Text' })}
+                    <MessageSquare size={17} aria-hidden="true" />{t('support.escalation.textSupport')}
                   </a>
                 </div>
                 <a href={`mailto:${OXSTEED_SUPPORT_EMAIL}`} className="mt-4 flex items-center gap-2 text-fg-slate text-sm break-all" data-track-private><Mail size={16} aria-hidden="true" />{OXSTEED_SUPPORT_EMAIL}</a>
@@ -422,10 +422,10 @@ function PublicGuestSupport({ t, handoff }) {
   if (step === 'chat') return shell(
     <section className="rounded-[28px] border border-line-slate-700 bg-surf-slate-900 p-6 text-fg-white">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h1 className="text-3xl font-bold">{t('support.escalation.liveTitle', { defaultValue: 'OxSteed Support' })}</h1><p className="mt-2 text-fg-slate">{t('support.escalation.guestChatBody', { defaultValue: 'Your verified support conversation is open.' })}</p></div>
+        <div><h1 className="text-3xl font-bold">{t('support.escalation.liveTitle')}</h1><p className="mt-2 text-fg-slate">{t('support.escalation.guestChatBody')}</p></div>
         <div className="flex flex-wrap gap-2">
-          {conversationStatus === 'resolved' && <button type="button" onClick={reopen} disabled={reopenBusy} className="inline-flex items-center gap-2 rounded-xl border border-line-orange-500/75 px-3 py-2 text-sm text-fg-orange-strong hover:border-line-orange-400 disabled:opacity-85" data-track-private>{reopenBusy ? t('support.escalation.reopening', { defaultValue: 'Reopening…' }) : t('support.escalation.reopen', { defaultValue: 'Reopen conversation' })}</button>}
-          <button type="button" onClick={download} disabled={downloadBusy} className="inline-flex items-center gap-2 rounded-xl border border-line-slate-700 px-3 py-2 text-sm text-fg-slate-strong hover:border-line-orange-500 disabled:opacity-85" data-track-private><Download size={16} />{downloadBusy ? t('support.escalation.downloading', { defaultValue: 'Preparing…' }) : t('support.escalation.download', { defaultValue: 'Download' })}</button>
+          {conversationStatus === 'resolved' && <button type="button" onClick={reopen} disabled={reopenBusy} className="inline-flex items-center gap-2 rounded-xl border border-line-orange-500/75 px-3 py-2 text-sm text-fg-orange-strong hover:border-line-orange-400 disabled:opacity-85" data-track-private>{reopenBusy ? t('support.escalation.reopening') : t('support.escalation.reopen')}</button>}
+          <button type="button" onClick={download} disabled={downloadBusy} className="inline-flex items-center gap-2 rounded-xl border border-line-slate-700 px-3 py-2 text-sm text-fg-slate-strong hover:border-line-orange-500 disabled:opacity-85" data-track-private><Download size={16} />{downloadBusy ? t('support.escalation.downloading') : t('support.escalation.download')}</button>
         </div>
       </div>
       {realtimeState !== 'connected' && <div className="mt-4 rounded-xl border border-line-amber-500/65 bg-amber-500/10 px-3 py-2 text-sm text-fg-amber-strong" role="status" aria-live="polite">
@@ -441,14 +441,14 @@ function PublicGuestSupport({ t, handoff }) {
         }}
         className="my-6 max-h-[420px] space-y-3 overflow-y-auto"
       >
-        {showNewMessages && <button type="button" onClick={() => { stickToBottomRef.current = true; setShowNewMessages(false); scheduleChatScroll(messageListRef.current); }} className="sticky top-2 z-10 mx-auto block rounded-full border border-line-orange-500/75 bg-surf-slate-900 px-3 py-1.5 text-xs font-semibold text-fg-orange-strong shadow-lg" data-track-private>{t('support.escalation.newMessages', { defaultValue: 'New messages' })} ↓</button>}
+        {showNewMessages && <button type="button" onClick={() => { stickToBottomRef.current = true; setShowNewMessages(false); scheduleChatScroll(messageListRef.current); }} className="sticky top-2 z-10 mx-auto block rounded-full border border-line-orange-500/75 bg-surf-slate-900 px-3 py-1.5 text-xs font-semibold text-fg-orange-strong shadow-lg" data-track-private>{t('support.escalation.newMessages')} ↓</button>}
         {messages.map((item) => {
           const isCustomer = item.sender?.type === 'customer';
           const canEdit = isCustomer && item.content && !['resolved', 'closed'].includes(conversationStatus) && Date.now() - new Date(item.timestamp).getTime() < 15 * 60 * 1000;
           return <div key={item.id || `${item.timestamp}-${item.content}`} className={`rounded-2xl px-4 py-3 ${isCustomer ? 'ml-8 bg-orange-600' : 'bg-surf-slate-800'}`}>
-            {item.attachmentUrl && <a href={item.attachmentUrl} download={item.attachmentName || undefined} target="_blank" rel="noreferrer" className="group relative mb-2 block w-fit" aria-label={`${t('support.escalation.downloadAttachment', { defaultValue: 'Download' })} ${item.attachmentName || t('support.escalation.attachImage', { defaultValue: 'support attachment' })}`} data-track-private><img src={item.attachmentUrl} alt={item.attachmentName || t('support.escalation.attachImage', { defaultValue: 'Support attachment' })} onLoad={() => { if (stickToBottomRef.current) scheduleChatScroll(messageListRef.current, 'auto'); }} className="max-h-64 max-w-full rounded-xl object-contain transition group-hover:opacity-90" /><span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-lg bg-surf-slate-950/85 px-2 py-1 text-[11px] font-semibold text-fg-white opacity-0 shadow transition group-hover:opacity-100 group-focus-visible:opacity-100"><Download size={12} /> {t('support.escalation.downloadAttachment', { defaultValue: 'Download' })}</span></a>}
-            {editingMessageId === item.id ? <div className="space-y-2"><textarea value={editingContent} onChange={(event) => setEditingContent(event.target.value)} maxLength={5000} rows={3} className="w-full rounded-xl bg-surf-slate-900 px-3 py-2 text-fg-white" /><div className="flex gap-2"><button type="button" onClick={() => editMessage(item.id)} disabled={busy || !editingContent.trim()} className="rounded-lg bg-veil/20 px-3 py-1.5 text-xs font-semibold" data-track-private>{t('common.save', { defaultValue: 'Save' })}</button><button type="button" onClick={() => setEditingMessageId(null)} className="rounded-lg px-3 py-1.5 text-xs text-fg-white/85" data-track-private>{t('common.cancel', { defaultValue: 'Cancel' })}</button></div></div> : <>{item.content && <p className="whitespace-pre-wrap">{item.content}</p>}{item.editedAt && <span className="mt-2 block text-xs opacity-70">{t('support.escalation.edited', { defaultValue: 'Edited' })}</span>}{canEdit && <button type="button" onClick={() => { setEditingMessageId(item.id); setEditingContent(item.content); }} className="mt-2 inline-flex items-center gap-1 text-xs text-fg-white/75 hover:text-fg-white" data-track-private><Pencil size={12} />{t('support.escalation.edit', { defaultValue: 'Edit' })}</button>}</>}
-            {item.readByRecipient && isCustomer && <span className="mt-2 block text-right text-[11px] opacity-70">{t('support.escalation.read', { defaultValue: 'Read' })}</span>}
+            {item.attachmentUrl && <a href={item.attachmentUrl} download={item.attachmentName || undefined} target="_blank" rel="noreferrer" className="group relative mb-2 block w-fit" aria-label={`${t('support.escalation.downloadAttachment')} ${item.attachmentName || t('support.escalation.attachImage')}`} data-track-private><img src={item.attachmentUrl} alt={item.attachmentName || t('support.escalation.attachImage')} onLoad={() => { if (stickToBottomRef.current) scheduleChatScroll(messageListRef.current, 'auto'); }} className="max-h-64 max-w-full rounded-xl object-contain transition group-hover:opacity-90" /><span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-lg bg-surf-slate-950/85 px-2 py-1 text-[11px] font-semibold text-fg-white opacity-0 shadow transition group-hover:opacity-100 group-focus-visible:opacity-100"><Download size={12} /> {t('support.escalation.downloadAttachment')}</span></a>}
+            {editingMessageId === item.id ? <div className="space-y-2"><textarea value={editingContent} onChange={(event) => setEditingContent(event.target.value)} maxLength={5000} rows={3} className="w-full rounded-xl bg-surf-slate-900 px-3 py-2 text-fg-white" /><div className="flex gap-2"><button type="button" onClick={() => editMessage(item.id)} disabled={busy || !editingContent.trim()} className="rounded-lg bg-veil/20 px-3 py-1.5 text-xs font-semibold" data-track-private>{t('common.save')}</button><button type="button" onClick={() => setEditingMessageId(null)} className="rounded-lg px-3 py-1.5 text-xs text-fg-white/85" data-track-private>{t('common.cancel')}</button></div></div> : <>{item.content && <p className="whitespace-pre-wrap">{item.content}</p>}{item.editedAt && <span className="mt-2 block text-xs opacity-70">{t('support.escalation.edited')}</span>}{canEdit && <button type="button" onClick={() => { setEditingMessageId(item.id); setEditingContent(item.content); }} className="mt-2 inline-flex items-center gap-1 text-xs text-fg-white/75 hover:text-fg-white" data-track-private><Pencil size={12} />{t('support.escalation.edit')}</button>}</>}
+            {item.readByRecipient && isCustomer && <span className="mt-2 block text-right text-[11px] opacity-70">{t('support.escalation.read')}</span>}
           </div>;
         })}
         <div ref={messagesEndRef} />
@@ -457,13 +457,13 @@ function PublicGuestSupport({ t, handoff }) {
       {['resolved', 'closed'].includes(conversationStatus) && <ConversationReviewForm t={t} review={review} rating={reviewRating} setRating={setReviewRating} npsScore={reviewNpsScore} setNpsScore={setReviewNpsScore} comment={reviewComment} setComment={setReviewComment} busy={reviewBusy} onSubmit={submitReview} />}
       {refreshError && <div className="mb-3"><SectionLoadError compact onRetry={() => load().catch(() => { /* refreshError banner owns it */ })} /></div>}
       {error && <p className="mb-3 text-fg-red">{error}</p>}
-      {agentTyping && <p className="mb-2 text-xs text-fg-slate-muted" role="status">{t('support.escalation.agentTyping', { defaultValue: 'A support agent is typing…' })}</p>}
+      {agentTyping && <p className="mb-2 text-xs text-fg-slate-muted" role="status">{t('support.escalation.agentTyping')}</p>}
       {replyFile && <p className="mb-2 text-sm text-fg-orange-strong">{replyFile.name}</p>}
-      <form onSubmit={send} className="flex gap-2" data-track-private><label className="cursor-pointer rounded-xl border border-line-slate-700 px-3 py-3 hover:border-line-orange-500" title={t('support.escalation.attachImage', { defaultValue: 'Attach image' })} aria-label={t('support.escalation.attachImage', { defaultValue: 'Attach image' })}><Paperclip size={18} aria-hidden="true" /><input type="file" accept="image/jpeg,image/png,image/gif,image/webp" className="hidden" onChange={(e) => setReplyFile(e.target.files?.[0] || null)} /></label><input value={reply} onChange={handleReplyChange} maxLength={5000} disabled={['resolved', 'closed'].includes(conversationStatus)} className="min-w-0 flex-1 rounded-xl bg-surf-slate-800 px-4 py-3 disabled:opacity-85" placeholder={t('support.escalation.messagePlaceholder', { defaultValue: 'Write a message...' })} /><button type="submit" aria-label={t('common.send', { defaultValue: 'Send message' })} disabled={busy || ['resolved', 'closed'].includes(conversationStatus) || (!reply.trim() && !replyFile)} className="rounded-xl bg-orange-600 px-4 py-3 disabled:opacity-85" data-track-private><Send size={18} aria-hidden="true" /></button></form>
+      <form onSubmit={send} className="flex gap-2" data-track-private><label className="cursor-pointer rounded-xl border border-line-slate-700 px-3 py-3 hover:border-line-orange-500" title={t('support.escalation.attachImage')} aria-label={t('support.escalation.attachImage')}><Paperclip size={18} aria-hidden="true" /><input type="file" accept="image/jpeg,image/png,image/gif,image/webp" className="hidden" onChange={(e) => setReplyFile(e.target.files?.[0] || null)} /></label><input value={reply} onChange={handleReplyChange} maxLength={5000} disabled={['resolved', 'closed'].includes(conversationStatus)} className="min-w-0 flex-1 rounded-xl bg-surf-slate-800 px-4 py-3 disabled:opacity-85" placeholder={t('support.escalation.messagePlaceholder')} /><button type="submit" aria-label={t('common.send')} disabled={busy || ['resolved', 'closed'].includes(conversationStatus) || (!reply.trim() && !replyFile)} className="rounded-xl bg-orange-600 px-4 py-3 disabled:opacity-85" data-track-private><Send size={18} aria-hidden="true" /></button></form>
     </section>
   );
-  if (step === 'verify') return shell(<section className="rounded-[28px] border border-line-slate-700 bg-surf-slate-900 p-6 text-fg-white"><h1 className="text-3xl font-bold">{t('support.escalation.verifyTitle', { defaultValue: 'Check your email' })}</h1><p className="mt-2 text-fg-slate">{t('support.escalation.verifyBody', { defaultValue: 'Enter the six-digit code we sent to your email address.' })}</p><form onSubmit={verify} className="mt-6 space-y-4" data-track-private><input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" maxLength={6} required className="w-full rounded-xl bg-surf-slate-800 px-4 py-3" placeholder="000000" />{error && <p className="text-fg-red">{error}</p>}<button disabled={busy || code.length !== 6} className="w-full rounded-xl bg-orange-600 py-3 font-semibold disabled:opacity-85" data-track-private>{t('support.escalation.verifyButton', { defaultValue: 'Verify and continue' })}</button><button type="button" onClick={resend} disabled={busy} className="w-full rounded-xl border border-line-slate-700 py-3 text-fg-slate-strong disabled:opacity-85" data-track-private>{t('support.escalation.resendCode', { defaultValue: 'Resend code' })}</button></form></section>);
-  return shell(<section className="rounded-[28px] border border-line-slate-700 bg-surf-slate-900 p-6 text-fg-white"><h1 className="text-3xl font-bold">{t('support.escalation.guestTitle', { defaultValue: 'Talk to OxSteed Support' })}</h1><p className="mt-2 text-fg-slate">{t('support.escalation.guestBody', { defaultValue: 'Start a secure support conversation without signing in.' })}</p><form onSubmit={start} className="mt-6 space-y-4" data-track-private><input required value={name} onChange={(e) => { setName(e.target.value); pendingRequestIdRef.current = null; }} maxLength={255} className="w-full rounded-xl bg-surf-slate-800 px-4 py-3" placeholder={t('support.escalation.namePlaceholder', { defaultValue: 'Your name' })} /><input required type="email" value={email} onChange={(e) => { setEmail(e.target.value); pendingRequestIdRef.current = null; }} maxLength={320} className="w-full rounded-xl bg-surf-slate-800 px-4 py-3" placeholder={t('support.escalation.emailPlaceholder', { defaultValue: 'Email address' })} /><textarea required value={message} onChange={(e) => { setMessage(e.target.value); pendingRequestIdRef.current = null; }} maxLength={5000} rows={6} className="w-full rounded-xl bg-surf-slate-800 px-4 py-3" placeholder={t('support.escalation.messagePlaceholder', { defaultValue: 'How can we help?' })} />{error && <p className="text-fg-red">{error}</p>}<button disabled={busy} className="w-full rounded-xl bg-orange-600 py-3 font-semibold disabled:opacity-85" data-track-private>{t('support.escalation.startButton', { defaultValue: 'Start support conversation' })}</button></form></section>);
+  if (step === 'verify') return shell(<section className="rounded-[28px] border border-line-slate-700 bg-surf-slate-900 p-6 text-fg-white"><h1 className="text-3xl font-bold">{t('support.escalation.verifyTitle')}</h1><p className="mt-2 text-fg-slate">{t('support.escalation.verifyBody')}</p><form onSubmit={verify} className="mt-6 space-y-4" data-track-private><input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" maxLength={6} required className="w-full rounded-xl bg-surf-slate-800 px-4 py-3" placeholder="000000" />{error && <p className="text-fg-red">{error}</p>}<button disabled={busy || code.length !== 6} className="w-full rounded-xl bg-orange-600 py-3 font-semibold disabled:opacity-85" data-track-private>{t('support.escalation.verifyButton')}</button><button type="button" onClick={resend} disabled={busy} className="w-full rounded-xl border border-line-slate-700 py-3 text-fg-slate-strong disabled:opacity-85" data-track-private>{t('support.escalation.resendCode')}</button></form></section>);
+  return shell(<section className="rounded-[28px] border border-line-slate-700 bg-surf-slate-900 p-6 text-fg-white"><h1 className="text-3xl font-bold">{t('support.escalation.guestTitle')}</h1><p className="mt-2 text-fg-slate">{t('support.escalation.guestBody')}</p><form onSubmit={start} className="mt-6 space-y-4" data-track-private><input required value={name} onChange={(e) => { setName(e.target.value); pendingRequestIdRef.current = null; }} maxLength={255} className="w-full rounded-xl bg-surf-slate-800 px-4 py-3" placeholder={t('support.escalation.namePlaceholder')} /><input required type="email" value={email} onChange={(e) => { setEmail(e.target.value); pendingRequestIdRef.current = null; }} maxLength={320} className="w-full rounded-xl bg-surf-slate-800 px-4 py-3" placeholder={t('support.escalation.emailPlaceholder')} /><textarea required value={message} onChange={(e) => { setMessage(e.target.value); pendingRequestIdRef.current = null; }} maxLength={5000} rows={6} className="w-full rounded-xl bg-surf-slate-800 px-4 py-3" placeholder={t('support.escalation.messagePlaceholder')} />{error && <p className="text-fg-red">{error}</p>}<button disabled={busy} className="w-full rounded-xl bg-orange-600 py-3 font-semibold disabled:opacity-85" data-track-private>{t('support.escalation.startButton')}</button></form></section>);
 }
 
 function normalizeSupportMessages(messages = []) {
@@ -912,7 +912,7 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
       setLiveFile(null);
     } catch (err) {
       console.error('Live support message failed:', err);
-      toast.error(t('support.escalation.ticketError', { defaultValue: 'Could not send your support message.' }));
+      toast.error(t('support.escalation.ticketError'));
     } finally {
       setLiveSending(false);
     }
@@ -930,7 +930,7 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
       link.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      toast.error(t('support.escalation.downloadError', { defaultValue: 'Could not download this conversation.' }));
+      toast.error(t('support.escalation.downloadError'));
     } finally { setDownloadBusy(false); }
   };
 
@@ -948,7 +948,7 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
       } : message));
       setEditingMessageId(null); setEditingContent('');
     } catch (err) {
-      toast.error(t('support.escalation.editError', { defaultValue: 'This message can no longer be edited.' }));
+      toast.error(t('support.escalation.editError'));
     } finally { setLiveSending(false); }
   };
 
@@ -971,7 +971,7 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
       setConversationStatus(response.data.data?.status || 'reopened');
       setWaiting(null);
     } catch (err) {
-      toast.error(t('support.escalation.reopenError', { defaultValue: 'Could not reopen this conversation.' }));
+      toast.error(t('support.escalation.reopenError'));
     } finally { setReopenBusy(false); }
   };
 
@@ -983,14 +983,14 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
       const response = await api.post(`/support/conversations/${ticketId}/review`, { rating: reviewRating, npsScore: reviewNpsScore, comment: reviewComment });
       setReview(response.data.data); setReviewComment('');
     } catch (err) {
-      toast.error(t('support.escalation.reviewError', { defaultValue: 'Could not save your review.' }));
+      toast.error(t('support.escalation.reviewError'));
     } finally { setReviewBusy(false); }
   };
 
   const handleSubmitTicket = async (event) => {
     event.preventDefault();
     if (!visitorName.trim() || !visitorEmail.trim() || !ticketMessage.trim()) {
-      toast.error(t('support.escalation.ticketError', { defaultValue: 'Please complete the required escalation fields.' }));
+      toast.error(t('support.escalation.ticketError'));
       return;
     }
 
@@ -1048,22 +1048,22 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
   };
 
   const supportModeLabel = connectionState === 'connected'
-    ? t('support.escalation.connected', { defaultValue: 'Connected' })
+    ? t('support.escalation.connected')
     : connectionState === 'queued'
-      ? t('support.escalation.queued', { defaultValue: 'Queued' })
-      : t('support.escalation.matching', { defaultValue: 'Matching' });
+      ? t('support.escalation.queued')
+      : t('support.escalation.matching');
   const supportPartyName = assignedAgent?.name
     || (connectionState === 'queued'
-      ? t('support.escalation.queueName', { defaultValue: 'Support queue' })
+      ? t('support.escalation.queueName')
       : t('support.escalation.agentWaiting'));
   const supportConnectionText = connectionState === 'connected'
-    ? t('support.escalation.connectedStatus', { defaultValue: 'Conversation ready' })
+    ? t('support.escalation.connectedStatus')
     : connectionState === 'queued'
-      ? t('support.escalation.queuedStatus', { defaultValue: 'Waiting for the next available specialist' })
-      : t('support.escalation.preparingStatus', { defaultValue: 'Preparing your secure conversation' });
+      ? t('support.escalation.queuedStatus')
+      : t('support.escalation.preparingStatus');
   const emptyConversationText = connectionState === 'queued'
-    ? t('support.escalation.queuedDescription', { defaultValue: 'Send your issue now. It will be waiting for the specialist who accepts your conversation.' })
-    : t('support.escalation.readyDescription', { defaultValue: 'Send the first message so the specialist sees the issue context immediately.' });
+    ? t('support.escalation.queuedDescription')
+    : t('support.escalation.readyDescription');
 
   return (
     <>
@@ -1078,8 +1078,8 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
           <PageFrame>
             <Hero
               eyebrow={t('support.escalation.eyebrow')}
-              title={t('support.escalation.checking', { defaultValue: 'Checking specialist availability' })}
-              body={t('support.escalation.checkingDesc', { defaultValue: 'We are checking whether a live support specialist is available right now or whether we should route this into a priority support ticket.' })}
+              title={t('support.escalation.checking')}
+              body={t('support.escalation.checkingDesc')}
               right={(
                 <div className="rounded-3xl border p-5 support-escalation-inline-card">
                   <div className="w-16 h-16 bg-orange-500/20 rounded-full flex items-center justify-center mb-4">
@@ -1094,7 +1094,7 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
             />
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <StatPill icon={Users} label={t('support.escalation.availableForLiveChat', { defaultValue: 'Available for live chat' })} value={agentsOnline ?? '—'} />
+              <StatPill icon={Users} label={t('support.escalation.availableForLiveChat')} value={agentsOnline ?? '—'} />
               <StatPill icon={Clock} label={t('support.escalation.escalationMode')} value={t('support.escalation.autoRoute')} />
               <StatPill icon={ShieldCheck} label={t('support.escalation.coverage')} value={t('support.escalation.liveOrTicket')} />
             </div>
@@ -1109,7 +1109,7 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
               body={connectionState === 'queued' ? t('support.liveWait.body') : t('support.escalation.liveBody')}
               right={(
                 <div className="grid gap-3">
-                  <StatPill icon={Users} label={t('support.escalation.availableForLiveChat', { defaultValue: 'Available for live chat' })} value={agentsOnline ?? '—'} />
+                  <StatPill icon={Users} label={t('support.escalation.availableForLiveChat')} value={agentsOnline ?? '—'} />
                   <StatPill icon={MessageSquare} label={t('support.escalation.conversationType')} value={t('support.escalation.liveChat')} />
                   <StatPill icon={ShieldCheck} label={t('support.escalation.supportMode')} value={supportModeLabel} />
                 </div>
@@ -1145,9 +1145,9 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {conversationStatus === 'resolved' && <button type="button" onClick={reopenConversation} disabled={reopenBusy} className="inline-flex items-center gap-2 rounded-xl border border-line-orange-500/75 px-3 py-2 text-sm text-fg-orange-strong hover:border-line-orange-400 disabled:opacity-85" data-track-private>{reopenBusy ? t('support.escalation.reopening', { defaultValue: 'Reopening…' }) : t('support.escalation.reopen', { defaultValue: 'Reopen conversation' })}</button>}
+                    {conversationStatus === 'resolved' && <button type="button" onClick={reopenConversation} disabled={reopenBusy} className="inline-flex items-center gap-2 rounded-xl border border-line-orange-500/75 px-3 py-2 text-sm text-fg-orange-strong hover:border-line-orange-400 disabled:opacity-85" data-track-private>{reopenBusy ? t('support.escalation.reopening') : t('support.escalation.reopen')}</button>}
                     <button type="button" onClick={downloadConversation} disabled={downloadBusy || !ticketId} className="inline-flex items-center gap-2 rounded-xl border border-line-slate-700 px-3 py-2 text-sm text-fg-slate-strong hover:border-line-orange-500 disabled:opacity-85" data-track-private>
-                      <Download size={16} />{downloadBusy ? t('support.escalation.downloading', { defaultValue: 'Preparing…' }) : t('support.escalation.download', { defaultValue: 'Download' })}
+                      <Download size={16} />{downloadBusy ? t('support.escalation.downloading') : t('support.escalation.download')}
                     </button>
                   </div>
                   <button
@@ -1172,7 +1172,7 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
                   }}
                   className="h-[520px] overflow-y-auto px-6 py-5 space-y-4 bg-surf-slate-950/30"
                 >
-                  {showNewMessages && <button type="button" onClick={() => { stickToBottomRef.current = true; setShowNewMessages(false); scheduleChatScroll(messageListRef.current); }} className="sticky top-2 z-10 mx-auto block rounded-full border border-line-orange-500/75 bg-surf-slate-900 px-3 py-1.5 text-xs font-semibold text-fg-orange-strong shadow-lg" data-track-private>{t('support.escalation.newMessages', { defaultValue: 'New messages' })} ↓</button>}
+                  {showNewMessages && <button type="button" onClick={() => { stickToBottomRef.current = true; setShowNewMessages(false); scheduleChatScroll(messageListRef.current); }} className="sticky top-2 z-10 mx-auto block rounded-full border border-line-orange-500/75 bg-surf-slate-900 px-3 py-1.5 text-xs font-semibold text-fg-orange-strong shadow-lg" data-track-private>{t('support.escalation.newMessages')} ↓</button>}
                   {liveMessages.length === 0 ? (
                     <div className="h-full flex items-center justify-center text-center">
                       <div>
@@ -1198,9 +1198,9 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
                               : 'bg-surf-slate-800 text-fg-slate-strong'
                           }`}
                         >
-                          {msg.attachmentUrl && <a href={msg.attachmentUrl} download={msg.attachmentName || undefined} target="_blank" rel="noreferrer" className="group relative mb-2 block w-fit" aria-label={`${t('support.escalation.downloadAttachment', { defaultValue: 'Download' })} ${msg.attachmentName || t('support.escalation.attachImage', { defaultValue: 'support attachment' })}`} data-track-private><img src={msg.attachmentUrl} alt={msg.attachmentName || t('support.escalation.attachImage', { defaultValue: 'Support attachment' })} onLoad={() => { if (stickToBottomRef.current) scheduleChatScroll(messageListRef.current, 'auto'); }} className="max-h-64 max-w-full rounded-xl object-contain transition group-hover:opacity-90" /><span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-lg bg-surf-slate-950/85 px-2 py-1 text-[11px] font-semibold text-fg-white opacity-0 shadow transition group-hover:opacity-100 group-focus-visible:opacity-100"><Download size={12} /> {t('support.escalation.downloadAttachment', { defaultValue: 'Download' })}</span></a>}
-                          {editingMessageId === msg.id ? <div className="space-y-2"><textarea value={editingContent} onChange={(event) => setEditingContent(event.target.value)} maxLength={5000} rows={3} className="w-full rounded-xl bg-surf-slate-900 px-3 py-2 text-fg-white" /><div className="flex gap-2"><button type="button" onClick={() => editCustomerMessage(msg.id)} disabled={liveSending || !editingContent.trim()} className="rounded-lg bg-veil/20 px-3 py-1.5 text-xs font-semibold" data-track-private>{t('common.save', { defaultValue: 'Save' })}</button><button type="button" onClick={() => setEditingMessageId(null)} className="rounded-lg px-3 py-1.5 text-xs text-fg-white/85" data-track-private>{t('common.cancel', { defaultValue: 'Cancel' })}</button></div></div> : <>{msg.content && <p className="break-words leading-6 whitespace-pre-wrap">{msg.content}</p>}{msg.editedAt && <span className="mt-2 block text-xs opacity-70">{t('support.escalation.edited', { defaultValue: 'Edited' })}</span>}{canEdit && <button type="button" onClick={() => { setEditingMessageId(msg.id); setEditingContent(msg.content); }} className="mt-2 inline-flex items-center gap-1 text-xs opacity-75 hover:opacity-100" data-track-private><Pencil size={12} />{t('support.escalation.edit', { defaultValue: 'Edit' })}</button>}</>}
-                          {msg.readByRecipient && msg.sender.type === 'customer' && <span className="mt-2 block text-right text-[11px] opacity-70">{t('support.escalation.read', { defaultValue: 'Read' })}</span>}
+                          {msg.attachmentUrl && <a href={msg.attachmentUrl} download={msg.attachmentName || undefined} target="_blank" rel="noreferrer" className="group relative mb-2 block w-fit" aria-label={`${t('support.escalation.downloadAttachment')} ${msg.attachmentName || t('support.escalation.attachImage')}`} data-track-private><img src={msg.attachmentUrl} alt={msg.attachmentName || t('support.escalation.attachImage')} onLoad={() => { if (stickToBottomRef.current) scheduleChatScroll(messageListRef.current, 'auto'); }} className="max-h-64 max-w-full rounded-xl object-contain transition group-hover:opacity-90" /><span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-lg bg-surf-slate-950/85 px-2 py-1 text-[11px] font-semibold text-fg-white opacity-0 shadow transition group-hover:opacity-100 group-focus-visible:opacity-100"><Download size={12} /> {t('support.escalation.downloadAttachment')}</span></a>}
+                          {editingMessageId === msg.id ? <div className="space-y-2"><textarea value={editingContent} onChange={(event) => setEditingContent(event.target.value)} maxLength={5000} rows={3} className="w-full rounded-xl bg-surf-slate-900 px-3 py-2 text-fg-white" /><div className="flex gap-2"><button type="button" onClick={() => editCustomerMessage(msg.id)} disabled={liveSending || !editingContent.trim()} className="rounded-lg bg-veil/20 px-3 py-1.5 text-xs font-semibold" data-track-private>{t('common.save')}</button><button type="button" onClick={() => setEditingMessageId(null)} className="rounded-lg px-3 py-1.5 text-xs text-fg-white/85" data-track-private>{t('common.cancel')}</button></div></div> : <>{msg.content && <p className="break-words leading-6 whitespace-pre-wrap">{msg.content}</p>}{msg.editedAt && <span className="mt-2 block text-xs opacity-70">{t('support.escalation.edited')}</span>}{canEdit && <button type="button" onClick={() => { setEditingMessageId(msg.id); setEditingContent(msg.content); }} className="mt-2 inline-flex items-center gap-1 text-xs opacity-75 hover:opacity-100" data-track-private><Pencil size={12} />{t('support.escalation.edit')}</button>}</>}
+                          {msg.readByRecipient && msg.sender.type === 'customer' && <span className="mt-2 block text-right text-[11px] opacity-70">{t('support.escalation.read')}</span>}
                           {msg.timestamp && (
                             <span className="text-xs opacity-70 mt-2 block">
                               {new Date(msg.timestamp).toLocaleTimeString(i18n.language || 'en', {
@@ -1217,7 +1217,7 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
                 </div>
 
                 {['resolved', 'closed'].includes(conversationStatus) && <div className="px-6 pt-4"><ResolutionSummary t={t} summary={resolutionSummary} /><ConversationReviewForm t={t} review={review} rating={reviewRating} setRating={setReviewRating} npsScore={reviewNpsScore} setNpsScore={setReviewNpsScore} comment={reviewComment} setComment={setReviewComment} busy={reviewBusy} onSubmit={submitConversationReview} /></div>}
-                {agentTyping && <p className="px-6 pt-3 text-xs text-fg-slate-muted" role="status">{t('support.escalation.agentTyping', { defaultValue: 'A support agent is typing…' })}</p>}
+                {agentTyping && <p className="px-6 pt-3 text-xs text-fg-slate-muted" role="status">{t('support.escalation.agentTyping')}</p>}
                 {liveFile && <div className="px-6 pt-3 text-sm text-fg-orange-strong">{liveFile.name}</div>}
                 <form
                   onSubmit={(event) => {
@@ -1226,7 +1226,7 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
                   }}
                   className="px-6 py-4 border-t border-line-slate-700/90 flex gap-3 bg-surf-slate-900/70" data-track-private
                 >
-                  <label className="cursor-pointer rounded-2xl border border-line-slate-700 px-3 py-3 text-fg-slate hover:border-line-orange-500" title={t('support.escalation.attachImage', { defaultValue: 'Attach image' })}>
+                  <label className="cursor-pointer rounded-2xl border border-line-slate-700 px-3 py-3 text-fg-slate hover:border-line-orange-500" title={t('support.escalation.attachImage')}>
                     <Paperclip size={20} />
                     <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" className="hidden" onChange={(event) => setLiveFile(event.target.files?.[0] || null)} />
                   </label>
@@ -1279,7 +1279,7 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
               body={routingError ? t('support.escalation.noAgentsMessage') : t('support.escalation.noAgentsMessage')}
               right={(
                 <div className="grid gap-3">
-                  <StatPill icon={Users} label={t('support.escalation.availableForLiveChat', { defaultValue: 'Available for live chat' })} value={agentsOnline ?? '—'} />
+                  <StatPill icon={Users} label={t('support.escalation.availableForLiveChat')} value={agentsOnline ?? '—'} />
                   <StatPill icon={Clock} label={t('support.escalation.routingMode')} value={t('support.escalation.ticketFallback')} />
                   <StatPill icon={Mail} label={t('support.escalation.responseChannel')} value={t('support.escalation.emailUpdates')} />
                 </div>
@@ -1291,7 +1291,7 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
                 {handoff?.isFromProfile && (
                   <div className="mb-6 rounded-3xl border border-line-violet-500/65 bg-violet-500/10 p-5">
                     <p className="font-semibold text-fg-violet-strong">
-                      {t('support.escalation.profileHandoffTitle', { defaultValue: 'Continuing from a profile chat' })}
+                      {t('support.escalation.profileHandoffTitle')}
                     </p>
                     <p className="mt-1 text-sm text-fg-slate">
                       {t('support.escalation.profileHandoffBody', {
@@ -1317,7 +1317,7 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
                         onClick={() => navigate(handoff.returnTo)}
                         className="mt-3 text-sm font-semibold text-fg-violet-strong underline hover:text-fg-white" data-track-private
                       >
-                        {t('support.escalation.returnToProfile', { defaultValue: 'Return to profile' })}
+                        {t('support.escalation.returnToProfile')}
                       </button>
                     )}
                   </div>
@@ -1432,9 +1432,9 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
               </section>
 
               <div className="grid gap-4">
-                <SideCard icon={Phone} title={t('support.escalation.directContactTitle', { defaultValue: 'Need a faster response?' })} tint="text-fg-orange">
+                <SideCard icon={Phone} title={t('support.escalation.directContactTitle')} tint="text-fg-orange">
                   <p className="text-fg-slate text-sm leading-6">
-                    {t('support.escalation.directContactBody', { defaultValue: 'When no specialist is available, call or text OxSteed Support directly.' })}
+                    {t('support.escalation.directContactBody')}
                   </p>
                   <div className="grid grid-cols-2 gap-2 mt-4">
                     <a
@@ -1442,14 +1442,14 @@ function AuthenticatedSupportEscalationPage({ user, handoff }) {
                       className="inline-flex items-center justify-center gap-2 rounded-xl bg-solid-orange px-3 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover" data-track-private
                     >
                       <Phone size={15} />
-                      {t('support.escalation.callSupport', { defaultValue: 'Call' })}
+                      {t('support.escalation.callSupport')}
                     </a>
                     <a
                       href="sms:+19374085169"
                       className="inline-flex items-center justify-center gap-2 rounded-xl border border-line-slate-700 px-3 py-2.5 text-sm font-semibold text-fg-white transition hover:border-line-orange-500" data-track-private
                     >
                       <MessageSquare size={15} />
-                      {t('support.escalation.textSupport', { defaultValue: 'Text' })}
+                      {t('support.escalation.textSupport')}
                     </a>
                   </div>
                   <a href="tel:+19374085169" className="block mt-3 text-center text-fg-orange text-sm font-semibold hover:text-fg-orange-strong" data-track-private>

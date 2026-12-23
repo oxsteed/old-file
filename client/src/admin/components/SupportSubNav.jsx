@@ -24,7 +24,7 @@ const SUPPORT_SUBNAV_ITEMS = [
 export default function SupportSubNav() {
   const { t } = useTranslation();
   return (
-    <nav aria-label={t('adminNav.supportSection', { defaultValue: 'Support section' })} className="flex gap-2 overflow-x-auto pb-1">
+    <nav aria-label={t('adminNav.supportSection')} className="flex gap-2 overflow-x-auto pb-1">
       {SUPPORT_SUBNAV_ITEMS.map((item) => (
         <NavLink
           key={item.routeKey}

@@ -306,7 +306,7 @@ export default function SkillsManager() {
                   required
                   value={form.name}
                   onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
-                  placeholder={t('adminSkillsManager.namePlaceholder', { defaultValue: 'e.g. Drywall Repair' })}
+                  placeholder={t('adminSkillsManager.namePlaceholder')}
                   className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none"
                 />
               </div>
@@ -321,7 +321,7 @@ export default function SkillsManager() {
                     setCatSearch(e.target.value);
                     setForm(p => ({ ...p, category: e.target.value }));
                   }}
-                  placeholder={t('adminSkillsManager.categoryPlaceholder', { defaultValue: 'e.g. Electrical' })}
+                  placeholder={t('adminSkillsManager.categoryPlaceholder')}
                   className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none"
                 />
                 {catSugs.length > 0 && (

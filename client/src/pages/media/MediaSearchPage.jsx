@@ -70,7 +70,7 @@ export default function MediaSearchPage() {
         <div className="media-search-results">
           {accounts.length > 0 && (
             <section className="media-search-accounts">
-              <h2>{t('media.search.accounts', { defaultValue: 'Accounts' })}</h2>
+              <h2>{t('media.search.accounts')}</h2>
               <div className="media-search-account-list">
                 {accounts.map((account) => (
                   <Link key={account.id} to={`/media/@${account.handle}`} className="media-search-account">
@@ -81,7 +81,7 @@ export default function MediaSearchPage() {
               </div>
             </section>
           )}
-          {results.length > 0 && <h2>{t('media.search.posts', { defaultValue: 'Posts' })}</h2>}
+          {results.length > 0 && <h2>{t('media.search.posts')}</h2>}
           {results.map(post => <MediaPostCard key={post.id} post={post} />)}
           {!results.length && !accounts.length && <p>{t('media.search.empty')}</p>}
         </div>

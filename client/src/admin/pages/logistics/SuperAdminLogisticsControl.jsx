@@ -73,7 +73,7 @@ export default function SuperAdminLogisticsControl() {
                     <td>{rule.priority}</td>
                   </tr>
                 ))}
-                {markup.length === 0 && <tr><td colSpan={4} className="lx-table-empty-cell">{t('adminLogisticsControl.noMarkupRules', { defaultValue: 'No markup rules configured.' })}</td></tr>}
+                {markup.length === 0 && <tr><td colSpan={4} className="lx-table-empty-cell">{t('adminLogisticsControl.noMarkupRules')}</td></tr>}
               </tbody>
             </table>
           </div>
@@ -101,7 +101,7 @@ export default function SuperAdminLogisticsControl() {
                     <td>{rule.requires_approval ? t('adminLogisticsControl.approvalRequired') : t('adminLogisticsControl.approvalOpen')}</td>
                   </tr>
                 ))}
-                {fees.length === 0 && restrictions.length === 0 && <tr><td colSpan={3} className="lx-table-empty-cell">{t('adminLogisticsControl.noFeeRules', { defaultValue: 'No fee or restriction rules configured.' })}</td></tr>}
+                {fees.length === 0 && restrictions.length === 0 && <tr><td colSpan={3} className="lx-table-empty-cell">{t('adminLogisticsControl.noFeeRules')}</td></tr>}
               </tbody>
             </table>
           </div>

@@ -113,7 +113,7 @@ function HomeCompanySection() {
           <div className="hp-company-hero">
             <div className="hp-company-copy">
               <p className="hp-company-kicker">
-                {t('homePage.company.kicker', { defaultValue: 'OxSteed as a company' })}
+                {t('homePage.company.kicker')}
               </p>
               <div className="hp-company-title-row">
                 <span className="hp-company-logo" aria-hidden="true">
@@ -140,23 +140,23 @@ function HomeCompanySection() {
             <div className="hp-company-catalog-slot hp-company-panel--wide direct-catalog-content">
               {catalogLoading && (
                 <div className="hp-company-catalog-state">
-                  {t('directCatalog.loading', { defaultValue: 'Loading Direct services...' })}
+                  {t('directCatalog.loading')}
                 </div>
               )}
               {!catalogLoading && catalogError && (
                 <div className="hp-company-catalog-state">
-                  {t('directCatalog.loadError', { defaultValue: 'Direct services are temporarily unavailable.' })}
+                  {t('directCatalog.loadError')}
                 </div>
               )}
               {!catalogLoading && !catalogError && (
-                <Suspense fallback={<div className="hp-company-catalog-state">{t('directCatalog.loading', { defaultValue: 'Loading Direct services...' })}</div>}>
+                <Suspense fallback={<div className="hp-company-catalog-state">{t('directCatalog.loading')}</div>}>
                   <DirectCatalogPanels profile={catalogProfile} />
                 </Suspense>
               )}
             </div>
 
             <div className="hp-company-panel hp-company-panel--wide">
-              <h3>{t('homePage.company.travelCities', { defaultValue: 'Travel cities' })}</h3>
+              <h3>{t('homePage.company.travelCities')}</h3>
               <div className="hp-chip-grid">
                 {profile.travelCities.map((item) => (
                   <span key={item} className="hp-chip hp-chip--blue">{item}</span>
@@ -167,19 +167,19 @@ function HomeCompanySection() {
 
           <div className="hp-company-actions">
             <Link to="/direct/request-quote" className="hp-btn hp-btn-primary hp-btn-lg hp-company-btn">
-              {t('homePage.company.requestQuote', { defaultValue: 'Request a quote' })}
+              {t('homePage.company.requestQuote')}
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
                 <polyline points="9 18 15 12 9 6" />
               </svg>
             </Link>
             <Link to="/direct/view-quote" className="hp-btn hp-btn-outline hp-btn-lg hp-company-btn-secondary">
-              {t('homePage.company.viewQuote', { defaultValue: 'View quote' })}
+              {t('homePage.company.viewQuote')}
             </Link>
             <Link to="/direct/service-area" reloadDocument className="hp-btn hp-btn-outline hp-btn-lg hp-company-btn-secondary">
-              {t('homePage.company.checkServiceArea', { defaultValue: 'Check service area' })}
+              {t('homePage.company.checkServiceArea')}
             </Link>
             <Link to="/direct/services" className="hp-btn hp-btn-outline hp-btn-lg hp-company-btn-secondary">
-              {t('homePage.company.viewServices', { defaultValue: 'View services' })}
+              {t('homePage.company.viewServices')}
             </Link>
           </div>
         </div>

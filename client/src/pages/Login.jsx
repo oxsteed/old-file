@@ -228,7 +228,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
       <AuthNavbar
         cta={{
           to: '/join',
-          label: t('login.joinOxSteed', { defaultValue: 'Join OxSteed' }),
+          label: t('login.joinOxSteed'),
         }}
       />
 
@@ -564,7 +564,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
                 to="/join"
                 className="w-full flex items-center justify-center gap-2 py-2.5 px-4 border border-line-orange-500 text-fg-orange-muted hover:bg-solid-orange-hover hover:text-on-solid font-medium rounded-xl transition-all duration-200"
               >
-                {t('login.joinOxSteed', { defaultValue: 'Join OxSteed' })}
+                {t('login.joinOxSteed')}
                 <ArrowRight size={16} />
               </Link>
             </div>

@@ -250,12 +250,12 @@ const SkillFilterStrip = ({ skills, selectedSkillId, onSelectSkill, showingRecom
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div>
               <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-widest mb-1">
-                {t('marketplace.browseBySkill', { defaultValue: 'Browse by Skill' })}
+                {t('marketplace.browseBySkill')}
               </p>
               <p className="text-sm text-fg-gray-muted">
                 {showingRecommended
-                  ? t('marketplace.recommendedForYourSkills', { defaultValue: 'Recommended for Your Skills' })
-                  : t('marketplace.pickASkillFilter', { defaultValue: 'Pick one of your skills to narrow the catalog.' })}
+                  ? t('marketplace.recommendedForYourSkills')
+                  : t('marketplace.pickASkillFilter')}
               </p>
             </div>
             {selectedSkillId && (
@@ -264,7 +264,7 @@ const SkillFilterStrip = ({ skills, selectedSkillId, onSelectSkill, showingRecom
                 onClick={() => onSelectSkill('')}
                 className="min-h-11 text-sm text-fg-orange-muted hover:text-fg-orange transition-colors" data-track="ui.038c715468.7"
               >
-                {t('marketplace.clearSkillFilter', { defaultValue: 'Clear skill filter' })}
+                {t('marketplace.clearSkillFilter')}
               </button>
             )}
           </div>

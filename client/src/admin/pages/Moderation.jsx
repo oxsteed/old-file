@@ -115,7 +115,7 @@ function ContentFlagsSection() {
           <AlertTriangle size={16} className="mt-0.5 shrink-0" />
           <div className="flex-1">{flagError}</div>
           <button type="button" onClick={() => setFlagError(null)} className="shrink-0 text-fg-red-muted hover:text-fg-red-strong underline text-xs">
-            {t('common.dismiss', { defaultValue: 'Dismiss' })}
+            {t('common.dismiss')}
           </button>
         </div>
       )}
@@ -275,7 +275,7 @@ export default function Moderation() {
       // own inline error (rethrow), and this banner persists on the page so
       // a closed dialog cannot hide the failed decision.
       const message = err?.response?.data?.error || err?.message
-        || t('admin.moderation.actionFailed', { defaultValue: 'The moderation action failed. Please try again.' });
+        || t('admin.moderation.actionFailed');
       setActionError(message);
       throw err;
     } finally {
@@ -290,7 +290,7 @@ export default function Moderation() {
       <div className="flex items-center gap-3 mb-6">
         <Shield size={22} className="text-fg-orange-muted" />
         <div>
-          <h1 className="text-2xl font-bold text-fg-white">{t('admin.moderation.title', { defaultValue: 'Content Moderation' })}</h1>
+          <h1 className="text-2xl font-bold text-fg-white">{t('admin.moderation.title')}</h1>
           <p className="text-fg-gray-muted text-sm">
             {tab === 'jobs'
               ? t('admin.moderation.queueSubtitle', { defaultValue: '{{count}} job{{plural}} flagged or reported', count: items.length, plural: items.length !== 1 ? 's' : '' })
@@ -299,7 +299,7 @@ export default function Moderation() {
         </div>
       </div>
 
-      <div className="flex gap-2 mb-6" role="tablist" aria-label={t('admin.moderation.title', { defaultValue: 'Content Moderation' })}>
+      <div className="flex gap-2 mb-6" role="tablist" aria-label={t('admin.moderation.title')}>
         <button
           type="button"
           role="tab"
@@ -332,7 +332,7 @@ export default function Moderation() {
             onClick={() => setActionError(null)}
             className="shrink-0 text-fg-red-muted hover:text-fg-red-strong underline text-xs"
           >
-            {t('common.dismiss', { defaultValue: 'Dismiss' })}
+            {t('common.dismiss')}
           </button>
         </div>
       )}
@@ -340,7 +340,7 @@ export default function Moderation() {
       {tab === 'jobs' ? (
       <div className="bg-surf-slate-800/50 border border-line-slate-700 rounded-xl overflow-hidden">
         {loading ? (
-          <div className="text-center text-fg-gray-muted py-16">{t('admin.moderation.loading', { defaultValue: 'Loading…' })}</div>
+          <div className="text-center text-fg-gray-muted py-16">{t('admin.moderation.loading')}</div>
         ) : error ? (
           <div className="p-6">
             <AdminErrorState
@@ -352,7 +352,7 @@ export default function Moderation() {
         ) : items.length === 0 ? (
           <div className="text-center py-16">
             <CheckCircle className="mx-auto mb-3 text-fg-green-muted" size={48} />
-            <p className="text-fg-gray-muted font-medium">{t('admin.moderation.emptyQueue', { defaultValue: 'Queue is clear - no flagged or reported jobs.' })}</p>
+            <p className="text-fg-gray-muted font-medium">{t('admin.moderation.emptyQueue')}</p>
           </div>
         ) : (
           <div className="divide-y divide-line-slate-700">
@@ -376,7 +376,7 @@ export default function Moderation() {
                     </div>
                     <p className="text-fg-gray-muted text-sm line-clamp-2">{item.description}</p>
                     <div className="flex items-center gap-3 mt-1.5 text-xs text-fg-gray-muted flex-wrap">
-                      <span>{t('admin.moderation.by', { defaultValue: 'By:' })} <span className="text-fg-gray">{item.client_name}</span></span>
+                      <span>{t('admin.moderation.by')} <span className="text-fg-gray">{item.client_name}</span></span>
                       {item.category_name && <span>{item.category_name}</span>}
                       <span className="capitalize">{item.status}</span>
                       <span>{new Date(item.created_at).toLocaleDateString()}</span>
@@ -385,7 +385,7 @@ export default function Moderation() {
 
                   {grantLoading ? (
                     <div className="flex gap-2 shrink-0 items-center">
-                      <span className="text-xs text-fg-gray-muted">{t('admin.moderation.checkingPermissions', { defaultValue: 'Checking permissions…' })}</span>
+                      <span className="text-xs text-fg-gray-muted">{t('admin.moderation.checkingPermissions')}</span>
                     </div>
                   ) : canTakeAction ? (
                   <div className="flex gap-2 shrink-0">
@@ -393,35 +393,35 @@ export default function Moderation() {
                       <button
                         onClick={() => setDialog({ item, action: 'unflag' })}
                         disabled={!!acting}
-                        title={t('admin.moderation.dismissTitle', { defaultValue: 'Dismiss - remove admin flag' })}
+                        title={t('admin.moderation.dismissTitle')}
                         className="flex items-center gap-1 px-3 py-1.5 bg-green-500/20 text-fg-green-muted rounded-lg hover:bg-green-500/30 text-xs font-medium disabled:opacity-85 transition-colors"
                       >
-                        <CheckCircle size={14} /> {t('admin.moderation.dismiss', { defaultValue: 'Dismiss' })}
+                        <CheckCircle size={14} /> {t('admin.moderation.dismiss')}
                       </button>
                     )}
                     <button
                       onClick={() => setDialog({ item, action: 'flag' })}
                       disabled={!!acting}
-                      title={t('admin.moderation.flagTitle', { defaultValue: 'Flag for further review' })}
+                      title={t('admin.moderation.flagTitle')}
                       className="flex items-center gap-1 px-3 py-1.5 bg-yellow-500/20 text-fg-yellow-muted rounded-lg hover:bg-yellow-500/30 text-xs font-medium disabled:opacity-85 transition-colors"
                     >
-                      <Flag size={14} /> {t('admin.moderation.flag', { defaultValue: 'Flag' })}
+                      <Flag size={14} /> {t('admin.moderation.flag')}
                     </button>
                     <button
                       onClick={() => setDialog({ item, action: 'cancel' })}
                       disabled={!!acting}
-                      title={t('admin.moderation.removeTitle', { defaultValue: 'Cancel job - removes from marketplace' })}
+                      title={t('admin.moderation.removeTitle')}
                       className="flex items-center gap-1 px-3 py-1.5 bg-red-500/20 text-fg-red-muted rounded-lg hover:bg-red-500/30 text-xs font-medium disabled:opacity-85 transition-colors"
                     >
-                      <XCircle size={14} /> {t('admin.moderation.remove', { defaultValue: 'Remove' })}
+                      <XCircle size={14} /> {t('admin.moderation.remove')}
                     </button>
                   </div>
                   ) : (
                     <div
                       className="shrink-0 max-w-[200px] text-xs text-fg-amber-muted/90"
-                      title={t('admin.moderation.actionsNeedGrant', { defaultValue: 'Moderation actions require the manage_operations grant. You can view the queue but cannot take action.' })}
+                      title={t('admin.moderation.actionsNeedGrant')}
                     >
-                      {t('admin.moderation.actionsNeedGrant', { defaultValue: 'Moderation actions require the manage_operations grant. You can view the queue but cannot take action.' })}
+                      {t('admin.moderation.actionsNeedGrant')}
                     </div>
                   )}
                 </div>

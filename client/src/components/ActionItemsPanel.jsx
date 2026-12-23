@@ -290,7 +290,7 @@ export default function ActionItemsPanel({ sessionId, isEditable = false }) {
               type="text"
               value={formData.title}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-              placeholder={t('actionItems.titlePlaceholder', { defaultValue: 'e.g., Update business website' })}
+              placeholder={t('actionItems.titlePlaceholder')}
               style={inputStyle}
             />
           </div>
@@ -300,7 +300,7 @@ export default function ActionItemsPanel({ sessionId, isEditable = false }) {
             <textarea
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              placeholder={t('actionItems.descriptionPlaceholder', { defaultValue: 'Additional details...' })}
+              placeholder={t('actionItems.descriptionPlaceholder')}
               style={textareaStyle}
             />
           </div>

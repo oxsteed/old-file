@@ -368,7 +368,7 @@ export default function UpgradePage() {
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-sm text-fg-gray">
-                        {t('upgrade.legacyProcessorFee', { defaultValue: 'Legacy processor fee (backend only)' })}
+                        {t('upgrade.legacyProcessorFee')}
                       </span>
                       <span className="text-sm font-semibold text-fg-gray-muted">-{exampleProcessorFee}</span>
                     </div>

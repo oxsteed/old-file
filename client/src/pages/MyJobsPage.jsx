@@ -50,7 +50,7 @@ function useJobStatusLabel() {
       case 'expired':
         return t('myJobs.statusExpired');
       case 'counter_proposed':
-        return t('myJobs.statusCounterProposed', { defaultValue: 'New time proposed' });
+        return t('myJobs.statusCounterProposed');
       default:
         return t('myJobs.statusUnknown');
     }
@@ -79,7 +79,7 @@ function BidCountBadge({ count }) {
       </svg>
       {count > 0
         ? t('myJobs.bids', { count, defaultValue: '{{count}} bid(s)' })
-        : t('myJobs.noBids', { defaultValue: 'No bids yet' })}
+        : t('myJobs.noBids')}
     </span>
   );
 }
@@ -118,7 +118,7 @@ export default function MyJobsPage() {
     [],
   );
   const { scheduleUndo } = useUndo({ notify: notifyUndo });
-  const undoLabel = t('undoToast.undo', { defaultValue: 'Undo' });
+  const undoLabel = t('undoToast.undo');
 
   const fetchJobs = useCallback(async ({ silent = false } = {}) => {
     if (!silent) {
@@ -179,18 +179,18 @@ export default function MyJobsPage() {
     setCancelReason('');
     scheduleUndo({
       key: `job-cancel-${jobId}`,
-      message: t('undoToast.jobCancelling', { defaultValue: 'Cancelling job…' }),
+      message: t('undoToast.jobCancelling'),
       undoLabel,
       onOptimistic: () =>
         setJobs((p) => p.map((j) => (j.id === jobId ? { ...j, status: 'cancelled' } : j))),
       onRestore: () => setJobs(snapshot),
       onFinalize: () => api.post(`/jobs/${jobId}/cancel`, { reason }),
       onFinalized: () => {
-        toast.success(t('myJobs.jobCancelled', { defaultValue: 'Job cancelled successfully' }));
+        toast.success(t('myJobs.jobCancelled'));
         fetchJobs();
       },
       onError: (err) => {
-        const message = err.response?.data?.error || t('myJobs.cancelError', { defaultValue: 'Failed to cancel job' });
+        const message = err.response?.data?.error || t('myJobs.cancelError');
         toast.error(message);
       },
     });
@@ -204,18 +204,18 @@ export default function MyJobsPage() {
     setCancelReason('');
     scheduleUndo({
       key: `booking-cancel-${bookingId}`,
-      message: t('undoToast.bookingCancelling', { defaultValue: 'Cancelling booking…' }),
+      message: t('undoToast.bookingCancelling'),
       undoLabel,
       onOptimistic: () =>
         setBookingRequests((p) => p.map((b) => (b.id === bookingId ? { ...b, status: 'cancelled' } : b))),
       onRestore: () => setBookingRequests(snapshot),
       onFinalize: () => cancelBookingRequest(bookingId),
       onFinalized: () => {
-        toast.success(t('myJobs.bookingCancelled', { defaultValue: 'Booking request cancelled' }));
+        toast.success(t('myJobs.bookingCancelled'));
         fetchJobs();
       },
       onError: (err) => {
-        const message = err.response?.data?.error || t('myJobs.cancelError', { defaultValue: 'Failed to cancel booking' });
+        const message = err.response?.data?.error || t('myJobs.cancelError');
         toast.error(message);
       },
     });
@@ -226,15 +226,15 @@ export default function MyJobsPage() {
       await api.post(`/bookings/${bookingId}/counter-propose/respond`, { action });
       toast.success(
         action === 'accept'
-          ? t('myJobs.counterAccepted', { defaultValue: 'Proposed time accepted.' })
-          : t('myJobs.counterDeclined', { defaultValue: 'Proposed time declined.' }),
+          ? t('myJobs.counterAccepted')
+          : t('myJobs.counterDeclined'),
       );
       fetchJobs();
     } catch (err) {
       console.error('counter respond failed', err);
       toast.error(
         err.response?.data?.error
-          || t('myJobs.errorCounterRespond', { defaultValue: 'Failed to respond to the proposed time' }),
+          || t('myJobs.errorCounterRespond'),
       );
     }
   }, [fetchJobs, t]);
@@ -253,7 +253,7 @@ export default function MyJobsPage() {
   }, {});
 
   const getFilterLabel = useCallback((status) => {
-    if (status === 'all') return t('dashboard.jobs.all', { defaultValue: 'All' });
+    if (status === 'all') return t('dashboard.jobs.all');
     return getStatusLabel(status);
   }, [getStatusLabel, t]);
 
@@ -271,8 +271,8 @@ export default function MyJobsPage() {
               {activeTab === 'assigned'
                 ? t('myJobs.assignedSubtitle')
                 : activeTab === 'jobs'
-                ? t('myJobs.subtitle', { defaultValue: 'Jobs you have posted' })
-                : t('myJobs.bookingRequests', { defaultValue: 'Your booking requests' })}
+                ? t('myJobs.subtitle')
+                : t('myJobs.bookingRequests')}
             </p>
           </div>
           <Link
@@ -310,7 +310,7 @@ export default function MyJobsPage() {
                 : 'text-fg-gray-muted border-transparent hover:text-fg-gray'
             }`} data-track="ui.d96328887d.2"
           >
-            {t('myJobs.bookingRequests', { defaultValue: 'Booking Requests' })} ({bookingRequests.length})
+            {t('myJobs.bookingRequests')} ({bookingRequests.length})
           </button>
           <button
             onClick={() => setActiveTab('calendar')}
@@ -320,7 +320,7 @@ export default function MyJobsPage() {
                 : 'text-fg-gray-muted border-transparent hover:text-fg-gray'
             }`} data-track="ui.d96328887d.3"
           >
-            {t('myJobs.calendar', { defaultValue: 'Calendar' })}
+            {t('myJobs.calendar')}
           </button>
           <button
             onClick={() => setActiveTab('assigned')}
@@ -350,7 +350,7 @@ export default function MyJobsPage() {
                 }`} data-track="ui.d96328887d.5"
               >
                 {s === 'all'
-                  ? `${t('dashboard.jobs.all', { defaultValue: 'All' })} (${counts.all})`
+                  ? `${t('dashboard.jobs.all')} (${counts.all})`
                   : s === 'open'
                     ? `${getFilterLabel(s)} (${counts.open})`
                     : s === 'published'
@@ -365,7 +365,7 @@ export default function MyJobsPage() {
         {/* Error */}
         {error && (
           <div className="mb-4 p-3 bg-red-500/10 border border-line-red-500/55 rounded-xl text-sm text-fg-red-muted flex items-center justify-between">
-            <span>{t('myJobs.loadError', { defaultValue: 'Failed to load jobs.' })}</span>
+            <span>{t('myJobs.loadError')}</span>
             <button onClick={fetchJobs} className="text-fg-orange-muted hover:text-fg-orange font-medium" data-track="ui.d96328887d.6">
               {t('dashboard.pulse.retry')}
             </button>
@@ -415,7 +415,7 @@ export default function MyJobsPage() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
                 </svg>
                 <p className="text-fg-gray-muted text-sm">
-                  {t('myJobs.noBookingRequests', { defaultValue: 'No booking requests yet' })}
+                  {t('myJobs.noBookingRequests')}
                 </p>
               </div>
             )}
@@ -441,7 +441,7 @@ export default function MyJobsPage() {
                         {isOpen && <BidCountBadge count={bidCount} />}
                         {job.is_urgent && (
                           <span className="bg-red-500/15 text-fg-red-muted text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
-                            {t('jobs.urgent', { defaultValue: 'Urgent' })}
+                            {t('jobs.urgent')}
                           </span>
                         )}
                       </div>
@@ -471,7 +471,7 @@ export default function MyJobsPage() {
                         to={`/jobs/${job.id}`}
                         className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-surf-gray-800 hover:bg-surf-gray-700 text-fg-gray hover:text-fg-white transition text-center"
                       >
-                        {t('common.view', { defaultValue: 'View' })}
+                        {t('common.view')}
                       </Link>
                       {!isOpen && (
                         <Link
@@ -486,7 +486,7 @@ export default function MyJobsPage() {
                           to={`/jobs/${job.id}`}
                           className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-solid-orange hover:bg-solid-orange-hover text-on-solid transition text-center"
                         >
-                          {t('myJobs.reviewBids', { defaultValue: 'Review Bids' })}
+                          {t('myJobs.reviewBids')}
                         </Link>
                       )}
                       {(isOpen || job.status === 'in_progress') && (
@@ -494,7 +494,7 @@ export default function MyJobsPage() {
                           onClick={() => setCancelModal({ type: 'job', id: job.id, isOpen: true })}
                           className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-fg-red-muted transition text-center" data-track="ui.d96328887d.7"
                         >
-                          {t('myJobs.cancel', { defaultValue: 'Cancel' })}
+                          {t('myJobs.cancel')}
                         </button>
                       )}
                     </div>
@@ -507,7 +507,7 @@ export default function MyJobsPage() {
                         {job.preferred_helper_name.charAt(0).toUpperCase()}
                       </div>
                       <p className="text-xs text-fg-gray-muted">
-                        {t('myJobs.assignedTo', { defaultValue: 'Assigned to' })}{' '}
+                        {t('myJobs.assignedTo')}{' '}
                         <span className="text-fg-gray font-medium">{job.preferred_helper_name}</span>
                       </p>
                     </div>
@@ -531,7 +531,7 @@ export default function MyJobsPage() {
                     : 'bg-surf-gray-800 text-fg-gray-muted hover:text-fg-white hover:bg-surf-gray-700'
                 }`} data-track="ui.d96328887d.8"
               >
-                {t('calendar.month', { defaultValue: 'Month' })}
+                {t('calendar.month')}
               </button>
               <button
                 onClick={() => setCalendarViewMode('week')}
@@ -541,7 +541,7 @@ export default function MyJobsPage() {
                     : 'bg-surf-gray-800 text-fg-gray-muted hover:text-fg-white hover:bg-surf-gray-700'
                 }`} data-track="ui.d96328887d.9"
               >
-                {t('calendar.week', { defaultValue: 'Week' })}
+                {t('calendar.week')}
               </button>
               <button
                 onClick={() => setCalendarViewMode('day')}
@@ -551,7 +551,7 @@ export default function MyJobsPage() {
                     : 'bg-surf-gray-800 text-fg-gray-muted hover:text-fg-white hover:bg-surf-gray-700'
                 }`} data-track="ui.d96328887d.10"
               >
-                {t('calendar.day', { defaultValue: 'Day' })}
+                {t('calendar.day')}
               </button>
               <button
                 onClick={() => setCalendarViewMode('agenda')}
@@ -561,21 +561,21 @@ export default function MyJobsPage() {
                     : 'bg-surf-gray-800 text-fg-gray-muted hover:text-fg-white hover:bg-surf-gray-700'
                 }`} data-track="ui.d96328887d.11"
               >
-                {t('calendar.agenda', { defaultValue: 'Agenda' })}
+                {t('calendar.agenda')}
               </button>
             </div>
 
             {/* Legend */}
             <div className="mb-4 p-3 bg-surf-gray-900/40 border border-line-gray-700/70 rounded-xl">
-              <p className="text-xs font-semibold text-fg-gray mb-2">{t('calendar.legend', { defaultValue: 'Legend' })}:</p>
+              <p className="text-xs font-semibold text-fg-gray mb-2">{t('calendar.legend')}:</p>
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 rounded-full bg-blue-500" />
-                  <span className="text-fg-gray-muted">{t('myJobs.postedJob', { defaultValue: 'Posted Job' })}</span>
+                  <span className="text-fg-gray-muted">{t('myJobs.postedJob')}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 rounded-full bg-purple-500" />
-                  <span className="text-fg-gray-muted">{t('myJobs.directBooking', { defaultValue: 'Direct Booking' })}</span>
+                  <span className="text-fg-gray-muted">{t('myJobs.directBooking')}</span>
                 </div>
                 <div className="flex items-center gap-1">
                   <span className="text-fg-green-muted font-bold">■</span>
@@ -611,8 +611,8 @@ export default function MyJobsPage() {
                             : 'bg-purple-500/15 text-fg-purple-muted'
                         }`}>
                           {selectedEvent.type === 'job'
-                            ? t('myJobs.postedJob', { defaultValue: 'Posted Job' })
-                            : t('myJobs.directBooking', { defaultValue: 'Direct Booking' })}
+                            ? t('myJobs.postedJob')
+                            : t('myJobs.directBooking')}
                         </span>
                       </div>
                       <h3 className="text-fg-white font-semibold text-lg">{selectedEvent.title}</h3>
@@ -627,7 +627,7 @@ export default function MyJobsPage() {
 
                   <div className="space-y-3 mb-5">
                     <div className="text-sm">
-                      <p className="text-fg-gray-muted text-xs mb-1">{t('myJobs.status', { defaultValue: 'Status' })}</p>
+                      <p className="text-fg-gray-muted text-xs mb-1">{t('myJobs.status')}</p>
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
                         selectedEvent.status === 'open' || selectedEvent.status === 'published' || selectedEvent.status === 'matched'
                           ? 'bg-emerald-500/15 text-fg-emerald-muted'
@@ -642,7 +642,7 @@ export default function MyJobsPage() {
                     </div>
 
                     <div className="text-sm">
-                      <p className="text-fg-gray-muted text-xs mb-1">{t('myJobs.dateTime', { defaultValue: 'Date & Time' })}</p>
+                      <p className="text-fg-gray-muted text-xs mb-1">{t('myJobs.dateTime')}</p>
                       <p className="text-fg-gray">
                         {new Date(selectedEvent.scheduled_start_time).toLocaleDateString(undefined, {
                           weekday: 'long',
@@ -665,13 +665,13 @@ export default function MyJobsPage() {
 
                     {selectedEvent.price && (
                       <div className="text-sm">
-                        <p className="text-fg-gray-muted text-xs mb-1">{t('myJobs.price', { defaultValue: 'Price' })}</p>
+                        <p className="text-fg-gray-muted text-xs mb-1">{t('myJobs.price')}</p>
                         <p className="text-fg-emerald-muted font-semibold">${selectedEvent.price}</p>
                       </div>
                     )}
 
                     <div className="text-sm">
-                      <p className="text-fg-gray-muted text-xs mb-1">{t('myJobs.helper', { defaultValue: 'Helper' })}</p>
+                      <p className="text-fg-gray-muted text-xs mb-1">{t('myJobs.helper')}</p>
                       <p className="text-fg-gray">{selectedEvent.helper_name}</p>
                     </div>
                   </div>
@@ -681,13 +681,13 @@ export default function MyJobsPage() {
                       to={selectedEvent.type === 'job' ? `/jobs/${selectedEvent.job_id}` : '/my-bookings'}
                       className="flex-1 bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold px-4 py-2 rounded-xl transition text-center"
                     >
-                      {t('common.view', { defaultValue: 'View' })}
+                      {t('common.view')}
                     </Link>
                     <button
                       onClick={() => setSelectedEvent(null)}
                       className="px-4 py-2 bg-surf-gray-800 hover:bg-surf-gray-700 text-fg-gray font-semibold rounded-xl transition" data-track="ui.d96328887d.13"
                     >
-                      {t('common.close', { defaultValue: 'Close' })}
+                      {t('common.close')}
                     </button>
                   </div>
                 </div>
@@ -731,10 +731,10 @@ export default function MyJobsPage() {
                         </span>
                       </div>
                       <h2 className="text-fg-white font-semibold text-base truncate">
-                        {booking.service_name || t('myJobs.serviceRequest', { defaultValue: 'Service Request' })}
+                        {booking.service_name || t('myJobs.serviceRequest')}
                       </h2>
                       <p className="text-xs text-fg-gray-muted mt-0.5">
-                        {t('myJobs.requestedOn', { defaultValue: 'Requested on' })} {createdDate.toLocaleDateString()}
+                        {t('myJobs.requestedOn')} {createdDate.toLocaleDateString()}
                       </p>
 
                       {/* Booking Details */}
@@ -781,7 +781,7 @@ export default function MyJobsPage() {
                           to="/my-bookings"
                           className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-surf-gray-800 hover:bg-surf-gray-700 text-fg-gray hover:text-fg-white transition"
                         >
-                          {t('common.view', { defaultValue: 'View' })}
+                          {t('common.view')}
                         </Link>
                         {(booking.status === 'counter_proposed'
                           || booking.canCustomerRespond
@@ -792,14 +792,14 @@ export default function MyJobsPage() {
                               onClick={() => handleCounterRespond(booking.id, 'accept')}
                               className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-fg-emerald-muted transition" data-track="ui.d96328887d.14"
                             >
-                              {t('myJobs.acceptCounter', { defaultValue: 'Accept time' })}
+                              {t('myJobs.acceptCounter')}
                             </button>
                             <button
                               type="button"
                               onClick={() => handleCounterRespond(booking.id, 'decline')}
                               className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-fg-red-muted transition" data-track="ui.d96328887d.15"
                             >
-                              {t('myJobs.declineCounter', { defaultValue: 'Decline time' })}
+                              {t('myJobs.declineCounter')}
                             </button>
                           </>
                         )}
@@ -808,7 +808,7 @@ export default function MyJobsPage() {
                             onClick={() => setCancelModal({ type: 'booking', id: booking.id, isOpen: true })}
                             className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-fg-red-muted transition" data-track="ui.d96328887d.16"
                           >
-                            {t('myJobs.cancel', { defaultValue: 'Cancel' })}
+                            {t('myJobs.cancel')}
                           </button>
                         )}
                       </div>
@@ -826,28 +826,28 @@ export default function MyJobsPage() {
             <div className="bg-surf-gray-900 border border-line-gray-700 rounded-2xl max-w-md w-full p-6">
               <h3 className="text-lg font-semibold text-fg-white mb-4">
                 {cancelModal.type === 'job'
-                  ? t('myJobs.cancelJobTitle', { defaultValue: 'Cancel Job?' })
-                  : t('myJobs.cancelBookingTitle', { defaultValue: 'Cancel Booking Request?' })}
+                  ? t('myJobs.cancelJobTitle')
+                  : t('myJobs.cancelBookingTitle')}
               </h3>
 
               <p className="text-sm text-fg-gray-muted mb-2">
                 {cancelModal.type === 'job'
-                  ? t('myJobs.cancelJobDesc', { defaultValue: 'This will remove your job posting. Helpers won\'t be able to bid anymore.' })
-                  : t('myJobs.cancelBookingDesc', { defaultValue: 'This will cancel your booking request with the helper.' })}
+                  ? t('myJobs.cancelJobDesc')
+                  : t('myJobs.cancelBookingDesc')}
               </p>
               <p className="text-xs text-fg-gray-muted mb-4">
-                {t('myJobs.cancelUndoNote', { defaultValue: 'You will have 5 seconds to undo after confirming.' })}
+                {t('myJobs.cancelUndoNote')}
               </p>
 
               {cancelModal.type === 'job' && (
                 <div className="mb-4">
                   <label className="block text-xs font-semibold text-fg-gray mb-2">
-                    {t('myJobs.cancelReasonLabel', { defaultValue: 'Reason (optional)' })}
+                    {t('myJobs.cancelReasonLabel')}
                   </label>
                   <textarea
                     value={cancelReason}
                     onChange={(e) => setCancelReason(e.target.value)}
-                    placeholder={t('myJobs.cancelReasonPlaceholder', { defaultValue: 'Tell us why you\'re cancelling...' })}
+                    placeholder={t('myJobs.cancelReasonPlaceholder')}
                     className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-lg px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 resize-none"
                     rows="3"
                   />
@@ -862,13 +862,13 @@ export default function MyJobsPage() {
                   }}
                   className="flex-1 px-4 py-2 bg-surf-gray-800 hover:bg-surf-gray-700 text-fg-gray font-semibold rounded-lg transition" data-track="ui.d96328887d.17"
                 >
-                  {t('common.keepCancel', { defaultValue: 'Keep it' })}
+                  {t('common.keepCancel')}
                 </button>
                 <button
                   onClick={cancelModal.type === 'job' ? handleCancelJob : handleCancelBooking}
                   className="flex-1 px-4 py-2 bg-solid-red hover:bg-solid-red-hover text-on-solid font-semibold rounded-lg transition" data-track="ui.d96328887d.18"
                 >
-                  {t('myJobs.confirmCancel', { defaultValue: 'Yes, cancel' })}
+                  {t('myJobs.confirmCancel')}
                 </button>
               </div>
             </div>

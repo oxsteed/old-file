@@ -211,7 +211,7 @@ function CreateUserModal({ onClose, onCreated }) {
         onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5">
           <h3 className="font-bold text-gray-900 dark:text-white text-base">{t('adminUsers.list.createTitle')}</h3>
-          <button onClick={onClose} disabled={busy} aria-label={t('common.close', { defaultValue: 'Close' })} className="text-fg-gray-muted hover:text-gray-900 dark:hover:text-white transition"><X size={18} aria-hidden="true" /></button>
+          <button onClick={onClose} disabled={busy} aria-label={t('common.close')} className="text-fg-gray-muted hover:text-gray-900 dark:hover:text-white transition"><X size={18} aria-hidden="true" /></button>
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
@@ -417,14 +417,14 @@ function ResetPasswordModal({ user, onClose }) {
           <h3 className="font-bold text-gray-900 dark:text-white text-sm flex items-center gap-2">
             <Key size={15} className="text-fg-orange-muted" /> {t('adminUsers.list.resetPassword')}
           </h3>
-          <button onClick={onClose} aria-label={t('common.close', { defaultValue: 'Close' })} className="text-fg-gray-muted hover:text-gray-900 dark:hover:text-white transition"><X size={16} aria-hidden="true" /></button>
+          <button onClick={onClose} aria-label={t('common.close')} className="text-fg-gray-muted hover:text-gray-900 dark:hover:text-white transition"><X size={16} aria-hidden="true" /></button>
         </div>
         {done ? (
           <div className="text-center py-4">
             <CheckCircle size={32} className="text-fg-green-muted mx-auto mb-2" aria-hidden="true" />
             <p className="text-gray-900 dark:text-white text-sm font-medium">{t('adminUsers.list.resetSuccess')}</p>
             <p className="text-fg-gray dark:text-gray-400 text-xs mt-1">{t('adminUsers.list.sessionsInvalidated', { name: user.first_name })}</p>
-            <button onClick={onClose} className="mt-4 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg text-sm hover:bg-surf-gray-600 transition">{t('common.close', { defaultValue: 'Close' })}</button>
+            <button onClick={onClose} className="mt-4 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg text-sm hover:bg-surf-gray-600 transition">{t('common.close')}</button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -490,7 +490,7 @@ function QuickActionsMenu({ user, isSuper, canMessage, onMessage, onToggleBan, o
     <div ref={ref} className="relative">
       {confirmDialog}
       <button onClick={() => setOpen(o => !o)} disabled={busy}
-        aria-label={t('common.moreActions', { defaultValue: 'More actions' })}
+        aria-label={t('common.moreActions')}
         className="p-1.5 rounded-lg text-fg-gray-muted hover:text-gray-700 dark:hover:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition disabled:opacity-85">
         <MoreHorizontal size={15} aria-hidden="true" />
       </button>
@@ -908,8 +908,8 @@ export default function UsersList() {
         <div className="flex items-center gap-2">
           <button type="button" onClick={fetchUsers} disabled={loading}
             className="flex items-center gap-2 px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition disabled:opacity-85"
-            title={t('common.refresh', { defaultValue: 'Refresh' })}
-            aria-label={t('common.refresh', { defaultValue: 'Refresh' })}>
+            title={t('common.refresh')}
+            aria-label={t('common.refresh')}>
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} aria-hidden="true" /> {t('adminUsers.list.refresh')}
           </button>
           {isSuper && (
@@ -1035,7 +1035,7 @@ export default function UsersList() {
                 {/* Checkbox all */}
                 <th className="px-4 py-3 w-8">
                   <button onClick={toggleAll}
-                    aria-label={allSelected ? t('common.clearSelection', { defaultValue: 'Clear selection' }) : t('common.selectAll', { defaultValue: 'Select all users on this page' })}
+                    aria-label={allSelected ? t('common.clearSelection') : t('common.selectAll')}
                     className="text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition">
                     {allSelected
                       ? <div className="w-4 h-4 rounded bg-orange-500 flex items-center justify-center"><div className="w-2.5 h-0.5 bg-white rounded" /></div>
@@ -1227,10 +1227,10 @@ export default function UsersList() {
             </p>
             <div className="flex items-center gap-1">
               <button onClick={() => setPage(1)} disabled={filters.page <= 1}
-                aria-label={t('common.firstPage', { defaultValue: 'First page' })}
+                aria-label={t('common.firstPage')}
                 className="px-2 py-1.5 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-xs rounded-lg disabled:opacity-85 hover:bg-surf-gray-600 transition">«</button>
               <button onClick={() => setPage(Math.max(1, filters.page - 1))} disabled={filters.page <= 1}
-                aria-label={t('common.previous', { defaultValue: 'Previous page' })}
+                aria-label={t('common.previous')}
                 className="px-3 py-1.5 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-xs rounded-lg disabled:opacity-85 hover:bg-surf-gray-600 transition">{t('adminUsers.list.previous')}</button>
 
               {/* Page number pills */}
@@ -1253,10 +1253,10 @@ export default function UsersList() {
               })}
 
               <button onClick={() => setPage(Math.min(pages, filters.page + 1))} disabled={filters.page >= pages}
-                aria-label={t('common.next', { defaultValue: 'Next page' })}
+                aria-label={t('common.next')}
                 className="px-3 py-1.5 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-xs rounded-lg disabled:opacity-85 hover:bg-surf-gray-600 transition">{t('adminUsers.list.next')}</button>
               <button onClick={() => setPage(pages)} disabled={filters.page >= pages}
-                aria-label={t('common.lastPage', { defaultValue: 'Last page' })}
+                aria-label={t('common.lastPage')}
                 className="px-2 py-1.5 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 text-xs rounded-lg disabled:opacity-85 hover:bg-surf-gray-600 transition">»</button>
             </div>
           </div>
@@ -1271,7 +1271,7 @@ export default function UsersList() {
               <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2 text-sm">
                 <MessageSquare size={15} className="text-fg-blue-muted" /> {t('adminUsers.list.messageTitle', { name: msgTarget.first_name })}
               </h2>
-              <button onClick={closeMessage} aria-label={t('common.close', { defaultValue: 'Close' })} className="text-fg-gray-muted hover:text-gray-900 dark:hover:text-white transition p-1"><X size={15} aria-hidden="true" /></button>
+              <button onClick={closeMessage} aria-label={t('common.close')} className="text-fg-gray-muted hover:text-gray-900 dark:hover:text-white transition p-1"><X size={15} aria-hidden="true" /></button>
             </div>
             <form onSubmit={handleSendMessage} className="p-5">
               <p className="text-xs text-fg-gray dark:text-gray-400 mb-3">
@@ -1308,7 +1308,7 @@ export default function UsersList() {
                 <Ban size={15} className={banTarget.is_active ? 'text-fg-red-muted' : 'text-fg-green-muted'} />
                 {banTarget.is_active ? t('adminUsers.list.suspend') : t('adminUsers.list.reactivate')} {banTarget.first_name}
               </h2>
-              <button onClick={closeBan} aria-label={t('common.close', { defaultValue: 'Close' })} className="text-fg-gray-muted hover:text-gray-900 dark:hover:text-white transition p-1"><X size={15} aria-hidden="true" /></button>
+              <button onClick={closeBan} aria-label={t('common.close')} className="text-fg-gray-muted hover:text-gray-900 dark:hover:text-white transition p-1"><X size={15} aria-hidden="true" /></button>
             </div>
             <form onSubmit={handleConfirmBan} className="p-5">
               <p className="text-xs text-fg-gray dark:text-gray-400 mb-3">
@@ -1345,7 +1345,7 @@ export default function UsersList() {
                 <Ban size={15} className={bulkBan.suspend ? 'text-fg-red-muted' : 'text-fg-green-muted'} />
                 {bulkBan.suspend ? t('adminUsers.list.suspendSelected') : t('adminUsers.list.reactivateSelected')}
               </h2>
-              <button onClick={closeBulkBan} aria-label={t('common.close', { defaultValue: 'Close' })} className="text-fg-gray-muted hover:text-gray-900 dark:hover:text-white transition p-1"><X size={15} aria-hidden="true" /></button>
+              <button onClick={closeBulkBan} aria-label={t('common.close')} className="text-fg-gray-muted hover:text-gray-900 dark:hover:text-white transition p-1"><X size={15} aria-hidden="true" /></button>
             </div>
             <form onSubmit={handleConfirmBulkBan} className="p-5">
               <p className="text-xs text-fg-gray dark:text-gray-400 mb-1">

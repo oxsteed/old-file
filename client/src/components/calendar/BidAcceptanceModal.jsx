@@ -91,7 +91,7 @@ export default function BidAcceptanceModal({ bid, helperName, jobTitle, onClose,
         setCalYear(firstDate.getFullYear());
       }
     } catch (err) {
-      setLoadError(t('bidAccept.loadError', { defaultValue: 'Could not load availability.' }));
+      setLoadError(t('bidAccept.loadError'));
       setHasTemplate(false);
     }
   }, [bid?.helper_id, today, t]);
@@ -148,7 +148,7 @@ export default function BidAcceptanceModal({ bid, helperName, jobTitle, onClose,
 
   return (
     <div className="bam-overlay" onClick={onClose} role="dialog" aria-modal="true"
-         aria-label={t('bidAccept.title', { defaultValue: 'Accept bid and schedule' })}>
+         aria-label={t('bidAccept.title')}>
       <div className="bam-modal" onClick={e => e.stopPropagation()}>
 
         {/* Header */}
@@ -164,7 +164,7 @@ export default function BidAcceptanceModal({ bid, helperName, jobTitle, onClose,
         {loading && (
           <div className="bam-loading">
             <div className="bam-spinner" />
-            <span>{t('bidAccept.loading', { defaultValue: 'Loading availability…' })}</span>
+            <span>{t('bidAccept.loading')}</span>
           </div>
         )}
 
@@ -181,8 +181,8 @@ export default function BidAcceptanceModal({ bid, helperName, jobTitle, onClose,
         {!loading && hasTemplate && slots.length === 0 && (
           <div className="bam-no-template">
             <div className="bam-no-template-icon">🗓</div>
-            <h3>{t('bidAccept.noSlotsTitle', { defaultValue: 'No availability in the next 28 days' })}</h3>
-            <p>{t('bidAccept.noSlotsBody', { defaultValue: 'Accept anyway and coordinate the time directly with the helper.' })}</p>
+            <h3>{t('bidAccept.noSlotsTitle')}</h3>
+            <p>{t('bidAccept.noSlotsBody')}</p>
           </div>
         )}
 
@@ -233,9 +233,9 @@ export default function BidAcceptanceModal({ bid, helperName, jobTitle, onClose,
 
               <div className="bam-legend">
                 <span className="bam-legend-dot bam-legend-avail" />
-                <span>{t('bidAccept.legendAvailable', { defaultValue: 'Available' })}</span>
+                <span>{t('bidAccept.legendAvailable')}</span>
                 <span className="bam-legend-dot bam-legend-selected" />
-                <span>{t('bidAccept.legendSelected', { defaultValue: 'Selected' })}</span>
+                <span>{t('bidAccept.legendSelected')}</span>
               </div>
             </div>
 
@@ -246,7 +246,7 @@ export default function BidAcceptanceModal({ bid, helperName, jobTitle, onClose,
                   <h3 className="bam-slots-date-heading">{formatDateLong(selectedDate, locale)}</h3>
                   {slotsForDate.length === 0 ? (
                     <p className="bam-slots-none">
-                      {t('bidAccept.noSlotsThisDay', { defaultValue: 'No slots available. Pick another day.' })}
+                      {t('bidAccept.noSlotsThisDay')}
                     </p>
                   ) : (
                     <div className="bam-slots-list">
@@ -282,7 +282,7 @@ export default function BidAcceptanceModal({ bid, helperName, jobTitle, onClose,
                     <line x1="8"  y1="2" x2="8"  y2="6"/>
                     <line x1="3"  y1="10" x2="21" y2="10"/>
                   </svg>
-                  <p>{t('bidAccept.selectDatePrompt', { defaultValue: 'Select a highlighted date to see available times' })}</p>
+                  <p>{t('bidAccept.selectDatePrompt')}</p>
                 </div>
               )}
             </div>
@@ -298,13 +298,13 @@ export default function BidAcceptanceModal({ bid, helperName, jobTitle, onClose,
               </span>
             ) : hasTemplate && slots.length > 0 ? (
               <span className="bam-selected-summary bam-muted">
-                {t('bidAccept.pickTimeToContinue', { defaultValue: 'Pick a time slot to continue' })}
+                {t('bidAccept.pickTimeToContinue')}
               </span>
             ) : null}
           </div>
           <div className="bam-footer-actions">
             <button className="bam-btn-secondary" onClick={onClose} disabled={confirming}>
-              {t('common.cancel', { defaultValue: 'Cancel' })}
+              {t('common.cancel')}
             </button>
             <button
               className="bam-btn-primary"
@@ -312,10 +312,10 @@ export default function BidAcceptanceModal({ bid, helperName, jobTitle, onClose,
               disabled={confirming || (hasTemplate && slots.length > 0 && !selectedSlot)}
             >
               {confirming
-                ? t('bidAccept.accepting', { defaultValue: 'Accepting…' })
+                ? t('bidAccept.accepting')
                 : selectedSlot
-                  ? t('bidAccept.confirmWithTime', { defaultValue: 'Confirm & Schedule' })
-                  : t('bidAccept.confirmAnyway', { defaultValue: 'Accept Bid' })}
+                  ? t('bidAccept.confirmWithTime')
+                  : t('bidAccept.confirmAnyway')}
             </button>
           </div>
         </div>

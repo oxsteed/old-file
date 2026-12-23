@@ -230,33 +230,33 @@ function NextSteps({ status }) {
 
   const steps = {
     pending: [
-      t('businessLaunchStatus.next_pending_1', { defaultValue: 'Our team reviews your submission (usually within 24 hours)' }),
+      t('businessLaunchStatus.next_pending_1'),
       t('businessLaunchStatus.next_pending_2', { defaultValue: "You'll receive a scheduling link to book your kickoff call" }),
-      t('businessLaunchStatus.next_pending_3', { defaultValue: 'We send you a pre-kickoff questionnaire to complete' }),
+      t('businessLaunchStatus.next_pending_3'),
     ],
     contacted: [
       t('businessLaunchStatus.next_contacted_1', { defaultValue: "Check your email - we've reached out with next steps" }),
-      t('businessLaunchStatus.next_contacted_2', { defaultValue: 'Book your kickoff call using the scheduling link we sent' }),
-      t('businessLaunchStatus.next_contacted_3', { defaultValue: 'Complete the pre-kickoff questionnaire before your call' }),
+      t('businessLaunchStatus.next_contacted_2'),
+      t('businessLaunchStatus.next_contacted_3'),
     ],
     kickoff_scheduled: [
-      t('businessLaunchStatus.next_kickoff_1', { defaultValue: 'Check your email for the calendar invite and prep materials' }),
-      t('businessLaunchStatus.next_kickoff_2', { defaultValue: 'Prepare your government ID for identity verification' }),
-      t('businessLaunchStatus.next_kickoff_3', { defaultValue: 'Have 2-3 business name ideas ready' }),
+      t('businessLaunchStatus.next_kickoff_1'),
+      t('businessLaunchStatus.next_kickoff_2'),
+      t('businessLaunchStatus.next_kickoff_3'),
     ],
     in_progress: [
-      t('businessLaunchStatus.next_inprogress_1', { defaultValue: 'Your business setup is underway - we will update you by email' }),
-      t('businessLaunchStatus.next_inprogress_2', { defaultValue: 'Respond promptly to any information requests from our team' }),
-      t('businessLaunchStatus.next_inprogress_3', { defaultValue: 'Review deliverables as they arrive in your email' }),
+      t('businessLaunchStatus.next_inprogress_1'),
+      t('businessLaunchStatus.next_inprogress_2'),
+      t('businessLaunchStatus.next_inprogress_3'),
     ],
     completed: [
-      t('businessLaunchStatus.next_completed_1', { defaultValue: 'Your business is fully set up and ready to operate!' }),
-      t('businessLaunchStatus.next_completed_2', { defaultValue: 'Check your email for the full handoff document' }),
-      t('businessLaunchStatus.next_completed_3', { defaultValue: 'Reach out any time if you have follow-up questions' }),
+      t('businessLaunchStatus.next_completed_1'),
+      t('businessLaunchStatus.next_completed_2'),
+      t('businessLaunchStatus.next_completed_3'),
     ],
     cancelled: [
-      t('businessLaunchStatus.next_cancelled_1', { defaultValue: 'This request has been cancelled' }),
-      t('businessLaunchStatus.next_cancelled_2', { defaultValue: 'Submit a new intake form any time to restart the process' }),
+      t('businessLaunchStatus.next_cancelled_1'),
+      t('businessLaunchStatus.next_cancelled_2'),
     ],
   };
 
@@ -332,7 +332,7 @@ function RequestCard({ request, onClick, featured = false }) {
           {featured && (
             <div style={{ marginBottom: '0.7rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: '#A5B4FC', fontSize: '0.74rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
               <Rocket size={13} />
-              {t('businessLaunchStatus.activeLaunch', { defaultValue: 'Active launch' })}
+              {t('businessLaunchStatus.activeLaunch')}
             </div>
           )}
           <h3 style={{ margin: '0 0 0.3rem', fontSize: featured ? '1.35rem' : '1.08rem', fontWeight: 700, color: 'var(--app-text)' }}>
@@ -347,7 +347,7 @@ function RequestCard({ request, onClick, featured = false }) {
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.8rem', alignItems: 'center' }}>
             <span style={{ fontSize: '0.82rem', color: 'var(--muted-text)', fontWeight: 600 }}>
-              {t('businessLaunchStatus.progressLabel', { defaultValue: 'Launch progress' })}
+              {t('businessLaunchStatus.progressLabel')}
             </span>
             <span style={{ fontSize: '0.82rem', color: 'var(--app-text)', fontWeight: 700 }}>{progress}%</span>
           </div>
@@ -359,8 +359,8 @@ function RequestCard({ request, onClick, featured = false }) {
         </p>
 
         <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', color: 'var(--muted-text)', fontSize: '0.82rem' }}>
-          <span>{t('businessLaunchStatus.submitted', { defaultValue: 'Submitted' })} {fmtDate(request.created_at)}</span>
-          {request.current_phase ? <span>{t('businessLaunchStatus.currentPhase', { defaultValue: 'Current Phase' })}: {request.current_phase} / 25</span> : null}
+          <span>{t('businessLaunchStatus.submitted')} {fmtDate(request.created_at)}</span>
+          {request.current_phase ? <span>{t('businessLaunchStatus.currentPhase')}: {request.current_phase} / 25</span> : null}
           {request.urgency ? (
             <span>
               {t(
@@ -372,7 +372,7 @@ function RequestCard({ request, onClick, featured = false }) {
         </div>
 
         <div style={{ color: '#A5B4FC', fontSize: '0.84rem', fontWeight: 700 }}>
-          {t('businessLaunchStatus.viewDetails', { defaultValue: 'View details' })} →
+          {t('businessLaunchStatus.viewDetails')} →
         </div>
       </div>
     </article>
@@ -432,7 +432,7 @@ function ProposalReview({ requestId }) {
       setProposals(data.proposals || []);
     } catch (err) {
       if (err.response?.status === 403) setForbidden(true);
-      else setError(err.response?.data?.error || t('consultantProposal.loadError', { defaultValue: 'Proposals could not be loaded.' }));
+      else setError(err.response?.data?.error || t('consultantProposal.loadError'));
     } finally {
       setLoading(false);
     }
@@ -454,7 +454,7 @@ function ProposalReview({ requestId }) {
   async function decide(action) {
     if (!sent) return;
     if (action === 'reject' && rejectReason.trim().length < 10) {
-      setError(t('consultantProposal.rejectReasonRequired', { defaultValue: 'Tell the consultant what to change (at least 10 characters).' }));
+      setError(t('consultantProposal.rejectReasonRequired'));
       return;
     }
     try {
@@ -470,13 +470,13 @@ function ProposalReview({ requestId }) {
           : { version: sent.version, proposal_id: sent.id },
       );
       setNotice(action === 'approve'
-        ? t('consultantProposal.approved', { defaultValue: 'Proposal approved. The engagement is agreed.' })
-        : t('consultantProposal.rejected', { defaultValue: 'Proposal rejected. Your consultant can send a revised version.' }));
+        ? t('consultantProposal.approved')
+        : t('consultantProposal.rejected'));
       setShowReject(false);
       setRejectReason('');
       await load();
     } catch (err) {
-      setError(err.response?.data?.error || t('consultantProposal.saveError', { defaultValue: 'Could not record your decision.' }));
+      setError(err.response?.data?.error || t('consultantProposal.saveError'));
     } finally {
       setBusy(false);
     }
@@ -485,17 +485,17 @@ function ProposalReview({ requestId }) {
   return (
     <section className="bl-proposal">
       <h3 className="bl-proposal__title">
-        {t('consultantProposal.title', { defaultValue: 'Engagement proposal' })}
+        {t('consultantProposal.title')}
       </h3>
       {loading ? (
-        <p className="bl-proposal__note">{t('common.loading', { defaultValue: 'Loading…' })}</p>
+        <p className="bl-proposal__note">{t('common.loading')}</p>
       ) : forbidden ? (
         <p className="bl-proposal__note">
-          {t('consultantProposal.clientOnly', { defaultValue: 'Proposals are visible to the request owner.' })}
+          {t('consultantProposal.clientOnly')}
         </p>
       ) : !visibleProposals.length ? (
         <p className="bl-proposal__note">
-          {t('consultantProposal.clientEmpty', { defaultValue: 'No proposal yet. Your consultant will send one here once the scope is agreed.' })}
+          {t('consultantProposal.clientEmpty')}
         </p>
       ) : (
         <div className="bl-proposal__stack">
@@ -521,7 +521,7 @@ function ProposalReview({ requestId }) {
               {(latest.deliverables || []).length > 0 && (
                 <div className="bl-proposal__group">
                   <div className="bl-proposal__group-label">
-                    {t('consultantProposal.deliverablesTitle', { defaultValue: 'Deliverables' })}
+                    {t('consultantProposal.deliverablesTitle')}
                   </div>
                   <ul className="bl-proposal__list">
                     {latest.deliverables.map((item) => (
@@ -537,7 +537,7 @@ function ProposalReview({ requestId }) {
               {(latest.exclusions || []).length > 0 && (
                 <div className="bl-proposal__group">
                   <div className="bl-proposal__group-label">
-                    {t('consultantProposal.exclusionsTitle', { defaultValue: 'Scope exclusions' })}
+                    {t('consultantProposal.exclusionsTitle')}
                   </div>
                   <ul className="bl-proposal__list">
                     {latest.exclusions.map((item) => (
@@ -560,7 +560,7 @@ function ProposalReview({ requestId }) {
                       disabled={busy}
                       className="bl-proposal__btn-approve" data-track="ui.478f2e3593.10"
                     >
-                      {t('consultantProposal.approve', { defaultValue: 'Approve proposal' })}
+                      {t('consultantProposal.approve')}
                     </button>
                     <button
                       type="button"
@@ -568,20 +568,20 @@ function ProposalReview({ requestId }) {
                       disabled={busy}
                       className="bl-proposal__btn-reject" data-track="ui.478f2e3593.11"
                     >
-                      {t('consultantProposal.reject', { defaultValue: 'Ask for changes' })}
+                      {t('consultantProposal.reject')}
                     </button>
                   </div>
                   {showReject && (
                     <div className="bl-proposal__reject-form">
                       <label className="bl-proposal__reject-label">
-                        {t('consultantProposal.rejectReasonLabel', { defaultValue: 'What should change?' })}
+                        {t('consultantProposal.rejectReasonLabel')}
                       </label>
                       <textarea
                         value={rejectReason}
                         onChange={(event) => setRejectReason(event.target.value)}
                         rows={3}
                         className="bl-proposal__reject-text"
-                        placeholder={t('consultantProposal.rejectReasonPlaceholder', { defaultValue: 'Tell your consultant what to change, so the next version gets it right.' })}
+                        placeholder={t('consultantProposal.rejectReasonPlaceholder')}
                       />
                       <div>
                         <button
@@ -590,7 +590,7 @@ function ProposalReview({ requestId }) {
                           disabled={busy || rejectReason.trim().length < 10}
                           className="bl-proposal__btn-confirm" data-track="ui.478f2e3593.12"
                         >
-                          {t('consultantProposal.rejectConfirm', { defaultValue: 'Send rejection' })}
+                          {t('consultantProposal.rejectConfirm')}
                         </button>
                       </div>
                     </div>
@@ -602,7 +602,7 @@ function ProposalReview({ requestId }) {
           {history.length > 0 && (
             <div>
               <div className="bl-proposal__history-label">
-                {t('consultantProposal.historyTitle', { defaultValue: 'Version history' })}
+                {t('consultantProposal.historyTitle')}
               </div>
               <ul className="bl-proposal__history-list">
                 {history.map((proposal) => (
@@ -660,7 +660,7 @@ function MilestoneBoard({ request }) {
       if (err.response?.data?.code === 'session_not_started') {
         setNotStarted(true);
       } else {
-        setError(err.response?.data?.error || t('consultantDeliverable.loadError', { defaultValue: 'Could not load the milestone board.' }));
+        setError(err.response?.data?.error || t('consultantDeliverable.loadError'));
       }
     } finally {
       setLoading(false);
@@ -683,10 +683,10 @@ function MilestoneBoard({ request }) {
       setError('');
       setNotice('');
       await deliverablesApi.acceptDeliverable(session.id, item.id);
-      setNotice(t('consultantDeliverable.acceptedNotice', { defaultValue: 'Milestone accepted. Thank you.' }));
+      setNotice(t('consultantDeliverable.acceptedNotice'));
       await load();
     } catch (err) {
-      setError(err.response?.data?.error || t('consultantDeliverable.acceptError', { defaultValue: 'Could not accept the milestone.' }));
+      setError(err.response?.data?.error || t('consultantDeliverable.acceptError'));
     } finally {
       setBusy('');
     }
@@ -703,10 +703,10 @@ function MilestoneBoard({ request }) {
         rating, feedback_text: (form.text || '').trim(), deliverable_id: item.id,
       });
       setFeedbackSent((prev) => ({ ...prev, [item.id]: true }));
-      setNotice(t('consultantDeliverable.feedbackSent', { defaultValue: 'Feedback sent. Thank you.' }));
+      setNotice(t('consultantDeliverable.feedbackSent'));
       await load();
     } catch (err) {
-      setError(err.response?.data?.error || t('consultantDeliverable.feedbackError', { defaultValue: 'Could not send feedback.' }));
+      setError(err.response?.data?.error || t('consultantDeliverable.feedbackError'));
     } finally {
       setBusy('');
     }
@@ -722,10 +722,10 @@ function MilestoneBoard({ request }) {
       setUploadBusy(`upload-${item.id}`);
       setError('');
       await deliverablesApi.attachClientDocument(session.id, item.id, form);
-      setNotice(t('consultantDeliverable.documentUploaded', { defaultValue: 'Document attached.' }));
+      setNotice(t('consultantDeliverable.documentUploaded'));
       await load();
     } catch (err) {
-      setError(err.response?.data?.error || t('consultantDeliverable.uploadError', { defaultValue: 'Could not attach the document.' }));
+      setError(err.response?.data?.error || t('consultantDeliverable.uploadError'));
     } finally {
       setUploadBusy('');
       event.target.value = '';
@@ -737,7 +737,7 @@ function MilestoneBoard({ request }) {
       const { data } = await deliverablesApi.downloadClientDocument(doc.id);
       if (data?.url) window.open(data.url, '_blank', 'noopener,noreferrer');
     } catch {
-      setError(t('consultantDeliverable.downloadError', { defaultValue: 'Could not prepare the download.' }));
+      setError(t('consultantDeliverable.downloadError'));
     }
   };
 
@@ -747,13 +747,13 @@ function MilestoneBoard({ request }) {
   return (
     <section className="bl-milestone">
       <h3 className="bl-milestone__title">
-        {t('consultantDeliverable.title', { defaultValue: 'Milestone board' })}
+        {t('consultantDeliverable.title')}
       </h3>
       {loading ? (
-        <p className="bl-milestone__note">{t('common.loading', { defaultValue: 'Loading…' })}</p>
+        <p className="bl-milestone__note">{t('common.loading')}</p>
       ) : notStarted ? (
         <p className="bl-milestone__note">
-          {t('consultantDeliverable.notStarted', { defaultValue: 'The engagement is agreed. Your consultant will start it and the milestones will appear here.' })}
+          {t('consultantDeliverable.notStarted')}
         </p>
       ) : (
         <div className="bl-milestone__stack">
@@ -761,7 +761,7 @@ function MilestoneBoard({ request }) {
           {notice && <p role="status" className="bl-milestone__notice">{notice}</p>}
           {!deliverables.length && (
             <p className="bl-milestone__note">
-              {t('consultantDeliverable.noMilestones', { defaultValue: 'No milestones on this engagement yet.' })}
+              {t('consultantDeliverable.noMilestones')}
             </p>
           )}
           {deliverables.map((item) => {
@@ -775,7 +775,7 @@ function MilestoneBoard({ request }) {
                   {t('consultantDeliverable.dueLabel', { defaultValue: 'due {{date}}', date: item.due_date ? String(item.due_date).slice(0, 10) : '-' })}
                   {' • '}
                   {isOverdue(item)
-                    ? t('consultantDeliverable.overdue', { defaultValue: 'overdue' })
+                    ? t('consultantDeliverable.overdue')
                     : t(`consultantDeliverable.status.${item.status}`, { defaultValue: item.status.replace(/_/g, ' ') })}
                 </div>
                 {item.description && <p className="bl-milestone__draft">{item.description}</p>}
@@ -790,27 +790,27 @@ function MilestoneBoard({ request }) {
                       <li key={doc.id} className="bl-milestone__doc-row">
                         <span className="bl-milestone__doc-name">{doc.originalName}</span>
                         {doc.expired ? (
-                          <span className="bl-milestone__doc-expired">{t('consultantConfidentiality.docExpired', { defaultValue: 'Access expired' })}</span>
+                          <span className="bl-milestone__doc-expired">{t('consultantConfidentiality.docExpired')}</span>
                         ) : doc.expiresAt ? (
                           <span className="bl-milestone__doc-expiry">{t('consultantConfidentiality.docExpiry', { defaultValue: 'Access until {{date}}', date: String(doc.expiresAt).slice(0, 10) })}</span>
                         ) : null}
                         <button type="button" onClick={() => downloadDocument(doc)} className="bl-milestone__doc-button" data-track="ui.478f2e3593.16">
-                          {t('consultantDeliverable.download', { defaultValue: 'Download' })}
+                          {t('consultantDeliverable.download')}
                         </button>
                       </li>
                     ))}
                   </ul>
                 )}
                 <label className="bl-milestone__upload">
-                  <span>{t('consultantDeliverable.attachDocument', { defaultValue: 'Attach a document' })}</span>
+                  <span>{t('consultantDeliverable.attachDocument')}</span>
                   <select
                     value={uploadVisibility[item.id] || 'shared'}
                     onChange={(event) => setUploadVisibility((prev) => ({ ...prev, [item.id]: event.target.value }))}
                     disabled={uploadBusy === `upload-${item.id}`}
                     className="bl-milestone__select"
                   >
-                    <option value="shared">{t('consultantDeliverable.visibilityShared', { defaultValue: 'Shared with consultant' })}</option>
-                    <option value="client_only">{t('consultantDeliverable.visibilityClientOnly', { defaultValue: 'Only me' })}</option>
+                    <option value="shared">{t('consultantDeliverable.visibilityShared')}</option>
+                    <option value="client_only">{t('consultantDeliverable.visibilityClientOnly')}</option>
                   </select>
                   <input type="file" onChange={(event) => uploadDocument(event, item)} disabled={uploadBusy === `upload-${item.id}`} accept="image/*,application/pdf,.doc,.docx" />
                 </label>
@@ -822,12 +822,12 @@ function MilestoneBoard({ request }) {
                       disabled={busy === `accept-${item.id}`}
                       className="bl-milestone__btn-accept" data-track="ui.478f2e3593.14"
                     >
-                      {t('consultantDeliverable.accept', { defaultValue: 'Accept milestone' })}
+                      {t('consultantDeliverable.accept')}
                     </button>
                   )}
                   {item.status === 'accepted' && (
                     <p className="bl-milestone__accepted">
-                      {t('consultantDeliverable.accepted', { defaultValue: 'Accepted by you' })}
+                      {t('consultantDeliverable.accepted')}
                       {item.accepted_at ? ` • ${new Date(item.accepted_at).toLocaleDateString()}` : ''}
                     </p>
                   )}
@@ -835,7 +835,7 @@ function MilestoneBoard({ request }) {
                 {feedbackOpen(item) && !feedbackSent[item.id] && item.feedback_count === 0 && (
                   <div className="bl-milestone__feedback-form">
                     <label className="bl-milestone__feedback-label" htmlFor={`feedback-rating-${item.id}`}>
-                      {t('consultantDeliverable.feedbackLabel', { defaultValue: 'How was this milestone?' })}
+                      {t('consultantDeliverable.feedbackLabel')}
                     </label>
                     <select
                       id={`feedback-rating-${item.id}`}
@@ -854,7 +854,7 @@ function MilestoneBoard({ request }) {
                       onChange={(event) => setFeedback((prev) => ({ ...prev, [item.id]: { ...form, text: event.target.value } }))}
                       rows={3}
                       className="bl-milestone__feedback-text"
-                      placeholder={t('consultantDeliverable.feedbackPlaceholder', { defaultValue: 'Tell your consultant what worked and what could be better.' })}
+                      placeholder={t('consultantDeliverable.feedbackPlaceholder')}
                     />
                     <div>
                       <button
@@ -863,14 +863,14 @@ function MilestoneBoard({ request }) {
                         disabled={busy === `feedback-${item.id}`}
                         className="bl-milestone__btn-feedback" data-track="ui.478f2e3593.15"
                       >
-                        {t('consultantDeliverable.sendFeedback', { defaultValue: 'Send feedback' })}
+                        {t('consultantDeliverable.sendFeedback')}
                       </button>
                     </div>
                   </div>
                 )}
                 {item.feedback_count > 0 && (
                   <p className="bl-milestone__card-meta">
-                    {t('consultantDeliverable.feedbackGiven', { defaultValue: 'Feedback sent for this milestone.' })}
+                    {t('consultantDeliverable.feedbackGiven')}
                   </p>
                 )}
               </div>
@@ -921,7 +921,7 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
       setRequests(Array.isArray(reqRes.data?.changeRequests) ? reqRes.data.changeRequests : []);
       setEvents(Array.isArray(histRes.data?.events) ? histRes.data.events : []);
     } catch (err) {
-      setError(err.response?.data?.error || t('consultantChange.loadError', { defaultValue: 'Could not load the changes.' }));
+      setError(err.response?.data?.error || t('consultantChange.loadError'));
     }
   }, [session.id, t]);
 
@@ -937,7 +937,7 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
       await loadChanges();
       if (onChanged) await onChanged();
     } catch (err) {
-      setError(err.response?.data?.error || t('common.errorUpdating', { defaultValue: 'Could not save that change.' }));
+      setError(err.response?.data?.error || t('common.errorUpdating'));
     } finally {
       setBusy('');
     }
@@ -969,13 +969,13 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
   return (
     <div className="bl-milestone__changes">
       <h4 className="bl-milestone__changes-title">
-        {t('consultantChange.title', { defaultValue: 'Changes' })}
+        {t('consultantChange.title')}
       </h4>
       {error && <p role="alert" className="bl-milestone__error">{error}</p>}
       {notice && <p role="status" className="bl-milestone__notice">{notice}</p>}
       {paused && (
         <p className="bl-milestone__paused">
-          {t('consultantChange.pausedNotice', { defaultValue: 'This engagement is paused. Milestone work and change approvals are on hold until it resumes.' })}
+          {t('consultantChange.pausedNotice')}
         </p>
       )}
       <div className="bl-milestone__actions">
@@ -984,7 +984,7 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
           onClick={() => setShowForm((prev) => !prev)}
           className="bl-milestone__btn-feedback" data-track="ui.478f2e3593.23"
         >
-          {t('consultantChange.requestChange', { defaultValue: 'Request a change' })}
+          {t('consultantChange.requestChange')}
         </button>
         {paused ? (
           <button
@@ -993,7 +993,7 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
             disabled={busy === 'resume'}
             className="bl-milestone__btn-accept" data-track="ui.478f2e3593.22"
           >
-            {t('consultantChange.resume', { defaultValue: 'Resume engagement' })}
+            {t('consultantChange.resume')}
           </button>
         ) : (
           <>
@@ -1001,7 +1001,7 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
               type="text"
               value={pauseReason}
               onChange={(event) => setPauseReason(event.target.value)}
-              placeholder={t('consultantChange.pauseReasonPlaceholder', { defaultValue: 'Why pause? (at least 10 characters)' })}
+              placeholder={t('consultantChange.pauseReasonPlaceholder')}
               className="bl-milestone__feedback-text"
             />
             <button
@@ -1010,7 +1010,7 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
               disabled={busy === 'pause' || pauseReason.trim().length < 10}
               className="bl-milestone__btn-feedback" data-track="ui.478f2e3593.21"
             >
-              {t('consultantChange.pause', { defaultValue: 'Pause engagement' })}
+              {t('consultantChange.pause')}
             </button>
           </>
         )}
@@ -1021,21 +1021,21 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
             value={formType}
             onChange={(event) => setFormType(event.target.value)}
             className="bl-milestone__select"
-            aria-label={t('consultantChange.requestType', { defaultValue: 'Change type' })}
+            aria-label={t('consultantChange.requestType')}
           >
-            <option value="scope_revision">{t('consultantChange.types.scope_revision', { defaultValue: 'Scope revision' })}</option>
-            <option value="deadline_adjustment">{t('consultantChange.types.deadline_adjustment', { defaultValue: 'Deadline adjustment' })}</option>
+            <option value="scope_revision">{t('consultantChange.types.scope_revision')}</option>
+            <option value="deadline_adjustment">{t('consultantChange.types.deadline_adjustment')}</option>
             <option value="engagement_deadline">{t('consultantChange.types.engagement_deadline')}</option>
-            <option value="additional_fee">{t('consultantChange.types.additional_fee', { defaultValue: 'Additional fee' })}</option>
+            <option value="additional_fee">{t('consultantChange.types.additional_fee')}</option>
           </select>
           {formType !== 'additional_fee' && formType !== 'engagement_deadline' && (
             <select
               value={formDeliverable}
               onChange={(event) => setFormDeliverable(event.target.value)}
               className="bl-milestone__select"
-              aria-label={t('consultantChange.milestone', { defaultValue: 'Milestone' })}
+              aria-label={t('consultantChange.milestone')}
             >
-              <option value="">{t('consultantChange.wholeEngagement', { defaultValue: 'Whole engagement' })}</option>
+              <option value="">{t('consultantChange.wholeEngagement')}</option>
               {(deliverables || []).map((item) => (
                 <option key={item.id} value={item.id}>{item.name}</option>
               ))}
@@ -1047,13 +1047,13 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
                 type="text"
                 value={formTitle}
                 onChange={(event) => setFormTitle(event.target.value)}
-                placeholder={t('consultantChange.newTitlePlaceholder', { defaultValue: 'New milestone title (optional)' })}
+                placeholder={t('consultantChange.newTitlePlaceholder')}
                 className="bl-milestone__feedback-text"
               />
               <textarea
                 value={formDescription}
                 onChange={(event) => setFormDescription(event.target.value)}
-                placeholder={t('consultantChange.newDescriptionPlaceholder', { defaultValue: 'New scope or description' })}
+                placeholder={t('consultantChange.newDescriptionPlaceholder')}
                 rows={2}
                 className="bl-milestone__feedback-text"
               />
@@ -1065,7 +1065,7 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
               value={formDueDate}
               onChange={(event) => setFormDueDate(event.target.value)}
               className="bl-milestone__feedback-text"
-              aria-label={t('consultantChange.newDueDate', { defaultValue: 'New due date' })}
+              aria-label={t('consultantChange.newDueDate')}
             />
           )}
           {formType === 'additional_fee' && (
@@ -1082,7 +1082,7 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
           <textarea
             value={formReason}
             onChange={(event) => setFormReason(event.target.value)}
-            placeholder={t('consultantChange.reasonPlaceholder', { defaultValue: 'Why is this change needed? (at least 10 characters)' })}
+            placeholder={t('consultantChange.reasonPlaceholder')}
             rows={2}
             className="bl-milestone__feedback-text"
           />
@@ -1093,12 +1093,12 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
               || (formType === 'additional_fee' && feeAmountMinor(formAmount, feeCurrency) == null)}
             className="bl-milestone__btn-feedback" data-track="ui.478f2e3593.17"
           >
-            {t('consultantChange.submitRequest', { defaultValue: 'Send change request' })}
+            {t('consultantChange.submitRequest')}
           </button>
         </div>
       )}
       {requests.length === 0 && events.length === 0 && (
-        <p className="bl-milestone__note">{t('consultantChange.empty', { defaultValue: 'No changes yet.' })}</p>
+        <p className="bl-milestone__note">{t('consultantChange.empty')}</p>
       )}
       {requests.map((request) => (
         <div key={request.id} className="bl-milestone__card">
@@ -1132,13 +1132,13 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
                 disabled={busy === `approve-${request.id}`}
                 className="bl-milestone__btn-accept" data-track="ui.478f2e3593.18"
               >
-                {t('consultantChange.approve', { defaultValue: 'Approve' })}
+                {t('consultantChange.approve')}
               </button>
               <input
                 type="text"
                 value={rejectReasons[request.id] || ''}
                 onChange={(event) => setRejectReasons((prev) => ({ ...prev, [request.id]: event.target.value }))}
-                placeholder={t('consultantChange.rejectReasonPlaceholder', { defaultValue: 'Reason for declining (required)' })}
+                placeholder={t('consultantChange.rejectReasonPlaceholder')}
                 className="bl-milestone__feedback-text"
               />
               <button
@@ -1147,7 +1147,7 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
                 disabled={busy === `reject-${request.id}` || (rejectReasons[request.id] || '').trim().length < 10}
                 className="bl-milestone__btn-feedback" data-track="ui.478f2e3593.19"
               >
-                {t('consultantChange.reject', { defaultValue: 'Decline' })}
+                {t('consultantChange.reject')}
               </button>
             </div>
           )}
@@ -1158,14 +1158,14 @@ function MilestoneChanges({ session, deliverables, onChanged }) {
               disabled={busy === `withdraw-${request.id}`}
               className="bl-milestone__btn-feedback" data-track="ui.478f2e3593.20"
             >
-              {t('consultantChange.withdraw', { defaultValue: 'Withdraw request' })}
+              {t('consultantChange.withdraw')}
             </button>
           )}
         </div>
       ))}
       {events.length > 0 && (
         <div>
-          <h5 className="bl-milestone__changes-title">{t('consultantChange.history', { defaultValue: 'Change history' })}</h5>
+          <h5 className="bl-milestone__changes-title">{t('consultantChange.history')}</h5>
           <ul className="bl-milestone__list">
             {events.map((event) => (
               <li key={event.id} className="bl-milestone__card-meta">
@@ -1206,7 +1206,7 @@ function MilestoneConfidentiality({ session, deliverables, onChanged }) {
       setParticipants(partRes.data);
       setConfidentiality(confRes.data);
     } catch (err) {
-      setError(err.response?.data?.error || t('consultantConfidentiality.loadError', { defaultValue: 'Could not load confidentiality details.' }));
+      setError(err.response?.data?.error || t('consultantConfidentiality.loadError'));
     }
   }, [session.id, t]);
 
@@ -1222,7 +1222,7 @@ function MilestoneConfidentiality({ session, deliverables, onChanged }) {
       await loadConfidentiality();
       if (onChanged) await onChanged();
     } catch (err) {
-      setError(err.response?.data?.error || t('common.errorUpdating', { defaultValue: 'Could not save that change.' }));
+      setError(err.response?.data?.error || t('common.errorUpdating'));
     } finally {
       setBusy('');
     }
@@ -1241,9 +1241,9 @@ function MilestoneConfidentiality({ session, deliverables, onChanged }) {
     try {
       const { data } = await confidentialityApi.exportClientRecord(session.id);
       downloadEngagementRecord(data, session.id);
-      setNotice(t('consultantConfidentiality.exported', { defaultValue: 'Engagement record downloaded.' }));
+      setNotice(t('consultantConfidentiality.exported'));
     } catch {
-      setError(t('consultantConfidentiality.exportError', { defaultValue: 'Could not export the engagement record.' }));
+      setError(t('consultantConfidentiality.exportError'));
     } finally {
       setBusy('');
     }
@@ -1292,7 +1292,7 @@ function MilestoneConfidentiality({ session, deliverables, onChanged }) {
     <div className="bl-milestone__changes">
       <div className="bl-milestone__actions">
         <h4 className="bl-milestone__changes-title">
-          {t('consultantConfidentiality.title', { defaultValue: 'Confidentiality' })}
+          {t('consultantConfidentiality.title')}
         </h4>
         <button
           type="button"
@@ -1300,13 +1300,13 @@ function MilestoneConfidentiality({ session, deliverables, onChanged }) {
           disabled={busy === 'export'}
           className="bl-milestone__btn-feedback" data-track="ui.478f2e3593.24"
         >
-          {t('consultantConfidentiality.export', { defaultValue: 'Export engagement record' })}
+          {t('consultantConfidentiality.export')}
         </button>
       </div>
       {error && <p role="alert" className="bl-milestone__error">{error}</p>}
       {notice && <p role="status" className="bl-milestone__notice">{notice}</p>}
       <div>
-        <h5 className="bl-milestone__changes-title">{t('consultantConfidentiality.participantsTitle', { defaultValue: 'Participants' })}</h5>
+        <h5 className="bl-milestone__changes-title">{t('consultantConfidentiality.participantsTitle')}</h5>
         <ul className="bl-milestone__list">
           {parties.map((party) => (
             <li key={party.userId} className="bl-milestone__card-meta">
@@ -1318,14 +1318,14 @@ function MilestoneConfidentiality({ session, deliverables, onChanged }) {
         </ul>
         {parties.length === 0 && (
           <p className="bl-milestone__card-meta">
-            {t('consultantConfidentiality.participantsEmpty', { defaultValue: 'Only the client and the consultant are on this engagement.' })}
+            {t('consultantConfidentiality.participantsEmpty')}
           </p>
         )}
       </div>
       <div>
         {pending.length === 0 ? (
           <p className="bl-milestone__card-meta">
-            {t('consultantConfidentiality.ackDone', { defaultValue: 'Everyone on this engagement has acknowledged confidentiality.' })}
+            {t('consultantConfidentiality.ackDone')}
           </p>
         ) : (
           <p className="bl-milestone__card-meta">
@@ -1335,7 +1335,7 @@ function MilestoneConfidentiality({ session, deliverables, onChanged }) {
         {myAck && !myAck.acknowledgedAt && (
           <div className="bl-milestone__feedback-form">
             <p className="bl-milestone__card-meta">
-              {t('consultantConfidentiality.ackStatement', { defaultValue: 'I will keep this engagement\u2019s information confidential and share it only with the people on this engagement.' })}
+              {t('consultantConfidentiality.ackStatement')}
             </p>
             <div>
               <button
@@ -1344,20 +1344,20 @@ function MilestoneConfidentiality({ session, deliverables, onChanged }) {
                 disabled={busy === 'acknowledge'}
                 className="bl-milestone__btn-accept" data-track="ui.478f2e3593.25"
               >
-                {t('consultantConfidentiality.acknowledge', { defaultValue: 'Acknowledge confidentiality' })}
+                {t('consultantConfidentiality.acknowledge')}
               </button>
             </div>
           </div>
         )}
         {myAck && myAck.acknowledgedAt && (
           <p className="bl-milestone__card-meta">
-            {t('consultantConfidentiality.ackYou', { defaultValue: 'You have acknowledged confidentiality.' })}
+            {t('consultantConfidentiality.ackYou')}
           </p>
         )}
       </div>
       {myDocs.length > 0 && (
         <div>
-          <h5 className="bl-milestone__changes-title">{t('consultantDeliverable.attachDocument', { defaultValue: 'Attach a document' })}</h5>
+          <h5 className="bl-milestone__changes-title">{t('consultantDeliverable.attachDocument')}</h5>
           <ul className="bl-milestone__list">
             {myDocs.map((doc) => {
               const visibility = visibilityDrafts[doc.id] || doc.visibility;
@@ -1368,11 +1368,11 @@ function MilestoneConfidentiality({ session, deliverables, onChanged }) {
                   <p className="bl-milestone__card-meta">
                     {t(`consultantConfidentiality.visibility${visibility === 'shared' ? 'Shared' : visibility === 'client_only' ? 'ClientOnly' : visibility === 'consultant_only' ? 'ConsultantOnly' : visibility === 'limited' ? 'Limited' : 'Internal'}`, { defaultValue: visibility.replace(/_/g, ' ') })}
                     {doc.expired ? (
-                      <span>{` • ${t('consultantConfidentiality.docExpired', { defaultValue: 'Access expired' })}`}</span>
+                      <span>{` • ${t('consultantConfidentiality.docExpired')}`}</span>
                     ) : doc.expiresAt ? (
                       <span>{` • ${t('consultantConfidentiality.docExpiry', { defaultValue: 'Access until {{date}}', date: String(doc.expiresAt).slice(0, 10) })}`}</span>
                     ) : (
-                      <span>{` • ${t('consultantConfidentiality.docNoExpiry', { defaultValue: 'No expiry' })}`}</span>
+                      <span>{` • ${t('consultantConfidentiality.docNoExpiry')}`}</span>
                     )}
                   </p>
                   <div className="bl-milestone__actions">
@@ -1380,11 +1380,11 @@ function MilestoneConfidentiality({ session, deliverables, onChanged }) {
                       value={visibility}
                       onChange={(event) => setVisibilityDrafts((prev) => ({ ...prev, [doc.id]: event.target.value }))}
                       className="bl-milestone__select"
-                      aria-label={t('consultantConfidentiality.visibility', { defaultValue: 'Who can see this' })}
+                      aria-label={t('consultantConfidentiality.visibility')}
                     >
-                      <option value="shared">{t('consultantConfidentiality.visibilityShared', { defaultValue: 'Shared with consultant' })}</option>
-                      <option value="client_only">{t('consultantConfidentiality.visibilityClientOnly', { defaultValue: 'Only me' })}</option>
-                      <option value="limited">{t('consultantConfidentiality.visibilityLimited', { defaultValue: 'Named people only' })}</option>
+                      <option value="shared">{t('consultantConfidentiality.visibilityShared')}</option>
+                      <option value="client_only">{t('consultantConfidentiality.visibilityClientOnly')}</option>
+                      <option value="limited">{t('consultantConfidentiality.visibilityLimited')}</option>
                     </select>
                     <input
                       type="date"
@@ -1394,7 +1394,7 @@ function MilestoneConfidentiality({ session, deliverables, onChanged }) {
                         setClearedExpiry((prev) => ({ ...prev, [doc.id]: false }));
                       }}
                       className="bl-milestone__select"
-                      aria-label={t('consultantConfidentiality.setExpiry', { defaultValue: 'Set expiry' })}
+                      aria-label={t('consultantConfidentiality.setExpiry')}
                     />
                     <button
                       type="button"
@@ -1404,7 +1404,7 @@ function MilestoneConfidentiality({ session, deliverables, onChanged }) {
                       }}
                       className="bl-milestone__btn-feedback" data-track="ui.478f2e3593.26"
                     >
-                      {t('consultantConfidentiality.clearExpiry', { defaultValue: 'Clear expiry' })}
+                      {t('consultantConfidentiality.clearExpiry')}
                     </button>
                     <button
                       type="button"
@@ -1412,7 +1412,7 @@ function MilestoneConfidentiality({ session, deliverables, onChanged }) {
                       disabled={busy === `sharing-${doc.id}`}
                       className="bl-milestone__btn-accept" data-track="ui.478f2e3593.27"
                     >
-                      {t('consultantConfidentiality.saveSharing', { defaultValue: 'Save sharing' })}
+                      {t('consultantConfidentiality.saveSharing')}
                     </button>
                   </div>
                   {visibility === 'limited' && (
@@ -1601,7 +1601,7 @@ function DetailModal({ request, onClose }) {
       setAttachments(data?.attachments || []);
       setAttachmentError(null);
     } catch (error) {
-      setAttachmentError(error.response?.data?.error || t('businessLaunchStatus.loadError', { defaultValue: 'Attachments could not be loaded.' }));
+      setAttachmentError(error.response?.data?.error || t('businessLaunchStatus.loadError'));
     }
   }, [request.id, t]);
 
@@ -1622,7 +1622,7 @@ function DetailModal({ request, onClose }) {
       await api.post(`/consulting/business-launch/requests/${encodeURIComponent(request.id)}/attachments`, form);
       await loadAttachments();
     } catch (error) {
-      setAttachmentError(error.response?.data?.error || t('businessLaunchStatus.loadError', { defaultValue: 'Attachment upload failed.' }));
+      setAttachmentError(error.response?.data?.error || t('businessLaunchStatus.loadError'));
     } finally {
       setAttachmentBusy(false);
     }
@@ -1633,7 +1633,7 @@ function DetailModal({ request, onClose }) {
       const { data } = await api.get(`/consulting/business-launch/attachments/${encodeURIComponent(attachment.id)}/download`);
       if (data?.url) window.open(data.url, '_blank', 'noopener,noreferrer');
     } catch (error) {
-      setAttachmentError(error.response?.data?.error || t('businessLaunchStatus.loadError', { defaultValue: 'Attachment download failed.' }));
+      setAttachmentError(error.response?.data?.error || t('businessLaunchStatus.loadError'));
     }
   };
 
@@ -1643,7 +1643,7 @@ function DetailModal({ request, onClose }) {
       await api.delete(`/consulting/business-launch/attachments/${encodeURIComponent(attachment.id)}`);
       await loadAttachments();
     } catch (error) {
-      setAttachmentError(error.response?.data?.error || t('businessLaunchStatus.loadError', { defaultValue: 'Attachment removal failed.' }));
+      setAttachmentError(error.response?.data?.error || t('businessLaunchStatus.loadError'));
     } finally {
       setAttachmentBusy(false);
     }
@@ -1668,7 +1668,7 @@ function DetailModal({ request, onClose }) {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={t('businessLaunchStatus.requestDetails', { defaultValue: 'Request details' })}
+      aria-label={t('businessLaunchStatus.requestDetails')}
       style={{
         position: 'fixed',
         inset: 0,
@@ -1699,7 +1699,7 @@ function DetailModal({ request, onClose }) {
           <div>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', color: '#FBBF24', fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.75rem' }}>
               <Sparkles size={14} />
-              {t('businessLaunchStatus.businessLaunchRequest', { defaultValue: 'Business launch request' })}
+              {t('businessLaunchStatus.businessLaunchRequest')}
             </div>
             <h2 style={{ margin: '0 0 0.55rem', fontSize: '1.7rem', fontWeight: 800, color: 'var(--app-text)' }}>
               {request.business_name || `${request.first_name} ${request.last_name}`}
@@ -1714,7 +1714,7 @@ function DetailModal({ request, onClose }) {
 
           <button
             onClick={onClose}
-            aria-label={t('common.close', { defaultValue: 'Close' })}
+            aria-label={t('common.close')}
             style={{
               width: '42px',
               height: '42px',
@@ -1744,7 +1744,7 @@ function DetailModal({ request, onClose }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
             <div>
               <div style={{ color: 'var(--muted-text)', fontSize: '0.82rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                {t('businessLaunchStatus.progressLabel', { defaultValue: 'Launch progress' })}
+                {t('businessLaunchStatus.progressLabel')}
               </div>
               <div style={{ color: 'var(--app-text)', fontSize: '1.1rem', fontWeight: 700, marginTop: '0.2rem' }}>
                 {summary}
@@ -1768,7 +1768,7 @@ function DetailModal({ request, onClose }) {
               className="bl-attachments"
             >
               <h3 id="business-launch-attachments" className="bl-attachments__title">
-                {t('support.attachments', { defaultValue: 'Attachments' })}
+                {t('support.attachments')}
               </h3>
               <div className="bl-attachments__list">
                 {attachments.map((attachment) => (
@@ -1786,7 +1786,7 @@ function DetailModal({ request, onClose }) {
                     </span>
                   </div>
                 ))}
-                {!attachments.length && !attachmentError && <p className="bl-attachments__empty">{t('support.noAttachments', { defaultValue: 'No attachments yet.' })}</p>}
+                {!attachments.length && !attachmentError && <p className="bl-attachments__empty">{t('support.noAttachments')}</p>}
                 {attachmentError && <p role="alert" className="bl-attachments__error">{attachmentError}</p>}
                 <label className="bl-attachments__upload">
                   <span>{t('businessLaunchAttachments.shareWithConsultant')}</span>
@@ -1809,17 +1809,17 @@ function DetailModal({ request, onClose }) {
               }}
             >
               <h3 style={{ margin: '0 0 0.9rem', fontSize: '0.9rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--muted-text)' }}>
-                {t('businessLaunchStatus.businessInfo', { defaultValue: 'Business Information' })}
+                {t('businessLaunchStatus.businessInfo')}
               </h3>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.8rem' }}>
-                <DetailField icon={Briefcase} label={t('businessLaunchStatus.skill', { defaultValue: 'Skill / Offer' })} value={request.skill_description} />
-                <DetailField icon={Compass} label={t('businessLaunchStatus.targetMarket', { defaultValue: 'Target Market' })} value={request.target_market} />
-                <DetailField icon={Rocket} label={t('businessLaunchStatus.businessName', { defaultValue: 'Business Name' })} value={request.business_name} />
-                <DetailField icon={MapPin} label={t('businessLaunchStatus.location', { defaultValue: 'Location' })} value={[request.operating_state, request.operating_country].filter(Boolean).join(', ') || null} />
-                <DetailField icon={CalendarClock} label={t('businessLaunchStatus.currentPhase', { defaultValue: 'Current Phase' })} value={request.current_phase ? `${request.current_phase} / 25` : null} />
+                <DetailField icon={Briefcase} label={t('businessLaunchStatus.skill')} value={request.skill_description} />
+                <DetailField icon={Compass} label={t('businessLaunchStatus.targetMarket')} value={request.target_market} />
+                <DetailField icon={Rocket} label={t('businessLaunchStatus.businessName')} value={request.business_name} />
+                <DetailField icon={MapPin} label={t('businessLaunchStatus.location')} value={[request.operating_state, request.operating_country].filter(Boolean).join(', ') || null} />
+                <DetailField icon={CalendarClock} label={t('businessLaunchStatus.currentPhase')} value={request.current_phase ? `${request.current_phase} / 25` : null} />
                 <DetailField
                   icon={AlertCircle}
-                  label={t('businessLaunchStatus.urgency', { defaultValue: 'Urgency' })}
+                  label={t('businessLaunchStatus.urgency')}
                   value={
                     request.urgency
                       ? t(
@@ -1842,11 +1842,11 @@ function DetailModal({ request, onClose }) {
                 }}
               >
                 <h3 style={{ margin: '0 0 0.9rem', fontSize: '0.9rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--muted-text)' }}>
-                  {t('businessLaunchStatus.setupItems', { defaultValue: 'Selected Setup Items' })}
+                  {t('businessLaunchStatus.setupItems')}
                 </h3>
                 {request.select_all_chosen ? (
                   <p style={{ margin: 0, color: 'var(--muted-text)' }}>
-                    {t('businessLaunchStatus.allItemsSelected', { defaultValue: 'All available setup items selected' })}
+                    {t('businessLaunchStatus.allItemsSelected')}
                   </p>
                 ) : (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem' }}>
@@ -1881,12 +1881,12 @@ function DetailModal({ request, onClose }) {
               }}
             >
               <h3 style={{ margin: '0 0 0.9rem', fontSize: '0.9rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--muted-text)' }}>
-                {t('businessLaunchStatus.timeline', { defaultValue: 'Timeline' })}
+                {t('businessLaunchStatus.timeline')}
               </h3>
               <div style={{ display: 'grid', gap: '0.8rem' }}>
-                <DetailField icon={CalendarClock} label={t('businessLaunchStatus.submitted', { defaultValue: 'Submitted' })} value={fmtDateTime(request.created_at)} />
+                <DetailField icon={CalendarClock} label={t('businessLaunchStatus.submitted')} value={fmtDateTime(request.created_at)} />
                 {request.updated_at && request.updated_at !== request.created_at ? (
-                  <DetailField icon={FileStack} label={t('businessLaunchStatus.lastUpdated', { defaultValue: 'Last Updated' })} value={fmtDateTime(request.updated_at)} />
+                  <DetailField icon={FileStack} label={t('businessLaunchStatus.lastUpdated')} value={fmtDateTime(request.updated_at)} />
                 ) : null}
               </div>
             </section>
@@ -1917,7 +1917,7 @@ function DetailModal({ request, onClose }) {
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginBottom: '0.7rem', color: '#FDBA74', fontSize: '0.82rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                 <ShieldCheck size={14} />
-                {t('businessLaunchStatus.support', { defaultValue: 'Support' })}
+                {t('businessLaunchStatus.support')}
               </div>
               <p style={{ margin: '0 0 0.8rem', color: 'var(--muted-text)', lineHeight: 1.6 }}>
                 {t('businessLaunchStatus.contactSupportInApp')}{' '}
@@ -1937,7 +1937,7 @@ function DetailModal({ request, onClose }) {
                     fontSize: '0.88rem',
                   }}
                 >
-                  {t('businessLaunchStatus.openConsultingWorkspace', { defaultValue: 'Open consulting workspace' })} <ArrowRight size={14} />
+                  {t('businessLaunchStatus.openConsultingWorkspace')} <ArrowRight size={14} />
                 </Link>
                 <Link
                   to="/consulting-intake"
@@ -1950,7 +1950,7 @@ function DetailModal({ request, onClose }) {
                     fontSize: '0.88rem',
                   }}
                 >
-                  {t('businessLaunchStatus.submitNewIntake', { defaultValue: 'Submit a new intake form' })} <ArrowRight size={14} />
+                  {t('businessLaunchStatus.submitNewIntake')} <ArrowRight size={14} />
                 </Link>
               </div>
             </section>
@@ -1999,7 +1999,7 @@ export default function BusinessLaunchStatusPage() {
       const { data } = await api.get('/consulting/business-launch/my-requests');
       setRequests(Array.isArray(data) ? data : []);
     } catch (e) {
-      setError(e.response?.data?.error || e.message || t('businessLaunchStatus.loadError', { defaultValue: 'Failed to load launch requests.' }));
+      setError(e.response?.data?.error || e.message || t('businessLaunchStatus.loadError'));
       setRequests([]);
     } finally {
       setLoading(false);
@@ -2018,7 +2018,7 @@ export default function BusinessLaunchStatusPage() {
     event.preventDefault();
     const email = emailQuery.trim();
     if (!email) {
-      toast.error(t('businessLaunchStatus.enterEmail', { defaultValue: 'Please enter an email address to search' }));
+      toast.error(t('businessLaunchStatus.enterEmail'));
       return;
     }
     setSearching(true);
@@ -2029,7 +2029,7 @@ export default function BusinessLaunchStatusPage() {
       });
       setRequests(Array.isArray(data) ? data : []);
       if (Array.isArray(data) && data.length === 0) {
-        toast(t('businessLaunchStatus.noRequests', { defaultValue: 'No intake forms found for this email' }));
+        toast(t('businessLaunchStatus.noRequests'));
       }
     } catch (err) {
       const msg =
@@ -2065,8 +2065,8 @@ export default function BusinessLaunchStatusPage() {
   return (
     <PageShell>
       <PageMeta
-        title={t('businessLaunchStatus.trackYourBusiness', { defaultValue: 'Track Your Business Launch' })}
-        description={t('businessLaunchStatus.checkStatus', { defaultValue: 'Check the status of your intake form and upcoming milestones' })}
+        title={t('businessLaunchStatus.trackYourBusiness')}
+        description={t('businessLaunchStatus.checkStatus')}
       />
 
       <div
@@ -2092,13 +2092,13 @@ export default function BusinessLaunchStatusPage() {
               <div>
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', color: '#A5B4FC', fontSize: '0.78rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.9rem' }}>
                   <Rocket size={15} />
-                  {t('businessLaunchStatus.launchCommandCenter', { defaultValue: 'Launch command center' })}
+                  {t('businessLaunchStatus.launchCommandCenter')}
                 </div>
                 <h1 style={{ margin: '0 0 0.6rem', fontSize: 'clamp(2.2rem, 4vw, 4rem)', lineHeight: 0.95, fontWeight: 800, letterSpacing: '-0.04em' }}>
-                  {t('businessLaunchStatus.trackYourBusiness', { defaultValue: 'Track Your Business Launch' })}
+                  {t('businessLaunchStatus.trackYourBusiness')}
                 </h1>
                 <p style={{ margin: '0 0 1.15rem', color: 'var(--muted-text)', fontSize: '1.03rem', lineHeight: 1.65, maxWidth: '52rem' }}>
-                  {t('businessLaunchStatus.checkStatus', { defaultValue: 'Check the status of your intake form and upcoming milestones' })}
+                  {t('businessLaunchStatus.checkStatus')}
                 </p>
 
                 <form
@@ -2127,10 +2127,10 @@ export default function BusinessLaunchStatusPage() {
                       id="bls-email-search"
                       type="email"
                       autoComplete="email"
-                      aria-label={t('businessLaunchStatus.emailPlaceholder', { defaultValue: 'Enter your email address' })}
+                      aria-label={t('businessLaunchStatus.emailPlaceholder')}
                       value={emailQuery}
                       onChange={(event) => setEmailQuery(event.target.value)}
-                      placeholder={t('businessLaunchStatus.emailPlaceholder', { defaultValue: 'Enter your email address' })}
+                      placeholder={t('businessLaunchStatus.emailPlaceholder')}
                       style={{
                         width: '100%',
                         minWidth: 0,
@@ -2160,8 +2160,8 @@ export default function BusinessLaunchStatusPage() {
                   >
                     <Search size={16} />
                     {searching
-                      ? t('common.loading', { defaultValue: 'Loading…' })
-                      : t('businessLaunchStatus.search', { defaultValue: 'Check Status' })}
+                      ? t('common.loading')
+                      : t('businessLaunchStatus.search')}
                   </button>
                   <button
                     type="button"
@@ -2177,7 +2177,7 @@ export default function BusinessLaunchStatusPage() {
                       cursor: loading ? 'wait' : 'pointer',
                     }} data-track="ui.478f2e3593.6"
                   >
-                    {t('common.retry', { defaultValue: 'Retry' })}
+                    {t('common.retry')}
                   </button>
                 </form>
 
@@ -2199,12 +2199,12 @@ export default function BusinessLaunchStatusPage() {
                 }}
               >
                 <div style={{ color: '#FBBF24', fontSize: '0.78rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                  {t('businessLaunchStatus.whatThisPageGivesYou', { defaultValue: 'What this page gives you' })}
+                  {t('businessLaunchStatus.whatThisPageGivesYou')}
                 </div>
                 <div style={{ display: 'grid', gap: '0.7rem' }}>
                   <div style={{ border: '1px solid rgba(148,163,184,0.12)', borderRadius: '18px', padding: '0.85rem', background: 'rgba(255,255,255,0.02)' }}>
                     <div style={{ fontSize: '0.88rem', fontWeight: 700, marginBottom: '0.25rem' }}>
-                      {t('businessLaunchStatus.featureOneTitle', { defaultValue: 'See the real launch stage' })}
+                      {t('businessLaunchStatus.featureOneTitle')}
                     </div>
                     <div style={{ color: 'var(--muted-text)', fontSize: '0.84rem', lineHeight: 1.5 }}>
                       {t('businessLaunchStatus.featureOneBody', {
@@ -2215,7 +2215,7 @@ export default function BusinessLaunchStatusPage() {
                   </div>
                   <div style={{ border: '1px solid rgba(148,163,184,0.12)', borderRadius: '18px', padding: '0.85rem', background: 'rgba(255,255,255,0.02)' }}>
                     <div style={{ fontSize: '0.88rem', fontWeight: 700, marginBottom: '0.25rem' }}>
-                      {t('businessLaunchStatus.featureTwoTitle', { defaultValue: 'Review intake details' })}
+                      {t('businessLaunchStatus.featureTwoTitle')}
                     </div>
                     <div style={{ color: 'var(--muted-text)', fontSize: '0.84rem', lineHeight: 1.5 }}>
                       {t('businessLaunchStatus.featureTwoBody', {
@@ -2226,7 +2226,7 @@ export default function BusinessLaunchStatusPage() {
                   </div>
                   <div style={{ border: '1px solid rgba(148,163,184,0.12)', borderRadius: '18px', padding: '0.85rem', background: 'rgba(255,255,255,0.02)' }}>
                     <div style={{ fontSize: '0.88rem', fontWeight: 700, marginBottom: '0.25rem' }}>
-                      {t('businessLaunchStatus.featureThreeTitle', { defaultValue: 'Know the next action' })}
+                      {t('businessLaunchStatus.featureThreeTitle')}
                     </div>
                     <div style={{ color: 'var(--muted-text)', fontSize: '0.84rem', lineHeight: 1.5 }}>
                       {t('businessLaunchStatus.featureThreeBody', {
@@ -2240,15 +2240,15 @@ export default function BusinessLaunchStatusPage() {
           </section>
 
           <section style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '0.85rem', marginTop: '1rem' }}>
-            <StatCard icon={FileStack} label={t('businessLaunchStatus.requestsFound', { defaultValue: 'Requests found' })} value={stats.total} tint="#A5B4FC" />
-            <StatCard icon={Rocket} label={t('businessLaunchStatus.inMotion', { defaultValue: 'In motion' })} value={stats.inMotion} tint="#38BDF8" />
-            <StatCard icon={CheckCircle2} label={t('businessLaunchStatus.completedLabel', { defaultValue: 'Completed' })} value={stats.completed} tint="#34D399" />
-            <StatCard icon={Compass} label={t('businessLaunchStatus.averageProgress', { defaultValue: 'Average progress' })} value={`${stats.avg}%`} tint="#FBBF24" />
+            <StatCard icon={FileStack} label={t('businessLaunchStatus.requestsFound')} value={stats.total} tint="#A5B4FC" />
+            <StatCard icon={Rocket} label={t('businessLaunchStatus.inMotion')} value={stats.inMotion} tint="#38BDF8" />
+            <StatCard icon={CheckCircle2} label={t('businessLaunchStatus.completedLabel')} value={stats.completed} tint="#34D399" />
+            <StatCard icon={Compass} label={t('businessLaunchStatus.averageProgress')} value={`${stats.avg}%`} tint="#FBBF24" />
           </section>
 
           {loading ? (
             <div style={{ marginTop: '1.5rem', color: 'var(--muted-text)' }}>
-              {t('common.loading', { defaultValue: 'Loading…' })}
+              {t('common.loading')}
             </div>
           ) : requests.length === 0 ? (
             <section
@@ -2265,7 +2265,7 @@ export default function BusinessLaunchStatusPage() {
                 <Rocket size={26} />
               </div>
               <h2 style={{ margin: '0 0 0.6rem', fontSize: '1.5rem', fontWeight: 800 }}>
-                {t('businessLaunchStatus.noRequests', { defaultValue: 'No intake forms found for this email' })}
+                {t('businessLaunchStatus.noRequests')}
               </h2>
               <p style={{ margin: '0 auto 1.2rem', maxWidth: '40rem', color: 'var(--muted-text)', lineHeight: 1.65 }}>
                 {t('businessLaunchStatus.noRequestsHelper', {
@@ -2287,7 +2287,7 @@ export default function BusinessLaunchStatusPage() {
                   textDecoration: 'none',
                 }}
               >
-                {t('businessLaunchStatus.startLaunch', { defaultValue: 'Start Your Business Launch →' })}
+                {t('businessLaunchStatus.startLaunch')}
               </Link>
             </section>
           ) : (
@@ -2316,7 +2316,7 @@ export default function BusinessLaunchStatusPage() {
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', color: '#FBBF24', fontSize: '0.78rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.85rem' }}>
                     <ShieldCheck size={14} />
-                    {t('businessLaunchStatus.needHelp', { defaultValue: 'Need help?' })}
+                    {t('businessLaunchStatus.needHelp')}
                   </div>
                   <p style={{ margin: '0 0 0.9rem', color: 'var(--muted-text)', lineHeight: 1.65 }}>
                     {t('businessLaunchStatus.needHelpBody', {
@@ -2349,14 +2349,14 @@ export default function BusinessLaunchStatusPage() {
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', color: '#38BDF8', fontSize: '0.78rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.85rem' }}>
                     <Briefcase size={14} />
-                    {t('businessLaunchStatus.relatedWorkspaces', { defaultValue: 'Related workspaces' })}
+                    {t('businessLaunchStatus.relatedWorkspaces')}
                   </div>
                   <div style={{ display: 'grid', gap: '0.7rem' }}>
                     <Link to="/consulting" style={{ color: 'var(--app-text)', fontWeight: 700, textDecoration: 'none' }}>
-                      {t('businessLaunchStatus.openConsultingWorkspace', { defaultValue: 'Open consulting workspace' })} →
+                      {t('businessLaunchStatus.openConsultingWorkspace')} →
                     </Link>
                     <Link to="/consulting-intake" style={{ color: 'var(--app-text)', fontWeight: 700, textDecoration: 'none' }}>
-                      {t('businessLaunchStatus.submitNewIntake', { defaultValue: 'Submit a new intake form' })} →
+                      {t('businessLaunchStatus.submitNewIntake')} →
                     </Link>
                   </div>
                 </div>
@@ -2371,13 +2371,13 @@ export default function BusinessLaunchStatusPage() {
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', color: '#A5B4FC', fontSize: '0.78rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0.85rem' }}>
                     <Compass size={14} />
-                    {t('businessLaunchStatus.processSnapshot', { defaultValue: 'Process snapshot' })}
+                    {t('businessLaunchStatus.processSnapshot')}
                   </div>
                   <div style={{ display: 'grid', gap: '0.7rem', color: 'var(--muted-text)', fontSize: '0.9rem', lineHeight: 1.6 }}>
-                    <div>{t('businessLaunchStatus.processSnapshotStep1', { defaultValue: '1. Intake review and package confirmation' })}</div>
-                    <div>{t('businessLaunchStatus.processSnapshotStep2', { defaultValue: '2. Kickoff scheduling and prep' })}</div>
-                    <div>{t('businessLaunchStatus.processSnapshotStep3', { defaultValue: '3. Setup execution and milestone updates' })}</div>
-                    <div>{t('businessLaunchStatus.processSnapshotStep4', { defaultValue: '4. Final handoff and launch readiness' })}</div>
+                    <div>{t('businessLaunchStatus.processSnapshotStep1')}</div>
+                    <div>{t('businessLaunchStatus.processSnapshotStep2')}</div>
+                    <div>{t('businessLaunchStatus.processSnapshotStep3')}</div>
+                    <div>{t('businessLaunchStatus.processSnapshotStep4')}</div>
                   </div>
                 </div>
               </aside>
@@ -2386,7 +2386,7 @@ export default function BusinessLaunchStatusPage() {
 
           <div style={{ marginTop: '1.2rem', textAlign: 'center' }}>
             <p style={{ margin: '0 0 0.75rem', color: 'var(--muted-text)', fontSize: '0.95rem' }}>
-              {t('businessLaunchStatus.wantAnother', { defaultValue: 'Want to start another business?' })}
+              {t('businessLaunchStatus.wantAnother')}
             </p>
             <Link
               to="/consulting-intake"
@@ -2399,7 +2399,7 @@ export default function BusinessLaunchStatusPage() {
                 textDecoration: 'none',
               }}
             >
-              {t('businessLaunchStatus.submitNew', { defaultValue: 'Submit a New Intake Form' })}
+              {t('businessLaunchStatus.submitNew')}
               <ArrowRight size={14} />
             </Link>
           </div>

@@ -97,7 +97,7 @@ export default function DirectServiceAreas() {
   const findZipCoordinates = async () => {
     const zipCode = form.anchorZip.trim();
     if (!/^\d{5}$/.test(zipCode)) {
-      toast.error(t('directCatalogAdmin.enterFiveDigitZip', { defaultValue: 'Enter a five-digit ZIP code first.' }));
+      toast.error(t('directCatalogAdmin.enterFiveDigitZip'));
       return;
     }
     setLocating(true);
@@ -112,7 +112,7 @@ export default function DirectServiceAreas() {
       }));
       toast.success(t('directCatalogAdmin.coordinatesFound', { defaultValue: 'Coordinates found for {{label}}.', label: location.label || zipCode }));
     } catch (error) {
-      toast.error(error.response?.data?.error || t('directCatalogAdmin.couldNotFindZip', { defaultValue: 'Could not find that ZIP code.' }));
+      toast.error(error.response?.data?.error || t('directCatalogAdmin.couldNotFindZip'));
     } finally {
       setLocating(false);
     }
@@ -135,7 +135,7 @@ export default function DirectServiceAreas() {
       notes: form.notes.trim() || null,
     };
     if (!payload.label || !/^\d{5}$/.test(payload.anchorZip) || !Number.isFinite(payload.anchorLat) || !Number.isFinite(payload.anchorLng) || !Number.isFinite(payload.radiusMiles) || payload.radiusMiles <= 0) {
-      toast.error(t('directCatalogAdmin.areaValidationError', { defaultValue: 'Add a label, valid ZIP, map coordinates, and a positive radius.' }));
+      toast.error(t('directCatalogAdmin.areaValidationError'));
       return;
     }
 
@@ -148,10 +148,10 @@ export default function DirectServiceAreas() {
       setAreas((current) => editingId
         ? current.map((area) => area.id === editingId ? saved : area)
         : [...current, saved]);
-      toast.success(editingId ? t('directCatalogAdmin.serviceAreaUpdated', { defaultValue: 'Service area updated.' }) : t('directCatalogAdmin.serviceAreaAdded', { defaultValue: 'Service area added.' }));
+      toast.success(editingId ? t('directCatalogAdmin.serviceAreaUpdated') : t('directCatalogAdmin.serviceAreaAdded'));
       resetForm();
     } catch (error) {
-      toast.error(error.response?.data?.error || t('directCatalogAdmin.couldNotSaveServiceArea', { defaultValue: 'Could not save the service area.' }));
+      toast.error(error.response?.data?.error || t('directCatalogAdmin.couldNotSaveServiceArea'));
     } finally {
       setSaving(false);
     }
@@ -163,14 +163,14 @@ export default function DirectServiceAreas() {
         <div className="flex items-start gap-3">
           <div className="rounded-xl bg-orange-500/10 p-2 text-fg-orange-muted"><MapPinned size={22} /></div>
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('directCatalogAdmin.serviceAreasTitle', { defaultValue: 'Direct service areas' })}</h1>
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-fg-gray dark:text-gray-400">{t('directCatalogAdmin.serviceAreasSubtitle', { defaultValue: 'Manage the active locations and radius used by the public Direct coverage checker and quote intake.' })}</p>
-            <Link to={adminRoute('markets').path} className="mt-2 inline-block text-sm font-medium text-fg-orange hover:text-fg-orange-strong">{t('directCatalogAdmin.marketsLink', { defaultValue: 'Manage market ZIP codes' })}</Link>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('directCatalogAdmin.serviceAreasTitle')}</h1>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-fg-gray dark:text-gray-400">{t('directCatalogAdmin.serviceAreasSubtitle')}</p>
+            <Link to={adminRoute('markets').path} className="mt-2 inline-block text-sm font-medium text-fg-orange hover:text-fg-orange-strong">{t('directCatalogAdmin.marketsLink')}</Link>
           </div>
         </div>
         <div className="flex gap-2">
           <button type="button" onClick={loadAreas} disabled={loading} aria-label={t('common.refresh')} className="inline-flex items-center gap-2 rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:border-gray-500 hover:text-gray-900 dark:hover:text-white disabled:opacity-85">
-            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> {t('directCatalogAdmin.refresh', { defaultValue: 'Refresh' })}
+            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> {t('directCatalogAdmin.refresh')}
           </button>
         </div>
       </div>
@@ -179,38 +179,38 @@ export default function DirectServiceAreas() {
         <form onSubmit={saveArea} className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
           <div className="mb-5 flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{editingId ? t('directCatalogAdmin.editServiceArea', { defaultValue: 'Edit service area' }) : t('directCatalogAdmin.addServiceArea', { defaultValue: 'Add service area' })}</h2>
-              <p className="mt-1 text-sm text-fg-gray-muted">{t('directCatalogAdmin.zipLookupHint', { defaultValue: 'A ZIP lookup fills the map coordinates for you.' })}</p>
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{editingId ? t('directCatalogAdmin.editServiceArea') : t('directCatalogAdmin.addServiceArea')}</h2>
+              <p className="mt-1 text-sm text-fg-gray-muted">{t('directCatalogAdmin.zipLookupHint')}</p>
             </div>
-            {editingId && <button type="button" onClick={resetForm} className="inline-flex items-center gap-1 text-sm text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"><X size={15} /> {t('directCatalogAdmin.cancel', { defaultValue: 'Cancel' })}</button>}
+            {editingId && <button type="button" onClick={resetForm} className="inline-flex items-center gap-1 text-sm text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white"><X size={15} /> {t('directCatalogAdmin.cancel')}</button>}
           </div>
           <div className="space-y-4">
-            <Field label={t('directCatalogAdmin.areaNameLabel', { defaultValue: 'Area name' })} hint={t('directCatalogAdmin.areaNameHint', { defaultValue: 'Example: Dayton, OH' })}>
-              <Input value={form.label} onChange={(event) => updateForm('label', event.target.value)} placeholder={t('directCatalogAdmin.areaNamePlaceholder', { defaultValue: 'Dayton, OH' })} required />
+            <Field label={t('directCatalogAdmin.areaNameLabel')} hint={t('directCatalogAdmin.areaNameHint')}>
+              <Input value={form.label} onChange={(event) => updateForm('label', event.target.value)} placeholder={t('directCatalogAdmin.areaNamePlaceholder')} required />
             </Field>
-            <Field label={t('directCatalogAdmin.anchorZipLabel', { defaultValue: 'Anchor ZIP code' })} hint={t('directCatalogAdmin.anchorZipHint', { defaultValue: 'The center point used for distance checks.' })}>
+            <Field label={t('directCatalogAdmin.anchorZipLabel')} hint={t('directCatalogAdmin.anchorZipHint')}>
               <div className="flex gap-2">
-                <Input value={form.anchorZip} onChange={(event) => updateForm('anchorZip', event.target.value.replace(/\D/g, '').slice(0, 5))} inputMode="numeric" placeholder={t('directCatalogAdmin.anchorZipPlaceholder', { defaultValue: '45402' })} required />
+                <Input value={form.anchorZip} onChange={(event) => updateForm('anchorZip', event.target.value.replace(/\D/g, '').slice(0, 5))} inputMode="numeric" placeholder={t('directCatalogAdmin.anchorZipPlaceholder')} required />
                 <button type="button" onClick={findZipCoordinates} disabled={locating} className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-gray-200 dark:bg-gray-700 px-3 text-sm font-semibold text-gray-900 dark:text-white hover:bg-surf-gray-600 disabled:opacity-85">
-                  {locating ? <Loader2 size={15} className="animate-spin" /> : <MapPinned size={15} />} {t('directCatalogAdmin.findZip', { defaultValue: 'Find ZIP' })}
+                  {locating ? <Loader2 size={15} className="animate-spin" /> : <MapPinned size={15} />} {t('directCatalogAdmin.findZip')}
                 </button>
               </div>
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={t('directCatalogAdmin.latitudeLabel', { defaultValue: 'Latitude' })}><Input value={form.anchorLat} onChange={(event) => updateForm('anchorLat', event.target.value)} type="number" step="any" placeholder="39.7589" required /></Field>
-              <Field label={t('directCatalogAdmin.longitudeLabel', { defaultValue: 'Longitude' })}><Input value={form.anchorLng} onChange={(event) => updateForm('anchorLng', event.target.value)} type="number" step="any" placeholder="-84.1916" required /></Field>
+              <Field label={t('directCatalogAdmin.latitudeLabel')}><Input value={form.anchorLat} onChange={(event) => updateForm('anchorLat', event.target.value)} type="number" step="any" placeholder="39.7589" required /></Field>
+              <Field label={t('directCatalogAdmin.longitudeLabel')}><Input value={form.anchorLng} onChange={(event) => updateForm('anchorLng', event.target.value)} type="number" step="any" placeholder="-84.1916" required /></Field>
             </div>
-            <Field label={t('directCatalogAdmin.radiusMilesLabel', { defaultValue: 'Radius in miles' })} hint={t('directCatalogAdmin.radiusMilesHint', { defaultValue: 'Only locations inside this radius are considered available.' })}>
+            <Field label={t('directCatalogAdmin.radiusMilesLabel')} hint={t('directCatalogAdmin.radiusMilesHint')}>
               <Input value={form.radiusMiles} onChange={(event) => updateForm('radiusMiles', event.target.value)} type="number" min="1" step="0.1" required />
             </Field>
-            <Field label={t('directCatalogAdmin.internalNotesLabel', { defaultValue: 'Internal notes' })}><textarea value={form.notes} onChange={(event) => updateForm('notes', event.target.value)} rows={3} className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:ring-1 focus:ring-line-orange-500" placeholder={t('directCatalogAdmin.notesPlaceholder', { defaultValue: 'Dispatch notes or launch context' })} /></Field>
+            <Field label={t('directCatalogAdmin.internalNotesLabel')}><textarea value={form.notes} onChange={(event) => updateForm('notes', event.target.value)} rows={3} className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-3 py-2.5 text-sm text-gray-900 dark:text-white outline-none placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:ring-1 focus:ring-line-orange-500" placeholder={t('directCatalogAdmin.notesPlaceholder')} /></Field>
             <label className="flex items-center gap-3 rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-950/50 p-3 text-sm text-gray-700 dark:text-gray-300">
               <input type="checkbox" checked={form.active} onChange={(event) => updateForm('active', event.target.checked)} className="h-4 w-4 accent-orange-500" />
-              {t('directCatalogAdmin.activeOnPublicChecker', { defaultValue: 'Active on the public coverage checker' })}
+              {t('directCatalogAdmin.activeOnPublicChecker')}
             </label>
             <button type="submit" disabled={saving} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-solid-orange px-4 py-3 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85">
               {saving ? <Loader2 size={16} className="animate-spin" /> : editingId ? <Check size={16} /> : <Plus size={16} />}
-              {editingId ? t('directCatalogAdmin.saveChanges', { defaultValue: 'Save changes' }) : t('directCatalogAdmin.addServiceArea', { defaultValue: 'Add service area' })}
+              {editingId ? t('directCatalogAdmin.saveChanges') : t('directCatalogAdmin.addServiceArea')}
             </button>
           </div>
         </form>
@@ -218,8 +218,8 @@ export default function DirectServiceAreas() {
         <section className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
           <div className="mb-5 flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('directCatalogAdmin.configuredCoverage', { defaultValue: 'Configured coverage' })}</h2>
-              <p className="mt-1 text-sm text-fg-gray-muted">{t('directCatalogAdmin.configuredCoverageSub', { defaultValue: 'Inactive areas stay available for future relaunches but do not affect customers.' })}</p>
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{t('directCatalogAdmin.configuredCoverage')}</h2>
+              <p className="mt-1 text-sm text-fg-gray-muted">{t('directCatalogAdmin.configuredCoverageSub')}</p>
             </div>
             <span className="rounded-full border border-gray-300 dark:border-gray-700 px-3 py-1 text-xs font-semibold text-gray-700 dark:text-gray-300">{t('directCatalogAdmin.activeCount', { defaultValue: '{{count}} active', count: areas.filter((area) => area.active).length })}</span>
           </div>
@@ -231,14 +231,14 @@ export default function DirectServiceAreas() {
               onQueryChange={setQuery}
               onSelect={(item) => setQuery(item.title || '')}
               recentsKey="oxsteed_admin_direct_service_areas_search_recents"
-              placeholder={t('directCatalogAdmin.searchAreaPlaceholder', { defaultValue: 'Search area name or ZIP' })}
-              ariaLabel={t('directCatalogAdmin.searchAreasAria', { defaultValue: 'Search configured service areas' })}
+              placeholder={t('directCatalogAdmin.searchAreaPlaceholder')}
+              ariaLabel={t('directCatalogAdmin.searchAreasAria')}
               className="sd-admin-dark"
             />
-            <select value={activeFilter} onChange={(event) => setActiveFilter(event.target.value)} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-3 py-2.5 text-sm text-gray-700 dark:text-gray-300 outline-none focus:border-line-orange-500" aria-label={t('directCatalogAdmin.filterAreasAria', { defaultValue: 'Filter service areas' })}>
-              <option value="all">{t('directCatalogAdmin.allAreas', { defaultValue: 'All areas' })}</option>
-              <option value="active">{t('directCatalogAdmin.activeOnly', { defaultValue: 'Active only' })}</option>
-              <option value="inactive">{t('directCatalogAdmin.inactiveOnly', { defaultValue: 'Inactive only' })}</option>
+            <select value={activeFilter} onChange={(event) => setActiveFilter(event.target.value)} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-3 py-2.5 text-sm text-gray-700 dark:text-gray-300 outline-none focus:border-line-orange-500" aria-label={t('directCatalogAdmin.filterAreasAria')}>
+              <option value="all">{t('directCatalogAdmin.allAreas')}</option>
+              <option value="active">{t('directCatalogAdmin.activeOnly')}</option>
+              <option value="inactive">{t('directCatalogAdmin.inactiveOnly')}</option>
             </select>
           </div>
           {loading && areas.length === 0 ? (
@@ -246,9 +246,9 @@ export default function DirectServiceAreas() {
           ) : error ? (
             <AdminErrorState onRetry={reload} />
           ) : areas.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-gray-300 dark:border-gray-700 p-8 text-center text-sm text-fg-gray-muted">{t('directCatalogAdmin.noServiceAreas', { defaultValue: 'No service areas configured.' })}</div>
+            <div className="rounded-lg border border-dashed border-gray-300 dark:border-gray-700 p-8 text-center text-sm text-fg-gray-muted">{t('directCatalogAdmin.noServiceAreas')}</div>
           ) : visibleAreas.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-gray-300 dark:border-gray-700 p-8 text-center text-sm text-fg-gray-muted">{t('directCatalogAdmin.noAreasMatchView', { defaultValue: 'No service areas match this view.' })}</div>
+            <div className="rounded-lg border border-dashed border-gray-300 dark:border-gray-700 p-8 text-center text-sm text-fg-gray-muted">{t('directCatalogAdmin.noAreasMatchView')}</div>
           ) : (
             <div className="space-y-3">
               {visibleAreas.map((area) => (
@@ -262,7 +262,7 @@ export default function DirectServiceAreas() {
                       <p className="mt-1 text-sm text-fg-gray dark:text-gray-400">{t('directCatalogAdmin.areaZipRadius', { defaultValue: 'ZIP {{zip}}, {{radius}} mile radius', zip: area.anchorZip, radius: String(area.radiusMiles) })}</p>
                       <p className="mt-1 text-xs text-fg-gray">{t('directCatalogAdmin.centerCoords', { defaultValue: 'Center: {{lat}}, {{lng}}', lat: String(area.lat ?? ''), lng: String(area.lng ?? '') })}</p>
                     </div>
-                    <button type="button" onClick={() => { setEditingId(area.id); setForm(formFromArea(area)); }} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:border-line-orange-500/85 hover:text-gray-900 dark:hover:text-white"><Pencil size={14} /> {t('directCatalogAdmin.editWord', { defaultValue: 'Edit' })}</button>
+                    <button type="button" onClick={() => { setEditingId(area.id); setForm(formFromArea(area)); }} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:border-line-orange-500/85 hover:text-gray-900 dark:hover:text-white"><Pencil size={14} /> {t('directCatalogAdmin.editWord')}</button>
                   </div>
                   {area.notes && <p className="mt-3 border-t border-gray-200 dark:border-gray-800 pt-3 text-sm leading-5 text-fg-gray-muted">{area.notes}</p>}
                 </article>

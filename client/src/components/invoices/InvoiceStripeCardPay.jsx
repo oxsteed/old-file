@@ -31,20 +31,20 @@ function InvoiceCardForm({ clientSecret, amountCents, invoiceId, paymentIntentId
         payment_method: { card: elements.getElement(CardElement) },
       });
       if (error) {
-        setCardError(error.message || t('invoices.stripeCardPayError', { defaultValue: 'Card payment failed' }));
+        setCardError(error.message || t('invoices.stripeCardPayError'));
         return;
       }
       if (!paymentIntent || paymentIntent.status !== 'succeeded') {
-        setCardError(t('invoices.stripeCardPayError', { defaultValue: 'Card payment failed' }));
+        setCardError(t('invoices.stripeCardPayError'));
         return;
       }
       await invoicesApi.confirmInvoiceCardPayment(invoiceId, { paymentIntentId });
-      toast.success(t('invoices.stripeCardPaySuccess', { defaultValue: 'Invoice paid by card' }));
+      toast.success(t('invoices.stripeCardPaySuccess'));
       onPaid?.();
     } catch (err) {
       const message = err.response?.data?.error
         || err.response?.data?.message
-        || t('invoices.stripeCardPayError', { defaultValue: 'Card payment failed' });
+        || t('invoices.stripeCardPayError');
       setCardError(message);
     } finally {
       setSubmitting(false);
@@ -56,7 +56,7 @@ function InvoiceCardForm({ clientSecret, amountCents, invoiceId, paymentIntentId
   return (
     <form className="invoice-stripe-card-pay-form" onSubmit={submit} data-track="ui.893f3d0d3e.1">
       <label className="invoice-stripe-card-label">
-        <span>{t('invoices.stripeCardDetails', { defaultValue: 'Card details' })}</span>
+        <span>{t('invoices.stripeCardDetails')}</span>
         <div className="invoice-stripe-card-element">
           <CardElement options={{ style: { base: { fontSize: '16px' } } }} />
         </div>
@@ -66,7 +66,7 @@ function InvoiceCardForm({ clientSecret, amountCents, invoiceId, paymentIntentId
         {submitting ? (
           <>
             <Loader2 className="invoice-spin" size={18} aria-hidden="true" />
-            {t('invoices.stripeCardPayProcessing', { defaultValue: 'Processing…' })}
+            {t('invoices.stripeCardPayProcessing')}
           </>
         ) : (
           t('invoices.stripeCardPayCta', {
@@ -136,7 +136,7 @@ export default function InvoiceStripeCardPay({ invoiceId, balanceCents: balanceC
         if (!cancelled) {
           setIntentError(
             err.response?.data?.error
-            || t('invoices.stripeCardPayError', { defaultValue: 'Card payment failed' }),
+            || t('invoices.stripeCardPayError'),
           );
         }
       }
@@ -154,7 +154,7 @@ export default function InvoiceStripeCardPay({ invoiceId, balanceCents: balanceC
     <div className={`invoice-stripe-card-pay ${className}`.trim()}>
       <div className="invoice-stripe-card-pay-header">
         <CreditCard size={20} aria-hidden="true" />
-        <h3>{t('invoices.stripeCardPayTitle', { defaultValue: 'Pay by card' })}</h3>
+        <h3>{t('invoices.stripeCardPayTitle')}</h3>
       </div>
       <p className="invoice-stripe-card-pay-body">
         {t('invoices.stripeCardPayBody', {
@@ -177,7 +177,7 @@ export default function InvoiceStripeCardPay({ invoiceId, balanceCents: balanceC
       {!intent?.clientSecret && !intentError && (
         <p className="invoice-stripe-card-loading">
           <Loader2 className="invoice-spin" size={18} aria-hidden="true" />
-          {t('invoices.stripeCardPayLoading', { defaultValue: 'Preparing card checkout…' })}
+          {t('invoices.stripeCardPayLoading')}
         </p>
       )}
     </div>

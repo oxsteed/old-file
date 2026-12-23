@@ -386,7 +386,7 @@ export default function SettingsPage() {
   const requestExportCode = async (event) => {
     event.preventDefault();
     if (!exportVerification.password) {
-      toast.error(t('settings.privacy.passwordRequired', { defaultValue: 'Enter your current password.' }));
+      toast.error(t('settings.privacy.passwordRequired'));
       return;
     }
     setExportVerification((current) => ({ ...current, submitting: true }));
@@ -402,7 +402,7 @@ export default function SettingsPage() {
         emailHint: data.emailHint || 'your email address',
         submitting: false,
       }));
-      toast.success(t('settings.privacy.codeSent', { defaultValue: 'A verification code was sent to your email.' }));
+      toast.success(t('settings.privacy.codeSent'));
     } catch (err) {
       setExportVerification((current) => ({ ...current, submitting: false }));
       toast.error(await exportErrorMessage(err));
@@ -412,7 +412,7 @@ export default function SettingsPage() {
   const verifyAndDownloadExport = async (event) => {
     event.preventDefault();
     if (!/^\d{6}$/.test(exportVerification.code.trim())) {
-      toast.error(t('settings.privacy.codeRequired', { defaultValue: 'Enter the six-digit code from your email.' }));
+      toast.error(t('settings.privacy.codeRequired'));
       return;
     }
     setExportVerification((current) => ({ ...current, submitting: true }));
@@ -1284,10 +1284,10 @@ export default function SettingsPage() {
       {exportVerification.step === 'password' && (
         <form className="mt-4 p-4 rounded-lg border border-[var(--border-color,#334155)]" onSubmit={requestExportCode} data-track="ui.9d994c4cb4.23" data-track-private>
           <p className="text-sm font-semibold" style={{ color: 'var(--app-text,#f1f5f9)' }}>
-            {t('settings.privacy.verifyTitle', { defaultValue: 'Verify before exporting' })}
+            {t('settings.privacy.verifyTitle')}
           </p>
           <p className="text-sm mt-1 mb-3" style={{ color: 'var(--muted-text,#94a3b8)' }}>
-            {t('settings.privacy.verifyPasswordDesc', { defaultValue: 'Enter your current password. We will then email you a one-time code.' })}
+            {t('settings.privacy.verifyPasswordDesc')}
           </p>
           <input
             className="sp-input w-full mb-3"
@@ -1295,15 +1295,15 @@ export default function SettingsPage() {
             autoComplete="current-password"
             value={exportVerification.password}
             onChange={(event) => setExportVerification((current) => ({ ...current, password: event.target.value }))}
-            placeholder={t('settings.privacy.currentPassword', { defaultValue: 'Current password' })}
+            placeholder={t('settings.privacy.currentPassword')}
             disabled={exportVerification.submitting}
           />
           <div className="flex gap-2">
             <button className="sp-btn sp-btn-primary" type="submit" disabled={exportVerification.submitting} data-track="ui.9d994c4cb4.24">
-              {t('settings.privacy.sendCode', { defaultValue: 'Send email code' })}
+              {t('settings.privacy.sendCode')}
             </button>
             <button className="sp-btn sp-btn-ghost" type="button" onClick={resetExportVerification} disabled={exportVerification.submitting} data-track="ui.9d994c4cb4.25">
-              {t('common.cancel', { defaultValue: 'Cancel' })}
+              {t('common.cancel')}
             </button>
           </div>
         </form>
@@ -1311,7 +1311,7 @@ export default function SettingsPage() {
       {exportVerification.step === 'code' && (
         <form className="mt-4 p-4 rounded-lg border border-[var(--border-color,#334155)]" onSubmit={verifyAndDownloadExport} data-track="ui.9d994c4cb4.26">
           <p className="text-sm font-semibold" style={{ color: 'var(--app-text,#f1f5f9)' }}>
-            {t('settings.privacy.enterCodeTitle', { defaultValue: 'Enter your email code' })}
+            {t('settings.privacy.enterCodeTitle')}
           </p>
           <p className="text-sm mt-1 mb-3" style={{ color: 'var(--muted-text,#94a3b8)' }}>
             {t('settings.privacy.enterCodeDesc', { defaultValue: 'We sent a six-digit code to {{email}}. It expires in 15 minutes.', email: exportVerification.emailHint })}
@@ -1330,10 +1330,10 @@ export default function SettingsPage() {
           />
           <div className="flex gap-2">
             <button className="sp-btn sp-btn-primary" type="submit" disabled={exportVerification.submitting} data-track="ui.9d994c4cb4.27">
-              {exportVerification.submitting ? t('settings.privacy.exporting', { defaultValue: 'Verifying...' }) : t('settings.privacy.verifyAndExport', { defaultValue: 'Verify and export' })}
+              {exportVerification.submitting ? t('settings.privacy.exporting') : t('settings.privacy.verifyAndExport')}
             </button>
             <button className="sp-btn sp-btn-ghost" type="button" onClick={resetExportVerification} disabled={exportVerification.submitting} data-track="ui.9d994c4cb4.28">
-              {t('common.cancel', { defaultValue: 'Cancel' })}
+              {t('common.cancel')}
             </button>
           </div>
         </form>
@@ -1530,7 +1530,7 @@ export default function SettingsPage() {
                   <svg className="sp-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
                     <rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M7 15h2m4 0h2"/>
                   </svg>
-                  <span>{t('settings.tabPaymentPolicies', { defaultValue: 'Payment Policies' })}</span>
+                  <span>{t('settings.tabPaymentPolicies')}</span>
                 </Link>
               </>
             )}

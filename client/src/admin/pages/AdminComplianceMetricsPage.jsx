@@ -57,16 +57,16 @@ function AcceptanceCard({ title, percentage, accepted, total, acceptedDate }) {
 
       <div className="flex items-baseline gap-2 mb-2">
         <p className={`text-3xl font-bold ${status.textColor}`}>{percentage}%</p>
-        <p className="text-fg-gray dark:text-gray-400 text-sm">{t('adminComplianceMetricsPage.cardAccepted', { defaultValue: 'Accepted' })}</p>
+        <p className="text-fg-gray dark:text-gray-400 text-sm">{t('adminComplianceMetricsPage.cardAccepted')}</p>
       </div>
 
       <div className="grid grid-cols-2 gap-2 text-xs text-fg-gray dark:text-gray-400 mb-3">
         <div>
-          <p className="text-fg-gray-muted">{t('adminComplianceMetricsPage.cardSigned', { defaultValue: 'Signed' })}</p>
+          <p className="text-fg-gray-muted">{t('adminComplianceMetricsPage.cardSigned')}</p>
           <p className={`text-lg font-semibold ${status.textColor}`}>{accepted}</p>
         </div>
         <div>
-          <p className="text-fg-gray-muted">{t('adminComplianceMetricsPage.cardPending', { defaultValue: 'Pending' })}</p>
+          <p className="text-fg-gray-muted">{t('adminComplianceMetricsPage.cardPending')}</p>
           <p className="text-lg font-semibold text-gray-700 dark:text-gray-300">{notAccepted}</p>
         </div>
       </div>
@@ -107,7 +107,7 @@ function DocumentStatusColumn({ title, count, docs, status }) {
 
       <div className="space-y-2 max-h-48 overflow-y-auto">
         {(docs || []).length === 0 ? (
-          <p className="text-fg-gray-muted text-xs py-4 text-center">{t('adminComplianceMetricsPage.noDocuments', { defaultValue: 'No documents' })}</p>
+          <p className="text-fg-gray-muted text-xs py-4 text-center">{t('adminComplianceMetricsPage.noDocuments')}</p>
         ) : (
           (docs || []).map((doc, idx) => (
             <div key={idx} className="bg-white/50 dark:bg-gray-900/50 rounded p-2 text-xs">
@@ -267,8 +267,8 @@ export default function AdminComplianceMetricsPage() {
       {/* Header */}
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-gray-900 dark:text-white font-bold text-3xl mb-2">{t('adminComplianceMetricsPage.title', { defaultValue: 'Compliance Metrics' })}</h1>
-          <p className="text-fg-gray dark:text-gray-400 text-sm">{t('adminComplianceMetricsPage.subtitle', { defaultValue: 'Legal document adoption rates, compliance risks, and trends.' })}</p>
+          <h1 className="text-gray-900 dark:text-white font-bold text-3xl mb-2">{t('adminComplianceMetricsPage.title')}</h1>
+          <p className="text-fg-gray dark:text-gray-400 text-sm">{t('adminComplianceMetricsPage.subtitle')}</p>
         </div>
         <button
           onClick={reload}
@@ -288,7 +288,7 @@ export default function AdminComplianceMetricsPage() {
 
       {/* Acceptance Rates Grid */}
       <div>
-        <h2 className="text-gray-900 dark:text-white font-bold text-lg mb-4">{t('adminComplianceMetricsPage.acceptanceRatesTitle', { defaultValue: 'Acceptance Rates by Document Type' })}</h2>
+        <h2 className="text-gray-900 dark:text-white font-bold text-lg mb-4">{t('adminComplianceMetricsPage.acceptanceRatesTitle')}</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {Object.entries(acceptanceRates).map(([key, rate]) => {
             const normalizedRate = normalizeAcceptanceRate(rate, totalActiveUsers);
@@ -299,7 +299,7 @@ export default function AdminComplianceMetricsPage() {
                 percentage={normalizedRate.percentage}
                 accepted={normalizedRate.accepted}
                 total={normalizedRate.total}
-                acceptedDate={normalizedRate.total ? new Date().toLocaleDateString() : t('adminComplianceMetricsPage.cardNa', { defaultValue: 'N/A' })}
+                acceptedDate={normalizedRate.total ? new Date().toLocaleDateString() : t('adminComplianceMetricsPage.cardNa')}
               />
             );
           })}

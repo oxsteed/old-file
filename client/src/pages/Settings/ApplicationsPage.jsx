@@ -1041,7 +1041,7 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
                                 className="text-sm font-medium text-primary hover:underline"
                                 data-track="ui.access.applications.support"
                               >
-                                {t('supportWidget.contactHuman', { defaultValue: 'Contact human support' })}
+                                {t('supportWidget.contactHuman')}
                               </Link>
                             )}
                             {r.availableActions?.includes('withdraw') && (
