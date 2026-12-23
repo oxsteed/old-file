@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
 import { listFoodRestaurantsPage } from '../api/food';
+import { isRestaurantAcceptingOnline } from './food/restaurantDiscovery';
 import '../styles/FooterPages.css';
 
 const PAGE_SIZE = 30;
@@ -111,7 +112,7 @@ export default function FoodTrucksPage() {
               {trucks.map((r) => {
                 const cityLine = [r.address_city, r.address_state, r.address_country].filter(Boolean).join(', ');
                 const cover = r.cover_photo_url || r.image_url;
-                const notOrderable = r.accepts_online_orders === false || r.is_accepting_orders_now === false;
+                const notOrderable = !isRestaurantAcceptingOnline(r);
                 return (
                   <Link key={r.id} to={`/restaurants/r/${r.id}`} className="ox-info-card">
                     {cover ? (

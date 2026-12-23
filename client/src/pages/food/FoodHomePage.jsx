@@ -19,6 +19,7 @@ import {
   isFeaturedRestaurant,
   restaurantHoursLabel,
   restaurantFulfillmentLabels,
+  isRestaurantAcceptingOnline,
 } from './restaurantDiscovery';
 import SectionLoadError from '../../components/SectionLoadError';
 import '../../styles/FoodPages.css';
@@ -81,7 +82,7 @@ function RestaurantCard({ r, t, locale }) {
   const fulfillment = restaurantFulfillmentLabels(r, t);
   // Grey out cards that cannot take an online order right now instead of
   // presenting them identically to orderable restaurants.
-  const notOrderable = r.accepts_online_orders === false || r.is_accepting_orders_now === false;
+  const notOrderable = !isRestaurantAcceptingOnline(r);
   const handleClick = () => {
     if (isEffectivelyFeatured) trackFeaturedPlacementClick(r.id);
   };
@@ -122,8 +123,8 @@ function RestaurantCard({ r, t, locale }) {
         </div>
         <span className="fd-card-hours">{restaurantHoursLabel(r, t, locale)}</span>
         {fulfillment.length > 0 && <span className="fd-card-meta">{fulfillment.join(' · ')}</span>}
-        {r.accepts_online_orders === false && <span className="fd-card-meta">{t('food.home.discovery.onlineUnavailable')}</span>}
-        {r.is_accepting_orders_now === false && <span className="fd-card-meta">{t('food.home.discovery.ordersPaused')}</span>}
+        {r.accepting_online_source === 'channel_disabled' && <span className="fd-card-meta">{t('food.home.discovery.onlineUnavailable')}</span>}
+        {(r.accepting_online_source === 'channel_pause' || r.accepting_online_source === 'legacy_pause' || (!r.accepting_online_source && r.is_accepting_orders_now === false)) && <span className="fd-card-meta">{t('food.home.discovery.ordersPaused')}</span>}
         {notOrderable && <span className="fd-tag">{t('food.home.discovery.notAcceptingOrders')}</span>}
         {cityLine && <span className="fd-card-meta">{cityLine}</span>}
         {r.distance_km != null && Number.isFinite(Number(r.distance_km)) && Number(r.distance_km) >= 0 && (

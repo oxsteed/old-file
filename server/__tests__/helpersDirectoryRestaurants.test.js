@@ -96,6 +96,18 @@ describe('fetchOpenRestaurantsNear', () => {
     expect(rows).toHaveLength(0);
   });
 
+  test('excludes channel-paused and online-disabled restaurants (D-3030)', async () => {
+    mockQuery.mockResolvedValueOnce({
+      rows: [
+        restRow({ id: 1, status: 'active', accepts_online_orders: true }),
+        restRow({ id: 2, status: 'active', accepts_online_orders: true, online_channel_pauses: [{ channel: 'online', location_id: null, paused_until: new Date(Date.now() + 3600e3).toISOString() }] }),
+        restRow({ id: 3, status: 'active', accepts_online_orders: false }),
+      ],
+    });
+    const rows = await fetchOpenRestaurantsNear(39.96, -83.0, 60);
+    expect(rows.map((r) => r.restaurantId)).toEqual([1]);
+  });
+
   test('returns empty when no rows match', async () => {
     mockQuery.mockResolvedValueOnce({ rows: [] });
 

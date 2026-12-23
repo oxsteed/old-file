@@ -346,3 +346,80 @@ test('table capacity cannot shrink below an active reservation', async () => {
   expect(response.status).toBe(409); expect(response.body.code).toBe('table_capacity_exceeded');
   expect(mockQuery.mock.calls.some(([sql]) => sql.startsWith('UPDATE restaurant_tables'))).toBe(false);
 });
+
+test('marked reservation verify then cancel transitions pending to confirmed to cancelled', async () => {
+  const pending = { ...reservation, status: 'pending', guest_name: '[TEST] Marked reservation' };
+  let current = pending;
+  mockQuery.mockImplementation(async (sql) => {
+    if (sql.startsWith('SELECT * FROM restaurant_tables')) return { rows: [{ id: 11, capacity: 4, status: 'active' }] };
+    if (sql.startsWith('SELECT * FROM restaurant_reservations')) return { rows: [current] };
+    if (sql.startsWith('UPDATE restaurant_reservations')) {
+      const status = sql.includes('status=$3') ? mockQuery.mock.calls.at(-1)[1][2] : current.status;
+      current = { ...current, status };
+      return { rows: [current] };
+    }
+    return { rows: [] };
+  });
+  const verified = await request(app()).patch('/3/reservations/18').send({ status: 'confirmed' });
+  expect(verified.status).toBe(200);
+  expect(verified.body.reservation.status).toBe('confirmed');
+  const cancelled = await request(app()).patch('/3/reservations/18').send({ status: 'cancelled' });
+  expect(cancelled.status).toBe(200);
+  expect(cancelled.body.reservation.status).toBe('cancelled');
+});
+
+test('reservation table edit is honored and conflict-checked against the new table (D-3031)', async () => {
+  mockQuery.mockImplementation(async (sql, params) => {
+    if (sql.startsWith('SELECT * FROM restaurant_tables')) return { rows: [{ id: params[2], location_id: 7, capacity: 4, status: 'active' }] };
+    if (sql.startsWith('SELECT * FROM restaurant_reservations')) return { rows: [reservation] };
+    if (sql.startsWith('UPDATE restaurant_reservations')) return { rows: [{ ...reservation, table_id: 12 }] };
+    return { rows: [] };
+  });
+  const response = await request(app()).patch('/3/reservations/18').send({ tableId: 12, locationId: 7 });
+  expect(response.status).toBe(200);
+  expect(response.body.reservation.table_id).toBe(12);
+  const update = mockQuery.mock.calls.find(([sql]) => sql.startsWith('UPDATE restaurant_reservations'));
+  expect(update[0]).toContain('table_id=$3');
+  expect(update[1]).toEqual([3, 18, 12]);
+  const conflict = mockQuery.mock.calls.find(([sql]) => sql.startsWith('SELECT id FROM restaurant_reservations'));
+  expect(conflict[1][2]).toBe(12);
+});
+
+test('cancelling a seated reservation closes its seating (D-3032)', async () => {
+  const seated = { ...reservation, status: 'seated' };
+  mockQuery.mockImplementation(async (sql) => {
+    if (sql.startsWith('SELECT * FROM restaurant_tables')) return { rows: [{ id: 11, capacity: 4, status: 'active' }] };
+    if (sql.startsWith('SELECT * FROM restaurant_reservations')) return { rows: [seated] };
+    if (sql.startsWith('UPDATE restaurant_reservations')) return { rows: [{ ...seated, status: 'cancelled' }] };
+    return { rows: [] };
+  });
+  const response = await request(app()).patch('/3/reservations/18').send({ status: 'cancelled' });
+  expect(response.status).toBe(200);
+  expect(mockQuery.mock.calls.some(([sql]) => sql.startsWith('UPDATE restaurant_table_seatings SET closed_at=NOW()'))).toBe(true);
+});
+
+test('closing a seated reservation with open tickets is refused like table release (D-3032)', async () => {
+  const seated = { ...reservation, status: 'seated' };
+  mockQuery.mockImplementation(async (sql) => {
+    if (sql.startsWith('SELECT * FROM restaurant_tables')) return { rows: [{ id: 11, capacity: 4, status: 'active' }] };
+    if (sql.startsWith('SELECT * FROM restaurant_reservations')) return { rows: [seated] };
+    if (sql.startsWith('SELECT id FROM food_orders')) return { rows: [{ id: 77 }] };
+    return { rows: [] };
+  });
+  const response = await request(app()).patch('/3/reservations/18').send({ status: 'completed' });
+  expect(response.status).toBe(409);
+  expect(response.body.code).toBe('table_has_open_tickets');
+  expect(mockQuery.mock.calls.some(([sql]) => sql.startsWith('UPDATE restaurant_reservations'))).toBe(false);
+});
+
+test('closed reservations cannot be edited (D-3031)', async () => {
+  mockQuery.mockImplementation(async (sql) => {
+    if (sql.startsWith('SELECT * FROM restaurant_tables')) return { rows: [{ id: 11, capacity: 4, status: 'active' }] };
+    if (sql.startsWith('SELECT * FROM restaurant_reservations')) return { rows: [{ ...reservation, status: 'cancelled' }] };
+    return { rows: [] };
+  });
+  const response = await request(app()).patch('/3/reservations/18').send({ guestName: 'Changed' });
+  expect(response.status).toBe(409);
+  expect(response.body.code).toBe('reservation_closed');
+  expect(mockQuery.mock.calls.some(([sql]) => sql.startsWith('UPDATE restaurant_reservations'))).toBe(false);
+});
