@@ -464,7 +464,12 @@ describe('POST /api/auth/login', () => {
     expect(res.status).toBe(200);
     expect(res.body.requiresTwoFactor).toBe(true);
     expect(mockQuery.mock.calls[0][1]).toEqual(['jane@example.com']);
-    expect(mockQuery.mock.calls[1][1]).toEqual(['jane@example.com']);
+    // D-2862: credential lookup dual-reads the contact blind index.
+    const { userEmailBlindIndex } = require('../security/contactFields');
+    expect(mockQuery.mock.calls[1][1]).toEqual([
+      'jane@example.com', userEmailBlindIndex('jane@example.com'),
+    ]);
+    expect(mockQuery.mock.calls[1][0]).toContain('email_blind_index = $2 OR u.email = $1');
     expect(jwt.verify(res.body.mfaToken, process.env.JWT_SECRET)).toMatchObject({
       id: 7,
       isMfaToken: true,

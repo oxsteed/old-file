@@ -460,10 +460,15 @@ describe('Group 3 recipient and sponsor', () => {
       emailReg,
     );
     expect(emailReg.statusCode).toBe(200);
+    // D-2862: stored encrypted with a blind index, plaintext null.
     const { rows: emailRows } = await pool.query(
-      'SELECT email FROM booking_link_update_emails WHERE booking_id = $1', [booking.id]
+      'SELECT email, email_encrypted, email_blind_index FROM booking_link_update_emails WHERE booking_id = $1', [booking.id]
     );
-    expect(emailRows.map((r) => r.email)).toContain('updates@example.invalid');
+    expect(emailRows).toHaveLength(1);
+    expect(emailRows[0].email).toBeNull();
+    expect(emailRows[0].email_encrypted).toBeTruthy();
+    expect(emailRows[0].email_encrypted).not.toContain('updates@example.invalid');
+    expect(emailRows[0].email_blind_index).toMatch(/^[a-f0-9]{64}$/);
 
     const optOut = mockRes();
     await recipientController.optOutNotifications(

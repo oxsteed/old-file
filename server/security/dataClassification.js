@@ -88,6 +88,8 @@ const ENCRYPTED_COLUMNS = new Set([
   'public.work_agreement_change_orders.proposer_signature_data_encrypted',
   'public.work_agreement_change_orders.decider_signature_data_encrypted',
   'public.verify_identities.birth_year_encrypted',
+  // Contact slice (D-2862).
+  'public.booking_link_update_emails.email_encrypted',
 ]);
 
 /**
@@ -161,8 +163,24 @@ const OVERRIDES = {
   'public.pending_registrations.email_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-email purpose) for resume/dedupe without reading plaintext email (D-2642)'],
   'public.pending_registrations.phone_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-phone purpose) for lookup without reading plaintext phone (D-2642)'],
   'public.messages.content': ['S2', 'plaintext-debt', 'phase-messages: field-encrypt with messaging DEK'],
-  'public.users.email': ['S2', 'plaintext-debt', 'phase2-contact: encrypt + blind index'],
-  'public.users.phone': ['S2', 'plaintext-debt', 'phase2-contact: encrypt + blind index'],
+  // Booking/chat/contact slice (D-2860..D-2862): shown once at
+  // issuance/replacement/renewal/delivery or replaced by authenticated
+  // access; writers store only the v1 hash, legacy plaintext dual-reads
+  // until swept. Booking update email is field-encrypted; users email/
+  // phone plaintext stays debt with the blind-index path live.
+  'public.booking_requests.recipient_token': ['S1', 'hashed', 'v1 bearer hash (D-2860); shown once at create/replace/renew, account recipient is authenticated, legacy plaintext dual-read until swept'],
+  'public.booking_requests.status_token': ['S1', 'hashed', 'v1 bearer hash (D-2860); shown once at create/replace/renew, account site contact is authenticated, legacy plaintext dual-read until swept'],
+  'public.booking_sponsorships.invite_token': ['S1', 'hashed', 'v1 bearer hash (D-2860); shown once at invite and emailed to the sponsor, legacy plaintext dual-read until swept'],
+  'public.booking_link_deliveries.token': ['S1', 'hashed', 'v1 bearer hash (D-2860); alternate-delivery credential shown once at delivery, revoked with the role link'],
+  'public.chat_agreements.token': ['S1', 'hashed', 'v1 bearer hash (D-2861); markers/cards carry no token, participant/guest access only, legacy plaintext dual-read until swept'],
+  'public.booking_link_update_emails.email': ['S2', 'plaintext-debt', 'phase2-contact: legacy plaintext dual-read only; new writes use email_encrypted + email_blind_index (D-2862), sweeper nulls this column, drop after zero-plaintext proof'],
+  'public.booking_link_update_emails.email_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-email purpose) for dedupe/removal without reading plaintext (D-2862)'],
+  'public.booking_link_deliveries.delivered_to_email': ['S2', 'plaintext-debt', 'phase2-contact: legacy plaintext only; new deliveries record delivered_to_email_blind_index and never the address (D-2862), sweeper nulls this column'],
+  'public.booking_link_deliveries.delivered_to_email_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-email purpose) proving the delivery address without storing it (D-2862)'],
+  'public.users.email_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-email purpose) for login/contact lookup (D-2862)'],
+  'public.users.phone_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-phone purpose) for phone lookup (D-2862)'],
+  'public.users.email': ['S2', 'plaintext-debt', 'phase2-contact: blind index live (D-2862); encrypt at the full dual-read cutover'],
+  'public.users.phone': ['S2', 'plaintext-debt', 'phase2-contact: blind index live (D-2862); encrypt at the full dual-read cutover'],
   'public.users.password_hash': ['S1', 'hashed', 'bcrypt cost 12'],
   'public.verify_embeddings.ciphertext': ['S2', 'encrypted', 'per-tenant HKDF, parent key versioned Phase 1'],
   'public.encryption_rotation_runs.report': ['O1', 'plaintext-justified', 'Operational sweep counts and key ids only; never contains plaintext or key material.'],
