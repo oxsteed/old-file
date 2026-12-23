@@ -241,3 +241,54 @@ test('surf/line/solid/veil utilities are generated for variants (D-2840)', async
   assert.match(output.css, /background-color: var\(--surf-gray-900\)/);
   assert.match(output.css, /background-color: var\(--solid-orange\)/);
 });
+
+test('deterministic computed surface: atomic flip, pre-paint fixture, alpha composite (D-2920..D-2923)', () => {
+  const indexCss = read('src/index.css');
+  // D-2920: body carries no background/color transition, so token
+  // surfaces and the body flip in the same frame and an alpha panel
+  // never composites over the previous theme.
+  const bodyRules = [];
+  postcss.parse(indexCss).walkRules((rule) => {
+    if (rule.selector.trim() === 'body') bodyRules.push(rule);
+  });
+  assert.ok(bodyRules.length >= 1, 'body base rule exists');
+  for (const rule of bodyRules) {
+    rule.walkDecls('transition', (decl) => {
+      assert.doesNotMatch(decl.value, /background|color|all/,
+        `body transition lags the theme flip: ${decl.value}`);
+    });
+  }
+  // D-2921: the browser fixture declares theme in the initial
+  // document (mirroring index.html pre-paint) across light/dark,
+  // desktop/mobile and RTL, and never flips it after load.
+  const fixture = read('scripts/contrastPhase0.browser-check.cjs');
+  assert.doesNotMatch(fixture, /classList\.add\(['"]dark['"]\)/);
+  assert.ok(fixture.indexOf('data-theme=') > -1
+    && fixture.indexOf('data-theme=') < fixture.indexOf('<body'),
+    'fixture declares data-theme on <html> before <body>');
+  for (const name of ['light-desktop', 'dark-desktop', 'light-mobile',
+    'dark-mobile', 'light-rtl', 'dark-rtl']) {
+    assert.ok(fixture.includes(`'${name}'`), `fixture matrix covers ${name}`);
+  }
+  // D-2922: neutral fg tiers pass on the exact alpha-composited panel
+  // (bg-surf-slate-900/70 over bg-surf-slate-950) in both themes,
+  // computed from token values. Threshold unchanged at 4.5:1; the
+  // steady-state gray-muted pair is 7.33:1 dark and 7.46:1 light.
+  for (const [theme, palette] of Object.entries({ light, dark })) {
+    const composite = blend(
+      `rgba(${rgb(palette['--surf-slate-900']).join(',')},0.7)`,
+      rgb(palette['--surf-slate-950']));
+    for (const hue of ['slate', 'gray', 'zinc', 'neutral', 'stone']) {
+      for (const tier of ['-strong', '', '-muted']) {
+        readable(palette[`--fg-${hue}${tier}`], composite,
+          `${theme} fg-${hue}${tier} on surf-slate-900/70 over surf-slate-950`);
+      }
+    }
+  }
+  // No user-visible string changed, so all five locales keep the fg
+  // token pairing the remaining-slices test pins; RTL runs as ar.
+  for (const locale of ['en', 'es', 'fr', 'ht', 'ar']) {
+    assert.match(read(`src/locales/${locale}.json`),
+      /class='text-fg-orange-muted underline'/, `${locale} termsLabel fg token`);
+  }
+});

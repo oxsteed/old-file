@@ -23,6 +23,15 @@
 // 3. Remap stays deleted: index.css may not carry html:not(.dark) or
 //    [data-surface="inverse"] selectors naming utility classes. Token
 //    blocks and page-vocabulary rules are the only theme selectors.
+// 4. Deterministic computed surface (D-2920..D-2923): neutral fg tiers
+//    pass 4.5:1 on the alpha-composited panel surface
+//    (bg-surf-slate-900/70 over bg-surf-slate-950) in both themes,
+//    computed statically from token values; body carries no
+//    background/color transition, so a theme flip is atomic and no
+//    alpha panel composites over the previous theme; the browser
+//    fixture declares its theme in the initial document and never
+//    flips it after load, so computed ratios cannot sample a
+//    transition mid-flight (sync #1294 read 4.45:1 for a 7.33:1 pair).
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -190,6 +199,27 @@ for (const name of ['--fg-white', '--veil', '--color-placeholder']) {
 if (!tailwindConfig.includes(`'white': 'var(--fg-white)'`)) failures.push('tailwind.config.js must expose text-fg-white');
 if (!tailwindConfig.includes(`veil: 'var(--veil)'`)) failures.push('tailwind.config.js must expose bg-veil/border-veil');
 
+// 4. Alpha-composited panel surface (D-2922): the fixture's neutral
+// text sits on bg-surf-slate-900/70 over a bg-surf-slate-950 body.
+// Verify that exact composite statically for every neutral hue and
+// tier in both themes, so the pair is proven without a browser and
+// cannot drift to a marginal value the browser check only samples.
+let compositeChecked = 0;
+for (const theme of ['dark', 'light']) {
+  const panelTop = tokenValues('--surf-slate-900')[theme === 'dark' ? 0 : 1];
+  const panelBase = tokenValues('--surf-slate-950')[theme === 'dark' ? 0 : 1];
+  const composite = rgb(panelTop).map((v, i) => v * 0.7 + rgb(panelBase)[i] * 0.3);
+  for (const hue of ['slate', 'gray', 'zinc', 'neutral', 'stone']) {
+    for (const tier of ['-strong', '', '-muted']) {
+      const fg = fgValues[`--fg-${hue}${tier}`]?.[theme];
+      if (!fg) continue;
+      const ratio = contrast(fg, composite);
+      if (ratio < 4.5) failures.push(`--fg-${hue}${tier} ${theme} ${fg} is ${ratio.toFixed(2)}:1 on bg-surf-slate-900/70 over bg-surf-slate-950, below 4.5:1`);
+      compositeChecked += 1;
+    }
+  }
+}
+
 // 3. Remap stays deleted: no theme selector naming a utility class.
 const ast = postcss.parse(css);
 ast.walkRules((rule) => {
@@ -200,6 +230,26 @@ ast.walkRules((rule) => {
   failures.push(`utility remap must stay deleted (D-2847): ${rule.selector.trim().slice(0, 140)}`);
 });
 if (css.includes('--readable-gray-')) failures.push('readable-gray overrides must stay deleted (D-2844): neutral text composes fg tokens');
+// Atomic theme flip (D-2920): a body background/color transition lags
+// the token surfaces, so alpha panels composite over the previous
+// theme mid-flip and neutral text transiently drops below 4.5:1.
+ast.walkRules((rule) => {
+  if (rule.selector.trim() !== 'body') return;
+  rule.walkDecls('transition', (decl) => {
+    if (/background|color|all/.test(decl.value)) {
+      failures.push(`body transition must stay deleted (D-2920): theme flips are atomic, got transition: ${decl.value}`);
+    }
+  });
+});
+// Fixture theme is declared pre-paint (D-2921), never flipped after
+// load; a post-load flip makes computed ratios timing-dependent.
+const fixture = readFileSync(join(root, 'scripts/contrastPhase0.browser-check.cjs'), 'utf8');
+if (/classList\.add\(['"]dark['"]\)/.test(fixture)) {
+  failures.push('contrast fixture must declare theme in the initial document, not flip it after load (D-2921)');
+}
+if (!(fixture.indexOf('data-theme=') > -1 && fixture.indexOf('data-theme=') < fixture.indexOf('<body'))) {
+  failures.push('contrast fixture must declare data-theme on <html> before <body> (D-2921)');
+}
 if (!css.includes('::placeholder { color: var(--color-placeholder)')) failures.push('placeholder token base rule missing (D-2845)');
 if (!css.includes(':disabled { opacity: 0.85')) failures.push('disabled legibility floor missing (D-2846)');
 
@@ -297,7 +347,7 @@ for (const path of cssFiles) {
     failures.push(`scoped utility override ban: ${path.slice(root.length)} has ${hits.length} (${[...new Set(hits)].slice(0, 5).join(', ')}). Compose surf/line/fg tokens in markup instead of overriding utilities in page CSS.`);
   }
 }
-console.log(`contrast gate: banned occurrences ${bannedCount} (zero bans), fg tiers ${fgChecked}, surf tokens ${surfChecked}, line tokens ${lineChecked}, solid tokens ${solidChecked}`);
+console.log(`contrast gate: banned occurrences ${bannedCount} (zero bans), fg tiers ${fgChecked}, surf tokens ${surfChecked}, line tokens ${lineChecked}, solid tokens ${solidChecked}, alpha composites ${compositeChecked}`);
 if (failures.length) {
   console.error(failures.slice(0, 40).map((f) => `FAIL ${f}`).join('\n'));
   if (failures.length > 40) console.error(`... and ${failures.length - 40} more`);
