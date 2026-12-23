@@ -113,8 +113,12 @@ test('footer and help: collapsed legal bar, legal links, simple support modal', 
 
 test('composer: deal tools behind the plus door only', () => {
   const composer = read('ConversationComposer.jsx');
-  assert.match(composer, /plusOpen && jobActions\.length > 0/);
-  assert.match(composer, /plusOpen && quickReplies\.length > 0/);
+  // D-3205: one merged plus panel; deal tools and quick replies render
+  // only inside it, behind the plus door.
+  assert.match(composer, /plusOpen && !disabled/);
+  assert.match(composer, /msg-plus-panel/);
+  assert.match(composer, /jobActions\.length > 0/);
+  assert.match(composer, /quickReplies\.length > 0/);
 });
 
 

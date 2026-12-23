@@ -1,6 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
-  CalendarClock, Clock, Image, Loader2, MessageSquare, Paperclip, Plus, Send, Smile, X,
+  CalendarClock, Clock, Image, Loader2, Paperclip, Plus, Send, Smile, X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -616,33 +616,47 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         </div>
       )}
 
-      {plusOpen && jobActions.length > 0 && !disabled && (
-        <div className="messages-quick-replies messages-job-actions" role="group" aria-label={t('messages.quickReplies.title')}>
-          {jobActions.map((action, index) => (
-            <button
-              key={action.id}
-              type="button"
-              className={`messages-quick-reply${index === 0 ? ' messages-quick-reply--primary' : ''}`}
-              onClick={() => onJobAction?.(action.id)} data-track-private
-            >
-              {action.label}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {plusOpen && quickReplies.length > 0 && !disabled && (
-        <div className="messages-quick-replies" role="group" aria-label={t('messages.quickReplies.title')}>
-          {quickReplies.map((reply, index) => (
-            <button
-              key={`${index}-${reply}`}
-              type="button"
-              className="messages-quick-reply"
-              onClick={() => insertQuickReply(reply)} data-track="ui.ed6bf3c432.2"
-            >
-              {reply}
-            </button>
-          ))}
+      {plusOpen && !disabled && (
+        <div className="msg-plus-panel" role="group" aria-label={t('messages.shell.moreActions')}>
+          {jobActions.length > 0 && (
+            <section className="msg-plus-section" aria-label={t('msgShell.dealTools')}>
+              <h3>{t('msgShell.dealTools')}</h3>
+              <div className="messages-quick-replies messages-job-actions">
+                {jobActions.map((action, index) => (
+                  <button key={action.id} type="button"
+                    className={`messages-quick-reply${index === 0 ? ' messages-quick-reply--primary' : ''}`}
+                    onClick={() => onJobAction?.(action.id)} data-track-private>
+                    {action.label}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          {quickReplies.length > 0 && (
+            <section className="msg-plus-section" aria-label={t('messages.quickReplies.title')}>
+              <h3>{t('messages.quickReplies.title')}</h3>
+              <div className="messages-quick-replies">
+                {quickReplies.map((reply, index) => (
+                  <button key={`${index}-${reply}`} type="button" className="messages-quick-reply"
+                    onClick={() => insertQuickReply(reply)} data-track="ui.ed6bf3c432.2">
+                    {reply}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          {enableTemplates && (
+            <section className="msg-plus-section" aria-label={t('msgComposer.templatesTitle')}>
+              <h3>{t('msgComposer.templatesTitle')}</h3>
+              <MessageTemplates onUse={insertTemplateBody} onClose={() => setPlusOpen(false)} />
+            </section>
+          )}
+          <section className="msg-plus-section" aria-label={t('msgShell.writingTools')}>
+            <h3>{t('msgShell.writingTools')}</h3>
+            <WritingAssistant value={value}
+              onChange={(next) => onChange({ target: { value: next } })}
+              surface="messages" disabled={disabled} />
+          </section>
         </div>
       )}
 
@@ -788,6 +802,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         aria-hidden="true"
       />
 
+      <form className="messages-composer-row" onSubmit={(event) => { event.preventDefault(); submit(); }} data-track="ui.ed6bf3c432.6">
       <div className="messages-composer-tools">
         <button
           type="button"
@@ -851,23 +866,8 @@ const ConversationComposer = forwardRef(function ConversationComposer({
           >
             <CalendarClock size={16} aria-hidden />
           </button>
-          {enableTemplates && (
-            <button
-              type="button"
-              onClick={() => setPopover(popover === 'templates' ? null : 'templates')}
-              disabled={disabled}
-              aria-label={t('msgComposer.templatesTitle')}
-              title={t('msgComposer.templatesTitle')}
-              aria-expanded={popover === 'templates'} data-track="ui.ed6bf3c432.17"
-            >
-              <MessageSquare size={16} aria-hidden />
-            </button>
-          )}
           {popover === 'emoji' && <EmojiPicker onInsert={insertEmoji} onClose={() => setPopover(null)} />}
           {popover === 'gif' && <GifPicker onInsert={handleGifInsert} onClose={() => setPopover(null)} />}
-          {popover === 'templates' && (
-            <MessageTemplates onUse={insertTemplateBody} onClose={() => setPopover(null)} />
-          )}
           {popover === 'schedule' && (
             <div className="msg-composer-popover" role="dialog" aria-label={t('msgComposer.scheduleSend')}>
               <div className="msg-composer-popover-head">
@@ -920,7 +920,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
           )}
         </span>
         )}
-        <span>{t('messages.shiftEnter')}</span>
+        <span className="msg-a11y-sr-only">{t('messages.shiftEnter')}</span>
         {footer.showDraftSaved && (
           <span className="msg-draft-saved">{t('msgComposer.draftSaved')}</span>
         )}
@@ -942,19 +942,6 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         />
       ) : null}
 
-      <WritingAssistant
-        value={value}
-        onChange={(next) => onChange({ target: { value: next } })}
-        surface="messages"
-        disabled={disabled}
-      />
-      <form
-        className="messages-composer-row"
-        onSubmit={(event) => {
-          event.preventDefault();
-          submit();
-        }} data-track="ui.ed6bf3c432.6"
-      >
         <textarea
           ref={textareaRef}
           value={value}

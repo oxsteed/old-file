@@ -58282,6 +58282,8 @@
     "focusMode": "Modo de concentración",
     "exitFocusMode": "Salir del modo de concentración",
     "moreFilters": "Más filtros",
+    "dealTools": "Herramientas del trato",
+    "writingTools": "Escritura",
     "detailsExceptions": "Detalles, {{count}} necesitan atención",
     "jobsFilter": "Trabajos",
     "gestureHint": "Toca el botón de opciones en una fila o mensaje para ver acciones. Deslizar y mantener pulsado también funciona.",
