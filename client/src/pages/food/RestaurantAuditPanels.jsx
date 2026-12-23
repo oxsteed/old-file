@@ -11,6 +11,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { ClipboardList, CheckCircle2 } from 'lucide-react';
 import EmptyState from '../../components/EmptyState';
+import SectionLoadError from '../../components/SectionLoadError';
 import {
   listAuditTemplates, createAuditTemplate, updateAuditTemplate, deleteAuditTemplate,
   startAuditRun, listAuditRuns, getAuditRun, completeAuditRun,
@@ -79,6 +80,7 @@ export function AuditsPanel({ t, restaurant, bare, onStats }) {
   const [activeTemplate, setActiveTemplate] = useState(null);
   const [viewingRunId, setViewingRunId] = useState(null);
   const [staff, setStaff] = useState([]);
+  const [staffError, setStaffError] = useState(false);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -108,10 +110,13 @@ export function AuditsPanel({ t, restaurant, bare, onStats }) {
   }, [restaurantId, t, onStats, isManager, offset, selection.locationId]);
   useEffect(() => { load(); }, [load]);
 
-  useEffect(() => {
+  const loadStaff = useCallback(() => {
     if (!isManager) return;
-    listRestaurantStaff(restaurantId).then(setStaff).catch(() => {});
+    listRestaurantStaff(restaurantId)
+      .then((rows) => { setStaff(rows); setStaffError(false); })
+      .catch(() => setStaffError(true));
   }, [restaurantId, isManager]);
+  useEffect(() => { loadStaff(); }, [loadStaff]);
 
   const start = async (templateId) => {
     try {
@@ -177,6 +182,11 @@ export function AuditsPanel({ t, restaurant, bare, onStats }) {
   return (
     <div>
       <OperationStorePicker t={t} selection={selection} />
+      {staffError && (
+        <div style={{ marginBottom: '0.75rem' }}>
+          <SectionLoadError compact onRetry={loadStaff} />
+        </div>
+      )}
       <div className="fd-row">
         <button type="button" className="fd-btn" disabled={!offset} onClick={()=>setOffset(n=>Math.max(0,n-15))} data-track="ui.0bf8f8ca2a.31">{t('restaurants.ops.shared.previous')}</button>
         <button type="button" className="fd-btn" disabled={runs.length<15} onClick={()=>setOffset(n=>n+15)} data-track="ui.0bf8f8ca2a.32">{t('restaurants.ops.shared.next')}</button>

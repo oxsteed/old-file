@@ -113,3 +113,34 @@ test('dashboard sections: secondary fetches fail named, never false-empty (D-297
   assert.match(notice, /t\('common\.sectionLoadFailed'\)/);
   assert.match(notice, /t\('common\.retry'\)/);
 });
+
+test('operator surfaces: POS, inventory, runner, audit sections fail named (D-2980..D-2983)', () => {
+  const pos = read('src/pages/food/RestaurantPOSPage.jsx');
+  const inventory = read('src/pages/food/RestaurantInventoryPage.jsx');
+  const runner = read('src/pages/food/RestaurantRunnerPage.jsx');
+  const audits = read('src/pages/food/RestaurantAuditPanels.jsx');
+  // Deleted failure class: silent secondary catches on operator surfaces.
+  for (const [name, source] of [['pos', pos], ['inventory', inventory], ['runner', runner], ['audits', audits]]) {
+    assert.doesNotMatch(source, /\.catch\(\(\) => \{\}\)/, name);
+    assert.match(source, /SectionLoadError/, name);
+  }
+  // POS money-adjacent reads fail named, never as no shift, no
+  // permission, no tables, or no discounts.
+  for (const section of ['shifts', 'bootstrap', 'tables', 'discounts']) {
+    assert.match(pos, new RegExp(`markError\\('${section}'\\)|${section}: true`), section);
+    assert.match(pos, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  // Tenant identity failure warns only when no name is known from any
+  // source; a known name is never replaced by an error.
+  assert.match(inventory, /identityError && !restaurantName/);
+  assert.match(runner, /identityError && !restaurantName/);
+  assert.match(audits, /staffError/);
+  const foodHome = read('src/pages/food/FoodHomePage.jsx');
+  const foodRestaurant = read('src/pages/food/FoodRestaurantPage.jsx');
+  assert.doesNotMatch(foodHome, /\.catch\(\(\) => \{\}\)/);
+  assert.match(foodHome, /recentOrdersError/);
+  assert.match(foodRestaurant, /favoritesError/);
+  // Save toggle is disabled while signed-in favorite state is unknown,
+  // so a tap cannot toggle in the wrong direction.
+  assert.match(foodRestaurant, /disabled=\{saveSaving \|\| \(Boolean\(user\) && favoritesError\)\}/);
+});

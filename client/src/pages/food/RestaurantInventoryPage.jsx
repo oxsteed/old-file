@@ -47,6 +47,7 @@ import {
 } from './foodShared';
 import TenantIdentity, { PoweredByOxSteed } from '../../components/TenantIdentity';
 import PageShell from '../../components/PageShell';
+import SectionLoadError from '../../components/SectionLoadError';
 import RestaurantInventoryDepth from './RestaurantInventoryDepth';
 import '../../styles/FoodPages.css';
 
@@ -924,6 +925,7 @@ function RestaurantInventoryPageInner() {
   const { t } = useTranslation();
 
   const [restaurant, setRestaurant] = useState(null);
+  const [identityError, setIdentityError] = useState(false);
   const [dashboard, setDashboard] = useState(null);
   const [items, setItems] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
@@ -1199,14 +1201,23 @@ function RestaurantInventoryPageInner() {
     }
   }, [restaurantId]);
 
-  useEffect(() => {
+  const loadIdentity = useCallback(() => {
     const forRestaurant = restaurantId;
     getFoodRestaurant(restaurantId).then((r) => {
-      if (restaurantIdRef.current === forRestaurant) setRestaurant(r?.restaurant || r);
-    }).catch(() => {});
+      if (restaurantIdRef.current === forRestaurant) {
+        setRestaurant(r?.restaurant || r);
+        setIdentityError(false);
+      }
+    }).catch(() => {
+      if (restaurantIdRef.current === forRestaurant) setIdentityError(true);
+    });
+  }, [restaurantId]);
+
+  useEffect(() => {
+    loadIdentity();
     loadSuppliers();
     loadAreas();
-  }, [restaurantId, loadSuppliers, loadAreas]);
+  }, [loadIdentity, loadSuppliers, loadAreas]);
 
   useEffect(() => { loadRequests(0, null); }, [restaurantId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { loadIssues(0, null); }, [restaurantId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1456,6 +1467,9 @@ function RestaurantInventoryPageInner() {
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
             <Link className="fd-btn-secondary fd-btn-sm" to="/restaurants/merchant">{t('food.common.back')}</Link>
           </div>
+          {identityError && !restaurantName && (
+            <SectionLoadError compact onRetry={loadIdentity} />
+          )}
           {dashboard && !dashboardError && (
             <p className="fd-card-meta">
               {t('food.inv.scopeLine', {
