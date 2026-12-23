@@ -58,3 +58,20 @@ test('panel copy exists in all five locales', () => {
     }
   }
 });
+
+// D-3212: desktop split is 45-55 (50/50), features fit first viewport.
+test('auth shell split is 50/50 and panel rhythm fits first viewport', () => {
+  const css = read('src/components/AuthBrandPanel.css');
+  assert.match(css, /flex: 0 0 50%;/);
+  assert.match(css, /max-width: 50%;/);
+  assert.match(css, /\.auth-form-panel \{[^}]*flex: 1 1 50%;/s);
+  assert.doesNotMatch(css, /flex: 1 1 50%;\n  \}\n\}/);
+  assert.match(css, /gap: 32px;/);
+  assert.match(css, /padding: 40px 48px;/);
+  assert.match(css, /\.auth-brand-features \{[^}]*gap: 20px;/s);
+  for (const page of ['Login.jsx', 'ForgotPassword.jsx', 'ResetPassword.jsx']) {
+    const src = read(`src/pages/${page}`);
+    assert.match(src, /auth-form-panel/, page);
+    assert.match(src, /max-w-\[520px\]/, page);
+  }
+});
