@@ -188,6 +188,7 @@ export default function ShoppingCartPage() {
         </div>
 
         <WorkList
+          hideHead
           title={cart.name}
           subtitle={cart.description || null}
           rows={items.map((item) => ({
@@ -195,6 +196,10 @@ export default function ShoppingCartPage() {
             imageUrl: item.product_image_url,
             title: item.product_name,
             note: item.notes || null,
+            statusLabel: item.is_available === false ? t('partsList.unavailable') : t('partsList.available'),
+            statusTone: item.is_available === false ? 'bad' : 'good',
+            requiredLabel: item.notes ? t('partsList.required') : null,
+            supplierLabel: item.source ? t('partsList.suppliedBy', { seller: item.source }) : null,
             contextLabel: item.category ? marketplaceCategoryLabel(t, item.category) : null,
             quantity: item.quantity,
             unitLabel: formatMoney(item.unit_price_cents || 0, cart.currency || 'USD', i18n.language),
@@ -210,10 +215,11 @@ export default function ShoppingCartPage() {
             setRemovedItem(null);
             if (item) await addItem(item.product_id, item.quantity, item.notes || undefined);
           }}
-          rail={{
+          rail={items.length === 0 ? null : {
             lines: [
-              { label: t('marketplace.subtotal'), value: formatMoney(totals.subtotal, cart.currency || 'USD', i18n.language), emphasis: true },
+              { label: t('marketplace.subtotal'), value: formatMoney(totals.subtotal, cart.currency || 'USD', i18n.language) },
               { label: t('partsList.taxUnknown'), unknown: true },
+              { label: t('marketplace.total'), unknown: true, emphasis: true },
             ],
             note: t('partsList.returnsNote'),
             primary: items.length > 0 ? {

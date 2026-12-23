@@ -550,7 +550,7 @@ function HomeSearch() {
             title={t('homePage.search.availTodayTitle')} data-track="ui.5679b5a524.7"
           >
             <span className={`hp-avail-dot${availToday ? ' hp-avail-dot--on' : ''}`} aria-hidden="true" />
-            {t('homePage.search.availToday')}
+            {t('homePage.search.availTodayTitle')}
           </button>
         )}
 
@@ -646,7 +646,7 @@ export default function HomePage() {
       </section>
 
       {/* -- Recently viewed helpers, signed-in only -- */}
-      {user ? <RecentlyViewedStrip kind="helpers" className="hp-section hp-container" /> : null}
+      {user ? <RecentlyViewedStrip kind="helpers" variant="chips" className="hp-container" /> : null}
 
       {/* -- Browse by skill -- */}
       <section className="hp-section">

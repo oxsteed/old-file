@@ -386,3 +386,22 @@ test('stage context derives one primary from facts only', () => {
     const catalog = JSON.parse(fs.readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), 'utf8'));
     assert.equal(Object.keys(catalog.msgShell.stage).length, 5, lang);  }
 });
+
+// D-3213 live-acceptance fixes.
+test('live acceptance: sheet grid, escape, footer, filters, POP, stage primary', () => {
+  const css = fs.readFileSync(new URL('../src/components/messaging/MsgShellV2.css', import.meta.url), 'utf8');
+  assert.match(css, /has-avatar-rail\.has-context-panel,[\s\S]*grid-template-columns: 64px minmax\(300px, 360px\) minmax\(0, 1fr\)/);
+  assert.match(css, /msg-details-sheet-close \{[^}]*position: sticky/s);
+  assert.match(css, /msg-media-image-error \{[^}]*max-width: 280px/s);
+  const ws = fs.readFileSync(new URL('../src/components/messaging/MessagingWorkspace.jsx', import.meta.url), 'utf8');
+  assert.match(ws, /event\.key === 'Escape'\) setDetailsOpen\(false\)/);
+  assert.match(ws, /if \(detailsOpen\) setContextPanelCollapsed\(false\)/);
+  assert.match(ws, /aria-pressed=\{filter === 'needs-reply'\}/);
+  assert.doesNotMatch(ws, /needsReplyCount > 0 &&/);
+  const footer = fs.readFileSync(new URL('../src/components/messaging/MessagesListFooter.jsx', import.meta.url), 'utf8');
+  assert.equal((footer.match(/copyrightSuffix/g) || []).length, 1);
+  const panel = fs.readFileSync(new URL('../src/components/messaging/MessageContextPanel.jsx', import.meta.url), 'utf8');
+  assert.match(panel, /popShare\.title/);
+  assert.doesNotMatch(panel, /popShare\.button/);
+  assert.equal(resolveStageContext({ job: {}, quotes: [{ status: 'sent' }] }).primary.id, 'quoteHistory');
+});

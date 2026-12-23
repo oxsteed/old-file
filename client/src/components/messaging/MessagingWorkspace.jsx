@@ -209,6 +209,15 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   useEffect(() => {
     try { localStorage.setItem(`oxs:msg-details-open:${shellUserKey}`, detailsOpen ? 'on' : 'off'); } catch { /* ignore */ }
   }, [detailsOpen, shellUserKey]);
+  // D-3213: Escape closes Details; opening Details always uncollapses
+  // the panel so a remembered collapsed rail never reads as blank.
+  useEffect(() => {
+    if (!detailsOpen) return undefined;
+    const onKey = (event) => { if (event.key === 'Escape') setDetailsOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [detailsOpen]);
+  useEffect(() => { if (detailsOpen) setContextPanelCollapsed(false); }, [detailsOpen]);
   useEffect(() => {
     try { localStorage.setItem(`oxs:msg-focus-mode:${shellUserKey}`, focusMode ? 'on' : 'off'); } catch { /* ignore */ }
   }, [focusMode, shellUserKey]);
@@ -1292,25 +1301,25 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                     </div>
                   )}
                   <div className="messages-filter" role="group" aria-label={t('messages.filterAriaLabel')}>
-                    <button type="button" className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')} data-track="ui.ff5a46a66a.1">
+                    <button type="button" className={filter === 'all' ? 'active' : ''} aria-pressed={filter === 'all'} onClick={() => setFilter('all')} data-track="ui.ff5a46a66a.1">
                       {t('messages.allFilter')}
                       <em>{conversations.length}</em>
                     </button>
-                    <button type="button" className={filter === 'needs-reply' ? 'active' : ''} onClick={() => setFilter('needs-reply')} data-track="ui.ff5a46a66a.13">
+                    <button type="button" className={filter === 'needs-reply' ? 'active' : ''} aria-pressed={filter === 'needs-reply'} onClick={() => setFilter('needs-reply')} data-track="ui.ff5a46a66a.13">
                       {t('msgList.filterNeedsReply')}
-                      {needsReplyCount > 0 && <em>{needsReplyCount}</em>}
+                      <em>{needsReplyCount}</em>
                     </button>
-                    <button type="button" className={filter === 'guests' ? 'active' : ''} onClick={() => setFilter('guests')} data-track="ui.ff5a46a66a.18">
+                    <button type="button" className={filter === 'guests' ? 'active' : ''} aria-pressed={filter === 'guests'} onClick={() => setFilter('guests')} data-track="ui.ff5a46a66a.18">
                       {t('msgList.filterGuestLeads')}
-                      {guestCount > 0 && <em>{guestCount}</em>}
+                      <em>{guestCount}</em>
                     </button>
-                    <button type="button" className={filter === 'bookings' ? 'active' : ''} onClick={() => setFilter('bookings')} data-track="ui.ff5a46a66a.17">
+                    <button type="button" className={filter === 'bookings' ? 'active' : ''} aria-pressed={filter === 'bookings'} onClick={() => setFilter('bookings')} data-track="ui.ff5a46a66a.17">
                       {t('msgShell.jobsFilter')}
-                      {bookingsCount > 0 && <em>{bookingsCount}</em>}
+                      <em>{bookingsCount}</em>
                     </button>
-                    <button type="button" className={filter === 'unread' ? 'active' : ''} onClick={() => setFilter('unread')} data-track="ui.ff5a46a66a.2">
+                    <button type="button" className={filter === 'unread' ? 'active' : ''} aria-pressed={filter === 'unread'} onClick={() => setFilter('unread')} data-track="ui.ff5a46a66a.2">
                       {t('messages.unreadFilter')}
-                      {unreadCount > 0 && <em>{unreadCount}</em>}
+                      <em>{unreadCount}</em>
                     </button>
                   </div>
                   <div className="msg-list-sections">

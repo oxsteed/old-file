@@ -1120,3 +1120,71 @@ html.dark .messages-page.workspace .msg-help-send:disabled {
     bottom: var(--msg-keyboard-inset, 0px);
   }
 }
+
+/* D-3213 live-acceptance fixes */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  /* Details is a sheet here, never a fourth grid column squeezing or
+     wrapping under the thread. */
+  .messages-page.workspace .messages-workspace.has-avatar-rail.has-context-panel,
+  .messages-page.workspace .messages-workspace.has-avatar-rail.has-context-panel.messages-workspace--panel-collapsed {
+    grid-template-columns: 64px minmax(300px, 360px) minmax(0, 1fr);
+  }
+  .msg-details-pane.is-open { z-index: 90; }
+  .msg-details-pane.is-open .msg-details-sheet-close {
+    position: sticky;
+    top: 6px;
+    z-index: 2;
+    margin-inline-start: auto;
+    display: flex;
+    background: var(--messenger-surface, var(--color-surface));
+  }
+}
+/* Legal footer: one quiet line, never dominates or covers filters. */
+.msg-list-legal-footer { padding-block: 0; font-size: 0.72rem; }
+.msg-list-legal-bar { min-height: 36px; }
+.msg-list-legal-toggle, .msg-list-help-btn { min-height: 36px; }
+/* Filters wrap, counts always visible, one pressed treatment per group. */
+.messages-page.workspace .msg-inbox-head .messages-filter { flex-wrap: wrap; }
+.messages-page.workspace .msg-inbox-head .messages-filter button {
+  min-height: 44px; white-space: normal; color: var(--messenger-text);
+}
+.messages-page.workspace .msg-inbox-head .messages-filter button em {
+  font-style: normal; margin-inline-start: 6px; padding: 0 6px;
+  border-radius: 999px; background: rgba(249, 115, 22, 0.16);
+  font-size: 11px; font-weight: 700;
+}
+.msg-list-scope button.active { background: var(--messenger-surface-raised); }
+/* Hint wraps fully, dismiss stays reachable. */
+.msg-gesture-hint p { overflow-wrap: anywhere; white-space: normal; }
+.msg-gesture-hint button { width: 44px; height: 44px; }
+/* New-messages pill clears composer and bubble actions. */
+.messages-page.workspace .messages-jump-latest {
+  bottom: calc(196px + env(safe-area-inset-bottom, 0px));
+  inset-inline-start: 50%; inset-inline-end: auto;
+  transform: translateX(-50%);
+  min-height: 44px; white-space: normal; text-align: center;
+}
+[dir='rtl'] .messages-page.workspace .messages-jump-latest { transform: translateX(50%); }
+/* Composer: tools never squeeze the textarea; quick replies readable. */
+.messages-composer-row textarea { min-width: 120px; }
+.messages-page.workspace .messages-quick-reply {
+  min-height: 44px; color: var(--messenger-text);
+  background: var(--messenger-surface-raised);
+  border-color: var(--messenger-border); white-space: normal;
+}
+.messages-page.workspace .messages-quick-reply--primary { color: #fff; background: #c2410c; }
+/* Read aloud and reactions: quiet until hover/focus, 44px targets. */
+.messages-bubble-meta .msg-a11y-read-aloud { min-height: 44px; opacity: 0; }
+.messages-bubble-wrap:hover .msg-a11y-read-aloud,
+.messages-bubble-wrap:focus-within .msg-a11y-read-aloud { opacity: 1; }
+@media (hover: none) { .messages-bubble-meta .msg-a11y-read-aloud { opacity: 1; } }
+/* Photo failure: compact neutral notice, not a huge orange block. */
+.messages-page.workspace .msg-media-image-error {
+  min-width: 0; max-width: 280px; padding: 10px 12px;
+  background: var(--messenger-surface-raised);
+  color: var(--messenger-text); font-size: 0.85rem;
+}
+.messages-page.workspace .msg-reactions-add { min-width: 44px; min-height: 44px; opacity: 0; }
+.messages-bubble-wrap:hover .msg-reactions-add,
+.messages-bubble-wrap:focus-within .msg-reactions-add { opacity: 1; }
+@media (hover: none) { .messages-page.workspace .msg-reactions-add { opacity: 1; } }

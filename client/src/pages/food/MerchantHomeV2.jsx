@@ -435,7 +435,7 @@ export default function MerchantHomeV2({
   const header = (
     <div className="mh-header">
       <div>
-        <h2 className="mh-title">{t('food.merchantHome.title')}</h2>
+        <h2 className="mh-title">{restaurant.name || t('food.merchantHome.title')}</h2>
         <p className="mh-subtitle">
           {payload?.generatedAt
             ? t('food.merchantHome.asOf', { time: formatTime(payload.generatedAt) })
@@ -443,6 +443,7 @@ export default function MerchantHomeV2({
         </p>
       </div>
       <div className="mh-header-controls">
+        {stores.length > 1 && (
         <label className="mh-scope">
           <span>{t('food.merchantHome.scope.label')}</span>
           <select
@@ -462,6 +463,7 @@ export default function MerchantHomeV2({
             ))}
           </select>
         </label>
+        )}
         <button
           type="button"
           className="mh-btn mh-btn--ghost"
@@ -598,10 +600,12 @@ export default function MerchantHomeV2({
 
       <section className="mh-pulse" aria-label={t('food.merchantHome.livePulse')}>
         <strong>{t('food.merchantHome.livePulse')}</strong>
-        <span className={`mh-badge${restaurantStatus === 'active' && setupBlockers.length === 0 ? ' mh-badge--ok' : ' mh-badge--bad'}`}>
-          {restaurantStatus === 'active' && setupBlockers.length === 0
-            ? t('food.merchantHome.liveMode')
-            : t('food.merchantHome.setupMode')}
+        <span className={`mh-badge${anyAccepting && restaurantStatus === 'active' ? ' mh-badge--ok' : ' mh-badge--bad'}`}>
+          {anyAccepting && restaurantStatus === 'active'
+            ? t('food.merchantHome.truth.accepting')
+            : setupBlockers.length > 0
+              ? t('food.merchantHome.setupMode')
+              : t('food.merchantHome.truth.notAccepting')}
         </span>
         <span>{heroHeadline}</span>
         <span>
@@ -632,11 +636,6 @@ export default function MerchantHomeV2({
                   {heroHeadline}
                 </h3>
                 <p className="mh-hero-sub">{hoursLine}</p>
-                {setupBlockers.length > 0 && (
-                  <p className="mh-hero-sub" role="status">
-                    {setupBlockers.map((blocker) => t(`food.merchantHome.truth.blockers.${blocker}`)).join(' · ')}
-                  </p>
-                )}
                 {hoursStore?.timezoneIsUtcDefault && (
                   <p className="mh-hero-sub" role="status">{t('food.merchantHome.truth.utcDayWarning')}</p>
                 )}
@@ -733,9 +732,11 @@ export default function MerchantHomeV2({
                     </div>
                   ))}
                   <div className="mh-channel-actions">
-                    <button type="button" className="mh-btn" onClick={() => openPause(channel)} data-track="ui.fcaf0acc5f.5">
-                      {t('food.merchantHome.truth.pause')}
-                    </button>
+                    {state.accepting && (
+                      <button type="button" className="mh-btn mh-btn--ghost" onClick={() => openPause(channel)} data-track="ui.fcaf0acc5f.5">
+                        {t('food.merchantHome.truth.pause')}
+                      </button>
+                    )}
                     {!state.accepting && pauses.length === 0 && canGo('settings') && (
                       <button type="button" className="mh-btn mh-btn--ghost" onClick={() => onGoTab('settings')} data-track="ui.fcaf0acc5f.6">
                         {t('food.merchantHome.truth.manageInSettings')}

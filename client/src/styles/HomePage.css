@@ -679,13 +679,13 @@
 /* ── Categories ──────────────────────────────────────────── */
 .hp-cat-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
   gap: .75rem;
 }
 .hp-cat-card {
   display: flex; flex-direction: column;
   background: var(--hp-surface-2); border: 1.5px solid var(--hp-border);
-  border-radius: var(--hp-radius-lg); padding: .875rem .75rem; min-height: 44px;
+  border-radius: var(--hp-radius-lg); padding: .7rem .6rem; min-height: 44px;
   text-decoration: none; color: var(--hp-text);
   transition: border-color var(--hp-tr), box-shadow var(--hp-tr), transform var(--hp-tr);
 }
@@ -1100,3 +1100,8 @@ html:not(.dark) .hp-root .hp-btn-primary:hover,
 }
 .hp-how-title { font-size: 1rem; font-weight: 700; margin-bottom: .25rem; }
 .hp-how-desc { font-size: .9rem; color: var(--hp-text-muted); line-height: 1.5; }
+
+/* D-3217 homepage live parity */
+body:has(.hp-root) .ox-navbar a[href='/post-job'] { background: transparent !important; color: inherit !important; border: 1px solid currentColor; }
+.hp-section { padding-block: 2rem; }
+.hp-cat-name, .hp-cat-desc { overflow-wrap: anywhere; }
