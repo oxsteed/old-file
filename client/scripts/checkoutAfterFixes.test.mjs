@@ -192,3 +192,22 @@ test('D-3161: typing spaces in checkout text fields preserves them until submit'
   assert.match(page, /<AddressAutocomplete/, 'street uses shared address autocomplete');
   assert.match(page, /onSelect=\{\(place\)/, 'suggestion fills city state zip country');
 });
+
+test('D-3162 outside-payment modal: X, Esc, focus trap, sticky footer, viewport cap', () => {
+  const modal = read('../src/components/DirectPaymentRecordModal.jsx');
+  const shell = read('../src/components/AccessibleModal.jsx');
+  const css = read('../src/components/AccessibleModal.css');
+  assert.match(modal, /<AccessibleModal/);
+  assert.match(modal, /className="ox-modal-footer"/);
+  assert.match(modal, /className="ox-modal-scroll"/);
+  assert.doesNotMatch(modal, /position: 'fixed'/, 'bespoke overlay deleted');
+  assert.match(shell, /aria-modal="true"/);
+  assert.match(shell, /aria-label=\{t\('common\.close'\)\}/);
+  assert.match(shell, /event\.key === 'Escape'/);
+  assert.match(shell, /event\.key !== 'Tab'/);
+  assert.match(shell, /previouslyFocused/);
+  assert.match(css, /max-height: calc\(100dvh - 2rem\)/);
+  assert.match(css, /\.ox-modal-footer \{[^}]*flex: none/s);
+  assert.match(css, /\.ox-modal-scroll \{[^}]*overflow-y: auto/s);
+  assert.match(css, /width: 44px/);
+});

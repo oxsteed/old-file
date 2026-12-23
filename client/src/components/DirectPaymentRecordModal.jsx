@@ -5,6 +5,7 @@ import api from '../api/axios';
 import { uploadAppAsset } from '../api/uploads';
 import i18next from 'i18next';
 import { moneyMinor } from '../lib/moneyExact';
+import AccessibleModal from './AccessibleModal';
 
 // Minor units in the currency's own precision (JPY 0 decimals, KWD 3), so a
 // non-USD consulting amount (D-1450) reads correctly.
@@ -167,35 +168,14 @@ export default function DirectPaymentRecordModal({
   };
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(0,0,0,0.55)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 1200,
-        padding: '1rem',
-      }}
-      onClick={onClose}
-    >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: 560,
-          background: 'var(--color-surface)',
-          borderRadius: 18,
-          padding: '1.5rem',
-          boxShadow: '0 18px 60px rgba(0,0,0,0.3)',
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div style={{ marginBottom: '1rem' }}>
+    <AccessibleModal isOpen={isOpen} onClose={onClose} labelledBy="direct-payment-title">
+      <form onSubmit={handleSubmit} style={{ display: 'contents' }} data-track-private>
+      <div className="ox-modal-scroll">
+        <div style={{ marginBottom: '1rem', paddingInlineEnd: '3rem' }}>
           <p style={{ margin: 0, fontSize: '0.78rem', fontWeight: 800, letterSpacing: '0.08em', color: 'var(--color-primary)' }}>
             {t('payment.directRecordKicker', 'Direct payment record')}
           </p>
-          <h2 style={{ margin: '0.35rem 0 0', fontSize: '1.5rem', color: 'var(--color-text)' }}>
+          <h2 id="direct-payment-title" style={{ margin: '0.35rem 0 0', fontSize: '1.5rem', color: 'var(--color-text)' }}>
             {title || t('payment.recordDirectTitle', 'Record a direct payment')}
           </h2>
           {subtitle && (
@@ -222,7 +202,7 @@ export default function DirectPaymentRecordModal({
           )}
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '1rem' }} data-track-private>
+          <div style={{ display: 'grid', gap: '1rem' }}>
           <label style={{ display: 'grid', gap: 6 }}>
             <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--color-text)' }}>{t('payment.methodUsed', 'Payment method used')}</span>
             <select
@@ -295,21 +275,22 @@ export default function DirectPaymentRecordModal({
           </label>
 
           {error && (
-            <div style={{ padding: '0.75rem 0.9rem', borderRadius: 10, background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)', color: '#fecaca' }}>
+            <div style={{ padding: '0.75rem 0.9rem', borderRadius: 10, background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)', color: 'var(--color-error, #b42318)' }}>
               {error}
             </div>
           )}
 
-          <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', marginTop: '0.25rem' }}>
+          </div>
+      </div>
+      <div className="ox-modal-footer">
             <button type="button" onClick={onClose} disabled={loading} style={{ padding: '0.8rem 1rem', borderRadius: 10, border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-text)', fontWeight: 700 }} data-track-private>
               {t('common.cancel')}
             </button>
             <button type="submit" disabled={loading} style={{ padding: '0.8rem 1rem', borderRadius: 10, border: 'none', background: 'var(--color-primary)', color: '#fff', fontWeight: 800 }} data-track-private>
               {loading ? t('payment.saving', 'Saving…') : t('payment.saveRecord', 'Save payment record')}
             </button>
-          </div>
-        </form>
       </div>
-    </div>
+      </form>
+    </AccessibleModal>
   );
 }

@@ -198,3 +198,76 @@ test('checkout after-fixes: gating, invalidation, truth rows, mobile and dark', 
     server.close();
   }
 });
+
+// D-3162: outside-payment modal actions stay reachable in a short viewport.
+test('outside-payment modal: sticky footer, X, Esc, focus trap, state preserved', { timeout: 120000 }, async () => {
+  const mocks = {
+    '../api/axios': 'export default { post: async () => ({ data: {} }) };',
+    '../api/uploads': 'export const uploadAppAsset = async () => ({ url: "https://example.com/p" });',
+    'react-hot-toast': 'export default { success: () => {}, error: () => {} };',
+  };
+  const bundle = await build({
+    stdin: {
+      contents: `
+        import React, { useState } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { createInstance } from 'i18next';
+        import { I18nextProvider } from 'react-i18next';
+        import DirectPaymentRecordModal from './src/components/DirectPaymentRecordModal';
+        const i18n = createInstance();
+        await i18n.init({ lng: 'en', fallbackLng: 'en', resources: ${JSON.stringify({ en: { translation } })} });
+        function App() {
+          const [open, setOpen] = useState(false);
+          const [street, setStreet] = useState('1525 E Home Rd');
+          return <I18nextProvider i18n={i18n}>
+            <label>Street address<input value={street} onChange={(e) => setStreet(e.target.value)} /></label>
+            <button onClick={() => setOpen(true)}>Record outside payment</button>
+            <DirectPaymentRecordModal isOpen={open} onClose={() => setOpen(false)} title="Record outside payment" sourceType="checkout" sourceId="c1" amountCents={1000} />
+          </I18nextProvider>;
+        }
+        createRoot(document.getElementById('root')).render(<App />);`,
+      resolveDir: root, loader: 'jsx',
+    },
+    bundle: true, write: false, format: 'esm', jsx: 'automatic',
+    loader: { '.css': 'empty' }, define: { 'import.meta.env': '{}' },
+    plugins: [{ name: 'modal-fixture', setup(p) {
+      p.onResolve({ filter: /.*/ }, (args) => (mocks[args.path] ? { path: args.path, namespace: 'mock' } : undefined));
+      p.onLoad({ filter: /.*/, namespace: 'mock' }, (args) => ({ contents: mocks[args.path], loader: 'jsx', resolveDir: root }));
+    } }],
+  });
+  const modalCss = fs.readFileSync(path.join(root, 'src/components/AccessibleModal.css'), 'utf8');
+  const server = http.createServer((req, res) => {
+    if (req.url === '/app.js') { res.setHeader('Content-Type', 'application/javascript'); res.end(bundle.outputFiles[0].contents); }
+    else res.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>:root{--color-bg:#f4f5f7;--color-surface:#fff;--color-border:#d9dee7;--color-text:#161a22;--color-text-muted:#525b6b;--color-primary:#c2410c;--color-error:#b42318}[data-theme="dark"]{--color-bg:#0d1117;--color-surface:#161c26;--color-border:#2b3546;--color-text:#f2f5f9;--color-text-muted:#a9b4c4;--color-primary:#f0732a;--color-error:#ff8a7a}*{box-sizing:border-box}body{margin:0;background:var(--color-bg);color:var(--color-text);font-family:sans-serif}${modalCss}</style></head><body><div id="root"></div><script type="module" src="/app.js"></script></body></html>`);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  let browser;
+  try {
+    browser = await chromium.launch({ channel: 'chrome', headless: true });
+    const page = await browser.newPage({ viewport: { width: 390, height: 500 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    await page.getByRole('button', { name: 'Record outside payment' }).click();
+    await page.getByRole('dialog').waitFor();
+    for (const name of [/^Close$/, /^Cancel$/, /Save payment record/]) {
+      const box = await page.getByRole('button', { name }).boundingBox();
+      assert.ok(box && box.y >= 0 && box.y + box.height <= 500, `${name} reachable in short viewport: ${JSON.stringify(box)}`);
+    }
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Close', 'focus lands in dialog');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.getByRole('dialog').count(), 0, 'Esc closes');
+    assert.equal(await page.getByLabel(/Street address/).inputValue(), '1525 E Home Rd', 'checkout state preserved');
+    // Reopen, dark, desktop; Cancel closes and preserves state.
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await page.getByRole('button', { name: 'Record outside payment' }).click();
+    await page.getByRole('dialog').waitFor();
+    const save = await page.getByRole('button', { name: /Save payment record/ }).boundingBox();
+    assert.ok(save.y + save.height <= 600, 'footer reachable desktop dark');
+    await page.getByRole('button', { name: /^Cancel$/ }).click();
+    assert.equal(await page.getByRole('dialog').count(), 0, 'Cancel closes');
+    assert.equal(await page.getByLabel(/Street address/).inputValue(), '1525 E Home Rd');
+    assert.deepEqual(errors, []);
+  } finally { await browser?.close(); server.close(); }
+});
