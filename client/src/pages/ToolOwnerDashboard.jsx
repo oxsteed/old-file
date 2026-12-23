@@ -12,7 +12,7 @@
 // gross earnings, and average rating are all derived client-side from the
 // bookings list to avoid needing new server endpoints.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../hooks/useAuth';
@@ -21,6 +21,7 @@ import { currentAuthEpoch } from '../api/authSessionEpoch';
 import { EquipmentOwnerWorkspace } from '../components/EquipmentOperations';
 import ToolOwnerMaintainPanel from '../components/ToolOwnerMaintainPanel';
 import Navbar from '../components/Navbar';
+import SectionLoadError from '../components/SectionLoadError';
 import Footer from '../components/Footer';
 import DashboardQuickLinks, { DASHBOARD_QUICK_LINKS } from '../components/DashboardQuickLinks';
 import { deriveToolOwnerStats, upcomingToolOwnerHandoffs } from '../utils/toolOwnerDashboard';
@@ -88,33 +89,46 @@ function ToolOwnerDashboardContent() {
   const [listingsHasMore, setListingsHasMore] = useState(false);
   const [bookings, setBookings] = useState([]);
   const [loaded, setLoaded] = useState(false);
+  // D-3080: listings and bookings settle independently. A failed read
+  // is named with retry and keeps stale rows; it never renders as no
+  // listings, no pending requests, or zero earnings.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const markSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: true }));
+  const clearSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: false }));
 
-  useEffect(() => {
-    let cancelled = false;
-    const safe = (url) => api.get(url).then(r => r.data).catch(() => null);
-    Promise.all([
-      // G11-A12 (D-624): the owner list is paged (30/page); the
-      // bookings list is fetched at the 100 cap because the stats
-      // (pending, handoffs, 30-day earnings) are derived from it.
-      safe('/tool-rentals/me?limit=30'),
-      safe('/tool-rentals/bookings/owner?limit=100'),
-    ]).then(([l, b]) => {
-      if (cancelled) return;
+  const loadListings = useCallback(async () => {
+    try {
+      // G11-A12 (D-624): the owner list is paged (30/page).
+      const { data: l } = await api.get('/tool-rentals/me?limit=30');
       setListings(Array.isArray(l?.tools) ? l.tools : (Array.isArray(l) ? l : []));
       setListingsHasMore(l?.hasMore === true);
-      setBookings(Array.isArray(b?.bookings) ? b.bookings : (Array.isArray(b) ? b : []));
-      setLoaded(true);
-    });
-    return () => { cancelled = true; };
+      clearSectionError('listings');
+    } catch { markSectionError('listings'); }
   }, []);
+  const loadBookings = useCallback(async () => {
+    try {
+      // G11-A12 (D-624): bookings at the 100 cap because the stats
+      // (pending, handoffs, 30-day earnings) are derived from it.
+      const { data: b } = await api.get('/tool-rentals/bookings/owner?limit=100');
+      setBookings(Array.isArray(b?.bookings) ? b.bookings : (Array.isArray(b) ? b : []));
+      clearSectionError('bookings');
+    } catch { markSectionError('bookings'); }
+  }, []);
+  useEffect(() => {
+    let cancelled = false;
+    Promise.allSettled([loadListings(), loadBookings()]).then(() => { if (!cancelled) setLoaded(true); });
+    return () => { cancelled = true; };
+  }, [loadListings, loadBookings]);
 
   // G11-A12 (D-624): load the next page of listings (the maintain
   // panel and workspace selects see every loaded listing).
   const loadMoreListings = async () => {
-    const page = await api.get(`/tool-rentals/me?limit=30&offset=${listings.length}`).then(r => r.data).catch(() => null);
-    if (!page) return;
-    setListings((prev) => [...prev, ...(Array.isArray(page.tools) ? page.tools : [])]);
-    setListingsHasMore(page.hasMore === true);
+    try {
+      const { data: page } = await api.get(`/tool-rentals/me?limit=30&offset=${listings.length}`);
+      setListings((prev) => [...prev, ...(Array.isArray(page.tools) ? page.tools : [])]);
+      setListingsHasMore(page.hasMore === true);
+      clearSectionError('loadMore');
+    } catch { markSectionError('loadMore'); }
   };
 
   const stats = useMemo(() => deriveToolOwnerStats(listings, bookings), [listings, bookings]);
@@ -151,25 +165,26 @@ function ToolOwnerDashboardContent() {
           </Link>
         </section>
 
+        {sectionErrors.bookings && <SectionLoadError compact onRetry={loadBookings} />}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <StatTile icon={<Package size={14} />} label={t('dashboards.toolOwner.activeListings', { defaultValue: 'Active listings' })} value={stats.activeListings} />
+          <StatTile icon={<Package size={14} />} label={t('dashboards.toolOwner.activeListings', { defaultValue: 'Active listings' })} value={sectionErrors.listings && listings.length === 0 ? '—' : stats.activeListings} />
           <StatTile
             icon={<AlertCircle size={14} />}
             label={t('dashboards.toolOwner.pending', { defaultValue: 'Pending requests' })}
-            value={stats.pending}
+            value={sectionErrors.bookings && bookings.length === 0 ? '—' : stats.pending}
             accent={stats.pending > 0}
             hint={stats.pending > 0 ? t('dashboards.toolOwner.pendingHint', { defaultValue: 'Approve or decline' }) : null}
           />
           <StatTile
             icon={<Clock size={14} />}
             label={t('dashboards.toolOwner.thisWeek', { defaultValue: 'This week' })}
-            value={stats.upcomingPickups + stats.upcomingReturns}
-            hint={`${stats.upcomingPickups} pickups · ${stats.upcomingReturns} returns`}
+            value={sectionErrors.bookings && bookings.length === 0 ? '—' : stats.upcomingPickups + stats.upcomingReturns}
+            hint={sectionErrors.bookings && bookings.length === 0 ? null : `${stats.upcomingPickups} pickups · ${stats.upcomingReturns} returns`}
           />
           <StatTile
             icon={<DollarSign size={14} />}
             label={t('dashboards.toolOwner.earnings30')}
-            value={fmtCurrency(stats.earnings30, stats.earningsCurrency)}
+            value={sectionErrors.bookings && bookings.length === 0 ? '—' : fmtCurrency(stats.earnings30, stats.earningsCurrency)}
             // G11-B14 (D-633): invoices sent but not paid are invoiced,
             // not earnings. The hint names the invoiced total so the
             // owner never mistakes it for money in hand.
@@ -205,7 +220,7 @@ function ToolOwnerDashboardContent() {
               )}
             </header>
             <div className="px-5 pb-5">
-              {pendingRequests.length === 0 ? (
+              {pendingRequests.length === 0 && !sectionErrors.bookings ? (
                 <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
                   {loaded
                     ? t('dashboards.toolOwner.noPending', { defaultValue: 'No pending requests right now.' })
@@ -242,7 +257,7 @@ function ToolOwnerDashboardContent() {
               <h3 className="text-sm font-semibold">{t('dashboards.toolOwner.upcomingHandoffs', { defaultValue: 'Upcoming pickups & returns' })}</h3>
             </header>
             <div className="px-5 pb-5">
-              {upcomingHandoffs.length === 0 ? (
+              {upcomingHandoffs.length === 0 && !sectionErrors.bookings ? (
                 <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
                   {loaded
                     ? t('dashboards.toolOwner.noHandoffs', { defaultValue: 'Nothing scheduled in the next 7 days.' })
@@ -303,7 +318,9 @@ function ToolOwnerDashboardContent() {
             </Link>
           </header>
           <div className="px-5 pb-5">
-            {listings.length === 0 ? (
+            {sectionErrors.listings && <div className="mb-3"><SectionLoadError compact onRetry={loadListings} /></div>}
+            {sectionErrors.loadMore && <div className="mb-3"><SectionLoadError compact onRetry={loadMoreListings} /></div>}
+            {listings.length === 0 && !sectionErrors.listings ? (
               <div className="text-xs flex items-center gap-3 py-4" style={{ color: 'var(--color-text-muted)' }}>
                 <span>{loaded ? t('dashboards.toolOwner.noListings', { defaultValue: "You haven't listed any tools yet." }) : t('common.loading', { defaultValue: 'Loading...' })}</span>
                 <Link to="/dashboard?tab=skills" className="text-fg-orange-muted hover:text-fg-orange inline-flex items-center gap-1">
