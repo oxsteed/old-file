@@ -211,6 +211,18 @@
   column-gap: 1.5rem;
 }
 .site-footer__your-oxsteed .site-footer__link { font-weight: 600; }
+.site-footer__your-oxsteed .site-footer__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.site-footer__your-oxsteed .site-footer__link bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 /* Join with a code sits in the Account column as a plain button. */
 .site-footer__join-button {
