@@ -178,7 +178,7 @@ describe('restaurant inventory order service', () => {
     ]);
     expect(mockQuery.mock.calls[3][0]).toMatch(/FROM restaurant_inventory_lot_consumptions/);
     expect(mockQuery.mock.calls[4][0]).toMatch(/UPDATE restaurant_inventory_lots SET quantity = quantity \+ \$1/);
-    expect(mockQuery.mock.calls[4][1]).toEqual([2, 5]);
+    expect(mockQuery.mock.calls[4][1]).toEqual([2, 5, 2, 11]);
     expect(mockQuery.mock.calls[5][0]).toMatch(/SET status = 'released'/);
     expect(availability.syncMappedMenuAvailability).toHaveBeenCalledWith(client, 5, expect.objectContaining({
       inventoryItemId: 17,
@@ -259,8 +259,8 @@ describe('restaurant inventory order service', () => {
     expect(result).toEqual({ restored: 2, signals: [] });
     const lotUpdates = mockQuery.mock.calls.filter(([sql]) => /UPDATE restaurant_inventory_lots/.test(sql));
     expect(lotUpdates).toHaveLength(2);
-    expect(lotUpdates[0][1]).toEqual([2, 5]);
-    expect(lotUpdates[1][1]).toEqual([3, 5]);
+    expect(lotUpdates[0][1]).toEqual([2, 5, 2, 11]);
+    expect(lotUpdates[1][1]).toEqual([3, 5, 3, 12]);
   });
 
   test('releases open reservations without changing on-hand stock', async () => {

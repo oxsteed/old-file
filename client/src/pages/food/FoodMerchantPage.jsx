@@ -165,6 +165,7 @@ function OrderDetailPanel({ t, order, onAdvance, onCancel, onMarkPaid, onSplit, 
   const [refundAmount, setRefundAmount] = useState('');
   const [refundAmountError, setRefundAmountError] = useState(false);
   const [refundReason, setRefundReason] = useState('');
+  const [restockQuantities, setRestockQuantities] = useState({});
   const [refunding, setRefunding] = useState(false);
 
   if (!order) {
@@ -244,11 +245,21 @@ function OrderDetailPanel({ t, order, onAdvance, onCancel, onMarkPaid, onSplit, 
     try {
       // Review follow-up (D-2200): keep the modal open when the refund
       // was refused, so the entered amount and reason are not lost.
-      const ok = await onRefund(order, parsed.empty ? undefined : parsed.minor, refundReason.trim());
+      const restockItems = items
+        .map((item) => ({
+          orderItemId: Number(item.id),
+          quantity: Number(restockQuantities[item.id] || 0),
+        }))
+        .filter((line) => Number.isInteger(line.orderItemId) && line.orderItemId > 0 && line.quantity > 0);
+      const ok = await onRefund(
+        order, parsed.empty ? undefined : parsed.minor, refundReason.trim(),
+        restockItems.length ? restockItems : undefined
+      );
       if (ok === false) return;
       setShowRefundModal(false);
       setRefundAmount('');
       setRefundReason('');
+      setRestockQuantities({});
     } finally {
       setRefunding(false);
     }
@@ -490,6 +501,31 @@ function OrderDetailPanel({ t, order, onAdvance, onCancel, onMarkPaid, onSplit, 
               placeholder={t('food.merchant.refundReasonPlaceholder')}
               className="fd-modal-input"
             />
+            {items.length > 0 && (
+              <div className="fd-split-items">
+                <p>{t('food.merchant.refundRestockHint')}</p>
+                {items.map(item => (
+                  <label key={item.id} className="fd-split-item">
+                    <span>{item.quantity}x {item.itemName || item.item_name}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max={item.quantity}
+                      step="1"
+                      aria-label={t('food.merchant.refundRestockQuantity', {
+                        item: item.itemName || item.item_name,
+                      })}
+                      value={restockQuantities[item.id] || ''}
+                      onChange={e => setRestockQuantities((prev) => ({
+                        ...prev, [item.id]: e.target.value,
+                      }))}
+                      placeholder="0"
+                      className="fd-modal-input"
+                    />
+                  </label>
+                ))}
+              </div>
+            )}
             <div className="fd-modal-actions">
               <button type="button" className="fd-btn fd-btn-secondary" onClick={() => setShowRefundModal(false)} disabled={refunding} data-track="ui.17b0c32a57.19">
                 {t('common.cancel', 'Cancel')}
@@ -714,7 +750,7 @@ function OrdersTab({ t, restaurant }) {
     }
   };
 
-  const refund = async (order, amountCents, reason) => {
+  const refund = async (order, amountCents, reason, restockItems) => {
     try {
       const mode = orderPaymentMode(order);
       // P2-4-F01: online card orders (pay_now/card) carry the Stripe intent at
@@ -726,6 +762,13 @@ function OrdersTab({ t, restaurant }) {
       // amount (or an already partially-refunded order) is rejected rather
       // than silently refunding the whole order.
       if (['pay_now', 'card'].includes(mode)) {
+        if (restockItems?.length) {
+          // Online card refunds restore the full order through the status
+          // transition; a partial restock selection would be silently
+          // widened, so refuse it instead of guessing.
+          toast.error(t('food.merchant.refundRestockCardUnsupported'));
+          return false;
+        }
         if (!['completed', 'cancelled'].includes(order.status)) {
           toast.error(t('food.merchant.cardRefundUseCancel'));
           return false;
@@ -763,14 +806,17 @@ function OrdersTab({ t, restaurant }) {
         orderId: order.id,
         amountCents,
         reason: reason || '',
+        restockItems: restockItems || [],
       });
-      await api.post(`/restaurants/${restaurant.id}/pos/orders/${order.id}/refund`, {
+      const { data: refundResult } = await api.post(`/restaurants/${restaurant.id}/pos/orders/${order.id}/refund`, {
         amount_cents: amountCents,
         reason,
+        ...(restockItems?.length ? { restockItems } : {}),
       }, {
         headers: { 'Idempotency-Key': idempotencyKey },
       });
       toast.success(t('food.merchant.refundSuccess'));
+      notifyRestoreSignals(refundResult);
       reloadAfterAction();
       return true;
     } catch (err) {

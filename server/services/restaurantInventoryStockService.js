@@ -9,6 +9,10 @@
 // on-hand so a legacy lot total above on-hand can never invent stock.
 // Expired and quarantined lots are never usable: they stay on hand, visible,
 // until a manager writes them off. Nothing here silently corrects a ledger.
+// In-transit lots (D-2703) are staged at the destination item but on hand
+// nowhere: they are excluded from lot_quantity so they cannot shrink the
+// destination's untracked bucket or become usable before receiving
+// confirmation credits the destination.
 
 const crypto = require('crypto');
 const { AppError } = require('../middleware/errorHandler');
@@ -24,7 +28,8 @@ function round3(value) {
 function lotTotalsSubquery(restaurantParam) {
   return `(
     SELECT inventory_item_id,
-           COALESCE(SUM(quantity), 0) AS lot_quantity,
+           COALESCE(SUM(quantity) FILTER (WHERE status <> 'in_transit'), 0) AS lot_quantity,
+           COALESCE(SUM(quantity) FILTER (WHERE status = 'in_transit'), 0) AS in_transit_quantity,
            COALESCE(SUM(quantity) FILTER (
              WHERE status = 'active' AND (expires_at IS NULL OR expires_at > NOW())
            ), 0) AS usable_lot_quantity,
@@ -193,8 +198,19 @@ async function consumeUsableLots(client, {
 
 async function createLot(client, {
   restaurantId, inventoryItemId, locationId = null, lotNumber = null,
-  quantity, expiresAt = null, receiptId = null, receivedBy = null,
+  quantity, expiresAt = null, receiptId = null, receivedBy = null, status = null,
 }) {
+  if (status && status !== 'active') {
+    const { rows: [lot] } = await client.query(
+      `INSERT INTO restaurant_inventory_lots
+         (restaurant_id, inventory_item_id, location_id, lot_number,
+          quantity, received_quantity, expires_at, receipt_id, received_by, status)
+       VALUES ($1,$2,$3,$4,$5,$5,$6,$7,$8,$9)
+       RETURNING *`,
+      [restaurantId, inventoryItemId, locationId, lotNumber, quantity, expiresAt, receiptId, receivedBy, status]
+    );
+    return lot;
+  }
   const { rows: [lot] } = await client.query(
     `INSERT INTO restaurant_inventory_lots
        (restaurant_id, inventory_item_id, location_id, lot_number,

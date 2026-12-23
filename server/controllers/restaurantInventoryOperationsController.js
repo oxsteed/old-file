@@ -20,7 +20,7 @@ const { minorUnitsPerMajor, minorUnitDecimals, isValidCurrencyCode } = require('
 
 const AREA_TYPES = new Set(['dry_storage', 'walk_in_cooler', 'freezer', 'bar', 'packaging', 'receiving', 'prep', 'other']);
 const SUPPLIER_STATUSES = new Set(['active', 'inactive', 'issue_reported']);
-const TRANSFER_STATUSES = new Set(['pending', 'completed', 'cancelled']);
+const TRANSFER_STATUSES = new Set(['pending', 'in_transit', 'partially_received', 'completed', 'cancelled']);
 const INVOICE_MATCH_STATUSES = new Set(['unmatched', 'matched', 'exception']);
 const { inventoryId: positiveInt, foodCostRange } = require('../services/restaurantInventoryValidation');
 // Shared CSV cell sanitizer (ADM-152): neutralizes formula injection
@@ -664,6 +664,15 @@ exports.getReports = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
+// D-2705/D-2706: recipe theoretical-vs-actual depth. Theoretical usage
+// mirrors order consumption exactly: auto-managed menu AND modifier
+// mappings, conversion and yield, for paid and partially-refunded orders,
+// with dish units restocked by a partial refund subtracted (a goodwill
+// refund without restock keeps the food sold). Actual depletion is the
+// ledger truth in parts: net usage (usage minus refund-restore
+// corrections), waste, write-offs, and count shrinkage. Net sales subtract
+// settled POS refunds on the period's orders. Unknown unit cost reports
+// null cost, never zero; mixed currencies stay excluded from totals.
 exports.foodCostSummary = async (req, res, next) => {
   try {
     const restaurantId = positiveInt(req.params.restaurantId);
@@ -674,6 +683,9 @@ exports.foodCostSummary = async (req, res, next) => {
     const { fromDate, toDate } = foodCostRange(req.query, today);
     const scope = await getTransferScope(restaurant, req.user.id);
     const currencyCode = restaurantCurrency(restaurant, null);
+    const settings = restaurant.settings && typeof restaurant.settings === 'object' ? restaurant.settings : {};
+    const inventorySettings = settings.inventory && typeof settings.inventory === 'object' ? settings.inventory : {};
+    const thresholdBps = Math.max(0, Math.floor(Number(inventorySettings.recipeVarianceThresholdBps ?? 1000) || 0));
     const params = [restaurantId, fromDate, toDate, timezone, currencyCode ? minorUnitsPerMajor(currencyCode) : 1];
     let locationFilter = '';
     let salesLocationFilter = '';
@@ -686,64 +698,149 @@ exports.foodCostSummary = async (req, res, next) => {
     }
     params.push(currencyCode);
     const currencyParam = `$${params.length}`;
+    const soldOrder = `fo.restaurant_id = $1
+            AND fo.created_at >= (($2::date)::timestamp AT TIME ZONE $4)
+            AND fo.created_at < ((($3::date + 1))::timestamp AT TIME ZONE $4)
+            AND fo.payment_status IN ('paid', 'partially_refunded')
+            AND fo.status NOT IN ('cancelled', 'refunded')${salesLocationFilter}`;
+    const retainedQty = `GREATEST(0, foi.quantity - COALESCE(restock.dish_quantity, 0))`;
     const { rows } = await pool.query(
       `WITH sales AS (
-         SELECT COALESCE(SUM(fo.total_cents), 0)::numeric / $5::numeric AS net_sales
+         SELECT COALESCE(SUM(fo.total_cents), 0)::numeric / $5::numeric AS gross_sales,
+                COALESCE(SUM(COALESCE(refunds.refund_cents, 0)), 0)::numeric / $5::numeric AS refund_sales
            FROM food_orders fo
-          WHERE fo.restaurant_id = $1
-            AND fo.created_at >= (($2::date)::timestamp AT TIME ZONE $4)
-            AND fo.created_at < ((($3::date + 1))::timestamp AT TIME ZONE $4)
-            AND fo.payment_status = 'paid'
-            AND fo.status NOT IN ('cancelled', 'refunded')${salesLocationFilter}
+           LEFT JOIN (
+             SELECT food_order_id, SUM(amount_cents) AS refund_cents
+               FROM restaurant_pos_payments
+              WHERE restaurant_id = $1 AND payment_type = 'refund'
+                AND status IN ('recorded', 'captured', 'refunded')
+              GROUP BY food_order_id
+           ) refunds ON refunds.food_order_id = fo.id
+          WHERE ${soldOrder}
+       ), restocked AS (
+         SELECT food_order_item_id, SUM(dish_quantity) AS dish_quantity
+           FROM restaurant_inventory_refund_restores
+          WHERE restaurant_id = $1
+          GROUP BY food_order_item_id
        ), theoretical AS (
-         SELECT rim.inventory_item_id,
-                COALESCE(SUM(foi.quantity * rim.required_quantity * rim.conversion_factor
-                  * (CASE WHEN rim.yield_percent IS NULL OR rim.yield_percent = 0 THEN 1.0 ELSE 100.0 / rim.yield_percent END)), 0) AS quantity
-           FROM food_orders fo
-           JOIN food_order_items foi ON foi.order_id = fo.id
-           JOIN restaurant_inventory_item_mappings rim
-             ON rim.menu_item_id = foi.menu_item_id AND rim.restaurant_id = fo.restaurant_id
-           JOIN restaurant_inventory_items mapped_stock
-             ON mapped_stock.id = rim.inventory_item_id AND mapped_stock.restaurant_id = fo.restaurant_id
-            AND mapped_stock.location_id = fo.location_id
-            AND mapped_stock.is_active = TRUE AND mapped_stock.deleted_at IS NULL
-          WHERE fo.restaurant_id = $1
-            AND fo.created_at >= (($2::date)::timestamp AT TIME ZONE $4)
-            AND fo.created_at < ((($3::date + 1))::timestamp AT TIME ZONE $4)
-            AND fo.payment_status = 'paid'
-            AND fo.status NOT IN ('cancelled', 'refunded')${salesLocationFilter}
-          GROUP BY rim.inventory_item_id
+         SELECT inventory_item_id, SUM(quantity) AS quantity FROM (
+           SELECT rim.inventory_item_id,
+                  COALESCE(SUM(${retainedQty} * rim.required_quantity * rim.conversion_factor
+                    * (CASE WHEN rim.yield_percent IS NULL OR rim.yield_percent = 0 THEN 1.0 ELSE 100.0 / rim.yield_percent END)), 0) AS quantity
+             FROM food_orders fo
+             JOIN food_order_items foi ON foi.order_id = fo.id
+             LEFT JOIN restocked restock ON restock.food_order_item_id = foi.id
+             JOIN restaurant_inventory_item_mappings rim
+               ON rim.menu_item_id = foi.menu_item_id AND rim.restaurant_id = fo.restaurant_id
+              AND rim.auto_manage = TRUE
+             JOIN restaurant_inventory_items mapped_stock
+               ON mapped_stock.id = rim.inventory_item_id AND mapped_stock.restaurant_id = fo.restaurant_id
+              AND mapped_stock.location_id = fo.location_id
+              AND mapped_stock.is_active = TRUE AND mapped_stock.deleted_at IS NULL
+            WHERE ${soldOrder}
+            GROUP BY rim.inventory_item_id
+           UNION ALL
+           SELECT mm.inventory_item_id,
+                  COALESCE(SUM(${retainedQty} * mm.required_quantity * mm.conversion_factor
+                    * (CASE WHEN mm.yield_percent IS NULL OR mm.yield_percent = 0 THEN 1.0 ELSE 100.0 / mm.yield_percent END)), 0) AS quantity
+             FROM food_orders fo
+             JOIN food_order_items foi ON foi.order_id = fo.id
+             LEFT JOIN restocked restock ON restock.food_order_item_id = foi.id
+             JOIN food_order_item_modifiers foim ON foim.order_item_id = foi.id
+             JOIN restaurant_inventory_modifier_mappings mm
+               ON mm.modifier_id = foim.modifier_id AND mm.restaurant_id = fo.restaurant_id
+              AND mm.auto_manage = TRUE
+             JOIN restaurant_inventory_items mapped_stock
+               ON mapped_stock.id = mm.inventory_item_id AND mapped_stock.restaurant_id = fo.restaurant_id
+              AND mapped_stock.location_id = fo.location_id
+              AND mapped_stock.is_active = TRUE AND mapped_stock.deleted_at IS NULL
+            WHERE ${soldOrder}
+            GROUP BY mm.inventory_item_id
+         ) combined
+         GROUP BY inventory_item_id
        ), actual AS (
-         SELECT item_id, COALESCE(SUM(ABS(quantity_delta)), 0) AS quantity
+         SELECT item_id,
+                COALESCE(SUM(-quantity_delta) FILTER (WHERE adjustment_type = 'usage'), 0) AS usage_quantity,
+                COALESCE(SUM(quantity_delta) FILTER (
+                  WHERE adjustment_type = 'correction' AND source_type = 'food_order' AND quantity_delta > 0
+                ), 0) AS restored_quantity,
+                COALESCE(SUM(-quantity_delta) FILTER (WHERE adjustment_type = 'waste'), 0) AS waste_quantity,
+                COALESCE(SUM(-quantity_delta) FILTER (WHERE adjustment_type = 'write_off'), 0) AS write_off_quantity,
+                COALESCE(SUM(-quantity_delta) FILTER (
+                  WHERE adjustment_type = 'count' AND quantity_delta < 0
+                ), 0) AS count_shrinkage_quantity
            FROM restaurant_inventory_adjustments
-          WHERE restaurant_id = $1 AND adjustment_type = 'usage'${usageLocationFilter}
+          WHERE restaurant_id = $1${usageLocationFilter}
             AND created_at >= (($2::date)::timestamp AT TIME ZONE $4)
             AND created_at < ((($3::date + 1))::timestamp AT TIME ZONE $4)
           GROUP BY item_id
        )
        SELECT i.id AS inventory_item_id, i.name, i.unit, i.unit_cost,
+              i.location_id, loc.name AS location_name,
               i.unit_cost_currency_code AS unit_cost_currency_code,
               (i.unit_cost_currency_code IS DISTINCT FROM ${currencyParam}) AS cost_currency_mismatch,
-              sales.net_sales,
+              (sales.gross_sales - sales.refund_sales) AS net_sales,
+              sales.gross_sales, sales.refund_sales,
               COALESCE(t.quantity, 0) AS theoretical_quantity,
-              COALESCE(a.quantity, 0) AS actual_quantity,
-              COALESCE(a.quantity, 0) - COALESCE(t.quantity, 0) AS variance_quantity,
-              COALESCE(t.quantity, 0) * i.unit_cost AS theoretical_cost,
-              COALESCE(a.quantity, 0) * i.unit_cost AS actual_cost,
-              (COALESCE(a.quantity, 0) - COALESCE(t.quantity, 0)) * i.unit_cost AS variance_cost
+              COALESCE(a.usage_quantity, 0) AS usage_quantity,
+              COALESCE(a.restored_quantity, 0) AS restored_quantity,
+              COALESCE(a.waste_quantity, 0) AS waste_quantity,
+              COALESCE(a.write_off_quantity, 0) AS write_off_quantity,
+              COALESCE(a.count_shrinkage_quantity, 0) AS count_shrinkage_quantity,
+              (COALESCE(a.usage_quantity, 0) - COALESCE(a.restored_quantity, 0)
+                + COALESCE(a.waste_quantity, 0) + COALESCE(a.write_off_quantity, 0)
+                + COALESCE(a.count_shrinkage_quantity, 0)) AS actual_quantity,
+              ((COALESCE(a.usage_quantity, 0) - COALESCE(a.restored_quantity, 0)
+                + COALESCE(a.waste_quantity, 0) + COALESCE(a.write_off_quantity, 0)
+                + COALESCE(a.count_shrinkage_quantity, 0))
+                - COALESCE(t.quantity, 0)) AS variance_quantity,
+              CASE WHEN i.unit_cost IS NULL THEN NULL
+                   ELSE COALESCE(t.quantity, 0) * i.unit_cost END AS theoretical_cost,
+              CASE WHEN i.unit_cost IS NULL THEN NULL
+                   ELSE (COALESCE(a.usage_quantity, 0) - COALESCE(a.restored_quantity, 0)
+                     + COALESCE(a.waste_quantity, 0) + COALESCE(a.write_off_quantity, 0)
+                     + COALESCE(a.count_shrinkage_quantity, 0)) * i.unit_cost END AS actual_cost,
+              CASE WHEN i.unit_cost IS NULL THEN NULL
+                   ELSE ((COALESCE(a.usage_quantity, 0) - COALESCE(a.restored_quantity, 0)
+                     + COALESCE(a.waste_quantity, 0) + COALESCE(a.write_off_quantity, 0)
+                     + COALESCE(a.count_shrinkage_quantity, 0))
+                     - COALESCE(t.quantity, 0)) * i.unit_cost END AS variance_cost
          FROM restaurant_inventory_items i
+         LEFT JOIN restaurant_locations loc
+           ON loc.id = i.location_id AND loc.restaurant_id = i.restaurant_id
          LEFT JOIN theoretical t ON t.inventory_item_id = i.id
          LEFT JOIN actual a ON a.item_id = i.id
         CROSS JOIN sales
         WHERE i.restaurant_id = $1 AND i.is_active = TRUE AND i.deleted_at IS NULL${locationFilter}
-        ORDER BY ABS((COALESCE(a.quantity, 0) - COALESCE(t.quantity, 0)) * i.unit_cost) DESC, i.name ASC`,
+        ORDER BY ABS(COALESCE(((COALESCE(a.usage_quantity, 0) - COALESCE(a.restored_quantity, 0)
+                + COALESCE(a.waste_quantity, 0) + COALESCE(a.write_off_quantity, 0)
+                + COALESCE(a.count_shrinkage_quantity, 0))
+                - COALESCE(t.quantity, 0)) * i.unit_cost, 0)) DESC, i.name ASC`,
       params
     );
-    // Mixed-currency unit costs are never summed as restaurant currency:
-    // those rows stay visible with their own currency and are excluded
-    // from totals, with the exclusion counted honestly.
-    const totals = rows.reduce((sum, row) => {
+    // Mixed-currency and unknown unit costs are never summed as restaurant
+    // currency: those rows stay visible with their own currency (or null
+    // cost) and are excluded from totals, with exclusions counted honestly.
+    const enriched = rows.map((row) => {
+      const theoretical = Number(row.theoretical_quantity) || 0;
+      const variance = Number(row.variance_quantity) || 0;
+      const variancePct = theoretical > 0
+        ? Number(((variance / theoretical) * 100).toFixed(2)) : null;
+      return {
+        ...row,
+        variance_pct: variancePct,
+        variance_flagged: variancePct != null && Math.abs(variancePct) * 100 > thresholdBps,
+      };
+    });
+    const totals = enriched.reduce((sum, row) => {
       sum.net_sales = currencyCode ? (Number(row.net_sales) || sum.net_sales) : null;
+      sum.gross_sales = currencyCode ? (Number(row.gross_sales) || sum.gross_sales) : null;
+      sum.refund_sales = currencyCode ? (Number(row.refund_sales) || sum.refund_sales) : null;
+      if (row.variance_flagged) sum.flagged_items += 1;
+      if (row.unit_cost == null) {
+        sum.excluded_no_cost_items += 1;
+        return sum;
+      }
       if (row.cost_currency_mismatch) {
         sum.excluded_mixed_currency_items += 1;
         return sum;
@@ -753,18 +850,23 @@ exports.foodCostSummary = async (req, res, next) => {
       sum.variance_cost += Number(row.variance_cost) || 0;
       return sum;
     }, {
-      net_sales: 0, theoretical_cost: 0, actual_cost: 0, variance_cost: 0,
-      excluded_mixed_currency_items: 0,
+      net_sales: 0, gross_sales: 0, refund_sales: 0,
+      theoretical_cost: 0, actual_cost: 0, variance_cost: 0,
+      excluded_mixed_currency_items: 0, excluded_no_cost_items: 0, flagged_items: 0,
     });
     totals.currency_code = currencyCode;
-    if (!currencyCode) totals.net_sales = null;
+    totals.variance_threshold_bps = thresholdBps;
+    if (!currencyCode) { totals.net_sales = null; totals.gross_sales = null; totals.refund_sales = null; }
     totals.theoretical_cost_pct = totals.net_sales > 0
       ? Number(((totals.theoretical_cost / totals.net_sales) * 100).toFixed(2)) : null;
     totals.actual_cost_pct = totals.net_sales > 0
       ? Number(((totals.actual_cost / totals.net_sales) * 100).toFixed(2)) : null;
     totals.variance_cost_pct = totals.net_sales > 0
       ? Number(((totals.variance_cost / totals.net_sales) * 100).toFixed(2)) : null;
-    res.json({ from_date: fromDate, to_date: toDate, rows, totals });
+    res.json({
+      from_date: fromDate, to_date: toDate,
+      rows: enriched.slice(0, 500), truncated: enriched.length > 500, totals,
+    });
   } catch (error) { next(error); }
 };
 
@@ -1224,11 +1326,18 @@ exports.upsertSupplierCatalog = async (req, res, next) => {
 // transfer_out / transfer_in ledger adjustments record both legs.
 // Expired, quarantined, and reserved stock never transfers. Status is
 // forward-only: pending may complete or cancel, terminal rows are
-// immutable, and a store transfer is born completed because the stock
-// already moved atomically.
+// immutable. A store transfer is either immediate (born completed, stock
+// moved atomically) or in-transit (D-2703): dispatch deducts the source
+// and stages the lot share at the destination in in_transit lots that are
+// on hand nowhere; only receiving confirmation at the destination store
+// credits destination stock, for what actually arrived. A shortfall
+// closed by a manager with a reason is discrepancy, never destination
+// stock. In-transit rows cannot be flipped or cancelled by status edit.
 
 const TRANSFER_TRANSITIONS = {
   pending: new Set(['completed', 'cancelled']),
+  in_transit: new Set(),
+  partially_received: new Set(),
   completed: new Set(),
   cancelled: new Set(),
 };
@@ -1278,6 +1387,21 @@ exports.getStoreRollup = async (req, res, next) => {
       scopeSql = ` AND i.location_id = ANY($${params.length}::bigint[])`;
     }
     const usable = usableQuantitySql('i', 'lots');
+    const { rows: inTransitRows } = await pool.query(
+      `SELECT to_location_id,
+              COUNT(*)::int AS in_transit_count,
+              COALESCE(SUM(quantity - received_quantity - discrepancy_quantity), 0) AS in_transit_quantity,
+              COUNT(*) FILTER (WHERE dispatched_at IS NOT NULL
+                AND dispatched_at < NOW() - INTERVAL '48 hours')::int AS overdue_count
+         FROM restaurant_inventory_transfers
+        WHERE restaurant_id = $1 AND kind = 'store'
+          AND status IN ('in_transit', 'partially_received')
+        GROUP BY to_location_id`,
+      [restaurantId]
+    );
+    const inTransitByLocation = new Map(inTransitRows.map((row) => [
+      row.to_location_id == null ? null : Number(row.to_location_id), row,
+    ]));
     const { rows } = await pool.query(
       `SELECT i.location_id, loc.name AS location_name,
               COUNT(*)::int AS item_count,
@@ -1322,6 +1446,12 @@ exports.getStoreRollup = async (req, res, next) => {
         costCurrencies: currencies,
         stockValue: currencies.length === 1 ? round3(row.stock_value) : null,
         stockValueCurrency: currencies.length === 1 ? currencies[0] : null,
+        inTransitQuantity: round3(inTransitByLocation.get(
+          row.location_id == null ? null : Number(row.location_id))?.in_transit_quantity || 0),
+        inTransitCount: Number(inTransitByLocation.get(
+          row.location_id == null ? null : Number(row.location_id))?.in_transit_count || 0),
+        inTransitOverdueCount: Number(inTransitByLocation.get(
+          row.location_id == null ? null : Number(row.location_id))?.overdue_count || 0),
       };
     });
     res.json({ stores, truncated: rows.length > 500 });
@@ -1343,9 +1473,14 @@ exports.createTransfer = async (req, res, next) => {
     }
     const kind = destinationItemId ? 'store' : 'area';
     const requestedStatus = TRANSFER_STATUSES.has(req.body.status) ? req.body.status : 'completed';
-    if (kind === 'store' && requestedStatus !== 'completed') {
+    if (kind === 'store' && !['completed', 'in_transit'].includes(requestedStatus)) {
       throw new AppError('Validation failed', 400, 'validation_failed', {
-        status: 'A store transfer moves stock immediately and cannot be pending or cancelled',
+        status: 'A store transfer is immediate (completed) or dispatched in transit; it cannot be pending or cancelled',
+      });
+    }
+    if (kind === 'area' && ['in_transit', 'partially_received'].includes(requestedStatus)) {
+      throw new AppError('Validation failed', 400, 'validation_failed', {
+        status: 'Only a store transfer can be in transit',
       });
     }
     const clientOperationId = operationId(req.body.clientOperationId);
@@ -1488,6 +1623,7 @@ exports.createTransfer = async (req, res, next) => {
       // FEFO usable lots move first, preserving lot number and expiry.
       // Lots pinned to another store are not this item's stock to move;
       // a shortfall against the lot-backed share fails closed.
+      const inTransit = requestedStatus === 'in_transit';
       const lotBacked = round3(Math.min(amount, breakdown.usableLotQuantity));
       const { rows: lots } = await client.query(
         `SELECT id, lot_number, quantity, expires_at FROM restaurant_inventory_lots
@@ -1500,11 +1636,48 @@ exports.createTransfer = async (req, res, next) => {
         [restaurantId, itemId, item.location_id]
       );
       let remainingLot = lotBacked;
-      const movedLots = [];
+      const lotPlan = [];
       for (const lot of lots) {
         if (remainingLot <= 0) break;
         const take = round3(Math.min(Number(lot.quantity), remainingLot));
         if (take <= 0) continue;
+        lotPlan.push({ lot, take });
+        remainingLot = round3(remainingLot - take);
+      }
+      if (remainingLot > 0) {
+        throw new AppError(
+          'Lot stock for this item is recorded at a different store. Reconcile the lots before transferring stock.',
+          409, 'inventory_consistency_conflict',
+          { inventoryItemId: itemId, expectedLotQuantity: lotBacked, allocatedLotQuantity: round3(lotBacked - remainingLot) }
+        );
+      }
+      const untrackedMoved = round3(amount - lotBacked);
+      const sourceAfter = round3(Number(item.quantity) - amount);
+      const destinationAfter = inTransit
+        ? round3(Number(destination.quantity))
+        : round3(Number(destination.quantity) + amount);
+
+      const { rows: [transfer] } = await client.query(
+        `INSERT INTO restaurant_inventory_transfers
+           (restaurant_id, location_id, item_id, item_name, quantity, unit,
+            from_area_name, to_area_name, status, note, transferred_by,
+            client_operation_id, payload_hash, kind, destination_item_id,
+            from_location_id, to_location_id, lot_quantity, completed_at,
+            received_quantity, received_lot_quantity, dispatched_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$17,$9,$10,$11,$12,'store',$13,$14,$15,$16,
+                 CASE WHEN $17::varchar = 'completed' THEN NOW() ELSE NULL END,
+                 CASE WHEN $17::varchar = 'completed' THEN $5::numeric ELSE 0 END,
+                 CASE WHEN $17::varchar = 'completed' THEN $16::numeric ELSE 0 END,
+                 CASE WHEN $17::varchar = 'in_transit' THEN NOW() ELSE NULL END)
+         RETURNING *`,
+        [restaurantId, item.location_id, item.id, item.name, amount, item.unit,
+          fromLocationName, toLocationName, text(req.body.note, 1000), req.user.id,
+          clientOperationId, hash, destination.id, item.location_id,
+          destination.location_id, lotBacked, requestedStatus]
+      );
+
+      const movedLots = [];
+      for (const { lot, take } of lotPlan) {
         await client.query(
           `UPDATE restaurant_inventory_lots SET quantity = quantity - $1, updated_at = NOW() WHERE id = $2`,
           [take, lot.id]
@@ -1517,68 +1690,56 @@ exports.createTransfer = async (req, res, next) => {
           quantity: take,
           expiresAt: lot.expires_at,
           receivedBy: req.user.id,
+          status: inTransit ? 'in_transit' : null,
         });
-        movedLots.push({ fromLotId: Number(lot.id), toLotId: Number(created.id), quantity: take, lotNumber: lot.lot_number, expiresAt: lot.expires_at });
-        remainingLot = round3(remainingLot - take);
-      }
-      if (remainingLot > 0) {
-        throw new AppError(
-          'Lot stock for this item is recorded at a different store. Reconcile the lots before transferring stock.',
-          409, 'inventory_consistency_conflict',
-          { inventoryItemId: itemId, expectedLotQuantity: lotBacked, allocatedLotQuantity: round3(lotBacked - remainingLot) }
+        await client.query(
+          `UPDATE restaurant_inventory_lots SET transfer_id = $1 WHERE id = $2`,
+          [transfer.id, created.id]
         );
+        movedLots.push({ fromLotId: Number(lot.id), toLotId: Number(created.id), quantity: take, lotNumber: lot.lot_number, expiresAt: lot.expires_at });
       }
-      const untrackedMoved = round3(amount - lotBacked);
 
-      const sourceAfter = round3(Number(item.quantity) - amount);
-      const destinationAfter = round3(Number(destination.quantity) + amount);
       await client.query(
         `UPDATE restaurant_inventory_items SET quantity = $1, updated_at = NOW() WHERE id = $2`,
         [sourceAfter, item.id]
       );
-      await client.query(
-        `UPDATE restaurant_inventory_items SET quantity = $1, updated_at = NOW() WHERE id = $2`,
-        [destinationAfter, destination.id]
-      );
-
-      const { rows: [transfer] } = await client.query(
-        `INSERT INTO restaurant_inventory_transfers
-           (restaurant_id, location_id, item_id, item_name, quantity, unit,
-            from_area_name, to_area_name, status, note, transferred_by,
-            client_operation_id, payload_hash, kind, destination_item_id,
-            from_location_id, to_location_id, lot_quantity, completed_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'completed',$9,$10,$11,$12,'store',$13,$14,$15,$16,NOW())
-         RETURNING *`,
-        [restaurantId, item.location_id, item.id, item.name, amount, item.unit,
-          fromLocationName, toLocationName, text(req.body.note, 1000), req.user.id,
-          clientOperationId, hash, destination.id, item.location_id,
-          destination.location_id, lotBacked]
-      );
+      if (!inTransit) {
+        await client.query(
+          `UPDATE restaurant_inventory_items SET quantity = $1, updated_at = NOW() WHERE id = $2`,
+          [destinationAfter, destination.id]
+        );
+      }
       await client.query(
         `INSERT INTO restaurant_inventory_adjustments
            (restaurant_id, location_id, item_id, item_name, adjustment_type, quantity_delta,
             quantity_after, note, reason, adjusted_by, source_type, source_id)
          VALUES ($1,$2,$3,$4,'transfer_out',$5,$6,$7,'store_transfer',$8,'transfer',$9)`,
         [restaurantId, item.location_id, item.id, item.name, -amount, sourceAfter,
-          `Transferred ${amount} ${item.unit} to ${toLocationName} (${destination.name}).`,
+          inTransit
+            ? `Dispatched ${amount} ${item.unit} in transit to ${toLocationName} (${destination.name}).`
+            : `Transferred ${amount} ${item.unit} to ${toLocationName} (${destination.name}).`,
           req.user.id, transfer.id]
       );
-      await client.query(
-        `INSERT INTO restaurant_inventory_adjustments
-           (restaurant_id, location_id, item_id, item_name, adjustment_type, quantity_delta,
-            quantity_after, note, reason, adjusted_by, source_type, source_id)
-         VALUES ($1,$2,$3,$4,'transfer_in',$5,$6,$7,'store_transfer',$8,'transfer',$9)`,
-        [restaurantId, destination.location_id, destination.id, destination.name, amount, destinationAfter,
-          `Received ${amount} ${destination.unit} from ${fromLocationName} (${item.name}).`,
-          req.user.id, transfer.id]
-      );
+      if (!inTransit) {
+        await client.query(
+          `INSERT INTO restaurant_inventory_adjustments
+             (restaurant_id, location_id, item_id, item_name, adjustment_type, quantity_delta,
+              quantity_after, note, reason, adjusted_by, source_type, source_id)
+           VALUES ($1,$2,$3,$4,'transfer_in',$5,$6,$7,'store_transfer',$8,'transfer',$9)`,
+          [restaurantId, destination.location_id, destination.id, destination.name, amount, destinationAfter,
+            `Received ${amount} ${destination.unit} from ${fromLocationName} (${item.name}).`,
+            req.user.id, transfer.id]
+        );
+      }
       await syncMappedMenuAvailability(client, restaurantId, {
         inventoryItemId: item.id, locationId: item.location_id, apply: true, createdBy: req.user.id,
       });
-      await syncMappedMenuAvailability(client, restaurantId, {
-        inventoryItemId: destination.id, locationId: destination.location_id, apply: true, createdBy: req.user.id,
-      });
-      await logInventoryAudit(client, auditEntry(restaurant, 'transfer_created', 'transfer', transfer.id, req, {
+      if (!inTransit) {
+        await syncMappedMenuAvailability(client, restaurantId, {
+          inventoryItemId: destination.id, locationId: destination.location_id, apply: true, createdBy: req.user.id,
+        });
+      }
+      await logInventoryAudit(client, auditEntry(restaurant, inTransit ? 'transfer_dispatched' : 'transfer_created', 'transfer', transfer.id, req, {
         itemId: transfer.item_id,
         itemName: transfer.item_name,
         destinationItemId: Number(destination.id),
@@ -1610,6 +1771,11 @@ exports.updateTransfer = async (req, res, next) => {
     if (!TRANSFER_STATUSES.has(req.body.status)) {
       throw new AppError('Validation failed', 400, 'validation_failed', {
         status: 'Status must be pending, completed, or cancelled',
+      });
+    }
+    if (['in_transit', 'partially_received'].includes(req.body.status)) {
+      throw new AppError('Validation failed', 400, 'validation_failed', {
+        status: 'In-transit state is set by dispatch and receiving confirmation, not by status edit',
       });
     }
     const scopeClause = scope?.mode === 'assigned'
@@ -1646,6 +1812,244 @@ exports.updateTransfer = async (req, res, next) => {
       return updated;
     });
     res.json({ transfer });
+  } catch (error) { next(error); }
+};
+
+// D-2703/D-2704: receiving confirmation for an in-transit store transfer.
+// Only the destination store confirms what arrived; the source store cannot
+// confirm its own dispatch. Destination stock is credited for the received
+// quantity only. A shortfall may be closed as discrepancy by a manager with
+// a reason: staged lots for the missing share are written off and the loss
+// ledgers as transfer_discrepancy at zero destination delta (the stock
+// never arrived; it already left the source at dispatch). Partial receipts
+// leave the remainder in transit. Replay-safe by client operation id.
+exports.receiveTransfer = async (req, res, next) => {
+  try {
+    const restaurantId = positiveInt(req.params.restaurantId);
+    const transferId = positiveInt(req.params.transferId);
+    const restaurant = await restaurantAccess(req.user.id, restaurantId);
+    await requireInventoryPermission(req.user.id, restaurant, UPDATE_INVENTORY);
+    const scope = await getTransferScope(restaurant, req.user.id);
+    if (!transferId) throw new AppError('Transfer not found', 404, 'inventory_transfer_not_found');
+    const receivedQty = quantity(req.body.quantity ?? 0);
+    const discrepancyQty = quantity(req.body.discrepancyQuantity ?? req.body.discrepancy_quantity ?? 0, 'discrepancyQuantity');
+    if (receivedQty <= 0 && discrepancyQty <= 0) {
+      throw new AppError('Validation failed', 400, 'validation_failed', {
+        quantity: 'Received or discrepancy quantity must be greater than zero',
+      });
+    }
+    const note = text(req.body.note, 1000);
+    if (discrepancyQty > 0) {
+      await requireInventoryPermission(req.user.id, restaurant, MANAGE_INVENTORY);
+      if (!note) {
+        throw new AppError('Validation failed', 400, 'validation_failed', {
+          note: 'A reason is required to close a transfer short',
+        });
+      }
+    }
+    const clientOperationId = operationId(req.body.clientOperationId);
+    const hash = payloadHash({
+      transferId,
+      quantity: canonicalQuantity(receivedQty),
+      discrepancyQuantity: canonicalQuantity(discrepancyQty),
+      note: canonicalText(note),
+    });
+    const result = await withTransaction(pool, async (client) => {
+      if (clientOperationId) {
+        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+          [`inventory-transfer-receive:${restaurantId}:${clientOperationId}`]);
+        const { rows: [existingReceipt] } = await client.query(
+          `SELECT * FROM restaurant_inventory_transfer_receipts
+            WHERE restaurant_id = $1 AND client_operation_id = $2`,
+          [restaurantId, clientOperationId]
+        );
+        if (existingReceipt) {
+          if (Number(existingReceipt.transfer_id) !== transferId
+            || !existingReceipt.payload_hash || existingReceipt.payload_hash !== hash) {
+            throw new AppError('Receiving retry payload does not match the recorded operation', 409, 'idempotency_conflict');
+          }
+          const { rows: [transfer] } = await client.query(
+            `SELECT * FROM restaurant_inventory_transfers WHERE id = $1 AND restaurant_id = $2`,
+            [transferId, restaurantId]
+          );
+          if (!transfer || (scope?.mode === 'assigned'
+            && !scope.location_ids.includes(Number(transfer.to_location_id)))) {
+            throw new AppError('Transfer not found', 404, 'inventory_transfer_not_found');
+          }
+          return { transfer, receipt: existingReceipt, replayed: true, expiredQuantity: 0 };
+        }
+      }
+      const { rows: [transfer] } = await client.query(
+        `SELECT * FROM restaurant_inventory_transfers
+          WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
+        [transferId, restaurantId]
+      );
+      if (!transfer || (scope?.mode === 'assigned'
+        && !scope.location_ids.includes(Number(transfer.to_location_id)))) {
+        throw new AppError('Transfer not found', 404, 'inventory_transfer_not_found');
+      }
+      if (transfer.kind !== 'store' || !['in_transit', 'partially_received'].includes(transfer.status)) {
+        throw new AppError(
+          `A ${transfer.status} transfer cannot receive stock`,
+          409, 'inventory_transfer_transition_invalid',
+          { fromStatus: transfer.status, kind: transfer.kind || 'area' }
+        );
+      }
+      const totalQty = Number(transfer.quantity);
+      const alreadyReceived = Number(transfer.received_quantity) || 0;
+      const alreadyDiscrepancy = Number(transfer.discrepancy_quantity) || 0;
+      const remaining = round3(totalQty - alreadyReceived - alreadyDiscrepancy);
+      if (round3(receivedQty + discrepancyQty) > remaining) {
+        throw new AppError(
+          'Received plus discrepancy exceeds the quantity still in transit',
+          409, 'inventory_transfer_receive_exceeds',
+          { remainingQuantity: remaining, requestedQuantity: round3(receivedQty + discrepancyQty) }
+        );
+      }
+      const { rows: [destination] } = await client.query(
+        `SELECT id, name, unit, location_id, quantity FROM restaurant_inventory_items
+          WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE AND deleted_at IS NULL
+          FOR UPDATE`,
+        [transfer.destination_item_id, restaurantId]
+      );
+      if (!destination) throw new AppError('Destination item not found', 404, 'inventory_item_not_found');
+      if (restaurant.effective_role !== 'owner' && restaurant.effective_membership_id) {
+        const locationScope = await getLocationScope(restaurant, req.user.id, client);
+        assertScopedLocation(locationScope, destination.location_id);
+      }
+
+      // Lot-backed share of this receipt, cumulative-rounded against the
+      // transfer total so partial receipts activate staged lots exactly.
+      const lotTotal = Number(transfer.lot_quantity) || 0;
+      const receivedAfter = round3(alreadyReceived + receivedQty);
+      const discrepancyAfter = round3(alreadyDiscrepancy + discrepancyQty);
+      const closed = round3(receivedAfter + discrepancyAfter) >= totalQty;
+      const lotTargetAfter = closed && discrepancyAfter === 0
+        ? lotTotal
+        : round3(lotTotal * receivedAfter / totalQty);
+      const { rows: stagedLots } = await client.query(
+        `SELECT id, lot_number, quantity, expires_at FROM restaurant_inventory_lots
+          WHERE restaurant_id = $1 AND transfer_id = $2 AND status = 'in_transit' AND quantity > 0
+          ORDER BY expires_at ASC NULLS LAST, created_at ASC, id ASC
+          FOR UPDATE`,
+        [restaurantId, transferId]
+      );
+      const stagedTotal = round3(stagedLots.reduce((sum, lot) => sum + Number(lot.quantity), 0));
+      const lotAlreadyActivated = Number(transfer.received_lot_quantity) || 0;
+      let lotBudget = Math.max(0, Math.min(stagedTotal, round3(lotTargetAfter - lotAlreadyActivated)));
+      const lotActivatedNow = lotBudget;
+      let expiredQuantity = 0;
+      const activatedLots = [];
+      for (const lot of stagedLots) {
+        if (lotBudget <= 0) break;
+        const take = round3(Math.min(Number(lot.quantity), lotBudget));
+        if (take <= 0) continue;
+        lotBudget = round3(lotBudget - take);
+        if (lot.expires_at && new Date(lot.expires_at).getTime() <= Date.now()) {
+          expiredQuantity = round3(expiredQuantity + take);
+        }
+        if (take >= Number(lot.quantity)) {
+          await client.query(
+            `UPDATE restaurant_inventory_lots SET status = 'active', updated_at = NOW() WHERE id = $1`,
+            [lot.id]
+          );
+          activatedLots.push({ lotId: Number(lot.id), quantity: take, lotNumber: lot.lot_number, expiresAt: lot.expires_at });
+        } else {
+          await client.query(
+            `UPDATE restaurant_inventory_lots SET quantity = quantity - $1, updated_at = NOW() WHERE id = $2`,
+            [take, lot.id]
+          );
+          const created = await createLot(client, {
+            restaurantId,
+            inventoryItemId: destination.id,
+            locationId: destination.location_id,
+            lotNumber: lot.lot_number,
+            quantity: take,
+            expiresAt: lot.expires_at,
+            receivedBy: req.user.id,
+          });
+          await client.query(
+            `UPDATE restaurant_inventory_lots SET transfer_id = $1 WHERE id = $2`,
+            [transfer.id, created.id]
+          );
+          activatedLots.push({ lotId: Number(created.id), quantity: take, lotNumber: lot.lot_number, expiresAt: lot.expires_at });
+        }
+      }
+      if (closed) {
+        // Whatever is still staged never arrived: write it off so it can
+        // never become usable destination stock.
+        await client.query(
+          `UPDATE restaurant_inventory_lots
+              SET quantity = 0, status = 'written_off',
+                  written_off_at = NOW(), written_off_by = $3, updated_at = NOW()
+            WHERE restaurant_id = $1 AND transfer_id = $2 AND status = 'in_transit'`,
+          [restaurantId, transferId, req.user.id]
+        );
+      }
+
+      const destinationAfter = round3(Number(destination.quantity) + receivedQty);
+      if (receivedQty > 0) {
+        await client.query(
+          `UPDATE restaurant_inventory_items SET quantity = $1, updated_at = NOW() WHERE id = $2`,
+          [destinationAfter, destination.id]
+        );
+        await client.query(
+          `INSERT INTO restaurant_inventory_adjustments
+             (restaurant_id, location_id, item_id, item_name, adjustment_type, quantity_delta,
+              quantity_after, note, reason, adjusted_by, source_type, source_id)
+           VALUES ($1,$2,$3,$4,'transfer_in',$5,$6,$7,'store_transfer',$8,'transfer',$9)`,
+          [restaurantId, destination.location_id, destination.id, destination.name, receivedQty, destinationAfter,
+            `Received ${receivedQty} ${destination.unit} from in-transit transfer #${transfer.id} (${transfer.from_area_name}).`,
+            req.user.id, transfer.id]
+        );
+      }
+      if (discrepancyQty > 0) {
+        await client.query(
+          `INSERT INTO restaurant_inventory_adjustments
+             (restaurant_id, location_id, item_id, item_name, adjustment_type, quantity_delta,
+              quantity_after, note, reason, adjusted_by, source_type, source_id)
+           VALUES ($1,$2,$3,$4,'transfer_discrepancy',0,$5,$6,'store_transfer_discrepancy',$7,'transfer',$8)`,
+          [restaurantId, destination.location_id, destination.id, destination.name, destinationAfter,
+            `Transfer #${transfer.id} closed short by ${discrepancyQty} ${destination.unit}: ${note}`,
+            req.user.id, transfer.id]
+        );
+      }
+      const nextStatus = closed ? 'completed' : 'partially_received';
+      const { rows: [updated] } = await client.query(
+        `UPDATE restaurant_inventory_transfers
+            SET status = $1, received_quantity = $2, discrepancy_quantity = $3,
+                received_lot_quantity = $7,
+                received_at = CASE WHEN $1::varchar = 'completed' THEN NOW() ELSE received_at END,
+                completed_at = CASE WHEN $1::varchar = 'completed' THEN NOW() ELSE completed_at END,
+                received_by = $4, updated_at = NOW()
+          WHERE id = $5 AND restaurant_id = $6
+          RETURNING *`,
+        [nextStatus, receivedAfter, discrepancyAfter, req.user.id, transferId, restaurantId,
+          round3(lotAlreadyActivated + lotActivatedNow)]
+      );
+      const { rows: [receipt] } = await client.query(
+        `INSERT INTO restaurant_inventory_transfer_receipts
+           (restaurant_id, transfer_id, quantity, discrepancy_quantity, note,
+            received_by, client_operation_id, payload_hash)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+        [restaurantId, transferId, receivedQty, discrepancyQty, note, req.user.id, clientOperationId, hash]
+      );
+      await syncMappedMenuAvailability(client, restaurantId, {
+        inventoryItemId: destination.id, locationId: destination.location_id, apply: true, createdBy: req.user.id,
+      });
+      await logInventoryAudit(client, auditEntry(restaurant, 'transfer_received', 'transfer', transfer.id, req, {
+        destinationItemId: Number(destination.id),
+        receivedQuantity: receivedQty,
+        discrepancyQuantity: discrepancyQty,
+        remainingQuantity: round3(totalQty - receivedAfter - discrepancyAfter),
+        expiredQuantity,
+        activatedLots,
+        status: nextStatus,
+        kind: 'store',
+      }, clientOperationId));
+      return { transfer: updated, receipt, replayed: false, expiredQuantity, activatedLots };
+    });
+    res.status(result.replayed ? 200 : 201).json(result);
   } catch (error) { next(error); }
 };
 
