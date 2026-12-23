@@ -911,15 +911,15 @@ function CheckoutPageContent() {
                         <button
                           type="button"
                           className="ox-checkout__ghost"
-                          disabled={manualBusy}
-                          aria-describedby={!derived.canRecordManual ? 'ox-checkout-manual-why' : undefined}
-                          onClick={() => (derived.canRecordManual ? openManualProof() : setManualError(t('checkout.manualDisabled')))}
+                          disabled={manualBusy || !derived.canRecordManual || !derived.prerequisites.complete}
+                          aria-describedby={!derived.canRecordManual || !derived.prerequisites.complete ? 'ox-checkout-manual-why' : undefined}
+                          onClick={openManualProof}
                           data-track="ui.137ad6cada.3"
                         >
                           {t('checkout.recordPaymentProofClear')}
                         </button>
-                        {!derived.canRecordManual && (
-                          <p id="ox-checkout-manual-why" className="ox-checkout__muted" role="status">{t('checkout.manualDisabled')}</p>
+                        {(!derived.canRecordManual || !derived.prerequisites.complete) && (
+                          <p id="ox-checkout-manual-why" className="ox-checkout__muted" role="status">{t(!derived.canRecordManual ? 'checkout.manualDisabled' : fulfillmentMethod === 'pickup' ? 'checkout.pickupWindowInvalid' : 'checkout.addressRequired')}</p>
                         )}
                       </details>
                     )}
@@ -1081,7 +1081,7 @@ function CheckoutPageContent() {
                         </div>
                       </div>
                       <div className="ox-checkout__total">
-                        <span className="k">{t('checkout.total')}</span>
+                        <span className="k">{totalsFinal ? t('checkout.total') : t('checkout.subtotalBeforeTaxShipping')}</span>
                         <span className="v">{money(totalCents)}</span>
                       </div>
                       {bonusAppliedCents > 0 && (
@@ -1155,8 +1155,8 @@ function CheckoutPageContent() {
         {!loading && !cardPaid && (
           <div className="ox-checkout__mobile-bar">
             <span className="mt">
-              <small>{t('checkout.totalDueToday')}</small>
-              <b>{money(dueCents)}</b>
+              <small>{totalsFinal ? t('checkout.totalDueToday') : t('checkout.subtotalBeforeTaxShipping')}</small>
+              <b>{money(totalsFinal ? dueCents : subtotalCents)}</b>
             </span>
             <button
               type="button"
