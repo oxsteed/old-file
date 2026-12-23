@@ -5,6 +5,7 @@ require('./setup');
 const { mockQuery, resetMocks } = require('./setup');
 const stripeMock = require('stripe').__mockInstance;
 const controller = require('../controllers/cartCheckoutController');
+const { quoteCheckoutTax } = require('../services/checkoutTaxEngine');
 
 function res() {
   const response = { statusCode: 200 };
@@ -13,128 +14,143 @@ function res() {
   return response;
 }
 
+const SHIPPING_BODY = {
+  cartId: 'cart-1',
+  email: 'customer@example.com',
+  fulfillmentMethod: 'shipping',
+  shippingAddress: {
+    street: '1 Main St', city: 'Springfield', state: 'OH', zip: '45501', country: 'US',
+  },
+};
+
+function itemRow(extra = {}) {
+  return {
+    product_id: 'product-1', price_cents: 2500, quantity: 1, quantity_available: 3,
+    is_active: true, is_available: true,
+    affiliate_url: null, business_product_id: null, source_business_id: null,
+    ...extra,
+  };
+}
+
+// D-3170 query sequence: cart lock, cart, items, open manual check,
+// bonus quote (3), credit balance, pending orders, then order tx.
+function queueThroughPendings({ cart = { id: 'cart-1' }, item = itemRow(), pendings = [] } = {}) {
+  mockQuery
+    .mockResolvedValueOnce({ rows: [] }) // SET lock_timeout
+    .mockResolvedValueOnce({ rows: [] }) // advisory lock
+    .mockResolvedValueOnce({ rows: [cart] }) // cart
+    .mockResolvedValueOnce({ rows: [item] }) // items
+    .mockResolvedValueOnce({ rows: [] }) // open manual record
+    .mockResolvedValueOnce({ rows: [] }) // bonus config
+    .mockResolvedValueOnce({ rows: [{ vested: 0, pending: 0 }] }) // bonus lots
+    .mockResolvedValueOnce({ rows: [] }) // bonus account
+    .mockResolvedValueOnce({ rows: [] }) // credit balance
+    .mockResolvedValueOnce({ rows: pendings }); // pending orders
+}
+
 beforeEach(() => {
   resetMocks();
   stripeMock.paymentIntents.create.mockReset();
+  stripeMock.paymentIntents.update.mockReset();
+  stripeMock.paymentIntents.retrieve.mockReset();
 });
 
-test('cancels an orphaned marketplace intent and order when transaction recording fails', async () => {
+test('cancels the intent and order when order recording fails after PI creation', async () => {
   const cancel = jest.fn().mockResolvedValue({ id: 'pi-market-1', status: 'canceled' });
   const previousCancel = stripeMock.paymentIntents.cancel;
   stripeMock.paymentIntents.cancel = cancel;
   try {
+    queueThroughPendings();
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: 'cart-1' }] }) // cart
-      .mockResolvedValueOnce({ rows: [{
-        product_id: 'product-1', price_cents: 2500, quantity: 1, quantity_available: 3,
-        is_active: true, is_available: true,
-        affiliate_url: null, business_product_id: null, source_business_id: null,
-      }] }) // items
-      .mockResolvedValueOnce({ rows: [] }) // bonus config (slice D quote)
-      .mockResolvedValueOnce({ rows: [{ vested: 0, pending: 0 }] }) // bonus balance lots
-      .mockResolvedValueOnce({ rows: [] }) // bonus account
-      .mockResolvedValueOnce({ rows: [] }) // advisory lock
-      .mockResolvedValueOnce({ rows: [] }) // reusable pending order
       .mockResolvedValueOnce({ rows: [{ id: 77, cart_id: 'cart-1', status: 'pending' }] }) // order
-      .mockResolvedValueOnce({ rows: [] }) // signup attribution lookup (AFF-01)
+      .mockResolvedValueOnce({ rows: [{ id: 900, status: 'pending' }] }) // suborder
+      .mockResolvedValueOnce({ rows: [] }) // attribution
       .mockResolvedValueOnce({ rows: [] }) // order item
-      .mockResolvedValueOnce({ rows: [{ order_id: 1 }] }) // stock reservation row first (LOW 6)
-      .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // stock reserve update (MK-02)
-      .mockRejectedValueOnce(new Error('transaction insert unavailable'))
-      .mockResolvedValueOnce({ rows: [] }); // cancel local order
-    stripeMock.paymentIntents.create.mockResolvedValueOnce({ id: 'pi-market-1', client_secret: 'secret', status: 'requires_payment_method' });
+      .mockResolvedValueOnce({ rows: [{ order_id: 1 }] }) // stock row
+      .mockRejectedValueOnce(new Error('stock reserve unavailable'))
+      .mockResolvedValueOnce({ rows: [{ id: 77 }] }); // cancel local order
+    stripeMock.paymentIntents.create.mockResolvedValueOnce({
+      id: 'pi-market-1', client_secret: 'secret', status: 'requires_payment_method', amount: 3144,
+    });
 
     const response = res();
-    await controller.createPaymentIntent({
-      user: { id: 'customer-1' },
-      body: { cartId: 'cart-1', email: 'customer@example.com', fulfillmentMethod: 'pickup' },
-    }, response);
+    await controller.createPaymentIntent({ user: { id: 'customer-1' }, body: SHIPPING_BODY }, response);
 
     expect(response.statusCode).toBe(500);
     expect(cancel).toHaveBeenCalledWith('pi-market-1');
-    const orderCancel = mockQuery.mock.calls.find(([sql]) => /SET status = 'cancelled'/.test(sql));
-    expect(orderCancel).toBeTruthy();
-    expect(orderCancel[1]).toEqual([77]);
+    // Atomic order+tx insert rolled back: no order row exists.
+    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO marketplace_transactions/.test(sql))).toBe(false);
   } finally {
     if (previousCancel) stripeMock.paymentIntents.cancel = previousCancel;
     else delete stripeMock.paymentIntents.cancel;
   }
 });
 
-test('fails closed and cancels the order when Stripe omits the client secret', async () => {
+test('fails closed and cancels the intent when Stripe omits the client secret', async () => {
   const cancel = jest.fn().mockResolvedValue({ id: 'pi-market-missing-secret', status: 'canceled' });
   const previousCancel = stripeMock.paymentIntents.cancel;
   stripeMock.paymentIntents.cancel = cancel;
   try {
-    mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: 'cart-1' }] }) // cart
-      .mockResolvedValueOnce({ rows: [{
-        product_id: 'product-1', price_cents: 2500, quantity: 1, quantity_available: 3,
-        is_active: true, is_available: true,
-        affiliate_url: null, business_product_id: null, source_business_id: null,
-      }] }) // items
-      .mockResolvedValueOnce({ rows: [] }) // bonus config (slice D quote)
-      .mockResolvedValueOnce({ rows: [{ vested: 0, pending: 0 }] }) // bonus balance lots
-      .mockResolvedValueOnce({ rows: [] }) // bonus account
-      .mockResolvedValueOnce({ rows: [] }) // advisory lock
-      .mockResolvedValueOnce({ rows: [] }) // reusable pending order
-      .mockResolvedValueOnce({ rows: [{ id: 78, cart_id: 'cart-1', status: 'pending' }] }) // order
-      .mockResolvedValueOnce({ rows: [] }) // signup attribution lookup (AFF-01)
-      .mockResolvedValueOnce({ rows: [] }) // order item
-      .mockResolvedValueOnce({ rows: [{ order_id: 1 }] }) // stock reservation row first (LOW 6)
-      .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // stock reserve update (MK-02)
-      .mockResolvedValueOnce({ rows: [] }); // cancel local order
-    stripeMock.paymentIntents.create.mockResolvedValueOnce({ id: 'pi-market-missing-secret', client_secret: null });
+    queueThroughPendings();
+    stripeMock.paymentIntents.create.mockResolvedValueOnce({
+      id: 'pi-market-missing-secret', client_secret: null, status: 'requires_payment_method',
+    });
 
     const response = res();
-    await controller.createPaymentIntent({
-      user: { id: 'customer-1' },
-      body: { cartId: 'cart-1', email: 'customer@example.com', fulfillmentMethod: 'pickup' },
-    }, response);
+    await controller.createPaymentIntent({ user: { id: 'customer-1' }, body: SHIPPING_BODY }, response);
 
     expect(response.statusCode).toBe(503);
     expect(response.body).toEqual(expect.objectContaining({ code: 'payment_intent_unavailable' }));
     expect(cancel).toHaveBeenCalledWith('pi-market-missing-secret');
+    // PI-first: no order or transaction row exists to strand.
+    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO marketplace_orders/.test(sql))).toBe(false);
     expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO marketplace_transactions/.test(sql))).toBe(false);
-    const orderCancel = mockQuery.mock.calls.find(([sql]) => /SET status = 'cancelled'/.test(sql));
-    expect(orderCancel?.[1]).toEqual([78]);
   } finally {
     if (previousCancel) stripeMock.paymentIntents.cancel = previousCancel;
     else delete stripeMock.paymentIntents.cancel;
   }
 });
 
-test('rejects a reusable marketplace payment row without a client secret', async () => {
+test('retires a pending order whose intent is unusable instead of resuming it', async () => {
   const cancel = jest.fn().mockResolvedValue({ id: 'pi-replay', status: 'canceled' });
   const previousCancel = stripeMock.paymentIntents.cancel;
   stripeMock.paymentIntents.cancel = cancel;
   try {
+    // Total: 2500 + OH tax 144 + shipping 500 = 3144.
+    queueThroughPendings({
+      pendings: [{
+        id: 79, total_cents: 3144, discount_cents: 0, bonus_paid_minor: 0,
+        tax_cents: 144,
+        tax_snapshot: quoteCheckoutTax({
+          lines: [{ amountCents: 2500, sellerCountry: null }],
+          destination: { country: 'US', state: 'OH' },
+        }),
+        credit_paid_minor: 0, fulfillment_method: 'shipping',
+        shipping_address: {
+          street: '1 Main St', unit: null, city: 'Springfield',
+          state: 'OH', zip: '45501', country: 'US',
+        },
+        pickup_window_start: null, pickup_window_end: null,
+        created_at: new Date().toISOString(),
+        payment_intent_id: 'pi-replay', transaction_status: 'requires_payment_method',
+        promo_code: null,
+      }],
+    });
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: 'cart-1' }] }) // cart
-      .mockResolvedValueOnce({ rows: [{
-        product_id: 'product-1', price_cents: 2500, quantity: 1, quantity_available: 3,
-        is_active: true, is_available: true,
-        affiliate_url: null, business_product_id: null, source_business_id: null,
-      }] }) // items
-      .mockResolvedValueOnce({ rows: [] }) // bonus config (slice D quote)
-      .mockResolvedValueOnce({ rows: [{ vested: 0, pending: 0 }] }) // bonus balance lots
-      .mockResolvedValueOnce({ rows: [] }) // bonus account
-      .mockResolvedValueOnce({ rows: [] }) // advisory lock
-      .mockResolvedValueOnce({ rows: [{ id: 79, payment_intent_id: 'pi-replay', client_secret: null }] }) // reusable order
+      .mockResolvedValueOnce({ rows: [{ product_id: 'product-1', quantity: 1, unit_price_cents: 2500 }] }) // pending lines
+      .mockResolvedValueOnce({ rows: [{ id: 79, customer_id: 'customer-1' }] }) // retire order
       .mockResolvedValueOnce({ rows: [] }) // retire transaction
-      .mockResolvedValueOnce({ rows: [] }); // cancel local order
+      .mockResolvedValueOnce({ rows: [] }); // release stock
+    stripeMock.paymentIntents.retrieve.mockResolvedValueOnce({
+      id: 'pi-replay', status: 'requires_payment_method', client_secret: null, amount: 3144,
+    });
 
     const response = res();
-    await controller.createPaymentIntent({
-      user: { id: 'customer-1' },
-      body: { cartId: 'cart-1', email: 'customer@example.com', fulfillmentMethod: 'pickup' },
-    }, response);
+    await controller.createPaymentIntent({ user: { id: 'customer-1' }, body: SHIPPING_BODY }, response);
 
     expect(response.statusCode).toBe(503);
     expect(response.body).toEqual(expect.objectContaining({ code: 'payment_intent_unavailable' }));
     expect(cancel).toHaveBeenCalledWith('pi-replay');
-    expect(mockQuery.mock.calls.some(([sql]) => /UPDATE marketplace_transactions/.test(sql))).toBe(true);
-    expect(mockQuery.mock.calls.some(([sql]) => /UPDATE marketplace_orders/.test(sql))).toBe(true);
     expect(stripeMock.paymentIntents.create).not.toHaveBeenCalled();
   } finally {
     if (previousCancel) stripeMock.paymentIntents.cancel = previousCancel;
@@ -143,74 +159,97 @@ test('rejects a reusable marketplace payment row without a client secret', async
 });
 
 test('snapshots the cart-helper referrer program onto the order line at checkout', async () => {
-  // AFF-01 / G15-N1: a Home Depot product in a cart built by a helper
-  // for the buyer resolves to the HELPER's active home_depot program
-  // (the referrer), never the buyer's own program.
+  queueThroughPendings({
+    cart: { id: 'cart-1', helper_id: 'helper-1' },
+    item: itemRow({ source: 'homedepot', affiliate_url: 'https://homedepot.example/widget' }),
+  });
   mockQuery
-    .mockResolvedValueOnce({ rows: [{ id: 'cart-1', helper_id: 'helper-1' }] }) // cart
-    .mockResolvedValueOnce({ rows: [{
-      product_id: 'product-1', price_cents: 2500, quantity: 1, quantity_available: 3,
-      is_active: true, is_available: true, source: 'homedepot',
-      affiliate_url: 'https://homedepot.example/widget', business_product_id: null, source_business_id: null,
-    }] }) // items
-    .mockResolvedValueOnce({ rows: [] }) // bonus config (slice D quote)
-    .mockResolvedValueOnce({ rows: [{ vested: 0, pending: 0 }] }) // bonus balance lots
-    .mockResolvedValueOnce({ rows: [] }) // bonus account
-    .mockResolvedValueOnce({ rows: [] }) // advisory lock
-    .mockResolvedValueOnce({ rows: [] }) // reusable pending order
     .mockResolvedValueOnce({ rows: [{ id: 80, cart_id: 'cart-1', status: 'pending' }] }) // order
-    .mockResolvedValueOnce({ rows: [{ program_id: 55, referrer_id: 'helper-1', program_type: 'home_depot' }] }) // cart-helper programs
+      .mockResolvedValueOnce({ rows: [{ id: 900, status: 'pending' }] }) // suborder
+    .mockResolvedValueOnce({ rows: [{ program_id: 55, referrer_id: 'helper-1', program_type: 'home_depot' }] })
     .mockResolvedValueOnce({ rows: [] }) // signup attribution lookup
     .mockResolvedValueOnce({ rows: [] }) // order item
-    .mockResolvedValueOnce({ rows: [{ order_id: 1 }] }) // stock reservation row first (LOW 6)
-    .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // stock reserve update (MK-02)
+    .mockResolvedValueOnce({ rows: [{ order_id: 1 }] }) // stock row
+    .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // stock reserve
     .mockResolvedValueOnce({ rows: [] }); // transaction record
-  stripeMock.paymentIntents.create.mockResolvedValueOnce({ id: 'pi-snap-1', client_secret: 'secret', status: 'requires_payment_method' });
+  const pi = { id: 'pi-snap-1', client_secret: 'secret', status: 'requires_payment_method', amount: 3144 };
+  stripeMock.paymentIntents.create.mockResolvedValueOnce(pi);
+  stripeMock.paymentIntents.update.mockResolvedValueOnce(pi);
 
   const response = res();
-  await controller.createPaymentIntent({
-    user: { id: 'customer-1' },
-    body: { cartId: 'cart-1', email: 'customer@example.com', fulfillmentMethod: 'pickup' },
-  }, response);
+  await controller.createPaymentIntent({ user: { id: 'customer-1' }, body: SHIPPING_BODY }, response);
 
   expect(response.statusCode).toBe(200);
+  expect(response.body.data.pickupCode).toBeUndefined();
   const itemInsert = mockQuery.mock.calls.find(([sql]) => /INSERT INTO marketplace_order_items/.test(sql));
   expect(itemInsert).toBeTruthy();
-  expect(itemInsert[1]).toEqual([80, 'product-1', 1, 2500, 2500, 'helper-1', 55, 'referrer', null]);
+  expect(itemInsert[1]).toEqual([80, 'product-1', 1, 2500, 2500, 'helper-1', 55, 'referrer', null, 900]);
 });
 
 test('snapshots NULL when no referrer attribution exists', async () => {
-  // AFF-01: same Home Depot line in the buyer's own cart with no
-  // referral attribution — the line snapshots NULL instead of
-  // attributing the purchase to the buyer's own program.
+  queueThroughPendings({
+    item: itemRow({ source: 'homedepot', affiliate_url: 'https://homedepot.example/widget' }),
+  });
   mockQuery
-    .mockResolvedValueOnce({ rows: [{ id: 'cart-1' }] }) // cart
-    .mockResolvedValueOnce({ rows: [{
-      product_id: 'product-1', price_cents: 2500, quantity: 1, quantity_available: 3,
-      is_active: true, is_available: true, source: 'homedepot',
-      affiliate_url: 'https://homedepot.example/widget', business_product_id: null, source_business_id: null,
-    }] }) // items
-    .mockResolvedValueOnce({ rows: [] }) // bonus config (slice D quote)
-    .mockResolvedValueOnce({ rows: [{ vested: 0, pending: 0 }] }) // bonus balance lots
-    .mockResolvedValueOnce({ rows: [] }) // bonus account
-    .mockResolvedValueOnce({ rows: [] }) // advisory lock
-    .mockResolvedValueOnce({ rows: [] }) // reusable pending order
     .mockResolvedValueOnce({ rows: [{ id: 81, cart_id: 'cart-1', status: 'pending' }] }) // order
+      .mockResolvedValueOnce({ rows: [{ id: 900, status: 'pending' }] }) // suborder
     .mockResolvedValueOnce({ rows: [] }) // signup attribution: none
     .mockResolvedValueOnce({ rows: [] }) // order item
-    .mockResolvedValueOnce({ rows: [{ order_id: 1 }] }) // stock reservation row first (LOW 6)
-    .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // stock reserve update (MK-02)
+    .mockResolvedValueOnce({ rows: [{ order_id: 1 }] }) // stock row
+    .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // stock reserve
     .mockResolvedValueOnce({ rows: [] }); // transaction record
-  stripeMock.paymentIntents.create.mockResolvedValueOnce({ id: 'pi-snap-2', client_secret: 'secret', status: 'requires_payment_method' });
+  const pi = { id: 'pi-snap-2', client_secret: 'secret', status: 'requires_payment_method', amount: 3144 };
+  stripeMock.paymentIntents.create.mockResolvedValueOnce(pi);
+  stripeMock.paymentIntents.update.mockResolvedValueOnce(pi);
 
   const response = res();
-  await controller.createPaymentIntent({
-    user: { id: 'customer-1' },
-    body: { cartId: 'cart-1', email: 'customer@example.com', fulfillmentMethod: 'pickup' },
-  }, response);
+  await controller.createPaymentIntent({ user: { id: 'customer-1' }, body: SHIPPING_BODY }, response);
 
   expect(response.statusCode).toBe(200);
   const itemInsert = mockQuery.mock.calls.find(([sql]) => /INSERT INTO marketplace_order_items/.test(sql));
   expect(itemInsert).toBeTruthy();
-  expect(itemInsert[1]).toEqual([81, 'product-1', 1, 2500, 2500, null, null, null, null]);
+  expect(itemInsert[1]).toEqual([81, 'product-1', 1, 2500, 2500, null, null, null, null, 900]);
+});
+
+test('retires every other pending order before minting a replacement intent', async () => {
+  const cancel = jest.fn().mockResolvedValue({ id: 'pi-old', status: 'canceled' });
+  const previousCancel = stripeMock.paymentIntents.cancel;
+  stripeMock.paymentIntents.cancel = cancel;
+  try {
+    queueThroughPendings({
+      pendings: [{
+        id: 90, total_cents: 9999, discount_cents: 0, bonus_paid_minor: 0,
+        credit_paid_minor: 0, fulfillment_method: 'shipping',
+        shipping_address: {}, pickup_window_start: null, pickup_window_end: null,
+        created_at: new Date().toISOString(),
+        payment_intent_id: 'pi-old', transaction_status: 'requires_payment_method',
+        promo_code: null,
+      }],
+    });
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ id: 90, customer_id: 'customer-1' }] }) // retire order
+      .mockResolvedValueOnce({ rows: [] }) // retire transaction
+      .mockResolvedValueOnce({ rows: [] }) // release stock
+      .mockResolvedValueOnce({ rows: [] }) // reverse promo
+      .mockResolvedValueOnce({ rows: [{ id: 91, cart_id: 'cart-1', status: 'pending' }] }) // new order
+      .mockResolvedValueOnce({ rows: [{ id: 900, status: 'pending' }] }) // suborder
+      .mockResolvedValueOnce({ rows: [] }) // attribution
+      .mockResolvedValueOnce({ rows: [] }) // order item
+      .mockResolvedValueOnce({ rows: [{ order_id: 1 }] }) // stock row
+      .mockResolvedValueOnce({ rows: [], rowCount: 1 }) // stock reserve
+      .mockResolvedValueOnce({ rows: [] }); // transaction record
+    const pi = { id: 'pi-new', client_secret: 'secret', status: 'requires_payment_method', amount: 3144 };
+    stripeMock.paymentIntents.create.mockResolvedValueOnce(pi);
+    stripeMock.paymentIntents.update.mockResolvedValueOnce(pi);
+
+    const response = res();
+    await controller.createPaymentIntent({ user: { id: 'customer-1' }, body: SHIPPING_BODY }, response);
+
+    expect(response.statusCode).toBe(200);
+    expect(cancel).toHaveBeenCalledWith('pi-old');
+    expect(response.body.data.orderId).toBe(91);
+  } finally {
+    if (previousCancel) stripeMock.paymentIntents.cancel = previousCancel;
+    else delete stripeMock.paymentIntents.cancel;
+  }
 });

@@ -84,13 +84,37 @@ async function getOrder(req, res) {
       [orderId, userId]
     );
 
+    // Batch B: child suborders, Credit allocations, and the manual
+    // record (explicitly not guaranteed) ride with the parent.
+    const suborders = await pool.query(
+      `SELECT s.*, b.business_name AS seller_business_name
+         FROM marketplace_suborders s
+         LEFT JOIN businesses b ON b.id = s.seller_business_id
+        WHERE s.order_id = $1 ORDER BY s.id`, [orderId])
+      .then((r) => r.rows).catch(() => []);
+    const creditAllocations = await pool.query(
+      `SELECT id, suborder_id, seller_business_id, amount_minor,
+              refunded_minor, status
+         FROM marketplace_credit_allocations
+        WHERE order_id = $1 ORDER BY id`, [orderId])
+      .then((r) => r.rows).catch(() => []);
+    const manualPayment = await pool.query(
+      `SELECT id, payment_request_id, provider, amount_minor, currency_code,
+              guarantee_status, status, confirmed_at
+         FROM marketplace_manual_payments WHERE order_id = $1`, [orderId])
+      .then((r) => r.rows[0] || null).catch(() => null);
+
     res.json({
       success: true,
       data: {
         ...order.rows[0],
         items: items.rows,
         transaction: transaction.rows[0] || null,
-        return_requests: returns.rows
+        return_requests: returns.rows,
+        suborders,
+        credit_allocations: creditAllocations,
+        manual_payment: manualPayment,
+        payment_guaranteed: manualPayment ? false : null,
       }
     });
   } catch (error) {
@@ -163,7 +187,13 @@ async function cancelOrder(req, res, next) {
     }
     if (currentOrder.status === 'paid') {
       const bonusPaidMinor = Math.max(0, Number(currentOrder.bonus_paid_minor) || 0);
-      const chargeCents = Math.max(0, Number(currentOrder.total_cents || 0) - bonusPaidMinor);
+      const creditPaidMinor = Math.max(0, Number(currentOrder.credit_paid_minor) || 0);
+      const discountCents = Math.max(0, Number(currentOrder.discount_cents) || 0);
+      // Cash leg only: total already includes tax/shipping and the
+      // discount comes off before tenders. Ignoring Credit/discount
+      // overstated the Stripe refund and made cancel unrefundable.
+      const chargeCents = Math.max(0,
+        Number(currentOrder.total_cents || 0) - discountCents - bonusPaidMinor - creditPaidMinor);
       if (!stripe && chargeCents > 0) {
         throw new AppError('Refunds are temporarily unavailable. Please contact support.', 503, 'refund_unavailable');
       }
@@ -219,6 +249,12 @@ async function cancelOrder(req, res, next) {
       await require('../services/bonusTenderService').restoreBonusTenderFull({
         userId, currencyCode: currentOrder.currency_code || 'USD',
         referenceType: 'marketplace_order', referenceId: String(orderId),
+        reason: 'order_cancelled',
+      });
+    }
+    if (Math.max(0, Number(currentOrder.credit_paid_minor) || 0) > 0) {
+      await require('../services/marketplaceCreditTender').restoreCreditTender({
+        orderId, creditPaidMinor: Number(currentOrder.credit_paid_minor),
         reason: 'order_cancelled',
       });
     }

@@ -49,6 +49,7 @@ const SURFACE_MODES = Object.freeze({
   consulting: 'debit',
   invoices: 'debit',
   rentals: 'debit',
+  products: 'hold', // D-3167 marketplace checkout: hold at intent, capture at paid
   // Logistics buyer installments: immediate debit per confirmed installment.
   logistics: 'debit',
 });
@@ -261,6 +262,7 @@ async function spendWithCreditInTransaction(client, args) {
 
   const baseMetadata = {
     ...metadata,
+    ...(participant?.id ? { participantId: String(participant.id) } : {}),
     creditSpendSurface: normalizedSurface,
     creditSpendMode: normalizedMode,
     ...(isGuestSpend ? { guestServerSession: normalizedServerSession.slice(0, 16) } : {}),

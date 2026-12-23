@@ -101,6 +101,16 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  // Batch B manual order: closed provider enum code chosen from the
+  // record modal (cash/bank_transfer/mobile_money/payment_link/other);
+  // no account identifier or user content is stored in this column.
+  'public.marketplace_manual_payments.provider': ['O1', 'plaintext-justified', 'Closed outside-payment provider enum code; carries no account identifier or user content.'],
+  // Checkout tax batch A (2026-12-23): operational money/tax records,
+  // no user content. tax_snapshot holds amounts, jurisdiction, rate,
+  // and funding-source enums from checkoutTaxEngine only.
+  'public.marketplace_orders.tax_snapshot': ['O1', 'plaintext-justified', 'Checkout tax engine snapshot (amounts, jurisdiction, rate, funding-source enums); no user content, needed for settlement/refund audit.'],
+  'public.businesses.tca_registered': ['O1', 'plaintext-justified', 'Owner-declared Haiti TCA registration flag (true/false/null); operational tax status, not an identifier.'],
+  'public.marketplace_products.is_digital': ['O1', 'plaintext-justified', 'Digital-line marker for the Haiti counsel gate; catalog attribute, no user content.'],
   // Retail decrement/catalog (2026-12-20): service-generated stock
   // movement reference (closed type enum + marketplace order id) and
   // the catalog-applied timestamp; no user content.

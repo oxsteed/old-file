@@ -21,8 +21,9 @@
 const { AppError } = require('../middleware/errorHandler');
 const promoRedemption = require('./promoRedemptionService');
 const { parseFulfillment } = require('./checkoutFulfillment');
-const { calculateTax } = require('./taxService');
-const { calculateShipping } = require('./shippingService');
+const { quoteCheckoutTax, assertCollectibleTax } = require('./checkoutTaxEngine');
+const { calculateCheckoutShipping } = require('./shippingService');
+const { buildPickupLocations, PICKUP_JOIN, PICKUP_COLUMNS } = require('./checkoutPickupLocations');
 
 const MANUAL_PROOF_PROMO_TTL_DAYS = 7;
 
@@ -50,9 +51,10 @@ async function priceManualProofCart(db, { userId, cartId, body }) {
   const items = await db.query(
     `SELECT sci.*, mp.id as product_id, mp.price_cents, mp.category,
             mp.business_product_id, mp.source_business_id,
-            mp.is_active, mp.is_available
+            mp.is_active, mp.is_available, mp.is_digital, ${PICKUP_COLUMNS}
        FROM shopping_cart_items sci
        JOIN marketplace_products mp ON sci.product_id = mp.id
+       ${PICKUP_JOIN}
       WHERE sci.cart_id = $1`,
     [cartId]);
   if (!items.rows.length) throw manualError('promo_manual_cart_empty', 'Cart is empty', 400);
@@ -62,18 +64,63 @@ async function priceManualProofCart(db, { userId, cartId, body }) {
   const { applyDynamicPricingToCartItems } = require('./checkoutPricing');
   const repriced = await applyDynamicPricingToCartItems({ items: items.rows, customerId: userId });
   let subtotal = 0;
+  const eligibleLines = [];
   for (const item of repriced) {
     const unit = item.adjusted_price_cents != null ? item.adjusted_price_cents : item.price_cents;
     subtotal += item.quantity * unit;
+    eligibleLines.push({ category: item.category, productId: item.product_id, amountCents: item.quantity * unit });
   }
-  const tax = calculateTax(subtotal, fulfillment.shippingAddress || {});
-  const shipping = fulfillment.method === 'shipping'
-    ? calculateShipping(fulfillment.shippingAddress, items.rows.length, 0) : 0;
+  // D-3169 + batch A: same fail-closed, funding-source tax as card
+  // checkout. This first quote is collectible-only (estimate-only
+  // cross-border Haiti, digital Haiti, and unknown seller TCA status
+  // refuse); evaluateManualProofPromo re-quotes with the promo
+  // funding source so seller-funded discounts tax the net base.
+  const taxLines = repriced.map((item) => ({
+    amountCents: item.quantity
+      * (item.adjusted_price_cents != null ? item.adjusted_price_cents : item.price_cents),
+    sellerCountry: item.pickup_country || null,
+    sellerTcaRegistered: item.pickup_tca_registered ?? null,
+    isDigital: item.is_digital === true,
+  }));
+  let taxDestination; let shipping;
+  if (fulfillment.method === 'shipping') {
+    taxDestination = fulfillment.shippingAddress;
+    shipping = calculateCheckoutShipping(fulfillment.shippingAddress, items.rows.length, 0);
+  } else {
+    if (!buildPickupLocations(items.rows).pickupAvailable) {
+      throw manualError('promo_manual_pickup_unavailable', 'Pickup location is not available for this order');
+    }
+    const jurisdictions = [...new Set(buildPickupLocations(items.rows).locations.map((l) =>
+      `${String(l.address.country || '').toUpperCase()}:${String(l.address.state || '').toUpperCase()}`))];
+    if (jurisdictions.length !== 1) {
+      throw manualError('checkout_tax_unavailable', 'Pickup tax cannot be calculated for these sellers yet');
+    }
+    const [country, state] = jurisdictions[0].split(':');
+    taxDestination = { country, state };
+    shipping = 0;
+  }
+  const taxSnapshot = assertCollectibleTax(
+    quoteCheckoutTax({ lines: taxLines, destination: taxDestination }));
+  const tax = taxSnapshot.taxCents;
   return {
-    fulfillment, subtotalCents: subtotal, taxCents: tax, shippingCents: shipping,
+    fulfillment, subtotalCents: subtotal, taxCents: tax, taxSnapshot,
+    taxLines, taxDestination, shippingCents: shipping,
     totalCents: subtotal + tax + shipping,
     eligibleCategories: items.rows.map((i) => i.category).filter(Boolean),
     eligibleProductIds: items.rows.map((i) => i.product_id),
+    eligibleLines,
+    lines: repriced.map((i) => {
+      const unit = i.adjusted_price_cents != null ? i.adjusted_price_cents : i.price_cents;
+      return {
+        productId: i.product_id, quantity: i.quantity,
+        unitPriceCents: unit, totalPriceCents: i.quantity * unit,
+        sellerBusinessId: i.source_business_id ?? null,
+        sellerOwnerId: i.pickup_owner_id ?? null,
+      };
+    }),
+    sellerBusinessIds: [...new Set(items.rows.map((i) => i.source_business_id).filter((v) => v != null))],
+    allItemsHaveSeller: items.rows.every((i) => i.source_business_id != null),
+    sellerOwnerIds: [...new Set(items.rows.map((i) => i.pickup_owner_id).filter(Boolean).map(String))],
   };
 }
 
@@ -90,7 +137,16 @@ async function evaluateManualProofPromo(db, { userId, cartId, body, code, amount
     grossCents: priced.subtotalCents, fundableCents: priced.subtotalCents,
     eligibleCategories: priced.eligibleCategories,
     eligibleProductIds: priced.eligibleProductIds,
+    eligibleLines: priced.eligibleLines,
   });
+  const taxSnapshot = assertCollectibleTax(quoteCheckoutTax({
+    lines: priced.taxLines, destination: priced.taxDestination,
+    promoDiscountCents: evaluation.discountCents,
+    promoFundedBy: evaluation.fundedBy,
+  }));
+  priced.taxSnapshot = taxSnapshot;
+  priced.taxCents = taxSnapshot.taxCents;
+  priced.totalCents = priced.subtotalCents + taxSnapshot.taxCents + priced.shippingCents;
   const discountedTotalCents = priced.totalCents - evaluation.discountCents;
   if (Number(amountCents) !== discountedTotalCents) {
     throw manualError('promo_manual_amount_mismatch',
@@ -120,6 +176,7 @@ async function reserveManualProofPromo(client, { userId, paymentRequest, code, p
     fundableCents: priced.subtotalCents,
     eligibleCategories: priced.eligibleCategories,
     eligibleProductIds: priced.eligibleProductIds,
+    eligibleLines: priced.eligibleLines,
     providerReference: referenceId,
     adjustmentKind: 'manual_proof_reserve',
     adjustmentReason: 'manual_proof_pending',
