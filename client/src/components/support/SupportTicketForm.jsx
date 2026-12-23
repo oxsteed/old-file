@@ -99,7 +99,7 @@ export default function SupportTicketForm({ user, initialArea = '', initialMessa
           {identity.signedIn && sent.id && (
             <Link
               to={`/support/my-tickets/${sent.id}`}
-              className="inline-flex min-h-[44px] items-center rounded-xl bg-orange-600 px-5 py-2.5 font-semibold text-on-solid"
+              className="inline-flex min-h-[44px] items-center rounded-xl bg-solid-orange hover:bg-solid-orange-hover px-5 py-2.5 font-semibold text-on-solid"
               data-track-private
             >
               {t('support.hub.viewTicket')}
@@ -215,7 +215,7 @@ export default function SupportTicketForm({ user, initialArea = '', initialMessa
         <button
           type="submit"
           disabled={busy}
-          className="min-h-[44px] rounded-xl bg-orange-600 px-5 py-2.5 font-semibold text-on-solid disabled:opacity-85"
+          className="min-h-[44px] rounded-xl bg-solid-orange hover:bg-solid-orange-hover px-5 py-2.5 font-semibold text-on-solid disabled:opacity-85"
           data-track-private
         >
           {busy ? t('support.hub.sending') : t('support.hub.send')}
