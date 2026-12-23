@@ -74,3 +74,18 @@ test('shared cart reuses the shared rail, invented tax deleted', () => {
   assert.match(cart, /PageLoadingState/);
   assert.doesNotMatch(cart, /scp-spinner/);
 });
+
+// D-3214 Parts live parity.
+test('parts parity: one header, quiet edit, badges, total unknown, empty rail', () => {
+  const cart = fs.readFileSync(new URL('../src/pages/ShoppingCartPage.jsx', import.meta.url), 'utf8');
+  assert.match(cart, /hideHead/);
+  assert.match(cart, /partsList\.available/);
+  assert.match(cart, /suppliedBy/);
+  assert.match(cart, /marketplace\.total/);
+  assert.match(cart, /rail=\{items\.length === 0 \? null/);
+  const css = fs.readFileSync(new URL('../src/styles/ShoppingCartPage.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(css, /8b5cf6|a78bfa/);
+  assert.match(css, /padding: 1\.25rem 1rem 6rem/);
+  const wl = fs.readFileSync(new URL('../src/components/workList/WorkList.css', import.meta.url), 'utf8');
+  assert.match(wl, /\.work-list__remove \{[^}]*min-height: 44px/s);
+});
