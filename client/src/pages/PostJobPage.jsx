@@ -1663,15 +1663,15 @@ export default function PostJobPage() {
                 <div className="pjw-req-grid" role="group" aria-label={t('postJob.jobRequirements')}>
 
                   {/* License */}
-                  <div className={`pjw-req-toggle${form.requirements.license.enabled?' is-selected':''}`} onClick={() => setReq('license',{ enabled:!form.requirements.license.enabled })} role="checkbox" aria-checked={form.requirements.license.enabled} tabIndex={0} onKeyDown={e=>e.key===' '&&setReq('license',{enabled:!form.requirements.license.enabled})}>
-                    <div className="pjw-req-header">
+                  <div className={`pjw-req-toggle${form.requirements.license.enabled?' is-selected':''}`}>
+                    <div className="pjw-req-header" onClick={() => setReq('license',{ enabled:!form.requirements.license.enabled })} role="checkbox" aria-checked={form.requirements.license.enabled} tabIndex={0} onKeyDown={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();setReq('license',{enabled:!form.requirements.license.enabled});}}}>
                       <div style={{display:'flex',alignItems:'flex-start',gap:'.5rem'}}>
                         <svg className="pjw-req-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
                         <div><div className="pjw-req-name">{t('postJob.license')}</div><div className="pjw-req-desc">{t('postJob.licenseDesc')}</div></div>
                       </div>
                       <div className="pjw-req-check" aria-hidden="true">{form.requirements.license.enabled && <CheckIcon/>}</div>
                     </div>
-                    <div className={`pjw-req-detail${form.requirements.license.enabled?' is-open':''}`} aria-hidden={!form.requirements.license.enabled}>
+                    <div className={`pjw-req-detail${form.requirements.license.enabled?' is-open':''}`} aria-hidden={!form.requirements.license.enabled} inert={!form.requirements.license.enabled ? '' : undefined}>
                       <label>{t('postJob.licenseTypeRequired')}</label>
                       <select className="pjw-select" value={form.requirements.license.licenseType} onClick={e=>e.stopPropagation()} onChange={e=>setReq('license',{licenseType:e.target.value})}>
                         <option value="">{t('postJob.licenseTypes.select')}</option>
@@ -1685,15 +1685,15 @@ export default function PostJobPage() {
                   </div>
 
                   {/* Insurance */}
-                  <div className={`pjw-req-toggle${form.requirements.insurance.enabled?' is-selected':''}`} onClick={() => setReq('insurance',{ enabled:!form.requirements.insurance.enabled })} role="checkbox" aria-checked={form.requirements.insurance.enabled} tabIndex={0} onKeyDown={e=>e.key===' '&&setReq('insurance',{enabled:!form.requirements.insurance.enabled})}>
-                    <div className="pjw-req-header">
+                  <div className={`pjw-req-toggle${form.requirements.insurance.enabled?' is-selected':''}`}>
+                    <div className="pjw-req-header" onClick={() => setReq('insurance',{ enabled:!form.requirements.insurance.enabled })} role="checkbox" aria-checked={form.requirements.insurance.enabled} tabIndex={0} onKeyDown={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();setReq('insurance',{enabled:!form.requirements.insurance.enabled});}}}>
                       <div style={{display:'flex',alignItems:'flex-start',gap:'.5rem'}}>
                         <svg className="pjw-req-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                         <div><div className="pjw-req-name">{t('postJob.insurance')}</div><div className="pjw-req-desc">{t('postJob.insuranceDesc')}</div></div>
                       </div>
                       <div className="pjw-req-check" aria-hidden="true">{form.requirements.insurance.enabled && <CheckIcon/>}</div>
                     </div>
-                    <div className={`pjw-req-detail${form.requirements.insurance.enabled?' is-open':''}`} aria-hidden={!form.requirements.insurance.enabled}>
+                    <div className={`pjw-req-detail${form.requirements.insurance.enabled?' is-open':''}`} aria-hidden={!form.requirements.insurance.enabled} inert={!form.requirements.insurance.enabled ? '' : undefined}>
                       <label>{t('postJob.minimumCoverageAmount')}</label>
                       <select className="pjw-select" value={form.requirements.insurance.minCoverage} onClick={e=>e.stopPropagation()} onChange={e=>setReq('insurance',{minCoverage:e.target.value})}>
                         <option value="300k">$300,000</option>
@@ -1705,15 +1705,15 @@ export default function PostJobPage() {
                   </div>
 
                   {/* Skill Level */}
-                  <div className={`pjw-req-toggle${form.requirements.skillLevel.enabled?' is-selected':''}`} onClick={() => setReq('skillLevel',{ enabled:!form.requirements.skillLevel.enabled })} role="checkbox" aria-checked={form.requirements.skillLevel.enabled} tabIndex={0} onKeyDown={e=>e.key===' '&&setReq('skillLevel',{enabled:!form.requirements.skillLevel.enabled})}>
-                    <div className="pjw-req-header">
+                  <div className={`pjw-req-toggle${form.requirements.skillLevel.enabled?' is-selected':''}`}>
+                    <div className="pjw-req-header" onClick={() => setReq('skillLevel',{ enabled:!form.requirements.skillLevel.enabled })} role="checkbox" aria-checked={form.requirements.skillLevel.enabled} tabIndex={0} onKeyDown={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();setReq('skillLevel',{enabled:!form.requirements.skillLevel.enabled});}}}>
                       <div style={{display:'flex',alignItems:'flex-start',gap:'.5rem'}}>
                         <svg className="pjw-req-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
                         <div><div className="pjw-req-name">{t('postJob.skillLevel')}</div><div className="pjw-req-desc">{t('postJob.skillLevelDesc')}</div></div>
                       </div>
                       <div className="pjw-req-check" aria-hidden="true">{form.requirements.skillLevel.enabled && <CheckIcon/>}</div>
                     </div>
-                    <div className={`pjw-req-detail${form.requirements.skillLevel.enabled?' is-open':''}`} aria-hidden={!form.requirements.skillLevel.enabled}>
+                    <div className={`pjw-req-detail${form.requirements.skillLevel.enabled?' is-open':''}`} aria-hidden={!form.requirements.skillLevel.enabled} inert={!form.requirements.skillLevel.enabled ? '' : undefined}>
                       <label>{t('postJob.minimumSkillLevel')}</label>
                       <select className="pjw-select" value={form.requirements.skillLevel.minLevel} onClick={e=>e.stopPropagation()} onChange={e=>setReq('skillLevel',{minLevel:e.target.value})}>
                         <option value="beginner">{t('postJob.skillLevels.beginner')}</option>
@@ -1725,30 +1725,30 @@ export default function PostJobPage() {
                   </div>
 
                   {/* Own Tools */}
-                  <div className={`pjw-req-toggle${form.requirements.ownTools.enabled?' is-selected':''}`} onClick={() => setReq('ownTools',{ enabled:!form.requirements.ownTools.enabled })} role="checkbox" aria-checked={form.requirements.ownTools.enabled} tabIndex={0} onKeyDown={e=>e.key===' '&&setReq('ownTools',{enabled:!form.requirements.ownTools.enabled})}>
-                    <div className="pjw-req-header">
+                  <div className={`pjw-req-toggle${form.requirements.ownTools.enabled?' is-selected':''}`}>
+                    <div className="pjw-req-header" onClick={() => setReq('ownTools',{ enabled:!form.requirements.ownTools.enabled })} role="checkbox" aria-checked={form.requirements.ownTools.enabled} tabIndex={0} onKeyDown={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();setReq('ownTools',{enabled:!form.requirements.ownTools.enabled});}}}>
                       <div style={{display:'flex',alignItems:'flex-start',gap:'.5rem'}}>
                         <svg className="pjw-req-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
                         <div><div className="pjw-req-name">{t('postJob.ownTools')}</div><div className="pjw-req-desc">{t('postJob.ownToolsDesc')}</div></div>
                       </div>
                       <div className="pjw-req-check" aria-hidden="true">{form.requirements.ownTools.enabled && <CheckIcon/>}</div>
                     </div>
-                    <div className={`pjw-req-detail${form.requirements.ownTools.enabled?' is-open':''}`} aria-hidden={!form.requirements.ownTools.enabled}>
+                    <div className={`pjw-req-detail${form.requirements.ownTools.enabled?' is-open':''}`} aria-hidden={!form.requirements.ownTools.enabled} inert={!form.requirements.ownTools.enabled ? '' : undefined}>
                       <label>{t('postJob.specificToolsNeeded')} <span style={{fontWeight:400}}>({t('postJob.specificToolsNeededHint')})</span></label>
                       <input className="pjw-input" type="text" placeholder={t('postJob.toolsExample')} value={form.requirements.ownTools.toolList} onClick={e=>e.stopPropagation()} onChange={e=>setReq('ownTools',{toolList:e.target.value})} />
                     </div>
                   </div>
 
                   {/* Crew Size */}
-                  <div className={`pjw-req-toggle${form.requirements.crewSize.enabled?' is-selected':''}`} onClick={() => setReq('crewSize',{ enabled:!form.requirements.crewSize.enabled })} role="checkbox" aria-checked={form.requirements.crewSize.enabled} tabIndex={0} onKeyDown={e=>e.key===' '&&setReq('crewSize',{enabled:!form.requirements.crewSize.enabled})}>
-                    <div className="pjw-req-header">
+                  <div className={`pjw-req-toggle${form.requirements.crewSize.enabled?' is-selected':''}`}>
+                    <div className="pjw-req-header" onClick={() => setReq('crewSize',{ enabled:!form.requirements.crewSize.enabled })} role="checkbox" aria-checked={form.requirements.crewSize.enabled} tabIndex={0} onKeyDown={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();setReq('crewSize',{enabled:!form.requirements.crewSize.enabled});}}}>
                       <div style={{display:'flex',alignItems:'flex-start',gap:'.5rem'}}>
                         <svg className="pjw-req-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                         <div><div className="pjw-req-name">{t('postJob.crewSize')}</div><div className="pjw-req-desc">{t('postJob.crewSizeDesc')}</div></div>
                       </div>
                       <div className="pjw-req-check" aria-hidden="true">{form.requirements.crewSize.enabled && <CheckIcon/>}</div>
                     </div>
-                    <div className={`pjw-req-detail${form.requirements.crewSize.enabled?' is-open':''}`} aria-hidden={!form.requirements.crewSize.enabled}>
+                    <div className={`pjw-req-detail${form.requirements.crewSize.enabled?' is-open':''}`} aria-hidden={!form.requirements.crewSize.enabled} inert={!form.requirements.crewSize.enabled ? '' : undefined}>
                       <label>{t('postJob.minimumCrewSize')}</label>
                       <select className="pjw-select" value={form.requirements.crewSize.minCrew} onClick={e=>e.stopPropagation()} onChange={e=>setReq('crewSize',{minCrew:Number(e.target.value)})}>
                         <option value={1}>{t('postJob.crewOptions.solo')}</option>
@@ -1760,8 +1760,8 @@ export default function PostJobPage() {
                   </div>
 
                   {/* Background Check */}
-                  <div className={`pjw-req-toggle${form.requirements.backgroundCheck.enabled?' is-selected':''}`} onClick={() => setReq('backgroundCheck',{ enabled:!form.requirements.backgroundCheck.enabled })} role="checkbox" aria-checked={form.requirements.backgroundCheck.enabled} tabIndex={0} onKeyDown={e=>e.key===' '&&setReq('backgroundCheck',{enabled:!form.requirements.backgroundCheck.enabled})}>
-                    <div className="pjw-req-header">
+                  <div className={`pjw-req-toggle${form.requirements.backgroundCheck.enabled?' is-selected':''}`}>
+                    <div className="pjw-req-header" onClick={() => setReq('backgroundCheck',{ enabled:!form.requirements.backgroundCheck.enabled })} role="checkbox" aria-checked={form.requirements.backgroundCheck.enabled} tabIndex={0} onKeyDown={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();setReq('backgroundCheck',{enabled:!form.requirements.backgroundCheck.enabled});}}}>
                       <div style={{display:'flex',alignItems:'flex-start',gap:'.5rem'}}>
                         <svg className="pjw-req-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                         <div><div className="pjw-req-name">{t('postJob.backgroundCheck')}</div><div className="pjw-req-desc">{t('postJob.backgroundCheckDesc')}</div></div>

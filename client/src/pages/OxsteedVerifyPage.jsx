@@ -5,6 +5,8 @@ import './OxsteedVerifyPage.css';
 import QRCodeStyling from 'qr-code-styling';
 import PinSettingsSection from '../components/pins/PinSettingsSection';
 import { Link } from 'react-router-dom';
+import PageShell from '../components/PageShell';
+import PageMeta from '../components/PageMeta';
 
 // OxSteed Verify identity center (approved spec 2026-12-15).
 // Tier, credential, consent receipts, revoke and delete, trusted
@@ -17,14 +19,16 @@ export default function OxsteedVerifyPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [assisted, setAssisted] = useState(false);
-  const [form, setForm] = useState({ dateOfBirth: '', displayName: '', countryCode: 'HT' });
+  // D-2968: no false country default; the person states their own.
+  const [form, setForm] = useState({ dateOfBirth: '', displayName: '', countryCode: '' });
   const [issued, setIssued] = useState(null);
   const [verifyToken, setVerifyToken] = useState('');
   const [verifyResult, setVerifyResult] = useState(null);
   const [trustedId, setTrustedId] = useState('');
-  const [recovery, setRecovery] = useState({ oxsteedId: '', method: 'trusted_person', pin: '' });
+  const [recovery, setRecovery] = useState({ oxsteedId: '', method: 'station_procedure', pin: '' });
   const [decideCred, setDecideCred] = useState({ currentPassword: '', totpCode: '' });
   const [recoveryRequests, setRecoveryRequests] = useState([]);
+  const [secondaryError, setSecondaryError] = useState(false);
   const [stationQueue, setStationQueue] = useState({ stations: [], requests: [] });
   const [stationLookupId, setStationLookupId] = useState('');
   const [stationSearched, setStationSearched] = useState(false);
@@ -48,15 +52,16 @@ export default function OxsteedVerifyPage() {
     try {
       const res = await api.get('/verify/me');
       setData(res.data);
-      const rec = await api.get('/verify/recovery').catch(() => null);
+      let secondaryFailed = false;
+      const rec = await api.get('/verify/recovery').catch(() => { secondaryFailed = true; return null; });
       setRecoveryRequests(rec?.data?.requests || []);
-      const jobs = await api.get('/verify/print-jobs').catch(() => null);
+      const jobs = await api.get('/verify/print-jobs').catch(() => { secondaryFailed = true; return null; });
       setPrintJobs(jobs?.data?.jobs || []);
-      const queue = await api.get('/verify/print-jobs/station-queue').catch(() => null);
+      const queue = await api.get('/verify/print-jobs/station-queue').catch(() => { secondaryFailed = true; return null; });
       if (queue?.data) setPrintQueue({
         stations: queue.data.stations || [], jobs: queue.data.jobs || [],
       });
-      const station = await api.get('/verify/recovery/station-pending').catch(() => null);
+      const station = await api.get('/verify/recovery/station-pending').catch(() => { secondaryFailed = true; return null; });
       if (station?.data) {
         setStationQueue({ stations: station.data.stations || [], requests: [] });
         setStationDecide((prev) => ({
@@ -64,6 +69,7 @@ export default function OxsteedVerifyPage() {
           stationId: prev.stationId || station.data.stations?.[0]?.id || '',
         }));
       }
+      setSecondaryError(secondaryFailed);
     } catch { setError(t('oxsteedVerify.error')); }
   }, [t]);
   useEffect(() => { load(); }, [load]);
@@ -89,11 +95,29 @@ export default function OxsteedVerifyPage() {
   };
 
   const identity = data?.identity;
+  // D-2968: enrollment validates age on the client exactly as the server
+  // age gate does (adults only, plausible date), and the submit stays
+  // disabled until the form can actually complete.
+  const dobDate = form.dateOfBirth ? new Date(`${form.dateOfBirth}T00:00:00Z`) : null;
+  const dobAge = dobDate && !Number.isNaN(dobDate.getTime()) ? (() => {
+    const now = new Date();
+    let age = now.getUTCFullYear() - dobDate.getUTCFullYear();
+    const monthDelta = now.getUTCMonth() - dobDate.getUTCMonth();
+    if (monthDelta < 0 || (monthDelta === 0 && now.getUTCDate() < dobDate.getUTCDate())) age -= 1;
+    return age;
+  })() : null;
+  const dobInvalid = form.dateOfBirth !== '' && (dobAge === null || dobAge < 18 || dobAge > 130);
+  const enrollReady = dobAge !== null && dobAge >= 18 && dobAge <= 130
+    && /^[A-Za-z]{2}$/.test(form.countryCode);
+  const tierLabel = [0, 1, 2, 3].includes(identity?.tier)
+    ? t(`oxsteedVerify.tier${identity.tier}`) : t('oxsteedVerify.tierUnknown');
   const capabilities = data?.capabilities || {};
   const faceConsent = (data?.consents || []).some(
     (c) => c.purpose === 'face_dedup' && !c.revoked_at);
 
   return (
+    <PageShell>
+    <PageMeta title={t('oxsteedVerify.title')} description={t('oxsteedVerify.subtitle')} />
     <main className={`oxsteed-verify-page${assisted ? ' assisted' : ''}`}>
       <h1>{t('oxsteedVerify.title')}</h1>
       <p>{t('oxsteedVerify.subtitle')}</p>
@@ -103,9 +127,20 @@ export default function OxsteedVerifyPage() {
         <input type="checkbox" checked={assisted} onChange={(e) => setAssisted(e.target.checked)} />
         {' '}{t('oxsteedVerify.assistedMode')}
       </label>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <div role="alert" className="verify-actions">
+          <p>{error}</p>
+          {!data && <button type="button" onClick={load}>{t('common.retry')}</button>}
+        </div>
+      )}
       {notice && <p role="status">{notice}</p>}
-      {!data && <p>{t('oxsteedVerify.loading')}</p>}
+      {data && secondaryError && (
+        <div role="alert" className="verify-actions">
+          <p>{t('oxsteedVerify.secondaryLoadError')}</p>
+          <button type="button" onClick={load}>{t('common.retry')}</button>
+        </div>
+      )}
+      {!data && !error && <p role="status">{t('oxsteedVerify.loading')}</p>}
 
       {data && !identity && (
         <section className="verify-card">
@@ -117,18 +152,20 @@ export default function OxsteedVerifyPage() {
           }}
           >
             <label>{t('oxsteedVerify.dob')}
-              <input type="date" required value={form.dateOfBirth}
+              <input type="date" required value={form.dateOfBirth} aria-invalid={dobInvalid || undefined}
                 onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })} />
             </label>
+            {dobInvalid && <p role="alert">{t('oxsteedVerify.enrollAgeError')}</p>}
+            <p>{t('oxsteedVerify.enrollAgeHint')}</p>
             <label>{t('oxsteedVerify.displayName')}
               <input value={form.displayName}
                 onChange={(e) => setForm({ ...form, displayName: e.target.value })} />
             </label>
             <label>{t('oxsteedVerify.country')}
-              <input value={form.countryCode} maxLength={2}
+              <input value={form.countryCode} maxLength={2} minLength={2} pattern="[A-Za-z]{2}" required autoComplete="country" placeholder={t('oxsteedVerify.countryPlaceholder')} 
                 onChange={(e) => setForm({ ...form, countryCode: e.target.value.toUpperCase() })} />
             </label>
-            <button type="submit">{t('oxsteedVerify.enrollButton')}</button>
+            <button type="submit" disabled={!enrollReady}>{t('oxsteedVerify.enrollButton')}</button>
           </form>
         </section>
       )}
@@ -145,8 +182,11 @@ export default function OxsteedVerifyPage() {
           <section className="verify-card">
             <p>{t('oxsteedVerify.yourId')}</p>
             <p className="verify-id-number">{identity.oxsteedId}</p>
-            <p>{t(`oxsteedVerify.tier${identity.tier}`)} · {t('oxsteedVerify.status')}: {identity.status}</p>
+            <p>{tierLabel} · {t('oxsteedVerify.status')}: {['active', 'suspended', 'revoked'].includes(identity.status) ? t(`oxsteedVerify.adminIdentityStatus_${identity.status}`) : t('oxsteedVerify.stationPinUnknownStatus')}</p>
             <p>{t('oxsteedVerify.notGov')}</p>
+            {identity.status !== 'active' && (
+              <p role="alert">{t('oxsteedVerify.identityDegradedWarning')}</p>
+            )}
           </section>
 
           <section className="verify-card">
@@ -259,7 +299,7 @@ export default function OxsteedVerifyPage() {
                   }
                 }} />
                 <p className="verify-id-number">{identity.oxsteedId}</p>
-                <p>{t(`oxsteedVerify.tier${identity.tier}`)} · {t('oxsteedVerify.notGov')}</p>
+                <p>{tierLabel} · {t('oxsteedVerify.notGov')}</p>
                 <p className="verify-token">{issued.token}</p>
               </div>
             )}
@@ -386,8 +426,6 @@ export default function OxsteedVerifyPage() {
           <label>{t('oxsteedVerify.recoveryTitle')}
             <select value={recovery.method}
               onChange={(e) => setRecovery({ ...recovery, method: e.target.value })}>
-              <option value="face_pin">{t('oxsteedVerify.methodFacePin')}</option>
-              <option value="trusted_person">{t('oxsteedVerify.methodTrusted')}</option>
               <option value="station_procedure">{t('oxsteedVerify.methodStation')}</option>
             </select>
           </label>
@@ -397,9 +435,7 @@ export default function OxsteedVerifyPage() {
                 onChange={(e) => setRecovery({ ...recovery, pin: e.target.value })} />
             </label>
           )}
-          {recovery.method !== 'station_procedure' && (
-            <p>{t('oxsteedVerify.recoveryFaceNote')}</p>
-          )}
+          <p>{t('oxsteedVerify.recoveryWebNote')}</p>
           <button type="submit">{t('oxsteedVerify.requestRecovery')}</button>
         </form>
       </section>
@@ -422,7 +458,7 @@ export default function OxsteedVerifyPage() {
           <ul className="verify-list">
             {recoveryRequests.map((r) => (
               <li key={r.id}>
-                <span>{r.method} · {r.status}
+                <span>{t({ face_pin: 'oxsteedVerify.methodFacePin', trusted_person: 'oxsteedVerify.methodTrusted', station_procedure: 'oxsteedVerify.methodStation' }[r.method] || 'oxsteedVerify.methodTrusted')} · {['pending', 'approved', 'rejected', 'expired'].includes(r.status) ? t(`oxsteedVerify.recoveryStatus_${r.status}`) : t('oxsteedVerify.stationPinUnknownStatus')}
                   {r.awaiting_me ? ` · ${t('oxsteedVerify.awaitingYou')}` : ''}</span>
                 {r.awaiting_me && r.status === 'pending' && (
                   <span className="verify-actions">
@@ -500,7 +536,7 @@ export default function OxsteedVerifyPage() {
               <ul className="verify-list">
                 {stationQueue.requests.map((r) => (
                   <li key={r.id}>
-                    <span>{r.oxsteedId} · {r.method} · {r.status}
+                    <span>{r.oxsteedId} · {t({ face_pin: 'oxsteedVerify.methodFacePin', trusted_person: 'oxsteedVerify.methodTrusted', station_procedure: 'oxsteedVerify.methodStation' }[r.method] || 'oxsteedVerify.methodStation')} · {['pending', 'approved', 'rejected', 'expired'].includes(r.status) ? t(`oxsteedVerify.recoveryStatus_${r.status}`) : t('oxsteedVerify.stationPinUnknownStatus')}
                       {r.requesterEmailMasked
                         ? ` · ${t('oxsteedVerify.stationRequester', { email: r.requesterEmailMasked })}` : ''}
                       {r.requestedByMe ? ` · ${t('oxsteedVerify.stationSelfRequest')}` : ''}</span>
@@ -658,5 +694,6 @@ export default function OxsteedVerifyPage() {
         )}
       </section>
     </main>
+    </PageShell>
   );
 }

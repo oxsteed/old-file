@@ -43,11 +43,11 @@ export default function MyCareerApplicationsPage() {
   // The applications load no longer swallows errors: the stat cards must
   // not show a zero they cannot prove when the load fails (D-1732).
   const apps = useLoad(() => listMyCareerApplications(), []);
-  const invitations = useLoad(() => listMyCareerInvitations().then((r) => r.invitations || []).catch(() => null), []);
-  const tracker = useLoad(() => getCareerTracker().catch(() => null), []);
-  const alerts = useLoad(() => listCareerAlerts().catch(() => null), []);
-  const profile = useLoad(() => getCareerProfile().catch(() => null), []);
-  const jobs = useLoad(() => getJobsForYou().catch(() => null), []);
+  const invitations = useLoad(() => listMyCareerInvitations().then((r) => r.invitations || []), []);
+  const tracker = useLoad(() => getCareerTracker(), []);
+  const alerts = useLoad(() => listCareerAlerts(), []);
+  const profile = useLoad(() => getCareerProfile(), []);
+  const jobs = useLoad(() => getJobsForYou(), []);
   const businesses = useMemo(() => {
     const seen = new Map();
     for (const a of apps.data || []) if (a.business_id && !seen.has(a.business_id)) seen.set(a.business_id, { id: a.business_id, name: a.employer_name });
@@ -79,6 +79,14 @@ export default function MyCareerApplicationsPage() {
         </div>
         {/* D-1740: the verified-profile banner lives only on My Careers, not the landing. */}
         <WorkProfileBanner user={user} />
+        {(apps.error || invitations.error || tracker.error || alerts.error || profile.error || jobs.error) ? (
+          <div className="ox-careers-empty-state" role="alert">
+            <p className="ox-careers-empty">{t('careers.my.partialLoadError')}</p>
+            <div className="ox-careers-actions">
+              <button type="button" className="ox-careers-btn" onClick={() => { apps.reload(); invitations.reload(); tracker.reload(); alerts.reload(); profile.reload(); jobs.reload(); }} data-track="ui.250c3edd29.2">{t('common.retry')}</button>
+            </div>
+          </div>
+        ) : null}
         <MyCareersStats
           apps={apps.data}
           invitations={invitations.data}

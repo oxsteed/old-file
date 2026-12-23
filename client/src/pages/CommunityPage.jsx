@@ -18,13 +18,6 @@ export default function CommunityPage() {
     body: (
       <>
         <p>{t(`community.sections.${key}.body`)}</p>
-        {key === 'participate' && (
-          <div className="ox-info-actions">
-            <Link className="ox-info-btn primary" to="/post-job">{t('community.sections.participate.postJob')}</Link>
-            <Link className="ox-info-btn" to="/discover">{t('community.sections.participate.findHelp')}</Link>
-            <Link className="ox-info-btn" to="/learn">{t('community.sections.participate.learn')}</Link>
-          </div>
-        )}
         {key === 'belongs' && (
           <ul>
             {[1, 2, 3, 4].map((n) => <li key={n}>{t(`community.sections.belongs.item${n}`)}</li>)}

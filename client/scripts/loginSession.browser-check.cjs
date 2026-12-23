@@ -26,6 +26,7 @@ async function fixture({ refreshable = false, legacyOnly = false, refreshFailure
       export const useLanguage=()=>({syncLanguageFromServer});`,
     '../components/AuthNavbar': `export default ()=>null;`,
     '../components/Footer': `export default ()=>null;`,
+    '../components/PageMeta': `export default ()=>null;`,
     './PageShell': `export default ({children})=>children;`,
     '@simplewebauthn/browser': `export const startAuthentication=async()=>({id:'synthetic-passkey'});`,
   };

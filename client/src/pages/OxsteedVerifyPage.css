@@ -23,3 +23,24 @@
 }
 .verify-token { word-break: break-all; font-family: monospace; font-size: 0.8em; }
 [dir='rtl'] .verify-id-number { direction: ltr; unicode-bidi: embed; }
+/* D-2968: every control reads as a control, 44px targets, visible focus. */
+.oxsteed-verify-page button {
+  min-height: 44px; padding: 0.6rem 1rem; border-radius: 0.65rem;
+  border: 1px solid var(--color-border-strong, var(--color-border));
+  background: var(--color-surface-2, var(--color-surface)); color: var(--color-text);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.oxsteed-verify-page button[type='submit'] {
+  background: var(--color-action); border-color: var(--color-action); color: var(--color-on-action);
+}
+.oxsteed-verify-page button:disabled { opacity: 0.55; cursor: not-allowed; }
+.oxsteed-verify-page input:not([type='checkbox']), .oxsteed-verify-page select, .oxsteed-verify-page textarea {
+  min-height: 44px; padding: 0.55rem 0.75rem; border-radius: 0.65rem; font-size: 1rem;
+  border: 1px solid var(--color-border-strong, var(--color-border));
+  background: var(--color-surface); color: var(--color-text); width: 100%; box-sizing: border-box;
+}
+.oxsteed-verify-page input[type='checkbox'] { width: 1.25rem; height: 1.25rem; }
+.oxsteed-verify-page :is(button, input, select, textarea, a):focus-visible {
+  outline: 2px solid var(--color-action); outline-offset: 2px;
+}
+.oxsteed-verify-page [role='alert'] { color: var(--fg-red-muted, #b91c1c); font-weight: 600; }

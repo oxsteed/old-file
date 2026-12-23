@@ -90,7 +90,7 @@ export default function LogisticsHomePage() {
               <p>{t('logistics.hub.aboutBody')}</p>
               {!user && (
                 <Link to="/join" className="lx-cb-btn-secondary">
-                  {t('logistics.home.createAccount', 'Create an account')}
+                  {t('logistics.home.createAccount')}
                 </Link>
               )}
             </div>

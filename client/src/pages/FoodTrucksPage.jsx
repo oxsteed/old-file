@@ -20,6 +20,7 @@ export default function FoodTrucksPage() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
   const requestSequence = useRef(0);
 
   const load = useCallback(async (params = {}, { reset = true } = {}) => {
@@ -30,6 +31,7 @@ export default function FoodTrucksPage() {
       setError(false);
     } else {
       setLoadingMore(true);
+      setLoadMoreError(false);
     }
     try {
       const page = await listFoodRestaurantsPage({
@@ -43,7 +45,9 @@ export default function FoodTrucksPage() {
       setPagination(page.pagination);
     } catch (_) {
       if (requestSequence.current !== sequence) return;
-      if (reset) setError(true);
+      // D-2961: a failed page load says so; it never looks like the end
+      // of the directory.
+      if (reset) setError(true); else setLoadMoreError(true);
     } finally {
       if (requestSequence.current !== sequence) return;
       setLoading(false);
@@ -138,12 +142,15 @@ export default function FoodTrucksPage() {
                       {notOrderable && (
                         <span className="ox-info-tag">{t('foodTrucks.card.notAcceptingOrders')}</span>
                       )}
-                      <span className="ox-info-card-cta">{t('foodTrucks.card.viewMenu')} →</span>
+                      <span className="ox-info-card-cta">{t('foodTrucks.card.viewMenu')} <span aria-hidden="true" className="ox-info-arrow">→</span></span>
                     </div>
                   </Link>
                 );
               })}
             </div>
+            {loadMoreError && (
+              <p className="ox-info-status" role="alert">{t('foodTrucks.loadMoreError')}</p>
+            )}
             {pagination.hasMore && (
               <button
                 type="button"

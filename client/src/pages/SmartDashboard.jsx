@@ -4,6 +4,7 @@
 
 import { Suspense, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../hooks/useAuth';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { dashboardKeyForMode } from '../utils/modeAccess';
@@ -26,9 +27,10 @@ const BusinessRepresentativeDashboard = lazyWithRetry(() => import('./BusinessRe
 const BusinessEmployeeDashboard = lazyWithRetry(() => import('./BusinessEmployeeDashboard'));
 
 function Spinner() {
+  const { t } = useTranslation();
   return (
-    <div className="flex items-center justify-center min-h-screen bg-surf-gray-950">
-      <div className="w-8 h-8 border-2 border-line-orange-500/55 border-t-orange-500 rounded-full animate-spin" />
+    <div className="flex items-center justify-center min-h-screen bg-surf-gray-950" role="status" aria-label={t('common.loading')}>
+      <div className="w-8 h-8 border-2 border-line-orange-500/55 border-t-orange-500 rounded-full animate-spin" aria-hidden="true" />
     </div>
   );
 }
@@ -47,10 +49,6 @@ export default function SmartDashboard() {
     if (loading || !user) return;
     if (key === 'support_agent') {
       navigate('/support/agent', { replace: true });
-    } else if (key === 'investor') {
-      // Gated dead link (Nov 3 audit): /investor/dashboard redirects to
-      // /dashboard in the launch gate, so land there directly.
-      navigate('/dashboard', { replace: true });
     } else if (key === 'logistics') {
       navigate('/logistics', { replace: true });
     } else if (key === 'admin') {
@@ -81,12 +79,15 @@ export default function SmartDashboard() {
     case 'business_manager':    return withOffers(<BusinessManagerDashboard />);
     case 'business_representative': return withOffers(<BusinessRepresentativeDashboard />);
     case 'business_employee':   return withOffers(<BusinessEmployeeDashboard />);
-    case 'investor':
     case 'logistics':
     case 'support_agent':
     case 'admin':
       // Effect above handles navigation; render spinner while it happens.
       return <Spinner />;
+    // D-2962: investor mode has no separate dashboard; it lands on the
+    // customer home here instead of navigating to /dashboard itself and
+    // spinning forever.
+    case 'investor':
     case 'customer':
     default:                    return withOffers(<><PersonaWorkspaceNotice preferredMode={preferredMode} projection={projection} /><Dashboard /></>);
   }

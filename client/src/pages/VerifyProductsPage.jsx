@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import api from '../api/axios';
+import PageShell from '../components/PageShell';
+import PageMeta from '../components/PageMeta';
 import './OxsteedVerifyPage.css';
 
 // OxSteed Verify developer docs and pricing (D-2513, D-2518).
@@ -40,11 +42,14 @@ export default function VerifyProductsPage() {
   };
 
   return (
+    <PageShell>
+    <PageMeta title={t('oxsteedVerify.productsTitle')} description={t('oxsteedVerify.productsSubtitle')} />
     <main className="oxsteed-verify-page">
       <h1>{t('oxsteedVerify.productsTitle')}</h1>
       <p>{t('oxsteedVerify.productsSubtitle')}</p>
       <p><strong>{t('oxsteedVerify.productsInviteOnly')}</strong></p>
       <p>{t('oxsteedVerify.productsVerdictsOnly')}</p>
+      <p>{t('oxsteedVerify.productsAccessPath')} <Link to="/support/report">{t('oxsteedVerify.productsRequestAccess')}</Link></p>
       <p><Link to="/verify">{t('oxsteedVerify.title')}</Link></p>
       {error && <p role="alert">{error}</p>}
       {!catalog && !error && <p>{t('oxsteedVerify.loading')}</p>}
@@ -78,5 +83,6 @@ export default function VerifyProductsPage() {
         </section>
       )}
     </main>
+    </PageShell>
   );
 }

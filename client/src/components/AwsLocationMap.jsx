@@ -171,9 +171,23 @@ export default function AwsLocationMap({ places = [], center = [25, -40], zoom =
   }, [places, t]);
 
   if (!API_KEY) {
+    // D-2965: without a map key the places still list; the page never
+    // claims there is nothing to show.
+    const listed = places.filter((place) => place.display_name || place.title || place.display);
     return (
       <div className={`aws-location-map aws-location-map-disabled ${className}`} role="status">
-        {t('common.locationMapUnavailable')}
+        <p>{t('common.locationMapUnavailable')}</p>
+        {listed.length > 0 && (
+          <ul>
+            {listed.slice(0, 12).map((place, index) => (
+              <li key={place.id || place.href || index}>
+                {place.href
+                  ? <a href={place.href} data-track="ui.c15ad63534.1">{place.display_name || place.title || place.display}</a>
+                  : (place.display_name || place.title || place.display)}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     );
   }
