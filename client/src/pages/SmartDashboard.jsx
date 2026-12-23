@@ -12,6 +12,7 @@ import { normalizeLaunchDashboardMode } from '../utils/launchScope';
 import useAccessProjection from '../hooks/useAccessProjection';
 import PersonaWorkspaceNotice from '../components/PersonaWorkspaceNotice';
 import OfferCard from '../growth/OfferCard';
+import PageLoadingState from '../components/PageLoadingState.jsx';
 
 // Download only the active mode's dashboard. Other modes stay available
 // without adding their screens and dependencies to every dashboard visit.
@@ -26,14 +27,7 @@ const BusinessManagerDashboard = lazyWithRetry(() => import('./BusinessManagerDa
 const BusinessRepresentativeDashboard = lazyWithRetry(() => import('./BusinessRepresentativeDashboard'));
 const BusinessEmployeeDashboard = lazyWithRetry(() => import('./BusinessEmployeeDashboard'));
 
-function Spinner() {
-  const { t } = useTranslation();
-  return (
-    <div className="flex items-center justify-center min-h-screen bg-surf-gray-950" role="status" aria-label={t('common.loading')}>
-      <div className="w-8 h-8 border-2 border-line-orange-500/55 border-t-orange-500 rounded-full animate-spin" aria-hidden="true" />
-    </div>
-  );
-}
+function Spinner() { return <PageLoadingState />; }
 
 export default function SmartDashboard() {
   const { user, loading } = useAuth();
