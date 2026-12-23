@@ -49,6 +49,7 @@ import JobRevisionHistory from '../components/JobRevisionHistory';
 import { listManagedBusinesses, requestJobRefund, listJobRefundRequests } from '../api/businesses';
 import { requestCustomerJobRefund, listCustomerJobRefundRequests } from '../api/jobs';
 import { BidSnippets, postedBudget } from '../components/quick/QuickBidHelpers';
+import SectionLoadError from '../components/SectionLoadError';
 
 function formatBudget(job, t) {
   if (!job) return '-';
@@ -139,11 +140,13 @@ function JobRefundRequestSection({ job, fieldId }) {
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const [requestsError, setRequestsError] = useState(false);
+  const [requestsRetry, setRequestsRetry] = useState(0);
 
   useEffect(() => {
     let current = true;
     const loadCustomerRequests = () => {
-      listCustomerJobRefundRequests(job.id).then((rows) => { if (current) setRequests(rows); }).catch(() => {});
+      listCustomerJobRefundRequests(job.id).then((rows) => { if (current) { setRequests(rows); setRequestsError(false); } }).catch(() => { if (current) setRequestsError(true); });
     };
     listManagedBusinesses()
       .then((businesses) => {
@@ -152,14 +155,14 @@ function JobRefundRequestSection({ job, fieldId }) {
           || businesses.find((b) => (b.permissions || []).includes('refunds.request'));
         if (owned) {
           setBusinessId(owned.id);
-          listJobRefundRequests(owned.id, job.id).then((rows) => { if (current) setRequests(rows); }).catch(() => {});
+          listJobRefundRequests(owned.id, job.id).then((rows) => { if (current) { setRequests(rows); setRequestsError(false); } }).catch(() => { if (current) setRequestsError(true); });
         } else {
           loadCustomerRequests();
         }
       })
       .catch(() => { if (current) loadCustomerRequests(); });
     return () => { current = false; };
-  }, [job.id]);
+  }, [job.id, requestsRetry]);
 
   const submit = async () => {
     if (submitting) return;
@@ -181,12 +184,16 @@ function JobRefundRequestSection({ job, fieldId }) {
       toast.success(t('jobDetail.refundRequestQueued'));
       setAmount(''); setReason('');
       if (businessId) {
-        listJobRefundRequests(businessId, job.id).then(setRequests).catch(() => {});
+        listJobRefundRequests(businessId, job.id)
+          .then((rows) => { setRequests(rows); setRequestsError(false); })
+          .catch(() => setRequestsError(true));
       } else {
-        listCustomerJobRefundRequests(job.id).then(setRequests).catch(() => {});
+        listCustomerJobRefundRequests(job.id)
+          .then((rows) => { setRequests(rows); setRequestsError(false); })
+          .catch(() => setRequestsError(true));
       }
     } catch (err) {
-      setError(err?.response?.data?.error || t('jobDetail.refundRequestFailed'));
+      setError(t('jobDetail.refundRequestFailed'));
     } finally { setSubmitting(false); }
   };
 
@@ -194,6 +201,11 @@ function JobRefundRequestSection({ job, fieldId }) {
     <section className="jdp-card" aria-labelledby={`${fieldId}-refund`}>
       <h2 id={`${fieldId}-refund`} className="jdp-section-title">{t('jobDetail.refundTitle')}</h2>
       <p className="jdp-count">{t('jobDetail.refundHelp')}</p>
+      {requestsError && (
+        <div className="mb-3">
+          <SectionLoadError compact onRetry={() => setRequestsRetry((n) => n + 1)} />
+        </div>
+      )}
       <>
         <label htmlFor={`${fieldId}-refund-amount`}>{t('jobDetail.refundAmountLabel')}</label>
         <div className="jdp-input-prefix">

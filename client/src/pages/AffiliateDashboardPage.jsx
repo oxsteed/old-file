@@ -26,6 +26,7 @@ import { formatCents, formatNumber } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
 import useAccessProjection, { ACCESS_PROJECTION_STATES } from '../hooks/useAccessProjection';
 import { listMyProvisioningRequests, createPartnerApplicationRequest } from '../api/signupProvisioning';
+import SectionLoadError from '../components/SectionLoadError';
 
 // Slice 6a (D-812..D-816): the partner program terms version the server
 // enforces (PARTNER_PROGRAM_TERMS_VERSION in affiliateProgramReadiness.js).
@@ -211,6 +212,8 @@ export default function AffiliateDashboardPage() {
   const [payoutClaimAll, setPayoutClaimAll] = useState(false);
   const [partnerRequest, setPartnerRequest] = useState(null);
   const [partnerRequestBusy, setPartnerRequestBusy] = useState(false);
+  const [partnerRequestError, setPartnerRequestError] = useState(false);
+  const [partnerRequestRetry, setPartnerRequestRetry] = useState(0);
   // Slice 6a (D-812..D-816): enrollment terms + eligibility, and the
   // readiness checklist actions for the selected program.
   const [eligibility, setEligibility] = useState(null);
@@ -466,9 +469,12 @@ export default function AffiliateDashboardPage() {
 
   useEffect(() => {
     listMyProvisioningRequests()
-      .then((d) => setPartnerRequest((d.requests || []).find((r) => r.kind === 'partner_application' && r.status === 'pending') || null))
-      .catch(() => {});
-  }, []);
+      .then((d) => {
+        setPartnerRequest((d.requests || []).find((r) => r.kind === 'partner_application' && r.status === 'pending') || null);
+        setPartnerRequestError(false);
+      })
+      .catch(() => setPartnerRequestError(true));
+  }, [partnerRequestRetry]);
 
   const requestPartnerAccess = async () => {
     if (partnerRequestBusy) return;
@@ -1938,7 +1944,9 @@ export default function AffiliateDashboardPage() {
               {projectionReady && !canCreateProgram ? (
                 <div className="max-w-md mx-auto">
                   <p className="text-fg-gray-muted text-sm mb-4">{t('affiliateDashboard.partner.inviteOnly')}</p>
-                  {partnerRequest ? (
+                  {partnerRequestError ? (
+                    <SectionLoadError compact onRetry={() => setPartnerRequestRetry((n) => n + 1)} />
+                  ) : partnerRequest ? (
                     <p className="text-sm font-semibold text-fg-white">{t('affiliateDashboard.partner.pending')}</p>
                   ) : (
                     <Btn onClick={requestPartnerAccess} disabled={partnerRequestBusy}>{t('affiliateDashboard.partner.request')}</Btn>

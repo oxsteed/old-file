@@ -30,6 +30,7 @@ import {
 import { LAUNCH_VISIBILITY } from '../utils/launchScope';
 import { notifyAccessChanged } from '../hooks/useAccessProjection';
 import { accessAPI } from '../api/access';
+import SectionLoadError from '../components/SectionLoadError';
 
 function roleLabel(t, role) {
   if (!role) return '';
@@ -66,6 +67,8 @@ export default function VortexPage() {
   // 300 (G5-47): the member's progressive-access grants, for the
   // remaining-access section below.
   const [grants, setGrants] = useState([]);
+  const [workspacesError, setWorkspacesError] = useState(false);
+  const [workspacesRetry, setWorkspacesRetry] = useState(0);
 
   const [code, setCode] = useState('');
   const [preview, setPreview] = useState(null);
@@ -79,19 +82,23 @@ export default function VortexPage() {
     (async () => {
       try {
         const data = await getMyBusinesses();
-        if (!cancelled) setBizList(data || { items: [] });
+        if (!cancelled) { setBizList(data || { items: [] }); setWorkspacesError(false); }
       } catch (err) {
-        // Not signed in or transient; the page is still usable for code entry.
+        // Code entry stays usable, but a failed read never renders as
+        // no workspaces or no grants (D-2990).
+        if (!cancelled) setWorkspacesError(true);
       } finally {
         if (!cancelled) setLoadingBiz(false);
       }
     })();
     // 300 (G5-47): progressive-access grants load beside the
-    // memberships; a failed read leaves the grants list empty, never
-    // blocks the page.
-    accessAPI.listMyGrants().then((rows) => { if (!cancelled) setGrants(Array.isArray(rows) ? rows : []); }).catch(() => {});
+    // memberships; a failed read warns instead of reading as no
+    // remaining access, and never blocks code entry.
+    accessAPI.listMyGrants()
+      .then((rows) => { if (!cancelled) setGrants(Array.isArray(rows) ? rows : []); })
+      .catch(() => { if (!cancelled) setWorkspacesError(true); });
     return () => { cancelled = true; };
-  }, []);
+  }, [workspacesRetry]);
 
   // D-1866 (G5-R38): a member_removed notice links here with
   // #remaining-access; scroll to the section instead of landing at the
@@ -158,8 +165,8 @@ export default function VortexPage() {
       }));
       notifyAccessChanged();
       // Refresh the list and route to workspace.
-      try { setBizList(await getMyBusinesses()); } catch (_) {}
-      await setWorkspaceContext(result.business_id).catch(() => {});
+      try { setBizList(await getMyBusinesses()); setWorkspacesError(false); } catch (_) { setWorkspacesError(true); }
+      await setWorkspaceContext(result.business_id).catch(() => toast.error(t('common.sectionLoadFailed')));
       navigate(`/business/${result.business_id}/workspace`);
     } catch (err) {
       const msg = err?.response?.data?.error?.message
@@ -200,12 +207,18 @@ export default function VortexPage() {
           </div>
         </header>
 
+        {workspacesError && (
+          <div className="mb-6">
+            <SectionLoadError compact onRetry={() => setWorkspacesRetry((n) => n + 1)} />
+          </div>
+        )}
+
         {/* Workspaces grid (hidden while workspace entry is launch-gated) */}
         {workspaceEntryVisible && (loadingBiz ? (
           <div className="rounded-2xl border border-[color:var(--border-color)] bg-[color:var(--card-bg)] p-6 text-center text-sm text-[color:var(--muted-text)]">
             {t('vortex.loadingWorkspaces', { defaultValue: 'Loading your workspaces...' })}
           </div>
-        ) : bizList.items.length === 0 ? (
+        ) : bizList.items.length === 0 && !workspacesError ? (
           <div className="rounded-2xl border border-dashed border-[color:var(--border-color)] bg-[color:var(--card-bg)] p-6 mb-8 text-center">
             <h2 className="text-lg font-semibold mb-1 text-[color:var(--app-text)]">
               {t('vortex.noWorkspacesTitle', { defaultValue: 'No business workspaces yet' })}
