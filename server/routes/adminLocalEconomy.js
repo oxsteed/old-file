@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Local Economy Backbone P1+P2+P3 admin registry.
+ * Local Economy Backbone P1+P2+P3+remainder admin registry.
  * Mounted at /api/admin/local-economy behind requireAdmin plus the
  * manage_operations grant. This is where towns, operators, facilities,
  * offerings, tariffs, subsidies and stock are created and opened; the
@@ -39,7 +39,8 @@ function handle(fn) {
 router.get('/overview', handle(async (req, res) => {
   const [towns, operators, facilities, offerings, tickets, charges,
     alerts, marketPrices, milestoneCounts, partnerGrants, carePlanCounts,
-    savingsCounts, disasterCounts] = await Promise.all([
+    savingsCounts, disasterCounts, remainderCounts, disputedWithdrawals,
+    settlementBatches, lots] = await Promise.all([
     pool.query('SELECT * FROM le_towns ORDER BY created_at DESC LIMIT 200'),
     pool.query('SELECT * FROM le_operators ORDER BY created_at DESC LIMIT 200'),
     pool.query('SELECT * FROM le_facilities ORDER BY created_at DESC LIMIT 200'),
@@ -75,6 +76,36 @@ router.get('/overview', handle(async (req, res) => {
            WHERE status = 'needs_help') AS needs_help,
          (SELECT COUNT(*)::int FROM le_offline_submissions
            WHERE status = 'rejected') AS offline_rejected`),
+    // Remainder aggregates: counts and money totals only. Document
+    // titles/references and referral reasons never reach admin lists.
+    pool.query(
+      `SELECT
+         (SELECT COUNT(*)::int FROM le_documents WHERE status = 'active') AS documents,
+         (SELECT COUNT(*)::int FROM le_document_shares
+           WHERE status = 'active' AND expires_at > NOW()) AS document_shares,
+         (SELECT COUNT(*)::int FROM le_referrals WHERE status = 'pending') AS referrals_pending,
+         (SELECT COUNT(*)::int FROM le_inventory_lots
+           WHERE status = 'active'
+             AND expires_on IS NOT NULL AND expires_on < CURRENT_DATE) AS lots_expired,
+         (SELECT COUNT(*)::int FROM le_notification_outbox
+           WHERE status IN ('pending', 'sending')) AS notifications_pending,
+         (SELECT COUNT(*)::int FROM le_notification_outbox
+           WHERE status = 'failed') AS notifications_failed,
+         (SELECT COUNT(*)::int FROM le_savings_withdrawals
+           WHERE status = 'disputed') AS withdrawals_disputed`),
+    pool.query(
+      `SELECT id, savings_plan_id, facility_id, amount_minor, currency_code,
+              status, receipt_ref, created_at
+         FROM le_savings_withdrawals WHERE status = 'disputed'
+        ORDER BY created_at DESC LIMIT 100`),
+    pool.query(
+      `SELECT * FROM le_settlement_batches
+        ORDER BY created_at DESC LIMIT 100`),
+    pool.query(
+      `SELECT l.*, st.name AS stock_item_name
+         FROM le_inventory_lots l
+         JOIN le_stock_items st ON st.id = l.stock_item_id
+        ORDER BY l.expires_on NULLS LAST, l.created_at DESC LIMIT 200`),
   ]);
   res.json({
     towns: towns.rows,
@@ -95,6 +126,16 @@ router.get('/overview', handle(async (req, res) => {
       target_minor: Number(r.target_minor),
     })),
     disasterCounts: disasterCounts.rows[0],
+    remainderCounts: remainderCounts.rows[0],
+    disputedWithdrawals: disputedWithdrawals.rows.map((r) => ({
+      ...r, amount_minor: Number(r.amount_minor),
+    })),
+    settlementBatches: settlementBatches.rows.map((r) => ({
+      ...r,
+      collected_minor: Number(r.collected_minor),
+      subsidy_receivable_minor: Number(r.subsidy_receivable_minor),
+    })),
+    lots: lots.rows,
   });
 }));
 
@@ -209,6 +250,25 @@ router.post('/subsidies', handle(async (req, res) => {
 router.post('/stock', handle(async (req, res) => {
   const b = req.body || {};
   const quantity = Number(b.quantityOnHand ?? 0);
+  // D-2904: once lots exist they are the stock truth and the item
+  // quantity is their cache; overwriting it here would silently drift
+  // from lot truth. Receive or adjust lots instead.
+  const { rows: existingItems } = await pool.query(
+    `SELECT st.id, st.quantity_on_hand,
+            (SELECT COUNT(*)::int FROM le_inventory_lots l
+              WHERE l.stock_item_id = st.id) AS lot_count
+       FROM le_stock_items st
+      WHERE st.facility_id = $1 AND st.item_code = $2`,
+    [svc.requireUuid(b.facilityId, 'facilityId'),
+      svc.requireText(b.itemCode, 'itemCode', 80)],
+  );
+  if (existingItems[0] && existingItems[0].lot_count > 0
+    && quantity !== Number(existingItems[0].quantity_on_hand)) {
+    return res.status(409).json({
+      error: 'This stock item is lot-tracked; receive or adjust lots instead of overwriting quantity',
+      code: 'stock_lot_tracked',
+    });
+  }
   if (!Number.isSafeInteger(quantity) || quantity < 0) {
     svc.fail('validation_error', 400, 'quantityOnHand must be a non-negative integer');
   }
@@ -299,6 +359,78 @@ router.post('/charges', handle(async (req, res) => {
 router.post('/charges/:id/settle-cash', handle(async (req, res) => {
   const result = await svc.settleChargeCash(req.user, req.params.id, req.body || {}, { admin: true });
   res.json({ charge: result.charge, replayed: result.replayed });
+}));
+
+
+// ── Remainder admin: lots, disputed withdrawals, settlement ──────────
+router.post('/lots', handle(async (req, res) => {
+  const lot = await svc.receiveLot(req.user, req.body || {}, { admin: true });
+  res.status(201).json({ lot });
+}));
+
+router.post('/lots/:id/adjust', handle(async (req, res) => {
+  const lot = await svc.adjustLot(req.user, req.params.id, req.body || {}, { admin: true });
+  res.json({ lot });
+}));
+
+router.post('/savings-withdrawals/:id/transition', handle(async (req, res) => {
+  const result = await svc.transitionWithdrawalOperator(
+    req.user, req.params.id, req.body || {}, { admin: true },
+  );
+  res.json({ withdrawal: result.withdrawal, replayed: result.replayed });
+}));
+
+router.post('/savings-withdrawals/:id/resolve', handle(async (req, res) => {
+  const withdrawal = await svc.resolveWithdrawalAdmin(
+    req.user, req.params.id, req.body || {},
+  );
+  res.json({ withdrawal });
+}));
+
+router.post('/settlement-batches', handle(async (req, res) => {
+  const result = await svc.createSettlementBatch(
+    req.user, req.body || {}, { admin: true },
+  );
+  res.status(result.replayed ? 200 : 201).json({
+    batch: result.batch, replayed: result.replayed,
+  });
+}));
+
+router.post('/settlement-batches/:id/approve', handle(async (req, res) => {
+  const result = await svc.approveSettlementBatch(
+    req.user, req.params.id, { admin: true },
+  );
+  res.json({ batch: result.batch, replayed: result.replayed });
+}));
+
+router.post('/settlement-batches/:id/cancel', handle(async (req, res) => {
+  const batch = await svc.cancelSettlementBatch(
+    req.user, req.params.id, { admin: true },
+  );
+  res.json({ batch });
+}));
+
+router.post('/settlement-batches/:id/lines', handle(async (req, res) => {
+  const result = await svc.createSettlementLine(
+    req.user, req.params.id, req.body || {}, { admin: true },
+  );
+  res.status(result.replayed ? 200 : 201).json({
+    line: result.line, replayed: result.replayed,
+  });
+}));
+
+router.post('/settlement-lines/:id/pay', handle(async (req, res) => {
+  const result = await svc.paySettlementLine(
+    req.user, req.params.id, req.body || {}, { admin: true },
+  );
+  res.json({ line: result.line, replayed: result.replayed });
+}));
+
+router.post('/settlement-lines/:id/cancel', handle(async (req, res) => {
+  const line = await svc.cancelSettlementLine(
+    req.user, req.params.id, { admin: true },
+  );
+  res.json({ line });
 }));
 
 module.exports = router;

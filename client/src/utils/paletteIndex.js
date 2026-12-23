@@ -43,6 +43,11 @@ export function buildPaletteIndex(t, projection, { isAdmin = false, featureAcces
   for (const entry of CLIENT_PAGE_EXTRAS) {
     if (seen.has(entry.path) || getLaunchRedirect(entry.path)) continue;
     if (!isPalettePageVisible(entry, allowed)) continue;
+    // D-2901: a featureKey extra is invite-only/graduated surface. Only
+    // a projection that proves allowed=true shows it; while loading the
+    // routes list is empty, so navLinkVisible alone would flash it.
+    if (entry.featureKey
+      && featureAccess?.features?.[entry.featureKey]?.allowed !== true) continue;
     seen.add(entry.path);
     pages.push({
       id: entry.id,
