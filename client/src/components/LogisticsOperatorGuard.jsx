@@ -6,6 +6,7 @@ import {
   canAccessOperationsWorkspace,
 } from '../utils/logisticsWorkspaces';
 import PageLoadingState from './PageLoadingState';
+import SessionRecoveryPanel from './SessionRecoveryPanel';
 
 function loginRouteForPath(pathname) {
   if (pathname.startsWith('/logistics/compliance-workspace')) {
@@ -18,13 +19,16 @@ function loginRouteForPath(pathname) {
 }
 
 export default function LogisticsOperatorGuard({ children }) {
-  const { user, loading } = useAuth();
+  const { user, loading, verificationUnavailable } = useAuth();
   const location = useLocation();
 
   if (loading) {
     return <PageLoadingState />;
   }
 
+  if (!user && verificationUnavailable) {
+    return <div className="min-h-screen p-6"><SessionRecoveryPanel /></div>;
+  }
   if (!user) {
     const next = encodeURIComponent(`${location.pathname}${location.search}${location.hash}`);
     return <Navigate to={`${loginRouteForPath(location.pathname)}&next=${next}`} replace />;

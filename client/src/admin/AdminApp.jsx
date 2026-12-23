@@ -12,6 +12,7 @@ import AdminErrorState from './lib/AdminErrorState';
 import { adminRoute } from './adminRouteManifest';
 import TwoFactorSetup from '../pages/Settings/TwoFactorSetup';
 import CommandPalette from '../components/CommandPalette';
+import SessionRecoveryPanel from '../components/SessionRecoveryPanel';
 
 const adminQueryClient = new QueryClient({
   defaultOptions: {
@@ -229,7 +230,7 @@ const OpsIntegrationsPage = lazyWithRetry(() => import('./pages/OpsIntegrationsP
 const UnifiedDashboard = lazyWithRetry(() => import('./pages/UnifiedDashboard'));
 
 function AdminGuard({ children, superOnly = false }) {
-  const { user, loading } = useAuth();
+  const { user, loading, verificationUnavailable } = useAuth();
   const { t } = useTranslation();
 
   if (loading) return (
@@ -238,6 +239,12 @@ function AdminGuard({ children, superOnly = false }) {
     </div>
   );
 
+  // D-2767: verification unavailable is not a sign-out. A direct admin
+  // load during a transient failure recovers in place, never bounces to
+  // the login page (which read as "reload logs me out").
+  if (!user && verificationUnavailable) return (
+    <div className="min-h-screen p-6"><SessionRecoveryPanel /></div>
+  );
   if (!user) return <Navigate to="/admin/login" replace />;
   if (!['admin','super_admin'].includes(user.role)) {
     // Audit L9: an authenticated non-admin must NOT be bounced to "/".

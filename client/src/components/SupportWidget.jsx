@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../api/axios';
 import { useTranslation } from 'react-i18next';
 import SpeechToTextInput from './SpeechToTextInput';
+import SessionRecoveryPanel from './SessionRecoveryPanel';
 import WritingAssistant from './writing/WritingAssistant';
 import SupportLauncher from './SupportLauncher';
 import { useCapabilities } from '../hooks/useCapabilities';
@@ -1572,7 +1573,7 @@ export default function SupportWidget({initialRequest, variant = 'panel'}) {
   const isMediaPage = /^\/media(?:\/|$)/.test(pathname);
   const { t } = useTranslation();
   const { isAvailable, loading } = useCapabilities();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, verificationUnavailable } = useAuth();
   // Mobile/PWA M8: the no-AI fallback FAB shares the 1024px breakpoint, so
   // it is green below 1024px and dark above, like the main FAB.
   const isMobile = useIsMobile();
@@ -1620,6 +1621,14 @@ export default function SupportWidget({initialRequest, variant = 'panel'}) {
   // Wait for auth so history is never read from or written to the wrong
   // user's key. Keying by scope remounts the widget on login/logout.
   if (authLoading) return null;
+  // D-2767: verification unavailable is not guest. The full page recovers
+  // in place; the floating panel stays hidden rather than opening a
+  // guest-scoped history for a possibly signed-in person.
+  if (!user && verificationUnavailable) {
+    return isPage
+      ? <div className="min-h-screen p-6"><SessionRecoveryPanel /></div>
+      : null;
+  }
   const scope = chatStorageScope(user);
   return <AISupportWidget key={scope} storageScope={scope} initialRequest={initialRequest} signedIn={Boolean(user)} variant={variant} />;
 }
