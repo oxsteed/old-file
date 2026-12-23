@@ -5,6 +5,7 @@ import { useAuth } from '../../hooks/useAuth';
 import adminApi from './adminApi';
 import AdminErrorState from './AdminErrorState';
 import { SkeletonTable } from '../../components/ui/Skeleton';
+import SessionRecoveryPanel from '../../components/SessionRecoveryPanel';
 
 /**
  * GrantGuard — grant-based gate for admin pages (replaces blanket superOnly).
@@ -130,12 +131,15 @@ export function useMyScopes() {
 
 export default function GrantGuard({ grant, grants, children }) {
   const { t } = useTranslation();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, verificationUnavailable } = useAuth();
   const required = grants && grants.length ? grants : (grant ? [grant] : []);
   const { loading: grantLoading, allowed } = useHasGrant(required);
 
   if (authLoading || grantLoading) return <LoadingSpinner />;
 
+  if (!user && verificationUnavailable) return (
+    <div className="min-h-screen p-6"><SessionRecoveryPanel /></div>
+  );
   if (!user) return <Navigate to="/admin/login" replace />;
   if (!['admin', 'super_admin'].includes(user.role)) {
     return <Navigate to="/" replace />;

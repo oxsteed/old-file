@@ -568,9 +568,12 @@ describe('H8d refresh token via httpOnly cookie', () => {
   test('concurrent rotation conflict returns token reuse without a second session', async () => {
     mockQuery.mockImplementation((sql) => {
       if (/FROM sessions s WHERE/i.test(sql)) {
-        return Promise.resolve({ rows: [{ user_id: 'u1', is_valid: true, is_revoked: false }] });
+        return Promise.resolve({ rows: [{ id: 7, user_id: 'u1', is_valid: true, is_revoked: false }] });
       }
-      if (/UPDATE sessions SET is_valid/i.test(sql)) return Promise.resolve({ rows: [] });
+      if (/FROM users WHERE id/i.test(sql)) return Promise.resolve({ rows: [userRow] });
+      // D-2761: the atomic consume+insert finds no live row (a racing
+      // rotation already consumed it) and inserts nothing.
+      if (/WITH consumed AS/i.test(sql)) return Promise.resolve({ rows: [] });
       return Promise.resolve({ rows: [] });
     });
 
@@ -581,7 +584,7 @@ describe('H8d refresh token via httpOnly cookie', () => {
     );
 
     expect(next).toHaveBeenCalledWith(expect.objectContaining({ code: 'token_reuse', status: 401 }));
-    expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO sessions/i.test(sql))).toHaveLength(0);
+    expect(mockQuery.mock.calls.filter(([sql]) => /WITH consumed AS/i.test(sql))).toHaveLength(1);
   });
 });
 

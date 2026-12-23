@@ -31,6 +31,8 @@ import { createMessageRequestId } from '../lib/messageRequestId';
 import { useAuth } from '../hooks/useAuth';
 import './SupportEscalationPage.css';
 import { readSupportEscalationHandoff } from '../components/helperProfile/chat/supportEscalationHandoff.js';
+import SessionRecoveryPanel from '../components/SessionRecoveryPanel';
+import { readSessionStorage, writeSessionStorage } from '../utils/sessionStorage';
 
 const OXSTEED_SUPPORT_PHONE = '+1 (937) 408-5169';
 const OXSTEED_SUPPORT_EMAIL = 'support@oxsteed.com';
@@ -77,8 +79,8 @@ function PublicGuestSupport({ t, handoff }) {
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState(() => handoff?.prefillMessage || '');
   const [code, setCode] = useState('');
-  const [conversationId, setConversationId] = useState(sessionStorage.getItem('oxs:guest-support-id') || '');
-  const [token, setToken] = useState(sessionStorage.getItem('oxs:guest-support-token') || '');
+  const [conversationId, setConversationId] = useState(() => readSessionStorage('oxs:guest-support-id') || '');
+  const [token, setToken] = useState(() => readSessionStorage('oxs:guest-support-token') || '');
   const [messages, setMessages] = useState([]);
   const [reply, setReply] = useState('');
   const [replyFile, setReplyFile] = useState(null);
@@ -198,7 +200,7 @@ function PublicGuestSupport({ t, handoff }) {
       pendingRequestIdRef.current = clientRequestId;
       const response = await api.post('/support/public/conversations', { visitorName: name, visitorEmail: email, message, clientRequestId });
       pendingRequestIdRef.current = null;
-      setConversationId(response.data.conversationId); sessionStorage.setItem('oxs:guest-support-id', response.data.conversationId); setStep('verify');
+      setConversationId(response.data.conversationId); writeSessionStorage('oxs:guest-support-id', response.data.conversationId); setStep('verify');
     } catch (err) { setError(err.response?.data?.error || t('support.escalation.ticketError', { defaultValue: 'Could not start support.' })); }
     finally { setBusy(false); }
   };
@@ -207,7 +209,7 @@ function PublicGuestSupport({ t, handoff }) {
     event.preventDefault(); setBusy(true); setError('');
     try {
       const response = await api.post(`/support/public/conversations/${conversationId}/verify`, { visitorEmail: email, code });
-      setToken(response.data.guestToken); sessionStorage.setItem('oxs:guest-support-token', response.data.guestToken); setStep('chat');
+      setToken(response.data.guestToken); writeSessionStorage('oxs:guest-support-token', response.data.guestToken); setStep('chat');
     } catch (err) { setError(err.response?.data?.error || t('support.escalation.invalidCode', { defaultValue: 'That code is invalid or expired.' })); }
     finally { setBusy(false); }
   };
@@ -525,10 +527,16 @@ const StatPill = ({ icon: Icon, label, value }) => (
 
 export default function SupportEscalationPage() {
   const { t } = useTranslation();
-  const { user, loading } = useAuth();
+  const { user, loading, verificationUnavailable } = useAuth();
   const location = useLocation();
   const handoff = readSupportEscalationHandoff(location);
   if (loading) return <div className="min-h-screen bg-slate-950" />;
+  // D-2767: unknown is not guest. Downgrading a signed-in person to the
+  // guest support flow on a transient failure misattributes their ticket
+  // and can surface a previous guest conversation; recover in place.
+  if (!user && verificationUnavailable) {
+    return <div className="min-h-screen bg-slate-950 p-6"><SessionRecoveryPanel /></div>;
+  }
   return user
     ? <AuthenticatedSupportEscalationPage user={user} handoff={handoff} />
     : <PublicGuestSupport t={t} handoff={handoff} />;

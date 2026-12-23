@@ -1,7 +1,7 @@
 'use strict';
 
-const crypto = require('crypto');
-const { setSessionCookies, bodyTokens } = require('../utils/authCookies');
+const { bodyTokens } = require('../utils/authCookies');
+const { insertSession, setIssuedSessionCookies } = require('../utils/sessionIssuance');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const {
@@ -262,16 +262,14 @@ async function authenticationOptions(req, res, next) {
 
 async function issueUserSession(user, req, res) {
   const tokens = generateTokens(user, { authMethod: 'passkey' });
-  const hashedRefresh = crypto.createHash('sha256').update(tokens.refreshToken).digest('hex');
-  const accessHash = crypto.createHash('sha256').update(tokens.accessToken).digest('hex');
-  await db.query(`INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '7 days', $4)`, [user.id, hashedRefresh, accessHash, tokens.sid]);
+  const issued = await insertSession(db, { user, tokens });
   await db.query(`UPDATE users SET last_login_at = NOW(), last_login_ip = $1 WHERE id = $2`, [req.ip || null, user.id]).catch(() => {});
   await db.query(`INSERT INTO user_login_history (user_id, ip_address, user_agent, success) VALUES ($1, $2, $3, TRUE)`, [user.id, req.ip || null, req.headers['user-agent'] || null]).catch(() => {});
 
   // Set cookies for web clients (parity with password login). The refresh
   // cookie must be oxsteed_rt (read by /auth/refresh); it was previously set
   // as 'oxsteed_refresh', which nothing reads.
-  setSessionCookies(res, tokens);
+  setIssuedSessionCookies(res, tokens, issued);
   await issueSessionCsrf(res, user.id, tokens.sid);
 
   return res.json({ success: true, user: formatAuthUser(user), ...bodyTokens(req, tokens) });

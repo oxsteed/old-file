@@ -167,6 +167,7 @@ function normalizedRegistrationRegion(country, value) {
 // Cookie names/options live in utils/authCookies (shared with passkey,
 // internal-access and registration controllers).
 const { recordSessionContext } = require('../utils/sessionContext');
+const { insertSession, setIssuedSessionCookies } = require('../utils/sessionIssuance');
 // B6 (D-1013): admin sessions are 12h absolute, never extended by
 // remember-me, and refused at refresh after 30 idle minutes.
 const {
@@ -187,8 +188,6 @@ async function assertAdminSessionAllowed(user, req) {
 }
 const {
   REFRESH_COOKIE_NAME,
-  setAccessTokenCookie,
-  setRefreshTokenCookie,
   clearRefreshTokenCookie,
   isCookieSecure,
   bodyTokens,
@@ -233,15 +232,42 @@ async function currentSessionIdFromRequest(req) {
 // Other devices keep their sessions and pick up the new role/mode at
 // refresh; security revocations (password change, compromise) still revoke
 // all sessions through their own paths.
-async function currentSessionIdForModeSwitch(req) {
+async function currentSessionForModeSwitch(req) {
+  const columns = 'id, remember_me, absolute_expires_at, created_at';
   if (req.csrfSid) {
     const { rows } = await pool.query(
-      'SELECT id FROM sessions WHERE user_id = $1 AND csrf_sid = $2 AND is_valid = true',
+      `SELECT ${columns} FROM sessions WHERE user_id = $1 AND csrf_sid = $2 AND is_valid = true ORDER BY created_at DESC LIMIT 1`,
       [req.user.id, req.csrfSid],
     );
-    if (rows[0]) return rows[0].id;
+    if (rows[0]) return rows[0];
   }
-  return currentSessionIdFromRequest(req);
+  const token = getRefreshTokenFromRequest(req);
+  if (!token) return null;
+  const hashed = crypto.createHash('sha256').update(token).digest('hex');
+  const { rows } = await pool.query(
+    `SELECT ${columns} FROM sessions WHERE refresh_token = $1 AND user_id = $2 ORDER BY is_valid DESC, created_at DESC LIMIT 1`,
+    [hashed, req.user.id],
+  );
+  return rows[0] || null;
+}
+
+async function currentSessionIdForModeSwitch(req) {
+  return (await currentSessionForModeSwitch(req))?.id || null;
+}
+
+// D-2760: a mode/profile re-mint continues the same session family: the
+// remember-me window and the absolute deadline carry over instead of
+// resetting to 7 days / a fresh 90-day cap on every switch.
+function familyContinuity(sessionRow) {
+  if (!sessionRow) return {};
+  let absoluteExpiresAt = sessionRow.absolute_expires_at || null;
+  if (!absoluteExpiresAt && sessionRow.created_at) {
+    const started = new Date(sessionRow.created_at).getTime();
+    if (!Number.isNaN(started)) {
+      absoluteExpiresAt = new Date(started + sessionAbsoluteMaxDays() * 86400000).toISOString();
+    }
+  }
+  return { rememberMe: sessionRow.remember_me === true, absoluteExpiresAt };
 }
 
 function getRefreshTokenFromRequest(req) {
@@ -591,28 +617,11 @@ async function login(req, res, next) {
     await assertAdminSessionAllowed(user, req);
     const tokens = generateTokens(user);
     const hashedRefresh = crypto.createHash('sha256').update(tokens.refreshToken).digest('hex');
-    const accessHash = crypto.createHash('sha256').update(tokens.accessToken).digest('hex');
-    // P1-1-F04: persist the remember-me intent on the session row. The
-    // refresh endpoint rotates sessions; without this flag it minted an
-    // unconditional 7-day window and silently degraded a 30-day
-    // remember-me session on the first refresh.
-    // B6 (D-1013): admin sessions are 12h absolute; remember-me never
-    // extends them. absolute_expires_at is set explicitly for admins so
-    // rotation can never stretch the family past 12h from login.
-    const adminSession = isAdminRole(user.role);
-    const sessionSql = adminSession
-      ? "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, absolute_expires_at, remember_me, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '12 hours', NOW() + interval '12 hours', FALSE, $4)"
-      : rememberMe
-      ? "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, remember_me, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '30 days', TRUE, $4)"
-      : "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, remember_me, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '7 days', FALSE, $4)";
-    await pool.query(sessionSql, [user.id, hashedRefresh, accessHash, tokens.sid]);
+    // D-2760: one issuance truth (window, remember-me, absolute deadline,
+    // cookie Max-Age). Admin 12h absolute; remember-me never extends it.
+    const issued = await insertSession(pool, { user, tokens, rememberMe: rememberMe === true });
     await recordSessionContext(pool, hashedRefresh, req);
-
-    // H8d: web clients get the refresh token as an httpOnly cookie; the JSON
-    // body still carries it for native/mobile clients.
-    // B6 (D-1013): remember-me never extends an admin refresh cookie.
-    setRefreshTokenCookie(res, tokens.refreshToken, { rememberMe: rememberMe === true && !isAdminRole(user.role) });
-    setAccessTokenCookie(res, tokens.accessToken);
+    setIssuedSessionCookies(res, tokens, issued);
     // Session-scoped CSRF: the login response itself carries the new
     // session's token, so a client holding a previous session's token
     // re-captures before its first POST instead of 403ing on stale state.
@@ -693,19 +702,6 @@ async function login(req, res, next) {
     // applications the same way. Fire-and-forget; the helper never throws.
     claimGuestApplications(pool, user);
 
-    // Audit fix: set the access token as an httpOnly cookie. The token is
-    // no longer only in localStorage (XSS vector). The response still
-    // includes it for backward compat during the migration.
-    const isProd = process.env.NODE_ENV === 'production';
-    // Audit fix: cookie Max-Age matches JWT expiry (15m), not 1h.
-    // A longer-lived cookie than the token it carries is misleading.
-    res.cookie('oxsteed_access', tokens.accessToken, {
-      httpOnly: true,
-      sameSite: 'Lax',
-      secure: isProd,
-      path: '/',
-      maxAge: 15 * 60 * 1000,
-    });
     res.json({
       success: true,
       message: 'Login successful',
@@ -850,15 +846,7 @@ async function loginWith2FA(req, res, next) {
     await assertAdminSessionAllowed(user, req);
     const tokens = generateTokens(user);
     const hashedRefresh = crypto.createHash('sha256').update(tokens.refreshToken).digest('hex');
-    const accessHash = crypto.createHash('sha256').update(tokens.accessToken).digest('hex');
-    // P1-1-F04: persist the remember-me intent (see login above).
-    // B6 (D-1013): admin sessions are 12h absolute; remember-me never extends them.
-    const sessionSql = isAdminRole(user.role)
-      ? "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, absolute_expires_at, remember_me, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '12 hours', NOW() + interval '12 hours', FALSE, $4)"
-      : rememberMe
-      ? "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, remember_me, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '30 days', TRUE, $4)"
-      : "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, remember_me, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '7 days', FALSE, $4)";
-    await pool.query(sessionSql, [user.id, hashedRefresh, accessHash, tokens.sid]);
+    const issued = await insertSession(pool, { user, tokens, rememberMe: rememberMe === true });
     await recordSessionContext(pool, hashedRefresh, req);
 
     // Review P1-1-F05: write the same per-login digital signature and
@@ -870,19 +858,7 @@ async function loginWith2FA(req, res, next) {
       await recordLoginAgreement(req, user, agreementName);
     }
 
-    // H8d: refresh token as httpOnly cookie for web clients (JSON fallback kept).
-    // B6 (D-1013): remember-me never extends an admin refresh cookie.
-    setRefreshTokenCookie(res, tokens.refreshToken, { rememberMe: rememberMe === true && !isAdminRole(user.role) });
-
-    // Set access token cookie (parity with password login).
-    const isProd = process.env.NODE_ENV === 'production';
-    res.cookie('oxsteed_access', tokens.accessToken, {
-      httpOnly: true,
-      sameSite: 'Lax',
-      secure: process.env.COOKIE_SECURE === 'true' || isProd,
-      path: '/',
-      maxAge: 15 * 60 * 1000,
-    });
+    setIssuedSessionCookies(res, tokens, issued);
 
     // Session-scoped CSRF: same re-capture as the password-login path.
     await issueSessionCsrf(res, user.id, tokens.sid);
@@ -1204,7 +1180,7 @@ async function refreshToken(req, res, next) {
 
     const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
     const { rows: sessionRows } = await pool.query(
-      'SELECT s.id, s.user_id, s.is_valid, s.is_revoked, s.expires_at, s.absolute_expires_at, s.created_at, s.last_activity_at, s.refresh_replay_noted_at, s.csrf_sid, COALESCE(s.remember_me, FALSE) AS remember_me FROM sessions s WHERE s.refresh_token = $1',
+      'SELECT s.id, s.user_id, s.is_valid, s.is_revoked, s.expires_at, s.absolute_expires_at, s.created_at, s.last_activity_at, s.refresh_replay_noted_at, s.csrf_sid, COALESCE(s.remember_me, FALSE) AS remember_me FROM sessions s WHERE s.refresh_token = $1 ORDER BY s.is_valid DESC, s.is_revoked ASC, s.created_at DESC LIMIT 1',
       [hashedToken]
     );
     if (!sessionRows[0]) {
@@ -1244,15 +1220,11 @@ async function refreshToken(req, res, next) {
       throw new AppError('Your session has expired. Please log in again.', 401, 'token_expired');
     }
 
-    // Consume the token atomically. Two requests that pass the SELECT above
-    // must not both rotate the same credential and create two live sessions.
-    const { rows: invalidateRows } = await pool.query(
-      'UPDATE sessions SET is_valid = false, is_revoked = true WHERE refresh_token = $1 AND is_valid = true AND is_revoked = false AND (expires_at IS NULL OR expires_at > NOW()) RETURNING id',
-      [hashedToken]
-    );
-    if (invalidateRows.length === 0) {
-      throw new AppError('This browser session has expired. Please sign in again.', 401, 'token_reuse');
-    }
+    // D-2761: validate BEFORE consuming. The old order consumed the token
+    // first, so an idle/allow-list/suspension refusal (or any failure
+    // between consume and insert) destroyed a session that a retry could
+    // have recovered. Consumption now happens in the same statement as
+    // the rotation insert below, after every check has passed.
 
     const { rows: userRows } = await pool.query(
       `SELECT id, first_name, last_name, email, phone, role,
@@ -1333,31 +1305,40 @@ async function refreshToken(req, res, next) {
     // P1-1-F04: the rotated session inherits the remember-me window of the
     // consumed session (30 days) instead of an unconditional 7 days. The
     // absolute family deadline still caps the rotation.
-    const rotatedRememberMe = sessionRows[0].remember_me === true;
-    // B6 (D-1013): admin rotation window is 12h (0.5 days); remember-me
-    // never extends an admin session.
-    const rotationWindowDays = isAdminRole(user.role)
-      ? adminRefreshWindowMs() / 86400000
-      : (rotatedRememberMe ? 30 : 7);
+    const rotatedRememberMe = !isAdminRole(user.role) && sessionRows[0].remember_me === true;
+    const rotationWindowMs = isAdminRole(user.role)
+      ? adminRefreshWindowMs()
+      : (rotatedRememberMe ? 30 : 7) * 86400000;
+    const newExpiry = new Date(Math.min(Date.now() + rotationWindowMs, absoluteDeadline.getTime()));
+    // Atomic rotation (D-2761): consume the presented row and insert its
+    // successor in ONE statement. Two racing refreshes cannot both rotate
+    // (the loser inserts nothing and reads as reuse), and a failure can
+    // never leave the presented token consumed with no successor.
     const { rows: newSessionRows } = await pool.query(
-      `INSERT INTO sessions (user_id, refresh_token, expires_at, absolute_expires_at, access_token_hash,
-                             parent_session_id, regenerated_from_session_id, remember_me, csrf_sid)
-       VALUES ($1, $2, LEAST(NOW() + make_interval(days => $4), $3::timestamptz), $3::timestamptz, $5, $6, $6, $7, $8)
+      `WITH consumed AS (
+         UPDATE sessions SET is_valid = false, is_revoked = true
+          WHERE id = $9 AND refresh_token = $10 AND is_valid = true
+            AND is_revoked = false AND (expires_at IS NULL OR expires_at > NOW())
+          RETURNING id
+       )
+       INSERT INTO sessions (user_id, refresh_token, expires_at, absolute_expires_at, access_token_hash,
+                             parent_session_id, regenerated_from_session_id, remember_me, csrf_sid,
+                             last_activity_at)
+       SELECT $1, $2, $3::timestamptz, $4::timestamptz, $5, $6, $6, $7, $8, NOW()
+         FROM consumed
        RETURNING expires_at`,
-      [user.id, hashedRefresh, absoluteDeadline.toISOString(), rotationWindowDays, crypto.createHash('sha256').update(tokens.accessToken).digest('hex'), sessionRows[0].id || null, rotatedRememberMe, sessionSid]
+      [user.id, hashedRefresh, newExpiry.toISOString(), absoluteDeadline.toISOString(),
+       crypto.createHash('sha256').update(tokens.accessToken).digest('hex'),
+       sessionRows[0].id || null, rotatedRememberMe, sessionSid,
+       sessionRows[0].id || null, hashedToken]
     );
+    if (!newSessionRows?.length) {
+      throw new AppError('This browser session has expired. Please sign in again.', 401, 'token_reuse');
+    }
     await recordSessionContext(pool, hashedRefresh, req);
-    const newExpiry = newSessionRows?.[0]?.expires_at ? new Date(newSessionRows[0].expires_at) : null;
-    // H8d: rotate the httpOnly refresh cookie alongside the session.
-    setRefreshTokenCookie(res, tokens.refreshToken, newExpiry ? { maxAgeMs: Math.max(0, newExpiry.getTime() - Date.now()) } : {});
-    // Set access token cookie (parity with login).
-    const isProdRefresh = process.env.NODE_ENV === 'production';
-    res.cookie('oxsteed_access', tokens.accessToken, {
-      httpOnly: true,
-      sameSite: 'Lax',
-      secure: process.env.COOKIE_SECURE === 'true' || isProdRefresh,
-      path: '/',
-      maxAge: 15 * 60 * 1000,
+    setIssuedSessionCookies(res, tokens, {
+      expiresAt: newSessionRows[0].expires_at || newExpiry,
+      rememberMe: rotatedRememberMe,
     });
     // Session-scoped CSRF: the sid is unchanged by rotation, so the token
     // value is unchanged too; re-issuing it here keeps clients that
@@ -2022,18 +2003,12 @@ async function verifyRegistrationOTP(req, res) {
     }
 
     const tokens = generateTokens(user);
-    const hashedRefresh = crypto.createHash('sha256').update(tokens.refreshToken).digest('hex');
-    await pool.query(
-      "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '7 days', $4)",
-      [user.id, hashedRefresh, crypto.createHash('sha256').update(tokens.accessToken).digest('hex'), tokens.sid]
-    );
-    // H8d: registration completes a login — set the httpOnly cookies too.
-    setRefreshTokenCookie(res, tokens.refreshToken);
-    setAccessTokenCookie(res, tokens.accessToken);
+    const issued = await insertSession(pool, { user, tokens });
+    setIssuedSessionCookies(res, tokens, issued);
     await issueSessionCsrf(res, user.id, tokens.sid);
     const accessContinuation = customerFirstFinalize ? await signupIntent.finalize(user.id, pending) : undefined;
     res.status(201).json({
-      user: formatAuthUser(user), accessToken: tokens.accessToken, refreshToken: tokens.refreshToken,
+      user: formatAuthUser(user), ...bodyTokens(req, tokens),
       ...(accessContinuation ? { access: accessContinuation } : {}),
     });
   } catch (err) {
@@ -2451,6 +2426,7 @@ async function updateProfile(req, res) {
     let didModeSwitch = false;
     let modeChangeIgnored = null;
     let modeTokens = null;
+    let modeIssued = null;
     await client.query('BEGIN');
     if (requestedMode && requestedMode !== currentMode) {
       if (requestedMode === 'admin' && !['admin', 'super_admin'].includes(currentRole)) {
@@ -2568,24 +2544,19 @@ async function updateProfile(req, res) {
 
     if (didModeSwitch) {
       const tokens = generateTokens(finalRow);
-      const hashedRefresh = crypto.createHash('sha256').update(tokens.refreshToken).digest('hex');
       // G-28: only the calling session is revoked; other devices keep theirs.
-      await modeRoleUtil.invalidateCurrentSession(client, req.user.id, await currentSessionIdForModeSwitch(req));
-      // B6 (D-1013): an admin re-mint keeps the 12h absolute window.
-      await client.query(
-        isAdminRole(finalRow.role)
-          ? "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, absolute_expires_at, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '12 hours', NOW() + interval '12 hours', $4)"
-          : "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '7 days', $4)",
-        [finalRow.id, hashedRefresh, crypto.createHash('sha256').update(tokens.accessToken).digest('hex'), tokens.sid],
-      );
+      // D-2760: the re-mint continues the family (remember-me + absolute).
+      const callingSession = await currentSessionForModeSwitch(req);
+      await modeRoleUtil.invalidateCurrentSession(client, req.user.id, callingSession?.id || null);
+      modeIssued = await insertSession(client, {
+        user: finalRow, tokens, ...familyContinuity(callingSession),
+      });
       modeTokens = tokens;
     }
     await client.query('COMMIT');
 
     if (modeTokens) {
-      // Mode switch rotated the session: move both web cookies with it.
-      setRefreshTokenCookie(res, modeTokens.refreshToken);
-      setAccessTokenCookie(res, modeTokens.accessToken);
+      setIssuedSessionCookies(res, modeTokens, modeIssued);
       await issueSessionCsrf(res, finalRow.id, modeTokens.sid);
     }
 
@@ -2594,7 +2565,7 @@ async function updateProfile(req, res) {
       user: formatAuthUser(finalRow),
       mode_switched: didModeSwitch,
       ...(modeChangeIgnored ? { mode_change_ignored: modeChangeIgnored } : {}),
-      ...(modeTokens || {}),
+      ...(modeTokens ? bodyTokens(req, modeTokens) : {}),
     });
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch (_) { /* ignore */ }
@@ -3106,7 +3077,8 @@ async function switchRole(req, res) {
 
     // G-28: only the calling session is revoked on a mode switch. Other
     // devices keep their sessions and pick up the new role/mode at refresh.
-    const modeSwitchSessionId = await currentSessionIdForModeSwitch(req);
+    const callingSession = await currentSessionForModeSwitch(req);
+    const modeSwitchSessionId = callingSession?.id || null;
     await client.query('BEGIN');
     const updatedUser = await modeRoleUtil.applyModeSwitch(client, userId, newMode);
     if (!updatedUser) {
@@ -3114,18 +3086,13 @@ async function switchRole(req, res) {
       return res.status(409).json({ error: 'state_conflict', message: 'Mode changed during switch. Please try again.' });
     }
     const tokens = generateTokens(updatedUser);
-    const hashedRefresh = crypto.createHash('sha256').update(tokens.refreshToken).digest('hex');
     // Create the replacement session before commit. This keeps the user mode
     // update and its fresh refresh token atomic instead of returning a 500
-    // after the role has already changed.
+    // after the role has already changed. D-2760: family continuity applies.
     await modeRoleUtil.invalidateCurrentSession(client, userId, modeSwitchSessionId);
-    // B6 (D-1013): an admin re-mint keeps the 12h absolute window.
-    await client.query(
-      isAdminRole(updatedUser.role)
-        ? "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, absolute_expires_at, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '12 hours', NOW() + interval '12 hours', $4)"
-        : "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '7 days', $4)",
-      [updatedUser.id, hashedRefresh, crypto.createHash('sha256').update(tokens.accessToken).digest('hex'), tokens.sid],
-    );
+    const issued = await insertSession(client, {
+      user: updatedUser, tokens, ...familyContinuity(callingSession),
+    });
     {
       const { emitDomainEvent, accountRoleForMode } = require('../growth/emit');
       const growthRole = accountRoleForMode(newMode);
@@ -3139,13 +3106,7 @@ async function switchRole(req, res) {
     await client.query('COMMIT');
 
     logger.info('Mode switch', { userId, fromMode: currentMode, toMode: newMode, fromRole: currentRole, toRole: updatedUser.role });
-    // H8d: rotate the httpOnly refresh cookie too — switch-role issues a
-    // fresh refresh token, so the cookie must follow.
-    setRefreshTokenCookie(res, tokens.refreshToken);
-    // The web client no longer stores the access token, so the access cookie
-    // must carry the new role/mode too; otherwise the old-role JWT keeps
-    // authenticating until it expires.
-    setAccessTokenCookie(res, tokens.accessToken);
+    setIssuedSessionCookies(res, tokens, issued);
     await issueSessionCsrf(res, updatedUser.id, tokens.sid);
     return res.json({
       success: true,
