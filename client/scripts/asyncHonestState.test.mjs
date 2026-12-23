@@ -73,3 +73,43 @@ test('invalid business route: honest panel, no silent redirect or tab fallback',
   assert.doesNotMatch(hub, /if \(tab !== requestedTab\) setTab\(tab\)/);
   assert.doesNotMatch(hub, /!known && businesses\.length > 0\) \{ navigate\('\/'/);
 });
+
+test('dashboard sections: secondary fetches fail named, never false-empty (D-2970..D-2972)', () => {
+  const dashboard = read('src/pages/Dashboard.jsx');
+  const helper = read('src/pages/HelperDashboard.jsx');
+  const catalog = read('src/components/HelperCapabilitiesCatalog.jsx');
+  const hook = read('src/hooks/useLifeDashboard.js');
+  const notice = read('src/components/SectionLoadError.jsx');
+  // Deleted failure class: silent secondary catches in Dashboard.
+  assert.doesNotMatch(dashboard, /\/\* silent \*\//);
+  assert.doesNotMatch(dashboard, /\.catch\(\(\) => \{\}\)/);
+  for (const section of ['skills', 'tools', 'personalCare', 'carCare', 'garage', 'plannedNeeds', 'notifPrefs', 'lookup']) {
+    assert.match(dashboard, new RegExp(`markSectionError\\('${section}'\\)`), section);
+    assert.match(dashboard, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  // Empty states are suppressed while their section is in error.
+  for (const guard of ['mySkills.length === 0 && !sectionErrors.skills', 'myTools.length === 0 && !sectionErrors.tools',
+    'personalCareTasks.length===0 && !sectionErrors.personalCare', 'carCareTasks.length===0 && !sectionErrors.carCare',
+    'garage.length === 0 && !sectionErrors.garage', 'moneyPlannedNeeds.length === 0 && !sectionErrors.plannedNeeds']) {
+    assert.ok(dashboard.includes(guard), guard);
+  }
+  // One load path: snapshot failure raises the banner and retry reruns it.
+  assert.match(dashboard, /fetchDashboardSnapshot\(\)[\s\S]*if \(!snapshot\) setError\(true\)/);
+  // Hook: failures recorded by section, stale rows kept, no server English.
+  assert.match(hook, /sectionErrors/);
+  assert.doesNotMatch(hook, /setExpenses\(\[\]\)/);
+  assert.doesNotMatch(hook, /response\?\.data\?\.error/);
+  assert.doesNotMatch(hook, /console\.error/);
+  // Helper dashboard: same deleted class, same system.
+  assert.doesNotMatch(helper, /\/\* silent \*\//);
+  for (const section of ['products', 'invoices', 'skills', 'tools', 'personalCare', 'carCare', 'garage', 'plannedNeeds', 'homes']) {
+    assert.match(helper, new RegExp(`markSectionError\\('${section}'\\)`), section);
+  }
+  assert.match(catalog, /!skillsError && !shownSkills\.length/);
+  assert.match(catalog, /!toolsError && !shownTools\.length/);
+  // Shared notice: alert region, 44px retry, translated copy only.
+  assert.match(notice, /role="alert"/);
+  assert.match(notice, /min-h-\[44px\]/);
+  assert.match(notice, /t\('common\.sectionLoadFailed'\)/);
+  assert.match(notice, /t\('common\.retry'\)/);
+});

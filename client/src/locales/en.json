@@ -4122,6 +4122,7 @@
     "addressPlaceholder": "Start typing an address",
     "send": "Send",
     "retry": "Retry",
+    "sectionLoadFailed": "This section could not load. Nothing was removed; try again.",
     "learnMore": "Learn More",
     "getStarted": "Get Started",
     "saving": "Saving...",

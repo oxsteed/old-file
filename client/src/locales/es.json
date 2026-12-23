@@ -4123,6 +4123,7 @@
     "addressPlaceholder": "Empieza a escribir una dirección",
     "send": "Enviar",
     "retry": "Reintentar",
+    "sectionLoadFailed": "Esta sección no se pudo cargar. No se eliminó nada; inténtalo de nuevo.",
     "learnMore": "Saber más",
     "getStarted": "Empezar",
     "saving": "Guardando...",

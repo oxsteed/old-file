@@ -4122,6 +4122,7 @@
     "addressPlaceholder": "Kòmanse tape yon adrès",
     "send": "Voye",
     "retry": "Eseye Ankò",
+    "sectionLoadFailed": "Seksyon sa a pa t ka chaje. Anyen pa t efase; eseye ankò.",
     "learnMore": "Aprann plis",
     "getStarted": "Kòmanse",
     "saving": "Ap sove...",

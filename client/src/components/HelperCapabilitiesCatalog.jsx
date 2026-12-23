@@ -8,7 +8,7 @@ import '../styles/HelperCapabilitiesCatalog.css';
 const normalized = (value) => String(value || '').trim().toLocaleLowerCase();
 
 export default function HelperCapabilitiesCatalog({
-  skills, tools, skillsLoading, toolsLoading, showTools,
+  skills, tools, skillsLoading, toolsLoading, skillsError, toolsError, showTools,
   toolsHasMore, onLoadMoreTools,
   onAddSkill, onEditSkill, onDeleteSkill,
   onAddTool, onEditTool, onDeleteTool, onViewTool, onViewProfile,
@@ -132,7 +132,7 @@ export default function HelperCapabilitiesCatalog({
                       <button type="button" onClick={() => onDeleteSkill(skill.id)} data-track="ui.9751dba441.5">{t('helperDashboard.delete')}</button></div>
                   </div>
                 </article>)}
-            {!skillsLoading && !shownSkills.length && <p className="helper-capabilities__empty">{t('dashboard.skillsTools.noSkills')}</p>}
+            {!skillsLoading && !skillsError && !shownSkills.length && <p className="helper-capabilities__empty">{t('dashboard.skillsTools.noSkills')}</p>}
           </div>
         </section>
 
@@ -166,7 +166,7 @@ export default function HelperCapabilitiesCatalog({
                         <button type="button" onClick={() => onDeleteTool(tool.id)} data-track="ui.9751dba441.9">{t('helperDashboard.delete')}</button></div></div>
                   </div>
                 </article>)}
-            {!toolsLoading && !shownTools.length && <p className="helper-capabilities__empty">{t('dashboard.skillsTools.noTools')}</p>}
+            {!toolsLoading && !toolsError && !shownTools.length && <p className="helper-capabilities__empty">{t('dashboard.skillsTools.noTools')}</p>}
             {/* G11-A12 (D-624): the owner tool list is paged server-side
                 (30/page); load the next page instead of fetching every
                 tool up front. */}
