@@ -5991,7 +5991,32 @@
       }
     }
   },
+  "workList": {
+    "empty": "لا شيء هنا بعد.",
+    "each": "للوحدة",
+    "increase": "زيادة الكمية",
+    "decrease": "تقليل الكمية",
+    "remove": "إزالة",
+    "undo": "تراجع",
+    "summary": "الملخص",
+    "unknown": "غير معروف بعد"
+  },
   "partsList": {
+    "checkout": "إتمام الشراء",
+    "saveTemplate": "حفظ كقالب",
+    "templateSaved": "تم حفظ القالب.",
+    "removedItem": "تمت إزالة {{name}}.",
+    "required": "مطلوب",
+    "available": "متاح",
+    "unavailable": "غير متاح",
+    "suppliedBy": "يورّده {{seller}}",
+    "inStock": "{{count}} في المخزون",
+    "lowStock": "تبقّى {{count}} فقط",
+    "approvalPending": "بانتظار موافقة العميل",
+    "taxUnknown": "تُحسب الضريبة عند إتمام الشراء",
+    "returnsNote": "تتبع المرتجعات سياسة البائع المعروضة عند إتمام الشراء.",
+    "itemsCount": "العناصر",
+    "subtotal": "المجموع الفرعي",
     "toolbarLabel": "قائمة القطع",
     "title": "إنشاء قائمة قطع",
     "pickKit": "اختر عدة العمل",

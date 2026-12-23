@@ -1,0 +1,343 @@
+/* Shared work-list + decision rail (D-3197). Logical properties for RTL,
+   currentColor-derived borders so light and dark both hold, 44px targets,
+   sticky rail on desktop and sticky bottom decision bar on mobile. */
+
+.work-list {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.work-list__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.work-list__head-text {
+  min-width: 0;
+}
+
+.work-list__head h3 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.25;
+}
+
+.work-list__head p {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+
+.work-list__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 16px;
+  align-items: start;
+}
+
+.work-list__main {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.work-list__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.work-list__row {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  border-radius: 12px;
+  min-width: 0;
+}
+
+.work-list__thumb {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.work-list__thumb--empty {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.work-list__row-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+
+.work-list__row-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.work-list__row-title strong {
+  overflow-wrap: anywhere;
+}
+
+.work-list__status {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+}
+
+.work-list__status--good {
+  color: rgb(22 163 74);
+  border-color: rgb(22 163 74 / 0.45);
+}
+
+.work-list__status--warn {
+  color: rgb(217 119 6);
+  border-color: rgb(217 119 6 / 0.45);
+}
+
+.work-list__status--bad {
+  color: rgb(220 38 38);
+  border-color: rgb(220 38 38 / 0.45);
+}
+
+.work-list__required {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.8;
+}
+
+.work-list__note {
+  margin: 0;
+  font-size: 0.85rem;
+  opacity: 0.85;
+  overflow-wrap: anywhere;
+}
+
+.work-list__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.work-list__row-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-top: 4px;
+}
+
+.work-list__unit {
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.work-list__row-actions {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  justify-items: end;
+  flex-shrink: 0;
+}
+
+.work-list__stepper {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.work-list__stepper button,
+.work-list__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.work-list__stepper span {
+  min-width: 2em;
+  text-align: center;
+  font-weight: 700;
+}
+
+.work-list__remove {
+  border-color: transparent;
+  opacity: 0.65;
+}
+
+.work-list__stepper button:disabled,
+.work-list__remove:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.work-list__undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  font-size: 0.88rem;
+}
+
+.work-list__undo button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.work-list__empty {
+  margin: 0;
+  opacity: 0.75;
+}
+
+.work-list__rail {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  border-radius: 14px;
+  min-width: 0;
+}
+
+.work-list__totals {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.work-list__totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+
+.work-list__totals dt {
+  opacity: 0.75;
+}
+
+.work-list__totals dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.work-list__totals .is-emphasis {
+  font-size: 1.05rem;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.work-list__totals .is-emphasis dd {
+  font-weight: 800;
+}
+
+.work-list__rail-note {
+  margin: 0;
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.work-list__primary,
+.work-list__secondary,
+.work-list__quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  width: 100%;
+}
+
+.work-list__primary {
+  border: 0;
+  background: #f97316;
+  color: #fff;
+}
+
+.work-list__secondary {
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  background: transparent;
+  color: inherit;
+}
+
+.work-list__quiet {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+  opacity: 0.8;
+  min-height: 44px;
+}
+
+.work-list__primary:disabled,
+.work-list__secondary:disabled,
+.work-list__quiet:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 760px) {
+  .work-list__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .work-list__rail {
+    position: sticky;
+    bottom: 0;
+    top: auto;
+    z-index: 5;
+    background: color-mix(in srgb, Canvas 92%, transparent);
+    backdrop-filter: blur(8px);
+  }
+
+  .work-list__thumb {
+    width: 44px;
+    height: 44px;
+  }
+}

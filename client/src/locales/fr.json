@@ -5991,7 +5991,32 @@
       }
     }
   },
+  "workList": {
+    "empty": "Rien ici pour le moment.",
+    "each": "l'unité",
+    "increase": "Augmenter la quantité",
+    "decrease": "Réduire la quantité",
+    "remove": "Retirer",
+    "undo": "Annuler",
+    "summary": "Résumé",
+    "unknown": "Pas encore connu"
+  },
   "partsList": {
+    "checkout": "Commander",
+    "saveTemplate": "Enregistrer comme modèle",
+    "templateSaved": "Modèle enregistré.",
+    "removedItem": "{{name}} retiré.",
+    "required": "Obligatoire",
+    "available": "Disponible",
+    "unavailable": "Indisponible",
+    "suppliedBy": "Fourni par {{seller}}",
+    "inStock": "{{count}} en stock",
+    "lowStock": "Plus que {{count}}",
+    "approvalPending": "Approbation du client en attente",
+    "taxUnknown": "Taxes calculées à la commande",
+    "returnsNote": "Les retours suivent la politique du vendeur affichée à la commande.",
+    "itemsCount": "Articles",
+    "subtotal": "Sous-total",
     "toolbarLabel": "Liste de pièces",
     "title": "Créer une liste de pièces",
     "pickKit": "Choisir un kit de travail",

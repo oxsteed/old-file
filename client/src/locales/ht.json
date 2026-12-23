@@ -6292,7 +6292,32 @@
       }
     }
   },
+  "workList": {
+    "empty": "Pa gen anyen isit la ankò.",
+    "each": "chak",
+    "increase": "Ogmante kantite",
+    "decrease": "Diminye kantite",
+    "remove": "Retire",
+    "undo": "Defè",
+    "summary": "Rezime",
+    "unknown": "Yo poko konnen"
+  },
   "partsList": {
+    "checkout": "Peye",
+    "saveTemplate": "Sove kòm modèl",
+    "templateSaved": "Modèl la sove.",
+    "removedItem": "Yo retire {{name}}.",
+    "required": "Obligatwa",
+    "available": "Disponib",
+    "unavailable": "Pa disponib",
+    "suppliedBy": "Se {{seller}} ki bay li",
+    "inStock": "{{count}} an stock",
+    "lowStock": "Se sèlman {{count}} ki rete",
+    "approvalPending": "Apwobasyon kliyan an annatant",
+    "taxUnknown": "Yo kalkile taks lè w ap peye",
+    "returnsNote": "Retou yo swiv politik vandè a yo montre lè w ap peye.",
+    "itemsCount": "Atik",
+    "subtotal": "Soutotal",
     "toolbarLabel": "Lis pyès",
     "title": "Kreye yon lis pyès",
     "pickKit": "Chwazi yon kit travay",
