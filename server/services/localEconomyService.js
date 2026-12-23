@@ -4,7 +4,10 @@
  * Local Economy Backbone P1 (D-2496..D-2500) + P2 (D-2501..D-2505:
  * housing/construction, agriculture, safety/emergency, social/civic) +
  * P3 (D-2520..D-2524: elder/disability/funeral, partner portal,
- * disaster/offline depth, Android parity on the same API).
+ * disaster/offline depth, Android parity on the same API) + remainder
+ * (D-2900..D-2907: notification outbox, Discover/palette graduation
+ * projection, document vault/shares, referral/transport, FEFO inventory
+ * lots, savings withdrawal, payroll/merchant settlement batches).
  *
  * One registry for towns, operators, facilities and service offerings,
  * composing the shared primitives CapacitySlot, Appointment, Ticket,
@@ -93,6 +96,29 @@ const ALERT_KINDS = Object.freeze([
   'missing_person', 'shelter_open', 'other',
 ]);
 const ALERT_SEVERITIES = Object.freeze(['info', 'warning', 'critical']);
+// Remainder (D-2900..D-2907): closed vocabularies for the new primitives.
+const NOTIFICATION_EVENT_KINDS = Object.freeze([
+  'appointment_booked', 'appointment_cancelled', 'appointment_status',
+  'ticket_opened', 'ticket_status', 'charge_created', 'charge_settled',
+  'milestone_status', 'milestone_confirmed', 'care_plan_status',
+  'alert_published', 'referral_created', 'referral_status',
+  'document_shared', 'savings_withdrawal_status', 'settlement_status',
+  'meter_account_status',
+]);
+const DOCUMENT_KINDS = Object.freeze([
+  'identity', 'health', 'education', 'permit', 'housing',
+  'agriculture', 'elder_care', 'funeral', 'other',
+]);
+const DOCUMENT_SHARE_SCOPES = Object.freeze(['view_reference', 'verify_only']);
+const REFERRAL_KINDS = Object.freeze(['referral', 'transport']);
+const REFERRAL_OPERATOR_TRANSITIONS = Object.freeze({
+  pending: ['accepted', 'declined'],
+  accepted: ['completed', 'declined'],
+  declined: [], completed: [], cancelled: [],
+});
+const LOT_STATUSES = Object.freeze(['active', 'quarantined', 'depleted', 'archived']);
+const WITHDRAWAL_RESERVED_STATUSES = Object.freeze(['requested', 'approved']);
+const SETTLEMENT_LINE_KINDS = Object.freeze(['payroll', 'merchant']);
 const DOMAIN_BY_OFFERING = Object.freeze({
   utility_account: 'utility', utility_ticket: 'utility',
   health_appointment: 'health', pharmacy_order: 'health',
@@ -302,12 +328,31 @@ function isOrderable(row, now = new Date()) {
   if (row.offering_status !== 'active') return false;
   if (STOCK_OFFERING_KINDS.includes(row.offering_kind) && row.stock_item_id) {
     if (row.stock_status !== 'active') return false;
-    if (!(Number(row.quantity_on_hand) > 0)) return false;
-    if (row.stock_expires_on && new Date(row.stock_expires_on) < now) return false;
+    // D-2904: once lots exist they are the stock truth. Only active,
+    // cold-chain-ok, unexpired lot quantity projects; the item-level
+    // quantity is a cache that may still hold expired-lot units.
+    // Un-lotted legacy stock keeps the P1 quantity/expiry rule.
+    if (Number(row.lot_count) > 0) {
+      if (!(Number(row.lot_quantity_on_hand) > 0)) return false;
+    } else {
+      if (!(Number(row.quantity_on_hand) > 0)) return false;
+      if (row.stock_expires_on && new Date(row.stock_expires_on) < now) return false;
+    }
   }
   return true;
 }
 
+// D-2904: lot-aware stock clause, shared by every projection query
+// (aliases s/f/o/t/st). Lotted stock projects only on active,
+// cold-chain-ok, unexpired lot quantity; un-lotted stock keeps the
+// P1 item quantity/expiry rule.
+const LOT_AVAILABLE_SQL = `COALESCE((
+  SELECT SUM(l.quantity_on_hand) FROM le_inventory_lots l
+   WHERE l.stock_item_id = st.id AND l.status = 'active'
+     AND l.cold_chain_ok
+     AND (l.expires_on IS NULL OR l.expires_on >= CURRENT_DATE)), 0)`;
+const LOT_COUNT_SQL = `(
+  SELECT COUNT(*) FROM le_inventory_lots l2 WHERE l2.stock_item_id = st.id)`;
 const ORDERABLE_SQL = `
   t.status IN ('active', 'emergency')
   AND o.status = 'active'
@@ -317,8 +362,10 @@ const ORDERABLE_SQL = `
   AND s.status = 'active'
   AND (s.kind NOT IN ('pharmacy_order', 'materials_order', 'farm_input', 'group_buy', 'cemetery_plot')
     OR s.stock_item_id IS NULL OR (
-    st.status = 'active' AND st.quantity_on_hand > 0
-    AND (st.expires_on IS NULL OR st.expires_on >= CURRENT_DATE)))`;
+    st.status = 'active' AND (
+      (${LOT_COUNT_SQL} > 0 AND ${LOT_AVAILABLE_SQL} > 0)
+      OR (${LOT_COUNT_SQL} = 0 AND st.quantity_on_hand > 0
+        AND (st.expires_on IS NULL OR st.expires_on >= CURRENT_DATE)))))`;
 
 const DIRECTORY_SELECT = `
   SELECT s.id AS offering_id, s.name AS offering_name, s.kind AS offering_kind,
@@ -331,7 +378,9 @@ const DIRECTORY_SELECT = `
          t.id AS town_id, t.name AS town_name, t.slug AS town_slug,
          t.country_code, t.region_code, t.timezone, t.currency_code AS town_currency_code,
          t.status AS town_status,
-         st.quantity_on_hand, st.status AS stock_status, st.expires_on AS stock_expires_on
+         st.quantity_on_hand, st.status AS stock_status, st.expires_on AS stock_expires_on,
+         ${LOT_AVAILABLE_SQL} AS lot_quantity_on_hand,
+         ${LOT_COUNT_SQL} AS lot_count
     FROM le_service_offerings s
     JOIN le_facilities f ON f.id = s.facility_id
     JOIN le_operators o ON o.id = f.operator_id
@@ -348,6 +397,12 @@ function projectOffering(row) {
     currencyCode: row.currency_code,
     requiresConsent: Boolean(row.requires_consent),
     requiresAppointment: Boolean(row.requires_appointment),
+    // Honest availability: lot truth when lotted, item cache otherwise;
+    // null for services that are not stock-backed.
+    availableQuantity: row.stock_item_id
+      ? Number(Number(row.lot_count) > 0
+        ? row.lot_quantity_on_hand : row.quantity_on_hand) || 0
+      : null,
     facility: {
       id: row.facility_id, name: row.facility_name, kind: row.facility_kind,
       status: row.facility_status, opensMinute: row.opens_minute,
@@ -439,6 +494,51 @@ async function audit(client, { actorUserId, entityKind, entityId, action, amount
   );
 }
 
+/**
+ * D-2900: transactional notification outbox. Every resident/operator
+ * state change enqueues its notice in the same transaction, so a
+ * committed change can never lose its notice and a rolled-back change
+ * never sends one. The row carries only kind + entity + recipient: no
+ * narrative, amount or health detail ever rides a notification. The
+ * worker (services/localEconomyNotifications.js) delivers after commit
+ * through the one notification service, deduped on dedupe_key.
+ */
+async function enqueueNotification(client, {
+  recipientUserId, eventKind, entityKind, entityId, dedupeKey,
+}) {
+  if (!recipientUserId) return null;
+  requireEnum(eventKind, NOTIFICATION_EVENT_KINDS, 'eventKind');
+  const { rows } = await client.query(
+    `INSERT INTO le_notification_outbox
+       (recipient_user_id, event_kind, entity_kind, entity_id, dedupe_key)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (dedupe_key) DO NOTHING RETURNING id`,
+    [recipientUserId, eventKind, entityKind, entityId,
+      String(dedupeKey).slice(0, 200)],
+  );
+  return rows[0]?.id || null;
+}
+
+async function facilityOperatorUserId(client, facilityId) {
+  const { rows } = await client.query(
+    `SELECT o.user_id FROM le_facilities f
+       JOIN le_operators o ON o.id = f.operator_id
+      WHERE f.id = $1`,
+    [facilityId],
+  );
+  return rows[0]?.user_id || null;
+}
+
+/** Notify the facility operator (if a user is bound) about an entity. */
+async function notifyOperator(client, facilityId, eventKind, entityKind, entityId, suffix) {
+  const recipientUserId = await facilityOperatorUserId(client, facilityId);
+  if (!recipientUserId) return null;
+  return enqueueNotification(client, {
+    recipientUserId, eventKind, entityKind, entityId,
+    dedupeKey: `le:${eventKind}:${entityId}:${suffix}:${recipientUserId}`,
+  });
+}
+
 async function withTx(fn, db = pool) {
   const client = await db.connect();
   try {
@@ -451,6 +551,121 @@ async function withTx(fn, db = pool) {
     throw err;
   } finally {
     client.release();
+  }
+}
+
+/**
+ * D-2904: reserve stock FEFO. Once a stock item has lots, only active,
+ * cold-chain-ok, unexpired lots allocate, earliest expiry first; the
+ * item quantity cache decrements in the same transaction and a cache
+ * that cannot cover the allocation fails closed (stock_inconsistent)
+ * instead of silently drifting from lot truth. Un-lotted legacy stock
+ * keeps the P1 atomic decrement. Returns the lot allocations to record
+ * against the appointment (empty for legacy stock).
+ */
+async function allocateStock(client, offering, quantity) {
+  const { rows: items } = await client.query(
+    'SELECT * FROM le_stock_items WHERE id = $1 FOR UPDATE',
+    [offering.stock_item_id],
+  );
+  const item = items[0];
+  if (!item || item.status !== 'active') fail('out_of_stock', 409, 'This item is out of stock');
+  const { rows: lots } = await client.query(
+    `SELECT * FROM le_inventory_lots
+      WHERE stock_item_id = $1
+      ORDER BY expires_on NULLS LAST, created_at, id
+      FOR UPDATE`,
+    [item.id],
+  );
+  if (!lots.length) {
+    const { rows } = await client.query(
+      `UPDATE le_stock_items
+          SET quantity_on_hand = quantity_on_hand - $2, updated_at = NOW()
+        WHERE id = $1 AND status = 'active' AND quantity_on_hand >= $2
+          AND (expires_on IS NULL OR expires_on >= CURRENT_DATE)
+        RETURNING id`,
+      [item.id, quantity],
+    );
+    if (!rows[0]) fail('out_of_stock', 409, 'This item is out of stock');
+    return [];
+  }
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const usable = lots.filter((lot) => lot.status === 'active'
+    && lot.cold_chain_ok && Number(lot.quantity_on_hand) > 0
+    && (!lot.expires_on || new Date(lot.expires_on) >= today));
+  const available = usable.reduce((sum, lot) => sum + Number(lot.quantity_on_hand), 0);
+  if (available < quantity) fail('out_of_stock', 409, 'This item is out of stock');
+  const allocations = [];
+  let remaining = quantity;
+  for (const lot of usable) {
+    if (remaining === 0) break;
+    const take = Math.min(remaining, Number(lot.quantity_on_hand));
+    await client.query(
+      `UPDATE le_inventory_lots
+          SET quantity_on_hand = quantity_on_hand - $2,
+              status = CASE WHEN quantity_on_hand - $2 = 0
+                THEN 'depleted' ELSE status END,
+              updated_at = NOW()
+        WHERE id = $1 AND quantity_on_hand >= $2`,
+      [lot.id, take],
+    );
+    allocations.push({ lotId: lot.id, quantity: take });
+    remaining -= take;
+  }
+  const { rows: cache } = await client.query(
+    `UPDATE le_stock_items
+        SET quantity_on_hand = quantity_on_hand - $2, updated_at = NOW()
+      WHERE id = $1 AND quantity_on_hand >= $2 RETURNING id`,
+    [item.id, quantity],
+  );
+  if (!cache[0]) {
+    fail('stock_inconsistent', 409, 'Stock records do not agree; an operator must reconcile lots before this can be ordered');
+  }
+  return allocations;
+}
+
+/** Restore a cancelled booking to the exact lots it allocated from. */
+async function restoreStock(client, appointment, offeringRow) {
+  const { rows: allocations } = await client.query(
+    `SELECT * FROM le_lot_allocations
+      WHERE appointment_id = $1 AND status = 'allocated' FOR UPDATE`,
+    [appointment.id],
+  );
+  if (!allocations.length) {
+    if (STOCK_OFFERING_KINDS.includes(offeringRow?.kind) && offeringRow.stock_item_id) {
+      await client.query(
+        'UPDATE le_stock_items SET quantity_on_hand = quantity_on_hand + $2, updated_at = NOW() WHERE id = $1',
+        [offeringRow.stock_item_id, Number(appointment.quantity) || 1],
+      );
+    }
+    return;
+  }
+  let restored = 0;
+  for (const allocation of allocations) {
+    await client.query(
+      `UPDATE le_inventory_lots
+          SET quantity_on_hand = quantity_on_hand + $2,
+              status = CASE WHEN status = 'depleted' THEN 'active' ELSE status END,
+              updated_at = NOW()
+        WHERE id = $1`,
+      [allocation.lot_id, Number(allocation.quantity)],
+    );
+    await client.query(
+      `UPDATE le_lot_allocations SET status = 'restored', updated_at = NOW()
+        WHERE id = $1`,
+      [allocation.id],
+    );
+    restored += Number(allocation.quantity);
+  }
+  const { rows: lots } = await client.query(
+    'SELECT stock_item_id FROM le_inventory_lots WHERE id = $1',
+    [allocations[0].lot_id],
+  );
+  if (lots[0]) {
+    await client.query(
+      'UPDATE le_stock_items SET quantity_on_hand = quantity_on_hand + $2, updated_at = NOW() WHERE id = $1',
+      [lots[0].stock_item_id, restored],
+    );
   }
 }
 
@@ -502,16 +717,9 @@ async function bookAppointment(user, input = {}, db = pool) {
     if (quantity > 1 && !STOCK_OFFERING_KINDS.includes(offering.offering_kind)) {
       fail('validation_error', 400, 'quantity applies only to stock-backed orders');
     }
+    let lotAllocations = [];
     if (STOCK_OFFERING_KINDS.includes(offering.offering_kind) && offering.stock_item_id) {
-      const { rows } = await client.query(
-        `UPDATE le_stock_items
-            SET quantity_on_hand = quantity_on_hand - $2, updated_at = NOW()
-          WHERE id = $1 AND status = 'active' AND quantity_on_hand >= $2
-            AND (expires_on IS NULL OR expires_on >= CURRENT_DATE)
-          RETURNING id`,
-        [offering.stock_item_id, quantity],
-      );
-      if (!rows[0]) fail('out_of_stock', 409, 'This item is out of stock');
+      lotAllocations = await allocateStock(client, offering, quantity);
     }
     let consentId = null;
     if (offering.requires_consent) {
@@ -535,6 +743,13 @@ async function bookAppointment(user, input = {}, db = pool) {
         encryptDetail('le_appointments', 'reason_ciphertext', user.id, input.reason), quantity, key],
     );
     const appointment = rows[0];
+    for (const allocation of lotAllocations) {
+      await client.query(
+        `INSERT INTO le_lot_allocations (lot_id, appointment_id, quantity)
+         VALUES ($1, $2, $3)`,
+        [allocation.lotId, appointment.id, allocation.quantity],
+      );
+    }
     let charge = null;
     const chargeKind = CHARGE_KIND_BY_OFFERING[offering.offering_kind];
     if (input.savingsPlanId
@@ -558,6 +773,13 @@ async function bookAppointment(user, input = {}, db = pool) {
       actorUserId: user.id, entityKind: 'appointment',
       entityId: appointment.id, action: 'booked',
     });
+    await enqueueNotification(client, {
+      recipientUserId: user.id, eventKind: 'appointment_booked',
+      entityKind: 'appointment', entityId: appointment.id,
+      dedupeKey: `le:appointment_booked:${appointment.id}:resident:${user.id}`,
+    });
+    await notifyOperator(client, appointment.facility_id,
+      'appointment_booked', 'appointment', appointment.id, 'operator');
     return { appointment, charge, replayed: false };
   }, db);
 }
@@ -583,12 +805,7 @@ async function cancelAppointment(user, appointmentId, db = pool) {
       'SELECT kind, stock_item_id FROM le_service_offerings WHERE id = $1',
       [appointment.offering_id],
     );
-    if (STOCK_OFFERING_KINDS.includes(offeringRows[0]?.kind) && offeringRows[0].stock_item_id) {
-      await client.query(
-        'UPDATE le_stock_items SET quantity_on_hand = quantity_on_hand + $2, updated_at = NOW() WHERE id = $1',
-        [offeringRows[0].stock_item_id, Number(appointment.quantity) || 1],
-      );
-    }
+    await restoreStock(client, appointment, offeringRows[0]);
     const { rows: cancelledCharges } = await client.query(
       `UPDATE le_charges SET status = 'cancelled', updated_at = NOW()
         WHERE appointment_id = $1 AND status = 'due' RETURNING *`,
@@ -611,6 +828,8 @@ async function cancelAppointment(user, appointmentId, db = pool) {
       actorUserId: user.id, entityKind: 'appointment',
       entityId: appointment.id, action: 'cancelled',
     });
+    await notifyOperator(client, appointment.facility_id,
+      'appointment_cancelled', 'appointment', appointment.id, 'operator');
     return appointment;
   }, db);
 }
@@ -672,6 +891,8 @@ async function createTicket(user, input = {}, db = pool) {
     await audit(client, {
       actorUserId: user.id, entityKind: 'ticket', entityId: rows[0].id, action: 'opened',
     });
+    await notifyOperator(client, facilityId,
+      'ticket_opened', 'ticket', rows[0].id, 'operator');
     return { ticket: rows[0], replayed: false };
   }, db);
 }
@@ -865,6 +1086,11 @@ async function createCharge(actor, input = {}, { admin = false } = {}, db = pool
       actorUserId: actor.id, entityKind: 'charge', entityId: charge.id,
       action: 'created', amountMinor: charge.due_minor, currencyCode,
     });
+    await enqueueNotification(client, {
+      recipientUserId: userId, eventKind: 'charge_created',
+      entityKind: 'charge', entityId: charge.id,
+      dedupeKey: `le:charge_created:${charge.id}:resident:${userId}`,
+    });
     return charge;
   }, db);
 }
@@ -915,6 +1141,11 @@ async function settleChargeCash(actor, chargeId, input = {}, { admin = false } =
     await audit(client, {
       actorUserId: actor.id, entityKind: 'charge', entityId: charge.id,
       action: 'cash_attested', amountMinor: amount, currencyCode: charge.currency_code,
+    });
+    await enqueueNotification(client, {
+      recipientUserId: charge.user_id, eventKind: 'charge_settled',
+      entityKind: 'charge', entityId: charge.id,
+      dedupeKey: `le:charge_settled:${charge.id}:resident:${charge.user_id}`,
     });
     return { charge: updated[0], replayed: false };
   }, db);
@@ -1011,6 +1242,11 @@ async function transitionMilestoneOperator(actor, milestoneId, status, db = pool
       actorUserId: actor.id, entityKind: 'milestone',
       entityId: rows[0].id, action: `status_${status}`,
     });
+    await enqueueNotification(client, {
+      recipientUserId: rows[0].user_id, eventKind: 'milestone_status',
+      entityKind: 'milestone', entityId: rows[0].id,
+      dedupeKey: `le:milestone_status:${rows[0].id}:${status}:${rows[0].user_id}`,
+    });
     return updated[0];
   }, db);
 }
@@ -1052,6 +1288,8 @@ async function confirmMilestone(user, milestoneId, db = pool) {
       entityId: milestone.id, action: 'confirmed',
       amountMinor: charge.due_minor, currencyCode: charge.currency_code,
     });
+    await notifyOperator(client, milestone.facility_id,
+      'milestone_confirmed', 'milestone', milestone.id, 'operator');
     return { milestone: updated[0], charge, replayed: false };
   }, db);
 }
@@ -1379,6 +1617,11 @@ async function transitionCarePlanOperator(actor, carePlanId, status, db = pool) 
       entityId: plan.id, action: `status_${status}`,
       amountMinor: charge ? Number(charge.due_minor) : null,
       currencyCode: charge?.currency_code || null,
+    });
+    await enqueueNotification(client, {
+      recipientUserId: plan.user_id, eventKind: 'care_plan_status',
+      entityKind: 'care_plan', entityId: plan.id,
+      dedupeKey: `le:care_plan_status:${plan.id}:${status}:${new Date(updated[0].updated_at).getTime()}:${plan.user_id}`,
     });
     return { carePlan: updated[0], charge };
   }, db);
@@ -1735,6 +1978,11 @@ async function partnerReviewPermit(user, appointmentId, input = {}, db = pool) {
       actorUserId: user.id, entityKind: 'partner_review',
       entityId: reviews[0].id, action: `permit_${decision}`,
     });
+    await enqueueNotification(client, {
+      recipientUserId: appointment.user_id, eventKind: 'appointment_status',
+      entityKind: 'appointment', entityId: appointment.id,
+      dedupeKey: `le:appointment_status:${appointment.id}:permit_${decision}:${appointment.user_id}`,
+    });
     return { review: reviews[0], decision };
   }, db);
 }
@@ -1933,6 +2181,1081 @@ async function offlineSnapshot({ townId = null } = {}, db = pool) {
   };
 }
 
+
+// ── Remainder: operator transitions (D-2900) ───────────────────────────
+// Ticket/appointment/meter transitions move from route-inline SQL into
+// the service so the state machine, audit and notification enqueue are
+// one transaction and cannot drift per route. Replay of the current
+// status returns the row unchanged and enqueues nothing.
+const TICKET_OPERATOR_TRANSITIONS = Object.freeze({
+  open: ['assigned', 'in_progress', 'resolved', 'closed'],
+  assigned: ['in_progress', 'resolved', 'closed'],
+  in_progress: ['resolved', 'closed'],
+  resolved: ['closed'],
+  closed: [], cancelled: [],
+});
+
+async function transitionTicketOperator(actor, ticketId, status, db = pool) {
+  requireEnum(status, ['assigned', 'in_progress', 'resolved', 'closed'], 'status');
+  return withTx(async (client) => {
+    const { rows } = await client.query(
+      'SELECT * FROM le_tickets WHERE id = $1 FOR UPDATE',
+      [requireUuid(ticketId, 'ticketId')],
+    );
+    if (!rows[0]) fail('not_found', 404, 'Ticket not found');
+    await assertOperatorOwnsFacility(client, actor.id, rows[0].facility_id);
+    if (rows[0].status === status) return { ticket: rows[0], replayed: true };
+    if (!TICKET_OPERATOR_TRANSITIONS[rows[0].status]?.includes(status)) {
+      fail('ticket_state', 409, 'That ticket change is not allowed from its current state');
+    }
+    const { rows: updated } = await client.query(
+      'UPDATE le_tickets SET status = $2, updated_at = NOW() WHERE id = $1 RETURNING *',
+      [rows[0].id, status],
+    );
+    await audit(client, {
+      actorUserId: actor.id, entityKind: 'ticket',
+      entityId: rows[0].id, action: `status_${status}`,
+    });
+    await enqueueNotification(client, {
+      recipientUserId: rows[0].user_id, eventKind: 'ticket_status',
+      entityKind: 'ticket', entityId: rows[0].id,
+      dedupeKey: `le:ticket_status:${rows[0].id}:${status}:${new Date(updated[0].updated_at).getTime()}:${rows[0].user_id}`,
+    });
+    return { ticket: updated[0], replayed: false };
+  }, db);
+}
+
+async function transitionAppointmentOperator(actor, appointmentId, status, db = pool) {
+  requireEnum(status, ['completed', 'no_show'], 'status');
+  return withTx(async (client) => {
+    const { rows } = await client.query(
+      'SELECT * FROM le_appointments WHERE id = $1 FOR UPDATE',
+      [requireUuid(appointmentId, 'appointmentId')],
+    );
+    if (!rows[0]) fail('not_found', 404, 'Appointment not found');
+    await assertOperatorOwnsFacility(client, actor.id, rows[0].facility_id);
+    if (rows[0].status === status) return { appointment: rows[0], replayed: true };
+    if (rows[0].status !== 'booked') fail('appointment_closed', 409, 'Appointment is already closed');
+    const { rows: updated } = await client.query(
+      'UPDATE le_appointments SET status = $2, updated_at = NOW() WHERE id = $1 RETURNING *',
+      [rows[0].id, status],
+    );
+    await audit(client, {
+      actorUserId: actor.id, entityKind: 'appointment',
+      entityId: rows[0].id, action: status,
+    });
+    await enqueueNotification(client, {
+      recipientUserId: rows[0].user_id, eventKind: 'appointment_status',
+      entityKind: 'appointment', entityId: rows[0].id,
+      dedupeKey: `le:appointment_status:${rows[0].id}:${status}:${rows[0].user_id}`,
+    });
+    return { appointment: updated[0], replayed: false };
+  }, db);
+}
+
+async function activateMeterAccountOperator(actor, meterAccountId, db = pool) {
+  return withTx(async (client) => {
+    const { rows } = await client.query(
+      'SELECT * FROM le_meter_accounts WHERE id = $1 FOR UPDATE',
+      [requireUuid(meterAccountId, 'meterAccountId')],
+    );
+    if (!rows[0]) fail('not_found', 404, 'Meter account not found');
+    await assertOperatorOwnsFacility(client, actor.id, rows[0].facility_id);
+    if (rows[0].status === 'active') return { account: rows[0], replayed: true };
+    if (rows[0].status !== 'pending') fail('account_not_pending', 409, 'Meter account is not pending');
+    const { rows: updated } = await client.query(
+      `UPDATE le_meter_accounts SET status = 'active', updated_at = NOW()
+        WHERE id = $1 RETURNING *`,
+      [rows[0].id],
+    );
+    await audit(client, {
+      actorUserId: actor.id, entityKind: 'meter_account',
+      entityId: rows[0].id, action: 'activated',
+    });
+    await enqueueNotification(client, {
+      recipientUserId: rows[0].user_id, eventKind: 'meter_account_status',
+      entityKind: 'meter_account', entityId: rows[0].id,
+      dedupeKey: `le:meter_account_status:${rows[0].id}:active:${rows[0].user_id}`,
+    });
+    return { account: updated[0], replayed: false };
+  }, db);
+}
+
+// ── Remainder: document vault + shares (D-2902) ────────────────────────
+// The vault is a consent registry, not a file store: bytes stay in the
+// private system that issued the reference. Title and reference are
+// ciphertext bound to the resident; a URL is refused outright so the
+// vault can never become a public-link drawer. Sharing is one facility,
+// one scope, expiring and revocable; operator reads are audited and a
+// verify_only share never reveals title or reference.
+function documentReferenceParts(reference) {
+  const ref = requireText(reference, 'reference', 200);
+  if (/^(https?:)?\/\//i.test(ref) || /\s/.test(ref)) {
+    fail('validation_error', 400, 'reference must be an opaque document reference, not a link');
+  }
+  return {
+    reference: ref,
+    hash: crypto.createHash('sha256').update(ref).digest('hex'),
+  };
+}
+
+async function createDocument(user, input = {}, db = pool) {
+  const key = idempotencyKey(input.idempotencyKey);
+  return withTx(async (client) => {
+    if (key) {
+      const { rows } = await client.query(
+        'SELECT * FROM le_documents WHERE user_id = $1 AND idempotency_key = $2',
+        [user.id, key],
+      );
+      if (rows[0]) return { document: rows[0], replayed: true };
+    }
+    const parts = documentReferenceParts(input.reference);
+    const { rows } = await client.query(
+      `INSERT INTO le_documents
+         (user_id, kind, title_ciphertext, reference_ciphertext,
+          reference_hash, expires_on, idempotency_key)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [user.id, requireEnum(input.kind, DOCUMENT_KINDS, 'kind'),
+        encryptDetail('le_documents', 'title_ciphertext', user.id, input.title),
+        encryptDetail('le_documents', 'reference_ciphertext', user.id, parts.reference),
+        parts.hash, optionalDate(input.expiresOn, 'expiresOn'), key],
+    );
+    await audit(client, {
+      actorUserId: user.id, entityKind: 'document',
+      entityId: rows[0].id, action: 'registered',
+    });
+    return { document: rows[0], replayed: false };
+  }, db);
+}
+
+async function revokeDocument(user, documentId, db = pool) {
+  return withTx(async (client) => {
+    const { rows } = await client.query(
+      `UPDATE le_documents SET status = 'revoked', updated_at = NOW()
+        WHERE id = $1 AND user_id = $2 AND status = 'active' RETURNING *`,
+      [requireUuid(documentId, 'documentId'), user.id],
+    );
+    if (!rows[0]) fail('not_found', 404, 'Active document not found');
+    // Revoking the document revokes every live share of it, same tx.
+    await client.query(
+      `UPDATE le_document_shares SET status = 'revoked', updated_at = NOW()
+        WHERE document_id = $1 AND status = 'active'`,
+      [rows[0].id],
+    );
+    await audit(client, {
+      actorUserId: user.id, entityKind: 'document',
+      entityId: rows[0].id, action: 'revoked',
+    });
+    return rows[0];
+  }, db);
+}
+
+async function shareDocument(user, documentId, input = {}, db = pool) {
+  return withTx(async (client) => {
+    const { rows: docs } = await client.query(
+      `SELECT * FROM le_documents
+        WHERE id = $1 AND user_id = $2 AND status = 'active'
+          AND (expires_on IS NULL OR expires_on >= CURRENT_DATE) FOR UPDATE`,
+      [requireUuid(documentId, 'documentId'), user.id],
+    );
+    if (!docs[0]) fail('not_found', 404, 'Active document not found');
+    const facilityId = requireUuid(input.facilityId, 'facilityId');
+    const { rows: facilities } = await client.query(
+      `SELECT f.id FROM le_facilities f
+         JOIN le_operators o ON o.id = f.operator_id
+         JOIN le_towns t ON t.id = f.town_id
+        WHERE f.id = $1 AND t.status IN ('active', 'emergency')
+          AND o.status = 'active' AND o.credential_status = 'verified'
+          AND (o.credential_expires_at IS NULL OR o.credential_expires_at > NOW())
+          AND f.status IN ('open', 'emergency')`,
+      [facilityId],
+    );
+    if (!facilities[0]) fail('not_orderable', 404, 'This facility is not available right now');
+    const expiresAt = optionalDateTime(input.expiresAt, 'expiresAt');
+    if (!expiresAt || expiresAt <= new Date()) {
+      fail('validation_error', 400, 'expiresAt must be in the future');
+    }
+    if (expiresAt.getTime() - Date.now() > 90 * 86400000) {
+      fail('validation_error', 400, 'A document share may last at most 90 days');
+    }
+    const scope = requireEnum(input.scope || 'view_reference', DOCUMENT_SHARE_SCOPES, 'scope');
+    const { rows } = await client.query(
+      `INSERT INTO le_document_shares
+         (document_id, user_id, facility_id, scope, expires_at)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (document_id, facility_id) WHERE status = 'active'
+       DO UPDATE SET scope = EXCLUDED.scope, expires_at = EXCLUDED.expires_at,
+                     updated_at = NOW()
+       RETURNING *`,
+      [docs[0].id, user.id, facilityId, scope, expiresAt],
+    );
+    await audit(client, {
+      actorUserId: user.id, entityKind: 'document_share',
+      entityId: rows[0].id, action: `shared_${scope}`,
+    });
+    await notifyOperator(client, facilityId,
+      'document_shared', 'document_share', rows[0].id,
+      `shared:${new Date(rows[0].updated_at).getTime()}`);
+    return rows[0];
+  }, db);
+}
+
+async function revokeDocumentShare(user, shareId, db = pool) {
+  return withTx(async (client) => {
+    const { rows } = await client.query(
+      `UPDATE le_document_shares SET status = 'revoked', updated_at = NOW()
+        WHERE id = $1 AND user_id = $2 AND status = 'active' RETURNING *`,
+      [requireUuid(shareId, 'shareId'), user.id],
+    );
+    if (!rows[0]) fail('not_found', 404, 'Active document share not found');
+    await audit(client, {
+      actorUserId: user.id, entityKind: 'document_share',
+      entityId: rows[0].id, action: 'revoked',
+    });
+    return rows[0];
+  }, db);
+}
+
+/**
+ * Operator reads a shared reference. Scope, expiry, document state and
+ * facility ownership are all re-checked on every read, and the read
+ * itself is audited before the reference is decrypted.
+ */
+async function operatorReadSharedDocument(actor, shareId, db = pool) {
+  return withTx(async (client) => {
+    const { rows } = await client.query(
+      `SELECT sh.*, d.kind AS document_kind, d.status AS document_status,
+              d.title_ciphertext, d.reference_ciphertext, d.expires_on
+         FROM le_document_shares sh
+         JOIN le_documents d ON d.id = sh.document_id
+        WHERE sh.id = $1 FOR UPDATE OF sh`,
+      [requireUuid(shareId, 'shareId')],
+    );
+    if (!rows[0]) fail('not_found', 404, 'Document share not found');
+    const share = rows[0];
+    await assertOperatorOwnsFacility(client, actor.id, share.facility_id);
+    if (share.status !== 'active' || new Date(share.expires_at) <= new Date()
+      || share.document_status !== 'active') {
+      fail('share_expired', 409, 'This document share is no longer active');
+    }
+    await audit(client, {
+      actorUserId: actor.id, entityKind: 'document_share',
+      entityId: share.id, action: `read_${share.scope}`,
+    });
+    const canView = share.scope === 'view_reference';
+    return {
+      shareId: share.id, documentId: share.document_id,
+      kind: share.document_kind, scope: share.scope,
+      expiresAt: share.expires_at, documentExpiresOn: share.expires_on,
+      title: canView
+        ? decryptDetail('le_documents', 'title_ciphertext', share.user_id, share.title_ciphertext)
+        : null,
+      reference: canView
+        ? decryptDetail('le_documents', 'reference_ciphertext', share.user_id, share.reference_ciphertext)
+        : null,
+    };
+  }, db);
+}
+
+// ── Remainder: referral / transport (D-2903) ───────────────────────────
+// Resident-consented referral to an orderable destination. The reason
+// is ciphertext; an attached vault document stays resident-owned (the
+// referral names it, sharing remains a separate grant). Acceptance
+// re-checks orderable and never auto-books or charges: the resident
+// books the destination service themselves, with its own consent/slot.
+async function createReferral(user, input = {}, db = pool) {
+  const key = idempotencyKey(input.idempotencyKey);
+  return withTx(async (client) => {
+    if (key) {
+      const { rows } = await client.query(
+        'SELECT * FROM le_referrals WHERE user_id = $1 AND idempotency_key = $2',
+        [user.id, key],
+      );
+      if (rows[0]) return { referral: rows[0], replayed: true };
+    }
+    if (input.consent !== true) fail('consent_required', 400, 'Consent is required for a referral');
+    const offering = await getOrderableOffering(client, input.destinationOfferingId);
+    let sourceFacilityId = null;
+    if (input.sourceFacilityId) {
+      const { rows } = await client.query(
+        'SELECT id FROM le_facilities WHERE id = $1',
+        [requireUuid(input.sourceFacilityId, 'sourceFacilityId')],
+      );
+      if (!rows[0]) fail('not_found', 404, 'Source facility not found');
+      sourceFacilityId = rows[0].id;
+    }
+    let documentId = null;
+    if (input.documentId) {
+      const { rows } = await client.query(
+        `SELECT id FROM le_documents
+          WHERE id = $1 AND user_id = $2 AND status = 'active'`,
+        [requireUuid(input.documentId, 'documentId'), user.id],
+      );
+      if (!rows[0]) fail('not_found', 404, 'Active document not found');
+      documentId = rows[0].id;
+    }
+    const { rows: consents } = await client.query(
+      `INSERT INTO le_consent_records
+         (user_id, offering_id, consent_kind, consent_version_code, detail_ciphertext)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [user.id, offering.offering_id,
+        CONSENT_KIND_BY_OFFERING[offering.offering_kind] || 'health_care',
+        cleanText(input.consentVersion, 40) || 'v1',
+        encryptDetail('le_consent_records', 'detail_ciphertext', user.id, input.consentDetail)],
+    );
+    const { rows } = await client.query(
+      `INSERT INTO le_referrals
+         (user_id, kind, source_facility_id, destination_offering_id,
+          destination_facility_id, consent_id, document_id,
+          transport_needed, reason_ciphertext, idempotency_key)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
+      [user.id, requireEnum(input.kind || 'referral', REFERRAL_KINDS, 'kind'),
+        sourceFacilityId, offering.offering_id, offering.facility_id,
+        consents[0].id, documentId, Boolean(input.transportNeeded),
+        encryptDetail('le_referrals', 'reason_ciphertext', user.id, input.reason), key],
+    );
+    await audit(client, {
+      actorUserId: user.id, entityKind: 'referral',
+      entityId: rows[0].id, action: 'created',
+    });
+    await notifyOperator(client, offering.facility_id,
+      'referral_created', 'referral', rows[0].id, 'operator');
+    return { referral: rows[0], replayed: false };
+  }, db);
+}
+
+async function cancelReferral(user, referralId, db = pool) {
+  return withTx(async (client) => {
+    const { rows } = await client.query(
+      `UPDATE le_referrals SET status = 'cancelled', updated_at = NOW()
+        WHERE id = $1 AND user_id = $2 AND status IN ('pending', 'accepted')
+        RETURNING *`,
+      [requireUuid(referralId, 'referralId'), user.id],
+    );
+    if (!rows[0]) fail('not_found', 404, 'Open referral not found');
+    await audit(client, {
+      actorUserId: user.id, entityKind: 'referral',
+      entityId: rows[0].id, action: 'cancelled',
+    });
+    await notifyOperator(client, rows[0].destination_facility_id,
+      'referral_status', 'referral', rows[0].id, 'cancelled');
+    return rows[0];
+  }, db);
+}
+
+async function transitionReferralOperator(actor, referralId, status, db = pool) {
+  requireEnum(status, ['accepted', 'declined', 'completed'], 'status');
+  return withTx(async (client) => {
+    const { rows } = await client.query(
+      'SELECT * FROM le_referrals WHERE id = $1 FOR UPDATE',
+      [requireUuid(referralId, 'referralId')],
+    );
+    if (!rows[0]) fail('not_found', 404, 'Referral not found');
+    await assertOperatorOwnsFacility(client, actor.id, rows[0].destination_facility_id);
+    if (rows[0].status === status) return { referral: rows[0], replayed: true };
+    if (!REFERRAL_OPERATOR_TRANSITIONS[rows[0].status]?.includes(status)) {
+      fail('referral_state', 409, 'That referral change is not allowed from its current state');
+    }
+    if (status === 'accepted') {
+      // Orderable-only at acceptance too: a facility that closed since
+      // the referral was created cannot accept a resident it cannot serve.
+      await getOrderableOffering(client, rows[0].destination_offering_id);
+    }
+    const { rows: updated } = await client.query(
+      'UPDATE le_referrals SET status = $2, updated_at = NOW() WHERE id = $1 RETURNING *',
+      [rows[0].id, status],
+    );
+    await audit(client, {
+      actorUserId: actor.id, entityKind: 'referral',
+      entityId: rows[0].id, action: `status_${status}`,
+    });
+    await enqueueNotification(client, {
+      recipientUserId: rows[0].user_id, eventKind: 'referral_status',
+      entityKind: 'referral', entityId: rows[0].id,
+      dedupeKey: `le:referral_status:${rows[0].id}:${status}:${rows[0].user_id}`,
+    });
+    return { referral: updated[0], replayed: false };
+  }, db);
+}
+
+// ── Remainder: inventory lots (D-2904) ─────────────────────────────────
+// Receiving a lot is the only way lot quantity enters; adjustments only
+// ever lower on-hand (write-off/quarantine), never raise it, so stock
+// cannot be invented by editing a row. The item cache moves in the same
+// transaction; admin quantity overwrite is refused once lots exist
+// (routes/adminLocalEconomy.js), keeping cache = un-lotted + lots.
+function lotUsable(lot, now = new Date()) {
+  if (!lot || lot.status !== 'active' || !lot.cold_chain_ok) return false;
+  if (!(Number(lot.quantity_on_hand) > 0)) return false;
+  if (lot.expires_on) {
+    const today = new Date(now); today.setHours(0, 0, 0, 0);
+    if (new Date(lot.expires_on) < today) return false;
+  }
+  return true;
+}
+
+async function receiveLot(actor, input = {}, { admin = false } = {}, db = pool) {
+  return withTx(async (client) => {
+    const stockItemId = requireUuid(input.stockItemId, 'stockItemId');
+    const { rows: items } = await client.query(
+      'SELECT * FROM le_stock_items WHERE id = $1 FOR UPDATE',
+      [stockItemId],
+    );
+    if (!items[0]) fail('not_found', 404, 'Stock item not found');
+    const item = items[0];
+    if (!admin) await assertOperatorOwnsFacility(client, actor.id, item.facility_id);
+    const quantity = Number(input.quantity);
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100000) {
+      fail('validation_error', 400, 'quantity must be an integer between 1 and 100000');
+    }
+    let lot;
+    try {
+      const { rows } = await client.query(
+        `INSERT INTO le_inventory_lots
+           (stock_item_id, facility_id, lot_code, quantity_received,
+            quantity_on_hand, expires_on, cold_chain_ok, received_by)
+         VALUES ($1, $2, $3, $4, $4, $5, $6, $7) RETURNING *`,
+        [item.id, item.facility_id, requireText(input.lotCode, 'lotCode', 80),
+          quantity, optionalDate(input.expiresOn, 'expiresOn'),
+          input.coldChainOk !== false, actor.id],
+      );
+      lot = rows[0];
+    } catch (err) {
+      if (err.code === '23505') fail('duplicate_lot', 409, 'That lot code already exists for this stock item');
+      throw err;
+    }
+    await client.query(
+      `UPDATE le_stock_items
+          SET quantity_on_hand = quantity_on_hand + $2, updated_at = NOW()
+        WHERE id = $1`,
+      [item.id, quantity],
+    );
+    await audit(client, {
+      actorUserId: actor.id, entityKind: 'inventory_lot',
+      entityId: lot.id, action: 'received',
+    });
+    return lot;
+  }, db);
+}
+
+async function adjustLot(actor, lotId, input = {}, { admin = false } = {}, db = pool) {
+  return withTx(async (client) => {
+    const { rows } = await client.query(
+      'SELECT * FROM le_inventory_lots WHERE id = $1 FOR UPDATE',
+      [requireUuid(lotId, 'lotId')],
+    );
+    if (!rows[0]) fail('not_found', 404, 'Inventory lot not found');
+    const lot = rows[0];
+    if (!admin) await assertOperatorOwnsFacility(client, actor.id, lot.facility_id);
+    const nextQuantity = input.quantityOnHand === undefined
+      ? Number(lot.quantity_on_hand) : Number(input.quantityOnHand);
+    if (!Number.isSafeInteger(nextQuantity) || nextQuantity < 0
+      || nextQuantity > Number(lot.quantity_on_hand)) {
+      fail('validation_error', 400, 'quantityOnHand may only stay the same or decrease; receive a lot to add stock');
+    }
+    const nextStatus = input.status === undefined
+      ? (nextQuantity === 0 && lot.status === 'active' ? 'depleted' : lot.status)
+      : requireEnum(input.status, LOT_STATUSES, 'status');
+    if (nextStatus === 'active' && nextQuantity === 0) {
+      fail('validation_error', 400, 'An empty lot cannot be active');
+    }
+    const coldChainOk = input.coldChainOk === undefined
+      ? lot.cold_chain_ok : Boolean(input.coldChainOk);
+    const diff = Number(lot.quantity_on_hand) - nextQuantity;
+    const { rows: updated } = await client.query(
+      `UPDATE le_inventory_lots
+          SET quantity_on_hand = $2, status = $3, cold_chain_ok = $4,
+              updated_at = NOW()
+        WHERE id = $1 RETURNING *`,
+      [lot.id, nextQuantity, nextStatus, coldChainOk],
+    );
+    if (diff > 0) {
+      const { rows: cache } = await client.query(
+        `UPDATE le_stock_items
+            SET quantity_on_hand = quantity_on_hand - $2, updated_at = NOW()
+          WHERE id = $1 AND quantity_on_hand >= $2 RETURNING id`,
+        [lot.stock_item_id, diff],
+      );
+      if (!cache[0]) {
+        fail('stock_inconsistent', 409, 'Stock records do not agree; an operator must reconcile lots first');
+      }
+    }
+    await audit(client, {
+      actorUserId: actor.id, entityKind: 'inventory_lot',
+      entityId: lot.id, action: `adjusted_${nextStatus}`,
+    });
+    return updated[0];
+  }, db);
+}
+
+// ── Remainder: savings withdrawal (D-2905) ─────────────────────────────
+// Money out fails closed with two parties: the resident requests (the
+// amount reserves against the saved balance, so parallel requests
+// cannot promise the same money), the facility operator or an admin
+// attests exact cash paid with a receipt (the balance deducts exactly
+// once), and the resident confirms receipt or disputes. A dispute
+// freezes the withdrawal for admin resolution; restore is explicit and
+// audited, never an automatic ledger correction. No live rail moves.
+function withdrawalAvailableMinor(savedMinor, reservedMinor) {
+  const saved = Number(savedMinor);
+  const reserved = Number(reservedMinor);
+  if (!Number.isSafeInteger(saved) || saved < 0
+    || !Number.isSafeInteger(reserved) || reserved < 0) {
+    fail('validation_error', 400, 'savings balance is invalid');
+  }
+  return Math.max(0, saved - reserved);
+}
+
+async function reservedWithdrawalMinor(client, savingsPlanId) {
+  const { rows } = await client.query(
+    `SELECT COALESCE(SUM(amount_minor), 0)::bigint AS reserved
+       FROM le_savings_withdrawals
+      WHERE savings_plan_id = $1 AND status IN ('requested', 'approved')`,
+    [savingsPlanId],
+  );
+  return Number(rows[0].reserved);
+}
+
+async function requestWithdrawal(user, savingsPlanId, input = {}, db = pool) {
+  const key = idempotencyKey(input.idempotencyKey);
+  return withTx(async (client) => {
+    if (key) {
+      const { rows } = await client.query(
+        'SELECT * FROM le_savings_withdrawals WHERE user_id = $1 AND idempotency_key = $2',
+        [user.id, key],
+      );
+      if (rows[0]) return { withdrawal: rows[0], replayed: true };
+    }
+    const { rows: plans } = await client.query(
+      `SELECT * FROM le_savings_plans
+        WHERE id = $1 AND user_id = $2 AND status IN ('active', 'paused', 'closed')
+        FOR UPDATE`,
+      [requireUuid(savingsPlanId, 'savingsPlanId'), user.id],
+    );
+    if (!plans[0]) fail('not_found', 404, 'Savings plan not found');
+    const plan = plans[0];
+    const amountMinor = optionalMinor(input.amountMinor, 'amountMinor');
+    if (amountMinor === null || amountMinor === 0) {
+      fail('validation_error', 400, 'amountMinor must be a positive integer minor amount');
+    }
+    const available = withdrawalAvailableMinor(
+      plan.saved_minor, await reservedWithdrawalMinor(client, plan.id),
+    );
+    if (amountMinor > available) {
+      fail('insufficient_savings', 409, 'That withdrawal passes the available saved balance');
+    }
+    const { rows } = await client.query(
+      `INSERT INTO le_savings_withdrawals
+         (savings_plan_id, user_id, facility_id, amount_minor,
+          currency_code, idempotency_key)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [plan.id, user.id, plan.facility_id, amountMinor, plan.currency_code, key],
+    );
+    await audit(client, {
+      actorUserId: user.id, entityKind: 'savings_withdrawal',
+      entityId: rows[0].id, action: 'requested',
+      amountMinor, currencyCode: plan.currency_code,
+    });
+    await notifyOperator(client, plan.facility_id,
+      'savings_withdrawal_status', 'savings_withdrawal', rows[0].id, 'requested');
+    return { withdrawal: rows[0], replayed: false };
+  }, db);
+}
+
+async function cancelWithdrawal(user, withdrawalId, db = pool) {
+  return withTx(async (client) => {
+    const { rows } = await client.query(
+      `UPDATE le_savings_withdrawals SET status = 'cancelled', updated_at = NOW()
+        WHERE id = $1 AND user_id = $2 AND status IN ('requested', 'approved')
+        RETURNING *`,
+      [requireUuid(withdrawalId, 'withdrawalId'), user.id],
+    );
+    if (!rows[0]) fail('not_found', 404, 'Open withdrawal not found');
+    await audit(client, {
+      actorUserId: user.id, entityKind: 'savings_withdrawal',
+      entityId: rows[0].id, action: 'cancelled',
+      amountMinor: Number(rows[0].amount_minor), currencyCode: rows[0].currency_code,
+    });
+    await notifyOperator(client, rows[0].facility_id,
+      'savings_withdrawal_status', 'savings_withdrawal', rows[0].id, 'cancelled');
+    return rows[0];
+  }, db);
+}
+
+async function transitionWithdrawalOperator(actor, withdrawalId, input = {},
+  { admin = false } = {}, db = pool) {
+  const action = requireEnum(input.action, ['approve', 'reject', 'attest'], 'action');
+  return withTx(async (client) => {
+    const { rows } = await client.query(
+      'SELECT * FROM le_savings_withdrawals WHERE id = $1 FOR UPDATE',
+      [requireUuid(withdrawalId, 'withdrawalId')],
+    );
+    if (!rows[0]) fail('not_found', 404, 'Withdrawal not found');
+    const withdrawal = rows[0];
+    if (!admin) await assertOperatorOwnsFacility(client, actor.id, withdrawal.facility_id);
+    if (actor.id === withdrawal.user_id) {
+      fail('forbidden', 403, 'The resident cannot approve or attest their own withdrawal');
+    }
+    let updated;
+    if (action === 'approve') {
+      if (withdrawal.status === 'approved') return { withdrawal, replayed: true };
+      if (withdrawal.status !== 'requested') fail('withdrawal_state', 409, 'Only a requested withdrawal can be approved');
+      ({ rows: [updated] } = await client.query(
+        `UPDATE le_savings_withdrawals SET status = 'approved', updated_at = NOW()
+          WHERE id = $1 RETURNING *`, [withdrawal.id]));
+    } else if (action === 'reject') {
+      if (!['requested', 'approved'].includes(withdrawal.status)) {
+        fail('withdrawal_state', 409, 'Only an open withdrawal can be rejected');
+      }
+      ({ rows: [updated] } = await client.query(
+        `UPDATE le_savings_withdrawals SET status = 'rejected', updated_at = NOW()
+          WHERE id = $1 RETURNING *`, [withdrawal.id]));
+    } else {
+      if (withdrawal.status === 'paid_pending_confirm'
+        || withdrawal.status === 'completed') {
+        return { withdrawal, replayed: true };
+      }
+      if (withdrawal.status !== 'approved') {
+        fail('withdrawal_state', 409, 'Only an approved withdrawal can be paid');
+      }
+      const amount = optionalMinor(input.amountMinor, 'amountMinor');
+      if (amount === null || amount !== Number(withdrawal.amount_minor)) {
+        fail('amount_mismatch', 409, 'Payout must equal the exact approved amount');
+      }
+      const receiptRef = requireText(input.receiptRef, 'receiptRef', 120);
+      const { rows: plans } = await client.query(
+        `UPDATE le_savings_plans
+            SET saved_minor = saved_minor - $2, updated_at = NOW()
+          WHERE id = $1 AND saved_minor >= $2 RETURNING id`,
+        [withdrawal.savings_plan_id, amount],
+      );
+      if (!plans[0]) fail('insufficient_savings', 409, 'The saved balance no longer covers this withdrawal');
+      ({ rows: [updated] } = await client.query(
+        `UPDATE le_savings_withdrawals
+            SET status = 'paid_pending_confirm', receipt_ref = $2,
+                attested_by = $3, attested_at = NOW(), updated_at = NOW()
+          WHERE id = $1 RETURNING *`,
+        [withdrawal.id, receiptRef, actor.id]));
+    }
+    await audit(client, {
+      actorUserId: actor.id, entityKind: 'savings_withdrawal',
+      entityId: withdrawal.id, action: `operator_${action}`,
+      amountMinor: Number(withdrawal.amount_minor),
+      currencyCode: withdrawal.currency_code,
+    });
+    await enqueueNotification(client, {
+      recipientUserId: withdrawal.user_id,
+      eventKind: 'savings_withdrawal_status',
+      entityKind: 'savings_withdrawal', entityId: withdrawal.id,
+      dedupeKey: `le:savings_withdrawal_status:${withdrawal.id}:${updated.status}:${withdrawal.user_id}`,
+    });
+    return { withdrawal: updated, replayed: false };
+  }, db);
+}
+
+async function confirmWithdrawal(user, withdrawalId, db = pool) {
+  return withTx(async (client) => {
+    const { rows } = await client.query(
+      `UPDATE le_savings_withdrawals SET status = 'completed', updated_at = NOW()
+        WHERE id = $1 AND user_id = $2 AND status = 'paid_pending_confirm'
+        RETURNING *`,
+      [requireUuid(withdrawalId, 'withdrawalId'), user.id],
+    );
+    if (!rows[0]) fail('not_found', 404, 'Withdrawal awaiting confirmation not found');
+    await audit(client, {
+      actorUserId: user.id, entityKind: 'savings_withdrawal',
+      entityId: rows[0].id, action: 'receipt_confirmed',
+      amountMinor: Number(rows[0].amount_minor), currencyCode: rows[0].currency_code,
+    });
+    await notifyOperator(client, rows[0].facility_id,
+      'savings_withdrawal_status', 'savings_withdrawal', rows[0].id, 'completed');
+    return rows[0];
+  }, db);
+}
+
+async function disputeWithdrawal(user, withdrawalId, input = {}, db = pool) {
+  return withTx(async (client) => {
+    const { rows } = await client.query(
+      `UPDATE le_savings_withdrawals
+          SET status = 'disputed', dispute_detail_ciphertext = $3, updated_at = NOW()
+        WHERE id = $1 AND user_id = $2 AND status = 'paid_pending_confirm'
+        RETURNING *`,
+      [requireUuid(withdrawalId, 'withdrawalId'), user.id,
+        encryptDetail('le_savings_withdrawals', 'dispute_detail_ciphertext', user.id, input.detail)],
+    );
+    if (!rows[0]) fail('not_found', 404, 'Withdrawal awaiting confirmation not found');
+    await audit(client, {
+      actorUserId: user.id, entityKind: 'savings_withdrawal',
+      entityId: rows[0].id, action: 'disputed',
+      amountMinor: Number(rows[0].amount_minor), currencyCode: rows[0].currency_code,
+    });
+    await notifyOperator(client, rows[0].facility_id,
+      'savings_withdrawal_status', 'savings_withdrawal', rows[0].id, 'disputed');
+    return rows[0];
+  }, db);
+}
+
+/** Admin resolves a disputed withdrawal: complete it, or restore the
+ *  balance explicitly. Restore may raise the plan target to hold the
+ *  restored balance; that is the audited resolution, never silent. */
+async function resolveWithdrawalAdmin(actor, withdrawalId, input = {}, db = pool) {
+  const resolution = requireEnum(input.resolution, ['restore', 'complete'], 'resolution');
+  return withTx(async (client) => {
+    const { rows } = await client.query(
+      'SELECT * FROM le_savings_withdrawals WHERE id = $1 FOR UPDATE',
+      [requireUuid(withdrawalId, 'withdrawalId')],
+    );
+    if (!rows[0]) fail('not_found', 404, 'Withdrawal not found');
+    const withdrawal = rows[0];
+    if (withdrawal.status !== 'disputed') {
+      fail('withdrawal_state', 409, 'Only a disputed withdrawal can be resolved');
+    }
+    if (resolution === 'restore') {
+      await client.query(
+        `UPDATE le_savings_plans
+            SET saved_minor = saved_minor + $2,
+                target_minor = GREATEST(target_minor, saved_minor + $2),
+                updated_at = NOW()
+          WHERE id = $1`,
+        [withdrawal.savings_plan_id, Number(withdrawal.amount_minor)],
+      );
+    }
+    const { rows: updated } = await client.query(
+      `UPDATE le_savings_withdrawals
+          SET status = $2, resolved_by = $3, updated_at = NOW()
+        WHERE id = $1 RETURNING *`,
+      [withdrawal.id, resolution === 'restore' ? 'cancelled' : 'completed', actor.id],
+    );
+    await audit(client, {
+      actorUserId: actor.id, entityKind: 'savings_withdrawal',
+      entityId: withdrawal.id, action: `dispute_${resolution}`,
+      amountMinor: Number(withdrawal.amount_minor),
+      currencyCode: withdrawal.currency_code,
+    });
+    await enqueueNotification(client, {
+      recipientUserId: withdrawal.user_id,
+      eventKind: 'savings_withdrawal_status',
+      entityKind: 'savings_withdrawal', entityId: withdrawal.id,
+      dedupeKey: `le:savings_withdrawal_status:${withdrawal.id}:dispute_${resolution}:${withdrawal.user_id}`,
+    });
+    return updated[0];
+  }, db);
+}
+
+// ── Remainder: payroll / merchant settlement (D-2906) ──────────────────
+// A paid charge settles into exactly one batch. Collected basis is cash
+// due collected plus savings applied (operator-held cash applied to the
+// charge); subsidy is a funder receivable, never collected basis, and
+// funeral-savings contributions are excluded so savings money is never
+// counted twice. Lines attest exact cash out capped by the basis, the
+// payee never attests their own line, and approval is a second person.
+function settlementCollectedMinor(charge) {
+  if (!charge || charge.kind === 'funeral_savings_contribution') return 0;
+  const due = Number(charge.due_minor ?? charge.dueMinor);
+  const savings = Number(charge.savings_minor ?? charge.savingsMinor ?? 0);
+  if (!Number.isSafeInteger(due) || due < 0
+    || !Number.isSafeInteger(savings) || savings < 0) {
+    fail('validation_error', 400, 'charge amounts are invalid');
+  }
+  return due + savings;
+}
+
+async function createSettlementBatch(actor, input = {}, { admin = false } = {}, db = pool) {
+  const key = idempotencyKey(input.idempotencyKey);
+  return withTx(async (client) => {
+    const facilityId = requireUuid(input.facilityId, 'facilityId');
+    if (key) {
+      const { rows } = await client.query(
+        'SELECT * FROM le_settlement_batches WHERE facility_id = $1 AND idempotency_key = $2',
+        [facilityId, key],
+      );
+      if (rows[0]) return { batch: rows[0], replayed: true };
+    }
+    const { rows: facilities } = await client.query(
+      'SELECT id, operator_id FROM le_facilities WHERE id = $1',
+      [facilityId],
+    );
+    if (!facilities[0]) fail('not_found', 404, 'Facility not found');
+    if (!admin) await assertOperatorOwnsFacility(client, actor.id, facilityId);
+    const periodStart = optionalDate(input.periodStart, 'periodStart');
+    const periodEnd = optionalDate(input.periodEnd, 'periodEnd');
+    if (!periodStart || !periodEnd || periodEnd < periodStart) {
+      fail('validation_error', 400, 'periodStart and periodEnd must be a valid date range');
+    }
+    const currencyCode = requireCurrency(input.currencyCode);
+    const { rows: charges } = await client.query(
+      `SELECT c.* FROM le_charges c
+        WHERE c.facility_id = $1 AND c.currency_code = $2
+          AND c.status = 'paid'
+          AND c.kind <> 'funeral_savings_contribution'
+          AND c.settled_at >= $3::date
+          AND c.settled_at < ($4::date + INTERVAL '1 day')
+          AND NOT EXISTS (
+            SELECT 1 FROM le_settlement_batch_charges bc
+             WHERE bc.charge_id = c.id)
+        ORDER BY c.settled_at, c.id
+        FOR UPDATE OF c`,
+      [facilityId, currencyCode, periodStart, periodEnd],
+    );
+    if (!charges.length) {
+      fail('no_settleable_charges', 409, 'No unsettled paid charges in that period');
+    }
+    const collectedMinor = charges.reduce(
+      (sum, charge) => sum + settlementCollectedMinor(charge), 0,
+    );
+    const subsidyReceivableMinor = charges.reduce(
+      (sum, charge) => sum + Number(charge.subsidy_minor || 0), 0,
+    );
+    const { rows: batches } = await client.query(
+      `INSERT INTO le_settlement_batches
+         (facility_id, operator_id, currency_code, period_start, period_end,
+          collected_minor, subsidy_receivable_minor, charge_count,
+          created_by, idempotency_key)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
+      [facilityId, facilities[0].operator_id, currencyCode, periodStart,
+        periodEnd, collectedMinor, subsidyReceivableMinor, charges.length,
+        actor.id, key],
+    );
+    const batch = batches[0];
+    for (const charge of charges) {
+      await client.query(
+        `INSERT INTO le_settlement_batch_charges
+           (batch_id, charge_id, collected_minor, subsidy_minor)
+         VALUES ($1, $2, $3, $4)`,
+        [batch.id, charge.id, settlementCollectedMinor(charge),
+          Number(charge.subsidy_minor || 0)],
+      );
+    }
+    await audit(client, {
+      actorUserId: actor.id, entityKind: 'settlement_batch',
+      entityId: batch.id, action: 'created',
+      amountMinor: collectedMinor, currencyCode,
+    });
+    return { batch, replayed: false };
+  }, db);
+}
+
+async function approveSettlementBatch(actor, batchId, { admin = false } = {}, db = pool) {
+  return withTx(async (client) => {
+    const { rows } = await client.query(
+      'SELECT * FROM le_settlement_batches WHERE id = $1 FOR UPDATE',
+      [requireUuid(batchId, 'batchId')],
+    );
+    if (!rows[0]) fail('not_found', 404, 'Settlement batch not found');
+    const batch = rows[0];
+    if (!admin) await assertOperatorOwnsFacility(client, actor.id, batch.facility_id);
+    if (batch.status === 'approved') return { batch, replayed: true };
+    if (batch.status !== 'draft') fail('settlement_state', 409, 'Only a draft batch can be approved');
+    if (batch.created_by && batch.created_by === actor.id) {
+      fail('forbidden', 403, 'A second person must approve a settlement batch');
+    }
+    const { rows: updated } = await client.query(
+      `UPDATE le_settlement_batches
+          SET status = 'approved', approved_by = $2, updated_at = NOW()
+        WHERE id = $1 RETURNING *`,
+      [batch.id, actor.id],
+    );
+    await audit(client, {
+      actorUserId: actor.id, entityKind: 'settlement_batch',
+      entityId: batch.id, action: 'approved',
+      amountMinor: Number(batch.collected_minor), currencyCode: batch.currency_code,
+    });
+    await notifyOperator(client, batch.facility_id,
+      'settlement_status', 'settlement_batch', batch.id, 'approved');
+    return { batch: updated[0], replayed: false };
+  }, db);
+}
+
+async function cancelSettlementBatch(actor, batchId, { admin = false } = {}, db = pool) {
+  return withTx(async (client) => {
+    const { rows } = await client.query(
+      'SELECT * FROM le_settlement_batches WHERE id = $1 FOR UPDATE',
+      [requireUuid(batchId, 'batchId')],
+    );
+    if (!rows[0]) fail('not_found', 404, 'Settlement batch not found');
+    const batch = rows[0];
+    if (!admin) await assertOperatorOwnsFacility(client, actor.id, batch.facility_id);
+    if (!['draft', 'approved'].includes(batch.status)) {
+      fail('settlement_state', 409, 'Only a draft or approved batch can be cancelled');
+    }
+    const { rows: paidLines } = await client.query(
+      `SELECT COUNT(*)::int AS n FROM le_settlement_lines
+        WHERE batch_id = $1 AND status = 'paid'`,
+      [batch.id],
+    );
+    if (paidLines[0].n > 0) {
+      fail('settlement_state', 409, 'A batch with paid lines cannot be cancelled');
+    }
+    await client.query(
+      `UPDATE le_settlement_lines SET status = 'cancelled', updated_at = NOW()
+        WHERE batch_id = $1 AND status = 'pending'`,
+      [batch.id],
+    );
+    // Releasing the charge links is what makes the charges settleable
+    // again; the batch row and audit trail remain.
+    await client.query(
+      'DELETE FROM le_settlement_batch_charges WHERE batch_id = $1',
+      [batch.id],
+    );
+    const { rows: updated } = await client.query(
+      `UPDATE le_settlement_batches SET status = 'cancelled', updated_at = NOW()
+        WHERE id = $1 RETURNING *`,
+      [batch.id],
+    );
+    await audit(client, {
+      actorUserId: actor.id, entityKind: 'settlement_batch',
+      entityId: batch.id, action: 'cancelled',
+      amountMinor: Number(batch.collected_minor), currencyCode: batch.currency_code,
+    });
+    return updated[0];
+  }, db);
+}
+
+async function createSettlementLine(actor, batchId, input = {},
+  { admin = false } = {}, db = pool) {
+  const key = idempotencyKey(input.idempotencyKey);
+  return withTx(async (client) => {
+    const { rows: batches } = await client.query(
+      'SELECT * FROM le_settlement_batches WHERE id = $1 FOR UPDATE',
+      [requireUuid(batchId, 'batchId')],
+    );
+    if (!batches[0]) fail('not_found', 404, 'Settlement batch not found');
+    const batch = batches[0];
+    if (!admin) await assertOperatorOwnsFacility(client, actor.id, batch.facility_id);
+    if (key) {
+      const { rows } = await client.query(
+        'SELECT * FROM le_settlement_lines WHERE batch_id = $1 AND idempotency_key = $2',
+        [batch.id, key],
+      );
+      if (rows[0]) return { line: rows[0], replayed: true };
+    }
+    if (!['draft', 'approved'].includes(batch.status)) {
+      fail('settlement_state', 409, 'Lines can only be added to a draft or approved batch');
+    }
+    const payeeUserId = requireUuid(input.payeeUserId, 'payeeUserId');
+    const { rows: payees } = await client.query(
+      'SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL',
+      [payeeUserId],
+    );
+    if (!payees[0]) fail('not_found', 404, 'Payee not found');
+    const amountMinor = optionalMinor(input.amountMinor, 'amountMinor');
+    if (amountMinor === null || amountMinor === 0) {
+      fail('validation_error', 400, 'amountMinor must be a positive integer minor amount');
+    }
+    const { rows: sums } = await client.query(
+      `SELECT COALESCE(SUM(amount_minor), 0)::bigint AS allocated
+         FROM le_settlement_lines
+        WHERE batch_id = $1 AND status IN ('pending', 'paid')`,
+      [batch.id],
+    );
+    if (Number(sums[0].allocated) + amountMinor > Number(batch.collected_minor)) {
+      fail('settlement_overallocated', 409, 'Settlement lines cannot pass the collected basis');
+    }
+    const { rows } = await client.query(
+      `INSERT INTO le_settlement_lines
+         (batch_id, facility_id, kind, payee_user_id, amount_minor,
+          currency_code, idempotency_key)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [batch.id, batch.facility_id,
+        requireEnum(input.kind || 'payroll', SETTLEMENT_LINE_KINDS, 'kind'),
+        payeeUserId, amountMinor, batch.currency_code, key],
+    );
+    await audit(client, {
+      actorUserId: actor.id, entityKind: 'settlement_line',
+      entityId: rows[0].id, action: 'created',
+      amountMinor, currencyCode: batch.currency_code,
+    });
+    return { line: rows[0], replayed: false };
+  }, db);
+}
+
+async function paySettlementLine(actor, lineId, input = {},
+  { admin = false } = {}, db = pool) {
+  return withTx(async (client) => {
+    const { rows } = await client.query(
+      `SELECT l.*, b.status AS batch_status, b.collected_minor
+         FROM le_settlement_lines l
+         JOIN le_settlement_batches b ON b.id = l.batch_id
+        WHERE l.id = $1 FOR UPDATE OF l, b`,
+      [requireUuid(lineId, 'lineId')],
+    );
+    if (!rows[0]) fail('not_found', 404, 'Settlement line not found');
+    const line = rows[0];
+    if (!admin) await assertOperatorOwnsFacility(client, actor.id, line.facility_id);
+    if (line.status === 'paid') return { line, replayed: true };
+    if (line.status !== 'pending') fail('settlement_state', 409, 'Only a pending line can be paid');
+    if (line.batch_status !== 'approved') {
+      fail('settlement_state', 409, 'The batch must be approved before lines are paid');
+    }
+    if (actor.id === line.payee_user_id) {
+      fail('forbidden', 403, 'The payee cannot attest their own settlement line');
+    }
+    const amount = optionalMinor(input.amountMinor, 'amountMinor');
+    if (amount === null || amount !== Number(line.amount_minor)) {
+      fail('amount_mismatch', 409, 'Payout must equal the exact line amount');
+    }
+    const receiptRef = requireText(input.receiptRef, 'receiptRef', 120);
+    const { rows: updated } = await client.query(
+      `UPDATE le_settlement_lines
+          SET status = 'paid', receipt_ref = $2, attested_by = $3,
+              attested_at = NOW(), updated_at = NOW()
+        WHERE id = $1 RETURNING *`,
+      [line.id, receiptRef, actor.id],
+    );
+    // The batch completes only when paid lines exactly consume the
+    // collected basis; a remainder stays approved for further lines.
+    const { rows: sums } = await client.query(
+      `SELECT COALESCE(SUM(amount_minor), 0)::bigint AS paid
+         FROM le_settlement_lines WHERE batch_id = $1 AND status = 'paid'`,
+      [line.batch_id],
+    );
+    if (Number(sums[0].paid) === Number(line.collected_minor)
+      && Number(line.collected_minor) > 0) {
+      await client.query(
+        `UPDATE le_settlement_batches SET status = 'completed', updated_at = NOW()
+          WHERE id = $1 AND status = 'approved'`,
+        [line.batch_id],
+      );
+    }
+    await audit(client, {
+      actorUserId: actor.id, entityKind: 'settlement_line',
+      entityId: line.id, action: 'paid',
+      amountMinor: amount, currencyCode: line.currency_code,
+    });
+    await enqueueNotification(client, {
+      recipientUserId: line.payee_user_id, eventKind: 'settlement_status',
+      entityKind: 'settlement_line', entityId: line.id,
+      dedupeKey: `le:settlement_status:${line.id}:paid:${line.payee_user_id}`,
+    });
+    return { line: updated[0], replayed: false };
+  }, db);
+}
+
+async function cancelSettlementLine(actor, lineId, { admin = false } = {}, db = pool) {
+  return withTx(async (client) => {
+    const { rows } = await client.query(
+      'SELECT * FROM le_settlement_lines WHERE id = $1 FOR UPDATE',
+      [requireUuid(lineId, 'lineId')],
+    );
+    if (!rows[0]) fail('not_found', 404, 'Settlement line not found');
+    if (!admin) await assertOperatorOwnsFacility(client, actor.id, rows[0].facility_id);
+    if (rows[0].status !== 'pending') {
+      fail('settlement_state', 409, 'Only a pending line can be cancelled');
+    }
+    const { rows: updated } = await client.query(
+      `UPDATE le_settlement_lines SET status = 'cancelled', updated_at = NOW()
+        WHERE id = $1 RETURNING *`,
+      [rows[0].id],
+    );
+    await audit(client, {
+      actorUserId: actor.id, entityKind: 'settlement_line',
+      entityId: rows[0].id, action: 'cancelled',
+      amountMinor: Number(rows[0].amount_minor), currencyCode: rows[0].currency_code,
+    });
+    return updated[0];
+  }, db);
+}
+
 module.exports = {
   OPERATOR_KINDS,
   FACILITY_KINDS,
@@ -1948,6 +3271,15 @@ module.exports = {
   CARE_PLAN_OPERATOR_TRANSITIONS,
   ALERT_KINDS,
   ALERT_SEVERITIES,
+  NOTIFICATION_EVENT_KINDS,
+  DOCUMENT_KINDS,
+  DOCUMENT_SHARE_SCOPES,
+  REFERRAL_KINDS,
+  REFERRAL_OPERATOR_TRANSITIONS,
+  LOT_STATUSES,
+  WITHDRAWAL_RESERVED_STATUSES,
+  SETTLEMENT_LINE_KINDS,
+  TICKET_OPERATOR_TRANSITIONS,
   DOMAIN_BY_OFFERING,
   MILESTONE_OPERATOR_TRANSITIONS,
   CHARGE_KIND_BY_OFFERING,
@@ -2010,4 +3342,38 @@ module.exports = {
   syncOffline,
   offlineSnapshot,
   assertOperatorOwnsFacility,
+  enqueueNotification,
+  facilityOperatorUserId,
+  notifyOperator,
+  allocateStock,
+  restoreStock,
+  transitionTicketOperator,
+  transitionAppointmentOperator,
+  activateMeterAccountOperator,
+  documentReferenceParts,
+  createDocument,
+  revokeDocument,
+  shareDocument,
+  revokeDocumentShare,
+  operatorReadSharedDocument,
+  createReferral,
+  cancelReferral,
+  transitionReferralOperator,
+  lotUsable,
+  receiveLot,
+  adjustLot,
+  withdrawalAvailableMinor,
+  requestWithdrawal,
+  cancelWithdrawal,
+  transitionWithdrawalOperator,
+  confirmWithdrawal,
+  disputeWithdrawal,
+  resolveWithdrawalAdmin,
+  settlementCollectedMinor,
+  createSettlementBatch,
+  approveSettlementBatch,
+  cancelSettlementBatch,
+  createSettlementLine,
+  paySettlementLine,
+  cancelSettlementLine,
 };

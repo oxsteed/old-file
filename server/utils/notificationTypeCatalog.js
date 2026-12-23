@@ -803,6 +803,9 @@ const NOTIFICATION_TYPES = [
   { type: 'lender_withdrawal_released', group: 'payments' },
   { type: 'lender_raise_opened', group: 'account' },
   { type: 'lender_invite_sent', group: 'account' },
+  // Local Economy remainder (D-2900): one opt-out toggle for every
+  // local service update delivered by the notification outbox worker.
+  { type: 'local_economy_update', group: 'appointments' },
 ];
 
 const NOTIFICATION_TYPE_GROUPS = ['work', 'payments', 'orders', 'appointments', 'messages', 'media', 'restaurant', 'credit', 'statements', 'support', 'account', 'other'];
