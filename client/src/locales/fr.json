@@ -58280,6 +58280,8 @@
     "focusMode": "Mode concentration",
     "exitFocusMode": "Quitter le mode concentration",
     "moreFilters": "Plus de filtres",
+    "dealTools": "Outils de l’accord",
+    "writingTools": "Écriture",
     "detailsExceptions": "Détails, {{count}} à traiter",
     "jobsFilter": "Travaux",
     "gestureHint": "Touchez le bouton d'options sur une ligne ou un message pour les actions. Le balayage et l'appui long fonctionnent aussi.",
