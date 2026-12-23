@@ -55,7 +55,7 @@
 .work-list__row {
   display: flex;
   gap: 12px;
-  padding: var(--density-pad, 20px);
+  padding: 14px;
   border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
   border-radius: 12px;
   min-width: 0;
@@ -70,7 +70,12 @@
 }
 
 .work-list__thumb--empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: color-mix(in srgb, currentColor 8%, transparent);
+  font-weight: 800;
+  overflow: visible;
 }
 
 .work-list__row-main {
@@ -263,6 +268,7 @@
   font-weight: 600;
   text-align: end;
   overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .work-list__totals .is-emphasis {

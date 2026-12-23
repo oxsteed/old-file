@@ -33,12 +33,14 @@ export default function WorkList({
   onUndoRemove = null,
   mutating = false,
   density = 'consumer',
+  hideHead = false,
   rail = null,
   children = null,
 }) {
   const { t } = useTranslation();
   return (
     <section className={`work-list ox-density-${density}`} aria-label={title}>
+      {!hideHead && (
       <header className="work-list__head">
         <OxSteedIcon size={22} />
         <div className="work-list__head-text">
@@ -46,6 +48,7 @@ export default function WorkList({
           {subtitle ? <p>{subtitle}</p> : null}
         </div>
       </header>
+      )}
       <div className="work-list__layout">
         <div className="work-list__main">
           {rows.length === 0 ? (
@@ -57,7 +60,7 @@ export default function WorkList({
                   {row.imageUrl ? (
                     <img src={row.imageUrl} alt="" className="work-list__thumb" loading="lazy" />
                   ) : (
-                    <span className="work-list__thumb work-list__thumb--empty" aria-hidden="true" />
+                    <span className="work-list__thumb work-list__thumb--empty" aria-hidden="true">{String(row.title || '?').trim().charAt(0).toUpperCase()}</span>
                   )}
                   <div className="work-list__row-main">
                     <div className="work-list__row-title">

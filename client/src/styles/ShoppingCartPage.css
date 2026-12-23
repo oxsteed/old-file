@@ -1,7 +1,7 @@
 .scp-container {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 2rem 1rem;
+  padding: 1.25rem 1rem 6rem;
 }
 
 .scp-empty {
@@ -29,8 +29,8 @@
 }
 
 .scp-back-btn:hover {
-  color: #8b5cf6;
-  transform: translateX(-4px);
+  color: var(--app-text);
+  
 }
 
 /* Header */
@@ -38,9 +38,9 @@
   display: flex;
   align-items: flex-start;
   gap: 1.5rem;
-  margin-bottom: 2rem;
+  margin-bottom: 1rem;
   background: var(--card-bg);
-  padding: 2rem;
+  padding: 1rem;
   border-radius: 8px;
   border: 1px solid var(--border-color);
 }
@@ -68,20 +68,15 @@
 }
 
 .scp-edit-btn {
-  padding: 0.75rem 1.5rem;
-  background: #8b5cf6;
-  color: white;
-  border: none;
-  border-radius: 6px;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  background: transparent;
+  color: var(--app-text);
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
   cursor: pointer;
   font-weight: 600;
-  transition: all 0.3s ease;
-  white-space: nowrap;
-}
-
-.scp-edit-btn:hover {
-  background: #a78bfa;
-  transform: translateY(-1px);
+  white-space: normal;
 }
 
 .scp-edit-header {
@@ -106,7 +101,7 @@
 .scp-edit-name:focus,
 .scp-edit-description:focus {
   outline: none;
-  border-color: #8b5cf6;
+  border-color: var(--app-text);
 }
 
 .scp-edit-name {
@@ -145,12 +140,12 @@
 }
 
 .scp-edit-btn-save {
-  background: #8b5cf6;
+  background: #c2410c;
   color: white;
 }
 
 .scp-edit-btn-save:hover {
-  background: #a78bfa;
+  background: #9a3412;
 }
 
 /* Content */
@@ -201,8 +196,8 @@
 }
 
 .scp-item:hover {
-  border-color: #8b5cf6;
-  background: rgba(139, 92, 246, 0.05);
+  border-color: var(--app-text);
+  background: rgba(194, 65, 12, 0.05);
 }
 
 .scp-item-image {
@@ -265,8 +260,8 @@
 }
 
 .scp-qty-btn:hover {
-  background: rgba(139, 92, 246, 0.1);
-  color: #8b5cf6;
+  background: rgba(194, 65, 12, 0.1);
+  color: var(--app-text);
 }
 
 .scp-qty-input {
@@ -304,7 +299,7 @@
 
 .scp-item-total {
   font-size: 1.1rem;
-  color: #8b5cf6;
+  color: var(--app-text);
 }
 
 /* Delete */
@@ -366,7 +361,7 @@
   font-size: 1.25rem;
   font-weight: 700;
   padding: 1rem 0 1.5rem 0;
-  color: #8b5cf6;
+  color: var(--app-text);
 }
 
 /* Actions */
@@ -390,23 +385,23 @@
 }
 
 .scp-action-share {
-  background: linear-gradient(135deg, #8b5cf6, #a78bfa);
+  background: linear-gradient(135deg, #c2410c, #9a3412);
   color: white;
 }
 
 .scp-action-share:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
+  box-shadow: 0 4px 12px rgba(194, 65, 12, 0.3);
 }
 
 .scp-action-template {
   background: var(--app-bg);
-  color: #8b5cf6;
-  border: 1px solid #8b5cf6;
+  color: var(--app-text);
+  border: 1px solid #c2410c;
 }
 
 .scp-action-template:hover {
-  background: rgba(139, 92, 246, 0.1);
+  background: rgba(194, 65, 12, 0.1);
   transform: translateY(-2px);
 }
 
@@ -458,7 +453,7 @@
 
 .scp-modal-input:focus {
   outline: none;
-  border-color: #8b5cf6;
+  border-color: var(--app-text);
 }
 
 .scp-share-link-container {
@@ -479,12 +474,12 @@
 
 .scp-share-link-input:focus {
   outline: none;
-  border-color: #8b5cf6;
+  border-color: var(--app-text);
 }
 
 .scp-copy-btn {
   padding: 0.75rem 1rem;
-  background: #8b5cf6;
+  background: #c2410c;
   color: white;
   border: none;
   border-radius: 6px;
@@ -498,7 +493,7 @@
 }
 
 .scp-copy-btn:hover {
-  background: #a78bfa;
+  background: #9a3412;
 }
 
 .scp-modal-actions {
@@ -529,14 +524,14 @@
 
 .scp-modal-btn-save,
 .scp-modal-close-btn {
-  background: #8b5cf6;
+  background: #c2410c;
   color: white;
   width: 100%;
 }
 
 .scp-modal-btn-save:hover,
 .scp-modal-close-btn:hover {
-  background: #a78bfa;
+  background: #9a3412;
 }
 
 /* Responsive */
@@ -587,3 +582,7 @@
     grid-row: 1 / span 3;
   }
 }
+
+.scp-header { overflow: visible; }
+.scp-header-content { flex-wrap: wrap; }
+.scp-back-btn { min-width: 44px; min-height: 44px; }

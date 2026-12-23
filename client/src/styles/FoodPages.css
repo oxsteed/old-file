@@ -3613,3 +3613,5 @@ html.dark .fd-runner-roster-row { background: #1e293b; border-color: #334155; }
 [data-testid="restaurant-hosting-panel"] li { overflow-wrap: anywhere; }
 [data-testid="restaurant-hosting-panel"] li select,
 [data-testid="restaurant-hosting-panel"] .fd-row select { max-width: 100%; min-width: 0; }
+.fd-ops-sidebar { min-width: 0; overflow: visible; }
+.fd-ops-nav-group button { white-space: normal; overflow-wrap: anywhere; }

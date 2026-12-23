@@ -767,3 +767,10 @@
   }
   .mh-pulse .mh-badge { min-height: 44px; display: inline-flex; align-items: center; }
 }
+
+/* D-3216 merchant live IA: compact zero/deep-ops, no clipped sidebar */
+.mh-card { padding: 16px; }
+.mh-channel-actions .mh-btn, .mh-card-head .mh-btn { min-height: 44px; padding: 0.35rem 0.8rem; }
+.mh-stats { gap: 8px; }
+.mh-stat { padding: 8px 10px; }
+.mh-header { flex-wrap: wrap; overflow: visible; }

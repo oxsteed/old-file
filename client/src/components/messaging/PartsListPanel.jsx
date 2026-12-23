@@ -342,6 +342,7 @@ export default function PartsListPanel({
               </p>
             )}
             <WorkList
+              hideHead
               title={draft?.name || t('partsList.reviewTitle')}
               subtitle={t('partsList.approvalPending')}
               rows={[
