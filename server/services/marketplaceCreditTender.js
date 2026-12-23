@@ -70,6 +70,10 @@ async function sellerCreditEligibility({ userId, sellerBusinessId }) {
     assertParticipantActive(resolved);
     assertSurfaceAllowed(resolved.participant, 'products');
     if (!resolved.agreement) return { eligible: false, reason: 'no_agreement' };
+    const allowedOrderTypes = resolved.agreement.allowed_order_types || [];
+    if (allowedOrderTypes.length && !allowedOrderTypes.includes('products')) {
+      return { eligible: false, reason: 'order_type_not_covered' };
+    }
     const settlement = String(
       resolved.partner?.settlement_currency_code || 'USD').toUpperCase();
     if (settlement !== 'USD') return { eligible: false, reason: 'currency_mismatch' };
@@ -107,7 +111,7 @@ async function holdCreditTender({ userId, sellerBusinessId, amountMinor, orderId
   return spendWithCredit({
     participantRef: { type: 'product_seller', subjectId: String(sellerBusinessId) },
     customerId: String(userId), amountCents: amountMinor, currency: 'USD',
-    surface: 'products', mode: 'hold',
+    surface: 'products', mode: 'hold', orderType: 'products',
     referenceType: 'marketplace_order', referenceId: String(orderId),
     idempotencyKey: `marketplace-credit:${orderId}`, isImpersonated,
     description: `Marketplace order ${orderId} OxSteed Credit tender`,
@@ -150,7 +154,7 @@ async function captureCreditTenderInTransaction(client, { orderId, amountMinor }
       throw new AppError('OxSteed Credit hold does not match this order', 409, 'credit_hold_mismatch');
     }
     const { finalizeCreditSpendInTransaction } = require('./creditSpendAdapter');
-    return finalizeCreditSpendInTransaction(client, {
+    const finalized = await finalizeCreditSpendInTransaction(client, {
       holdId: hold.id,
       customerId: hold.customer_id,
       finalAmountCents: amountMinor,
@@ -160,8 +164,15 @@ async function captureCreditTenderInTransaction(client, { orderId, amountMinor }
       referenceType: 'marketplace_order',
       referenceId: String(orderId),
       description: `Marketplace order ${orderId} OxSteed Credit tender`,
+      orderType: 'products',
       reason: 'marketplace_order_paid',
     });
+    if (finalized?.capture?.expired) {
+      throw new AppError(
+        'OxSteed Credit hold expired before capture; payment needs reconciliation',
+        503, 'credit_hold_expired');
+    }
+    return finalized;
   }
   if (hold && hold.status === 'captured') return { replayed: true, holdId: hold.id };
   const purchase = await findOrderPurchase(client, orderId);

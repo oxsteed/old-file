@@ -15,7 +15,10 @@ const database = process.env.CHECKOUT_CREDIT_TEST_DATABASE_URL || '';
 if (database && !isDisposableDatabase(database)) {
   throw new Error('Checkout credit requires its own explicit disposable database URL');
 }
-if (database) process.env.DATABASE_URL = database;
+if (database) {
+  process.env.DATABASE_URL = database;
+  process.env.OXSTEED_CREDIT_MAX_TOTAL_ISSUANCE_CENTS = String(50_000_000_000);
+}
 
 const describeDatabase = database ? describe : describe.skip;
 

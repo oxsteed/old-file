@@ -262,6 +262,7 @@ async function spendWithCreditInTransaction(client, args) {
 
   const baseMetadata = {
     ...metadata,
+    ...(participant?.id ? { participantId: String(participant.id) } : {}),
     creditSpendSurface: normalizedSurface,
     creditSpendMode: normalizedMode,
     ...(isGuestSpend ? { guestServerSession: normalizedServerSession.slice(0, 16) } : {}),

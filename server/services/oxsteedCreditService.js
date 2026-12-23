@@ -3771,9 +3771,23 @@ async function captureCreditHoldInTransaction(client, { holdId, amountCents, cur
     const releaseAmount = isAdjusted ? Number(hold.amount_cents) : requestedAmount;
     await releaseHoldReservation(client, { ...hold, amount_cents: releaseAmount });
     try {
+      // D-3167: capture must resolve the SAME participant/surface
+      // the hold was created under; the legacy restaurant join
+      // cannot capture a product_seller (or any non-restaurant) hold.
+      const holdMetadata = normalizeMetadata(hold.metadata);
+      let captureParticipantId = holdMetadata.participantId || null;
+      if (!captureParticipantId) {
+        const { rows: participantRows } = await client.query(
+          `SELECT id FROM credit_participants
+            WHERE partner_id = $1 AND status = 'active'
+            ORDER BY created_at DESC LIMIT 1`, [hold.partner_id]);
+        captureParticipantId = participantRows[0]?.id || null;
+      }
       transactionResult = await purchaseWithCreditInTransaction(client, {
         customerId: hold.customer_id,
         partnerId: hold.partner_id,
+        participantId: captureParticipantId,
+        surface: holdMetadata.creditSpendSurface || hold.purpose || 'food_online',
         agreementId: hold.agreement_id,
         amountCents: requestedAmount,
         currencyCode: hold.currency_code,
