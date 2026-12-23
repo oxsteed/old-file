@@ -31,8 +31,8 @@ export default function ForgotPasswordPage({ embedded = false } = {}) {
     <div className={`${embedded ? 'media-auth-content' : 'min-h-screen'} bg-[var(--color-bg)] text-[var(--color-text)] flex flex-col`}>
       <div className="flex flex-1">
       <AuthBrandPanel />
-      <main className="flex-1 flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md space-y-6">
+      <main className="auth-form-panel flex-1 flex items-center justify-center px-6 py-10">
+      <div className="w-full max-w-[520px] space-y-6">
         <div className="text-center">
           <Link to="/" className="lg:hidden text-3xl font-bold text-fg-orange-muted">OxSteed</Link>
           <h2 className="mt-6 text-2xl font-bold text-[var(--color-text)]">{t('forgotPassword.title')}</h2>

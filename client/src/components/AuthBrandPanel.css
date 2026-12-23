@@ -10,9 +10,17 @@
 }
 
 @media (min-width: 1024px) {
+  /* D-3212: true 50/50 split. flex-grow on a 50% basis against the
+     form's flex-1 (basis 0) rendered the panel near 72% live. */
   .auth-brand-panel {
     display: flex;
+    flex: 0 0 50%;
+    max-width: 50%;
+    min-width: 0;
+  }
+  .auth-form-panel {
     flex: 1 1 50%;
+    min-width: 0;
   }
 }
 
@@ -29,12 +37,12 @@
   z-index: 1;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 48px;
+  justify-content: center;
+  gap: 32px;
   width: 100%;
   max-width: 560px;
   margin-inline: auto;
-  padding: 48px;
+  padding: 40px 48px;
 }
 
 .auth-brand-wordmark {
@@ -82,7 +90,7 @@
 
 .auth-brand-features {
   display: grid;
-  gap: 28px;
+  gap: 20px;
 }
 
 .auth-brand-feature {

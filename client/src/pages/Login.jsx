@@ -219,8 +219,8 @@ export default function Login({ embedded = false, returnTo } = {}) {
         <AuthBrandPanel />
 
         {/* ── Right panel — form ─────────────────────────────────────────────── */}
-        <div className="flex-1 flex items-center justify-center px-6 py-12">
-          <div className="w-full max-w-md space-y-8">
+        <div className="auth-form-panel flex-1 flex items-center justify-center px-6 py-10">
+          <div className="w-full max-w-[520px] space-y-6">
 
             {/* Mobile wordmark */}
             <div className="lg:hidden text-center">
