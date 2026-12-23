@@ -65,9 +65,17 @@ test('checkout after-fixes: gating, invalidation, truth rows, mobile and dark', 
     '../components/BonusTenderToggle.jsx': 'export default () => null;',
     '@stripe/stripe-js': 'export const loadStripe = async () => ({});',
     '@stripe/react-stripe-js': `
+      import React from 'react';
       export const CardElement = () => <div data-testid="card-element">Card</div>;
+      export const ExpressCheckoutElement = ({ onReady }) => {
+        React.useEffect(() => { onReady?.({ availablePaymentMethods: {} }); }, []);
+        return null;
+      };
       export const Elements = ({ children }) => <div>{children}</div>;
-      export const useStripe = () => ({ confirmCardPayment: async () => ({ paymentIntent: { status: 'succeeded' } }) });
+      export const useStripe = () => ({
+        confirmCardPayment: async () => ({ paymentIntent: { status: 'succeeded' } }),
+        confirmPayment: async () => ({ paymentIntent: { status: 'succeeded' } }),
+      });
       export const useElements = () => ({ getElement: () => ({}) });`,
   };
   const bundle = await build({

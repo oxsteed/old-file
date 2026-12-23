@@ -20410,6 +20410,9 @@
     "recordPaymentSubtitle": "Anrejistre sèlman yon peman ou deja fè deyò kat la.",
     "cartCheckout": "Kesye",
     "cardPayTitle": "Peye ak kat sou entènèt",
+    "expressPayTitle": "Peman rapid",
+    "expressPayOrCard": "Oswa peye ak kat",
+    "expressPayFailed": "Peman rapid la pa t ka fini. Panyen ou pa chanje; peye ak kat pito.",
     "cardPayBody": "Peye panye sa a ak kat atravè Stripe. Total ki konfime ak founisè peman an ka diferan de total sesyon an si livrezon, rabè, oswa pri yo chanje.",
     "cardPayStart": "Kontinye nan peman sekirize · {{total}}",
     "cardPayPreparing": "Ap prepare peman ak kat…",
@@ -37162,6 +37165,8 @@
     "checkVerifyDesc": "Konfigirasyon verifikasyon idantite",
     "checkSearchLabel": "Rechèch ak kat",
     "checkSearchDesc": "Done rechèch ak konfigirasyon kat",
+    "checkDiskLabel": "Kapasite disk",
+    "checkDiskDesc": "Itilizasyon disk sèvè a, avètisman a 70 pousan ak kritik a 85 pousan",
     "poweredBy": "Mete sou pye pa OxSteed Network"
   },
   "directAdminPortal": {

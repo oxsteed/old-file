@@ -149,6 +149,7 @@ async function collectReadiness({ pool, redis, includeTrafficState = true }) {
       creditLedger: creditLedgerReadiness(),
       creditRail: { ok: true, enabled: false, requiresSharedRedis: false },
       statementArtifacts: statementArtifactReadiness(),
+      disk: { ok: false, requiredForTraffic: false, status: 'unknown', usedPercent: null },
       realtime: { ok: runtime.realtimeReady },
       workers: { ok: runtime.workersReady, mode: runtime.workerMode },
       traffic: { ok: includeTrafficState ? runtime.acceptingTraffic : true },
@@ -229,6 +230,22 @@ async function collectReadiness({ pool, redis, includeTrafficState = true }) {
       };
       logger.error('Readiness Credit rail check failed', { message: err.message });
     }
+  }
+
+  try {
+    const { checkDisk } = require('./diskHealth');
+    const disk = await checkDisk({});
+    result.checks.disk = {
+      ok: disk.status === 'ok',
+      requiredForTraffic: false,
+      status: disk.status,
+      level: disk.level,
+      usedPercent: disk.usedPercent,
+      warnPercent: 70,
+      criticalPercent: 85,
+    };
+  } catch {
+    result.checks.disk = { ok: false, requiredForTraffic: false, status: 'unknown', usedPercent: null };
   }
 
   if (Object.values(result.checks)

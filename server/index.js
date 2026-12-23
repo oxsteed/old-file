@@ -485,12 +485,19 @@ app.get(['/ready', '/api/ready'], async (req, res) => {
 // Item 28: /api/health is exempt from the country allowlist gate, so it
 // carries status only, no timestamps or diagnostics.
 app.get('/api/health', async (req, res) => {
+  // Batch C: health proves DB + applied migrations match this
+  // release + disk not critical; status only, no internals.
   try {
-    await pool.query('SELECT 1');
-    res.json({ status: 'ok' });
+    const { checkHealth } = require('./services/healthService');
+    const health = await checkHealth({ pool });
+    if (health.status !== 'ok') {
+      logger.warn('Health check degraded', { checks: health.checks });
+      return res.status(503).json({ status: 'degraded' });
+    }
+    return res.json({ status: 'ok' });
   } catch (err) {
-    logger.error('Health DB check failed', { message: err.message });
-    res.status(503).json({ status: 'degraded' });
+    logger.error('Health check failed', { message: err.message });
+    return res.status(503).json({ status: 'degraded' });
   }
 });
 
@@ -519,6 +526,8 @@ app.get('/api/health/deep', async (req, res) => {
     timestamp: new Date().toISOString(),
     checks: {
       database: { ok: false },
+      migrations: { ok: false, status: 'unknown' },
+      disk: { ok: false, status: 'unknown', usedPercent: null, level: 'unknown' },
       redis: { ok: true, enabled: false },
     },
     latencyMs: 0,
@@ -532,6 +541,31 @@ app.get('/api/health/deep', async (req, res) => {
     result.checks.database.ok = false;
     result.checks.database.error = 'database unreachable';
     logger.error('Deep health DB check failed', { message: err.message });
+  }
+
+  try {
+    const { checkHealth } = require('./services/healthService');
+    const health = await checkHealth({ pool });
+    result.checks.migrations = {
+      ok: health.checks.migrations === 'ok',
+      status: health.checks.migrations,
+      pending: health.checks.migrationsPending ?? null,
+      unexpected: health.checks.migrationsUnexpected ?? null,
+    };
+    result.checks.disk = {
+      ok: health.checks.disk === 'ok',
+      status: health.checks.disk,
+      usedPercent: health.checks.diskUsedPercent ?? null,
+      level: health.checks.diskLevel || 'unknown',
+      warnPercent: 70,
+      criticalPercent: 85,
+    };
+    if (!result.checks.migrations.ok || health.checks.disk === 'critical') {
+      result.status = 'degraded';
+    }
+  } catch (err) {
+    result.status = 'degraded';
+    logger.warn('Deep health migration/disk check failed', { message: err.message });
   }
 
   try {

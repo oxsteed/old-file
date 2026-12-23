@@ -20410,6 +20410,9 @@
     "recordPaymentSubtitle": "Registra solo un pago que ya hiciste fuera del pago con tarjeta.",
     "cartCheckout": "Verificar",
     "cardPayTitle": "Pagar con tarjeta en línea",
+    "expressPayTitle": "Pago exprés",
+    "expressPayOrCard": "O paga con tarjeta",
+    "expressPayFailed": "El pago exprés no se pudo completar. Tu carrito no cambió; paga con tarjeta.",
     "cardPayBody": "Paga este carrito con tarjeta a través de Stripe. El total confirmado con el proveedor de pago puede diferir del total de la sesión si el envío, los descuentos o los precios cambiaron.",
     "cardPayStart": "Continuar al pago seguro · {{total}}",
     "cardPayPreparing": "Preparando el pago con tarjeta…",
@@ -37162,6 +37165,8 @@
     "checkVerifyDesc": "Configuración de verificación de identidad",
     "checkSearchLabel": "Búsqueda y mapas",
     "checkSearchDesc": "Datos de búsqueda y configuración de mapas",
+    "checkDiskLabel": "Capacidad del disco",
+    "checkDiskDesc": "Uso del disco del servidor, aviso al 70 por ciento y crítico al 85 por ciento",
     "poweredBy": "Impulsado por OxSteed Network"
   },
   "directAdminPortal": {
