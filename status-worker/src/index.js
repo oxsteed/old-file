@@ -5,6 +5,8 @@ import { makeStore } from './store.js';
 import { componentExtras, runProbes } from './probes.js';
 import { notifySubscribers, sendEmail } from './notify.js';
 import { isPreview } from './environment.js';
+import { evaluateSoak, parseVantageRegistry, publicVantages } from './vantages.js';
+import { emailConfigured, normalizePhone, sendSms, smsConfigured, subscribeChannels, verifyTwilioSignature, SMS_STOP_WORDS } from './sms.js';
 
 const SECURITY_HEADERS = {
   'x-content-type-options': 'nosniff',
@@ -33,12 +35,20 @@ async function buildSnapshot(env, store, now = new Date()) {
   const pub = [];
   for (const c of withMaint) pub.push(publicComponent(c, await componentExtras(store, c.id)));
   const strip = (i) => ({ ...i, updates: (i.updates || []).map(({ author, ...u }) => u) });
-  const incidents = (await store.listIncidents()).filter((i) => !i.autoDraft).map(strip);
+  const incidents = (await store.listIncidents()).filter((i) => !i.autoDraft && !i.dismissed).map(strip);
   const maintenance = maintenanceAll;
   const headline = deriveHeadline(pub, { stale });
+  const registry = parseVantageRegistry(env);
+  const vantages = publicVantages(registry, await store.getVantageReports(), now.getTime());
+  const rollups = await store.allRollups();
+  const byComponent = {};
+  for (const r of rollups) (byComponent[r.componentId] ||= []).push(r);
+  const soak = evaluateSoak(pub, byComponent, now);
   return {
     headline, stale, updatedAt, generatedAt: now.toISOString(),
-    scope: headline.scope, components: pub,
+    scope: headline.scope, components: pub, vantages,
+    channels: subscribeChannels(env),
+    soak: { soakDays: soak.soakDays, ready: soak.ready, blockers: soak.blockers }, 
     incidents: incidents.filter((i) => i.status !== 'resolved'),
     recentIncidents: incidents.slice(0, 20),
     maintenance: maintenance.filter((m) => new Date(m.endsAt) > now).sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt)),
@@ -86,6 +96,46 @@ function rateLimited(key, limit = 20, windowMs = 60_000) {
   const bucket = (rateBuckets.get(key) || []).filter((t) => now - t < windowMs);
   bucket.push(now); rateBuckets.set(key, bucket);
   return bucket.length > limit;
+}
+
+// SMS double opt-in (D-2801): a 6-digit code, hashed at rest, 15-minute
+// expiry, attempt cap. Phone is AES-GCM encrypted with a blind index,
+// exactly like email. Unconfigured provider refuses honestly (503).
+async function subscribeSms(request, env, store, body, ip, fetchFn) {
+  const phone = normalizePhone(body?.phone);
+  if (!phone) return err(400, 'Valid phone in international format (+...) required');
+  if (!env?.STATUS_PII_KEY) return err(503, 'Subscriptions are not configured yet');
+  if (!smsConfigured(env)) return err(503, 'Text updates are not configured yet');
+  if (rateLimited(`sub-sms-addr:${phone}`, 3, 3600_000)) return err(429, 'Too many requests for this number');
+  if (env.TURNSTILE_SECRET) {
+    const verify = await fetchFn('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ secret: env.TURNSTILE_SECRET, response: body.turnstileToken || '', remoteip: ip }),
+    }).then((r) => r.json()).catch(() => ({ success: false }));
+    if (!verify.success) return err(403, 'Verification failed');
+  }
+  const blind = await blindIndex(env.STATUS_PII_KEY, `sms:${phone}`);
+  let sub = await store.findSubscriberByBlind(blind);
+  if (!sub) sub = { id: randomToken(12), blindIndex: blind, confirmed: false, createdAt: new Date().toISOString() };
+  sub.channel = 'sms';
+  sub.phoneCipher = await encryptPII(env.STATUS_PII_KEY, phone, `subscriber-phone:${sub.id}`);
+  sub.pendingComponentIds = Array.isArray(body.componentIds)
+    ? body.componentIds.filter((id) => COMPONENTS.some((c) => c.id === id)).slice(0, 12)
+    : (sub.componentIds || []);
+  sub.pendingMaintenance = body.maintenance !== false;
+  if (!sub.confirmed) { sub.componentIds = sub.pendingComponentIds; sub.maintenance = sub.pendingMaintenance; }
+  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
+  sub.smsConfirmCodeHash = await hmacHex(env.STATUS_PII_KEY, `sms-confirm:${sub.id}:${code}`);
+  sub.smsConfirmExpiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+  sub.smsConfirmAttempts = 0;
+  sub.unsubscribedAt = null;
+  await store.saveSubscriber(sub);
+  const sent = await sendSms(env, {
+    to: phone,
+    text: `OxSteed status code: ${code}. Enter it to confirm text updates. Ignore if you did not request this.`,
+  }, fetchFn);
+  if (!sent.sent) return err(502, 'Confirmation text could not be sent. Try again later.');
+  return json({ ok: true, channel: 'sms', message: 'Check your phone for a 6-digit code.' }, 202);
 }
 
 async function handleRequestInner(request, env, store = makeStore(env), fetchFn = fetch) {
@@ -138,9 +188,10 @@ async function handleRequestInner(request, env, store = makeStore(env), fetchFn 
     const ip = request.headers.get('cf-connecting-ip') || 'local';
     if (rateLimited(`sub:${ip}`)) return err(429, 'Too many requests');
     const body = await request.json().catch(() => null);
+    if (body?.channel === 'sms') return subscribeSms(request, env, store, body, ip, fetchFn);
     const email = String(body?.email || '').trim().toLowerCase();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err(400, 'Valid email required');
-    if (!env?.STATUS_PII_KEY) return err(503, 'Subscriptions are not configured yet');
+    if (!env?.STATUS_PII_KEY || !emailConfigured(env)) return err(503, 'Email updates are not configured yet');
     if (rateLimited(`sub-addr:${email}`, 3, 3600_000)) return err(429, 'Too many requests for this address');
     if (env.TURNSTILE_SECRET) {
       const verify = await fetchFn('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
@@ -192,9 +243,95 @@ async function handleRequestInner(request, env, store = makeStore(env), fetchFn 
     const expected = sub && env?.STATUS_PII_KEY ? await hmacHex(env.STATUS_PII_KEY, `unsubscribe:${id}`) : '';
     if (!sub || !timingSafeEqual(sig || '', expected)) return err(400, 'Unsubscribe link invalid');
     // Delete PII, keep only hashed suppression record.
-    sub.emailCipher = null; sub.confirmed = false; sub.unsubscribedAt = new Date().toISOString();
+    sub.emailCipher = null; sub.phoneCipher = null; sub.confirmed = false; sub.unsubscribedAt = new Date().toISOString();
     await store.saveSubscriber(sub);
-    return json({ ok: true, message: 'Unsubscribed. Your email address was deleted.' });
+    return json({ ok: true, message: 'Unsubscribed. Your contact details were deleted.' });
+  }
+
+  if (path === '/api/subscribe/confirm-sms' && request.method === 'POST') {
+    const ip = request.headers.get('cf-connecting-ip') || 'local';
+    if (rateLimited(`sms-confirm:${ip}`, 10)) return err(429, 'Too many requests');
+    const body = await request.json().catch(() => null);
+    const phone = normalizePhone(body?.phone);
+    const code = String(body?.code || '').trim();
+    if (!phone || !/^\d{6}$/.test(code) || !env?.STATUS_PII_KEY) return err(400, 'Phone and 6-digit code required');
+    const blind = await blindIndex(env.STATUS_PII_KEY, `sms:${phone}`);
+    const sub = await store.findSubscriberByBlind(blind);
+    if (!sub || !sub.smsConfirmCodeHash || new Date(sub.smsConfirmExpiresAt) < new Date()) {
+      return err(400, 'Confirmation code expired or invalid');
+    }
+    if ((sub.smsConfirmAttempts || 0) >= 5) return err(429, 'Too many attempts. Request a new code.');
+    sub.smsConfirmAttempts = (sub.smsConfirmAttempts || 0) + 1;
+    const given = await hmacHex(env.STATUS_PII_KEY, `sms-confirm:${sub.id}:${code}`);
+    if (!timingSafeEqual(given, sub.smsConfirmCodeHash)) {
+      await store.saveSubscriber(sub);
+      return err(400, 'Confirmation code expired or invalid');
+    }
+    sub.confirmed = true; sub.smsConfirmCodeHash = null; sub.smsConfirmAttempts = 0;
+    if (sub.pendingComponentIds) sub.componentIds = sub.pendingComponentIds;
+    if (sub.pendingMaintenance !== undefined) sub.maintenance = sub.pendingMaintenance;
+    delete sub.pendingComponentIds; delete sub.pendingMaintenance;
+    await store.saveSubscriber(sub);
+    return json({ ok: true, message: 'Subscribed to OxSteed status texts.' });
+  }
+
+  // Twilio inbound: STOP (and friends) deletes the number. Signature
+  // verified; unsigned requests change nothing.
+  if (path === '/api/sms/inbound' && request.method === 'POST') {
+    const form = await request.formData().catch(() => null);
+    if (!form) return err(400, 'Form body required');
+    const params = Object.fromEntries([...form.entries()].map(([k, v]) => [k, String(v)]));
+    const okSig = await verifyTwilioSignature(env, url.toString(), params,
+      request.headers.get('x-twilio-signature') || '');
+    if (!okSig) return err(403, 'Invalid signature');
+    const phone = normalizePhone(params.From);
+    const word = String(params.Body || '').trim().toLowerCase();
+    if (phone && SMS_STOP_WORDS.includes(word) && env?.STATUS_PII_KEY) {
+      const sub = await store.findSubscriberByBlind(await blindIndex(env.STATUS_PII_KEY, `sms:${phone}`));
+      if (sub) {
+        sub.phoneCipher = null; sub.confirmed = false;
+        sub.unsubscribedAt = new Date().toISOString();
+        await store.saveSubscriber(sub);
+      }
+    }
+    return new Response('<?xml version="1.0" encoding="UTF-8"?><Response></Response>',
+      { headers: { 'content-type': 'text/xml', ...SECURITY_HEADERS } });
+  }
+
+  // Signed external probe reports (D-2802): a registered vantage node
+  // reports what it measured. Unregistered vantages, heartbeat
+  // components, and unsigned or stale reports are refused, so a region
+  // card can never be invented by an arbitrary caller.
+  if (path === '/api/probe-report' && request.method === 'POST') {
+    const ip = request.headers.get('cf-connecting-ip') || 'local';
+    if (rateLimited(`probe:${ip}`, 120)) return err(429, 'Too many requests');
+    if (!env?.STATUS_PROBE_SECRET) return err(503, 'External probe reports are not configured');
+    const body = await request.json().catch(() => null);
+    const vantageId = String(body?.vantageId || '');
+    const componentId = String(body?.componentId || '');
+    const rawState = String(body?.rawState || '');
+    const registry = parseVantageRegistry(env);
+    if (!registry.some((v) => v.id === vantageId && v.id !== 'cloudflare-edge')) {
+      return err(404, 'Unknown vantage');
+    }
+    const component = COMPONENTS.find((c) => c.id === componentId);
+    if (!component || component.probe === 'heartbeat') return err(404, 'Unknown component');
+    if (!['operational', 'degraded', 'partial_outage', 'major_outage', 'unknown'].includes(rawState)) {
+      return err(400, 'Valid rawState required');
+    }
+    const ts = Number(request.headers.get('x-oxsteed-timestamp') || 0);
+    if (Math.abs(Date.now() / 1000 - ts) > 300) return err(401, 'Probe report timestamp stale');
+    const expected = await hmacHex(env.STATUS_PROBE_SECRET,
+      `${vantageId}.${componentId}.${rawState}.${ts}`);
+    if (!timingSafeEqual(request.headers.get('x-oxsteed-probe') || '', expected)) {
+      return err(401, 'Invalid probe signature');
+    }
+    await store.saveVantageReport({
+      vantageId, componentId, rawState,
+      latencyMs: Number.isFinite(body.latencyMs) ? Math.max(0, Math.min(60000, body.latencyMs)) : null,
+      at: new Date().toISOString(),
+    });
+    return json({ ok: true });
   }
 
   if (path === '/api/webhooks' && request.method === 'POST') {
@@ -313,6 +450,73 @@ async function handleRequestInner(request, env, store = makeStore(env), fetchFn 
       return json({ ok: true });
     }
     if (path === '/api/admin/me') return json({ admin });
+    if (path === '/api/admin/overview' && request.method === 'GET') {
+      const [incidents, maintenance, thresholds, audit, notifications, subs, hooks] = await Promise.all([
+        store.listIncidents(), store.listMaintenance(), store.getThresholds(),
+        store.listAudit(50), store.listNotifications(50),
+        store.listSubscribers(), store.listWebhooks(),
+      ]);
+      const rollups = await store.allRollups();
+      const byComponent = {};
+      for (const r of rollups) (byComponent[r.componentId] ||= []).push(r);
+      const components = await store.getComponents();
+      return json({
+        admin,
+        components: components.map((c) => ({
+          id: c.id, name: c.name, state: c.state, lastCheckedAt: c.lastCheckedAt || null,
+          lastRawState: c.lastRawState || null, degradedP95Ms: thresholds[c.id]?.degradedP95Ms ?? c.degradedP95Ms,
+          vantageStates: c.vantageStates || null,
+        })),
+        vantages: publicVantages(parseVantageRegistry(env), await store.getVantageReports()),
+        soak: evaluateSoak(components, byComponent),
+        channels: subscribeChannels(env),
+        incidents, maintenance, thresholds, audit, notifications,
+        subscribers: {
+          confirmedEmail: subs.filter((x) => x.confirmed && x.emailCipher).length,
+          confirmedSms: subs.filter((x) => x.confirmed && x.phoneCipher).length,
+          pending: subs.filter((x) => !x.confirmed && !x.unsubscribedAt).length,
+          unsubscribed: subs.filter((x) => x.unsubscribedAt).length,
+        },
+        webhooks: { confirmed: hooks.filter((w) => w.confirmed && !w.disabledAt).length },
+      });
+    }
+    // Auto-draft lifecycle (D-2804): a human confirms (publishes with
+    // their own words) or dismisses. Automation never publishes prose.
+    const draftMatch = path.match(/^\/api\/admin\/incidents\/([\w-]+)\/(confirm-draft|dismiss-draft)$/);
+    if (draftMatch && request.method === 'POST') {
+      if (!['owner', 'commander'].includes(admin.role)) return err(403, 'Draft decisions need owner or commander');
+      const incident = (await store.listIncidents()).find((i) => i.id === draftMatch[1]);
+      if (!incident || !incident.autoDraft) return err(404, 'Auto-draft not found');
+      if (draftMatch[2] === 'dismiss-draft') {
+        incident.autoDraft = false; incident.status = 'resolved';
+        incident.resolvedAt = new Date().toISOString(); incident.dismissed = true;
+        await store.saveIncident(incident);
+        await store.audit({ actor: admin.email, action: 'incident.dismiss-draft', detail: { id: incident.id } });
+        return json({ incident });
+      }
+      const bodyText = String(body.body || '').slice(0, 2000);
+      if (!bodyText) return err(400, 'A human update is required to publish');
+      incident.autoDraft = false;
+      incident.title = String(body.title || incident.title).slice(0, 200);
+      incident.status = body.status || 'investigating';
+      incident.updates.unshift({ at: new Date().toISOString(), status: incident.status, body: bodyText, author: admin.email });
+      await store.saveIncident(incident);
+      await store.audit({ actor: admin.email, action: 'incident.confirm-draft', detail: { id: incident.id } });
+      await notifySubscribers(env, store, { subject: `OxSteed status: ${incident.title}`, text: bodyText, componentIds: incident.componentIds, ref: incident.id }, fetchFn);
+      return json({ incident });
+    }
+    const maintCancel = path.match(/^\/api\/admin\/maintenance\/([\w-]+)\/cancel$/);
+    if (maintCancel && request.method === 'POST') {
+      const m = (await store.listMaintenance()).find((x) => x.id === maintCancel[1]);
+      if (!m) return err(404, 'Maintenance not found');
+      if (m.cancelledAt) return json({ maintenance: m });
+      m.cancelledAt = new Date().toISOString();
+      m.endsAt = new Date(Math.min(Date.now(), new Date(m.endsAt).getTime())).toISOString();
+      await store.saveMaintenance(m);
+      await store.audit({ actor: admin.email, action: 'maintenance.cancel', detail: { id: m.id } });
+      await notifySubscribers(env, store, { subject: `OxSteed maintenance cancelled: ${m.title}`, text: m.description || '', componentIds: m.componentIds, ref: m.id, isMaintenance: true }, fetchFn);
+      return json({ maintenance: m });
+    }
     return err(404, 'Unknown admin route');
   }
 
@@ -342,11 +546,14 @@ export default {
     const store = makeStore(env);
     ctx.waitUntil((async () => {
       const components = await runProbes(env, store);
+      await store.prune();
       await maintenanceNotifications(env, store);
       const major = components.filter((c) => c.state === 'major_outage');
       if (major.length) {
         const open = (await store.listIncidents()).filter((i) => i.status !== 'resolved');
-        if (!open.some((i) => i.autoDraft)) {
+        const majorIds = major.map((c) => c.id).sort().join(',');
+        if (!open.some((i) => i.autoDraft
+          && [...(i.componentIds || [])].sort().join(',') === majorIds)) {
           await store.saveIncident({
             id: randomToken(9), title: `Major outage: ${major.map((c) => c.name).join(', ')}`,
             status: 'investigating', severity: 'major', autoDraft: true,
@@ -365,6 +572,7 @@ export default {
 export async function maintenanceNotifications(env, store, now = new Date(), fetchFn = fetch) {
   if (isPreview(env)) return;
   for (const m of await store.listMaintenance()) {
+    if (m.cancelledAt) continue;
     m.notified = m.notified || {};
     const phases = [
       ['before24h', new Date(m.startsAt) - now <= 24 * 3600 * 1000 && now < new Date(m.startsAt)],
