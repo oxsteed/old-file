@@ -142,7 +142,9 @@ async function eraseUser(client, userId) {
   const { rowCount: users } = await client.query(
     `UPDATE users SET first_name = 'Deleted', last_name = 'User', username = NULL, bio = NULL, profile_photo_url = NULL,
             phone = NULL, phone_number = NULL, phone_e164 = NULL, zip_code = NULL,
+            phone_encrypted = NULL, phone_blind_index = NULL,
             email = 'erased+' || id::text || '@invalid.oxsteed.com',
+            email_encrypted = NULL, email_blind_index = NULL,
             pseudonymized_at = NOW(), deleted_at = COALESCE(deleted_at, NOW())
       WHERE id = $1`,
     [userId]

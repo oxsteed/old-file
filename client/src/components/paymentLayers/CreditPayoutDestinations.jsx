@@ -12,7 +12,7 @@ const EMPTY_FORM = { country_code: '', currency_code: '', holder_name: '', bank_
  * their own name, verify it (two micro-deposits or a one-time code sent in a
  * bank transfer reference), see the cooling-off date, and remove it.
  */
-export default function CreditPayoutDestinations({ destinations, coolingOffDays, defaultCountry, defaultCurrency, onChange }) {
+export default function CreditPayoutDestinations({ destinations, coolingOffDays, defaultCountry, defaultCurrency, onChange, loadError = false }) {
   const { t, i18n } = useTranslation();
   const [form, setForm] = useState(null);
   const [verifying, setVerifying] = useState(null);
@@ -72,7 +72,7 @@ export default function CreditPayoutDestinations({ destinations, coolingOffDays,
     <div className="ox-licence-block" aria-labelledby="payout-destinations-h">
       <h3 id="payout-destinations-h">{t('paymentRail.destinations.title')}</h3>
       <p className="ox-licence-copy">{t('paymentRail.destinations.intro', { days: coolingOffDays })}</p>
-      {destinations.length === 0 && <p className="ox-licence-copy" role="status">{t('paymentRail.destinations.none')}</p>}
+      {destinations.length === 0 && !loadError && <p className="ox-licence-copy" role="status">{t('paymentRail.destinations.none')}</p>}
       <ul className="ox-licence-list">
         {destinations.map((d) => (
           <li key={d.id}>

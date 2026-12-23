@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Plus, Users, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { createCommunitySuggestion, getCommunities, getMyCommunitySuggestions } from '../../api/media';
 import { useAuth } from '../../context/AuthContext';
 import { useMediaGuestGate } from './MediaGuestGate';
+import SectionLoadError from '../../components/SectionLoadError';
 
 export default function MediaCommunitiesPage() {
   const { t } = useTranslation();
@@ -19,12 +20,24 @@ export default function MediaCommunitiesPage() {
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    Promise.all([
-      getCommunities().then(d => setCommunities(d.communities || [])),
-      user ? getMyCommunitySuggestions().then(d => setSuggestions(d.suggestions || [])).catch(() => {}) : Promise.resolve(),
-    ]).catch(() => {}).finally(() => setLoading(false));
+  // D-3083: communities and my suggestions settle independently.
+  // Failure is named with retry and keeps stale rows; it never
+  // renders as no Spaces or no suggestions.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const markSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: true }));
+  const clearSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: false }));
+  const loadCommunities = useCallback(async () => {
+    try { const d = await getCommunities(); setCommunities(d.communities || []); clearSectionError('communities'); }
+    catch { markSectionError('communities'); }
+  }, []);
+  const loadSuggestions = useCallback(async () => {
+    if (!user) return;
+    try { const d = await getMyCommunitySuggestions(); setSuggestions(d.suggestions || []); clearSectionError('suggestions'); }
+    catch { markSectionError('suggestions'); }
   }, [user]);
+  useEffect(() => {
+    Promise.allSettled([loadCommunities(), loadSuggestions()]).finally(() => setLoading(false));
+  }, [loadCommunities, loadSuggestions]);
 
   const updateSuggestion = (field) => (event) => setSuggestion(current => ({ ...current, [field]: event.target.value }));
   const openSuggestion = () => {
@@ -41,8 +54,8 @@ export default function MediaCommunitiesPage() {
       setSuggestion({ title: '', geo_scope: '', category: 'general', description: '' });
       setSuggestOpen(false);
       setSuggestionMessage(t('media.spaces.suggestionSubmitted', { defaultValue: 'Space suggestion submitted for review.' }));
-    } catch (err) {
-      setSuggestionError(err.response?.data?.error || t('media.spaces.suggestionError', { defaultValue: 'We could not submit that suggestion.' }));
+    } catch {
+      setSuggestionError(t('media.spaces.suggestionError'));
     } finally { setSubmitting(false); }
   };
 
@@ -70,6 +83,7 @@ export default function MediaCommunitiesPage() {
           </form>
         </div>
       )}
+      {sectionErrors.communities && <SectionLoadError compact onRetry={loadCommunities} />}
       {communities.map(c => (
         <Link key={c.id} to={`/media/communities/${encodeURIComponent(c.slug)}`} className="media-community-card">
           <span className="media-community-card-icon"><Users size={19} aria-hidden="true" /></span>
@@ -80,9 +94,10 @@ export default function MediaCommunitiesPage() {
           </span>
         </Link>
       ))}
-      {!communities.length && (
+      {!communities.length && !sectionErrors.communities && (
         <p className="media-empty">{t('media.spaces.emptyHeading')}</p>
       )}
+      {user && sectionErrors.suggestions && <SectionLoadError compact onRetry={loadSuggestions} />}
       {user && suggestions.length > 0 && <section className="media-space-suggestions" aria-labelledby="media-my-space-suggestions"><h2 id="media-my-space-suggestions">Your suggestions</h2>{suggestions.map(item => <article key={item.id} className="media-community-card media-space-suggestion-row"><span className="media-community-card-body"><strong>{item.title}</strong><small>{item.geo_scope} · {item.category}</small>{item.review_note && <small>{item.review_note}</small>}</span><span className={`media-space-status media-space-status-${item.status}`}>{item.status}</span></article>)}</section>}
     </div>
   );

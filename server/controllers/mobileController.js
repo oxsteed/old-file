@@ -26,6 +26,7 @@ const {
 const logger = require('../utils/logger');
 const { publicToolGateSql } = require('../utils/toolRentalVisibility');
 const { hashPushToken, encryptPushToken } = require('../security/usableSecrets');
+const { userContactColumns } = require('../security/contactFields');
 const accessService = require('../services/access/accessService');
 const accessFlags = require('../services/access/flags');
 const { isHelperActor } = require('../middleware/requireAccess');
@@ -1087,9 +1088,14 @@ exports.updateMobileProfile = async (req, res, next) => {
       }
     }
 
+    // D-3100: a supplied phone dual-writes ciphertext + blind index;
+    // an omitted phone keeps the existing representations.
+    const contact = phone ? userContactColumns(req.user.id, { phone }) : null;
     const { rows: [updated] } = await client.query(
       `UPDATE users
           SET phone = CASE WHEN $1::text IS NULL THEN phone ELSE $1 END,
+              phone_encrypted = CASE WHEN $1::text IS NULL THEN phone_encrypted ELSE $9 END,
+              phone_blind_index = CASE WHEN $1::text IS NULL THEN phone_blind_index ELSE $10 END,
               preferred_language = CASE WHEN $2::text IS NULL THEN preferred_language ELSE $2 END,
               country = CASE WHEN $3::text IS NULL THEN country ELSE $3 END,
               address_line1 = CASE WHEN $4::text IS NULL THEN address_line1 ELSE $4 END,
@@ -1100,7 +1106,7 @@ exports.updateMobileProfile = async (req, res, next) => {
         WHERE id = $8
         RETURNING *`,
       [
-        phone === undefined ? null : phone,
+        contact ? contact.phone : null,
         preferredLanguage === undefined ? null : preferredLanguage,
         country === undefined ? null : country,
         addressLine1 === undefined ? null : addressLine1,
@@ -1108,6 +1114,8 @@ exports.updateMobileProfile = async (req, res, next) => {
         state === undefined ? null : state,
         zip === undefined ? null : zip,
         req.user.id,
+        contact ? contact.phone_encrypted : null,
+        contact ? contact.phone_blind_index : null,
       ]
     );
     if (!updated) {

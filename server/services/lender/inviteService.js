@@ -9,6 +9,7 @@ const AppError = require('../../utils/appError');
 const { assertDistinctAdmins } = require('./dualApproval');
 const { recordLenderAudit } = require('./audit');
 const { withdrawOpenDraftsForGrant } = require('../access/grantReconciliation');
+const { generateUserId, userContactColumns } = require('../../security/contactFields');
 
 const SECRET = process.env.OTP_HMAC_SECRET || process.env.JWT_SECRET
   || (process.env.NODE_ENV === 'production' ? null : 'development-only-lender-invitation-secret');
@@ -268,14 +269,17 @@ async function acceptInvitation({ email, proof, verificationCode, userId = null,
         err.code = 'validation_failed';
         throw err;
       }
+      const contact = userContactColumns(generateUserId(), { email: normalized });
       const inserted = await client.query(
         `INSERT INTO users (email, password_hash, first_name, last_name, role, email_verified,
            age_confirmed, terms_accepted_at, terms_version, onboarding_status, onboarding_completed,
            profile_completed, tier_selected, terms_accepted, contact_completed, membership_tier,
-           trial_started_at, trial_ends_at, default_mode, country, preferred_currency, didit_enforcement_required)
-         VALUES ($1,$2,$3,$4,'customer',TRUE,TRUE,NOW(),$5,'onboarding_complete',TRUE,TRUE,TRUE,TRUE,TRUE,'tier1',$6,$7,'customer',$8,$9,TRUE)
+           trial_started_at, trial_ends_at, default_mode, country, preferred_currency, didit_enforcement_required,
+           id, email_encrypted, email_blind_index)
+         VALUES ($1,$2,$3,$4,'customer',TRUE,TRUE,NOW(),$5,'onboarding_complete',TRUE,TRUE,TRUE,TRUE,TRUE,'tier1',$6,$7,'customer',$8,$9,TRUE,$10,$11,$12)
          RETURNING *`,
-        [normalized, passwordHash, firstName, lastName, TERMS_CONFIG?.terms_of_service?.version || '2026-03-20', trial_started_at, trial_ends_at, account.country || 'US', account.preferredCurrency || 'USD'],
+        [contact.email, passwordHash, firstName, lastName, TERMS_CONFIG?.terms_of_service?.version || '2026-03-20', trial_started_at, trial_ends_at, account.country || 'US', account.preferredCurrency || 'USD',
+          contact.id, contact.email_encrypted, contact.email_blind_index],
       );
       user = inserted.rows[0];
       created = true;

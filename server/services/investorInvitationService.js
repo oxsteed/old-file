@@ -10,6 +10,7 @@ const { trialDefaults } = require('../utils/trial');
 const { isSignupPasswordValid } = require('../utils/signupValidation');
 const { TERMS_CONFIG } = require('../constants/termsConfig');
 const { mintInvestorInviteGrants } = require('./access/inviteAutoGrant');
+const { generateUserId, userContactColumns } = require('../security/contactFields');
 const accessService = require('./access/accessService');
 const { logAdminAction } = require('./auditService');
 
@@ -295,14 +296,20 @@ async function acceptInvitation({ email, proof, verificationCode, userId = null,
       const firstName = String(account.firstName || '').trim();
       const lastName = String(account.lastName || '').trim();
       if (!firstName || !lastName) { const err = new Error('First and last name are required.'); err.statusCode = 400; err.code = 'validation_failed'; throw err; }
+      const contact = userContactColumns(generateUserId(), {
+        email: normalized, phone: account.phone || null,
+      });
       const inserted = await client.query(
         `INSERT INTO users (email, password_hash, first_name, last_name, phone, role, email_verified,
            age_confirmed, terms_accepted_at, terms_version, onboarding_status, onboarding_completed,
            profile_completed, tier_selected, terms_accepted, contact_completed, membership_tier,
-           trial_started_at, trial_ends_at, default_mode, country, preferred_currency)
-         VALUES ($1,$2,$3,$4,$5,'customer',TRUE,TRUE,NOW(),$6,'onboarding_complete',TRUE,TRUE,TRUE,TRUE,TRUE,'tier1',$7,$8,'customer',$9,$10)
+           trial_started_at, trial_ends_at, default_mode, country, preferred_currency,
+           id, email_encrypted, email_blind_index, phone_encrypted, phone_blind_index)
+         VALUES ($1,$2,$3,$4,$5,'customer',TRUE,TRUE,NOW(),$6,'onboarding_complete',TRUE,TRUE,TRUE,TRUE,TRUE,'tier1',$7,$8,'customer',$9,$10,$11,$12,$13,$14,$15)
          RETURNING *`,
-        [normalized, passwordHash, firstName, lastName, account.phone || null, TERMS_CONFIG?.terms_of_service?.version || '2026-03-20', trial_started_at, trial_ends_at, account.country || 'US', account.preferredCurrency || 'USD'],
+        [contact.email, passwordHash, firstName, lastName, contact.phone, TERMS_CONFIG?.terms_of_service?.version || '2026-03-20', trial_started_at, trial_ends_at, account.country || 'US', account.preferredCurrency || 'USD',
+          contact.id, contact.email_encrypted, contact.email_blind_index,
+          contact.phone_encrypted, contact.phone_blind_index],
       );
       user = inserted.rows[0];
     }
