@@ -121,7 +121,13 @@ function stripeEarnInputs({ job, payment }) {
     // The captured charge is already the cash remainder after bonus
     // tender (and fee-funded promo/referral discounts), so it IS
     // the eligible base; subtracting bonus again would double-count.
-    eligibleBaseMinor: capturedMinor,
+    // Batch C classifier pin: card earns, bonus/promo never do.
+    eligibleBaseMinor: require('./cashbackTenderBase').tendersEligibleMinor([
+      { kind: 'card', amountMinor: capturedMinor },
+      { kind: 'bonus', amountMinor: bonusPaidMinor },
+      { kind: 'promo', amountMinor: intOrNull(meta.promo_discount_cents) || 0 },
+      { kind: 'manual', amountMinor: intOrNull(meta.manual_paid_minor) || 0, verified: false },
+    ]),
   };
 }
 function creditEarnInputs({ job, payment }) {
@@ -145,7 +151,12 @@ function creditEarnInputs({ job, payment }) {
     // The hold captured only the cash remainder; the bonus portion
     // was topped up to the helper, so helper net is gross minus
     // fee and the eligible base is the cash remainder itself.
-    eligibleBaseMinor: capturedMinor,
+    // Par Credit earns in full; a stated below-par share would
+    // earn only pro-rata through the shared classifier.
+    eligibleBaseMinor: require('./cashbackTenderBase').tendersEligibleMinor([
+      { kind: 'credit', amountMinor: capturedMinor, parBps: intOrNull(payment.credit_par_bps) },
+      { kind: 'bonus', amountMinor: bonusPaidMinor },
+    ]),
     helperNetMinor: Math.max(0, capturedMinor + bonusPaidMinor - commissionMinor),
   };
 }

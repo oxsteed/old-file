@@ -12,6 +12,7 @@ const CHECKS = [
   { key: 'credit', labelKey: 'statusPage.checkCreditLabel', descKey: 'statusPage.checkCreditDesc', url: '/api/health/probes/credit', critical: false },
   { key: 'verify', labelKey: 'statusPage.checkVerifyLabel', descKey: 'statusPage.checkVerifyDesc', url: '/api/health/probes/verify', critical: false },
   { key: 'search', labelKey: 'statusPage.checkSearchLabel', descKey: 'statusPage.checkSearchDesc', url: '/api/health/probes/search-maps', critical: false },
+  { key: 'disk', labelKey: 'statusPage.checkDiskLabel', descKey: 'statusPage.checkDiskDesc', url: '/api/health/probes/disk', critical: false },
 ];
 
 const STATUS_META = {
@@ -27,6 +28,7 @@ function classifyResult(response, payload) {
   // Payload truth first: unknown stays unknown, never green, never outage.
   if (status === 'unknown') return 'unknown';
   if (status === 'degraded') return 'degraded';
+  if (status === 'critical') return 'outage';
   if (!response.ok) return response.status >= 500 ? 'outage' : 'degraded';
   if (status === 'ok' || status === 'healthy' || status === 'operational') return 'operational';
   return 'unknown';
