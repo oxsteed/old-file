@@ -47,6 +47,7 @@ import {
   Zap,
 } from 'lucide-react';
 import EmptyState from '../components/EmptyState';
+import SectionLoadError from '../components/SectionLoadError';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
 import { useAuth } from '../context/AuthContext';
@@ -3913,6 +3914,21 @@ export default function LearnModePage() {
   const [remoteCatalog, setRemoteCatalog] = useState(null); // { guides: [...] } from /api/learn/guides
   const [productLinks,  setProductLinks]  = useState([]);   // admin-managed link overrides
   const [inHouseMatches, setInHouseMatches] = useState({}); // tool name -> in-house product match (expanded guide)
+  // D-3020: secondary reads fail named by section. A failed read keeps
+  // stale rows, suppresses its false-empty state, and retries the exact
+  // fetch through the shared SectionLoadError notice.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const markSectionError = useCallback((section) => {
+    setSectionErrors((prev) => (prev[section] ? prev : { ...prev, [section]: true }));
+  }, []);
+  const clearSectionError = useCallback((section) => {
+    setSectionErrors((prev) => {
+      if (!prev[section]) return prev;
+      const next = { ...prev };
+      delete next[section];
+      return next;
+    });
+  }, []);
 
   // App banner (Priority 13)
   const [showAppBanner, setShowAppBanner] = useState(false);
@@ -4035,55 +4051,84 @@ export default function LearnModePage() {
     if (!dismissed && window.innerWidth < 768) setShowAppBanner(true);
   }, []);
 
-  // Fetch guide stats for social proof (Priority 8), public, no auth needed
-  useEffect(() => {
-    api.get('/learn/stats')
-      .then(({ data }) => { if (data.stats) setGuideStats(data.stats); })
-      .catch(() => {});
-  }, []);
+  // Fetch guide stats for social proof (Priority 8), public, no auth needed.
+  // D-3020: failure is named; stale counts stay and no false zero renders.
+  const loadGuideStats = useCallback(async () => {
+    try {
+      const { data } = await api.get('/learn/stats');
+      if (data.stats) setGuideStats(data.stats);
+      clearSectionError('stats');
+    } catch {
+      markSectionError('stats');
+    }
+  }, [clearSectionError, markSectionError]);
+  useEffect(() => { loadGuideStats(); }, [loadGuideStats]);
 
   // Fetch canonical guide catalog so web + native stay in sync.
   // We merge it into the local GUIDES dataset to preserve web-only fields
-  // like tips, gradients, and deep links.
-  useEffect(() => {
-    api.get('/learn/guides')
-      .then(({ data }) => {
-        if (Array.isArray(data.guides) && data.guides.length) setRemoteCatalog(data.guides);
-      })
-      .catch(() => {});
-  }, []);
+  // like tips, gradients, and deep links. A failed catalog read keeps the
+  // local or stale catalog visible under a named warning, never as proof
+  // that the local copy is current.
+  const loadCatalog = useCallback(async () => {
+    try {
+      const { data } = await api.get('/learn/guides');
+      if (Array.isArray(data.guides) && data.guides.length) setRemoteCatalog(data.guides);
+      clearSectionError('catalog');
+    } catch {
+      markSectionError('catalog');
+    }
+  }, [clearSectionError, markSectionError]);
+  useEffect(() => { loadCatalog(); }, [loadCatalog]);
 
-  // Fetch admin-managed product link overrides.
-  // Fails open (empty array) when the endpoint or table isn't yet deployed.
-  useEffect(() => {
-    api.get('/learn/product-links')
-      .then(({ data }) => {
-        if (Array.isArray(data.products) && data.products.length) setProductLinks(data.products);
-      })
-      .catch(() => {});
-  }, []);
+  // Fetch admin-managed product link overrides. Failure keeps stale
+  // overrides and warns; it never reads as no overrides configured.
+  const loadProductLinks = useCallback(async () => {
+    try {
+      const { data } = await api.get('/learn/product-links');
+      if (Array.isArray(data.products) && data.products.length) setProductLinks(data.products);
+      clearSectionError('productLinks');
+    } catch {
+      markSectionError('productLinks');
+    }
+  }, [clearSectionError, markSectionError]);
+  useEffect(() => { loadProductLinks(); }, [loadProductLinks]);
 
-  // Fetch earned badges (authenticated only)
-  useEffect(() => {
-    if (!user) return;
-    api.get('/learn/badges')
-      .then(({ data }) => { if (Array.isArray(data.badges)) setBadges(data.badges.map((b) => b.category)); })
-      .catch(() => {});
-  }, [user]);
+  // Fetch earned badges (authenticated only). Failure keeps stale badges.
+  const loadBadges = useCallback(async () => {
+    if (!user) { clearSectionError('badges'); return; }
+    try {
+      const { data } = await api.get('/learn/badges');
+      if (Array.isArray(data.badges)) setBadges(data.badges.map((b) => b.category));
+      clearSectionError('badges');
+    } catch {
+      markSectionError('badges');
+    }
+  }, [user, clearSectionError, markSectionError]);
+  useEffect(() => { loadBadges(); }, [loadBadges]);
 
   // G-24: fetch programs (public) and the signed-in user's enrollments.
-  useEffect(() => {
-    api.get('/learn/programs')
-      .then(({ data }) => { if (Array.isArray(data.programs)) setPrograms(data.programs); })
-      .catch(() => {});
-  }, []);
+  const loadPrograms = useCallback(async () => {
+    try {
+      const { data } = await api.get('/learn/programs');
+      if (Array.isArray(data.programs)) setPrograms(data.programs);
+      clearSectionError('programs');
+    } catch {
+      markSectionError('programs');
+    }
+  }, [clearSectionError, markSectionError]);
+  useEffect(() => { loadPrograms(); }, [loadPrograms]);
 
-  useEffect(() => {
-    if (!user) { setEnrollments([]); return; }
-    api.get('/learn/enrollments/mine')
-      .then(({ data }) => { if (Array.isArray(data.enrollments)) setEnrollments(data.enrollments); })
-      .catch(() => {});
-  }, [user]);
+  const loadEnrollments = useCallback(async () => {
+    if (!user) { setEnrollments([]); clearSectionError('enrollments'); return; }
+    try {
+      const { data } = await api.get('/learn/enrollments/mine');
+      if (Array.isArray(data.enrollments)) setEnrollments(data.enrollments);
+      clearSectionError('enrollments');
+    } catch {
+      markSectionError('enrollments');
+    }
+  }, [user, clearSectionError, markSectionError]);
+  useEffect(() => { loadEnrollments(); }, [loadEnrollments]);
 
   // Group 16 Slice 8a (801-805): load the learner's goal, path, baseline,
   // and language availability for the Start learning section.
@@ -4120,7 +4165,7 @@ export default function LearnModePage() {
       setLanguagesSaved(true);
       await loadLearnerState();
     } catch (err) {
-      setLearnerError(err?.response?.data?.error || t('learn.startLearning.languagesError'));
+      setLearnerError(t('learn.startLearning.languagesError'));
     } finally {
       setLanguagesBusy(false);
     }
@@ -4141,6 +4186,7 @@ export default function LearnModePage() {
   const [practiceError, setPracticeError] = useState('');
   const [practiceOpenId, setPracticeOpenId] = useState(null);
   const [practiceDetail, setPracticeDetail] = useState({});
+  const [practiceDetailErrors, setPracticeDetailErrors] = useState({});
   const [revisionReason, setRevisionReason] = useState({});
   const [revisionBody, setRevisionBody] = useState({});
   const [revisionLink, setRevisionLink] = useState({});
@@ -4181,8 +4227,15 @@ export default function LearnModePage() {
     try {
       const res = await api.get(`/learn/learner/practice/${submissionId}`);
       setPracticeDetail((prev) => ({ ...prev, [submissionId]: res.data?.submission || null }));
+      setPracticeDetailErrors((prev) => {
+        if (!prev[submissionId]) return prev;
+        const next = { ...prev };
+        delete next[submissionId];
+        return next;
+      });
     } catch {
-      setPracticeDetail((prev) => ({ ...prev, [submissionId]: null }));
+      // D-3021: keep any stale detail; failure never reads as no detail.
+      setPracticeDetailErrors((prev) => ({ ...prev, [submissionId]: true }));
     }
   }, []);
 
@@ -4214,7 +4267,7 @@ export default function LearnModePage() {
       setPracticeFile(null);
       await loadTraining();
     } catch (err) {
-      setPracticeError(err?.response?.data?.error || t('learn.completeTraining.practiceError'));
+      setPracticeError(t('learn.completeTraining.practiceError'));
     } finally {
       setPracticeBusy(false);
     }
@@ -4240,7 +4293,7 @@ export default function LearnModePage() {
       setRevisionReason((prev) => ({ ...prev, [submissionId]: '' }));
       await loadPracticeDetail(submissionId);
     } catch (err) {
-      setRevisionError(err?.response?.data?.error || t('learn.completeTraining.revisionError'));
+      setRevisionError(t('learn.completeTraining.revisionError'));
     } finally {
       setRevisionBusy(null);
     }
@@ -4261,7 +4314,7 @@ export default function LearnModePage() {
       setRevisionLink((prev) => ({ ...prev, [submissionId]: '' }));
       await Promise.all([loadPracticeDetail(submissionId), loadTraining()]);
     } catch (err) {
-      setRevisionError(err?.response?.data?.error || t('learn.completeTraining.revisionError'));
+      setRevisionError(t('learn.completeTraining.revisionError'));
     } finally {
       setRevisionBusy(null);
     }
@@ -4274,7 +4327,7 @@ export default function LearnModePage() {
       await api.post(`/learn/learner/practice/revision-requests/${requestId}/withdraw`);
       await loadPracticeDetail(submissionId);
     } catch (err) {
-      setRevisionError(err?.response?.data?.error || t('learn.completeTraining.revisionError'));
+      setRevisionError(t('learn.completeTraining.revisionError'));
     } finally {
       setRevisionBusy(null);
     }
@@ -4375,7 +4428,7 @@ export default function LearnModePage() {
         api.get('/learn/learner/mentors/matches/as-mentor'),
         api.get('/learn/learner/mentors/feedback'),
         api.get('/learn/learner/mentors/feedback/sent'),
-        api.get('/learn/learner/mentors/profile/mine').catch(() => ({ data: { mentor: null } })),
+        api.get('/learn/learner/mentors/profile/mine').catch(() => null),
       ]);
       setMentoring({
         suggested: suggestedRes.data?.mentors || [],
@@ -4385,14 +4438,22 @@ export default function LearnModePage() {
         inbox: inboxRes.data?.feedback || [],
         sent: sentRes.data?.feedback || [],
       });
-      const profile = profileRes.data?.mentor || null;
+      // D-3021: a failed profile read is unknown, not no profile. Keep
+      // the stale form values and approval state, warn with retry, and
+      // block saving over a profile that could not be read.
+      if (!profileRes) {
+        markSectionError('mentorProfile');
+      } else {
+        clearSectionError('mentorProfile');
+      }
+      const profile = profileRes?.data?.mentor || null;
       if (profile) {
         setProfileBio(profile.bio || '');
         setProfileSkills((profile.skills || []).join(', '));
         setProfileCategories((profile.categories || []).join(', '));
         setProfileActive(profile.isActive !== false);
         setProfileApproval(profile.approvalStatus || '');
-      } else {
+      } else if (profileRes) {
         setProfileApproval('');
       }
       setMentoringError('');
@@ -4401,7 +4462,7 @@ export default function LearnModePage() {
     } finally {
       setMentoringLoading(false);
     }
-  }, [user, t]);
+  }, [user, t, clearSectionError, markSectionError]);
 
   useEffect(() => { loadMentoring(); }, [loadMentoring]);
 
@@ -4428,7 +4489,7 @@ export default function LearnModePage() {
       setProfileSaved(true);
       loadMentoring();
     } catch (err) {
-      setProfileError(err?.response?.data?.error || t('learn.getMentoring.profileError'));
+      setProfileError(t('learn.getMentoring.profileError'));
     } finally {
       setProfileBusy(false);
     }
@@ -4467,7 +4528,7 @@ export default function LearnModePage() {
       await handleConsentPreview(mentorId);
       loadMentoring();
     } catch (err) {
-      setConsentError(err?.response?.data?.error || t('learn.getMentoring.consentError'));
+      setConsentError(t('learn.getMentoring.consentError'));
     } finally {
       setConsentBusy(null);
     }
@@ -4481,7 +4542,7 @@ export default function LearnModePage() {
       await handleConsentPreview(mentorId);
       loadMentoring();
     } catch (err) {
-      setConsentError(err?.response?.data?.error || t('learn.getMentoring.consentError'));
+      setConsentError(t('learn.getMentoring.consentError'));
     } finally {
       setConsentBusy(null);
     }
@@ -4494,7 +4555,7 @@ export default function LearnModePage() {
       await api.post(`/learn/learner/mentors/${mentorId}/matches`);
       loadMentoring();
     } catch (err) {
-      setConsentError(err?.response?.data?.error || t('learn.getMentoring.matchError'));
+      setConsentError(t('learn.getMentoring.matchError'));
     } finally {
       setConsentBusy(null);
     }
@@ -4512,7 +4573,7 @@ export default function LearnModePage() {
       });
       loadMentoring();
     } catch (err) {
-      setSessionError(err?.response?.data?.error || t('learn.getMentoring.sessionError'));
+      setSessionError(t('learn.getMentoring.sessionError'));
     } finally {
       setSessionBusy(null);
     }
@@ -4525,7 +4586,7 @@ export default function LearnModePage() {
       await api.post(`/learn/learner/mentors/sessions/${sessionId}/complete`);
       loadMentoring();
     } catch (err) {
-      setSessionError(err?.response?.data?.error || t('learn.getMentoring.sessionError'));
+      setSessionError(t('learn.getMentoring.sessionError'));
     } finally {
       setSessionBusy(null);
     }
@@ -4540,7 +4601,7 @@ export default function LearnModePage() {
       });
       loadMentoring();
     } catch (err) {
-      setSessionError(err?.response?.data?.error || t('learn.getMentoring.sessionError'));
+      setSessionError(t('learn.getMentoring.sessionError'));
     } finally {
       setSessionBusy(null);
     }
@@ -4562,7 +4623,7 @@ export default function LearnModePage() {
       setFeedbackRevision((prev) => ({ ...prev, [key]: '' }));
       loadMentoring();
     } catch (err) {
-      setFeedbackError(err?.response?.data?.error || t('learn.getMentoring.feedbackError'));
+      setFeedbackError(t('learn.getMentoring.feedbackError'));
     } finally {
       setFeedbackBusy(null);
     }
@@ -4608,7 +4669,7 @@ export default function LearnModePage() {
       }
       loadMentoring();
     } catch (err) {
-      setReassignError(err?.response?.data?.error || t('learn.getMentoring.reassignError'));
+      setReassignError(t('learn.getMentoring.reassignError'));
     } finally {
       setReassignBusy(null);
     }
@@ -4673,7 +4734,7 @@ export default function LearnModePage() {
       setRequestAssessor('');
       loadAssessments();
     } catch (err) {
-      setRequestError(err?.response?.data?.error || t('learn.assessSkills.requestError'));
+      setRequestError(t('learn.assessSkills.requestError'));
     } finally {
       setRequestBusy(false);
     }
@@ -4710,7 +4771,7 @@ export default function LearnModePage() {
       setDecisionNote((prev) => ({ ...prev, [assessmentId]: '' }));
       loadAssessments();
     } catch (err) {
-      setDecisionError(err?.response?.data?.error || t('learn.assessSkills.decisionError'));
+      setDecisionError(t('learn.assessSkills.decisionError'));
     } finally {
       setDecisionBusy(null);
     }
@@ -4726,7 +4787,7 @@ export default function LearnModePage() {
       setDeclineReason((prev) => ({ ...prev, [assessmentId]: '' }));
       loadAssessments();
     } catch (err) {
-      setDecisionError(err?.response?.data?.error || t('learn.assessSkills.decisionError'));
+      setDecisionError(t('learn.assessSkills.decisionError'));
     } finally {
       setAssessActionBusy(null);
     }
@@ -4764,7 +4825,7 @@ export default function LearnModePage() {
       setReRequestAssessor((prev) => ({ ...prev, [assessmentId]: '' }));
       loadAssessments();
     } catch (err) {
-      setReRequestError(err?.response?.data?.error || t('learn.assessSkills.reRequestError'));
+      setReRequestError(t('learn.assessSkills.reRequestError'));
     } finally {
       setReRequestBusy(null);
     }
@@ -4780,7 +4841,7 @@ export default function LearnModePage() {
       setAppealReason((prev) => ({ ...prev, [assessmentId]: '' }));
       loadAssessments();
     } catch (err) {
-      setAppealError(err?.response?.data?.error || t('learn.assessSkills.appealError'));
+      setAppealError(t('learn.assessSkills.appealError'));
     } finally {
       setAppealBusy(null);
     }
@@ -4884,7 +4945,7 @@ export default function LearnModePage() {
       setOppPage(1);
       loadOpportunities(1);
     } catch (err) {
-      setOppsError(err?.response?.data?.error || t('learn.findOpportunities.saveError'));
+      setOppsError(t('learn.findOpportunities.saveError'));
     } finally {
       setOppFiltersBusy(false);
     }
@@ -4946,7 +5007,7 @@ export default function LearnModePage() {
       setRemindNote('');
       loadOpportunities();
     } catch (err) {
-      setOppsError(err?.response?.data?.error || t('learn.findOpportunities.saveError'));
+      setOppsError(t('learn.findOpportunities.saveError'));
     } finally {
       setRemindBusy(false);
     }
@@ -5041,7 +5102,7 @@ export default function LearnModePage() {
       setGoalDate('');
       loadGrowth();
     } catch (err) {
-      setGrowthError(err?.response?.data?.error || t('learn.planGrowth.saveError'));
+      setGrowthError(t('learn.planGrowth.saveError'));
     } finally {
       setGrowthGoalBusy(false);
     }
@@ -5077,7 +5138,7 @@ export default function LearnModePage() {
       setEquipNote('');
       loadGrowth();
     } catch (err) {
-      setGrowthError(err?.response?.data?.error || t('learn.planGrowth.saveError'));
+      setGrowthError(t('learn.planGrowth.saveError'));
     } finally {
       setEquipBusy(false);
     }
@@ -5093,7 +5154,7 @@ export default function LearnModePage() {
       setEquipEditSaved('');
       loadGrowth();
     } catch (err) {
-      setGrowthError(err?.response?.data?.error || t('learn.planGrowth.saveError'));
+      setGrowthError(t('learn.planGrowth.saveError'));
     } finally {
       setEquipBusyId(null);
     }
@@ -5123,7 +5184,7 @@ export default function LearnModePage() {
       setPlanDate('');
       loadGrowth();
     } catch (err) {
-      setGrowthError(err?.response?.data?.error || t('learn.planGrowth.saveError'));
+      setGrowthError(t('learn.planGrowth.saveError'));
     } finally {
       setPlanBusy(false);
     }
@@ -5150,7 +5211,7 @@ export default function LearnModePage() {
       setStepLabel('');
       loadGrowth();
     } catch (err) {
-      setGrowthError(err?.response?.data?.error || t('learn.planGrowth.saveError'));
+      setGrowthError(t('learn.planGrowth.saveError'));
     } finally {
       setStepBusy(false);
     }
@@ -5200,6 +5261,8 @@ export default function LearnModePage() {
   // G16-B8: the learner's result links per application, loaded with
   // the handoffs so the list (and each URL as text) renders below.
   const [resultLinks, setResultLinks] = useState({});
+  const [resultLinkErrors, setResultLinkErrors] = useState({});
+  const [assignmentErrors, setAssignmentErrors] = useState({});
   const [resultLinkRevokeBusy, setResultLinkRevokeBusy] = useState(null);
   const [assignmentBusy, setAssignmentBusy] = useState(null);
   const [assignmentItemLabel, setAssignmentItemLabel] = useState('');
@@ -5221,15 +5284,19 @@ export default function LearnModePage() {
       // G16-B8: load each handoff's result links alongside it, so the
       // list renders without a second user action.
       const linksByApp = {};
+      const linkErrors = {};
       await Promise.all((res.data?.handoffs || []).map(async (h) => {
         try {
           const linksRes = await api.get(`/learn/learner/applications/${h.applicationId}/result-links`);
           linksByApp[h.applicationId] = linksRes.data?.links || [];
         } catch {
-          linksByApp[h.applicationId] = [];
+          // D-3021: failed link read keeps stale links for that
+          // application and warns there; it never reads as no links.
+          linkErrors[h.applicationId] = true;
         }
       }));
-      setResultLinks(linksByApp);
+      setResultLinks((prev) => ({ ...prev, ...linksByApp }));
+      setResultLinkErrors(linkErrors);
       setTransitionError('');
     } catch {
       setTransitionError(t('learn.transitionToWork.loadError'));
@@ -5242,8 +5309,14 @@ export default function LearnModePage() {
     try {
       const res = await api.get(`/learn/learner/applications/${applicationId}/result-links`);
       setResultLinks((prev) => ({ ...prev, [applicationId]: res.data?.links || [] }));
+      setResultLinkErrors((prev) => {
+        if (!prev[applicationId]) return prev;
+        const next = { ...prev };
+        delete next[applicationId];
+        return next;
+      });
     } catch {
-      // Keep the previous list; the error surfaces on the next load.
+      setResultLinkErrors((prev) => ({ ...prev, [applicationId]: true }));
     }
   }, []);
 
@@ -5267,7 +5340,7 @@ export default function LearnModePage() {
       setHandoffAttachPortfolio(false);
       loadTransition();
     } catch (err) {
-      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+      setTransitionError(t('learn.transitionToWork.saveError'));
     } finally {
       setHandoffBusy(false);
     }
@@ -5297,7 +5370,7 @@ export default function LearnModePage() {
       await api.post(`/learn/learner/applications/${handoffId}/retransfer`);
       loadTransition();
     } catch (err) {
-      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+      setTransitionError(t('learn.transitionToWork.saveError'));
     } finally {
       setRetransferBusy(null);
     }
@@ -5318,7 +5391,7 @@ export default function LearnModePage() {
       loadResultLinks(applicationId);
       loadTransition();
     } catch (err) {
-      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+      setTransitionError(t('learn.transitionToWork.saveError'));
     } finally {
       setResultLinkBusy(null);
     }
@@ -5337,7 +5410,7 @@ export default function LearnModePage() {
       await api.post(`/learn/learner/applications/${applicationId}/result-links/${linkId}/revoke`);
       loadResultLinks(applicationId);
     } catch (err) {
-      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+      setTransitionError(t('learn.transitionToWork.saveError'));
     } finally {
       setResultLinkRevokeBusy(null);
     }
@@ -5348,10 +5421,18 @@ export default function LearnModePage() {
       const res = await api.get(`/learn/learner/applications/${applicationId}/first-assignment`);
       const assignment = res.data?.assignment || null;
       setAssignments((prev) => ({ ...prev, [applicationId]: assignment }));
+      setAssignmentErrors((prev) => {
+        if (!prev[applicationId]) return prev;
+        const next = { ...prev };
+        delete next[applicationId];
+        return next;
+      });
       return assignment;
     } catch {
-      setAssignments((prev) => ({ ...prev, [applicationId]: null }));
-      return null;
+      // D-3021: unknown assignment state never offers to open a new
+      // one; stale assignment rows stay and retry reruns this read.
+      setAssignmentErrors((prev) => ({ ...prev, [applicationId]: true }));
+      return undefined;
     }
   }, []);
 
@@ -5362,7 +5443,7 @@ export default function LearnModePage() {
       await loadAssignment(applicationId);
       loadTransition();
     } catch (err) {
-      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+      setTransitionError(t('learn.transitionToWork.saveError'));
     } finally {
       setAssignmentBusy(null);
     }
@@ -5388,7 +5469,7 @@ export default function LearnModePage() {
       setAssignmentItemLabel('');
       await loadAssignment(applicationId);
     } catch (err) {
-      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+      setTransitionError(t('learn.transitionToWork.saveError'));
     } finally {
       setAssignmentItemBusy(false);
     }
@@ -5410,14 +5491,15 @@ export default function LearnModePage() {
   // The learner cannot complete their own check-in; only the mentor
   // confirms it, from this list.
   const loadMentorCheckins = useCallback(async () => {
-    if (!user) return;
+    if (!user) { clearSectionError('mentorCheckins'); return; }
     try {
       const res = await api.get('/learn/learner/mentor/checkins');
       setMentorCheckins(res.data?.checkins || []);
+      clearSectionError('mentorCheckins');
     } catch {
-      setMentorCheckins([]);
+      markSectionError('mentorCheckins');
     }
-  }, [user]);
+  }, [user, clearSectionError, markSectionError]);
 
   useEffect(() => { loadMentorCheckins(); }, [loadMentorCheckins]);
 
@@ -5427,7 +5509,7 @@ export default function LearnModePage() {
       await api.post(`/learn/learner/mentor/checkins/${assignmentId}/confirm`);
       await loadMentorCheckins();
     } catch (err) {
-      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+      setTransitionError(t('learn.transitionToWork.saveError'));
     } finally {
       setMentorCheckinBusy(null);
     }
@@ -5445,7 +5527,7 @@ export default function LearnModePage() {
       setCheckinNote('');
       await loadAssignment(applicationId);
     } catch (err) {
-      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+      setTransitionError(t('learn.transitionToWork.saveError'));
     } finally {
       setCheckinBusy(false);
     }
@@ -5458,7 +5540,7 @@ export default function LearnModePage() {
       await loadAssignment(applicationId);
       loadTransition();
     } catch (err) {
-      setTransitionError(err?.response?.data?.error || t('learn.transitionToWork.saveError'));
+      setTransitionError(t('learn.transitionToWork.saveError'));
     } finally {
       setAssignmentBusy(null);
     }
@@ -5516,7 +5598,9 @@ export default function LearnModePage() {
       setCohortError('');
     } catch {
       setCohortError(t('learn.runCohorts.loadError'));
-      setCohortDetail(null);
+      // Stale detail for this same cohort stays; another cohort's
+      // detail never renders under this one.
+      setCohortDetail((prev) => (prev?.id === cohortId ? prev : null));
     } finally {
       setCohortDetailLoading(false);
     }
@@ -5539,7 +5623,7 @@ export default function LearnModePage() {
       await api.post(`/learn/learner/cohorts/${cohortId}/enroll`);
       await loadCohorts();
     } catch (err) {
-      setCohortError(err?.response?.data?.error || t('learn.runCohorts.saveError'));
+      setCohortError(t('learn.runCohorts.saveError'));
     } finally {
       setCohortBusy(null);
     }
@@ -5556,7 +5640,7 @@ export default function LearnModePage() {
       }
       await loadCohorts();
     } catch (err) {
-      setCohortError(err?.response?.data?.error || t('learn.runCohorts.saveError'));
+      setCohortError(t('learn.runCohorts.saveError'));
     } finally {
       setCohortBusy(null);
     }
@@ -5707,7 +5791,7 @@ export default function LearnModePage() {
       window.URL.revokeObjectURL(url);
       setDownloadSaved(true);
     } catch (err) {
-      setDownloadError(err?.response?.data?.error || t('learn.closeAccess.downloadError'));
+      setDownloadError(t('learn.closeAccess.downloadError'));
     } finally {
       setDownloadBusy(false);
     }
@@ -5725,7 +5809,7 @@ export default function LearnModePage() {
       loadCloseAccess();
       loadTraining();
     } catch (err) {
-      setCorrectionError(err?.response?.data?.error || t('learn.closeAccess.correctionError'));
+      setCorrectionError(t('learn.closeAccess.correctionError'));
     } finally {
       setCorrectionBusy(null);
     }
@@ -5738,7 +5822,7 @@ export default function LearnModePage() {
       await api.post(`/learn/learner/training-corrections/${correctionId}/withdraw`);
       loadCloseAccess();
     } catch (err) {
-      setCorrectionError(err?.response?.data?.error || t('learn.closeAccess.correctionError'));
+      setCorrectionError(t('learn.closeAccess.correctionError'));
     } finally {
       setCorrectionBusy(null);
     }
@@ -5793,7 +5877,7 @@ export default function LearnModePage() {
       setSampleCaption('');
       loadRecordExperience();
     } catch (err) {
-      setRecordError(err?.response?.data?.error || t('learn.recordExperience.saveError'));
+      setRecordError(t('learn.recordExperience.saveError'));
     } finally {
       setSampleBusy(false);
     }
@@ -5824,7 +5908,7 @@ export default function LearnModePage() {
       setPortfolioSummary('');
       loadRecordExperience();
     } catch (err) {
-      setRecordError(err?.response?.data?.error || t('learn.recordExperience.saveError'));
+      setRecordError(t('learn.recordExperience.saveError'));
     } finally {
       setPortfolioBusy(false);
     }
@@ -5870,7 +5954,7 @@ export default function LearnModePage() {
       });
       loadRecordExperience();
     } catch (err) {
-      setRecordError(err?.response?.data?.error || t('learn.recordExperience.saveError'));
+      setRecordError(t('learn.recordExperience.saveError'));
     } finally {
       setPortfolioBusy(false);
     }
@@ -5891,7 +5975,7 @@ export default function LearnModePage() {
       }
       loadRecordExperience();
     } catch (err) {
-      setRecordError(err?.response?.data?.error || t('learn.recordExperience.saveError'));
+      setRecordError(t('learn.recordExperience.saveError'));
     } finally {
       setItemBusy(false);
     }
@@ -5940,7 +6024,7 @@ export default function LearnModePage() {
       setShareSkills([]);
       loadRecordExperience();
     } catch (err) {
-      setRecordError(err?.response?.data?.error || t('learn.recordExperience.saveError'));
+      setRecordError(t('learn.recordExperience.saveError'));
     } finally {
       setShareBusy(false);
     }
@@ -5977,7 +6061,7 @@ export default function LearnModePage() {
       setLinkSkills([]);
       loadRecordExperience();
     } catch (err) {
-      setRecordError(err?.response?.data?.error || t('learn.recordExperience.saveError'));
+      setRecordError(t('learn.recordExperience.saveError'));
     } finally {
       setLinkBusy(false);
     }
@@ -6036,18 +6120,17 @@ export default function LearnModePage() {
     setExitError('');
     try {
       await api.post(`/learn/programs/${slug}/exit`, { reason });
-      const { data } = await api.get('/learn/enrollments/mine');
-      if (Array.isArray(data.enrollments)) setEnrollments(data.enrollments);
+      await loadEnrollments();
       setExitArmed('');
       setExitReason('');
       loadCloseAccess();
       loadCohorts();
     } catch (err) {
-      setExitError(err?.response?.data?.error || t('learnPrograms.exitFailed'));
+      setExitError(t('learnPrograms.exitFailed'));
     } finally {
       setExitBusy(null);
     }
-  }, [exitReason, exitBusy, user, t, loadCloseAccess, loadCohorts]);
+  }, [exitReason, exitBusy, user, t, loadCloseAccess, loadCohorts, loadEnrollments]);
 
   // Cleanup toast timers on unmount
   useEffect(() => () => {
@@ -6055,23 +6138,29 @@ export default function LearnModePage() {
     if (voteErrorTimer.current) clearTimeout(voteErrorTimer.current);
   }, []);
 
-  // Load completions: localStorage first, then server if authenticated
+  // Load completions: localStorage first, then server if authenticated.
+  // D-3020: a failed server read keeps local or stale progress under a
+  // named warning; it never presents local-only progress as complete.
+  const loadServerCompletions = useCallback(async () => {
+    if (!user) { clearSectionError('completions'); return; }
+    try {
+      const { data } = await api.get('/learn/completions');
+      const serverMap = {};
+      (data.completions || []).forEach((c) => { serverMap[c.guide_id] = c.completed_at; });
+      setCompletions((prev) => ({ ...prev, ...serverMap }));
+      clearSectionError('completions');
+    } catch {
+      markSectionError('completions');
+    }
+  }, [user, clearSectionError, markSectionError]);
+
   useEffect(() => {
     try {
       const stored = JSON.parse(localStorage.getItem(COMPLETIONS_KEY) || '{}');
       setCompletions(stored);
     } catch {}
-
-    if (user) {
-      api.get('/learn/completions')
-        .then(({ data }) => {
-          const serverMap = {};
-          (data.completions || []).forEach((c) => { serverMap[c.guide_id] = c.completed_at; });
-          setCompletions((prev) => ({ ...prev, ...serverMap }));
-        })
-        .catch(() => {});
-    }
-  }, [user]);
+    loadServerCompletions();
+  }, [loadServerCompletions]);
 
   // L2: when the page loads with ?guide=<id>, scroll the list into view so
   // the expanded guide is visible.
@@ -6210,18 +6299,27 @@ export default function LearnModePage() {
       href: `/learn?guide=${encodeURIComponent(expandedGuide.id)}`,
     });
   }, [expandedGuide]);
-  useEffect(() => {
+  const loadInHouseMatches = useCallback(async () => {
     const tools = Array.isArray(expandedGuide?.tools) ? expandedGuide.tools : [];
     const names = [...new Set(
       tools.map((t) => t?.name).filter((n) => typeof n === 'string' && n.trim().length >= 2)
     )];
-    if (!expandedGuide || !names.length) { setInHouseMatches({}); return; }
-    let cancelled = false;
-    marketplaceApi.matchTools(names)
-      .then((res) => { if (!cancelled) setInHouseMatches(res?.data?.matches || {}); })
-      .catch(() => { if (!cancelled) setInHouseMatches({}); });
-    return () => { cancelled = true; };
-  }, [expandedGuide]);
+    if (!expandedGuide || !names.length) {
+      setInHouseMatches({});
+      clearSectionError('inHouse');
+      return;
+    }
+    try {
+      const res = await marketplaceApi.matchTools(names);
+      setInHouseMatches(res?.data?.matches || {});
+      clearSectionError('inHouse');
+    } catch {
+      // D-3020: keep stale matches and warn in the kit panel; a failed
+      // match read never reads as OxSteed stocking none of these tools.
+      markSectionError('inHouse');
+    }
+  }, [expandedGuide, clearSectionError, markSectionError]);
+  useEffect(() => { loadInHouseMatches(); }, [loadInHouseMatches]);
 
   // Inject HowTo JSON-LD (SEO, Priority 10) from the merged guide catalog.
   // Keep the <script> node stable; just update its contents as the catalog updates.
@@ -6382,7 +6480,7 @@ export default function LearnModePage() {
       await api.post('/learn/learner/goals', body);
       await loadLearnerState();
     } catch (err) {
-      setLearnerError(err?.response?.data?.error || t('learn.startLearning.goalError'));
+      setLearnerError(t('learn.startLearning.goalError'));
     } finally {
       setGoalBusy(false);
     }
@@ -6554,7 +6652,7 @@ export default function LearnModePage() {
       });
       setSubmitSuccess(true);
     } catch (err) {
-      setSubmitError(err?.response?.data?.message || t('learn.page.submissionFailed'));
+      setSubmitError(t('learn.page.submissionFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -6772,6 +6870,15 @@ export default function LearnModePage() {
         {/* ── Two-column layout: library + progress sidebar ────────────── */}
         <div className="lrn-layout">
           <main className="lrn-main">
+        {sectionErrors.catalog && (
+          <div className="mb-3"><SectionLoadError compact onRetry={loadCatalog} /></div>
+        )}
+        {sectionErrors.stats && (
+          <div className="mb-3"><SectionLoadError compact onRetry={loadGuideStats} /></div>
+        )}
+        {sectionErrors.productLinks && (
+          <div className="mb-3"><SectionLoadError compact onRetry={loadProductLinks} /></div>
+        )}
         {/* ── Search ────────────────────────────────────────────────────────── */}
         <form className="lrn-search" onSubmit={handleSearch} data-track="ui.97d473d449.6">
           <Search size={18} className="lrn-search-icon" aria-hidden="true" />
@@ -7319,6 +7426,9 @@ export default function LearnModePage() {
                               <ShoppingBag size={14} aria-hidden="true" />
                               {t('learn.page.kitHeading', { defaultValue: "What you'll need" })}
                             </h3>
+                            {sectionErrors.inHouse && (
+                              <div className="mb-3"><SectionLoadError compact onRetry={loadInHouseMatches} /></div>
+                            )}
                             <ul className="lrn-kit-grid">
                               {guide.tools.map((tool) => {
                                 const inHouse = inHouseMatches[tool.name] || null;
@@ -7492,12 +7602,18 @@ export default function LearnModePage() {
         </section>
 
         {/* ── Workforce programs (G-24) ─────────────────────────────────────── */}
-        {programs.length > 0 && (
+        {(programs.length > 0 || sectionErrors.programs || sectionErrors.enrollments) && (
           <section className="lrn-section" aria-labelledby="lrn-programs-title">
             <h2 id="lrn-programs-title" className="lrn-section-label">
               {t('learnPrograms.title')}
             </h2>
             <p className="lrn-program-intro">{t('learnPrograms.subtitle')}</p>
+            {sectionErrors.programs && (
+              <div className="mb-3"><SectionLoadError compact onRetry={loadPrograms} /></div>
+            )}
+            {sectionErrors.enrollments && (
+              <div className="mb-3"><SectionLoadError compact onRetry={loadEnrollments} /></div>
+            )}
             {enrollError && <p role="alert" className="lrn-program-error">{enrollError}</p>}
             {exitError && <p role="alert" className="lrn-program-error">{exitError}</p>}
             <div className="lrn-programs-grid">
@@ -7531,7 +7647,7 @@ export default function LearnModePage() {
                           <button
                             type="button"
                             className="lrn-complete-btn"
-                            disabled={enrollBusy === program.slug}
+                            disabled={enrollBusy === program.slug || Boolean(sectionErrors.enrollments)}
                             onClick={() => enrollInProgram(program.slug)}
                             data-track="ui.97d473d449.148"
                           >
@@ -7583,7 +7699,7 @@ export default function LearnModePage() {
                       <button
                         type="button"
                         className="lrn-complete-btn"
-                        disabled={enrollBusy === program.slug}
+                        disabled={enrollBusy === program.slug || Boolean(sectionErrors.enrollments)}
                         onClick={() => enrollInProgram(program.slug)}
                         data-track="ui.learn.programs.enroll"
                       >
@@ -7958,6 +8074,11 @@ export default function LearnModePage() {
                         </button>
                       </p>
                     )}
+                    {isOpen && practiceDetailErrors[submission.id] && (
+                      <div className="mb-3">
+                        <SectionLoadError compact onRetry={() => loadPracticeDetail(submission.id)} />
+                      </div>
+                    )}
                     {isOpen && detail && (
                       <div className="lrn-train-detail">
                         {detail.versions?.map((version) => (
@@ -8327,6 +8448,9 @@ export default function LearnModePage() {
           <div className="lrn-learn-block">
             <p className="lrn-learn-subhead">{t('learn.getMentoring.profileTitle')}</p>
             <p className="lrn-program-intro">{t('learn.getMentoring.profileSubtitle')}</p>
+            {sectionErrors.mentorProfile && (
+              <div className="mb-3"><SectionLoadError compact onRetry={loadMentoring} /></div>
+            )}
             {profileError && <p className="lrn-program-error">{profileError}</p>}
             {profileSaved && <p className="lrn-program-intro">{t('learn.getMentoring.profileSaved')}</p>}
             {/* D-1301 (24): until an admin approves it, the profile stays
@@ -8368,7 +8492,7 @@ export default function LearnModePage() {
                 <span className="lrn-learn-item-title">{t('learn.getMentoring.profileActive')}</span>
                 <input type="checkbox" checked={profileActive} onChange={(e) => setProfileActive(e.target.checked)} data-track="ui.97d473d449.70" />
               </label>
-              <button type="submit" className="lrn-complete-btn" disabled={profileBusy} data-track="ui.97d473d449.71">
+              <button type="submit" className="lrn-complete-btn" disabled={profileBusy || Boolean(sectionErrors.mentorProfile)} data-track="ui.97d473d449.71">
                 {t('learn.getMentoring.profileSave')}
               </button>
             </form>
@@ -8515,9 +8639,12 @@ export default function LearnModePage() {
             )}
             {/* D-1298 (21): check-ins waiting for my confirmation as a
                 mentor. A learner's request alone does not complete one. */}
-            {mentorCheckins.length > 0 && (
+            {(mentorCheckins.length > 0 || sectionErrors.mentorCheckins) && (
               <div>
                 <p className="lrn-learn-subhead">{t('learn.getMentoring.checkinsTitle')}</p>
+                {sectionErrors.mentorCheckins && (
+                  <div className="mb-3"><SectionLoadError compact onRetry={loadMentorCheckins} /></div>
+                )}
                 <ul className="lrn-learn-list">
                   {mentorCheckins.map((checkin) => (
                     <li key={checkin.id} className="lrn-learn-item">
@@ -10182,6 +10309,11 @@ export default function LearnModePage() {
                 )}
                 {/* G16-B8: the handoff's result links, each URL rendered
                     as text so a clipboard failure never hides the link. */}
+                {resultLinkErrors[h.applicationId] && (
+                  <div className="mb-3">
+                    <SectionLoadError compact onRetry={() => loadResultLinks(h.applicationId)} />
+                  </div>
+                )}
                 {(resultLinks[h.applicationId] || []).length > 0 && (
                   <div>
                     <p className="lrn-learn-item-meta">{t('learn.transitionToWork.resultLinksTitle')}</p>
@@ -10287,7 +10419,12 @@ export default function LearnModePage() {
               return (
                 <div key={h.id} className="lrn-learn-item">
                   <div className="lrn-learn-item-title">{h.openingTitle || h.openingId}</div>
-                  {assignment === undefined && (
+                  {assignmentErrors[h.applicationId] && (
+                    <div className="mb-3">
+                      <SectionLoadError compact onRetry={() => loadAssignment(h.applicationId)} />
+                    </div>
+                  )}
+                  {assignment === undefined && !assignmentErrors[h.applicationId] && (
                     <button
                       type="button"
                       className="lrn-learn-link"
@@ -10296,7 +10433,7 @@ export default function LearnModePage() {
                       {t('learn.transitionToWork.assignmentShow')}
                     </button>
                   )}
-                  {assignment === null && (
+                  {assignment === null && !assignmentErrors[h.applicationId] && (
                     <button
                       type="button"
                       className="lrn-learn-cta"
@@ -10694,6 +10831,12 @@ export default function LearnModePage() {
                 }, 0),
               })}
           </span>
+          {sectionErrors.completions && (
+            <div className="mb-3"><SectionLoadError compact onRetry={loadServerCompletions} /></div>
+          )}
+          {sectionErrors.badges && (
+            <div className="mb-3"><SectionLoadError compact onRetry={loadBadges} /></div>
+          )}
           <div className="lrn-badges-row" aria-label="Earned skill badges">
             <Award size={14} className="lrn-badges-icon" aria-hidden="true" />
             <span className="lrn-badges-label">Badges:</span>

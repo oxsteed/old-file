@@ -636,6 +636,74 @@ function channelStateAtStore(restaurant, pauses, channel, location, now = new Da
   };
 }
 
+/**
+ * D-3030: consumer-facing channel truth. Discovery, profile, directory,
+ * and home-shelf reads must derive "accepting now" from the same state
+ * machine assertChannelAccepting enforces at quote/create, never from
+ * the raw legacy flags alone: a per-channel pause, a disabled online
+ * channel, a paused restaurant/store, a temporary closure, or closed
+ * hours each make an immediate online order impossible, so none of
+ * them may render as open. Pause rows may arrive shaped (listActivePauses)
+ * or as raw lateral-JSON rows ({ channel, location_id, paused_until })
+ * from consumer list queries; both normalize here. The merchant's
+ * free-text pause reason and the pausing staff id never leave through
+ * this shape.
+ */
+function normalizePublicPauses(pauses, now = new Date()) {
+  return (Array.isArray(pauses) ? pauses : [])
+    .map((pause) => {
+      const pausedUntil = pause?.pausedUntil ?? pause?.paused_until;
+      const until = pausedUntil ? new Date(pausedUntil) : null;
+      return {
+        channel: pause?.channel,
+        locationId: pause?.locationId ?? pause?.location_id ?? null,
+        pausedUntil: until && !Number.isNaN(until.getTime()) ? until.toISOString() : null,
+        reason: null,
+      };
+    })
+    .filter((pause) => CHANNELS.includes(pause.channel)
+      && pause.pausedUntil
+      && new Date(pause.pausedUntil) > now)
+    .map((pause) => ({
+      ...pause,
+      locationId: pause.locationId == null ? null : Number(pause.locationId),
+    }));
+}
+
+function publicChannelState(restaurant, pauses = [], {
+  channel = 'online', location = null, now = new Date(),
+} = {}) {
+  const state = channelStateAtStore(
+    restaurant, normalizePublicPauses(pauses, now), channel, location, now
+  );
+  return {
+    accepting: state.accepting,
+    source: state.source,
+    paused: state.paused,
+    pausedUntil: state.pausedUntil,
+    hoursOpen: state.hoursOpen,
+    hoursOpensAt: state.hoursOpensAt,
+    hoursClosesAt: state.hoursClosesAt,
+    locationId: state.locationId,
+  };
+}
+
+/**
+ * Lateral-JSON fragment consumer queries embed so the pause rows ride
+ * the restaurant row in one query (no per-card query, no extra round
+ * trip that mock-sequenced callers must absorb). Alias is code-owned.
+ */
+function onlineChannelPausesSql(alias = 'fr') {
+  if (!/^[a-z_][a-z0-9_]*$/i.test(alias)) throw new Error('invalid_restaurant_alias');
+  return `COALESCE((SELECT jsonb_agg(jsonb_build_object(
+              'channel', p.channel, 'location_id', p.location_id,
+              'paused_until', p.paused_until) ORDER BY p.paused_until)
+            FROM restaurant_channel_pauses p
+           WHERE p.restaurant_id = ${alias}.id AND p.channel = 'online'
+             AND p.cleared_at IS NULL AND p.paused_until > NOW()),
+          '[]'::jsonb) AS online_channel_pauses`;
+}
+
 async function loadChannelReadiness(db, restaurantId) {
   const [{ rows: [menu] }, { rows: [connect] }, { rows: integrations }] = await Promise.all([
     db.query(
@@ -2425,6 +2493,9 @@ module.exports = {
   authorizeExceptionSnooze,
   assertChannelAccepting,
   channelStateAtStore,
+  publicChannelState,
+  normalizePublicPauses,
+  onlineChannelPausesSql,
   loadChannelReadiness,
   readinessForStore,
   effectiveCurrency,

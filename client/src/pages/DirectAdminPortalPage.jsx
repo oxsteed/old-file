@@ -28,6 +28,7 @@ import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import PageShell from '../components/PageShell';
 import PageMeta from '../components/PageMeta';
+import SectionLoadError from '../components/SectionLoadError';
 import { useAuth } from '../context/AuthContext';
 import {
   confirmDirectProof,
@@ -213,7 +214,7 @@ function Chip({ children, tone = 'default' }) {
   return <span className={`inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-semibold ${tones[tone] || tones.default}`}>{children}</span>;
 }
 
-function AdminShell({ title, subtitle, profile, children, right }) {
+function AdminShell({ title, subtitle, profile, profileError, onRetryProfile, children, right }) {
   const { t } = useTranslation();
   const path = typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : '/direct/admin';
   return (
@@ -239,6 +240,7 @@ function AdminShell({ title, subtitle, profile, children, right }) {
             </div>
           </div>
         </div>
+        {profileError && <div className="mt-6"><SectionLoadError compact onRetry={onRetryProfile} /></div>}
         <div className="mt-6">{children}</div>
       </div>
     </PageShell>
@@ -304,22 +306,28 @@ function InfoRow({ label, value }) {
 function useDirectAdminProfile() {
   const defaultProfile = useDefaultProfile();
   const [profile, setProfile] = useState(defaultProfile);
+  const [profileError, setProfileError] = useState(false);
+  const [profileRetry, setProfileRetry] = useState(0);
   useEffect(() => {
     let active = true;
     getDirectAdminSettings()
       .then((data) => {
         if (!active) return;
+        setProfileError(false);
         if (data?.settings) {
-          setProfile({
+          setProfile((current) => ({
             ...defaultProfile,
+            ...current,
             ...data.settings,
-          });
+          }));
         }
       })
-      .catch(() => {});
+      // Default copy never silently stands in for saved settings
+      // (D-3012); the shell warns and retry reruns this exact read.
+      .catch(() => { if (active) setProfileError(true); });
     return () => { active = false; };
-  }, [defaultProfile]);
-  return [profile, setProfile];
+  }, [defaultProfile, profileRetry]);
+  return [profile, setProfile, profileError, () => setProfileRetry((n) => n + 1)];
 }
 
 function useAdminAccess() {
@@ -333,14 +341,14 @@ function useDirectRequestList({ status = '', search = '', page = 1 } = {}) {
   const [requests, setRequests] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(false);
   const requestIdRef = useRef(0);
 
   const load = async (next = { status, search, page }) => {
     const requestId = requestIdRef.current + 1;
     requestIdRef.current = requestId;
     setLoading(true);
-    setError('');
+    setError(false);
     try {
       const data = await getDirectAdminInbox({
         status: next.status || undefined,
@@ -353,7 +361,8 @@ function useDirectRequestList({ status = '', search = '', page = 1 } = {}) {
       setTotal(Number(data?.total || 0));
     } catch (err) {
       if (requestIdRef.current !== requestId) return;
-      setError(err?.response?.data?.error || t('directAdminPortal.inboxLoadError', { defaultValue: 'Failed to load inbox' }));
+      // Stale queue rows stay; failure never reads as no requests.
+      setError(true);
     } finally {
       if (requestIdRef.current === requestId) setLoading(false);
     }
@@ -364,7 +373,7 @@ function useDirectRequestList({ status = '', search = '', page = 1 } = {}) {
 
 function DirectAdminDashboardView() {
   const { t } = useTranslation();
-  const [profile] = useDirectAdminProfile();
+  const [profile, , profileError, retryProfile] = useDirectAdminProfile();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -384,7 +393,7 @@ function DirectAdminDashboardView() {
       })
       .catch((error) => {
         if (active) {
-          const message = error?.response?.data?.error || t('directAdminPortal.dashboardLoadError', { defaultValue: 'Failed to load Direct dashboard' });
+          const message = t('directAdminPortal.dashboardLoadError', { defaultValue: 'Failed to load Direct dashboard' });
           setError(message);
           toast.error(message);
         }
@@ -399,7 +408,7 @@ function DirectAdminDashboardView() {
     <AdminShell
       title={t('directAdminPortal.dashboardTitle', { defaultValue: 'Direct dashboard' })}
       subtitle={t('directAdminPortal.dashboardSubtitle', { defaultValue: 'Track the Direct intake pipeline, upcoming work, unpaid items, and urgent issues from one staff view.' })}
-      profile={profile}
+      profile={profile} profileError={profileError} onRetryProfile={retryProfile}
       right={(
         <div className="space-y-4">
           <div className="rounded-2xl border border-veil/10 bg-surf-slate-950/70 p-4 text-sm leading-6 text-fg-slate">
@@ -415,11 +424,12 @@ function DirectAdminDashboardView() {
         </div>
       )}
     >
-      {loading ? (
+      {error && data && <div className="mb-4"><SectionLoadError compact onRetry={() => setReloadKey((current) => current + 1)} /></div>}
+      {loading && !data ? (
         <SectionCard title={t('directAdminPortal.loading', { defaultValue: 'Loading…' })} eyebrow={t('directAdminPortal.dashboardEyebrow', { defaultValue: 'Dashboard' })}>
           <div className="text-sm text-fg-slate-muted">{t('directAdminPortal.fetchingData', { defaultValue: 'Fetching Direct operations data…' })}</div>
         </SectionCard>
-      ) : error ? (
+      ) : error && !data ? (
         <SectionCard title={t('directAdminPortal.dashboardErrorTitle', { defaultValue: 'Direct dashboard unavailable' })} eyebrow={t('directAdminPortal.dashboardErrorEyebrow', { defaultValue: 'Recovery' })}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-fg-red-strong">{error}</p>
@@ -485,7 +495,7 @@ const EMPTY_INBOX_DRAFT = { status: 'new', admin_notes: '', quote_amount_cents: 
 
 function DirectAdminInboxView() {
   const { t } = useTranslation();
-  const [profile] = useDirectAdminProfile();
+  const [profile, , profileError, retryProfile] = useDirectAdminProfile();
   const [searchParams, setSearchParams] = useSearchParams();
   const status = searchParams.get('status') || '';
   const query = searchParams.get('q') || '';
@@ -493,6 +503,9 @@ function DirectAdminInboxView() {
   const [selectedId, setSelectedId] = useState(null);
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState(false);
+  const [detailRetry, setDetailRetry] = useState(0);
+  const detailForRef = useRef(null);
   const [draft, setDraft] = useState({ ...EMPTY_INBOX_DRAFT });
   const [saving, setSaving] = useState(false);
   const list = useDirectRequestList({ status, search: query, page });
@@ -533,7 +546,10 @@ function DirectAdminInboxView() {
       return;
     }
     let active = true;
-    setDetail(null);
+    // Clear only when the selection changes; a retry keeps the stale
+    // detail for the same request visible under the error notice.
+    if (detailForRef.current !== selectedId) { setDetail(null); detailForRef.current = selectedId; }
+    setDetailError(false);
     setDetailLoading(true);
     setDraft({ ...EMPTY_INBOX_DRAFT });
     getDirectAdminRequest(selectedId)
@@ -549,13 +565,15 @@ function DirectAdminInboxView() {
         });
         setDetailLoading(false);
       })
-      .catch((error) => {
+      .catch(() => {
         if (!active) return;
         setDetailLoading(false);
-        toast.error(error?.response?.data?.error || t('directAdminPortal.failedToLoadRequest', { defaultValue: 'Failed to load request' }));
+        // Queue row stays visible; the edit draft is not trusted
+        // until this exact read succeeds (D-3012).
+        setDetailError(true);
       });
     return () => { active = false; };
-  }, [selectedId, t]);
+  }, [selectedId, detailRetry]);
 
   const save = async () => {
     if (!selectedId) return;
@@ -572,7 +590,7 @@ function DirectAdminInboxView() {
       list.setRequests((current) => current.map((item) => (String(item.id) === String(selectedId) ? request : item)));
       toast.success(t('directAdminPortal.requestUpdated', { defaultValue: 'Request updated.' }));
     } catch (error) {
-      toast.error(error?.response?.data?.error || t('directAdminPortal.couldNotUpdateRequest', { defaultValue: 'Could not update request.' }));
+      toast.error(t('directAdminPortal.couldNotUpdateRequest', { defaultValue: 'Could not update request.' }));
     } finally {
       setSaving(false);
     }
@@ -584,7 +602,7 @@ function DirectAdminInboxView() {
     <AdminShell
       title={t('directAdminPortal.inboxTitle', { defaultValue: 'Direct inbox' })}
       subtitle={t('directAdminPortal.inboxSubtitle', { defaultValue: 'Queue all new quote requests, filter by status, and open any request for the estimate and next-step details.' })}
-      profile={profile}
+      profile={profile} profileError={profileError} onRetryProfile={retryProfile}
       right={(
         <div className="space-y-3">
           <div className="rounded-2xl border border-veil/10 bg-surf-slate-950/70 p-4 text-sm text-fg-slate">
@@ -618,9 +636,10 @@ function DirectAdminInboxView() {
         </SectionCard>
 
         <SectionCard title={t('directAdminPortal.requestQueue', { defaultValue: 'Request queue' })} eyebrow={t('directAdminPortal.directIntake', { defaultValue: 'Direct intake' })}>
-          {list.loading ? (
+          {list.error && <div className="mb-3"><SectionLoadError compact onRetry={() => list.load({ status, search: query, page })} /></div>}
+          {list.loading && list.requests.length === 0 ? (
             <div className="text-sm text-fg-slate-muted">{t('directAdminPortal.loadingRequests', { defaultValue: 'Loading requests…' })}</div>
-          ) : list.requests.length === 0 ? (
+          ) : list.requests.length === 0 && !list.error ? (
             <div className="text-sm text-fg-slate-muted">{t('directAdminPortal.noRequestsFound', { defaultValue: 'No requests found.' })}</div>
           ) : (
             <div className="space-y-2">
@@ -652,12 +671,15 @@ function DirectAdminInboxView() {
         </SectionCard>
       )}
 
-      {selected && detailLoading && (
+      {selected && detailLoading && !detail && (
         <SectionCard title={t('directAdminPortal.loadingRequestDetails', { defaultValue: 'Loading request details…' })} eyebrow={t('directAdminPortal.requestNumber', { id: selected.id, defaultValue: 'Request #{{id}}' })}>
           <div className="flex items-center gap-3 text-sm text-fg-slate-muted"><Loader2 size={16} className="animate-spin text-fg-orange" />{t('directAdminPortal.loadingRequestDetails', { defaultValue: 'Loading request details…' })}</div>
         </SectionCard>
       )}
 
+      {selected && detailError && (
+        <div className="mt-6"><SectionLoadError compact onRetry={() => setDetailRetry((n) => n + 1)} /></div>
+      )}
       {selected && !detailLoading && (
         <div className="mt-6 grid gap-4 xl:grid-cols-[1.05fr_0.95fr]">
           <SectionCard title={`${selected.firstName} ${selected.lastName}`} eyebrow={t('directAdminPortal.requestNumber', { id: selected.id, defaultValue: 'Request #{{id}}' })}>
@@ -692,7 +714,7 @@ function DirectAdminInboxView() {
               <Field label={t('directAdminPortal.adminNotes', { defaultValue: 'Admin notes' })}><Textarea rows={5} value={draft.admin_notes} onChange={(e) => setDraft((current) => ({ ...current, admin_notes: e.target.value }))} /></Field>
             </div>
             <div className="mt-4 flex flex-wrap gap-3">
-              <button type="button" onClick={save} disabled={saving} className="rounded-full bg-solid-orange px-4 py-2.5 text-sm font-semibold text-on-solid disabled:opacity-85">{saving ? t('directAdminPortal.saving', { defaultValue: 'Saving…' }) : t('directAdminPortal.saveRequest', { defaultValue: 'Save request' })}</button>
+              <button type="button" onClick={save} disabled={saving || detailError} className="rounded-full bg-solid-orange px-4 py-2.5 text-sm font-semibold text-on-solid disabled:opacity-85">{saving ? t('directAdminPortal.saving', { defaultValue: 'Saving…' }) : t('directAdminPortal.saveRequest', { defaultValue: 'Save request' })}</button>
               <Link to={`/direct/admin/payments/${selected.id}`} className="rounded-full border border-veil/10 bg-veil/5 px-4 py-2.5 text-sm font-semibold text-fg-white">{t('directAdminPortal.paymentReview', { defaultValue: 'Payment review' })}</Link>
             </div>
           </SectionCard>
@@ -806,7 +828,7 @@ function CalendarJobCard({ item, compact = false, conflict = false, onSelect }) 
 
 function DirectAdminCalendarView() {
   const { t, i18n } = useTranslation();
-  const [profile] = useDirectAdminProfile();
+  const [profile, , profileError, retryProfile] = useDirectAdminProfile();
   const [data, setData] = useState(null);
   const [viewMode, setViewMode] = useState(() => (typeof window !== 'undefined' && window.innerWidth < 768 ? 'agenda' : 'month'));
   const [cursorDate, setCursorDate] = useState(() => new Date());
@@ -825,6 +847,12 @@ function DirectAdminCalendarView() {
   const [blockError, setBlockError] = useState('');
   const [exportSaving, setExportSaving] = useState(false);
   const [assignees, setAssignees] = useState([]);
+  const [assigneesError, setAssigneesError] = useState(false);
+  const [customerContextError, setCustomerContextError] = useState(false);
+  const [customerContextRetry, setCustomerContextRetry] = useState(0);
+  const customerContextForRef = useRef(null);
+  const [blocksError, setBlocksError] = useState(false);
+  const [auditError, setAuditError] = useState(false);
   const [auditEntries, setAuditEntries] = useState([]);
   const [calendarPage, setCalendarPage] = useState(1);
   const [editingBlockId, setEditingBlockId] = useState(null);
@@ -860,20 +888,22 @@ function DirectAdminCalendarView() {
         page: nextPage,
         pageSize: 100,
       };
+      // Blocks and audit are secondary (D-3012): each fails named on
+      // its own, stale rows stay, and neither kills the calendar.
       const [next, blockData, auditData] = await Promise.all([
         getDirectAdminDashboard(params),
-        getDirectAdminCalendarBlocks(params),
-        getDirectAdminCalendarAudit({ from: params.from, to: params.to, limit: 25 }),
+        getDirectAdminCalendarBlocks(params).catch(() => { setBlocksError(true); return null; }),
+        getDirectAdminCalendarAudit({ from: params.from, to: params.to, limit: 25 }).catch(() => { setAuditError(true); return null; }),
       ]);
       setData((current) => append && current ? {
         ...next,
         upcoming: [...(current.upcoming || []), ...(next.upcoming || [])],
       } : next);
       setCalendarPage(next.pagination?.page || nextPage);
-      setBlocks(blockData?.blocks || []);
-      setAuditEntries(auditData?.audit || []);
+      if (blockData) { setBlocks(blockData?.blocks || []); setBlocksError(false); }
+      if (auditData) { setAuditEntries(auditData?.audit || []); setAuditError(false); }
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || t('directAdminPortal.failedToLoadCalendar', { defaultValue: 'Failed to load the dispatch calendar.' }));
+      setError(t('directAdminPortal.failedToLoadCalendar', { defaultValue: 'Failed to load the dispatch calendar.' }));
     } finally {
       setLoading(false);
     }
@@ -889,19 +919,26 @@ function DirectAdminCalendarView() {
     loadCalendar({ nextPage: 1 });
   }, [viewMode, cursorDate, status, city, debouncedSearch]);
 
-  useEffect(() => {
-    getDirectAdminAssignees().then((response) => setAssignees(response?.members || [])).catch(() => setAssignees([]));
-  }, []);
+  const loadAssignees = () => getDirectAdminAssignees()
+    .then((response) => { setAssignees(response?.members || []); setAssigneesError(false); })
+    .catch(() => setAssigneesError(true));
+  useEffect(() => { loadAssignees(); }, []);
 
   useEffect(() => {
     let active = true;
-    setCustomerContext(null);
-    if (!selectedJob?.user_id) return undefined;
+    if (customerContextForRef.current !== (selectedJob?.user_id || null)) {
+      customerContextForRef.current = selectedJob?.user_id || null;
+      setCustomerContext(null);
+    }
+    if (!selectedJob?.user_id) { setCustomerContextError(false); return undefined; }
+    setCustomerContextError(false);
     getDirectAdminCustomer(selectedJob.user_id)
       .then((response) => { if (active) setCustomerContext(response?.customer || null); })
-      .catch(() => { if (active) setCustomerContext(null); });
+      // Stale context stays under the notice; failure never reads as
+      // loading forever or as no prior requests.
+      .catch(() => { if (active) setCustomerContextError(true); });
     return () => { active = false; };
-  }, [selectedJob?.user_id]);
+  }, [selectedJob?.user_id, customerContextRetry]);
 
   const jobs = Array.isArray(data?.upcoming) ? data.upcoming.filter(Boolean) : [];
   const safeBlocks = Array.isArray(blocks) ? blocks.filter(Boolean) : [];
@@ -987,7 +1024,7 @@ function DirectAdminCalendarView() {
         setData((current) => current ? { ...current, upcoming: (current.upcoming || []).map((item) => item.id === updated.id ? { ...item, ...updated } : item) } : current);
       }
     } catch (requestError) {
-      setActionError(requestError?.response?.data?.error || t('directAdminPortal.couldNotUpdateJob', { defaultValue: 'Could not update this job.' }));
+      setActionError(t('directAdminPortal.couldNotUpdateJob', { defaultValue: 'Could not update this job.' }));
     } finally {
       setActionSaving(false);
     }
@@ -1009,7 +1046,7 @@ function DirectAdminCalendarView() {
       setBlockForm((current) => ({ ...current, title: '', notes: '' }));
       await loadCalendar();
     } catch (requestError) {
-      setBlockError(requestError?.response?.data?.error || t('directAdminPortal.couldNotSaveBlock', { defaultValue: 'Could not save this calendar block.' }));
+      setBlockError(t('directAdminPortal.couldNotSaveBlock', { defaultValue: 'Could not save this calendar block.' }));
     } finally {
       setBlockSaving(false);
     }
@@ -1041,7 +1078,7 @@ function DirectAdminCalendarView() {
       await deleteDirectAdminCalendarBlock(id);
       setBlocks((current) => current.filter((block) => block.id !== id));
     } catch (requestError) {
-      setBlockError(requestError?.response?.data?.error || t('directAdminPortal.couldNotRemoveBlock', { defaultValue: 'Could not remove this calendar block.' }));
+      setBlockError(t('directAdminPortal.couldNotRemoveBlock', { defaultValue: 'Could not remove this calendar block.' }));
     } finally {
       setBlockSaving(false);
     }
@@ -1064,7 +1101,7 @@ function DirectAdminCalendarView() {
       link.click();
       URL.revokeObjectURL(url);
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || t('directAdminPortal.couldNotExportCalendar', { defaultValue: 'Could not export this calendar range.' }));
+      setError(t('directAdminPortal.couldNotExportCalendar', { defaultValue: 'Could not export this calendar range.' }));
     } finally {
       setExportSaving(false);
     }
@@ -1079,7 +1116,7 @@ function DirectAdminCalendarView() {
     <AdminShell
       title={t('directAdminPortal.calendarTitle', { defaultValue: 'Dispatch calendar' })}
       subtitle={t('directAdminPortal.calendarSubtitle', { defaultValue: 'See upcoming work by date, city, and urgency so you can route travel days without opening every request.' })}
-      profile={profile}
+      profile={profile} profileError={profileError} onRetryProfile={retryProfile}
       right={<div className="space-y-3 text-sm leading-6 text-fg-slate"><div>{t('directAdminPortal.calendarRightNote', { defaultValue: 'Showing future, active scheduled work only.' })}</div><div className="flex flex-wrap gap-2"><button type="button" onClick={loadCalendar} disabled={loading} className="inline-flex items-center gap-2 rounded-full border border-veil/10 bg-veil/5 px-4 py-2 font-semibold text-fg-white disabled:opacity-85"><RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> {t('directAdminPortal.refresh', { defaultValue: 'Refresh' })}</button><button type="button" onClick={exportCalendar} disabled={exportSaving || loading} className="inline-flex items-center gap-2 rounded-full border border-line-orange-500/65 bg-orange-500/10 px-4 py-2 font-semibold text-fg-orange-strong disabled:opacity-85"><Download size={15} /> {exportSaving ? t('directAdminPortal.exportingIcs', { defaultValue: 'Exporting…' }) : t('directAdminPortal.exportIcs', { defaultValue: 'Export ICS' })}</button></div></div>}
     >
       <SectionCard title={t('directAdminPortal.calendarScheduleTitle', { defaultValue: 'Schedule' })} eyebrow={t('directAdminPortal.calendarScheduleEyebrow', { defaultValue: 'Calendar' })}>
@@ -1113,9 +1150,10 @@ function DirectAdminCalendarView() {
           {data?.pagination && <span>{t('directAdminPortal.loadedInRange', { loaded: jobs.length, total: data.pagination.total, defaultValue: '{{loaded}} loaded · {{total}} in range' })}</span>}
         </div>
 
-        {error ? (
-          <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line-red-500/55 bg-red-500/10 p-4 text-sm text-fg-red-strong"><span>{error}</span><button type="button" onClick={loadCalendar} className="rounded-xl border border-line-red-400/65 px-3 py-2 font-semibold text-fg-red-strong">Retry</button></div>
-        ) : loading ? (
+        {error && data && <div className="mt-4"><SectionLoadError compact onRetry={() => loadCalendar()} /></div>}
+        {error && !data ? (
+          <div className="mt-4"><SectionLoadError onRetry={() => loadCalendar()} /></div>
+        ) : loading && !data ? (
           <div className="mt-4 rounded-2xl border border-veil/10 bg-veil/5 p-10 text-center text-sm text-fg-slate-muted"><Loader2 className="mx-auto mb-3 animate-spin text-fg-orange" size={20} />{t('directAdminPortal.loadingScheduledWork', { defaultValue: 'Loading scheduled work…' })}</div>
         ) : viewMode === 'agenda' ? (
           <div className="mt-4 space-y-4">
@@ -1167,11 +1205,12 @@ function DirectAdminCalendarView() {
               <button type="button" onClick={() => setSelectedJob(null)} className="rounded-xl border border-veil/10 px-3 py-2 text-xs font-semibold text-fg-slate hover:text-fg-white">{t('directAdminPortal.close', { defaultValue: 'Close' })}</button>
             </div>
             {actionError && <div role="alert" className="mt-3 rounded-xl border border-line-red-500/55 bg-red-500/10 p-3 text-sm text-fg-red-strong">{actionError}</div>}
+            {assigneesError && <div className="mt-3"><SectionLoadError compact onRetry={loadAssignees} /></div>}
             <div className="mt-4 grid gap-3 md:grid-cols-5">
               <Field label={t('directAdminPortal.statusLabel', { defaultValue: 'Status' })}><Select value={selectedJob.status || 'scheduled'} onChange={(event) => setSelectedJob((current) => ({ ...current, status: event.target.value }))}>{STATUS_OPTIONS.map((item) => <option key={item} value={item}>{statusLabel(item, t)}</option>)}</Select></Field>
               <Field label={t('directAdminPortal.calendarStart', { defaultValue: 'Start' })}><Input type="datetime-local" value={calendarDateTimeInputValue(selectedJob.scheduled_start_at)} onChange={(event) => setSelectedJob((current) => event.target.value ? { ...current, scheduled_start_at: new Date(event.target.value).toISOString() } : current)} /></Field>
               <Field label={t('directAdminPortal.calendarEnd', { defaultValue: 'End' })}><Input type="datetime-local" value={calendarDateTimeInputValue(selectedJob.scheduled_end_at || selectedJob.scheduled_start_at)} onChange={(event) => setSelectedJob((current) => event.target.value ? { ...current, scheduled_end_at: new Date(event.target.value).toISOString() } : current)} /></Field>
-              <Field label={t('directAdminPortal.assignedTo', { defaultValue: 'Assigned to' })}><Select value={selectedJob.assigned_to || ''} onChange={(event) => setSelectedJob((current) => ({ ...current, assigned_to: event.target.value || null }))}><option value="">{t('directAdminPortal.unassigned', { defaultValue: 'Unassigned' })}</option>{assignees.map((member) => <option key={member.id} value={member.id}>{member.name} · {member.role}</option>)}</Select></Field>
+              <Field label={t('directAdminPortal.assignedTo', { defaultValue: 'Assigned to' })}><Select disabled={assigneesError && assignees.length === 0} value={selectedJob.assigned_to || ''} onChange={(event) => setSelectedJob((current) => ({ ...current, assigned_to: event.target.value || null }))}><option value="">{t('directAdminPortal.unassigned', { defaultValue: 'Unassigned' })}</option>{assignees.map((member) => <option key={member.id} value={member.id}>{member.name} · {member.role}</option>)}</Select></Field>
               <div className="flex items-end"><button type="button" onClick={() => updateSelectedJob()} disabled={actionSaving} className="w-full rounded-2xl bg-solid-orange px-4 py-3 text-sm font-semibold text-on-solid disabled:opacity-85">{actionSaving ? t('directAdminPortal.saving', { defaultValue: 'Saving…' }) : t('directAdminPortal.saveSchedule', { defaultValue: 'Save schedule' })}</button></div>
             </div>
             <div className="mt-3 flex flex-wrap gap-2 text-xs text-fg-slate-muted"><span>{selectedJob.service_location || t('directAdminPortal.addressNotProvided', { defaultValue: 'Address not provided' })}</span><span>·</span><span>{t('directAdminPortal.paymentWithStatus', { payment: t('directAdminPortal.paymentWord', { defaultValue: 'Payment' }), status: paymentLabel(selectedJob.payment_status, t), defaultValue: '{{payment}}: {{status}}' })}</span>{conflictIds.has(selectedJob.id) && <Chip tone="orange">{t('directAdminPortal.overlappingSchedule', { defaultValue: 'Overlapping schedule' })}</Chip>}</div>
@@ -1180,7 +1219,8 @@ function DirectAdminCalendarView() {
               <InfoRow label={t('directAdminPortal.customerEmail', { defaultValue: 'Customer email' })} value={selectedJob.email} />
               <InfoRow label={t('directAdminPortal.customerPhone', { defaultValue: 'Customer phone' })} value={selectedJob.phone || selectedJob.on_site_contact_phone} />
             </div>
-            {selectedJob.user_id && <div className="mt-3 flex flex-wrap items-center gap-3 text-sm"><Link to={`/direct/admin/customers/${selectedJob.user_id}`} className="font-semibold text-fg-orange hover:text-fg-orange-strong">{t('directAdminPortal.openCustomerHistory', { defaultValue: 'Open customer history' })} <ChevronRight size={15} className="inline" /></Link><span className="text-fg-slate-muted">{customerContext ? t('directAdminPortal.customerContextStats', { requests: customerContext.requests?.length || 0, locations: customerContext.locations?.length || 0, defaultValue: '{{requests}} prior Direct requests · {{locations}} saved locations' }) : t('directAdminPortal.loadingCustomerContext', { defaultValue: 'Loading customer context…' })}</span></div>}
+            {selectedJob.user_id && <div className="mt-3 flex flex-wrap items-center gap-3 text-sm"><Link to={`/direct/admin/customers/${selectedJob.user_id}`} className="font-semibold text-fg-orange hover:text-fg-orange-strong">{t('directAdminPortal.openCustomerHistory', { defaultValue: 'Open customer history' })} <ChevronRight size={15} className="inline" /></Link>{customerContext && <span className="text-fg-slate-muted">{t('directAdminPortal.customerContextStats', { requests: customerContext.requests?.length || 0, locations: customerContext.locations?.length || 0, defaultValue: '{{requests}} prior Direct requests · {{locations}} saved locations' })}</span>}{!customerContext && !customerContextError && <span className="text-fg-slate-muted">{t('directAdminPortal.loadingCustomerContext', { defaultValue: 'Loading customer context…' })}</span>}</div>}
+            {customerContextError && <div className="mt-3"><SectionLoadError compact onRetry={() => setCustomerContextRetry((n) => n + 1)} /></div>}
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <button type="button" onClick={() => updateSelectedJob('completed')} disabled={actionSaving} className="rounded-xl border border-line-emerald-500/60 bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-fg-emerald-strong disabled:opacity-85">{t('directAdminPortal.markComplete', { defaultValue: 'Mark complete' })}</button>
               <button type="button" onClick={() => { if (window.confirm(t('directAdminPortal.confirmCancelJob'))) updateSelectedJob('cancelled'); }} disabled={actionSaving} className="rounded-xl border border-line-red-500/60 bg-red-500/10 px-3 py-2 text-sm font-semibold text-fg-red-strong disabled:opacity-85">{t('directAdminPortal.cancelJob', { defaultValue: 'Cancel job' })}</button>
@@ -1193,6 +1233,8 @@ function DirectAdminCalendarView() {
 
       <SectionCard title={t('directAdminPortal.blocksTitle', { defaultValue: 'Availability & blackout blocks' })} eyebrow={t('directAdminPortal.dispatchRules', { defaultValue: 'Dispatch rules' })}>
         <p className="text-sm leading-6 text-fg-slate-muted">{t('directAdminPortal.blocksIntro', { defaultValue: 'Reserve time for holidays, planned closures, staffing limits, or open availability. Unavailable blocks prevent overlapping schedules.' })}</p>
+        {blocksError && <div className="mt-3"><SectionLoadError compact onRetry={() => loadCalendar()} /></div>}
+        {auditError && <div className="mt-3"><SectionLoadError compact onRetry={() => loadCalendar()} /></div>}
         <form onSubmit={saveCalendarBlock} className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-6">
           <Field label={t('directAdminPortal.blockTypeLabel', { defaultValue: 'Block type' })}><Select value={blockForm.block_type} onChange={(event) => setBlockForm((current) => ({ ...current, block_type: event.target.value }))}><option value="unavailable">{t('directAdminPortal.blockTypeUnavailable', { defaultValue: 'Unavailable' })}</option><option value="holiday">{t('directAdminPortal.blockTypeHoliday', { defaultValue: 'Holiday' })}</option><option value="blackout">{t('directAdminPortal.blockTypeBlackout', { defaultValue: 'Blackout' })}</option><option value="availability">{t('directAdminPortal.blockTypeAvailability', { defaultValue: 'Availability' })}</option></Select></Field>
           <Field label={t('directAdminPortal.blockTitleLabel', { defaultValue: 'Title' })} required><Input required maxLength={200} value={blockForm.title} onChange={(event) => setBlockForm((current) => ({ ...current, title: event.target.value }))} placeholder={t('directAdminPortal.blockTitlePlaceholder', { defaultValue: 'Team day off' })} /></Field>
@@ -1204,7 +1246,7 @@ function DirectAdminCalendarView() {
         </form>
         {blockError && <div role="alert" className="mt-3 rounded-xl border border-line-red-500/55 bg-red-500/10 p-3 text-sm text-fg-red-strong">{blockError}</div>}
         <div className="mt-5 space-y-2">
-          {safeBlocks.length === 0 ? <div className="rounded-2xl border border-dashed border-veil/10 p-5 text-sm text-fg-slate-muted">{t('directAdminPortal.noBlocks', { defaultValue: 'No availability or blackout blocks overlap this calendar range.' })}</div> : safeBlocks.map((block) => (
+          {safeBlocks.length === 0 && !blocksError ? <div className="rounded-2xl border border-dashed border-veil/10 p-5 text-sm text-fg-slate-muted">{t('directAdminPortal.noBlocks', { defaultValue: 'No availability or blackout blocks overlap this calendar range.' })}</div> : safeBlocks.map((block) => (
             <div key={block.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-veil/10 bg-veil/5 p-3">
               <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><Chip tone={block.blockType === 'availability' ? 'emerald' : 'orange'}>{block.blockType}</Chip><span className="font-semibold text-fg-white">{block.title}</span>{block.city && <span className="text-xs text-fg-slate-muted">{block.city}</span>}</div><div className="mt-1 text-xs text-fg-slate-muted">{formatDateTime(block.startsAt)} – {formatDateTime(block.endsAt)}{block.notes ? ` · ${block.notes}` : ''}</div></div>
               <div className="flex items-center gap-2"><button type="button" onClick={() => editCalendarBlock(block)} disabled={blockSaving} className="inline-flex items-center gap-1 rounded-xl border border-veil/10 px-3 py-2 text-xs font-semibold text-fg-slate disabled:opacity-85"><Pencil size={13} /> {t('directAdminPortal.edit', { defaultValue: 'Edit' })}</button><button type="button" onClick={() => removeCalendarBlock(block.id)} disabled={blockSaving} className="rounded-xl border border-line-red-500/55 px-3 py-2 text-xs font-semibold text-fg-red-strong disabled:opacity-85">{t('directAdminPortal.remove', { defaultValue: 'Remove' })}</button></div>
@@ -1231,8 +1273,10 @@ function DirectAdminCalendarView() {
 function DirectAdminCaseView({ mode }) {
   const { t } = useTranslation();
   const { id } = useParams();
-  const [profile] = useDirectAdminProfile();
+  const [profile, , profileError, retryProfile] = useDirectAdminProfile();
   const [request, setRequest] = useState(null);
+  const [loadError, setLoadError] = useState(false);
+  const [loadRetry, setLoadRetry] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState('');
@@ -1254,6 +1298,7 @@ function DirectAdminCaseView({ mode }) {
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setLoadError(false);
     getDirectAdminRequest(id)
       .then((data) => {
         if (!active) return;
@@ -1274,10 +1319,10 @@ function DirectAdminCaseView({ mode }) {
           payment_reference: req?.paymentReference || '',
         });
       })
-      .catch((error) => toast.error(error?.response?.data?.error || t('directAdminPortal.failedToLoadRecord', { defaultValue: 'Failed to load Direct record' })))
+      .catch(() => { if (active) setLoadError(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [id]);
+  }, [id, loadRetry]);
 
   const header = useMemo(() => {
     switch (mode) {
@@ -1311,7 +1356,7 @@ function DirectAdminCaseView({ mode }) {
       setRequest(updated);
       toast.success(t('directAdminPortal.workOrderSaved', { defaultValue: 'Work order saved.' }));
     } catch (error) {
-      toast.error(error?.response?.data?.error || t('directAdminPortal.couldNotSaveWorkOrder', { defaultValue: 'Could not save work order.' }));
+      toast.error(t('directAdminPortal.couldNotSaveWorkOrder', { defaultValue: 'Could not save work order.' }));
     } finally {
       setSaving(false);
     }
@@ -1324,15 +1369,15 @@ function DirectAdminCaseView({ mode }) {
       setRequest(updated);
       toast.success(t('directAdminPortal.proofConfirmed', { defaultValue: 'Proof confirmed.' }));
     } catch (error) {
-      toast.error(error?.response?.data?.error || t('directAdminPortal.couldNotConfirmProof', { defaultValue: 'Could not confirm proof.' }));
+      toast.error(t('directAdminPortal.couldNotConfirmProof', { defaultValue: 'Could not confirm proof.' }));
     } finally {
       setSaving(false);
     }
   };
 
-  if (loading) {
+  if (loading && !request) {
     return (
-      <AdminShell title={header.title} subtitle={header.subtitle} profile={profile} right={<div className="text-sm text-fg-slate">{t('directAdminPortal.loading', { defaultValue: 'Loading…' })}</div>}>
+      <AdminShell title={header.title} subtitle={header.subtitle} profile={profile} profileError={profileError} onRetryProfile={retryProfile} right={<div className="text-sm text-fg-slate">{t('directAdminPortal.loading', { defaultValue: 'Loading…' })}</div>}>
         <SectionCard title={t('directAdminPortal.loading', { defaultValue: 'Loading…' })} eyebrow={t('directAdminPortal.directWord', { defaultValue: 'Direct' })}>
           <div className="text-sm text-fg-slate-muted">{t('directAdminPortal.fetchingRecord', { defaultValue: 'Fetching the record…' })}</div>
         </SectionCard>
@@ -1342,10 +1387,12 @@ function DirectAdminCaseView({ mode }) {
 
   if (!request) {
     return (
-      <AdminShell title={header.title} subtitle={header.subtitle} profile={profile} right={<div className="text-sm text-fg-slate">{t('directAdminPortal.noRecordFound', { defaultValue: 'No record found.' })}</div>}>
-        <SectionCard title={t('directAdminPortal.noRecordFound', { defaultValue: 'No record found.' })} eyebrow={t('directAdminPortal.directWord', { defaultValue: 'Direct' })}>
-          <div className="text-sm text-fg-slate-muted">{t('directAdminPortal.requestNotAvailable', { defaultValue: 'This request is not available.' })}</div>
-        </SectionCard>
+      <AdminShell title={header.title} subtitle={header.subtitle} profile={profile} profileError={profileError} onRetryProfile={retryProfile} right={<div className="text-sm text-fg-slate">{loadError ? t('common.sectionLoadFailed') : t('directAdminPortal.noRecordFound', { defaultValue: 'No record found.' })}</div>}>
+        {loadError ? <SectionLoadError onRetry={() => setLoadRetry((n) => n + 1)} /> : (
+          <SectionCard title={t('directAdminPortal.noRecordFound', { defaultValue: 'No record found.' })} eyebrow={t('directAdminPortal.directWord', { defaultValue: 'Direct' })}>
+            <div className="text-sm text-fg-slate-muted">{t('directAdminPortal.requestNotAvailable', { defaultValue: 'This request is not available.' })}</div>
+          </SectionCard>
+        )}
       </AdminShell>
     );
   }
@@ -1354,7 +1401,7 @@ function DirectAdminCaseView({ mode }) {
     <AdminShell
       title={`${header.title} #${request.id}`}
       subtitle={header.subtitle}
-      profile={profile}
+      profile={profile} profileError={profileError} onRetryProfile={retryProfile}
       right={(
         <div className="space-y-3 text-sm leading-6 text-fg-slate">
           <div><strong className="text-fg-white">{t('directAdminPortal.customerWord', { defaultValue: 'Customer' })}:</strong> {request.firstName} {request.lastName}</div>
@@ -1367,6 +1414,7 @@ function DirectAdminCaseView({ mode }) {
         </div>
       )}
     >
+      {loadError && <div className="mb-4"><SectionLoadError compact onRetry={() => setLoadRetry((n) => n + 1)} /></div>}
       <div className="grid gap-4 xl:grid-cols-[1fr_0.95fr]">
         <SectionCard title={request.serviceCategory || t('directAdminPortal.caseDefaultTitle', { defaultValue: 'Direct request' })} eyebrow={t('directAdminPortal.recordWord', { defaultValue: 'Record' })}>
           <RequestSnapshot request={request} />
@@ -1427,7 +1475,7 @@ function DirectAdminCaseView({ mode }) {
 function DirectAdminCustomerView() {
   const { t } = useTranslation();
   const { userId } = useParams();
-  const [profile] = useDirectAdminProfile();
+  const [profile, , profileError, retryProfile] = useDirectAdminProfile();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -1444,7 +1492,7 @@ function DirectAdminCustomerView() {
       })
       .catch((loadError) => {
         if (!active) return;
-        const message = loadError?.response?.data?.error || t('directAdminPortal.failedToLoadCustomer', { defaultValue: 'Failed to load customer' });
+        const message = t('directAdminPortal.failedToLoadCustomer', { defaultValue: 'Failed to load customer' });
         setError(message);
         toast.error(message);
         setLoading(false);
@@ -1452,7 +1500,7 @@ function DirectAdminCustomerView() {
     return () => { active = false; };
   }, [userId, reloadKey, t]);
   return (
-    <AdminShell title={t('directAdminPortal.customerCrmTitle', { id: userId || '', defaultValue: 'Customer CRM #{{id}}' })} subtitle={t('directAdminPortal.customerCrmSubtitle', { defaultValue: 'See repeat work, preferences, and saved locations for a customer.' })} profile={profile} right={<div className="text-sm text-fg-slate">{t('directAdminPortal.customerCrmRight', { defaultValue: 'Use this to understand repeat work and preferences.' })}</div>}>
+    <AdminShell title={t('directAdminPortal.customerCrmTitle', { id: userId || '', defaultValue: 'Customer CRM #{{id}}' })} subtitle={t('directAdminPortal.customerCrmSubtitle', { defaultValue: 'See repeat work, preferences, and saved locations for a customer.' })} profile={profile} profileError={profileError} onRetryProfile={retryProfile} right={<div className="text-sm text-fg-slate">{t('directAdminPortal.customerCrmRight', { defaultValue: 'Use this to understand repeat work and preferences.' })}</div>}>
       {loading ? (
         <SectionCard title={t('directAdminPortal.loading', { defaultValue: 'Loading…' })} eyebrow={t('directAdminPortal.customerWord', { defaultValue: 'Customer' })}><div className="text-sm text-fg-slate-muted">{t('directAdminPortal.fetchingCustomer', { defaultValue: 'Fetching customer details…' })}</div></SectionCard>
       ) : error ? (
@@ -1502,7 +1550,7 @@ function DirectAdminCustomerView() {
 
 function DirectAdminSettingsView() {
   const { t } = useTranslation();
-  const [profile, setProfile] = useDirectAdminProfile();
+  const [profile, setProfile, profileError, retryProfile] = useDirectAdminProfile();
   const [saving, setSaving] = useState(false);
   const update = (key) => (e) => setProfile((current) => ({ ...current, [key]: e.target.value }));
   const save = async () => {
@@ -1522,14 +1570,14 @@ function DirectAdminSettingsView() {
       });
       toast.success(t('directAdminPortal.settingsSaved', { defaultValue: 'Direct settings saved.' }));
     } catch (error) {
-      toast.error(error?.response?.data?.error || t('directAdminPortal.couldNotSaveSettings', { defaultValue: 'Could not save settings.' }));
+      toast.error(t('directAdminPortal.couldNotSaveSettings', { defaultValue: 'Could not save settings.' }));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <AdminShell title={t('directAdminPortal.settingsTitle', { defaultValue: 'Direct settings' })} subtitle={t('directAdminPortal.settingsBody', { defaultValue: 'Update marketing copy, minimums, and support contacts. Tools and coverage are managed in Catalog and Service Areas.' })} profile={profile} right={<div className="text-sm text-fg-slate">{t('directAdminPortal.settingsRight', { defaultValue: 'These settings drive the public Direct landing page.' })}</div>}>
+    <AdminShell title={t('directAdminPortal.settingsTitle', { defaultValue: 'Direct settings' })} subtitle={t('directAdminPortal.settingsBody', { defaultValue: 'Update marketing copy, minimums, and support contacts. Tools and coverage are managed in Catalog and Service Areas.' })} profile={profile} profileError={profileError} onRetryProfile={retryProfile} right={<div className="text-sm text-fg-slate">{t('directAdminPortal.settingsRight', { defaultValue: 'These settings drive the public Direct landing page.' })}</div>}>
       <div className="grid gap-4 xl:grid-cols-[1fr_0.9fr]">
         <SectionCard title={t('directAdminPortal.publicSettings', { defaultValue: 'Public settings' })} eyebrow={t('directAdminPortal.directWord', { defaultValue: 'Direct' })}>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -1561,7 +1609,7 @@ function DirectAdminSettingsView() {
             <Field label={t('directAdminPortal.supportPhone', { defaultValue: 'Support phone' })}><Input value={profile.supportPhone || ''} onChange={update('supportPhone')} /></Field>
           </div>
           <div className="mt-4">
-            <button type="button" onClick={save} disabled={saving} className="rounded-full bg-solid-orange px-4 py-2.5 text-sm font-semibold text-on-solid disabled:opacity-85">{saving ? t('directAdminPortal.saving', { defaultValue: 'Saving…' }) : t('directAdminPortal.saveSettings', { defaultValue: 'Save settings' })}</button>
+            <button type="button" onClick={save} disabled={saving || profileError} className="rounded-full bg-solid-orange px-4 py-2.5 text-sm font-semibold text-on-solid disabled:opacity-85">{saving ? t('directAdminPortal.saving', { defaultValue: 'Saving…' }) : t('directAdminPortal.saveSettings', { defaultValue: 'Save settings' })}</button>
           </div>
         </SectionCard>
 
@@ -1579,7 +1627,7 @@ function DirectAdminSettingsView() {
 
 function DirectAdminReportsView() {
   const { t } = useTranslation();
-  const [profile] = useDirectAdminProfile();
+  const [profile, , profileError, retryProfile] = useDirectAdminProfile();
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -1596,13 +1644,13 @@ function DirectAdminReportsView() {
       })
       .catch((loadError) => {
         if (!active) return;
-        setError(loadError?.response?.data?.error || t('directAdminPortal.reportsLoadError', { defaultValue: 'Could not load reports.' }));
+        setError(t('directAdminPortal.reportsLoadError', { defaultValue: 'Could not load reports.' }));
         setLoading(false);
       });
     return () => { active = false; };
   }, [reloadKey, t]);
   return (
-    <AdminShell title={t('directAdminPortal.reporting', { defaultValue: 'Reporting' })} subtitle={t('directAdminPortal.reportingSubtitle', { defaultValue: 'Leads, conversion, completed work, and payment status at a glance.' })} profile={profile} right={<div className="text-sm text-fg-slate">{t('directAdminPortal.weeklyReview', { defaultValue: 'Use this for weekly review.' })}</div>}>
+    <AdminShell title={t('directAdminPortal.reporting', { defaultValue: 'Reporting' })} subtitle={t('directAdminPortal.reportingSubtitle', { defaultValue: 'Leads, conversion, completed work, and payment status at a glance.' })} profile={profile} profileError={profileError} onRetryProfile={retryProfile} right={<div className="text-sm text-fg-slate">{t('directAdminPortal.weeklyReview', { defaultValue: 'Use this for weekly review.' })}</div>}>
       {loading ? (
         <SectionCard title={t('directAdminPortal.loading', { defaultValue: 'Loading…' })} eyebrow={t('directAdminPortal.reporting', { defaultValue: 'Reporting' })}>
           <div className="text-sm text-fg-slate-muted">{t('directAdminPortal.fetchingData', { defaultValue: 'Fetching Direct operations data…' })}</div>
@@ -1642,7 +1690,7 @@ function DirectAdminReportsView() {
 
 function DirectAdminTeamView() {
   const { t } = useTranslation();
-  const [profile] = useDirectAdminProfile();
+  const [profile, , profileError, retryProfile] = useDirectAdminProfile();
   const [team, setTeam] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -1659,13 +1707,13 @@ function DirectAdminTeamView() {
       })
       .catch((loadError) => {
         if (!active) return;
-        setError(loadError?.response?.data?.error || t('directAdminPortal.teamLoadError', { defaultValue: 'Could not load team.' }));
+        setError(t('directAdminPortal.teamLoadError', { defaultValue: 'Could not load team.' }));
         setLoading(false);
       });
     return () => { active = false; };
   }, [reloadKey, t]);
   return (
-    <AdminShell title={t('directAdminPortal.teamAccess', { defaultValue: 'Team access' })} subtitle={t('directAdminPortal.teamAccessSubtitle', { defaultValue: 'See which staff members can access the Direct ops flow.' })} profile={profile} right={<div className="text-sm text-fg-slate">{t('directAdminPortal.grantAccess', { defaultValue: 'Grant access from your main admin user management later if needed.' })}</div>}>
+    <AdminShell title={t('directAdminPortal.teamAccess', { defaultValue: 'Team access' })} subtitle={t('directAdminPortal.teamAccessSubtitle', { defaultValue: 'See which staff members can access the Direct ops flow.' })} profile={profile} profileError={profileError} onRetryProfile={retryProfile} right={<div className="text-sm text-fg-slate">{t('directAdminPortal.grantAccess', { defaultValue: 'Grant access from your main admin user management later if needed.' })}</div>}>
       <SectionCard title={t('directAdminPortal.staff', { defaultValue: 'Staff' })} eyebrow={t('directAdminPortal.access', { defaultValue: 'Access' })}>
         <div className="space-y-2">
           {loading ? (
@@ -1696,7 +1744,7 @@ function DirectAdminTeamView() {
 
 function DirectAdminEmailTestView() {
   const { t } = useTranslation();
-  const [profile] = useDirectAdminProfile();
+  const [profile, , profileError, retryProfile] = useDirectAdminProfile();
   const { user, loading, isStaff } = useAdminAccess();
   const [recipientEmail, setRecipientEmail] = useState('');
   const [subject, setSubject] = useState(() => t('directAdminPortal.emailTestDefaultSubject', { defaultValue: 'OxSteed email test' }));
@@ -1736,7 +1784,7 @@ function DirectAdminEmailTestView() {
       setResult({ status: 'success', ...data });
       toast.success(t('directAdminPortal.testEmailSent', { defaultValue: 'Test email sent to {{email}}' }).replace('{{email}}', data.recipientEmail || nextRecipient));
     } catch (error) {
-      const errorMessage = error?.response?.data?.error || t('directAdminPortal.couldNotSendTestEmail', { defaultValue: 'Could not send test email.' });
+      const errorMessage = t('directAdminPortal.couldNotSendTestEmail', { defaultValue: 'Could not send test email.' });
       setResult({ status: 'error', error: errorMessage });
       toast.error(errorMessage);
     } finally {
@@ -1748,7 +1796,7 @@ function DirectAdminEmailTestView() {
     <AdminShell
       title={t('directAdminPortal.emailTestTitle', { defaultValue: 'Email test' })}
       subtitle={t('directAdminPortal.emailTestSubtitle', { defaultValue: 'Send a real email through the live Direct mail configuration and confirm delivery before using it in production flows.' })}
-      profile={profile}
+      profile={profile} profileError={profileError} onRetryProfile={retryProfile}
       right={(
         <div className="space-y-3 text-sm leading-6 text-fg-slate">
           <div>{t('directAdminPortal.emailTestRight1', { defaultValue: 'This page uses the same mail transport Direct requests rely on.' })}</div>
@@ -1850,7 +1898,7 @@ function DirectAdminEmailTestView() {
 
 function DirectAdminLanding() {
   const { t } = useTranslation();
-  const [profile] = useDirectAdminProfile();
+  const [profile, , profileError, retryProfile] = useDirectAdminProfile();
   const [isStaff, setIsStaff] = useState(true);
   const { user, loading } = useAdminAccess();
   useEffect(() => {
@@ -1868,7 +1916,7 @@ function DirectAdminLanding() {
     <AdminShell
       title={t('directAdminPortal.directAdminLandingTitle', { defaultValue: 'OxSteed Direct admin' })}
       subtitle={t('directAdminPortal.directAdminLandingSubtitle', { defaultValue: 'Internal operations for company-owned Direct service: quote, schedule, proof, and customer history.' })}
-      profile={profile}
+      profile={profile} profileError={profileError} onRetryProfile={retryProfile}
       right={(
         <div className="space-y-3 text-sm text-fg-slate">
           <div>{t('directAdminPortal.landingBody', { defaultValue: 'Quote requests, dispatch, payment proof, and service records live here.' })}</div>

@@ -197,7 +197,9 @@ describe('listRestaurants discovery filters', () => {
     const res = await request(buildApp(null)).get('/api/food/restaurants?open_now=true&fulfillment=delivery');
     expect(res.status).toBe(200);
     const [sql, params] = mockQuery.mock.calls[0];
+    expect(String(sql)).toContain('fr.accepts_online_orders = TRUE');
     expect(String(sql)).toContain('fr.is_accepting_orders_now = TRUE');
+    expect(String(sql)).toContain('restaurant_channel_pauses');
     expect(String(sql)).toContain('temporarily_closed_until IS NULL OR fr.temporarily_closed_until <= NOW()');
     expect(String(sql)).toContain('= ANY(fr.fulfillment_modes)');
     expect(params).toContain('delivery');
@@ -210,5 +212,54 @@ describe('listRestaurants discovery filters', () => {
     const [sql] = mockQuery.mock.calls[0];
     expect(String(sql)).not.toContain('fr.is_accepting_orders_now = TRUE');
     expect(String(sql)).not.toContain('= ANY(fr.fulfillment_modes)');
+  });
+});
+
+
+describe('merchant accepting truth on discovery cards (D-3030)', () => {
+  const cardRow = (overrides = {}) => ({
+    id: 3, display_name: 'Test', status: 'active', total_count: 3,
+    accepts_online_orders: true, is_accepting_orders_now: true,
+    temporarily_closed_until: null, operating_hours: {}, timezone: 'UTC',
+    online_channel_pauses: [], settings: {},
+    ...overrides,
+  });
+
+  test('channel-paused card reads not open while hours stay open', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [cardRow({
+      online_channel_pauses: [{ channel: 'online', location_id: null, paused_until: new Date(Date.now() + 3600000).toISOString() }],
+    })] });
+    const res = await request(buildApp(null)).get('/api/food/restaurants');
+    expect(res.status).toBe(200);
+    expect(res.body.restaurants[0]).toMatchObject({
+      is_open: false, hours_open: true,
+      is_accepting_online_orders_now: false,
+      accepting_online_source: 'channel_pause',
+    });
+    expect(res.body.restaurants[0]).not.toHaveProperty('online_channel_pauses');
+  });
+
+  test('open-now scan excludes channel-paused and temporarily closed rows', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [
+      cardRow({ id: 1, online_channel_pauses: [{ channel: 'online', location_id: null, paused_until: new Date(Date.now() + 3600000).toISOString() }] }),
+      cardRow({ id: 2, temporarily_closed_until: new Date(Date.now() + 3600000).toISOString() }),
+      cardRow({ id: 3 }),
+    ] });
+    const res = await request(buildApp(null)).get('/api/food/restaurants?open_now=true');
+    expect(res.status).toBe(200);
+    expect(res.body.restaurants.map((r) => r.id)).toEqual([3]);
+    expect(res.body.pagination).toMatchObject({ total: 1, hasMore: false, totalIsLowerBound: false });
+  });
+
+  test('open-now scan cap with an empty page does not loop load-more', async () => {
+    const paused = Array.from({ length: 100 }, (_, i) => cardRow({
+      id: i + 1,
+      online_channel_pauses: [{ channel: 'online', location_id: null, paused_until: new Date(Date.now() + 3600000).toISOString() }],
+    }));
+    mockQuery.mockResolvedValue({ rows: paused });
+    const res = await request(buildApp(null)).get('/api/food/restaurants?open_now=true');
+    expect(res.status).toBe(200);
+    expect(res.body.restaurants).toEqual([]);
+    expect(res.body.pagination).toMatchObject({ hasMore: false, nextOffset: null, totalIsLowerBound: true });
   });
 });
