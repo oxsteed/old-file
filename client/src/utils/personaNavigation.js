@@ -3,6 +3,7 @@
 // destinations. Persona labels are descriptive metadata used to group and
 // emphasize links; they cannot grant access.
 import { filterVisiblePageLinks } from './pageVisibilityMatch.js';
+import { annotateTenantDuplicates, tenantNavIdentity } from './tenantNavigation.js';
 
 export const PERSONA_NAVIGATION_CATALOG = Object.freeze([
   { id: 'customer', variants: ['customer', 'restaurant_customer'], scope: 'personal', primary: 'home', setup: [], surfaces: ['desktop', 'mobile', 'installed', 'bottom'] },
@@ -244,16 +245,38 @@ function organizationLinks(projection) {
       const restaurantId = scope.restaurantId ?? scope.restaurant_id;
       if (restaurantId != null && businessId != null && teamBusinessIds.has(String(businessId)) && !portalRestaurants.has(String(restaurantId))) {
         portalRestaurants.add(String(restaurantId));
-        links.push(link(`restaurant-portal-${restaurantId}`, `/restaurants/${encodeURIComponent(restaurantId)}/portal`, 'food.employeePortal.title', { scopeId: String(restaurantId), protected: true, persona: 'restaurant-team', section: 'business' }));
+        // D-2780: one portal per restaurant, labeled with that
+        // restaurant's real name plus portal context, never a row of
+        // identical generic "Employee portal" links.
+        const identity = tenantNavIdentity(scope, {
+          id: restaurantId,
+          name: scope.businessName ?? scope.business_name ?? scope.name,
+        });
+        links.push(link(
+          `restaurant-portal-${restaurantId}`,
+          `/restaurants/${encodeURIComponent(restaurantId)}/portal`,
+          identity.tenantName ? 'food.employeePortal.pageTitle' : 'food.employeePortal.title',
+          {
+            scopeId: String(restaurantId), protected: true, persona: 'restaurant-team', section: 'business',
+            ...identity,
+            ...(identity.tenantName ? { labelParams: { restaurant: identity.tenantName } } : {}),
+          },
+        ));
       }
       // The parent workspace comes from its business membership above.
       // A location ID identifies location tools, never a business workspace.
       continue;
     }
     if (teamBusinessIds.has(String(scopeId))) continue;
-    links.push(link(`workspace-${scopeId}`, `/business/${encodeURIComponent(scopeId)}/workspace`, scope.name || scope.business_name || 'nav.businessWorkspace', { scopeId: String(scopeId), workspace: true, protected: true, section: 'business' }));
+    // D-2780: the tenant name travels as identity data, never stuffed
+    // into labelKey. labelKey stays the translated generic context;
+    // renderers lead with tenantName and its logo or initial.
+    links.push(link(`workspace-${scopeId}`, `/business/${encodeURIComponent(scopeId)}/workspace`, 'nav.businessWorkspace', {
+      scopeId: String(scopeId), workspace: true, protected: true, section: 'business',
+      ...tenantNavIdentity(scope, { id: scopeId }),
+    }));
   }
-  return links;
+  return annotateTenantDuplicates(links);
 }
 
 /** Return one shared navigation model for all responsive presentations. */

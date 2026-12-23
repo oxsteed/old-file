@@ -112,3 +112,12 @@
   font-weight: 600;
   color: color-mix(in srgb, currentColor 80%, transparent);
 }
+
+/* Navigation-size mark (footer strip, account menu, switcher). Inherits
+   surface colors so light, dark, and RTL all stay readable. */
+.ti-mark--nav {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+}

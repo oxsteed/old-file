@@ -58,7 +58,7 @@
     "test:logistics-browser": "node --test scripts/logisticsCompletion.browser-check.cjs",
     "test:job-detail-browser": "node --test scripts/jobDetail.browser-check.cjs",
     "test:job-edit-browser": "node --test scripts/jobEdit.browser-check.cjs",
-    "test:footer-navigation": "node --test scripts/footerNavigation.test.mjs",
+    "test:footer-navigation": "node --test scripts/footerNavigation.test.mjs scripts/tenantNavigation.test.mjs",
     "test:public-trust": "node --test scripts/publicTrust.test.mjs",
     "test:registry-truth": "node --test scripts/registryTruth.test.mjs",
     "test:checkout-after-fixes": "node --test scripts/checkoutAfterFixes.test.mjs scripts/checkoutPayGuard.test.mjs scripts/checkoutCurrency.test.mjs",

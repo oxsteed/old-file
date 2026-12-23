@@ -8,7 +8,7 @@
 // PoweredByOxSteed footer or rail-bottom line. Legitimate OxSteed-staff
 // surfaces (admin, logistics operator, support, Verify admin) do not use
 // this component; they keep OxSteed branding.
-import React from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import OxSteedIcon from './OxSteedIcon';
 import './TenantIdentity.css';
@@ -80,6 +80,33 @@ export default function TenantIdentity({
         {children}
       </div>
     </div>
+  );
+}
+
+// Compact tenant mark for navigation controls (footer strip, account
+// menu, business switcher): tenant logo, else tenant initial, never
+// the OxSteed mark. A broken logo falls back to the initial instead
+// of a broken-image glyph. Decorative: the control's own label names
+// the tenant.
+export function TenantMark({ name = null, logoUrl = null, initial = null, className = '' }) {
+  const [broken, setBroken] = useState(false);
+  const letter = initial || tenantInitial(name);
+  if (!letter && !logoUrl) return null;
+  if (logoUrl && !broken) {
+    return (
+      <img
+        className={`ti-mark ti-mark--logo ti-mark--nav${className ? ` ${className}` : ''}`}
+        src={logoUrl}
+        alt=""
+        aria-hidden="true"
+        onError={() => setBroken(true)}
+      />
+    );
+  }
+  return (
+    <span className={`ti-mark ti-mark--initial ti-mark--nav${className ? ` ${className}` : ''}`} aria-hidden="true">
+      {letter}
+    </span>
   );
 }
 

@@ -19,6 +19,8 @@ import ThemeToggle from './ThemeToggle';
 import LanguageSelector from './LanguageSelector';
 const BusinessSwitcher = lazy(() => import('./BusinessSwitcher'));
 import { navbarNavigation, navbarLinkActive } from '../utils/navbarNavigation';
+import { navItemAccessibleLabel, navItemDisplayLabel } from '../utils/tenantNavigation';
+import { TenantMark } from './TenantIdentity';
 import { footerNavigation } from '../utils/footerNavigation';
 import useAccessProjection from '../hooks/useAccessProjection';
 import { useNavDisclosure } from '../hooks/useNavDisclosure';
@@ -584,7 +586,13 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
   const extra = [];
   const seen = new Set(['dashboard', 'profile', 'applications', 'access', 'partner', 'learning', 'settings', 'help', 'household']);
   for (const item of items || []) {
-    if (seen.has(item.id) || isSetupApplication(item)) continue;
+    // D-2781: per-tenant workspace selection has one home in this
+    // panel, the BusinessSwitcher header (real name, logo or initial,
+    // role, every tenant in its menu). Repeating each tenant as a
+    // grid cell duplicated the active tenant's destination. The
+    // generic Business Workspace hub row stays; portal rows stay
+    // because the switcher does not cover them.
+    if (seen.has(item.id) || isSetupApplication(item) || item.workspace) continue;
     seen.add(item.id);
     if (item.section === 'money') money.push(item);
     else if (item.section === 'ordersWork') work.push(item);
@@ -604,7 +612,7 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
       onClick={close}
     >
       <span className="ox-acct-row-text">
-        <span>{t(item.labelKey)}</span>
+        <span><bdi>{navItemDisplayLabel(item, t)}</bdi></span>
         {hint ? <span className="ox-acct-hint">{hint}</span> : null}
       </span>
       {badgeCount > 0 ? <span className="ox-nav-unread ox-acct-badge">{badgeCount}</span> : null}
@@ -619,9 +627,13 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
           to={item.to}
           className="ox-acct-cell"
           aria-current={navbarLinkActive(item, location.pathname, mode) ? 'page' : undefined}
+          aria-label={item.tenantName ? navItemAccessibleLabel(item, t) : undefined}
           onClick={close}
         >
-          {t(item.labelKey)}
+          {item.tenantName && (
+            <TenantMark name={item.tenantName} logoUrl={item.tenantLogoUrl} initial={item.tenantInitial} />
+          )}
+          <bdi>{navItemDisplayLabel(item, t)}</bdi>
         </PrefetchLink>
       ))}
     </div>
@@ -635,7 +647,7 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
   // keeping them out of the tab order until expanded.
   const section = (id, labelKey, summaryItems, badgeCount, children) => {
     const expanded = openSection === id;
-    const summary = summaryItems.filter(Boolean).map((item) => t(item.labelKey)).join(', ');
+    const summary = summaryItems.filter(Boolean).map((item) => navItemDisplayLabel(item, t)).join(', ');
     return (
       <div key={id} className={`ox-acct-section${expanded ? ' ox-acct-section--open' : ''}`} data-acct-section={id}>
         <button

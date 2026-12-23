@@ -9,6 +9,7 @@ import { paletteAllowedDestinations, isPalettePageVisible, derivePalettePages } 
 import { CLIENT_PAGE_EXTRAS, CLIENT_ACTIONS } from './paletteRegistry.js';
 import { filterVisiblePageLinks } from './pageVisibilityMatch.js';
 import { navLinkVisible } from './featureAccess.js';
+import { navItemAccessibleLabel } from './tenantNavigation.js';
 
 /**
  * Build the client palette's pages and actions for a projection.
@@ -28,13 +29,14 @@ export function buildPaletteIndex(t, projection, { isAdmin = false, featureAcces
   const seen = new Set();
   for (const entry of derivePalettePages(projection, { isAdmin })) {
     if (getLaunchRedirect(entry.to)) continue;
-    const label = t(entry.labelKey);
+    // D-2780: findable by real tenant name plus translated context.
+    const label = navItemAccessibleLabel(entry, t);
     seen.add(entry.to);
     pages.push({
       id: entry.id,
       path: entry.to,
       label,
-      keywords: `${label} ${entry.to}`,
+      keywords: `${label} ${entry.tenantName || ''} ${t(entry.labelKey)} ${entry.to}`,
       group: 'pages',
     });
   }

@@ -2,6 +2,7 @@ import { LAUNCH_VISIBILITY } from './launchScope.js';
 import { canUseQrGenerator } from './modeAccess.js';
 import { deriveAdaptiveNavigation } from './personaNavigation.js';
 import { filterVisiblePageLinks, isAdminRole } from './pageVisibilityMatch.js';
+import { navItemLabelIdentity } from './tenantNavigation.js';
 
 const link = (to, labelKey) => ({ to, labelKey });
 
@@ -106,38 +107,39 @@ export function footerNavigation(user, { visibility = LAUNCH_VISIBILITY } = {}) 
 // Your OxSteed strip: signed-in only, rendered as a stable horizontal
 // strip above the columns, never as a seventh column that wraps alone or
 // vanishes between loads and shifts the footer. Guests never see it and
-// the six columns never move. Labels are always translated registry
-// labels: a raw organization name from the access projection (test-like
-// lowercase business names reached the live footer) is never shown; a
-// workspace entry reads as the generic "Your business workspace".
-// Destinations already homed in a column are dropped (one home per link),
-// duplicates collapse, and the strip is capped so it stays one lane.
+// the six columns never move. Per-tenant entries lead with the tenant's
+// real name, logo or initial (D-2780): the owner-set name shows verbatim
+// on this private strip even when it looks test-like or the business is
+// unlisted, because hiding it behind one generic label made two
+// businesses indistinguishable. Destinations already homed in a column
+// are dropped (one home per link), duplicate destinations and duplicate
+// visible labels collapse, an unnamed workspace stays out while the
+// Account column's generic Business Workspace hub is its one home, and
+// the strip is capped so it stays one lane.
 export function footerYourOxSteed(user, { showSupportWorkspace = false, visibility = LAUNCH_VISIBILITY, projection = null } = {}) {
   if (!user) return [];
   const columnDestinations = new Set(
     footerNavigation(user, { visibility }).flatMap((group) => group.links.map((item) => item.to).filter(Boolean)),
   );
   const links = [];
-  const seen = new Set();
-  const add = (to, labelKey) => {
-    if (!to || seen.has(to) || columnDestinations.has(to) || links.length >= 6) return;
-    seen.add(to);
-    links.push(link(to, labelKey));
+  const seenDestinations = new Set();
+  const seenLabels = new Set();
+  const add = (item) => {
+    if (!item?.to || seenDestinations.has(item.to) || columnDestinations.has(item.to) || links.length >= 6) return;
+    if (item.workspace && !item.tenantName && columnDestinations.has('/business-hub')) return;
+    const labelIdentity = navItemLabelIdentity(item);
+    if (seenLabels.has(labelIdentity)) return;
+    seenDestinations.add(item.to);
+    seenLabels.add(labelIdentity);
+    links.push(item);
   };
   if (projection?.flags?.accessProjection && projection.access) {
     const isAdmin = isAdminRole(user?.role);
     const contextual = deriveAdaptiveNavigation(projection, { showSupportWorkspace, isAdmin }).account
       .filter((item) => item.persona || item.workspace || item.staffShell || item.protected);
-    for (const item of contextual) {
-      // A labelKey with no namespace dot is a raw organization name from
-      // the projection, not a translation key. Never render it.
-      const labelKey = typeof item.labelKey === 'string' && item.labelKey.includes('.')
-        ? item.labelKey
-        : 'footer.yourBusinessWorkspace';
-      add(item.to, labelKey);
-    }
+    for (const item of contextual) add(item);
   }
-  if (visibility.genericQrGenerator && canUseQrGenerator(user)) add('/qr-generator', 'footer.qrGenerator');
-  if (showSupportWorkspace) add('/support/agent', 'nav.supportWorkspace');
+  if (visibility.genericQrGenerator && canUseQrGenerator(user)) add(link('/qr-generator', 'footer.qrGenerator'));
+  if (showSupportWorkspace) add(link('/support/agent', 'nav.supportWorkspace'));
   return filterVisiblePageLinks(links, { isAdmin: isAdminRole(user?.role) });
 }

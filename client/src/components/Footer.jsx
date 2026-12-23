@@ -9,6 +9,8 @@ import { previewVortexCode, redeemVortexCode } from '../api/vortex';
 import { useCookieConsentContext } from '../context/CookieConsentContext';
 import { useTranslation } from 'react-i18next';
 import { footerNavigation, footerYourOxSteed } from '../utils/footerNavigation';
+import { navItemAccessibleLabel, navItemDisplayLabel } from '../utils/tenantNavigation';
+import { TenantMark } from './TenantIdentity';
 import { useFeatureAccess } from './featureAccess/FeatureAccessContext';
 import { filterNavItems } from '../utils/featureAccess';
 import { JOIN_TEAM_OPEN_EVENT, consumeJoinTeamAfterLogin } from '../utils/joinTeam';
@@ -182,8 +184,15 @@ export default function Footer() {
             <span className="site-footer__your-oxsteed-label">{t('footer.yourAccess')}</span>
             <span className="site-footer__your-oxsteed-links">
               {yourOxSteed.map(item => (
-                <FooterLink key={`${item.to}::${item.labelKey}`} to={item.to}>
-                  {t(item.labelKey)}
+                <FooterLink
+                  key={item.id || `${item.to}::${item.labelKey}`}
+                  to={item.to}
+                  ariaLabel={item.tenantName ? navItemAccessibleLabel(item, t) : undefined}
+                >
+                  {item.tenantName && (
+                    <TenantMark name={item.tenantName} logoUrl={item.tenantLogoUrl} initial={item.tenantInitial} />
+                  )}
+                  <bdi>{navItemDisplayLabel(item, t)}</bdi>
                 </FooterLink>
               ))}
             </span>

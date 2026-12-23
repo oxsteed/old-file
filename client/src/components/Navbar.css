@@ -462,6 +462,13 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  gap: 0.4rem;
+}
+.ox-acct-cell bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 .ox-acct-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .ox-acct-scrim {

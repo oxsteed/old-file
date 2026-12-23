@@ -98,7 +98,7 @@ async function loadFacts(userId, db = pool) {
     [userId],
   );
   const { rows: businesses } = await db.query(
-    `SELECT b.id, b.business_name AS name,
+    `SELECT b.id, b.business_name AS name, b.logo_url,
             CASE WHEN b.user_id = $1 THEN 'owner' ELSE bm.role END AS role
        FROM businesses b
        LEFT JOIN business_members bm
@@ -114,6 +114,7 @@ async function loadFacts(userId, db = pool) {
   try {
     const result = await db.query(
       `SELECT rl.id, rl.name, rl.restaurant_id, fr.business_id,
+              b.business_name AS business_name, b.logo_url,
               COALESCE(bm.role, 'owner') AS role
          FROM restaurant_locations rl
          JOIN food_restaurants fr ON fr.id = rl.restaurant_id
