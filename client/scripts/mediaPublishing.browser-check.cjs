@@ -4,8 +4,6 @@ const http = require('node:http');
 const path = require('node:path');
 const { build } = require('esbuild');
 const { chromium } = require('playwright-core');
-const enCatalog = require('../src/locales/en.json');
-const fixtureStrings = { media: enCatalog.media, common: enCatalog.common };
 
 const mocks = {
   'react-i18next': `export const useTranslation = () => ({ t: window.translate,
@@ -66,16 +64,7 @@ async function fixture() {
       import Compose from './src/pages/media/MediaComposePage.jsx';
       import Card from './src/pages/media/MediaPostCard.jsx';
       import { MediaGuestGateProvider } from './src/pages/media/MediaGuestGate.jsx';
-      window.calls = []; window.strings = ${JSON.stringify(fixtureStrings)};
-      window.translate = (key, options = {}) => {
-        let node = window.strings; let rest = key;
-        while (node && typeof node === 'object') {
-          if (Object.prototype.hasOwnProperty.call(node, rest)) return node[rest];
-          const dot = rest.indexOf('.'); if (dot === -1) break;
-          node = node[rest.slice(0, dot)]; rest = rest.slice(dot + 1);
-        }
-        return options.defaultValue || key;
-      };
+      window.calls = []; window.translate = (key, options = {}) => options.defaultValue || key;
       window.signedIn = location.pathname.includes('compose') || location.search.includes('actions');
       window.deferUpdate = location.search.includes('delayed');
       window.failCreate = location.search.includes('lost-create');
@@ -320,10 +309,10 @@ test('signed-in Media actions surface failures and suppress duplicate clicks', a
     browser = await chromium.launch({ headless: true, channel: 'chrome' });
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await page.goto(`${app.url}/media/card?actions`);
-    const like = page.getByRole('button', { name: /Like/ });
+    const like = page.getByRole('button', { name: /media\.post\.like/ });
     await like.click();
     await page.getByRole('status').filter({ hasText: 'Synthetic action outage' }).waitFor();
     assert.equal(await page.getByRole('status').filter({ hasText: 'Synthetic action outage' }).count(), 1);
-    assert.equal(await page.locator('button[aria-label="Like"]').count(), 1);
+    assert.equal(await page.locator('button[aria-label="media.post.like"]').count(), 1);
   } finally { if (browser) await browser.close(); await app.close(); }
 });
