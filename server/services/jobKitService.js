@@ -33,7 +33,8 @@ async function resolveKitItems(jobType) {
   const { rows } = await pool.query(
     `SELECT d.sku, d.quantity, d.notes, d.sort_order,
             p.id AS product_id, p.name AS product_name, p.price_cents,
-            p.currency, p.product_image_url,
+            p.currency, p.product_image_url, p.source, p.category,
+            p.quantity_available,
             p.is_active, p.is_available
        FROM job_kit_definitions d
        LEFT JOIN marketplace_products p ON p.sku = d.sku
@@ -58,6 +59,11 @@ async function resolveKitItems(jobType) {
         unitPriceCents: row.price_cents,
         currency: row.currency || 'USD',
         imageUrl: row.product_image_url,
+        source: row.source || null,
+        category: row.category || null,
+        // 999999 is the untracked-inventory sentinel, not a stock count.
+        stockQuantity: row.quantity_available != null && row.quantity_available < 999999
+          ? row.quantity_available : null,
         sortOrder: row.sort_order,
       });
     }
@@ -94,7 +100,7 @@ async function attachSubstitutes(omitted, excludeProductIds = []) {
     // so the clause is only added when there is something to exclude.
     const excludeClause = excludeProductIds.length ? 'AND NOT (id = ANY($3))' : '';
     const { rows: subs } = await pool.query(
-      `SELECT id, name, price_cents, currency, product_image_url
+      `SELECT id, name, price_cents, currency, product_image_url, source, category, quantity_available
          FROM marketplace_products
         WHERE category = $1
           AND is_active = TRUE AND is_available = TRUE
@@ -213,7 +219,7 @@ async function buildCartFromItems({ helperId, name, jobId = null, description = 
     }
 
     const { rows: products } = await client.query(
-      `SELECT id, name, price_cents, currency, product_image_url
+      `SELECT id, name, price_cents, currency, product_image_url, source, category, quantity_available
          FROM marketplace_products
         WHERE id = ANY($1)
           AND is_active = TRUE
@@ -271,6 +277,10 @@ async function buildCartFromItems({ helperId, name, jobId = null, description = 
         lineTotalCents: quantity * product.price_cents,
         notes: item.notes || null,
         imageUrl: product.product_image_url,
+        source: product.source || null,
+        category: product.category || null,
+        stockQuantity: product.quantity_available != null && product.quantity_available < 999999
+          ? product.quantity_available : null,
       });
     }
 

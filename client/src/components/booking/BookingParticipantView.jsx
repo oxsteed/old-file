@@ -156,9 +156,11 @@ export default function BookingParticipantView({ booking, sponsorshipId = null, 
       const own = (s.payment?.sponsors || []).find((x) => String(x.id) === String(sponsorshipId))
         || (s.payment?.sponsors || [])[0] || null;
       if (own) {
-        setCharges(await listSponsorshipCharges(bookingId, own.id).catch(() => []));
+        const charges = await listSponsorshipCharges(bookingId, own.id).catch(() => null);
+        if (charges) setCharges(charges); else errors.push('sponsorCharges');
         if (own.status === 'paid') {
-          setSponsorReceipt(await getSponsorReceipt(bookingId, own.id).catch(() => null));
+          const sponsorReceipt = await getSponsorReceipt(bookingId, own.id).catch(() => null);
+          if (sponsorReceipt) setSponsorReceipt(sponsorReceipt); else errors.push('sponsorReceipt');
         }
       }
     }

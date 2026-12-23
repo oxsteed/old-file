@@ -61,7 +61,7 @@ export default function InvestEntityRaisePage() {
     try {
       const [owned, managed] = await Promise.all([
         listBusinesses(),
-        listManagedBusinesses().catch(() => []),
+        listManagedBusinesses(),
       ]);
       const seen = new Set();
       const merged = [...(owned || []), ...(managed || [])].filter((b) => {
