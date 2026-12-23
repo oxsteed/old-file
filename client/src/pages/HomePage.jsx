@@ -605,7 +605,7 @@ export default function HomePage() {
 
   return (
     <PageShell>
-    <div className="hp-root">
+    <div className="hp-root ox-density-consumer">
       <PageMeta url="https://oxsteed.com/" />
       {/* SEO: Organization + WebSite. No sameAs: the repo declares no
           OxSteed social profile URLs, so none are claimed here. */}
@@ -635,8 +635,18 @@ export default function HomePage() {
         <LiveHelpersHeroCard />
       </section>
 
-      {/* -- Recently viewed helpers (continue where you left off) -- */}
-      <RecentlyViewedStrip kind="helpers" className="hp-section hp-container" />
+      {/* -- Popular searches: curated skill doors, one tap each -- */}
+      <section className="hp-container" aria-label={t('homePage.popularSearches')}>
+        <div className="hp-popular">
+          <span className="hp-popular-label">{t('homePage.popularSearches')}</span>
+          {SKILL_TILES.slice(0, 6).map(tile => (
+            <Link key={tile.slug} to={`/helpers?skill=${tile.slug}`} className="hp-popular-chip">{tile.name}</Link>
+          ))}
+        </div>
+      </section>
+
+      {/* -- Recently viewed helpers, signed-in only -- */}
+      {user ? <RecentlyViewedStrip kind="helpers" className="hp-section hp-container" /> : null}
 
       {/* -- Browse by skill -- */}
       <section className="hp-section">
@@ -648,7 +658,7 @@ export default function HomePage() {
 
           {/* Preview: first 5 cards always visible */}
           <div className="hp-cat-grid">
-            {SKILL_TILES.slice(0, 5).map(tile => (
+            {SKILL_TILES.slice(0, 10).map(tile => (
               <Link key={tile.slug} to={`/helpers?skill=${tile.slug}`} className="hp-cat-card">
                 <span className="hp-cat-icon">{tile.icon}</span>
                 <div className="hp-cat-name">{tile.name}</div>
@@ -671,7 +681,7 @@ export default function HomePage() {
             aria-hidden={!skillsExpanded}
           >
             <div className="hp-cat-grid" style={{ paddingTop: '1rem' }}>
-              {SKILL_TILES.slice(5).map(tile => (
+              {SKILL_TILES.slice(10).map(tile => (
                 <Link key={tile.slug} to={`/helpers?skill=${tile.slug}`} className="hp-cat-card">
                   <span className="hp-cat-icon">{tile.icon}</span>
                   <div className="hp-cat-name">{tile.name}</div>
@@ -694,7 +704,7 @@ export default function HomePage() {
               aria-expanded={skillsExpanded}
               aria-controls="hp-skills-overflow" data-track="ui.5679b5a524.9"
             >
-              {skillsExpanded ? t('homePage.skills.showFewer') : t('homePage.skills.showMore', { count: SKILL_TILES.length - 4 })}
+              {skillsExpanded ? t('homePage.skills.showFewer') : t('homePage.skills.showMore', { count: SKILL_TILES.length - 10 })}
               <svg
                 className={`hp-skills-chevron${skillsExpanded ? ' hp-skills-chevron--up' : ''}`}
                 width="16"
@@ -758,6 +768,45 @@ export default function HomePage() {
       </section>
       )}
 
+      {/* -- Food and Direct lanes: quiet doors, hero keeps the primary -- */}
+      <section className="hp-section">
+        <div className="hp-container">
+          <div className="hp-section-head">
+            <h2 className="hp-section-title">{t('homePage.lanes.title')}</h2>
+          </div>
+          <div className="hp-lanes">
+            <Link to="/restaurants" className="hp-lane">
+              <span className="hp-lane-title">{t('homePage.lanes.foodTitle')}</span>
+              <span className="hp-lane-desc">{t('homePage.lanes.foodDesc')}</span>
+              <span className="hp-lane-cta">{t('homePage.lanes.foodCta')}</span>
+            </Link>
+            <Link to="/direct/services" className="hp-lane">
+              <span className="hp-lane-title">{t('homePage.lanes.directTitle')}</span>
+              <span className="hp-lane-desc">{t('homePage.lanes.directDesc')}</span>
+              <span className="hp-lane-cta">{t('homePage.lanes.directCta')}</span>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* -- How it works -- */}
+      <section className="hp-section hp-section-alt">
+        <div className="hp-container">
+          <div className="hp-section-head">
+            <h2 className="hp-section-title">{t('homePage.how.title')}</h2>
+          </div>
+          <div className="hp-how">
+            {[1, 2, 3].map(step => (
+              <div key={step} className="hp-how-step">
+                <span className="hp-how-num" aria-hidden="true">{step}</span>
+                <h3 className="hp-how-title">{t(`homePage.how.step${step}Title`)}</h3>
+                <p className="hp-how-desc">{t(`homePage.how.step${step}Desc`)}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* -- Helper CTA -- */}
       <section className="hp-section hp-cta-section">
         <div className="hp-container">
@@ -779,9 +828,6 @@ export default function HomePage() {
                   <Link to={user ? '/dashboard' : '/join?mode=helper'} className="hp-btn hp-btn-primary hp-btn-lg">
                     {user ? t('homePage.cta.viewDashboard') : t('homePage.cta.listSkills')}
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
-                  </Link>
-                  <Link to={user?.role === 'customer' ? '/post-job' : '/join'} className="hp-btn hp-btn-outline hp-btn-lg">
-                    {user?.role === 'customer' ? t('homePage.cta.postJob') : t('homePage.cta.postJobInstead')}
                   </Link>
                 </>
               )}
