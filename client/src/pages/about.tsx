@@ -60,7 +60,7 @@ export default function AboutPage() {
               </Link>
             </div>
           </div>
-          <div className="about-hero__visual" aria-label={t('aboutPage.experience.visualAria')}>
+          <div className="about-hero__visual" role="img" aria-label={t('aboutPage.experience.visualAria')}>
             <div className="about-orbit about-orbit--outer" aria-hidden="true" />
             <div className="about-orbit about-orbit--inner" aria-hidden="true" />
             <div className="about-visual-card about-visual-card--main">
@@ -101,7 +101,7 @@ export default function AboutPage() {
           <div className="about-journey-grid">
             {JOURNEY.map(({ key, icon: Icon }, index) => (
               <article className="about-journey-card" key={key}>
-                <div className="about-journey-card__number">0{index + 1}</div>
+                <div className="about-journey-card__number" aria-hidden="true">0{index + 1}</div>
                 <span className="about-journey-card__icon"><Icon size={20} aria-hidden="true" /></span>
                 <p className="about-eyebrow">{t(`aboutPage.experience.journey.${key}.label`)}</p>
                 <h3>{t(`aboutPage.experience.journey.${key}.title`)}</h3>

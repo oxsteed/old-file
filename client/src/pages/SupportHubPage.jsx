@@ -18,6 +18,8 @@ export default function SupportHubPage() {
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const [areas, setAreas] = useState(null);
+  const [areasError, setAreasError] = useState(false);
+  const [areasReload, setAreasReload] = useState(0);
   const [selected, setSelected] = useState(() => supportAreaById(searchParams.get('area'))?.id || '');
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '', priority: 'normal' });
   const [busy, setBusy] = useState(false);
@@ -25,11 +27,13 @@ export default function SupportHubPage() {
 
   useEffect(() => {
     let live = true;
+    setAreasError(false);
     api.get('/support/areas')
       .then((res) => { if (live) setAreas(res.data.areas || []); })
-      .catch(() => { if (live) setAreas([]); });
+      // D-2961: staffing truth unknown is not "no staff online".
+      .catch(() => { if (live) { setAreas([]); setAreasError(true); } });
     return () => { live = false; };
-  }, []);
+  }, [areasReload]);
 
   useEffect(() => {
     if (!user) return;
@@ -70,6 +74,12 @@ export default function SupportHubPage() {
         <h1 className="text-3xl font-bold">{t('support.hub.title')}</h1>
         <p className="mt-2 text-fg-slate">{t('support.hub.subtitle')}</p>
 
+        {areasError && (
+          <div role="alert" className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border border-line-red-500/60 bg-red-500/10 p-4 text-sm">
+            <p>{t('support.hub.areasUnavailable')}</p>
+            <button type="button" onClick={() => setAreasReload((n) => n + 1)} className="min-h-11 rounded-xl border border-line-slate-700 px-4 py-2 font-semibold">{t('common.retry')}</button>
+          </div>
+        )}
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3" role="radiogroup" aria-label={t('support.hub.title')}>
           {SUPPORT_AREAS.map((area) => {
             const row = (areas || []).find((entry) => entry.id === area.id);
@@ -80,7 +90,7 @@ export default function SupportHubPage() {
                 role="radio"
                 aria-checked={selected === area.id}
                 onClick={() => setSelected(area.id)}
-                className={`rounded-2xl border p-4 text-left ${selected === area.id ? 'border-line-orange-400 bg-orange-500/10' : 'border-line-slate-700 bg-surf-slate-900'}`}
+                className={`min-h-11 rounded-2xl border p-4 text-start ${selected === area.id ? 'border-line-orange-400 bg-orange-500/10' : 'border-line-slate-700 bg-surf-slate-900'}`}
                 data-track-private
               >
                 <span className="font-semibold">{t(`support.hub.areas.${area.id}`)}</span>
@@ -132,15 +142,14 @@ export default function SupportHubPage() {
                 ))}
               </select>
             </label>
-            <button type="submit" disabled={busy} className="rounded-xl bg-orange-600 px-5 py-2.5 font-semibold disabled:opacity-85" data-track-private>
+            <button type="submit" disabled={busy} className="min-h-11 rounded-xl bg-solid-orange px-5 py-2.5 font-semibold text-on-solid disabled:opacity-85" data-track-private>
               {busy ? t('support.hub.sending') : t('support.hub.send')}
             </button>
           </form>
         )}
 
-        <nav className="mt-8 flex flex-wrap gap-4 text-sm text-fg-orange">
+        <nav className="mt-8 flex flex-wrap gap-4 text-sm text-fg-orange [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center">
           <Link to="/support/chat">{t('support.hub.chat')}</Link>
-          <Link to="/support/escalation">{t('support.hub.myTickets')}</Link>
           <Link to="/support/escalation">{t('support.hub.escalation')}</Link>
         </nav>
       </main>

@@ -65,14 +65,17 @@ export default function PricingPage() {
   const [country, setCountry] = useState('US');
   const [payment, setPayment] = useState('card');
   const [quote, setQuote] = useState(null);
+  const [quoteState, setQuoteState] = useState('loading');
+  const [registryReload, setRegistryReload] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    setError(false);
     api.get('/pricing', { signal: controller.signal })
       .then(({ data }) => { if (!controller.signal.aborted) setRegistry(data); })
       .catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
-  }, []);
+  }, [registryReload]);
 
   const amountMinor = useMemo(() => {
     const n = Number(amount);
@@ -81,14 +84,15 @@ export default function PricingPage() {
   }, [amount, currency]);
 
   useEffect(() => {
-    if (amountMinor == null) { setQuote(null); return undefined; }
+    if (amountMinor == null) { setQuote(null); setQuoteState('invalid'); return undefined; }
+    setQuoteState('loading');
     const controller = new AbortController();
     const timer = setTimeout(() => {
       api.post('/pricing/quote', {
         channel, amountMinor, currency, country, paymentMethod: payment,
       }, { signal: controller.signal })
-        .then(({ data }) => { if (!controller.signal.aborted) setQuote(data); })
-        .catch(() => { if (!controller.signal.aborted) setQuote(null); });
+        .then(({ data }) => { if (!controller.signal.aborted) { setQuote(data); setQuoteState('ready'); } })
+        .catch(() => { if (!controller.signal.aborted) { setQuote(null); setQuoteState('error'); } });
     }, 250);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [channel, amountMinor, currency, country, payment]);
@@ -130,8 +134,13 @@ export default function PricingPage() {
           ))}
         </div>
 
-        {error && <p role="alert">{t('pricingPage.loadError')}</p>}
-        {!registry && !error && <p>{t('pricingPage.loading')}</p>}
+        {error && (
+          <div role="alert" className="pricing-page__error">
+            <p>{t('pricingPage.loadError')}</p>
+            <button type="button" onClick={() => setRegistryReload((n) => n + 1)}>{t('common.retry')}</button>
+          </div>
+        )}
+        {!registry && !error && <p role="status">{t('pricingPage.loading')}</p>}
 
         {registry && (
           <section className="pricing-page__grid" aria-live="polite">
@@ -176,8 +185,8 @@ export default function PricingPage() {
             <label>
               {t('pricingPage.country')}
               <select value={country} onChange={(e) => setCountry(e.target.value)}>
-                <option value="US">US</option>
-                <option value="HT">HT</option>
+                <option value="US">{t('pricingPage.countryUS')}</option>
+                <option value="HT">{t('pricingPage.countryHT')}</option>
               </select>
             </label>
             <label>
@@ -201,7 +210,9 @@ export default function PricingPage() {
                 {quote.isDefaultRate && <p>{t('pricingPage.defaultRateNote')}</p>}
                 <p>{t('pricingPage.processingNote')}</p>
               </>
-            ) : <p>{t('pricingPage.quoteUnavailable')}</p>}
+            ) : quoteState === 'loading' ? <p role="status">{t('pricingPage.quoteLoading')}</p>
+              : quoteState === 'invalid' ? <p>{t('pricingPage.quoteInvalidAmount')}</p>
+              : <p role="alert">{t('pricingPage.quoteUnavailable')}</p>}
           </div>
         </section>
 

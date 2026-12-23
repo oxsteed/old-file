@@ -209,6 +209,7 @@ function AddPayReport({ lookupTitle, lookupCurrency }) {
   const [employer, setEmployer] = useState(null);
   const [f, setF] = useState({ job_title: '', pay_amount: '', pay_period: 'hourly', currency_code: '' });
   const [errors, setErrors] = useState({});
+  const [searchError, setSearchError] = useState(false);
   const searchSeq = useRef(0);
 
   const toggle = () => {
@@ -218,6 +219,7 @@ function AddPayReport({ lookupTitle, lookupCurrency }) {
   const onEmployerQuery = (q) => {
     setQuery(q);
     setEmployer(null);
+    setSearchError(false);
     if (q.trim().length < 2) { setItems([]); return; }
     const mine = ++searchSeq.current;
     listCareerEmployers({ q: q.trim(), page_size: 6 })
@@ -229,7 +231,7 @@ function AddPayReport({ lookupTitle, lookupCurrency }) {
           meta: [e.city, e.region].filter(Boolean).join(', '),
         })));
       })
-      .catch(() => { if (mine === searchSeq.current) setItems([]); });
+      .catch(() => { if (mine === searchSeq.current) { setItems([]); setSearchError(true); } });
   };
   const submit = async (e) => {
     e.preventDefault();
@@ -276,6 +278,7 @@ function AddPayReport({ lookupTitle, lookupCurrency }) {
                     placeholder={t('careers.mk.salaries.employerPlaceholder')}
                     ariaLabel={t('careers.mk.salaries.employer')}
                   />
+                  {searchError ? <p role="alert">{t('careers.mk.salaries.employerSearchError')}</p> : null}
                 </Field>
                 <Field label={t('careers.mk.salaries.jobTitle')} htmlFor="sr-title" error={errors.job_title}><input id="sr-title" maxLength={120} value={f.job_title} onChange={(e) => setF((x) => ({ ...x, job_title: e.target.value }))} /></Field>
                 <Field label={t('careers.mk.salaries.amount')} htmlFor="sr-amount" error={errors.pay_amount}><input id="sr-amount" type="number" min="0" step="0.01" inputMode="decimal" value={f.pay_amount} onChange={(e) => setF((x) => ({ ...x, pay_amount: e.target.value }))} /></Field>

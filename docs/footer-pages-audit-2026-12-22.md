@@ -1,0 +1,143 @@
+# Footer pages audit, 2026-12-22
+
+Emile asked for every footer destination reviewed for the best experience:
+Explore (Discover, Find Help, Order Food, Shop, Browse Jobs, Food Truck),
+Services (Direct, Delivery, Media, Logistics, Tool Rental, Pricing),
+Resources (How It Works, Learn DIY, Community, Interview, Salaries, Trust),
+Company (About, Careers, Companies, Press, Referral, Blog), Account
+(Post Job, Helper Dashboard, Business Workspace, Credit, My Careers,
+Join Code, plus guest Login/Join), and Support (Help, Report, Safety,
+Verification, FAQs, Status). Quality and long-term stability were
+prioritized over speed. Two passes: code review of each primary page
+component plus automated scans, then a browser fixture over the
+information pages and a re-scan of every fixed class.
+
+## Long-term system, deletions, gate
+
+- System: a footer destination registry gate
+  (`client/scripts/footerPagesAudit.test.mjs`, wired into `build:ci` as
+  `test:footer-pages-audit`) plus a browser fixture
+  (`client/scripts/footerPagesAudit.browser-check.cjs`,
+  `test:footer-pages-browser`). Every footer destination maps to exactly
+  one primary page component; adding a footer link without registering and
+  auditing its page fails the gate, and removing a link without removing
+  its registry row fails too.
+- Deletions: the dead Shop quick filters (In Stock / Discounted / On Sale
+  checkboxes with no state and no server support; browse already filters
+  to available products), the duplicate Shop popular-category pills (they
+  duplicated the category grid and searched the English category id), the
+  duplicate Community call-to-action set inside the participate accordion,
+  the duplicate Support "My tickets" link that pointed at escalation
+  (there is no my-tickets list route), disabled-button loading skeletons
+  in Shop, and the investor-mode self-navigation in the dashboard that
+  spun forever.
+- Gate: registry completeness, route existence in `App.jsx`, footer label
+  keys in all five locales, no dead controls or `#` links, no nested
+  links, no duplicate `data-track` ids, and pinned regressions for every
+  defect class fixed below. The fixture renders Community, Blog, Press,
+  FAQs, Safety, Trust, Referrals, and Food Trucks in en/es/fr/ht/ar,
+  light and dark, at 320/390/1360px, opens every accordion, and asserts
+  no horizontal overflow, no duplicate visible link, 44px primary
+  targets, and primary-button contrast of at least 4.5:1.
+
+## Decisions
+
+- D-2960: footer destinations are registered and gated as above. A footer
+  link is a promise that its page was audited; the registry is the record.
+- D-2961: an error is never rendered as empty. A failed load says so,
+  with a retry where recovery is possible, in an alert region. Applied to
+  Discover popular listings and search, Shop products, Food Trucks
+  load-more, Support staffing areas, Pricing registry and quote, Verify
+  initial load, Direct services, and the Salaries employer typeahead.
+  Pricing also distinguishes loading and invalid amount from unavailable.
+- D-2962: dead and duplicate controls are deleted or wired, never left
+  as decoration. One home per destination and control. Applied to the
+  deletions above, Discover result cards (links were nested inside a
+  card link), the Direct coming-soon category (now selectable, showing
+  the honest empty state instead of a disabled dead button), and
+  duplicate `data-track` ids in Discover, Delivery, Business Hub, and
+  Learn (renumbered; growth registries regenerated).
+- D-2963: no raw enum, server error, or English status text in
+  user-visible UI. Status badges and detail rows, Verify identity and
+  recovery method/status, Pricing country options, and the Direct load
+  error now render translated labels; timestamps and prices use the
+  selected locale. One documented exception: Support Report shows the
+  server message verbatim because it carries the actionable warranty
+  direction (D-1789) and the request sends `sender_language`.
+- D-2964: collapsed or hidden regions are not focusable. Post Job
+  requirement details are `inert` while collapsed (they were
+  `aria-hidden` with focusable selects), and accordions expose
+  `aria-controls` with panel ids (FmAccordion, Delivery FAQ).
+
+## Contrast, mobile, light/dark, locales
+
+- Footer information pages and About used the theme primary color as a
+  solid button background with white text; in dark mode that is about
+  2.8:1. Solid buttons now use the action token pair, accent text uses
+  the muted-orange foreground token. Status badge colors were lightened
+  for the always-dark status page. The shared `.ox-btn` gained a 44px
+  minimum height (it rendered 34px), and jump links, search, load-more,
+  tabs, chips, and card actions on audited pages meet 44px targets.
+- Physical CSS properties on audited pages became logical properties
+  (`text-align: start`, `padding-inline-start`, inline margins), the
+  Food Trucks card arrow flips in RTL, and the Discover chevron rotates
+  in RTL. Inputs on audited pages use 16px text so iOS does not zoom.
+- Sixteen new keys were added in all five locales with real translations
+  (error, retry-adjacent, status detail, country, and recovery status
+  strings). "Local Food Directory" stays identical across locales: the
+  i18n gate records it as a canonical brand value, so translating it was
+  reverted. `verify:i18n` and the locale shard generation pass.
+
+## Page notes
+
+- Discover: popular/search errors retry instead of reading as empty;
+  result cards are articles with separate title/action/helper links;
+  alert radius is translated; chips and remove actions meet 44px.
+- Shop: dead filters and duplicate pills deleted; category filter is a
+  real radio group; load failure alerts with retry instead of the
+  no-products empty state; cart and filter dialogs are labelled.
+- Food Trucks: load-more failure alerts instead of looking like the end
+  of the directory.
+- Direct: load error is translated with a working retry (reload token,
+  not a no-op state set); coming-soon categories are selectable; price
+  formatting follows the selected locale; unavailable services no longer
+  dim their text below contrast.
+- Delivery: FAQ panels are wired with `aria-controls`; signed-in page
+  duplicate tracking ids renumbered.
+- Pricing: quote states are honest (loading, invalid, error, ready);
+  registry error retries; country names translated; tabs and calculator
+  inputs meet target and text-size minimums.
+- Community: one call-to-action home (page bottom); the accordion copy
+  was deleted.
+- Salaries: employer search failure alerts instead of empty suggestions.
+- About: solid/accent split, 44px contact links, decorative journey
+  numbers hidden from assistive tech, hero visual has an image role.
+- Post Job: collapsed requirement details leave the tab order.
+- Dashboard: investor mode renders the customer dashboard with its
+  persona notice instead of navigating to itself and spinning forever;
+  the spinner is a labelled status region.
+- Support: staffing-area failure alerts with retry and still allows
+  sending a ticket; one escalation link; area and submit controls meet
+  44px and use the solid action token.
+- Report: guests who submit see "Back to Help", not a dashboard link
+  that bounces them to login.
+- Verify: initial failure retries instead of showing loading and error
+  together; identity and recovery statuses are translated.
+- Status: badges and details translated, locale-aware timestamp, 44px
+  refresh, badge colors readable on the dark page.
+- Helpers, Order Food, Browse Jobs, Media, Logistics, Tool Rental,
+  How It Works, Learn, Interview, Careers, Companies, Press, Referral,
+  Blog, Business Workspace, Credit, My Careers, Login, Join, Safety,
+  FAQs, and Trust were reviewed in both passes; no dead, duplicate,
+  false-empty, or untranslated defect was found beyond the shared
+  accordion, button, and tracking fixes above. Large pages (Learn,
+  Business Hub, Credit) were scanned for the audited classes rather than
+  rewritten.
+
+## Verification
+
+Recorded in the pull request receipt: gate test, browser fixture,
+`verify:i18n`, growth instrumentation check, full client `build:ci`,
+full server suite, and CI on the exact head. No merge, deploy, or
+live-data action was taken; merging into `backup` waits for the
+coordinator.

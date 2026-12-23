@@ -12,9 +12,9 @@ import '../styles/ProductHeader.css';
 
 const SERVICE_PAGE_SIZE = 24;
 
-function priceLabel(cents, currency = 'USD', quoteRequired) {
+function priceLabel(cents, currency = 'USD', quoteRequired, locale) {
   if (cents == null) return quoteRequired;
-  try { return new Intl.NumberFormat(undefined, { style: 'currency', currency, minimumFractionDigits: 0 }).format(Number(cents) / 100); } catch { return `$${Math.round(Number(cents) / 100)}`; }
+  try { return new Intl.NumberFormat(locale, { style: 'currency', currency, minimumFractionDigits: 0 }).format(Number(cents) / 100); } catch { return `$${Math.round(Number(cents) / 100)}`; }
 }
 
 function CatalogCard({ children, className = '' }) {
@@ -37,6 +37,7 @@ export function DirectCatalogPanels({ profile }) {
   const [serviceTotal, setServiceTotal] = useState(null);
   const [serviceLoading, setServiceLoading] = useState(false);
   const [serviceLoadError, setServiceLoadError] = useState('');
+  const [serviceReload, setServiceReload] = useState(0);
   const categories = catalog.categories || [];
   const selected = categories.find((category) => category.id === selectedCategory) || categories[0];
   const selectedSlug = selected?.slug || '';
@@ -104,16 +105,16 @@ export function DirectCatalogPanels({ profile }) {
           ?? nextServices.length + ((servicePage - 1) * SERVICE_PAGE_SIZE)
         );
       } catch (error) {
-        if (active) setServiceLoadError(error.response?.data?.error || t('directCatalog.loadError', { defaultValue: 'Direct services are temporarily unavailable.' }));
+        if (active) setServiceLoadError(t('directCatalog.loadError'));
       } finally {
         if (active) setServiceLoading(false);
       }
     }, 180);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [i18n.resolvedLanguage, selectedSlug, servicePage, serviceQuery]);
+  }, [i18n.resolvedLanguage, selectedSlug, servicePage, serviceQuery, serviceReload]);
   function serviceEmptyState() {
     if (serviceLoading && !services.length) return <p className="rounded-2xl border border-dashed border-veil/10 p-8 text-center text-sm text-fg-slate-muted">{t('directCatalog.loadingServices', { defaultValue: 'Loading services...' })}</p>;
-    if (serviceLoadError) return <p className="rounded-2xl border border-dashed border-line-red-400/55 bg-red-400/5 p-8 text-center text-sm text-red-800 dark:text-red-100">{serviceLoadError}</p>;
+    if (serviceLoadError) return <div role="alert" className="rounded-2xl border border-dashed border-line-red-400/55 bg-red-400/5 p-8 text-center text-sm text-red-800 dark:text-red-100"><p>{serviceLoadError}</p><button type="button" onClick={() => setServiceReload((n) => n + 1)} className="mt-3 min-h-11 rounded-full bg-solid-orange px-4 py-2 font-semibold text-on-solid" data-track="ui.ceadfca363.4">{t('common.retry')}</button></div>;
     if (serviceQuery) return <p className="rounded-2xl border border-dashed border-veil/10 p-8 text-center text-sm text-fg-slate-muted">{t('directCatalog.noServices', { defaultValue: 'No published services match this search.' })}</p>;
     if (selectedIsComingSoon) return <p className="rounded-2xl border border-dashed border-line-orange-400/55 bg-orange-400/5 p-8 text-center text-sm text-orange-800 dark:text-orange-100">{t('directCatalog.categoryComingSoon', { defaultValue: 'Services in this category are coming soon.' })}</p>;
     if (selectedIsPaused) return <p className="rounded-2xl border border-dashed border-line-amber-400/55 bg-amber-400/5 p-8 text-center text-sm text-amber-800 dark:text-amber-100">{t('directCatalog.categoryPaused', { defaultValue: 'This category is temporarily unavailable.' })}</p>;
@@ -124,10 +125,10 @@ export function DirectCatalogPanels({ profile }) {
     <div className="grid gap-5 xl:grid-cols-[260px_minmax(0,1fr)_330px]">
       <CatalogCard>
         <h2 className="text-sm font-bold uppercase tracking-[0.16em] text-fg-white">{t('directCatalog.skillCategories', { defaultValue: 'Skill categories' })}</h2>
-        <label className="relative mt-4 block"><Search size={17} className="absolute start-3 top-3.5 text-fg-slate-muted" /><input aria-label={t('directCatalog.searchCategoriesAria', { defaultValue: 'Search categories' })} placeholder={t('directCatalog.searchCategories', { defaultValue: 'Search categories...' })} className="w-full rounded-xl border border-veil/10 bg-surf-slate-950/80 py-3 ps-10 pe-3 text-sm text-fg-white outline-none focus:border-line-orange-500" onChange={(event) => setCategorySearch(event.target.value)} /></label>
+        <label className="relative mt-4 block"><Search size={17} className="absolute start-3 top-3.5 text-fg-slate-muted" /><input aria-label={t('directCatalog.searchCategoriesAria', { defaultValue: 'Search categories' })} placeholder={t('directCatalog.searchCategories', { defaultValue: 'Search categories...' })} className="w-full rounded-xl border border-veil/10 bg-surf-slate-950/80 py-3 ps-10 pe-3 text-sm text-fg-white outline-none focus:border-line-orange-500" value={categorySearch} onChange={(event) => setCategorySearch(event.target.value)} /></label>
         <CatalogScrollRegion className="mt-4">
           <div className="space-y-2">
-            {visibleCategories.map((category) => { const Icon = DIRECT_CATALOG_ICONS[category.iconKey] || DIRECT_CATALOG_ICONS.wrench; const active = (selected?.id || '') === category.id; const comingSoon = category.lifecycleStatus === 'coming_soon'; return <button type="button" key={category.id} disabled={comingSoon} onClick={() => { setSelectedCategory(category.id); setServiceSearch(''); setToolSearch(''); }} className={`flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-left text-sm font-semibold transition ${active ? 'border-line-orange-400 bg-solid-orange text-on-solid' : comingSoon ? 'border-veil/10 bg-veil/5 text-fg-slate-muted' : 'border-veil/10 bg-veil/5 text-slate-700 dark:text-slate-300 hover:border-line-orange-400/85'}`} data-track="ui.ceadfca363.1"><Icon size={19} />{category.name}{comingSoon && <span className="ms-auto text-[10px] font-bold uppercase tracking-wide text-orange-800 dark:text-orange-300">{t('directCatalog.comingSoon', { defaultValue: 'Coming soon' })}</span>}</button>; })}
+            {visibleCategories.map((category) => { const Icon = DIRECT_CATALOG_ICONS[category.iconKey] || DIRECT_CATALOG_ICONS.wrench; const active = (selected?.id || '') === category.id; const comingSoon = category.lifecycleStatus === 'coming_soon'; return <button type="button" key={category.id} aria-pressed={active} onClick={() => { setSelectedCategory(category.id); setServiceSearch(''); setToolSearch(''); }} className={`flex min-h-11 w-full items-center gap-3 rounded-xl border px-3 py-3 text-start text-sm font-semibold transition ${active ? 'border-line-orange-400 bg-solid-orange text-on-solid' : comingSoon ? 'border-veil/10 bg-veil/5 text-fg-slate-muted' : 'border-veil/10 bg-veil/5 text-slate-700 dark:text-slate-300 hover:border-line-orange-400/85'}`} data-track="ui.ceadfca363.1"><Icon size={19} />{category.name}{comingSoon && <span className="ms-auto text-[10px] font-bold uppercase tracking-wide text-orange-800 dark:text-orange-300">{t('directCatalog.comingSoon', { defaultValue: 'Coming soon' })}</span>}</button>; })}
             {!visibleCategories.length && <p className="rounded-xl border border-dashed border-veil/10 p-4 text-sm text-fg-slate-muted">{t('directCatalog.noCategories', { defaultValue: 'No published categories yet.' })}</p>}
           </div>
         </CatalogScrollRegion>
@@ -146,7 +147,7 @@ export function DirectCatalogPanels({ profile }) {
             const bookHref = `/direct/book-slot?serviceId=${encodeURIComponent(service.id)}&serviceSlug=${encodeURIComponent(service.slug)}&service=${encodeURIComponent(service.name)}`;
             const workdays = service.typicalWorkdays || service.availabilityDays;
             return (
-              <article key={service.id} className={`rounded-2xl border border-veil/10 bg-surf-slate-950/60 p-4 ${requestable || bookable ? '' : 'opacity-80'}`}>
+              <article key={service.id} className="rounded-2xl border border-veil/10 bg-surf-slate-950/60 p-4">
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -161,7 +162,7 @@ export function DirectCatalogPanels({ profile }) {
                       <p className="mt-2 text-xs text-fg-slate-muted">{t('directCatalog.instantBookFull', { defaultValue: 'Instant book is full right now — request a time.' })}</p>
                     )}
                   </div>
-                  <strong className="shrink-0 text-sm text-fg-white">{priceLabel(service.priceCents, service.currencyCode, t('directCatalog.quoteRequired', { defaultValue: 'Quote required' }))}</strong>
+                  <strong className="shrink-0 text-sm text-fg-white">{priceLabel(service.priceCents, service.currencyCode, t('directCatalog.quoteRequired'), i18n.resolvedLanguage)}</strong>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs text-fg-slate-muted">
@@ -172,12 +173,12 @@ export function DirectCatalogPanels({ profile }) {
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
                     {bookable && (
-                      <Link to={bookHref} className="inline-flex items-center gap-1 rounded-lg bg-solid-orange px-3 py-2 text-xs font-bold text-on-solid hover:bg-solid-orange-hover">
+                      <Link to={bookHref} className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-solid-orange px-3 py-2 text-xs font-bold text-on-solid hover:bg-solid-orange-hover">
                         {t('directCatalog.book', { defaultValue: 'Book' })} <ArrowRight size={14} />
                       </Link>
                     )}
                     {requestable && (
-                      <Link to={requestHref} className={`inline-flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-bold ${bookable ? 'border border-line-orange-500/75 text-orange-800 dark:text-orange-100 hover:bg-orange-500/10' : 'bg-solid-orange text-on-solid hover:bg-solid-orange-hover'}`}>
+                      <Link to={requestHref} className={`inline-flex min-h-11 items-center gap-1 rounded-lg px-3 py-2 text-xs font-bold ${bookable ? 'border border-line-orange-500/75 text-orange-800 dark:text-orange-100 hover:bg-orange-500/10' : 'bg-solid-orange text-on-solid hover:bg-solid-orange-hover'}`}>
                         {t('directCatalog.request', { defaultValue: 'Request' })} {!bookable && <ArrowRight size={14} />}
                       </Link>
                     )}

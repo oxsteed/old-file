@@ -77,7 +77,11 @@ export default function SupportReportPage() {
                 {user && ticket.id ? (
                   <Link className="ox-btn ox-btn-primary" to={`/support/my-tickets/${ticket.id}`}>{t('supportReport.viewTicket')}</Link>
                 ) : null}
-                <Link className="ox-btn ox-btn-secondary" to="/dashboard">{t('supportReport.backToDashboard')}</Link>
+                {user ? (
+                  <Link className="ox-btn ox-btn-secondary" to="/dashboard">{t('supportReport.backToDashboard')}</Link>
+                ) : (
+                  <Link className="ox-btn ox-btn-secondary" to="/support">{t('supportReport.backToSupport')}</Link>
+                )}
               </div>
             </div>
           ) : (

@@ -4373,7 +4373,7 @@ function TeamTab({
                             {t('businessHub.statusAwaitingApproval')}
                           </span>
                           {isOwner && m.rehire_owner_approval_required && !m.rehire_owner_approved_at && (
-                            <button className="bh-btn primary sm" onClick={() => onApproveRehire(m)} data-track="ui.83b215c0c9.117">
+                            <button className="bh-btn primary sm" onClick={() => onApproveRehire(m)} data-track="ui.83b215c0c9.123">
                               {t('businessHub.btnApproveRehire')}
                             </button>
                           )}

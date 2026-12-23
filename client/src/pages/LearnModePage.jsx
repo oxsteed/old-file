@@ -9942,7 +9942,7 @@ export default function LearnModePage() {
                     <button
                       type="button"
                       className="lrn-complete-btn"
-                      onClick={() => { setEquipEdit(item.id); setEquipEditSaved(String(item.savedAmount)); }} data-track="ui.97d473d449.120"
+                      onClick={() => { setEquipEdit(item.id); setEquipEditSaved(String(item.savedAmount)); }} data-track="ui.97d473d449.172"
                     >
                       {t('learn.planGrowth.equipEditSaved')}
                     </button>
@@ -10101,7 +10101,7 @@ export default function LearnModePage() {
               <input
                 type="checkbox"
                 checked={handoffAuthorized}
-                onChange={(e) => setHandoffAuthorized(e.target.checked)} data-track="ui.97d473d449.137"
+                onChange={(e) => setHandoffAuthorized(e.target.checked)} data-track="ui.97d473d449.169"
               />
               {t('learn.transitionToWork.authorizedLabel')}
             </label>
@@ -10109,7 +10109,7 @@ export default function LearnModePage() {
               <input
                 type="checkbox"
                 checked={handoffSponsorship}
-                onChange={(e) => setHandoffSponsorship(e.target.checked)} data-track="ui.97d473d449.138"
+                onChange={(e) => setHandoffSponsorship(e.target.checked)} data-track="ui.97d473d449.170"
               />
               {t('learn.transitionToWork.sponsorshipLabel')}
             </label>
@@ -10128,7 +10128,7 @@ export default function LearnModePage() {
                 <input
                   type="checkbox"
                   checked={handoffAttachPortfolio}
-                  onChange={(e) => setHandoffAttachPortfolio(e.target.checked)} data-track="ui.97d473d449.139"
+                  onChange={(e) => setHandoffAttachPortfolio(e.target.checked)} data-track="ui.97d473d449.171"
                 />
                 {t('learn.transitionToWork.attachPortfolioLabel')}
               </label>
@@ -10489,14 +10489,14 @@ export default function LearnModePage() {
                         type="button"
                         className="lrn-learn-cta"
                         disabled={full || cohortBusy === cohort.id}
-                        onClick={() => handleCohortEnroll(cohort.id)} data-track="ui.97d473d449.141"
+                        onClick={() => handleCohortEnroll(cohort.id)} data-track="ui.97d473d449.173"
                       >
                         {t('learn.runCohorts.reEnroll')}
                       </button>
                       <button
                         type="button"
                         className="lrn-cta-secondary"
-                        onClick={() => handleCohortDetail(cohort.id)} data-track="ui.97d473d449.143"
+                        onClick={() => handleCohortDetail(cohort.id)} data-track="ui.97d473d449.174"
                       >
                         {cohortDetailId === cohort.id ? t('learn.runCohorts.hideDetails') : t('learn.runCohorts.viewDetails')}
                       </button>

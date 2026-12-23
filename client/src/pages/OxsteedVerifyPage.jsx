@@ -103,9 +103,14 @@ export default function OxsteedVerifyPage() {
         <input type="checkbox" checked={assisted} onChange={(e) => setAssisted(e.target.checked)} />
         {' '}{t('oxsteedVerify.assistedMode')}
       </label>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <div role="alert" className="verify-actions">
+          <p>{error}</p>
+          {!data && <button type="button" onClick={load}>{t('common.retry')}</button>}
+        </div>
+      )}
       {notice && <p role="status">{notice}</p>}
-      {!data && <p>{t('oxsteedVerify.loading')}</p>}
+      {!data && !error && <p role="status">{t('oxsteedVerify.loading')}</p>}
 
       {data && !identity && (
         <section className="verify-card">
@@ -145,7 +150,7 @@ export default function OxsteedVerifyPage() {
           <section className="verify-card">
             <p>{t('oxsteedVerify.yourId')}</p>
             <p className="verify-id-number">{identity.oxsteedId}</p>
-            <p>{t(`oxsteedVerify.tier${identity.tier}`)} · {t('oxsteedVerify.status')}: {identity.status}</p>
+            <p>{t(`oxsteedVerify.tier${identity.tier}`)} · {t('oxsteedVerify.status')}: {['active', 'suspended', 'revoked'].includes(identity.status) ? t(`oxsteedVerify.adminIdentityStatus_${identity.status}`) : t('oxsteedVerify.stationPinUnknownStatus')}</p>
             <p>{t('oxsteedVerify.notGov')}</p>
           </section>
 
@@ -422,7 +427,7 @@ export default function OxsteedVerifyPage() {
           <ul className="verify-list">
             {recoveryRequests.map((r) => (
               <li key={r.id}>
-                <span>{r.method} · {r.status}
+                <span>{t({ face_pin: 'oxsteedVerify.methodFacePin', trusted_person: 'oxsteedVerify.methodTrusted', station_procedure: 'oxsteedVerify.methodStation' }[r.method] || 'oxsteedVerify.methodTrusted')} · {['pending', 'approved', 'rejected', 'expired'].includes(r.status) ? t(`oxsteedVerify.recoveryStatus_${r.status}`) : t('oxsteedVerify.stationPinUnknownStatus')}
                   {r.awaiting_me ? ` · ${t('oxsteedVerify.awaitingYou')}` : ''}</span>
                 {r.awaiting_me && r.status === 'pending' && (
                   <span className="verify-actions">
@@ -500,7 +505,7 @@ export default function OxsteedVerifyPage() {
               <ul className="verify-list">
                 {stationQueue.requests.map((r) => (
                   <li key={r.id}>
-                    <span>{r.oxsteedId} · {r.method} · {r.status}
+                    <span>{r.oxsteedId} · {t({ face_pin: 'oxsteedVerify.methodFacePin', trusted_person: 'oxsteedVerify.methodTrusted', station_procedure: 'oxsteedVerify.methodStation' }[r.method] || 'oxsteedVerify.methodStation')} · {['pending', 'approved', 'rejected', 'expired'].includes(r.status) ? t(`oxsteedVerify.recoveryStatus_${r.status}`) : t('oxsteedVerify.stationPinUnknownStatus')}
                       {r.requesterEmailMasked
                         ? ` · ${t('oxsteedVerify.stationRequester', { email: r.requesterEmailMasked })}` : ''}
                       {r.requestedByMe ? ` · ${t('oxsteedVerify.stationSelfRequest')}` : ''}</span>

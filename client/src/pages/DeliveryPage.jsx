@@ -180,7 +180,7 @@ function DeliveryCard({ job, helper, onClaim, onDecline, onStatus, busyId, t }) 
           </Link>
         )}
         {canUpdate && nextStatus && nextStatus !== 'picked_up' && (
-            <button type="button" className="delivery-button delivery-button--primary" onClick={() => onStatus(job.id, nextStatus)} disabled={isBusy} data-track="ui.2f5c44f3da.4">
+            <button type="button" className="delivery-button delivery-button--primary" onClick={() => onStatus(job.id, nextStatus)} disabled={isBusy} data-track="ui.2f5c44f3da.55">
             {isBusy ? <Loader2 size={16} className="delivery-spin" aria-hidden="true" /> : <CheckCircle2 size={16} aria-hidden="true" />}
             {t('delivery.helper.moveTo', { status: statusLabel(nextStatus, t) })}
           </button>
@@ -1473,7 +1473,7 @@ function DriverOnboarding({ t, profile, onRegistered, canRegister = true }) {
           <legend>{t('delivery.driver.equipment')}</legend>
           <div className="delivery-checkbox-row">
             {EQUIPMENT_KEYS.map((key) => (
-              <label key={key}><input type="checkbox" checked={form.equipment[key] === true} onChange={(event) => setEquipment(key, event.target.checked)} data-track="ui.2f5c44f3da.41" /> {t(`delivery.driver.equipmentKeys.${key}`)}</label>
+              <label key={key}><input type="checkbox" checked={form.equipment[key] === true} onChange={(event) => setEquipment(key, event.target.checked)} data-track="ui.2f5c44f3da.56" /> {t(`delivery.driver.equipmentKeys.${key}`)}</label>
             ))}
           </div>
         </fieldset>
