@@ -74,7 +74,7 @@ function writeSilentUpdateMarker(value) {
 }
 
 function trySilentUpdate(worker) {
-  if (appUpdatesDeferred() || isSilentUpdateSensitivePath(window.location.pathname)) return false;
+  if (appUpdatesDeferred() || isSilentUpdateSensitivePath(window.location.pathname) || hasUnsavedInput()) return false;
   // Explicit refresh and chunk recovery already reloaded this tab. A waiting
   // worker can still be visible while activation catches up; reloading again
   // races the next navigation, so keep it waiting instead.
@@ -137,7 +137,10 @@ export function hasUnsavedInput(root = typeof document === 'undefined' ? null : 
   return Array.from(root.querySelectorAll('input, textarea, select')).some((el) => {
     if (el.disabled || el.readOnly) return false;
     const type = (el.type || '').toLowerCase();
-    if (['hidden', 'submit', 'button', 'reset', 'image', 'file', 'password', 'search'].includes(type)) return false;
+    if (['hidden', 'submit', 'button', 'reset', 'image', 'file', 'search'].includes(type)) return false;
+    // A filled password/PIN field is unsaved input: a quiet reload mid
+    // station-confirm or login would discard what the user typed.
+    if (type === 'password') return (el.value || '') !== '';
     if (type === 'checkbox' || type === 'radio') return el.checked !== el.defaultChecked;
     if (el.tagName === 'SELECT') {
       // React sets the selected PROPERTY but no selected ATTRIBUTE, so

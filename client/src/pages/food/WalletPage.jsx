@@ -73,7 +73,11 @@ export default function WalletPage() {
     else setLoading(true);
     if (isCurrentRequest()) setLoadError(null);
     try {
-      const existingAccounts = await listOxsteedCreditAccounts().catch(() => []);
+      // Primary balance reads must never fail silently into a false
+      // $0/Active card (Mobile/PWA audit MED9): track their failures and
+      // surface the error panel when no real account data arrived.
+      let primaryError = null;
+      const existingAccounts = await listOxsteedCreditAccounts().catch((error) => { primaryError = error; return []; });
       let preferredCurrency = currencyCode
         || existingAccounts.find((item) => item.currencyCode === selectedCurrency)?.currencyCode
         || existingAccounts[0]?.currencyCode
@@ -83,10 +87,15 @@ export default function WalletPage() {
         preferredCurrency = home?.currencyCode || null;
       }
       const [accountResult, railResult] = await Promise.all([
-        preferredCurrency ? getOxsteedCreditAccount({ currencyCode: preferredCurrency }).catch(() => null) : Promise.resolve(null),
+        preferredCurrency ? getOxsteedCreditAccount({ currencyCode: preferredCurrency }).catch((error) => { primaryError = error; return null; }) : Promise.resolve(null),
         getOxsteedCreditStatus().catch(() => null),
       ]);
       if (!isCurrentRequest()) return;
+      if (primaryError && !accountResult) {
+        const message = safeCreditErrorMessage(primaryError, t('errorLoad'));
+        setLoadError(message);
+        toast.error(message);
+      }
       setAccounts(Array.isArray(existingAccounts) ? existingAccounts : []);
       setSelectedCurrency(accountResult?.currencyCode || preferredCurrency);
       setAccount(accountResult);
@@ -184,7 +193,7 @@ export default function WalletPage() {
                 {loading ? (
                   <div className="ox-credit-loading" role="status" aria-live="polite">{t('loadingAccount')}</div>
                 ) : loadError && !account ? (
-                  <div className="ox-credit-error-panel" role="alert"><AlertCircle size={20} /><strong>{t('errorLoad')}</strong><span>{loadError}</span></div>
+                  <div className="ox-credit-error-panel" role="alert"><AlertCircle size={20} /><strong>{t('errorLoad')}</strong><span>{loadError}</span><button type="button" className="ox-credit-refresh" onClick={() => load()}>{t('refresh')}</button></div>
                 ) : (
                   <>
                     <div className="ox-credit-balance-top"><span className="ox-credit-wallet-icon"><WalletCards size={23} /></span><div><span>{t('balance')}</span><strong>{money(balanceCents, currency)}</strong></div><span className={`ox-credit-status ${accountStatus === 'active' ? 'active' : ''}`}>{creditStatusLabel(accountStatus, t)}</span></div>
