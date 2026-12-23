@@ -94,6 +94,11 @@ function serializePaymentRequest(row) {
     proofSubmittedAt: toIso(metadata.proofSubmittedAt),
     proofSubmittedByUserId: metadata.proofSubmittedByUserId ? String(metadata.proofSubmittedByUserId) : null,
     confirmationNote: metadata.confirmationNote || metadata.note || clientMetadata.confirmationNote || clientMetadata.note || null,
+    marketplaceOrderId: metadata.marketplaceOrderId || null,
+    // Outside money is recorded, never held or guaranteed; no
+    // surface may render a guarantee badge for a manual record.
+    guaranteeStatus: metadata.checkoutCart ? 'not_guaranteed' : null,
+    paymentGuaranteed: metadata.checkoutCart ? false : null,
     promoCode: metadata.promoCode || null,
     promoDiscountCents: Number.isSafeInteger(Number(metadata.promoDiscountCents))
       ? Number(metadata.promoDiscountCents) : null,

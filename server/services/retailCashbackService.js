@@ -86,13 +86,47 @@ function vestAtFor(paidAt, cfg) {
 
 // Pure earn-input derivation, exported for unit tests. sellerBusinessIds
 // is one entry per line (null when the line has no business seller).
-function retailEarnInputs({ order, transaction, sellerBusinessIds = [] }) {
+// Batch C tender rule: only par Credit and card (plus a verified
+// manual settlement) earn. Bonus and promo leave the base directly;
+// comp, unverified manual and the below-par share of Credit remove
+// their pro-rata share of what remains, via cashbackTenderBase.
+function retailEarnInputs({ order, transaction, sellerBusinessIds = [], tenders = null }) {
   const currencyCode = money.normalizeCurrency(String(order.currency_code || '').toUpperCase())
     || money.normalizeCurrency(String(transaction?.currency || '').toUpperCase()) || 'USD';
-  const eligibleBaseMinor = Math.max(0,
+  const baseBeforeTenders = Math.max(0,
     (intOrNull(order.subtotal_cents) || 0)
     - (intOrNull(order.discount_cents) || 0)
     - (intOrNull(order.bonus_paid_minor) || 0));
+  const totalCents = intOrNull(order.total_cents) || 0;
+  const bonusMinor = intOrNull(order.bonus_paid_minor) || 0;
+  const dueMinor = Math.max(0, totalCents - bonusMinor);
+  let eligibleBaseMinor = baseBeforeTenders;
+  const txAmount = transaction ? intOrNull(transaction.amount_cents) : null;
+  if (Array.isArray(tenders) || txAmount != null) {
+    const piId = String(transaction?.payment_intent_id || '');
+    const settled = Array.isArray(tenders) ? tenders : [
+      // Zero-charge synthetic legs (credit:/bonus:/promo:) are not
+      // card money; a real PaymentIntent amount is card/wallet.
+      ...(txAmount > 0 && !/^(credit|bonus|promo|manual|comp):/.test(piId)
+        ? [{ kind: 'card', amountMinor: txAmount }] : []),
+      {
+        kind: 'credit',
+        amountMinor: intOrNull(order.credit_paid_minor) || 0,
+        parBps: intOrNull(order.credit_par_bps),
+      },
+      { kind: 'comp', amountMinor: intOrNull(order.comp_paid_minor) || 0 },
+      {
+        kind: 'manual',
+        amountMinor: intOrNull(order.manual_paid_minor) || 0,
+        verified: order.manual_verified === true,
+      },
+      { kind: 'bonus', amountMinor: bonusMinor },
+      { kind: 'promo', amountMinor: intOrNull(order.discount_cents) || 0 },
+    ];
+    eligibleBaseMinor = require('./cashbackTenderBase').proRataEligibleBase({
+      baseMinor: baseBeforeTenders, dueMinor, tenders: settled,
+    });
+  }
   const platformFeeCents = intOrNull(order.platform_fee_cents);
   const commissionMinor = platformFeeCents == null
     ? 0 : Math.min(intOrNull(order.total_cents) || 0, platformFeeCents);
@@ -208,7 +242,9 @@ async function reconcileRetailRefund(orderId) {
   // Bonus-only orders have a zero charge; a refunded status is a
   // full refund of the bonus portion.
   const bps = originalMinor <= 0
-    ? (order.status === 'refunded' && Math.max(0, Number(order.bonus_paid_minor) || 0) > 0 ? 10000 : 0)
+    ? (order.status === 'refunded'
+      && (Math.max(0, Number(order.bonus_paid_minor) || 0) > 0
+        || Math.max(0, Number(order.credit_paid_minor) || 0) > 0) ? 10000 : 0)
     : fractionBps(cumulativeMinor, originalMinor);
   if (bps <= 0) return { skipped: 'no_refund' };
   const currencyCode = money.normalizeCurrency(String(order.currency_code || '').toUpperCase())
@@ -217,6 +253,19 @@ async function reconcileRetailRefund(orderId) {
     referenceType: 'marketplace_order', referenceId: String(orderId),
     refundFractionBps: bps, reason: 'refund',
   });
+  // D-3168: external refund/dispute restores main Credit by the
+  // same cumulative fraction (internal refunds already restored
+  // in-transaction; cumulative target makes this a no-op then).
+  const creditPaidMinor = Math.max(0, Number(order.credit_paid_minor) || 0);
+  if (creditPaidMinor > 0) {
+    await require('./marketplaceCreditTender').restoreCreditTender({
+      orderId, creditPaidMinor,
+      targetMinor: Math.floor((creditPaidMinor * bps) / 10000),
+      reason: 'external_refund_reconcile',
+    }).catch((err) => {
+      logger.warn('[retailCashback] credit tender restore failed', { orderId, error: err.message });
+    });
+  }
   const restored = await cashback.restoreSpentBonus({
     userId: order.customer_id, currencyCode, fractionBps: bps,
     referenceType: 'marketplace_order', referenceId: String(orderId),
@@ -395,7 +444,7 @@ async function sweepRetailCashback({ limit = 100, stripeClient = null } = {}) {
       JOIN marketplace_orders mo ON mo.id = mt.order_id
       WHERE mt.updated_at >= NOW() - make_interval(days => $1)
         AND (COALESCE(mt.refunded_amount_cents, 0) > 0
-          OR (mo.status = 'refunded' AND COALESCE(mo.bonus_paid_minor, 0) > 0))
+          OR (mo.status = 'refunded' AND (COALESCE(mo.bonus_paid_minor, 0) > 0 OR COALESCE(mo.credit_paid_minor, 0) > 0)))
         AND (EXISTS (SELECT 1 FROM credit_bonus_lots l
                      WHERE l.reference_type = 'marketplace_order' AND l.reference_id = mt.order_id::text
                        AND l.status IN ('pending', 'vested') AND l.remaining_minor > 0)
@@ -421,12 +470,29 @@ async function sweepRetailCashback({ limit = 100, stripeClient = null } = {}) {
   // bonus restore in full (missed cancel/expiry hooks).
   let restoredCancelled = 0;
   const { rows: cancelled } = await pool.query(
-    `SELECT id, customer_id, currency_code FROM marketplace_orders
-      WHERE status = 'cancelled' AND COALESCE(bonus_paid_minor, 0) > 0
-        AND EXISTS (SELECT 1 FROM credit_bonus_spend_allocations a
-                     WHERE a.reference_type = 'marketplace_order'
-                       AND a.reference_id = marketplace_orders.id::text
-                       AND a.restored_minor < a.amount_minor)
+    `SELECT id, customer_id, currency_code, bonus_paid_minor, credit_paid_minor
+       FROM marketplace_orders
+      WHERE status = 'cancelled'
+        AND ((COALESCE(bonus_paid_minor, 0) > 0
+          AND EXISTS (SELECT 1 FROM credit_bonus_spend_allocations a
+                       WHERE a.reference_type = 'marketplace_order'
+                         AND a.reference_id = marketplace_orders.id::text
+                         AND a.restored_minor < a.amount_minor))
+          OR (COALESCE(credit_paid_minor, 0) > 0
+          AND (EXISTS (SELECT 1 FROM oxsteed_credit_holds h
+                        WHERE h.reference_type = 'marketplace_order'
+                          AND h.reference_id = marketplace_orders.id::text
+                          AND h.status = 'active')
+            OR EXISTS (SELECT 1 FROM oxsteed_credit_transactions pt
+                        WHERE pt.transaction_type = 'purchase' AND pt.status = 'posted'
+                          AND pt.reference_type = 'marketplace_order'
+                          AND pt.reference_id = marketplace_orders.id::text
+                          AND COALESCE((SELECT SUM(rt.amount_cents)
+                                          FROM oxsteed_credit_transactions rt
+                                         WHERE rt.transaction_type = 'refund' AND rt.status = 'posted'
+                                           AND rt.reference_type = 'oxsteed_credit_purchase'
+                                           AND rt.reference_id = pt.id::text), 0)
+                              < marketplace_orders.credit_paid_minor))))
       ORDER BY updated_at, id LIMIT $1`, [limit]);
   await touchOrderAttempts(cancelled.map((r) => r.id));
   for (const row of cancelled) {
@@ -442,7 +508,7 @@ async function sweepRetailCashback({ limit = 100, stripeClient = null } = {}) {
       ({ rows: txRows } = await pool.query(
         `SELECT payment_intent_id FROM marketplace_transactions
           WHERE order_id = $1 AND payment_intent_id IS NOT NULL
-            AND payment_intent_id NOT LIKE 'bonus:%'`,
+            AND payment_intent_id NOT LIKE 'bonus:%' AND payment_intent_id NOT LIKE 'credit:%' AND payment_intent_id NOT LIKE 'promo:%'`,
         [row.id]));
     } catch (err) {
       failed += 1;
@@ -471,12 +537,25 @@ async function sweepRetailCashback({ limit = 100, stripeClient = null } = {}) {
     if (!moneyLegRetired) continue;
     // The order's own currency: hardcoding USD restored zero on
     // every non-USD order and stranded it in this scan forever.
-    const restored = await require('./bonusTenderService').restoreBonusTenderFull({
-      userId: row.customer_id,
-      currencyCode: money.normalizeCurrency(String(row.currency_code || '').toUpperCase()) || 'USD',
-      referenceType: 'marketplace_order', referenceId: String(row.id),
-      reason: 'order_cancelled_sweep',
-    });
+    let restored = null;
+    if (Math.max(0, Number(row.bonus_paid_minor) || 0) > 0) {
+      restored = await require('./bonusTenderService').restoreBonusTenderFull({
+        userId: row.customer_id,
+        currencyCode: money.normalizeCurrency(String(row.currency_code || '').toUpperCase()) || 'USD',
+        referenceType: 'marketplace_order', referenceId: String(row.id),
+        reason: 'order_cancelled_sweep',
+      });
+    }
+    if (Math.max(0, Number(row.credit_paid_minor) || 0) > 0) {
+      const creditRestored = await require('./marketplaceCreditTender').restoreCreditTender({
+        orderId: row.id, creditPaidMinor: Number(row.credit_paid_minor),
+        reason: 'order_cancelled_sweep',
+      }).catch((err) => {
+        logger.warn('[retailCashback] cancelled credit restore failed', { orderId: row.id, error: err.message });
+        return null;
+      });
+      if (creditRestored) restored = creditRestored;
+    }
     if (restored) restoredCancelled += 1;
   }
   return { scanned: due.length, earned, zero, refundScanned: refunded.length, clawed, failed, restoredCancelled };
@@ -490,17 +569,29 @@ async function sweepRetailCashback({ limit = 100, stripeClient = null } = {}) {
 async function previewForCheckout({
   userId, sellerBusinessIds = [], subtotalCents, discountCents = 0,
   currencyCode = 'USD', bonusPaidMinor = 0,
+  totalCents = null, creditPaidMinor = null, chargeTotalMinor = null,
 }) {
   if (!userId) return null;
+  // Intent-stage preview knows the real tender split: card charge
+  // plus par Credit earn, everything else leaves pro-rata. The
+  // session-stage preview has no split yet and assumes the card
+  // remainder, then the intent re-preview replaces it.
+  const knownSplit = totalCents != null && chargeTotalMinor != null;
   const inputs = retailEarnInputs({
     order: {
       subtotal_cents: subtotalCents, discount_cents: discountCents,
       // Bonus tender never earns; exclude the applied portion or
       // the preview overstates completion earnings (MED preview).
       bonus_paid_minor: intOrNull(bonusPaidMinor) || 0,
-      total_cents: subtotalCents, platform_fee_cents: 0, currency_code: currencyCode,
+      credit_paid_minor: intOrNull(creditPaidMinor) || 0,
+      total_cents: knownSplit ? totalCents : subtotalCents,
+      platform_fee_cents: 0, currency_code: currencyCode,
     },
     transaction: null, sellerBusinessIds,
+    tenders: knownSplit ? [
+      { kind: 'card', amountMinor: intOrNull(chargeTotalMinor) || 0 },
+      { kind: 'credit', amountMinor: intOrNull(creditPaidMinor) || 0 },
+    ] : null,
   });
   if (inputs.eligibleBaseMinor <= 0) return null;
   // No commission and no single merchant to fund a boost: the

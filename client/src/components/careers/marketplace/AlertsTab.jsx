@@ -75,7 +75,8 @@ export default function AlertsTab() {
       </section>
       <section className="ox-careers-section">
         <h2>{t('careers.mk.follows.title')}</h2>
-        {follows.data && !follows.data.length ? <Empty>{t('careers.mk.follows.none')}</Empty> : null}
+        <LoadError error={follows.error} onRetry={follows.reload} />
+        {follows.data && !follows.data.length && !follows.error ? <Empty>{t('careers.mk.follows.none')}</Empty> : null}
         {(follows.data || []).map((f) => (
           <div key={f.business_id || 'platform'} className="ox-careers-row ox-careers-app">
             <Link to={`/careers/employers/${encodeURIComponent(f.employer_slug)}`}>{f.employer_name}</Link>

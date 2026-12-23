@@ -446,6 +446,7 @@ describe('main app protected payment request records', () => {
   });
 
   test('lets the payer submit proof without confirming their own payment', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: 501, metadata: {} }] }); // duplicate-proof pre-check
     mockQuery.mockResolvedValueOnce({
       rows: [{
         id: 501,

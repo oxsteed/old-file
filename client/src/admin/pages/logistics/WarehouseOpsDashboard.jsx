@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import axios from '../../../api/axios';
 import { useAbortableFetch } from '../../lib/useAbortableFetch';
 import AdminErrorState from '../../lib/AdminErrorState';
+import SectionLoadError from '../../../components/SectionLoadError';
 import '../../../styles/logistics/LogisticsHomePage.css';
 import '../../../styles/logistics/LogisticsWorkspaces.css';
 
@@ -10,32 +11,35 @@ export default function WarehouseOpsDashboard() {
   const { t } = useTranslation();
   const { data, loading, error, reload } = useAbortableFetch(async (signal) => {
     // Direct requests (not the api wrappers) so the abort signal reaches the network calls.
-    const [warehouses, receipts, allocations, deliveries, counts] = await Promise.all([
+    const [warehouses, receipts, allocations] = await Promise.all([
       axios.get('/logistics/warehouses', { signal }).then(r => r.data),
       axios.get('/logistics/inventory-receipts', { signal }).then(r => r.data),
       axios.get('/logistics/allocations', { signal }).then(r => r.data),
-      axios.get('/logistics/deliveries', { signal }).then(r => r.data),
-      // Authoritative headline counts; the row lists are server-capped.
-      // Non-fatal: a counts failure falls back to list-derived numbers.
-      axios.get('/logistics/dashboard/warehouse-counts', { signal }).then(r => r.data).catch(() => null),
     ]);
     return {
       warehouses: warehouses.data || [],
       receipts: receipts.data || [],
       allocations: allocations.data || [],
-      deliveries: deliveries.data || [],
-      counts: counts?.counts || null,
     };
   }, []);
 
   const warehouses  = data?.warehouses  || [];
   const receipts    = data?.receipts    || [];
   const allocations = data?.allocations || [];
-  const deliveries  = data?.deliveries  || [];
-  const counts = data?.counts || null;
-  // Authoritative totals win when available; the capped `.length` values
-  // are only a fallback when the counts endpoint is unreachable.
-  const totalOrLength = (total, rows) => (Number.isFinite(total) ? total : rows.length);
+  // D-3130: authoritative counts settle on their own. Failure is named
+  // with an exact retry, stale counts stay, and unknown totals render
+  // as unknown, never as capped list lengths or false zeros.
+  const [counts, setCounts] = useState(null);
+  const [sectionErrors, setSectionErrors] = useState({});
+  const loadCounts = useCallback(async () => {
+    try {
+      const r = await axios.get('/logistics/dashboard/warehouse-counts');
+      setCounts(r.data?.counts || null);
+      setSectionErrors((e) => ({ ...e, counts: false }));
+    } catch { setSectionErrors((e) => ({ ...e, counts: true })); }
+  }, []);
+  useEffect(() => { loadCounts(); }, [loadCounts]);
+  const totalOrUnknown = (total) => (Number.isFinite(total) ? total : '—');
 
   return (
     <div className="lx-page">
@@ -47,12 +51,13 @@ export default function WarehouseOpsDashboard() {
       {!loading && error && <AdminErrorState onRetry={reload} />}
       {!loading && !error && (
       <>
+      {sectionErrors.counts && <div className="mb-4"><SectionLoadError compact onRetry={loadCounts} /></div>}
       <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(180px, 1fr))', gap:'1rem', marginBottom:'1.5rem' }}>
         {[
-          [t('adminWarehouseOps.stats.warehouses'), totalOrLength(counts?.totalWarehouses, warehouses), '🏗'],
-          [t('adminWarehouseOps.stats.openReceipts'), counts ? counts.openReceipts : receipts.filter((row) => row.status !== 'reconciled').length, '📥'],
-          [t('adminWarehouseOps.stats.allocations'), totalOrLength(counts?.totalAllocations, allocations), '📊'],
-          [t('adminWarehouseOps.stats.deliveries'), totalOrLength(counts?.totalDeliveries, deliveries), '🚚'],
+          [t('adminWarehouseOps.stats.warehouses'), totalOrUnknown(counts?.totalWarehouses), '🏗'],
+          [t('adminWarehouseOps.stats.openReceipts'), totalOrUnknown(counts?.openReceipts), '📥'],
+          [t('adminWarehouseOps.stats.allocations'), totalOrUnknown(counts?.totalAllocations), '📊'],
+          [t('adminWarehouseOps.stats.deliveries'), totalOrUnknown(counts?.totalDeliveries), '🚚'],
         ].map(([label, value, icon]) => (
           <div key={label} className="lx-card" style={{ textAlign:'center' }}>
             <div style={{ fontSize:'1.4rem' }}>{icon}</div>

@@ -19,6 +19,7 @@ import { createStableIdempotencyKeyStore } from '../../lib/idempotency';
 import { formatCreditMinorUnits, parseCreditMajorAmount } from '../../lib/creditCurrency';
 import { formatCreditDateTime } from '../../lib/creditDateTime';
 import { safeCreditErrorMessage } from '../../lib/creditErrors';
+import SectionLoadError from '../SectionLoadError';
 
 // Review P2-549: add money to OxSteed Credit by card. Mirrors the restaurant
 // top-up flow: amount -> optional step-up code -> card -> poll until the
@@ -127,6 +128,12 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
   // the server still enforces. US members resolve to USD, so nothing
   // changes for them.
   const [resolvedCurrency, setResolvedCurrency] = useState(null);
+  // D-3140: secondary reads fail named per section; stale rows stay
+  // and blind money actions block while their state is unknown.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const [sectionRetry, setSectionRetry] = useState(0);
+  const markSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: true }));
+  const clearSectionError = (section) => setSectionErrors((prev) => (prev[section] ? { ...prev, [section]: false } : prev));
   const effectiveCurrency = resolvedCurrency || currency;
   const [submitting, setSubmitting] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -207,8 +214,9 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
     try {
       const list = await listCreditPaymentMethods();
       setSavedMethods(Array.isArray(list) ? list : []);
+      clearSectionError('savedMethods');
     } catch {
-      setSavedMethods([]);
+      markSectionError('savedMethods');
     }
   }, [businessFunding]);
   useEffect(() => { loadSavedMethods(); }, [loadSavedMethods]);
@@ -221,26 +229,26 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
     if (businessFunding) return;
     let live = true;
     getTopupCurrency()
-      .then((data) => { if (live && data?.currencyCode) setResolvedCurrency(String(data.currencyCode).toUpperCase()); })
-      .catch(() => { /* fall back to the wallet currency; the server enforces */ });
+      .then((data) => { if (live && data?.currencyCode) { setResolvedCurrency(String(data.currencyCode).toUpperCase()); clearSectionError('currency'); } })
+      .catch(() => { if (live) markSectionError('currency'); });
     return () => { live = false; };
-  }, [businessFunding]);
+  }, [businessFunding, sectionRetry]);
   useEffect(() => {
     if (!businessFunding) return;
     if (!memberId) { setResolvedCurrency(null); return; }
     let live = true;
     getBusinessCreditTopupCurrency(businessFunding.businessId, memberId)
-      .then((data) => { if (live && data?.currencyCode) setResolvedCurrency(String(data.currencyCode).toUpperCase()); })
-      .catch(() => { /* fall back to the wallet currency; the server enforces */ });
+      .then((data) => { if (live && data?.currencyCode) { setResolvedCurrency(String(data.currencyCode).toUpperCase()); clearSectionError('currency'); } })
+      .catch(() => { if (live) markSectionError('currency'); });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [businessFunding, memberId]);
+  }, [businessFunding, memberId, sectionRetry]);
 
   // G-22 (D-1317): load the business's registered payment methods so
   // the funder picks one. A business with none registered cannot fund:
   // the form says so instead of letting the funder pay with a personal
-  // card. A failed load leaves the list empty and the submit guard
-  // explains it the same way.
+  // card. D-3140: a failed load is named with retry, keeps stale
+  // methods, and blocks submit; it never reads as none registered.
   useEffect(() => {
     if (!businessFunding) return;
     let live = true;
@@ -252,10 +260,11 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
         setPaymentMethods(list);
         if (list.length === 1) setPaymentMethodId(String(list[0].id));
         setPaymentMethodsLoaded(true);
+        clearSectionError('paymentMethods');
       })
-      .catch(() => { if (live) { setPaymentMethods([]); setPaymentMethodsLoaded(true); } });
+      .catch(() => { if (live) { markSectionError('paymentMethods'); setPaymentMethodsLoaded(true); } });
     return () => { live = false; };
-  }, [businessFunding]);
+  }, [businessFunding, sectionRetry]);
 
   const clearViewing = () => {
     stopPolling();
@@ -501,6 +510,9 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
       )}
       {step === 'amount' && (
         <form className="credit-form" onSubmit={submitAmount} data-track-private>
+          {sectionErrors.currency && !resolvedCurrency ? <SectionLoadError compact onRetry={() => setSectionRetry((n) => n + 1)} /> : null}
+          {sectionErrors.paymentMethods ? <SectionLoadError compact onRetry={() => setSectionRetry((n) => n + 1)} /> : null}
+          {sectionErrors.savedMethods ? <SectionLoadError compact onRetry={loadSavedMethods} /> : null}
           {businessFunding && <>
             <label>
               <span>{t('walletTopup.businessMemberLabel')}</span>
@@ -527,7 +539,7 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
                   </option>
                 ))}
               </select>
-              {paymentMethodsLoaded && paymentMethods.length === 0 && (
+              {paymentMethodsLoaded && paymentMethods.length === 0 && !sectionErrors.paymentMethods && (
                 <span className="credit-field-error">{t('walletTopup.businessPaymentMethodEmpty')}</span>
               )}
             </label>
@@ -556,7 +568,7 @@ export default function OxsteedCreditTopupPanel({ currency = 'USD', disabled = f
             />
           )}
           <p className="ox-credit-panel-copy">{t('walletTopup.pendingVsPosted')}</p>
-          <button type="submit" className="credit-primary" disabled={disabled || submitting} data-track-private>
+          <button type="submit" className="credit-primary" disabled={disabled || submitting || sectionErrors.paymentMethods || (sectionErrors.currency && !resolvedCurrency)} data-track-private>
             {submitting ? t('restaurantTopups.processing') : t('restaurantTopups.continue')}
           </button>
         </form>

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { getJobsForYou } from '../../api/careers';
 import OpeningCard from './OpeningCard';
+import SectionLoadError from '../SectionLoadError';
 
 /**
  * Top three matches for a signed-in worker (same scoring as the My careers
@@ -11,17 +12,21 @@ import OpeningCard from './OpeningCard';
 export default function JobsForYouStrip({ user, applied, onQuickApply }) {
   const { t } = useTranslation();
   const [state, setState] = useState({ rows: [], needsPostal: false });
+  const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let alive = true;
     if (!user) { setState({ rows: [], needsPostal: false }); return undefined; }
     getJobsForYou()
-      .then((d) => { if (alive) setState({ rows: (d.openings || []).slice(0, 3), needsPostal: Boolean(d.needs_postal_code) }); })
-      .catch(() => { if (alive) setState({ rows: [], needsPostal: false }); });
+      .then((d) => { if (alive) { setState({ rows: (d.openings || []).slice(0, 3), needsPostal: Boolean(d.needs_postal_code) }); setLoadError(false); } })
+      .catch(() => { if (alive) setLoadError(true); });
     return () => { alive = false; };
-  }, [user]);
+  }, [user, retry]);
 
-  if (!user || (!state.rows.length && !state.needsPostal)) return null;
+  if (!user) return null;
+  if (loadError) return <section className="ox-careers-section ox-hub-section" aria-label={t('careers.jobsForYou.title')}><SectionLoadError compact onRetry={() => setRetry((n) => n + 1)} /></section>;
+  if (!state.rows.length && !state.needsPostal) return null;
   return (
     <section className="ox-careers-section ox-hub-section" aria-label={t('careers.jobsForYou.title')}>
       <div className="ox-careers-row ox-section-head">

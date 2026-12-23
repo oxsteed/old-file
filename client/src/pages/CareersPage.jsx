@@ -19,6 +19,7 @@ import JobsForYouStrip from '../components/careers/JobsForYouStrip';
 import QuickApplyDialog from '../components/careers/QuickApplyDialog';
 import SearchSkeleton from '../components/careers/SearchSkeleton';
 import { useDepartmentCounts } from '../components/careers/useDepartmentCounts';
+import SectionLoadError from '../components/SectionLoadError';
 import { PATH_STAGES, PAY_PERIODS, WORKPLACE_TYPES } from '../features/careers/careersModel';
 import {
   alertCriteriaFrom, citySuggestionPostalCode, EXPERIENCE_LEVELS, INDUSTRIES, pageList, POSTED_WITHIN_DAYS, SEARCH_SORTS, searchParamsFrom,
@@ -103,7 +104,7 @@ export default function CareersPage() {
   const searchRoot = useRef(null);
   const analyticsConsent = preferences?.analytics === true;
   // D-1746: faceted department counts for the applied filter set.
-  const counts = useDepartmentCounts(applied, businessId);
+  const { counts, error: countsError, retry: retryCounts } = useDepartmentCounts(applied, businessId);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -372,11 +373,12 @@ export default function CareersPage() {
 
             <fieldset className="ox-side-group">
               <legend>{t('careers.fields.department')}</legend>
+              {countsError ? <SectionLoadError compact onRetry={retryCounts} /> : null}
               {DISPLAY_DEPARTMENTS.map((d) => (
                 <label key={d} className="ox-side-check">
                   <input type="checkbox" checked={filters.department === d} onChange={() => set('department')(filters.department === d ? '' : d)} data-track="ui.22e920e77f.14" />
                   <span>{t(`careers.landing.departmentLabels.${d}`)}</span>
-                  <span className="ox-side-count">{counts[d] ?? 0}</span>
+                  <span className="ox-side-count">{countsError && counts[d] == null ? '—' : (counts[d] ?? 0)}</span>
                 </label>
               ))}
             </fieldset>
