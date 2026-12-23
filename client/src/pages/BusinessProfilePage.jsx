@@ -20,6 +20,7 @@ import UserReputationCard from '../components/UserReputationCard';
 import ReportModal from '../components/ReportModal';
 
 import Navbar from '../components/Navbar';
+import SectionLoadError from '../components/SectionLoadError';
 import { registerStickyBar } from '../utils/stickyBarRegistry';
 import Footer from '../components/Footer';
 import PageMeta from '../components/PageMeta';
@@ -771,6 +772,8 @@ export default function BusinessProfilePage() {
   const [profileData,     setProfileData]     = useState(null);
   usePromotionVisitBeacon('business', profileData?.bizId);
   const [propertyOpsData, setPropertyOpsData] = useState(null);
+  // D-3001: specialized ops section failure is named, never absent.
+  const [opsSectionError, setOpsSectionError] = useState(false);
   const [tradesOpsData, setTradesOpsData] = useState(null);
   const [beautyOpsData, setBeautyOpsData] = useState(null);
   const [creativeOpsData, setCreativeOpsData] = useState(null);
@@ -821,19 +824,20 @@ export default function BusinessProfilePage() {
       } else {
         const template = raw.business?.active_template || 'default';
         const setIfFresh = (setter) => (data) => { if (!signal?.aborted) setter(data); };
-        if (template === 'property_manager') getPublicPropertyOperations(id, signal).then(setIfFresh(setPropertyOpsData)).catch(() => {});
+        if (template === 'property_manager') getPublicPropertyOperations(id, signal).then(setIfFresh(setPropertyOpsData)).catch(() => { if (!signal?.aborted) setOpsSectionError(true); });
         else setPropertyOpsData(null);
-        if (['trades_pro', 'electrician', 'auto_mechanic'].includes(template)) getPublicTradesOperations(id, signal).then(setIfFresh(setTradesOpsData)).catch(() => {});
+        if (['trades_pro', 'electrician', 'auto_mechanic'].includes(template)) getPublicTradesOperations(id, signal).then(setIfFresh(setTradesOpsData)).catch(() => { if (!signal?.aborted) setOpsSectionError(true); });
         else setTradesOpsData(null);
-        if (['beauty_style', 'barbershop', 'hair_stylist', 'spa_skincare'].includes(template)) getPublicBeautyOperations(id, signal).then(setIfFresh(setBeautyOpsData)).catch(() => {});
+        if (['beauty_style', 'barbershop', 'hair_stylist', 'spa_skincare'].includes(template)) getPublicBeautyOperations(id, signal).then(setIfFresh(setBeautyOpsData)).catch(() => { if (!signal?.aborted) setOpsSectionError(true); });
         else setBeautyOpsData(null);
-        if (['photographer', 'creative_studio', 'graphic_design'].includes(template)) getPublicCreativeOperations(id, signal).then(setIfFresh(setCreativeOpsData)).catch(() => {});
+        if (['photographer', 'creative_studio', 'graphic_design'].includes(template)) getPublicCreativeOperations(id, signal).then(setIfFresh(setCreativeOpsData)).catch(() => { if (!signal?.aborted) setOpsSectionError(true); });
         else setCreativeOpsData(null);
-        if (['accountant', 'consulting_coaching', 'legal_admin'].includes(template)) getPublicProfessionalOperations(id, signal).then(setIfFresh(setProfessionalOpsData)).catch(() => {});
+        if (['accountant', 'consulting_coaching', 'legal_admin'].includes(template)) getPublicProfessionalOperations(id, signal).then(setIfFresh(setProfessionalOpsData)).catch(() => { if (!signal?.aborted) setOpsSectionError(true); });
         else setProfessionalOpsData(null);
-        if (['fitness_pro', 'wellness_therapy', 'nutrition_diet', 'mental_health', 'massage_therapist', 'care_trust', 'pet_services', 'tutoring_education', 'child_development', 'dog_walker', 'math_tutor'].includes(template)) getPublicContinuityOperations(id, signal).then(setIfFresh(setContinuityOpsData)).catch(() => {});
+        if (['fitness_pro', 'wellness_therapy', 'nutrition_diet', 'mental_health', 'massage_therapist', 'care_trust', 'pet_services', 'tutoring_education', 'child_development', 'dog_walker', 'math_tutor'].includes(template)) getPublicContinuityOperations(id, signal).then(setIfFresh(setContinuityOpsData)).catch(() => { if (!signal?.aborted) setOpsSectionError(true); });
         else setContinuityOpsData(null);
       }
+      setOpsSectionError(false);
       setLoadState('success');
     } catch (e) {
       if (signal?.aborted || e?.code === 'ERR_CANCELED') return;
@@ -1158,6 +1162,7 @@ export default function BusinessProfilePage() {
             qrImageUrl={businessQrUrl}
           />
         </div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">{opsSectionError && <SectionLoadError compact onRetry={() => loadProfile()} />}</div>
         <ProfileTemplateRenderer slug={activeTemplate} profileData={profileData} />
         <div className="px-4 sm:px-6 lg:px-8">
           {activeTemplate === 'property_manager' ? (
@@ -1257,6 +1262,7 @@ export default function BusinessProfilePage() {
 
           {/* ── Left column ────────────────────────────────────────── */}
           <div className="lg:col-span-7 space-y-6">
+            {opsSectionError && <SectionLoadError compact onRetry={() => loadProfile()} />}
 
             {/* Bio */}
             {helper.bio && (
