@@ -186,6 +186,7 @@ test('dashboard downloads and renders only the active account mode', async () =>
       if (name === '../utils/lazyWithRetry') return { lazyWithRetry: React.lazy };
       if (name === '../utils/modeAccess') return { dashboardKeyForMode };
       if (name === '../utils/launchScope') return { normalizeLaunchDashboardMode };
+      if (name.startsWith('../components/PageLoadingState')) return { default: () => null, __esModule: true };
       if (name === '../growth/OfferCard') return { default: () => null, __esModule: true };
       if (name === '../components/PersonaWorkspaceNotice') return { default: () => null, __esModule: true };
       if (name.startsWith('./')) {

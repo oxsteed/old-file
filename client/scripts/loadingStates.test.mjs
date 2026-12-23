@@ -13,3 +13,10 @@ test('messages, calendar, food loading uses skeleton or logo, no generic spinner
     assert.doesNotMatch(read(f), /loading-spinner|messages-spinner/);
   }
 });
+
+// D-3219 dashboard spinner deleted.
+test('smart dashboard uses logo loading', () => {
+  const src = fs.readFileSync(new URL('../src/pages/SmartDashboard.jsx', import.meta.url), 'utf8');
+  assert.match(src, /PageLoadingState/);
+  assert.doesNotMatch(src, /animate-spin/);
+});
