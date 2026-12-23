@@ -69,7 +69,8 @@ async function resolveParticipant(client, { type, subjectId }) {
             a.ends_at AS agreement_ends_at,
             a.max_transaction_cents AS agreement_max_transaction_cents,
             a.daily_customer_limit_cents AS agreement_daily_limit_cents,
-            a.lifetime_customer_limit_cents AS agreement_lifetime_limit_cents
+            a.lifetime_customer_limit_cents AS agreement_lifetime_limit_cents,
+            a.allowed_order_types AS agreement_allowed_order_types
        FROM credit_participants cp
        JOIN oxsteed_credit_partners p ON p.id = cp.partner_id
        LEFT JOIN LATERAL (
@@ -97,7 +98,7 @@ async function resolveParticipant(client, { type, subjectId }) {
     agreement_id, agreement_status, agreement_version,
     agreement_starts_at, agreement_ends_at,
     agreement_max_transaction_cents, agreement_daily_limit_cents,
-    agreement_lifetime_limit_cents,
+    agreement_lifetime_limit_cents, agreement_allowed_order_types,
     ...participant
   } = row;
 
@@ -117,6 +118,7 @@ async function resolveParticipant(client, { type, subjectId }) {
       max_transaction_cents: agreement_max_transaction_cents,
       daily_customer_limit_cents: agreement_daily_limit_cents,
       lifetime_customer_limit_cents: agreement_lifetime_limit_cents,
+      allowed_order_types: agreement_allowed_order_types,
     } : null,
   };
 }

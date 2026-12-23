@@ -21,6 +21,8 @@ import {
   deriveCheckoutState,
   editCheckoutSession,
   pickupWindowPayload,
+  restoreCheckoutInputs,
+  serializeCheckoutInputs,
   shippingAddressPayload,
 } from '../utils/checkoutSession';
 import { legalLinksForSurface } from '../shared/legalLinks.js';
@@ -39,6 +41,7 @@ function CardPaymentForm({ cartId, intent, disabled, onPaid, onPayingChange, onC
   const elements = useElements();
   const [paying, setPaying] = useState(false);
   const [cardError, setCardError] = useState('');
+  const [needsServerConfirm, setNeedsServerConfirm] = useState(false);
   // Synchronous guard: the Pay button disables on `paying`, but that
   // state update is async, so a rapid double-tap could submit twice
   // before the re-render. The ref closes that window. (The server
@@ -47,8 +50,31 @@ function CardPaymentForm({ cartId, intent, disabled, onPaid, onPayingChange, onC
   const submitGuardRef = useRef(null);
   if (!submitGuardRef.current) submitGuardRef.current = createSubmitGuard();
 
+  const confirmWithServer = async () => {
+    const response = await api.post(`/carts/${cartId}/confirm`, {
+      paymentIntentId: intent.paymentIntentId,
+      orderId: intent.orderId,
+    });
+    onPaid(response.data);
+  };
+
   const pay = async (event) => {
     event.preventDefault();
+    if (needsServerConfirm) {
+      // Card already charged; retry only the server confirm, never
+      // the card. Session expiry keeps the order id visible.
+      if (!submitGuardRef.current.tryAcquire()) return;
+      setPaying(true); onPayingChange?.(true); setCardError('');
+      try { await confirmWithServer(); }
+      catch (error) {
+        setCardError(error?.response?.status === 401
+          ? t('checkout.sessionExpiredConfirm', { order: intent.orderId })
+          : t('checkout.cardPayConfirmRetry', { order: intent.orderId }));
+      } finally {
+        submitGuardRef.current.release(); setPaying(false); onPayingChange?.(false);
+      }
+      return;
+    }
     if (!stripe || !elements || disabled) return;
     if (!submitGuardRef.current.tryAcquire()) return;
     setPaying(true);
@@ -71,15 +97,14 @@ function CardPaymentForm({ cartId, intent, disabled, onPaid, onPayingChange, onC
       // be able to cancel back to "start payment" while the server
       // confirm is still in flight.
       onCardConfirmed?.();
+      setNeedsServerConfirm(true);
       // Server re-verifies the PaymentIntent (amount, currency, ownership)
       // before marking the order paid; a client-side success alone never pays.
-      const response = await api.post(`/carts/${cartId}/confirm`, {
-        paymentIntentId: intent.paymentIntentId,
-        orderId: intent.orderId,
-      });
-      onPaid(response.data);
+      await confirmWithServer();
     } catch (error) {
-      setCardError(error?.response?.data?.message || error?.response?.data?.error || error?.message || t('checkout.cardPayConfirmFailed'));
+      setCardError(needsServerConfirm || error?.response
+        ? t('checkout.cardPayConfirmRetry', { order: intent.orderId })
+        : error?.message || t('checkout.cardPayConfirmFailed'));
     } finally {
       submitGuardRef.current.release();
       setPaying(false);
@@ -95,7 +120,16 @@ function CardPaymentForm({ cartId, intent, disabled, onPaid, onPayingChange, onC
   return (
     <form id="ox-checkout-card-form" onSubmit={pay} data-track="ui.137ad6cada.5">
       <div className="ox-checkout__card-element">
-        <CardElement options={{ hidePostalCode: false }} />
+        <CardElement options={{
+          hidePostalCode: false,
+          style: {
+            base: {
+              color: getComputedStyle(document.documentElement).getPropertyValue('--color-text').trim() || '#111827',
+              '::placeholder': { color: '#6b7280' },
+              fontSize: '16px',
+            },
+          },
+        }} />
       </div>
       {cardError && <p className="ox-checkout__error" role="alert">{cardError}</p>}
       <button
@@ -104,7 +138,9 @@ function CardPaymentForm({ cartId, intent, disabled, onPaid, onPayingChange, onC
         disabled={!stripe || paying || disabled}
         data-track="ui.137ad6cada.6"
       >
-        {paying ? t('checkout.cardPayProcessing') : t('checkout.cardPayButton', { total: amount })}
+        {paying ? t('checkout.cardPayProcessing')
+          : needsServerConfirm ? t('checkout.cardPayConfirmRetryButton')
+            : t('checkout.cardPayButton', { total: amount })}
       </button>
     </form>
   );
@@ -139,7 +175,20 @@ function CheckoutPageContent() {
   const [intentLoading, setIntentLoading] = useState(false);
   const [fulfillmentError, setFulfillmentError] = useState('');
   const [editedAfterIntent, setEditedAfterIntent] = useState(false);
-  const [session, setSession] = useState(() => createCheckoutSession({ cartId }));
+  const [session, setSession] = useState(() => {
+    let restored = null;
+    try {
+      restored = restoreCheckoutInputs(
+        window.sessionStorage.getItem(`ox-checkout:${cartId}`), cartId);
+    } catch (_) { restored = null; }
+    return createCheckoutSession(restored || { cartId });
+  });
+  useEffect(() => {
+    try {
+      if (session.cardPaid) window.sessionStorage.removeItem(`ox-checkout:${cartId}`);
+      else window.sessionStorage.setItem(`ox-checkout:${cartId}`, serializeCheckoutInputs(session));
+    } catch (_) { /* persistence is best-effort */ }
+  }, [session, cartId]);
 
   const { inputs } = session;
   const { fulfillmentMethod, address, pickupWindow, bonus, credit } = inputs;
@@ -148,7 +197,7 @@ function CheckoutPageContent() {
   const pickupAvailable = orderDetails?.pickupAvailable === true;
   const pickupLocationList = (compact) => pickupLocations.filter((l) => l.known).map((loc) => {
     const addr = [loc.address?.street, loc.address?.city, loc.address?.state, loc.address?.zip, loc.address?.country].filter(Boolean).join(', ');
-    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const days = Array.from({ length: 7 }, (_, d) => new Intl.DateTimeFormat(i18n.language, { weekday: 'short' }).format(new Date(Date.UTC(2024, 0, 7 + d))));
     return (
       <div key={String(loc.sellerBusinessId)} className="ox-checkout__pickup-location">
         <strong>{t('checkout.pickupAt', { name: loc.name })}</strong>
@@ -164,7 +213,7 @@ function CheckoutPageContent() {
       </div>
     );
   });
-  const derived = deriveCheckoutState(session, { items, loading, error, intentLoading });
+  const derived = deriveCheckoutState(session, { items, loading, error, intentLoading, unavailableCount: orderDetails?.unavailableItems?.length || 0 });
   const intent = derived.intentValid ? session.intent : null;
   const cardPaid = session.cardPaid;
   const cardPaying = session.cardPaying;
@@ -220,6 +269,26 @@ function CheckoutPageContent() {
     // would refetch the cart for no money reason.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cartId, reloadKey]);
+
+  // Re-price the session once a destination exists so tax/shipping
+  // in the summary are the intent amounts, not estimates that jump.
+  const destinationKey = fulfillmentMethod === 'pickup'
+    ? 'pickup'
+    : derived.prerequisites.complete ? `shipping:${address.state}:${address.country}` : '';
+  const lastDestinationRef = useRef('');
+  useEffect(() => {
+    if (!destinationKey || !cartId || lastDestinationRef.current === destinationKey) return;
+    lastDestinationRef.current = destinationKey;
+    let active = true;
+    const params = fulfillmentMethod === 'pickup'
+      ? { fulfillmentMethod: 'pickup' }
+      : { fulfillmentMethod: 'shipping', state: address.state, country: address.country };
+    api.get(`/carts/${cartId}/session`, { params })
+      .then((response) => { if (active && response.data?.data) setOrderDetails(response.data.data); })
+      .catch(() => { lastDestinationRef.current = ''; });
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [destinationKey, cartId]);
 
   const startCardPayment = async () => {
     if (!derived.canPrepare) {
@@ -284,8 +353,8 @@ function CheckoutPageContent() {
   };
 
   const subtotalCents = intent?.subtotal ?? orderDetails?.subtotal ?? 0;
-  const taxCents = intent?.tax ?? orderDetails?.tax ?? 0;
-  const shippingCents = intent?.shipping ?? orderDetails?.shipping ?? 0;
+  const taxCents = intent?.tax ?? orderDetails?.tax ?? null;
+  const shippingCents = intent?.shipping ?? orderDetails?.shipping ?? null;
   const previewDiscount = promoPreview && promoPreview.snapshotHash === session.snapshotHash
     && promoPreview.code === inputs.promoCode.trim() ? promoPreview.discount : 0;
   const discountCents = intent?.discount ?? (previewDiscount || orderDetails?.discount || 0);
@@ -528,8 +597,13 @@ function CheckoutPageContent() {
                     {t('checkout.fulfillmentTitle')}
                   </h2>
                   <p className="ox-checkout__hint">{t('checkout.shippingTaxNote')}</p>
-                  <div className="ox-checkout__body">
-                    <div className="ox-checkout__choices" role="radiogroup" aria-label={t('checkout.fulfillmentTitle')}>
+                  <fieldset className="ox-checkout__body ox-checkout__fieldset" disabled={cardPaying || cardConfirmed}>
+                    <div className="ox-checkout__choices" role="radiogroup" aria-label={t('checkout.fulfillmentTitle')}
+                      onKeyDown={(e) => {
+                        if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
+                        e.preventDefault();
+                        edit({ fulfillmentMethod: fulfillmentMethod === 'shipping' ? 'pickup' : 'shipping' });
+                      }}>
                       <button
                         type="button"
                         role="radio"
@@ -586,20 +660,27 @@ function CheckoutPageContent() {
                             />
                           </label>
                           <label className="ox-checkout__field">
+                            <span>{t('checkout.addressUnit')} ({t('checkout.optional')})</span>
+                            <input value={address.unit || ''} onChange={(e) => edit({ address: { ...address, unit: e.target.value } })} autoComplete="address-line2" />
+                          </label>
+                          <label className="ox-checkout__field">
                             <span>{t('checkout.addressCity')} *</span>
                             <input value={address.city} onChange={(e) => edit({ address: { ...address, city: e.target.value } })} autoComplete="address-level2" required />
                           </label>
                           <label className="ox-checkout__field">
-                            <span>{t('checkout.addressState')}{address.country === 'US' ? ' *' : ` (${t('checkout.optional')})`}</span>
-                            <input value={address.state} onChange={(e) => edit({ address: { ...address, state: e.target.value } })} autoComplete="address-level1" />
+                            <span>{t('checkout.addressState')} *</span>
+                            <input value={address.state} onChange={(e) => edit({ address: { ...address, state: e.target.value.toUpperCase().slice(0, 2) } })} autoComplete="address-level1" maxLength={2} required />
                           </label>
                           <label className="ox-checkout__field">
                             <span>{t('checkout.addressZip')} *</span>
-                            <input value={address.zip} onChange={(e) => edit({ address: { ...address, zip: e.target.value } })} autoComplete="postal-code" required />
+                            <input value={address.zip} onChange={(e) => edit({ address: { ...address, zip: e.target.value } })} autoComplete="postal-code" inputMode="numeric" pattern="[0-9]{5}(-[0-9]{4})?" required />
                           </label>
                           <label className="ox-checkout__field">
                             <span>{t('checkout.addressCountry')} *</span>
-                            <input value={address.country} onChange={(e) => edit({ address: { ...address, country: e.target.value.toUpperCase().slice(0, 2) } })} autoComplete="country" maxLength={2} placeholder={t('checkout.addressCountryPlaceholder')} required />
+                            <select value={address.country || 'US'} onChange={(e) => edit({ address: { ...address, country: e.target.value } })} autoComplete="country" required aria-describedby="ox-checkout-country-note">
+                              <option value="US">{t('checkout.addressCountryUS')}</option>
+                            </select>
+                            <small id="ox-checkout-country-note" className="ox-checkout__muted">{t('checkout.shippingCountryNote')}</small>
                           </label>
                         </div>
                         <div className="ox-checkout__progress">
@@ -634,13 +715,13 @@ function CheckoutPageContent() {
                         {!derived.prerequisites.complete && (
                           <p id="ox-checkout-pickup-error" className="ox-checkout__error" role="alert">{t('checkout.pickupWindowInvalid')}</p>
                         )}
-                        {intent?.pickupCode && (
-                          <p><strong>{t('checkout.pickupCode', { code: intent.pickupCode })}</strong></p>
+                        {cardPaid?.pickupCode && (
+                          <p><strong>{t('checkout.pickupCode', { code: cardPaid.pickupCode })}</strong></p>
                         )}
                       </div>
                     )}
                     {fulfillmentError && <p className="ox-checkout__error" role="alert">{fulfillmentError}</p>}
-                  </div>
+                  </fieldset>
                 </section>
 
                 <section className="ox-checkout__card" aria-labelledby="ox-checkout-payment">
@@ -660,7 +741,6 @@ function CheckoutPageContent() {
                     </p>
                     <ul className="ox-checkout__brands" aria-label={t('checkout.acceptedMethods')}>
                       <li>VISA</li><li>MASTERCARD</li><li>AMEX</li><li>DISCOVER</li>
-                      <li>APPLE PAY</li><li>GOOGLE PAY</li>
                     </ul>
                     <p className="ox-checkout__muted">{t('checkout.cardPayBodyClear')}</p>
                     {session.intentError && <p className="ox-checkout__error" role="alert">{session.intentError}</p>}
@@ -682,7 +762,13 @@ function CheckoutPageContent() {
                         <p className="ox-checkout__muted">
                           {t('checkout.cardPayIntentTotal', { total: money(dueCents) })}
                         </p>
-                        <Elements stripe={session.stripePromise}>
+                        <Elements stripe={session.stripePromise} options={{
+                          locale: ['en', 'es', 'fr', 'ar'].includes(i18n.language?.slice(0, 2)) ? i18n.language.slice(0, 2) : 'auto',
+                          appearance: {
+                            theme: document.documentElement.dataset.theme === 'dark'
+                              || window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'night' : 'stripe',
+                          },
+                        }}>
                           <CardPaymentForm
                             cartId={cartId}
                             intent={intent}
@@ -702,7 +788,14 @@ function CheckoutPageContent() {
                         {!cardConfirmed && (
                           <button
                             type="button"
-                            onClick={() => setSession((current) => cancelCheckoutIntent(current))}
+                            onClick={async () => {
+                              const orderId = intent?.orderId;
+                              setSession((current) => cancelCheckoutIntent(current));
+                              if (orderId) {
+                                try { await api.post(`/carts/${cartId}/payment-intent/cancel`, { orderId }); }
+                                catch (_) { /* retire-all on next intent is the backstop */ }
+                              }
+                            }}
                             disabled={cardPaying}
                             className="ox-checkout__ghost ox-checkout__mt-3"
                             data-track="ui.137ad6cada.8"
@@ -767,7 +860,25 @@ function CheckoutPageContent() {
                     </div>
                   ) : (
                     <>
-                      <ul className="ox-checkout__items">
+                      {orderDetails?.unavailableItems?.length > 0 && (
+                        <div className="ox-checkout__banner" role="alert">
+                          <div>
+                            <h3>{t('checkout.unavailableTitle')}</h3>
+                            <ul>
+                              {orderDetails.unavailableItems.map((item) => (
+                                <li key={item.id}>{item.name}</li>
+                              ))}
+                            </ul>
+                            <p>{t('checkout.unavailableBody')}</p>
+                            <button type="button" className="ox-checkout__ghost"
+                              onClick={() => navigate(cartId ? `/cart/${cartId}` : '/products')}
+                              data-track="ui.137ad6cada.2">
+                              {t('checkout.returnToCart')}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                      <ul className="ox-checkout__items" aria-label={t('checkout.orderSummary')}>
                         {items.map((item, index) => (
                           <li key={item.id}>
                             <span className="ox-checkout__thumb" aria-hidden="true">{index + 1}</span>
@@ -842,7 +953,7 @@ function CheckoutPageContent() {
                           </span>
                           <span className="v">{fulfillmentMethod === 'pickup' && !intent
                             ? t('checkout.pickupNoShipping')
-                            : shippingIsEstimate
+                            : shippingCents == null
                               ? t('checkout.shippingEstimateNote')
                               : money(shippingCents)}</span>
                         </div>
@@ -855,7 +966,7 @@ function CheckoutPageContent() {
                                 ? t('checkout.taxEstimateNote')
                                 : t('checkout.taxFinalNote')}</small>
                           </span>
-                          <span className="v">{money(taxCents)}</span>
+                          <span className="v">{taxCents == null ? t('checkout.taxEstimateNote') : money(taxCents)}</span>
                         </div>
                         <div className="ox-checkout__row">
                           <span className="k">{t('checkout.fees')}</span>
@@ -975,6 +1086,8 @@ function CheckoutPageContent() {
         promoCode={inputs.promoCode.trim() || null}
         promoDiscountCents={manualQuote && manualQuote.snapshotHash === session.snapshotHash
           ? manualQuote.discount : null}
+        checkoutCart
+        requireProof
         checkoutBody={{
           fulfillmentMethod,
           ...(fulfillmentMethod === 'shipping' ? shippingAddressPayload(inputs) : {}),

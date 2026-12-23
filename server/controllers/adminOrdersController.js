@@ -111,6 +111,8 @@ async function getOrders(req, res) {
         taxCents: o.tax_cents,
         shippingCents: o.shipping_cents,
         discountCents: o.discount_cents,
+        bonusPaidMinor: o.bonus_paid_minor || 0,
+        creditPaidMinor: o.credit_paid_minor || 0,
         createdAt: o.created_at,
         shippedAt: o.shipped_at,
         trackingNumber: o.tracking_number,
@@ -195,6 +197,8 @@ async function getOrder(req, res) {
           taxCents: order.tax_cents,
           shippingCents: order.shipping_cents,
           discountCents: order.discount_cents,
+          bonusPaidMinor: order.bonus_paid_minor || 0,
+          creditPaidMinor: order.credit_paid_minor || 0,
           totalCents: order.total_cents
         },
         // ADM-010: shipping_address is JSONB — node-pg already parses it into
@@ -491,6 +495,12 @@ async function cancelOrder(req, res) {
       await require('../services/bonusTenderService').restoreBonusTenderFull({
         userId: order.customer_id, currencyCode: order.currency_code || 'USD',
         referenceType: 'marketplace_order', referenceId: String(orderId),
+        reason: 'order_cancelled_admin',
+      });
+    }
+    if (Math.max(0, Number(order.credit_paid_minor) || 0) > 0) {
+      await require('../services/marketplaceCreditTender').restoreCreditTender({
+        orderId, creditPaidMinor: Number(order.credit_paid_minor),
         reason: 'order_cancelled_admin',
       });
     }

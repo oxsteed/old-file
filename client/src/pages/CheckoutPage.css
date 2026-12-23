@@ -117,3 +117,20 @@
 .ox-checkout__mt-4 { margin-top: 1rem; }
 .ox-checkout__pickup-location { display: grid; gap: .25rem; border: 1px solid var(--color-border); border-radius: 12px; padding: .875rem 1rem; margin-bottom: .875rem; background: var(--color-surface); overflow-wrap: anywhere; }
 .ox-checkout__choice:disabled { opacity: .55; cursor: not-allowed; }
+
+/* D-3172 deep-review: primary contrast (white on #f97316 fails),
+   one primary action on mobile, summary first, visible focus. */
+.ox-checkout__pay-btn, .ox-checkout__mobile-bar button { background: #c2410c; }
+.ox-checkout__pay-btn:hover:not(:disabled) { background: #9a3412; }
+.ox-checkout__step { background: #c2410c; }
+.ox-checkout__fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.ox-checkout__fieldset:disabled { opacity: .75; }
+.ox-checkout__field select { width: 100%; min-width: 0; min-height: 48px; border: 1.5px solid var(--color-border-strong); border-radius: 10px; padding: .6875rem .8125rem; background: var(--color-surface); color: var(--color-text); font-size: 1rem; }
+.ox-checkout :focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+.ox-checkout__choice { min-height: 44px; }
+.ox-checkout__manual summary { min-height: 44px; display: flex; align-items: center; }
+.ox-checkout__footer a { min-height: 44px; }
+@media (max-width: 900px) {
+  .ox-checkout__summary { order: -1; }
+  .ox-checkout__col .ox-checkout__pay-btn { display: none; }
+}

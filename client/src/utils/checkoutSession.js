@@ -33,10 +33,11 @@ export function normalizeCheckoutInputs(inputs = {}) {
     // partial pickup window survives recovery instead of being erased.
     address: {
       street: raw(address.street),
+      unit: raw(address.unit),
       city: raw(address.city),
       state: raw(address.state).toUpperCase(),
       zip: raw(address.zip),
-      country: raw(address.country).toUpperCase(),
+      country: raw(address.country).toUpperCase() || 'US',
     },
     pickupWindow: {
       start: raw(pickupWindow.start),
@@ -105,7 +106,8 @@ export function checkoutPrerequisites(inputs = {}) {
     const startMs = new Date(start).getTime();
     const endMs = new Date(end).getTime();
     const valid = (!start && !end)
-      || (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs);
+      || (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs
+        && endMs > Date.now());
     return {
       complete: valid,
       reason: valid ? null : 'pickupWindowInvalid',
@@ -114,12 +116,15 @@ export function checkoutPrerequisites(inputs = {}) {
     };
   }
   const { street, city, state, zip, country } = canonicalCheckoutInputs(inputs).address;
+  // Shipping is orderable to the US only today (server fails closed
+  // elsewhere); prerequisites mirror that truth instead of letting
+  // the buyer complete an address checkout will refuse.
   const checks = [
     street.length >= 3,
     city.length >= 2,
-    zip.length >= 3,
-    country.length === 2,
-    country !== 'US' || state.length >= 2,
+    /^\d{5}(-\d{4})?$/.test(zip),
+    country === 'US',
+    /^[A-Z]{2}$/.test(state),
   ];
   const completedFields = checks.filter(Boolean).length;
   return {
@@ -192,7 +197,7 @@ export function attachCheckoutIntent(session, intent, stripePromise = null) {
     cardConfirmed: false,
     phase: (intent.paidByBonus || intent.paidInFull) ? CHECKOUT_PHASES.PAID : CHECKOUT_PHASES.READY,
     cardPaid: (intent.paidByBonus || intent.paidInFull)
-      ? { orderId: intent.orderId, status: 'paid', paidByBonus: Boolean(intent.paidByBonus), paidInFull: Boolean(intent.paidInFull) }
+      ? { orderId: intent.orderId, status: 'paid', paidByBonus: Boolean(intent.paidByBonus), paidInFull: Boolean(intent.paidInFull), pickupCode: intent.pickupCode || null }
       : session.cardPaid,
   };
 }
@@ -201,6 +206,21 @@ export function intentMatchesSnapshot(session) {
   return Boolean(session?.intent)
     && session.intentSnapshotHash === session.snapshotHash
     && checkoutSnapshotHash(session.inputs) === session.snapshotHash;
+}
+
+// Reload persistence: inputs (including Bonus opt-out and Credit
+// choice) survive a reload per cart; intents never persist.
+export function serializeCheckoutInputs(session) {
+  return JSON.stringify(normalizeCheckoutInputs(session?.inputs || {}));
+}
+
+export function restoreCheckoutInputs(json, cartId) {
+  try {
+    const parsed = JSON.parse(json || 'null');
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (cartId && String(parsed.cartId || '') !== String(cartId)) return null;
+    return normalizeCheckoutInputs(parsed);
+  } catch (_) { return null; }
 }
 
 export function deriveCheckoutState(session, context = {}) {
@@ -219,6 +239,7 @@ export function deriveCheckoutState(session, context = {}) {
   else phase = CHECKOUT_PHASES.EDITING;
 
   const blocked = context.loading || Boolean(context.error) || items.length === 0
+    || (context.unavailableCount || 0) > 0
     || Boolean(session.cardPaid) || session.cardPaying || session.cardConfirmed
     || Boolean(context.intentLoading);
   const canPrepare = !blocked && prerequisites.complete && !intentValid;
@@ -227,6 +248,7 @@ export function deriveCheckoutState(session, context = {}) {
   // offered beside a live card payment, an empty cart, an error, or a paid
   // order, where it would invite a duplicate payment.
   const canRecordManual = !context.loading && !context.error && items.length > 0
+    && !(context.unavailableCount > 0)
     && !session.cardPaid && !session.cardPaying && !session.cardConfirmed
     && !context.intentLoading && !intentValid;
   return {

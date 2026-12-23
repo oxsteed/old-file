@@ -30,6 +30,7 @@ router.get('/orders/:orderId', requireAuth, checkoutController.getMarketplaceOrd
 // current terms like the other payment entry points.
 router.post('/:cartId/promo-quote', requireAuth, paymentsLimiter, checkoutController.quotePromo || notAvailable);
 router.post('/:cartId/payment-intent', requireAuth, requireEmailVerified, requireTermsAcceptance, checkRestrictions('checkout'), paymentsLimiter, checkoutController.createPaymentIntent || notAvailable);
+router.post('/:cartId/payment-intent/cancel', requireAuth, paymentsLimiter, checkoutController.cancelPaymentIntent || notAvailable);
 router.post('/:cartId/confirm', requireAuth, requireEmailVerified, requireTermsAcceptance, checkRestrictions('checkout'), paymentsLimiter, checkoutController.confirmPayment || notAvailable);
 
 module.exports = router;
