@@ -63,7 +63,9 @@ describe('read-back token home additions (D-2820)', () => {
     }
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
     expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5625);
-    expect(registry.header.summary.byProtection.hashed).toBe(249);
+    // 249 at D-2820, +1 for le_documents.reference_hash (D-2902 vault
+    // duplicate detection hashes the reference, never stores it plain).
+    expect(registry.header.summary.byProtection.hashed).toBe(250);
   });
 
   test('migration widens, drops plaintext default, converts invoice UUID, backfills nothing', () => {
