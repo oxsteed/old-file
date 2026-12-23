@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
+import SectionLoadError from '../components/SectionLoadError';
 import './OxsteedVerifyPage.css';
 
 // OxSteed Logistics parcels (approved spec 2026-12-15, section 17;
@@ -19,6 +20,13 @@ export default function OxsteedParcelsPage() {
   const [mine, setMine] = useState([]);
   const [offers, setOffers] = useState([]);
   const [driverBond, setDriverBond] = useState(null);
+  // Section honesty (D-3050): each read settles on its own. A failed
+  // section is named through SectionLoadError with retry, stale rows
+  // stay, and no failure renders as an empty list or missing bond.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const [mineLoaded, setMineLoaded] = useState(false);
+  const markSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: true }));
+  const clearSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: false }));
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [quote, setQuote] = useState(null);
@@ -43,18 +51,28 @@ export default function OxsteedParcelsPage() {
     feeHandlingDest: true, feeInsurance: false,
   });
 
-  const load = useCallback(async () => {
+  const loadStations = useCallback(async () => {
     try {
-      const [st, my] = await Promise.all([
-        api.get('/parcels/stations').then((r) => r.data.stations || []),
-        api.get('/parcels/shipments/mine').then((r) => r.data),
-      ]);
-      setStations(st); setMine(my.shipments || []);
-      const off = await api.get('/parcels/driver/offers').catch(() => null);
-      setOffers(off?.data?.offers || []);
-      setDriverBond(off?.data || null);
-    } catch { setError(t('oxsteedParcels.error')); }
-  }, [t]);
+      const res = await api.get('/parcels/stations');
+      setStations(res.data.stations || []); clearSectionError('stations');
+    } catch { markSectionError('stations'); }
+  }, []);
+  const loadMine = useCallback(async () => {
+    try {
+      const res = await api.get('/parcels/shipments/mine');
+      setMine(res.data.shipments || []); setMineLoaded(true); clearSectionError('mine');
+    } catch { markSectionError('mine'); }
+  }, []);
+  const loadOffers = useCallback(async () => {
+    try {
+      const res = await api.get('/parcels/driver/offers');
+      setOffers(res.data.offers || []); setDriverBond(res.data || null);
+      clearSectionError('offers');
+    } catch { markSectionError('offers'); }
+  }, []);
+  const load = useCallback(async () => {
+    await Promise.all([loadStations(), loadMine(), loadOffers()]);
+  }, [loadStations, loadMine, loadOffers]);
   useEffect(() => { load(); }, [load]);
 
   const speak = (text) => {
@@ -75,8 +93,8 @@ export default function OxsteedParcelsPage() {
       if (spoken) speak(spoken);
       await load();
       return out;
-    } catch (e) {
-      setError(e?.response?.data?.error || t('oxsteedParcels.error'));
+    } catch {
+      setError(t('oxsteedParcels.error'));
       return null;
     } finally { setBusy(false); }
   };
@@ -126,6 +144,7 @@ export default function OxsteedParcelsPage() {
 
       <section className="verify-card">
         <h2>{t('oxsteedParcels.sendTitle')}</h2>
+        {sectionErrors.stations && <SectionLoadError onRetry={loadStations} />}
         <div className="verify-form">
           <label>{t('oxsteedParcels.recipientName')}
             <input value={form.recipientName} onChange={set('recipientName')} /></label>
@@ -277,7 +296,8 @@ export default function OxsteedParcelsPage() {
         <label>{t('oxsteedParcels.exceptionNote')}
           <input value={exceptionNote}
             onChange={(e) => setExceptionNote(e.target.value)} /></label>
-        {mine.length === 0 && <p>{t('oxsteedParcels.mineEmpty')}</p>}
+        {sectionErrors.mine && <SectionLoadError onRetry={loadMine} />}
+        {mineLoaded && mine.length === 0 && !sectionErrors.mine && <p>{t('oxsteedParcels.mineEmpty')}</p>}
         <ul className="verify-list">
           {mine.map((s) => (
             <li key={s.id}>
@@ -407,6 +427,7 @@ export default function OxsteedParcelsPage() {
 
       <section className="verify-card">
         <h2>{t('oxsteedParcels.driverTitle')}</h2>
+        {sectionErrors.offers && <SectionLoadError onRetry={loadOffers} />}
         <p>{t('oxsteedParcels.driverBody')}</p>
         <p>{t('oxsteedParcels.stationOwnerDriverNote')}</p>
         <p>{t('oxsteedParcels.bondHeldNote')}</p>
