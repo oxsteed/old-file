@@ -401,7 +401,7 @@ async function buildRecommendations(userId, userRole, capabilities = {}) {
       65,
       `${idleTools.length} tool${idleTools.length > 1 ? 's' : ''} not listed for rental`,
       "Earn passive income when you're not using them",
-      `/dashboard` // tool-owner surface is the persona dashboard; /tool-owner never existed,
+      `/dashboard`, // tool-owner surface is the persona dashboard; /tool-owner never existed
       'List tools',
       'Your tools are sitting idle — list them to earn rental income',
       null,
