@@ -162,7 +162,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const [showQuoteHistory, setShowQuoteHistory] = useState(false);
   // Slice I (item 83): server-persisted display prefs; the workspace root
   // carries the pref classes and the settings panel lives in the toolbar.
-  const { prefs: displayPrefs, savePrefs: saveDisplayPrefs } = useMessageDisplayPrefs();
+  const { prefs: displayPrefs, savePrefs: saveDisplayPrefs, loadError: displayPrefsError, retry: retryDisplayPrefs } = useMessageDisplayPrefs();
   const [showWorkspaceSettings, setShowWorkspaceSettings] = useState(false);  // Slice H (items 79, 80): mark-all-read + new-message toasts.
   const [messageToasts, setMessageToasts] = useState([]);
   const [showInboxNotify, setShowInboxNotify] = useState(false);
@@ -1077,6 +1077,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
             onClose={() => setShowWorkspaceSettings(false)}
             displayPrefs={displayPrefs}
             onDisplayPrefsChange={saveDisplayPrefs}
+            displayPrefsError={displayPrefsError}
+            onRetryDisplayPrefs={retryDisplayPrefs}
           />
         )}
 
@@ -1511,6 +1513,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 businessId={businessId}
                 displayPrefs={displayPrefs}
                 onDisplayPrefsChange={saveDisplayPrefs}
+                displayPrefsError={displayPrefsError}
+                onRetryDisplayPrefs={retryDisplayPrefs}
                 onOpenDetails={() => { setContextPanelCollapsed(false); setDetailsOpen(true); }}
                 isMuted={Boolean(selectedConversation?.is_muted)}
                 onToggleMute={businessId || !selectedConversation ? null : () => toggleMute(selectedConversation)}

@@ -17,6 +17,7 @@ function EeoSection({ application }) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState({});
   const [error, setError] = useState(null);
+  if (status.error) return <LoadError error={status.error} onRetry={status.reload} />;
   if (!status.data?.offered) return null;
   if (status.data.submitted && !open) {
     return <p className="ox-careers-subtle">{t('careers.eeo.submitted')}</p>;
@@ -124,7 +125,7 @@ function ApplicationCard({ app, onChanged, open, onToggle, trackerRow }) {
 export default function ApplicationsTab({ onCompleteProfile }) {
   const { t } = useTranslation();
   const { data, loading, error, reload } = useLoad(() => listMyCareerApplications(), []);
-  const tracker = useLoad(() => getCareerTracker().catch(() => null), []);
+  const tracker = useLoad(() => getCareerTracker(), []);
   const [searchParams] = useSearchParams();
   // Slice E (D-1730): interview reminders and employer-message notifications
   // deep-link here with ?application=<id>; expand that application's
@@ -145,5 +146,5 @@ export default function ApplicationsTab({ onCompleteProfile }) {
       </DashboardEmptyState>
     );
   }
-  return <div className="ox-careers-grid">{data.map((app) => <ApplicationCard key={app.id} app={app} onChanged={reload} open={open} onToggle={toggle} trackerRow={trackerById.get(String(app.id))} />)}</div>;
+  return <div className="ox-careers-grid"><LoadError error={tracker.error} onRetry={tracker.reload} />{data.map((app) => <ApplicationCard key={app.id} app={app} onChanged={reload} open={open} onToggle={toggle} trackerRow={trackerById.get(String(app.id))} />)}</div>;
 }

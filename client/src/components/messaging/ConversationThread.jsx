@@ -50,6 +50,7 @@ import ProviderMessengerToolbar from './ProviderMessengerToolbar';
 import MessageBubbleActions from './MessageBubbleActions';
 import MessageSettingsPanel from './MessageSettingsPanel';
 import MessageAnnouncer from './MessageAnnouncer';
+import SectionLoadError from '../SectionLoadError';
 import ReadAloudButton from './ReadAloudButton';
 import { altTextForAttachment, resolveThreadRtl, resolveTranslateTarget } from './messageKeyboardNav';
 import './MsgRtl.css';import PresenceDot, { LastSeenText } from './PresenceDot';
@@ -121,6 +122,8 @@ export default function ConversationThread({
   // Slice I (items 83, 88): display prefs owned by the workspace.
   displayPrefs = null,
   onDisplayPrefsChange,
+  displayPrefsError = false,
+  onRetryDisplayPrefs = null,
   onOpenDetails = null,
   isMuted = false,
   onToggleMute = null,
@@ -158,6 +161,11 @@ export default function ConversationThread({
   // Slice F (items 51-60): trust status, panel, per-message report, scam
   // banner dismissal, and mute-word hiding.
   const [trust, setTrust] = useState(null);
+  // D-3142: secondary thread reads fail named per section.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const [sectionRetry, setSectionRetry] = useState(0);
+  const markSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: true }));
+  const clearSectionError = (section) => setSectionErrors((prev) => (prev[section] ? { ...prev, [section]: false } : prev));
   const [showTrustPanel, setShowTrustPanel] = useState(false);
   const [reportMessage, setReportMessage] = useState(null);
   const [scamDismissed, setScamDismissed] = useState(false);
@@ -168,8 +176,9 @@ export default function ConversationThread({
     try {
       const { data } = await api.get(`/messages/conversations/${conversationId}/trust`);
       setTrust(data);
+      clearSectionError('trust');
     } catch {
-      // Trust features degrade silently; messaging keeps working.
+      markSectionError('trust');
     }
   };
 
@@ -178,7 +187,7 @@ export default function ConversationThread({
     setShowHidden(false);
     setTrust(null);
     refreshTrust();
-  }, [conversationId]);
+  }, [conversationId, sectionRetry]);
   const [translateEnabled, setTranslateEnabled] = useState(() => {
     try { return localStorage.getItem('oxs:msg-translate') !== 'off'; } catch { return true; }
   });
@@ -242,11 +251,11 @@ export default function ConversationThread({
     let cancelled = false;
     api.get(`/messages/conversations/${conversationId}/translate-prefs`)
       .then(({ data }) => {
-        if (!cancelled && data?.prefs) setTranslatePrefs(data.prefs);
+        if (!cancelled && data?.prefs) { setTranslatePrefs(data.prefs); clearSectionError('translatePrefs'); }
       })
-      .catch(() => { /* non-fatal: auto target, per-message translate */ });
+      .catch(() => { if (!cancelled) markSectionError('translatePrefs'); });
     return () => { cancelled = true; };
-  }, [conversationId]);
+  }, [conversationId, sectionRetry]);
   const translateTarget = resolveTranslateTarget({
     prefLanguage: translatePrefs.targetLanguage,
     uiLanguage: i18n.language,
@@ -291,10 +300,10 @@ export default function ConversationThread({
     }
     let cancelled = false;
     api.get(`/messages/notify/conversations/${conversationId}/reply-stats`)
-      .then(({ data }) => { if (!cancelled) setReplyStats(data || null); })
-      .catch(() => { if (!cancelled) setReplyStats(null); });
+      .then(({ data }) => { if (!cancelled) { setReplyStats(data || null); clearSectionError('replyStats'); } })
+      .catch(() => { if (!cancelled) markSectionError('replyStats'); });
     return () => { cancelled = true; };
-  }, [conversationId, isBusinessConversation, role, otherUserId]);
+  }, [conversationId, isBusinessConversation, role, otherUserId, sectionRetry]);
 
   const replyDuration = replyStats?.medianMinutes != null
     ? formatReplyDuration(replyStats.medianMinutes)
@@ -565,7 +574,7 @@ export default function ConversationThread({
       removeMessage(messageId);
       toast.success(t('messages.deleted'));
     } catch (error) {
-      toast.error(error.response?.status === 429 ? t('messages.rateLimitedWait') : (error.response?.data?.error || t('common.error')));
+      toast.error(error.response?.status === 429 ? t('messages.rateLimitedWait') : t('common.error'));
     }
   };
 
@@ -593,7 +602,7 @@ export default function ConversationThread({
       toast.success(t('messages.edited'));
     } catch (error) {
       // Keep the editor and draft open: failure is visible, never silent.
-      toast.error(error.response?.status === 429 ? t('messages.rateLimitedWait') : (error.response?.data?.error || t('messages.editFailed')));
+      toast.error(error.response?.status === 429 ? t('messages.rateLimitedWait') : t('messages.editFailed'));
     }
   };
 
@@ -812,11 +821,14 @@ export default function ConversationThread({
     let cancelled = false;
     api.get('/messages/users/blocked')
       .then(({ data }) => {
-        if (!cancelled) setBlockedByMe((data?.blockedUsers || []).some((u) => String(u.id) === String(otherUserId)));
+        if (!cancelled) {
+          setBlockedByMe((data?.blockedUsers || []).some((u) => String(u.id) === String(otherUserId)));
+          clearSectionError('blocked');
+        }
       })
-      .catch(() => { /* non-fatal: the menu keeps offering Block */ });
+      .catch(() => { if (!cancelled) markSectionError('blocked'); });
     return () => { cancelled = true; };
-  }, [otherUserId, isBusinessConversation]);
+  }, [otherUserId, isBusinessConversation, sectionRetry]);
 
   const handleBlockUser = async () => {
     if (!otherUserId) return;
@@ -826,7 +838,7 @@ export default function ConversationThread({
       toast.success(t('messages.userBlocked'));
       setBlockedByMe(true);
     } catch (error) {
-      toast.error(error.response?.data?.error || t('messages.blockFailed'));
+      toast.error(t('messages.blockFailed'));
     }
   };
 
@@ -839,7 +851,7 @@ export default function ConversationThread({
       setBlockedByMe(false);
       resetSendBlocked();
     } catch (error) {
-      toast.error(error.response?.data?.error || t('messages.unblockFailed'));
+      toast.error(t('messages.unblockFailed'));
     }
   };
 
@@ -872,7 +884,7 @@ export default function ConversationThread({
       refreshTrust();
       fetchMessages?.();
     } catch (error) {
-      toast.error(error.response?.data?.error || t('msgTrust.pause.failed'));
+      toast.error(t('msgTrust.pause.failed'));
     }
   };
   // everything else gets generic courtesies. Booking context = the thread is
@@ -1135,6 +1147,7 @@ export default function ConversationThread({
                   <button
                     type="button"
                     role="menuitem"
+                    disabled={Boolean(sectionErrors.blocked)}
                     onClick={(event) => {
                       if (blockedByMe) handleUnblockUser();
                       else handleBlockUser();
@@ -1260,6 +1273,8 @@ export default function ConversationThread({
           conversationId={conversationId}
           displayPrefs={displayPrefs}
           onDisplayPrefsChange={onDisplayPrefsChange}
+          displayPrefsError={displayPrefsError}
+          onRetryDisplayPrefs={onRetryDisplayPrefs}
           translatePrefs={translatePrefs}
           onTranslatePrefsChange={setTranslatePrefs}
         />
@@ -1347,6 +1362,9 @@ export default function ConversationThread({
       ) : null}
 
 
+      {['trust', 'translatePrefs', 'replyStats', 'blocked'].map((section) => (
+        sectionErrors[section] ? <SectionLoadError key={section} compact onRetry={() => setSectionRetry((n) => n + 1)} /> : null
+      ))}
       {firstRiskyMessage && !scamDismissed ? (
         <ScamWarningBanner
           onReport={() => { closeThreadOverlays(); setReportMessage({ id: firstRiskyMessage.id, preview: firstRiskyMessage.content || '' }); }}

@@ -13,6 +13,7 @@ import { useCapabilities } from '../../hooks/useCapabilities';
 import './MsgMoney.css';
 import './MsgTrust.css';
 import './MsgNotify.css';
+import SectionLoadError from '../SectionLoadError';
 
 const TIP_PRESETS_CENTS = [500, 1000, 2000];
 const PANEL_FILES_LIMIT = 5;
@@ -75,6 +76,9 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
   const [filesTotal, setFilesTotal] = useState(0);
   const [filesLoading, setFilesLoading] = useState(false);
   const [filesError, setFilesError] = useState(false);
+  const [filesRetry, setFilesRetry] = useState(0);
+  const [replyStatsError, setReplyStatsError] = useState(false);
+  const [replyRetry, setReplyRetry] = useState(0);
   // Mobile refactor v2: details sections are collapsed, single-open.
   const [openDetailSection, setOpenDetailSection] = useState('contact');
   const sectionClass = (id) => `msg-money-section${openDetailSection === id ? '' : ' is-closed'}`;
@@ -106,13 +110,12 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
       })
       .catch(() => {
         if (cancelled) return;
+        // D-3142: stale files stay under the named warning.
         setFilesError(true);
-        setFiles([]);
-        setFilesTotal(0);
       })
       .finally(() => { if (!cancelled) setFilesLoading(false); });
     return () => { cancelled = true; };
-  }, [conversationId]);
+  }, [conversationId, filesRetry]);
 
   // D-1636: reply-time line, reusing the same reply-stats endpoint and
   // applicability as the thread header (customer side only; the endpoint
@@ -126,10 +129,10 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
     }
     let cancelled = false;
     api.get(`/messages/notify/conversations/${conversationId}/reply-stats`)
-      .then(({ data }) => { if (!cancelled) setReplyStats(data || null); })
-      .catch(() => { if (!cancelled) setReplyStats(null); });
+      .then(({ data }) => { if (!cancelled) { setReplyStats(data || null); setReplyStatsError(false); } })
+      .catch(() => { if (!cancelled) setReplyStatsError(true); });
     return () => { cancelled = true; };
-  }, [conversationId, role]);
+  }, [conversationId, role, replyRetry]);
   const replyDuration = replyStats?.medianMinutes != null
     ? formatReplyDuration(replyStats.medianMinutes)
     : null;
@@ -185,7 +188,7 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
         refresh();
       }
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('msgMoney.tip.failed'));
+      toast.error(t('msgMoney.tip.failed'));
     } finally {
       setTipBusy(false);
     }
@@ -231,6 +234,7 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
             {data.contact?.businessName ? (
               <p className="msg-money-note">{data.contact.businessName}</p>
             ) : null}
+            {replyStatsError ? <SectionLoadError compact onRetry={() => setReplyRetry((n) => n + 1)} /> : null}
             {replyDuration ? (
               <p className="msg-notify-reply-time">
                 {replyDuration.unit === 'minutes' && t('msgNotify.typicallyRepliesMinutes', { count: replyDuration.value })}
@@ -440,11 +444,10 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
               SharedFilesPanel. */}
           <section className={sectionClass('files')} aria-label={t('msgMedia.sharedFiles.title')}>
             {sectionHead('files', t('msgMedia.sharedFiles.title'))}
-            {filesLoading ? (
+            {filesError ? <SectionLoadError compact onRetry={() => setFilesRetry((n) => n + 1)} /> : null}
+            {filesLoading && !files.length ? (
               <p className="msg-money-note">{t('msgMedia.sharedFiles.loading')}</p>
-            ) : filesError ? (
-              <p className="msg-money-note">{t('msgMedia.sharedFiles.loadFailed')}</p>
-            ) : files.length === 0 ? (
+            ) : files.length === 0 && !filesError ? (
               <p className="msg-money-note">{t('msgMedia.sharedFiles.empty')}</p>
             ) : (
               <>

@@ -2,23 +2,28 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { getCareerWorkSummary } from '../../api/careers';
+import SectionLoadError from '../SectionLoadError';
 
 /**
  * "Your verified work profile is helping you get hired". Shows only what the
  * worker already shares with employers (the server drops hidden facts), and
- * stays out of the way when there is nothing to show or the call fails.
+ * stays out of the way when there is nothing to show; a failed call
+ * is named with retry (D-3141), never rendered as no profile.
  */
 export default function WorkProfileBanner({ user }) {
   const { t } = useTranslation();
   const [summary, setSummary] = useState(null);
+  const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let alive = true;
     if (!user) { setSummary(null); return undefined; }
-    getCareerWorkSummary().then((s) => { if (alive) setSummary(s); }).catch(() => { if (alive) setSummary(null); });
+    getCareerWorkSummary().then((s) => { if (alive) { setSummary(s); setLoadError(false); } }).catch(() => { if (alive) setLoadError(true); });
     return () => { alive = false; };
-  }, [user]);
+  }, [user, retry]);
 
+  if (loadError && !summary) return <section className="ox-careers-panel ox-profile-banner" aria-label={t('careers.hub.profile.title')}><SectionLoadError compact onRetry={() => setRetry((n) => n + 1)} /></section>;
   if (!summary) return null;
   const chips = [];
   if (summary.completed_jobs > 0) chips.push(t('careers.hub.profile.completedJobs', { count: summary.completed_jobs }));

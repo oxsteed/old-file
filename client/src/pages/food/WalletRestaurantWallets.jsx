@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { AlertCircle, Store } from 'lucide-react';
 import { listMyFoodRestaurantWallets, formatFoodMoney } from '../../api/food';
 import './OxsteedCreditPage.css';
+import SectionLoadError from '../../components/SectionLoadError';
 
 function availableCents(wallet) {
   const balance = Number(wallet?.balanceCents || 0);
@@ -40,8 +41,8 @@ export default function WalletRestaurantWallets({ onWalletsLoaded }) {
       if (typeof onWalletsLoaded === 'function') onWalletsLoaded(next.length);
     } catch (err) {
       if (requestId !== requestRef.current) return;
-      setError(err?.response?.data?.message || err?.message || t('restaurantWalletsError'));
-      setWallets([]);
+      // D-3140: translated copy only, stale wallets stay.
+      setError(t('restaurantWalletsError'));
     } finally {
       if (requestId === requestRef.current) setLoading(false);
     }
@@ -65,7 +66,8 @@ export default function WalletRestaurantWallets({ onWalletsLoaded }) {
       </div>
       <p className="ox-credit-panel-copy">{t('restaurantWalletsCopy')}</p>
 
-      {loading ? (
+      {error && wallets?.length ? <SectionLoadError compact onRetry={load} /> : null}
+      {loading && !wallets?.length ? (
         <div className="ox-credit-loading" role="status" aria-live="polite">
           {t('restaurantWalletsLoading')}
         </div>
@@ -73,7 +75,6 @@ export default function WalletRestaurantWallets({ onWalletsLoaded }) {
         <div className="ox-credit-error-panel" role="alert">
           <AlertCircle size={24} />
           <strong>{t('restaurantWalletsError')}</strong>
-          <span>{error}</span>
           <button type="button" className="ox-credit-refresh" onClick={load}>
             {t('retry')}
           </button>
