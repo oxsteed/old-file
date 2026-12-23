@@ -3776,7 +3776,8 @@ async function captureCreditHoldInTransaction(client, { holdId, amountCents, cur
       // cannot capture a product_seller (or any non-restaurant) hold.
       const holdMetadata = normalizeMetadata(hold.metadata);
       let captureParticipantId = holdMetadata.participantId || null;
-      if (!captureParticipantId) {
+      const captureSurface = holdMetadata.creditSpendSurface || 'food_online';
+      if (!captureParticipantId && captureSurface !== 'food_online') {
         const { rows: participantRows } = await client.query(
           `SELECT id FROM credit_participants
             WHERE partner_id = $1 AND status = 'active'
@@ -3787,7 +3788,7 @@ async function captureCreditHoldInTransaction(client, { holdId, amountCents, cur
         customerId: hold.customer_id,
         partnerId: hold.partner_id,
         participantId: captureParticipantId,
-        surface: holdMetadata.creditSpendSurface || hold.purpose || 'food_online',
+        surface: captureSurface,
         agreementId: hold.agreement_id,
         amountCents: requestedAmount,
         currencyCode: hold.currency_code,
