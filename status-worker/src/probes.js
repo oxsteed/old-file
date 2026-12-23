@@ -1,5 +1,6 @@
 import { latencyStats, nextComponentState } from './status.js';
 import { isPreview } from './environment.js';
+import { aggregateRawStates, parseVantageRegistry, VANTAGE_FRESH_MS } from './vantages.js';
 
 // Probes run from Cloudflare edge, outside the origin. A component with no
 // configured probe stays Unknown, never green. Only safe read-only GETs.
@@ -54,10 +55,33 @@ export async function probeComponent(component, env, store, now = new Date(), fe
     const p95 = percentile([...recent, result.latencyMs], 95);
     if (recent.length >= 5 && p95 > degradedP95Ms) result = { ...result, ok: false, rawState: 'degraded' };
   }
+  // Multi-vantage truth (D-2803): the edge result is one vote. Fresh
+  // signed reports from registered external vantages vote too; a failing
+  // minority is a partial outage, a failing majority a major one.
+  // Heartbeat components have no vantages: the app heartbeat is the proof.
+  let vantageStates = null;
+  if (component.probe !== 'heartbeat') {
+    const registry = parseVantageRegistry(env);
+    const reports = (await store.getVantageReports()).filter((r) =>
+      r.componentId === component.id && r.vantageId !== 'cloudflare-edge'
+      && registry.some((v) => v.id === r.vantageId)
+      && now.getTime() - new Date(r.at).getTime() <= VANTAGE_FRESH_MS);
+    if (reports.length) {
+      vantageStates = { 'cloudflare-edge': result.rawState };
+      for (const r of reports) vantageStates[r.vantageId] = r.rawState;
+      const aggregated = aggregateRawStates(Object.values(vantageStates));
+      result = { ...result, rawState: aggregated, ok: aggregated === 'operational' };
+    }
+    await store.saveVantageReport({
+      vantageId: 'cloudflare-edge', componentId: component.id,
+      rawState: vantageStates ? vantageStates['cloudflare-edge'] : result.rawState,
+      latencyMs: result.latencyMs, at: now.toISOString(),
+    });
+  }
   const checkedAt = now.toISOString();
   await store.addSample({ componentId: component.id, ...result, checkedAt });
   const transition = nextComponentState(component, result.rawState);
-  return { ...component, ...transition, lastCheckedAt: checkedAt, lastRawState: result.rawState };
+  return { ...component, ...transition, lastCheckedAt: checkedAt, lastRawState: result.rawState, vantageStates };
 }
 
 export async function runProbes(env, store, { now = new Date(), fetchFn = fetch } = {}) {

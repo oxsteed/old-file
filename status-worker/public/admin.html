@@ -5,25 +5,60 @@
 <a class="brand" href="/"><img src="/logo.png" alt="OxSteed" width="42" height="42"><span>OxSteed <strong>Status Admin</strong></span></a>
 <p class="muted">Behind Cloudflare Access. Independent of OxSteed app accounts. Post an update from a phone in under a minute.</p>
 <p id="me" role="status">Checking Access identity…</p>
+
+<section class="card"><h2>Overview</h2>
+<div id="overview"><p class="muted">Loading…</p></div>
+<h3>Probe vantages</h3><div id="vantages"></div>
+<h3>Seven-day soak</h3><div id="soak"></div>
+<h3>Subscribers</h3><div id="subscribers"></div>
+</section>
+
+<section class="card"><h2>Auto-detected drafts</h2>
+<p class="muted">Automation detects; a human publishes. Confirming needs your own words.</p>
+<div id="drafts"><p class="muted">None.</p></div></section>
+
 <section class="card"><h2>New incident</h2>
 <form id="incident-form">
 <label>Title<input name="title" required></label>
 <label>Status<select name="status"><option>investigating</option><option>identified</option><option>monitoring</option><option>resolved</option></select></label>
-<fieldset><legend>Components</legend><label><input type="checkbox" name="componentIds" value="web"> web</label> <label><input type="checkbox" name="componentIds" value="api"> api</label> <label><input type="checkbox" name="componentIds" value="payments"> payments</label> <label><input type="checkbox" name="componentIds" value="email-sms"> email-sms</label> <label><input type="checkbox" name="componentIds" value="uploads"> uploads</label> <label><input type="checkbox" name="componentIds" value="jobs"> jobs</label> <label><input type="checkbox" name="componentIds" value="credit"> credit</label> <label><input type="checkbox" name="componentIds" value="verify"> verify</label> <label><input type="checkbox" name="componentIds" value="logistics"> logistics</label> <label><input type="checkbox" name="componentIds" value="database"> database</label> <label><input type="checkbox" name="componentIds" value="search-maps"> search-maps</label> <label><input type="checkbox" name="componentIds" value="support"> support</label> </fieldset><label>Update<textarea name="body" rows="4" style="width:100%"></textarea></label>
+<label>Severity<select name="severity"><option>minor</option><option>major</option><option>critical</option></select></label>
+<fieldset><legend>Components</legend><div class="component-boxes"></div></fieldset>
+<label>Template language<select id="template-locale">
+<option value="en">English</option><option value="es">Español</option><option value="fr">Français</option>
+<option value="ht">Kreyòl</option><option value="ar">العربية</option></select></label>
+<button type="button" id="template-insert">Insert lifecycle template</button>
+<label>Update<textarea name="body" rows="4" style="width:100%"></textarea></label>
 <button class="primary" type="submit">Publish incident</button></form></section>
+
 <section class="card"><h2>Update incident</h2>
 <form id="update-form">
-<label>Incident ID<input name="incidentId" required></label>
+<label>Incident<select name="incidentId" id="incident-select" required></select></label>
 <label>Status<select name="status"><option>investigating</option><option>identified</option><option>monitoring</option><option>resolved</option></select></label>
+<label>Postmortem URL (HTTPS, optional)<input name="postmortemUrl" type="url"></label>
 <label>Update<textarea name="body" rows="4" style="width:100%"></textarea></label>
 <button class="primary" type="submit">Publish update</button></form></section>
+
 <section class="card"><h2>Schedule maintenance</h2>
 <form id="maintenance-form">
 <label>Title<input name="title" required></label>
 <label>Starts<input name="startsAt" type="datetime-local" required></label>
 <label>Ends<input name="endsAt" type="datetime-local" required></label>
-<fieldset><legend>Components</legend><label><input type="checkbox" name="componentIds" value="web"> web</label> <label><input type="checkbox" name="componentIds" value="api"> api</label> <label><input type="checkbox" name="componentIds" value="payments"> payments</label> <label><input type="checkbox" name="componentIds" value="email-sms"> email-sms</label> <label><input type="checkbox" name="componentIds" value="uploads"> uploads</label> <label><input type="checkbox" name="componentIds" value="jobs"> jobs</label> <label><input type="checkbox" name="componentIds" value="credit"> credit</label> <label><input type="checkbox" name="componentIds" value="verify"> verify</label> <label><input type="checkbox" name="componentIds" value="logistics"> logistics</label> <label><input type="checkbox" name="componentIds" value="database"> database</label> <label><input type="checkbox" name="componentIds" value="search-maps"> search-maps</label> <label><input type="checkbox" name="componentIds" value="support"> support</label> </fieldset><label>Description<textarea name="description" rows="3" style="width:100%"></textarea></label>
-<button class="primary" type="submit">Schedule</button></form></section>
+<fieldset><legend>Components</legend><div class="component-boxes"></div></fieldset>
+<label>Description<textarea name="description" rows="3" style="width:100%"></textarea></label>
+<button class="primary" type="submit">Schedule</button></form>
+<div id="maintenance-list"></div></section>
+
+<section class="card"><h2>Degraded latency thresholds</h2>
+<p class="muted">Owner or commander, plus a second admin. Changes are audit logged.</p>
+<form id="threshold-form">
+<label>Component<select name="componentId" id="threshold-component"></select></label>
+<label>Degraded p95 (ms)<input name="degradedP95Ms" type="number" min="1" required></label>
+<label>Second admin email<input name="secondAdminEmail" type="email" required></label>
+<button class="primary" type="submit">Save threshold</button></form></section>
+
+<section class="card"><h2>Audit log</h2><div id="audit"></div>
+<h2>Notification log</h2><div id="notifications"></div></section>
+
 <p id="result" role="status"></p>
 </main>
 <script type="module" src="/admin.js"></script></body></html>
