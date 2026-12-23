@@ -4,7 +4,6 @@
   padding: 2rem 1rem;
 }
 
-.scp-loading,
 .scp-empty {
   display: flex;
   flex-direction: column;
@@ -14,13 +13,6 @@
   padding: 4rem 1rem;
   text-align: center;
   min-height: 60vh;
-}
-
-.scp-spinner {
-  animation: spin 1s linear infinite;
-  color: #8b5cf6;
-  width: 2.5rem;
-  height: 2.5rem;
 }
 
 .scp-back-btn {
