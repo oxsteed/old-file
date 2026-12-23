@@ -51,8 +51,9 @@ test('Wallet overview links to the dedicated OxSteed Credit page', () => {
 });
 
 test('MED9: primary balance read failures surface the error panel, never false $0/Active', () => {
-  assert.match(walletPageSource, /primaryError = error/);
-  assert.match(walletPageSource, /if \(primaryError && !accountResult\)/);
+  // D-3140 section errors supersede the MED9 primaryError shape.
+  assert.match(walletPageSource, /markSectionError\('account'\)/);
+  assert.match(walletPageSource, /sectionErrors\.account/);
   assert.doesNotMatch(walletPageSource, /listOxsteedCreditAccounts\(\)\.catch\(\(\) => \[\]\)/);
   assert.doesNotMatch(walletPageSource, /getOxsteedCreditAccount\(\{ currencyCode: preferredCurrency \}\)\.catch\(\(\) => null\)/);
 });
