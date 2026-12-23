@@ -1001,7 +1001,7 @@ exports.inventorySummary = async (req, res, next) => {
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
     const range = parseLocalRange(req.query, resolveReportTimezone(restaurant), 30);
     const { from, to } = range;
-    const [byType, topWaste, lowStock] = await Promise.all([
+    const [byType, topWaste, lowStock, inTransit, restocks] = await Promise.all([
       pool.query(
         `SELECT adjustment_type,
                 COUNT(*) AS events,
@@ -1036,6 +1036,28 @@ exports.inventorySummary = async (req, res, next) => {
             AND i.is_active = TRUE AND i.deleted_at IS NULL`,
         scopedParams([restaurantId],restaurant.locationScope)
       ),
+      // D-2703/D-2707: in-transit truth for HQ/admin. Scoped callers see
+      // transfers headed to their stores; discrepancy is period activity.
+      pool.query(
+        `SELECT COUNT(*) FILTER (WHERE status IN ('in_transit', 'partially_received'))::int AS in_transit_count,
+                COALESCE(SUM(quantity - received_quantity - discrepancy_quantity)
+                  FILTER (WHERE status IN ('in_transit', 'partially_received')), 0) AS in_transit_quantity,
+                COUNT(*) FILTER (WHERE status IN ('in_transit', 'partially_received')
+                  AND dispatched_at IS NOT NULL
+                  AND dispatched_at < NOW() - INTERVAL '48 hours')::int AS overdue_count,
+                COALESCE(SUM(discrepancy_quantity)
+                  FILTER (WHERE completed_at BETWEEN $2 AND $3), 0) AS discrepancy_quantity
+           FROM restaurant_inventory_transfers
+          WHERE restaurant_id = $1 AND kind = 'store'${restaurant.locationScope.mode === 'assigned' ? ' AND to_location_id = ANY($4::bigint[])' : ''}`,
+        scopedParams([restaurantId, from, to],restaurant.locationScope)
+      ),
+      pool.query(
+        `SELECT COUNT(*)::int AS restock_events,
+                COALESCE(SUM(dish_quantity), 0)::int AS restocked_dish_units
+           FROM restaurant_inventory_refund_restores
+          WHERE restaurant_id = $1 AND created_at BETWEEN $2 AND $3${restaurant.locationScope.mode === 'assigned' ? ' AND location_id = ANY($4::bigint[])' : ''}`,
+        scopedParams([restaurantId, from, to],restaurant.locationScope)
+      ),
     ]);
     res.json({
       from, to, from_date: range.from_date, to_date: range.to_date, timezone: range.timezone,
@@ -1051,6 +1073,12 @@ exports.inventorySummary = async (req, res, next) => {
       })),
       low_stock_count: Number(lowStock.rows[0]?.low_count || 0),
       out_of_stock_count: Number(lowStock.rows[0]?.out_count || 0),
+      in_transit_count: Number(inTransit.rows[0]?.in_transit_count || 0),
+      in_transit_quantity: Number(inTransit.rows[0]?.in_transit_quantity || 0),
+      in_transit_overdue_count: Number(inTransit.rows[0]?.overdue_count || 0),
+      transfer_discrepancy_quantity: Number(inTransit.rows[0]?.discrepancy_quantity || 0),
+      refund_restock_events: Number(restocks.rows[0]?.restock_events || 0),
+      refund_restocked_dish_units: Number(restocks.rows[0]?.restocked_dish_units || 0),
     });
   } catch (err) {
     next(err);

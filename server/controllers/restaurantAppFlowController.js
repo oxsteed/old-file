@@ -23,6 +23,9 @@ const {
   reserveInventoryForOrder,
   releaseInventoryForOrder,
   consumeInventoryForOrder,
+  restoreInventoryForRefundLines,
+  assertRestockFeasible,
+  normalizeRestockItems,
 } = require('../services/restaurantInventoryOrderService');
 const posTerminal = require('../services/restaurantPosTerminalService');
 const {
@@ -6218,6 +6221,15 @@ exports.recordPosPayment = async (req, res, next) => {
         'idempotency_key_required'
       );
     }
+    // D-2700: explicit dish units physically returned with this refund.
+    // Money amount alone never restocks; restock is refund-only and rides
+    // the refund idempotency key.
+    const restockItems = normalizeRestockItems(req.body.restockItems ?? req.body.restock_items);
+    if (restockItems && paymentType !== 'refund') {
+      throw new AppError('Validation failed', 400, 'validation_failed', {
+        restockItems: 'Restock lines are only accepted with a refund',
+      });
+    }
     const paymentContract = normalizeRestaurantPaymentMode(
       req.body.paymentMode || req.body.payment_mode,
       paymentType === 'external'
@@ -6282,11 +6294,19 @@ exports.recordPosPayment = async (req, res, next) => {
               { existingAmountCents: replayedAmountCents, requestedAmountCents: amountCents }
             );
           }
+          const inventoryRestore = restockItems
+            ? await restoreInventoryForRefundLines(client, {
+              restaurantId, orderId, locationId: order.location_id ?? null,
+              actorUserId: req.user.id, businessId: restaurant.business_id,
+              restockItems, idempotencyKey,
+            })
+            : null;
           const reconciliation = await reconcilePosOrderPayment(client, orderId);
           return {
             payment: replayedRefunds[0],
             payments: replayedRefunds,
             ...reconciliation,
+            ...(inventoryRestore ? { inventoryRestore } : {}),
             replayed: true,
           };
         }
@@ -6422,7 +6442,15 @@ exports.recordPosPayment = async (req, res, next) => {
         }
       }
 
+      let inventoryRestore = null;
       if (paymentType === 'refund') {
+        if (restockItems) {
+          inventoryRestore = await restoreInventoryForRefundLines(client, {
+            restaurantId, orderId, locationId: order.location_id ?? null,
+            actorUserId: req.user.id, businessId: restaurant.business_id,
+            restockItems, idempotencyKey,
+          });
+        }
         const walletRefund = await refundPosWalletCreditPayment(client, {
           restaurant,
           restaurantId,
@@ -6437,7 +6465,7 @@ exports.recordPosPayment = async (req, res, next) => {
           paymentContract,
           requestMetadata: req.body.metadata,
         });
-        if (walletRefund) return walletRefund;
+        if (walletRefund) return inventoryRestore ? { ...walletRefund, inventoryRestore } : walletRefund;
         const oxsteedCreditRefund = await refundPosOxsteedCreditPayment(client, {
           restaurant,
           restaurantId,
@@ -6452,7 +6480,7 @@ exports.recordPosPayment = async (req, res, next) => {
           request: req,
           paymentContract,
         });
-        if (oxsteedCreditRefund) return oxsteedCreditRefund;
+        if (oxsteedCreditRefund) return inventoryRestore ? { ...oxsteedCreditRefund, inventoryRestore } : oxsteedCreditRefund;
         // A generic (ledger-only) refund must never silently cover a
         // processor-backed card payment: the ledger would say "refunded"
         // while the customer's card was never actually refunded through
@@ -6843,7 +6871,12 @@ exports.recordPosPayment = async (req, res, next) => {
           idempotencyKey: idempotencyKey ? `receipt:${restaurantId}:${idempotencyKey}` : null,
         });
       }
-      return { payment, ...(paymentApproval ? { approval: paymentApproval } : {}), ...reconciliation };
+      return {
+        payment,
+        ...(paymentApproval ? { approval: paymentApproval } : {}),
+        ...(inventoryRestore ? { inventoryRestore } : {}),
+        ...reconciliation,
+      };
     });
     // P3-3-F07: a recorded POS refund notifies the customer in-app + email.
     // Replays are deduped by the notification idempotency key; best-effort
@@ -7231,6 +7264,11 @@ exports.refundPosCardPayment = async (req, res, next) => {
       200
     );
     if (!idempotencyKey) throw new AppError('Idempotency-Key is required', 400, 'idempotency_key_required');
+    // D-2701: restock lines are promised on the pending refund row and
+    // executed only when the processor refund settles; a failed or pending
+    // refund never restocks, and the promise counts against the line bound
+    // so two pending refunds cannot promise the same dish unit twice.
+    const restockItems = normalizeRestockItems(req.body.restockItems ?? req.body.restock_items);
     reservation = await withTransaction(pool, async (client) => {
       const { rows: [original] } = await client.query(
         `SELECT * FROM restaurant_pos_payments
@@ -7251,10 +7289,12 @@ exports.refundPosCardPayment = async (req, res, next) => {
         [restaurantId, idempotencyKey]
       );
       if (existing) {
+        const existingRestock = existing.metadata?.inventoryRestock?.lines || null;
         if (Number(existing.food_order_id) !== Number(original.food_order_id)
           || existing.payment_type !== 'refund'
           || Number(existing.amount_cents) !== amountCents
-          || Number(existing.metadata?.originalPaymentId) !== Number(original.id)) {
+          || Number(existing.metadata?.originalPaymentId) !== Number(original.id)
+          || JSON.stringify(existingRestock) !== JSON.stringify(restockItems)) {
           throw new AppError(
             'Idempotency-Key was already used for a different refund request',
             409,
@@ -7277,6 +7317,11 @@ exports.refundPosCardPayment = async (req, res, next) => {
       if (amountCents > refundableCents) {
         throw new AppError('Refund exceeds the remaining captured amount', 409, 'refund_exceeds_payment', { refundableCents });
       }
+      if (restockItems) {
+        await assertRestockFeasible(client, {
+          restaurantId, orderId: original.food_order_id, restockItems,
+        });
+      }
       const { rows: [refundPayment] } = await client.query(
         `INSERT INTO restaurant_pos_payments
            (restaurant_id, food_order_id, shift_id, payment_type, amount_cents, status,
@@ -7291,7 +7336,10 @@ exports.refundPosCardPayment = async (req, res, next) => {
           original.provider_payment_intent_id,
           idempotencyKey,
           normalizeString(req.body.reason || req.body.note, 1000),
-          JSON.stringify({ originalPaymentId: original.id }),
+          JSON.stringify({
+            originalPaymentId: original.id,
+            ...(restockItems ? { inventoryRestock: { lines: restockItems } } : {}),
+          }),
           req.user.id,
           original.location_id ?? null,
         ]
@@ -7299,7 +7347,24 @@ exports.refundPosCardPayment = async (req, res, next) => {
       return { original, refundPayment, replayed: false };
     });
     if (reservation.replayed && reservation.refundPayment.provider_refund_id) {
-      return res.json({ payment: reservation.refundPayment, replayed: true });
+      // A settled replay still completes a promised restock that a prior
+      // attempt could not record; the restore itself is replay-safe.
+      let inventoryRestore = null;
+      if (restockItems && reservation.refundPayment.status === 'refunded') {
+        inventoryRestore = await withTransaction(pool, (client) => restoreInventoryForRefundLines(client, {
+          restaurantId,
+          orderId: reservation.original.food_order_id,
+          locationId: reservation.original.location_id ?? null,
+          actorUserId: req.user.id,
+          businessId: restaurant.business_id,
+          restockItems,
+          idempotencyKey,
+        }));
+      }
+      return res.json({
+        payment: reservation.refundPayment, replayed: true,
+        ...(inventoryRestore ? { inventoryRestore } : {}),
+      });
     }
     const refund = await posTerminal.createRefund({
       paymentIntentId: reservation.original.provider_payment_intent_id,
@@ -7363,6 +7428,31 @@ exports.refundPosCardPayment = async (req, res, next) => {
       }
       return { payment: refundPayment, ...reconciliation };
     });
+    // D-2701: the processor money has settled outside our transaction, so
+    // the restock runs in its own transaction after the refund row commits.
+    // A restock failure never rewrites the settled money truth: it is
+    // returned as inventoryRestoreError for manager follow-up and a replay
+    // with the same key completes it.
+    if (restockItems && result.payment?.status === 'refunded') {
+      try {
+        result.inventoryRestore = await withTransaction(pool, (client) => restoreInventoryForRefundLines(client, {
+          restaurantId,
+          orderId: reservation.original.food_order_id,
+          locationId: reservation.original.location_id ?? null,
+          actorUserId: req.user.id,
+          businessId: restaurant.business_id,
+          restockItems,
+          idempotencyKey,
+        }));
+      } catch (restoreErr) {
+        result.inventoryRestoreError = {
+          code: restoreErr.code || 'inventory_restock_failed',
+          message: restoreErr.message,
+        };
+      }
+    } else if (restockItems) {
+      result.inventoryRestockPending = result.payment?.status === 'pending';
+    }
     // P3-3-F07: a settled processor card refund notifies the customer in-app
     // + email. Best-effort; the refund is settled.
     if (result.payment?.status === 'refunded' && result.order?.customer_id) {

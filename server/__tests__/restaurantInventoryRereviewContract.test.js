@@ -110,7 +110,9 @@ describe('inventory re-review client contract', () => {
     expect(foodApi).toContain('inventoryRestore: r.data.inventoryRestore || null');
     expect(foodApi).not.toContain('track/${trackingToken}`).then((r) => (r.data?.order ? { ...r.data.order, inventoryRestore');
     expect(merchant).toContain('const notifyRestoreSignals');
-    expect(merchant.match(/notifyRestoreSignals\(/g)).toHaveLength(2);
+    // Cancel, online-card refund, and POS refund (D-2701 restock) each
+    // surface restore signals exactly once.
+    expect(merchant.match(/notifyRestoreSignals\(/g)).toHaveLength(3);
     expect(orderDetails).not.toContain('inventoryRestore');
     expect(foodController).toContain('await restoreInventoryForOrder(client, {\n        restaurantId: order.restaurant_id,');
   });

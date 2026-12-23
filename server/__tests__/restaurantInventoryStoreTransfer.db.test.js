@@ -85,7 +85,7 @@ if (rawUrl) {
         restaurant_id BIGINT, inventory_item_id BIGINT, location_id BIGINT,
         lot_number VARCHAR(120), quantity NUMERIC(12,3) DEFAULT 0,
         received_quantity NUMERIC(12,3) DEFAULT 0, expires_at TIMESTAMPTZ,
-        status VARCHAR(20) DEFAULT 'active', receipt_id BIGINT, received_by UUID,
+        status VARCHAR(20) DEFAULT 'active', receipt_id BIGINT, received_by UUID, transfer_id BIGINT,
         created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
       CREATE TEMP TABLE restaurant_inventory_adjustments (id BIGSERIAL PRIMARY KEY,
         restaurant_id BIGINT, location_id BIGINT, item_id BIGINT, item_name TEXT,
@@ -107,6 +107,9 @@ if (rawUrl) {
         kind VARCHAR(16) DEFAULT 'area', destination_item_id BIGINT,
         from_location_id BIGINT, to_location_id BIGINT,
         lot_quantity NUMERIC(12,3), completed_at TIMESTAMPTZ,
+        received_quantity NUMERIC(12,3) DEFAULT 0, received_lot_quantity NUMERIC(12,3) DEFAULT 0,
+        discrepancy_quantity NUMERIC(12,3) DEFAULT 0, dispatched_at TIMESTAMPTZ,
+        received_at TIMESTAMPTZ, received_by UUID,
         created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
     `);
     let pending = Promise.resolve();
