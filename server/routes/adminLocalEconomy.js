@@ -40,7 +40,7 @@ router.get('/overview', handle(async (req, res) => {
   const [towns, operators, facilities, offerings, tickets, charges,
     alerts, marketPrices, milestoneCounts, partnerGrants, carePlanCounts,
     savingsCounts, disasterCounts, remainderCounts, disputedWithdrawals,
-    settlementBatches, lots] = await Promise.all([
+    settlementBatches, lots, stockItems, settlementLines] = await Promise.all([
     pool.query('SELECT * FROM le_towns ORDER BY created_at DESC LIMIT 200'),
     pool.query('SELECT * FROM le_operators ORDER BY created_at DESC LIMIT 200'),
     pool.query('SELECT * FROM le_facilities ORDER BY created_at DESC LIMIT 200'),
@@ -106,6 +106,14 @@ router.get('/overview', handle(async (req, res) => {
          FROM le_inventory_lots l
          JOIN le_stock_items st ON st.id = l.stock_item_id
         ORDER BY l.expires_on NULLS LAST, l.created_at DESC LIMIT 200`),
+    pool.query(
+      `SELECT st.*, f.name AS facility_name
+         FROM le_stock_items st
+         JOIN le_facilities f ON f.id = st.facility_id
+        ORDER BY st.name LIMIT 200`),
+    pool.query(
+      `SELECT * FROM le_settlement_lines
+        WHERE status = 'pending' ORDER BY created_at DESC LIMIT 100`),
   ]);
   res.json({
     towns: towns.rows,
@@ -136,6 +144,10 @@ router.get('/overview', handle(async (req, res) => {
       subsidy_receivable_minor: Number(r.subsidy_receivable_minor),
     })),
     lots: lots.rows,
+    stockItems: stockItems.rows,
+    settlementLines: settlementLines.rows.map((r) => ({
+      ...r, amount_minor: Number(r.amount_minor),
+    })),
   });
 }));
 

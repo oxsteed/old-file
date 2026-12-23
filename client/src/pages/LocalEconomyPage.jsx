@@ -11,7 +11,8 @@ import {
 } from './localEconomyOfflineQueue';
 import './LocalEconomyPage.css';
 
-// Local Economy Backbone P1+P2+P3 (D-2496..D-2524). Invite-only unseen via the
+// Local Economy Backbone P1+P2+P3+remainder (D-2496..D-2524,
+// D-2900..D-2907). Invite-only unseen via the
 // localEconomy feature gate; this page only ever renders orderable
 // services the server projects. Tenant identity leads every facility
 // card: operator name first, facility second, small Powered by OxSteed
@@ -28,6 +29,9 @@ const TICKET_OFFERINGS = ['utility_ticket', 'housing_maintenance', 'incident_rep
 const PLAN_OFFERINGS = ['elder_care_plan', 'funeral_savings'];
 const MILESTONE_OFFERINGS = ['construction_project', 'produce_contract'];
 const STOCK_OFFERINGS = ['pharmacy_order', 'materials_order', 'farm_input', 'group_buy', 'cemetery_plot'];
+const DOCUMENT_KINDS = [
+  'identity', 'land', 'medical', 'education', 'employment', 'business', 'other',
+];
 const ALERT_KINDS = [
   'weather', 'fire', 'flood', 'security', 'health', 'outage',
   'missing_person', 'shelter_open', 'other',
@@ -51,13 +55,26 @@ export default function LocalEconomyPage() {
   const [partnerOverview, setPartnerOverview] = useState(null);
   const [subsidyForm, setSubsidyForm] = useState({ funderKind: 'ngo', status: 'draft' });
   const [contributions, setContributions] = useState({});
+  const [docForm, setDocForm] = useState({ kind: 'identity' });
+  const [shareForm, setShareForm] = useState({ scope: 'verify_only', days: 30 });
+  const [referralForm, setReferralForm] = useState({ kind: 'referral' });
+  const [withdrawalAmounts, setWithdrawalAmounts] = useState({});
+  const [disputeDetails, setDisputeDetails] = useState({});
+  const [readDocuments, setReadDocuments] = useState({});
+  const [lotForm, setLotForm] = useState({});
+  const [lotAdjustments, setLotAdjustments] = useState({});
+  const [withdrawalReceipts, setWithdrawalReceipts] = useState({});
+  const [batchForm, setBatchForm] = useState({});
+  const [lineForm, setLineForm] = useState({ kind: 'payroll' });
+  const [lineReceipts, setLineReceipts] = useState({});
 
   const load = useCallback(async () => {
     setState({ phase: 'loading' });
     try {
       const [towns, directory, appointments, tickets, accounts, charges, operator,
         alerts, marketPrices, milestones, carePlans, savingsPlans, checkins,
-        partnerGrants] = await Promise.all([
+        partnerGrants, documents, documentShares, referrals, withdrawals,
+        settlementLines] = await Promise.all([
         api.get('/local-economy/towns').then((r) => r.data.items || []),
         api.get('/local-economy/directory').then((r) => r.data.items || []),
         api.get('/local-economy/me/appointments').then((r) => r.data.items || []),
@@ -72,11 +89,17 @@ export default function LocalEconomyPage() {
         api.get('/local-economy/me/savings-plans').then((r) => r.data.items || []),
         api.get('/local-economy/me/safety-checkins').then((r) => r.data.items || []),
         api.get('/local-economy/partner/grants').then((r) => r.data.items || []),
+        api.get('/local-economy/me/documents').then((r) => r.data.items || []),
+        api.get('/local-economy/me/document-shares').then((r) => r.data.items || []),
+        api.get('/local-economy/me/referrals').then((r) => r.data.items || []),
+        api.get('/local-economy/me/savings-withdrawals').then((r) => r.data.items || []),
+        api.get('/local-economy/me/settlement-lines').then((r) => r.data.items || []),
       ]);
       setState({
         phase: 'ready', towns, directory, appointments, tickets, accounts, charges, operator,
         alerts, marketPrices, milestones, carePlans, savingsPlans, checkins,
-        partnerGrants,
+        partnerGrants, documents, documentShares, referrals, withdrawals,
+        settlementLines,
       });
     } catch {
       setState({ phase: 'error' });
@@ -267,6 +290,11 @@ export default function LocalEconomyPage() {
   const directory = state.directory.filter((item) => (
     (!townId || item.town.id === townId) && (!domain || item.domain === domain)
   ));
+  // Facilities a document can be shared with: only open, verified
+  // facilities the directory already projects (orderable-only).
+  const shareFacilities = [...new Map(
+    state.directory.map((item) => [item.facility.id, item.facility]),
+  ).values()];
   const operator = state.operator || { operators: [] };
 
   return (
@@ -378,6 +406,12 @@ export default function LocalEconomyPage() {
                   </p>
                   {item.priceMinor !== null && (
                     <p>{t('localEconomy.price')}: {money(item.priceMinor, item.currencyCode)}</p>
+                  )}
+                  {item.availableQuantity !== null
+                    && item.availableQuantity !== undefined && (
+                    <p>
+                      {t('localEconomy.availableQuantity')}: {item.availableQuantity}
+                    </p>
                   )}
                   <button
                     type="button"
@@ -805,6 +839,405 @@ export default function LocalEconomyPage() {
               </li>
             ))}
           </ul>
+        </section>
+
+        <section aria-label={t('localEconomy.documentsTitle')}>
+          <h2>{t('localEconomy.documentsTitle')}</h2>
+          <p>{t('localEconomy.documentsBody')}</p>
+          {(state.documents || []).length === 0 ? (
+            <p>{t('localEconomy.documentsEmpty')}</p>
+          ) : (
+            <ul className="le-list">
+              {(state.documents || []).map((item) => (
+                <li key={item.id} className="le-row">
+                  <span>
+                    {t(`localEconomy.document_${item.kind}`)} · {item.title}
+                    {' · '}{item.reference} · {statusLabel(item.status)}
+                  </span>
+                  {item.status === 'active' && (
+                    <span className="le-actions">
+                      <button
+                        type="button" className="le-button"
+                        onClick={() => setShareForm({ ...shareForm, documentId: item.id })}
+                      >
+                        {t('localEconomy.shareDocument')}
+                      </button>
+                      <button
+                        type="button" className="le-button"
+                        onClick={() => run(
+                          () => api.post(`/local-economy/documents/${item.id}/revoke`, {}),
+                          'localEconomy.saved',
+                        )}
+                      >
+                        {t('localEconomy.revokeDocument')}
+                      </button>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="le-form">
+            <label className="le-field">
+              {t('localEconomy.documentKind')}
+              <select
+                value={docForm.kind}
+                onChange={(e) => setDocForm({ ...docForm, kind: e.target.value })}
+              >
+                {DOCUMENT_KINDS.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {t(`localEconomy.document_${kind}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="le-field">
+              {t('localEconomy.documentTitle')}
+              <input
+                value={docForm.title || ''}
+                onChange={(e) => setDocForm({ ...docForm, title: e.target.value })}
+              />
+            </label>
+            <label className="le-field">
+              {t('localEconomy.documentReference')}
+              <input
+                value={docForm.reference || ''}
+                onChange={(e) => setDocForm({ ...docForm, reference: e.target.value })}
+              />
+              <span>{t('localEconomy.documentReferenceHint')}</span>
+            </label>
+            <label className="le-field">
+              {t('localEconomy.documentExpiresOn')}
+              <input
+                type="date"
+                value={docForm.expiresOn || ''}
+                onChange={(e) => setDocForm({ ...docForm, expiresOn: e.target.value })}
+              />
+            </label>
+            <button
+              type="button" className="le-button"
+              disabled={!docForm.title?.trim() || !docForm.reference?.trim()}
+              onClick={() => run(
+                () => api.post('/local-economy/documents', {
+                  kind: docForm.kind,
+                  title: docForm.title.trim(),
+                  reference: docForm.reference.trim(),
+                  expiresOn: docForm.expiresOn || undefined,
+                  idempotencyKey: `doc:${Date.now()}`,
+                }),
+                'localEconomy.documentSuccess',
+              )}
+            >
+              {t('localEconomy.addDocument')}
+            </button>
+          </div>
+          <h3>{t('localEconomy.sharesTitle')}</h3>
+          {(state.documentShares || []).length === 0 ? (
+            <p>{t('localEconomy.sharesEmpty')}</p>
+          ) : (
+            <ul className="le-list">
+              {(state.documentShares || []).map((item) => (
+                <li key={item.id} className="le-row">
+                  <span>
+                    {item.facilityName} · {t(`localEconomy.scope_${item.scope}`)}
+                    {' · '}{statusLabel(item.status)}
+                    {' · '}{t('localEconomy.expiresAt')}: {
+                      new Date(item.expiresAt).toLocaleDateString(i18n.language)}
+                  </span>
+                  {item.status === 'active' && (
+                    <button
+                      type="button" className="le-button"
+                      onClick={() => run(
+                        () => api.post(`/local-economy/document-shares/${item.id}/revoke`, {}),
+                        'localEconomy.saved',
+                      )}
+                    >
+                      {t('localEconomy.revokeShare')}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {shareForm.documentId && (
+            <div className="le-form">
+              <label className="le-field">
+                {t('localEconomy.shareFacility')}
+                <select
+                  value={shareForm.facilityId || ''}
+                  onChange={(e) => setShareForm({ ...shareForm, facilityId: e.target.value })}
+                >
+                  <option value="">{t('localEconomy.facility')}</option>
+                  {shareFacilities.map((facility) => (
+                    <option key={facility.id} value={facility.id}>{facility.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="le-field">
+                {t('localEconomy.shareScope')}
+                <select
+                  value={shareForm.scope}
+                  onChange={(e) => setShareForm({ ...shareForm, scope: e.target.value })}
+                >
+                  <option value="verify_only">{t('localEconomy.scope_verify_only')}</option>
+                  <option value="view_reference">{t('localEconomy.scope_view_reference')}</option>
+                </select>
+              </label>
+              <label className="le-field">
+                {t('localEconomy.shareDays')}
+                <input
+                  inputMode="numeric"
+                  value={shareForm.days}
+                  onChange={(e) => setShareForm({ ...shareForm, days: e.target.value })}
+                />
+              </label>
+              <button
+                type="button" className="le-button"
+                disabled={!shareForm.facilityId || !(Number(shareForm.days) > 0)}
+                onClick={() => run(
+                  () => api.post(`/local-economy/documents/${shareForm.documentId}/share`, {
+                    facilityId: shareForm.facilityId,
+                    scope: shareForm.scope,
+                    expiresAt: new Date(
+                      Date.now() + Number(shareForm.days) * 86400000,
+                    ).toISOString(),
+                  }),
+                  'localEconomy.shareSuccess',
+                )}
+              >
+                {t('localEconomy.shareDocument')}
+              </button>
+            </div>
+          )}
+        </section>
+
+        <section aria-label={t('localEconomy.referralsTitle')}>
+          <h2>{t('localEconomy.referralsTitle')}</h2>
+          <p>{t('localEconomy.referralsBody')}</p>
+          {(state.referrals || []).length === 0 ? (
+            <p>{t('localEconomy.referralsEmpty')}</p>
+          ) : (
+            <ul className="le-list">
+              {(state.referrals || []).map((item) => (
+                <li key={item.id} className="le-row">
+                  <span>
+                    {t(`localEconomy.referral_${item.kind}`)}
+                    {' · '}{item.destinationFacilityName}
+                    {' · '}{statusLabel(item.status)}
+                  </span>
+                  {item.status === 'pending' && (
+                    <button
+                      type="button" className="le-button"
+                      onClick={() => run(
+                        () => api.post(`/local-economy/referrals/${item.id}/cancel`, {}),
+                        'localEconomy.cancelSuccess',
+                      )}
+                    >
+                      {t('localEconomy.cancel')}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="le-form">
+            <label className="le-field">
+              {t('localEconomy.referralDestination')}
+              <select
+                value={referralForm.destinationOfferingId || ''}
+                onChange={(e) => setReferralForm({
+                  ...referralForm, destinationOfferingId: e.target.value,
+                })}
+              >
+                <option value="">{t('localEconomy.offerings')}</option>
+                {state.directory.map((item) => (
+                  <option key={item.offeringId} value={item.offeringId}>
+                    {item.facility.name} · {t(`localEconomy.kind_${item.kind}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="le-field">
+              {t('localEconomy.referralKind')}
+              <select
+                value={referralForm.kind}
+                onChange={(e) => setReferralForm({ ...referralForm, kind: e.target.value })}
+              >
+                <option value="referral">{t('localEconomy.referral_referral')}</option>
+                <option value="transport">{t('localEconomy.referral_transport')}</option>
+              </select>
+            </label>
+            <label className="le-field">
+              {t('localEconomy.referralReason')}
+              <input
+                value={referralForm.reason || ''}
+                onChange={(e) => setReferralForm({ ...referralForm, reason: e.target.value })}
+              />
+            </label>
+            <label className="le-field">
+              {t('localEconomy.referralDocument')}
+              <select
+                value={referralForm.documentId || ''}
+                onChange={(e) => setReferralForm({ ...referralForm, documentId: e.target.value })}
+              >
+                <option value="">{t('localEconomy.referralNoDocument')}</option>
+                {(state.documents || []).filter((d) => d.status === 'active').map((d) => (
+                  <option key={d.id} value={d.id}>{d.title}</option>
+                ))}
+              </select>
+            </label>
+            <label className="le-check">
+              <input
+                type="checkbox"
+                checked={Boolean(referralForm.transportNeeded)}
+                onChange={(e) => setReferralForm({
+                  ...referralForm, transportNeeded: e.target.checked,
+                })}
+              />
+              {t('localEconomy.transportNeeded')}
+            </label>
+            <label className="le-check">
+              <input
+                type="checkbox"
+                checked={Boolean(referralForm.consent)}
+                onChange={(e) => setReferralForm({
+                  ...referralForm, consent: e.target.checked,
+                })}
+              />
+              {t('localEconomy.consent')}
+            </label>
+            <button
+              type="button" className="le-button"
+              disabled={!referralForm.destinationOfferingId || !referralForm.consent}
+              onClick={() => run(
+                () => api.post('/local-economy/referrals', {
+                  destinationOfferingId: referralForm.destinationOfferingId,
+                  kind: referralForm.kind,
+                  reason: referralForm.reason || '',
+                  documentId: referralForm.documentId || undefined,
+                  transportNeeded: Boolean(referralForm.transportNeeded),
+                  consent: true,
+                  idempotencyKey: `ref:${Date.now()}`,
+                }),
+                'localEconomy.referralSuccess',
+              )}
+            >
+              {t('localEconomy.requestReferral')}
+            </button>
+          </div>
+        </section>
+
+        <section aria-label={t('localEconomy.withdrawalsTitle')}>
+          <h2>{t('localEconomy.withdrawalsTitle')}</h2>
+          <p>{t('localEconomy.withdrawalsBody')}</p>
+          {(state.savingsPlans || []).filter((plan) => plan.savedMinor > 0).map((plan) => (
+            <div key={plan.id} className="le-actions">
+              <span>
+                {t('localEconomy.savedAmount')}: {money(plan.savedMinor, plan.currencyCode)}
+              </span>
+              <label className="le-field le-field-inline">
+                {t('localEconomy.amount')}
+                <input
+                  inputMode="numeric"
+                  value={withdrawalAmounts[plan.id] || ''}
+                  onChange={(e) => setWithdrawalAmounts({
+                    ...withdrawalAmounts, [plan.id]: e.target.value,
+                  })}
+                />
+              </label>
+              <button
+                type="button" className="le-button"
+                disabled={!(Number(withdrawalAmounts[plan.id]) > 0)}
+                onClick={() => run(
+                  () => api.post(`/local-economy/savings-plans/${plan.id}/withdrawals`, {
+                    amountMinor: Number(withdrawalAmounts[plan.id]),
+                    idempotencyKey: `wd:${plan.id}:${Date.now()}`,
+                  }),
+                  'localEconomy.withdrawalSuccess',
+                )}
+              >
+                {t('localEconomy.requestWithdrawal')}
+              </button>
+            </div>
+          ))}
+          {(state.withdrawals || []).length === 0 ? (
+            <p>{t('localEconomy.withdrawalsEmpty')}</p>
+          ) : (
+            <ul className="le-list">
+              {(state.withdrawals || []).map((item) => (
+                <li key={item.id} className="le-row">
+                  <span>
+                    {money(item.amountMinor, item.currencyCode)}
+                    {' · '}{statusLabel(item.status)}
+                    {item.receiptRef ? ` · ${item.receiptRef}` : ''}
+                  </span>
+                  <span className="le-actions">
+                    {item.status === 'requested' && (
+                      <button
+                        type="button" className="le-button"
+                        onClick={() => run(
+                          () => api.post(`/local-economy/savings-withdrawals/${item.id}/cancel`, {}),
+                          'localEconomy.cancelSuccess',
+                        )}
+                      >
+                        {t('localEconomy.cancel')}
+                      </button>
+                    )}
+                    {item.status === 'paid_pending_confirm' && (
+                      <>
+                        <button
+                          type="button" className="le-button"
+                          onClick={() => run(
+                            () => api.post(`/local-economy/savings-withdrawals/${item.id}/confirm`, {}),
+                            'localEconomy.saved',
+                          )}
+                        >
+                          {t('localEconomy.confirmReceipt')}
+                        </button>
+                        <label className="le-field le-field-inline">
+                          {t('localEconomy.disputeDetail')}
+                          <input
+                            value={disputeDetails[item.id] || ''}
+                            onChange={(e) => setDisputeDetails({
+                              ...disputeDetails, [item.id]: e.target.value,
+                            })}
+                          />
+                        </label>
+                        <button
+                          type="button" className="le-button"
+                          onClick={() => run(
+                            () => api.post(`/local-economy/savings-withdrawals/${item.id}/dispute`, {
+                              detail: disputeDetails[item.id] || '',
+                            }),
+                            'localEconomy.saved',
+                          )}
+                        >
+                          {t('localEconomy.disputeWithdrawal')}
+                        </button>
+                      </>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {(state.settlementLines || []).length > 0 && (
+            <>
+              <h3>{t('localEconomy.mySettlementLines')}</h3>
+              <ul className="le-list">
+                {(state.settlementLines || []).map((item) => (
+                  <li key={item.id} className="le-row">
+                    <span>
+                      {t(`localEconomy.line_${item.kind}`)}
+                      {' · '}{money(item.amountMinor, item.currencyCode)}
+                      {' · '}{statusLabel(item.status)}
+                      {item.receiptRef ? ` · ${item.receiptRef}` : ''}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </section>
 
         <section aria-label={t('localEconomy.disaster')}>
@@ -1431,6 +1864,484 @@ export default function LocalEconomyPage() {
                 </li>
               ))}
             </ul>
+            <h3>{t('localEconomy.operatorReferrals')}</h3>
+            {(operator.referrals || []).length === 0 ? (
+              <p>{t('localEconomy.referralsEmpty')}</p>
+            ) : (
+              <ul className="le-list">
+                {(operator.referrals || []).map((item) => (
+                  <li key={item.id} className="le-row">
+                    <span>
+                      {t(`localEconomy.referral_${item.kind}`)}
+                      {' · '}{statusLabel(item.status)}
+                      {item.reason ? ` · ${item.reason}` : ''}
+                    </span>
+                    <span className="le-actions">
+                      {item.status === 'pending' && (
+                        <button
+                          type="button" className="le-button"
+                          onClick={() => run(
+                            () => api.post(`/local-economy/operator/referrals/${item.id}/status`, { status: 'accepted' }),
+                            'localEconomy.saved',
+                          )}
+                        >
+                          {t('localEconomy.accept')}
+                        </button>
+                      )}
+                      {item.status === 'accepted' && (
+                        <button
+                          type="button" className="le-button"
+                          onClick={() => run(
+                            () => api.post(`/local-economy/operator/referrals/${item.id}/status`, { status: 'completed' }),
+                            'localEconomy.saved',
+                          )}
+                        >
+                          {t('localEconomy.complete')}
+                        </button>
+                      )}
+                      <button
+                        type="button" className="le-button"
+                        onClick={() => run(
+                          () => api.post(`/local-economy/operator/referrals/${item.id}/status`, { status: 'declined' }),
+                          'localEconomy.saved',
+                        )}
+                      >
+                        {t('localEconomy.decline')}
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <h3>{t('localEconomy.sharedDocumentsTitle')}</h3>
+            <p>{t('localEconomy.documentReadNote')}</p>
+            {(operator.sharedDocuments || []).length === 0 ? (
+              <p>{t('localEconomy.sharedDocumentsEmpty')}</p>
+            ) : (
+              <ul className="le-list">
+                {(operator.sharedDocuments || []).map((item) => (
+                  <li key={item.id} className="le-row">
+                    <span>
+                      {t(`localEconomy.document_${item.documentKind}`)}
+                      {' · '}{t(`localEconomy.scope_${item.scope}`)}
+                      {readDocuments[item.id]
+                        ? ` · ${readDocuments[item.id].title || ''} ${readDocuments[item.id].reference || ''}`
+                        : ''}
+                    </span>
+                    <button
+                      type="button" className="le-button"
+                      onClick={async () => {
+                        setError('');
+                        try {
+                          const { data } = await api.post(
+                            `/local-economy/operator/document-shares/${item.id}/read`, {},
+                          );
+                          setReadDocuments({
+                            ...readDocuments, [item.id]: data.document,
+                          });
+                        } catch (e) {
+                          setError(e?.response?.data?.error || t('localEconomy.error'));
+                        }
+                      }}
+                    >
+                      {t('localEconomy.readDocument')}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <h3>{t('localEconomy.lotsTitle')}</h3>
+            {(operator.lots || []).length === 0 ? (
+              <p>{t('localEconomy.lotsEmpty')}</p>
+            ) : (
+              <ul className="le-list">
+                {(operator.lots || []).map((item) => (
+                  <li key={item.id} className="le-row">
+                    <span>
+                      {item.stockItemName} · {item.lotCode}
+                      {' · '}{t('localEconomy.availableQuantity')}: {item.quantityOnHand}
+                      {' · '}{statusLabel(item.status)}
+                      {item.expiresOn ? ` · ${item.expiresOn}` : ''}
+                    </span>
+                    <span className="le-actions">
+                      <label className="le-field le-field-inline">
+                        {t('localEconomy.newQuantity')}
+                        <input
+                          inputMode="numeric"
+                          value={lotAdjustments[item.id] || ''}
+                          onChange={(e) => setLotAdjustments({
+                            ...lotAdjustments, [item.id]: e.target.value,
+                          })}
+                        />
+                      </label>
+                      <button
+                        type="button" className="le-button"
+                        disabled={lotAdjustments[item.id] === undefined
+                          || lotAdjustments[item.id] === ''}
+                        onClick={() => run(
+                          () => api.post(`/local-economy/operator/lots/${item.id}/adjust`, {
+                            quantityOnHand: Number(lotAdjustments[item.id]),
+                          }),
+                          'localEconomy.saved',
+                        )}
+                      >
+                        {t('localEconomy.adjustLot')}
+                      </button>
+                      {item.status === 'active' && (
+                        <button
+                          type="button" className="le-button"
+                          onClick={() => run(
+                            () => api.post(`/local-economy/operator/lots/${item.id}/adjust`, {
+                              status: 'quarantined',
+                            }),
+                            'localEconomy.saved',
+                          )}
+                        >
+                          {t('localEconomy.quarantine')}
+                        </button>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {(operator.stockItems || []).length > 0 && (
+              <div className="le-form">
+                <label className="le-field">
+                  {t('localEconomy.stockItem')}
+                  <select
+                    value={lotForm.stockItemId || ''}
+                    onChange={(e) => setLotForm({ ...lotForm, stockItemId: e.target.value })}
+                  >
+                    <option value="">{t('localEconomy.stockItem')}</option>
+                    {(operator.stockItems || []).map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name} ({item.quantityOnHand})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="le-field">
+                  {t('localEconomy.lotCode')}
+                  <input
+                    value={lotForm.lotCode || ''}
+                    onChange={(e) => setLotForm({ ...lotForm, lotCode: e.target.value })}
+                  />
+                </label>
+                <label className="le-field">
+                  {t('localEconomy.quantity')}
+                  <input
+                    inputMode="numeric"
+                    value={lotForm.quantity || ''}
+                    onChange={(e) => setLotForm({ ...lotForm, quantity: e.target.value })}
+                  />
+                </label>
+                <label className="le-field">
+                  {t('localEconomy.lotExpiresOn')}
+                  <input
+                    type="date"
+                    value={lotForm.expiresOn || ''}
+                    onChange={(e) => setLotForm({ ...lotForm, expiresOn: e.target.value })}
+                  />
+                </label>
+                <label className="le-check">
+                  <input
+                    type="checkbox"
+                    checked={lotForm.coldChainOk !== false}
+                    onChange={(e) => setLotForm({
+                      ...lotForm, coldChainOk: e.target.checked,
+                    })}
+                  />
+                  {t('localEconomy.coldChainOk')}
+                </label>
+                <button
+                  type="button" className="le-button"
+                  disabled={!lotForm.stockItemId || !lotForm.lotCode?.trim()
+                    || !(Number(lotForm.quantity) > 0)}
+                  onClick={() => run(
+                    () => api.post('/local-economy/operator/lots', {
+                      stockItemId: lotForm.stockItemId,
+                      lotCode: lotForm.lotCode.trim(),
+                      quantity: Number(lotForm.quantity),
+                      expiresOn: lotForm.expiresOn || undefined,
+                      coldChainOk: lotForm.coldChainOk !== false,
+                    }),
+                    'localEconomy.saved',
+                  )}
+                >
+                  {t('localEconomy.receiveLot')}
+                </button>
+              </div>
+            )}
+            <h3>{t('localEconomy.operatorWithdrawals')}</h3>
+            {(operator.withdrawals || []).length === 0 ? (
+              <p>{t('localEconomy.withdrawalsEmpty')}</p>
+            ) : (
+              <ul className="le-list">
+                {(operator.withdrawals || []).map((item) => (
+                  <li key={item.id} className="le-row">
+                    <span>
+                      {money(item.amountMinor, item.currencyCode)}
+                      {' · '}{statusLabel(item.status)}
+                    </span>
+                    <span className="le-actions">
+                      {item.status === 'requested' && (
+                        <>
+                          <button
+                            type="button" className="le-button"
+                            onClick={() => run(
+                              () => api.post(`/local-economy/operator/savings-withdrawals/${item.id}/transition`, { action: 'approve' }),
+                              'localEconomy.saved',
+                            )}
+                          >
+                            {t('localEconomy.approve')}
+                          </button>
+                          <button
+                            type="button" className="le-button"
+                            onClick={() => run(
+                              () => api.post(`/local-economy/operator/savings-withdrawals/${item.id}/transition`, { action: 'reject' }),
+                              'localEconomy.saved',
+                            )}
+                          >
+                            {t('localEconomy.reject')}
+                          </button>
+                        </>
+                      )}
+                      {item.status === 'approved' && (
+                        <>
+                          <label className="le-field le-field-inline">
+                            {t('localEconomy.receiptRef')}
+                            <input
+                              value={withdrawalReceipts[item.id] || ''}
+                              onChange={(e) => setWithdrawalReceipts({
+                                ...withdrawalReceipts, [item.id]: e.target.value,
+                              })}
+                            />
+                          </label>
+                          <button
+                            type="button" className="le-button"
+                            disabled={!withdrawalReceipts[item.id]?.trim()}
+                            onClick={() => run(
+                              () => api.post(`/local-economy/operator/savings-withdrawals/${item.id}/transition`, {
+                                action: 'attest',
+                                amountMinor: item.amountMinor,
+                                receiptRef: withdrawalReceipts[item.id].trim(),
+                              }),
+                              'localEconomy.saved',
+                            )}
+                          >
+                            {t('localEconomy.attestPayout')}
+                          </button>
+                        </>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <h3>{t('localEconomy.operatorSettlement')}</h3>
+            <p>{t('localEconomy.settlementBody')}</p>
+            {(operator.settlementBatches || []).length === 0 ? (
+              <p>{t('localEconomy.settlementEmpty')}</p>
+            ) : (
+              <ul className="le-list">
+                {(operator.settlementBatches || []).map((item) => (
+                  <li key={item.id} className="le-row">
+                    <span>
+                      {item.periodStart} - {item.periodEnd}
+                      {' · '}{t('localEconomy.collected')}: {
+                        money(item.collectedMinor, item.currencyCode)}
+                      {' · '}{t('localEconomy.subsidyReceivable')}: {
+                        money(item.subsidyReceivableMinor, item.currencyCode)}
+                      {' · '}{t('localEconomy.chargeCount')}: {item.chargeCount}
+                      {' · '}{statusLabel(item.status)}
+                    </span>
+                    <span className="le-actions">
+                      {item.status === 'draft' && (
+                        <button
+                          type="button" className="le-button"
+                          onClick={() => run(
+                            () => api.post(`/local-economy/operator/settlement-batches/${item.id}/approve`, {}),
+                            'localEconomy.saved',
+                          )}
+                        >
+                          {t('localEconomy.approveBatch')}
+                        </button>
+                      )}
+                      <button
+                        type="button" className="le-button"
+                        onClick={() => run(
+                          () => api.post(`/local-economy/operator/settlement-batches/${item.id}/cancel`, {}),
+                          'localEconomy.saved',
+                        )}
+                      >
+                        {t('localEconomy.cancelBatch')}
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="le-form">
+              <label className="le-field">
+                {t('localEconomy.facility')}
+                <select
+                  value={batchForm.facilityId || ''}
+                  onChange={(e) => setBatchForm({ ...batchForm, facilityId: e.target.value })}
+                >
+                  <option value="">{t('localEconomy.facility')}</option>
+                  {(operator.facilities || []).map((facility) => (
+                    <option key={facility.id} value={facility.id}>{facility.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="le-field">
+                {t('localEconomy.periodStart')}
+                <input
+                  type="date"
+                  value={batchForm.periodStart || ''}
+                  onChange={(e) => setBatchForm({ ...batchForm, periodStart: e.target.value })}
+                />
+              </label>
+              <label className="le-field">
+                {t('localEconomy.periodEnd')}
+                <input
+                  type="date"
+                  value={batchForm.periodEnd || ''}
+                  onChange={(e) => setBatchForm({ ...batchForm, periodEnd: e.target.value })}
+                />
+              </label>
+              <label className="le-field">
+                {t('localEconomy.currency')}
+                <input
+                  value={batchForm.currencyCode || ''}
+                  onChange={(e) => setBatchForm({
+                    ...batchForm, currencyCode: e.target.value.toUpperCase(),
+                  })}
+                />
+              </label>
+              <button
+                type="button" className="le-button"
+                disabled={!batchForm.facilityId || !batchForm.periodStart
+                  || !batchForm.periodEnd || !batchForm.currencyCode}
+                onClick={() => run(
+                  () => api.post('/local-economy/operator/settlement-batches', {
+                    facilityId: batchForm.facilityId,
+                    periodStart: batchForm.periodStart,
+                    periodEnd: batchForm.periodEnd,
+                    currencyCode: batchForm.currencyCode,
+                    idempotencyKey: `batch:${Date.now()}`,
+                  }),
+                  'localEconomy.saved',
+                )}
+              >
+                {t('localEconomy.createBatch')}
+              </button>
+            </div>
+            <h3>{t('localEconomy.settlementLinesTitle')}</h3>
+            <ul className="le-list">
+              {(operator.settlementLines || []).map((item) => (
+                <li key={item.id} className="le-row">
+                  <span>
+                    {t(`localEconomy.line_${item.kind}`)}
+                    {' · '}{money(item.amountMinor, item.currencyCode)}
+                    {' · '}{statusLabel(item.status)}
+                  </span>
+                  <span className="le-actions">
+                    <label className="le-field le-field-inline">
+                      {t('localEconomy.receiptRef')}
+                      <input
+                        value={lineReceipts[item.id] || ''}
+                        onChange={(e) => setLineReceipts({
+                          ...lineReceipts, [item.id]: e.target.value,
+                        })}
+                      />
+                    </label>
+                    <button
+                      type="button" className="le-button"
+                      disabled={!lineReceipts[item.id]?.trim()}
+                      onClick={() => run(
+                        () => api.post(`/local-economy/operator/settlement-lines/${item.id}/pay`, {
+                          amountMinor: item.amountMinor,
+                          receiptRef: lineReceipts[item.id].trim(),
+                        }),
+                        'localEconomy.saved',
+                      )}
+                    >
+                      {t('localEconomy.payLine')}
+                    </button>
+                    <button
+                      type="button" className="le-button"
+                      onClick={() => run(
+                        () => api.post(`/local-economy/operator/settlement-lines/${item.id}/cancel`, {}),
+                        'localEconomy.saved',
+                      )}
+                    >
+                      {t('localEconomy.cancelLine')}
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {(operator.settlementBatches || []).length > 0 && (
+              <div className="le-form">
+                <label className="le-field">
+                  {t('localEconomy.settlementBatches')}
+                  <select
+                    value={lineForm.batchId || ''}
+                    onChange={(e) => setLineForm({ ...lineForm, batchId: e.target.value })}
+                  >
+                    <option value="">{t('localEconomy.settlementBatches')}</option>
+                    {(operator.settlementBatches || []).map((batch) => (
+                      <option key={batch.id} value={batch.id}>
+                        {batch.periodStart} - {batch.periodEnd} · {statusLabel(batch.status)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="le-field">
+                  {t('localEconomy.lineKind')}
+                  <select
+                    value={lineForm.kind}
+                    onChange={(e) => setLineForm({ ...lineForm, kind: e.target.value })}
+                  >
+                    <option value="payroll">{t('localEconomy.line_payroll')}</option>
+                    <option value="merchant">{t('localEconomy.line_merchant')}</option>
+                  </select>
+                </label>
+                <label className="le-field">
+                  {t('localEconomy.payeeUserId')}
+                  <input
+                    value={lineForm.payeeUserId || ''}
+                    onChange={(e) => setLineForm({ ...lineForm, payeeUserId: e.target.value })}
+                  />
+                </label>
+                <label className="le-field">
+                  {t('localEconomy.amount')}
+                  <input
+                    inputMode="numeric"
+                    value={lineForm.amountMinor || ''}
+                    onChange={(e) => setLineForm({ ...lineForm, amountMinor: e.target.value })}
+                  />
+                </label>
+                <button
+                  type="button" className="le-button"
+                  disabled={!lineForm.batchId || !lineForm.payeeUserId?.trim()
+                    || !(Number(lineForm.amountMinor) > 0)}
+                  onClick={() => run(
+                    () => api.post(`/local-economy/operator/settlement-batches/${lineForm.batchId}/lines`, {
+                      kind: lineForm.kind,
+                      payeeUserId: lineForm.payeeUserId.trim(),
+                      amountMinor: Number(lineForm.amountMinor),
+                      idempotencyKey: `line:${Date.now()}`,
+                    }),
+                    'localEconomy.saved',
+                  )}
+                >
+                  {t('localEconomy.addLine')}
+                </button>
+              </div>
+            )}
             <h3>{t('localEconomy.disaster')}</h3>
             <p>
               {t('localEconomy.alertAcks')}: {operator.disaster?.alertAcks || 0}

@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import '../../pages/LocalEconomyPage.css';
 
-// Local Economy Backbone P1+P2+P3 admin registry (D-2496..D-2524). Grant-gated by
+// Local Economy Backbone P1+P2+P3+remainder admin registry
+// (D-2496..D-2524, D-2900..D-2907). Grant-gated by
 // manage_operations in the route manifest and on the server. Creating a
 // row never publishes it: residents only see a service when the operator
 // credential is verified, the facility is open and the offering active.
@@ -55,6 +56,10 @@ export default function LocalEconomyAdmin() {
   const [alert, setAlert] = useState({ kind: 'weather', severity: 'info', status: 'draft' });
   const [marketPrice, setMarketPrice] = useState({ status: 'draft' });
   const [partnerGrant, setPartnerGrant] = useState({ scope: 'reports_read', status: 'active' });
+  const [lot, setLot] = useState({});
+  const [batch, setBatch] = useState({});
+  const [line, setLine] = useState({ kind: 'payroll' });
+  const [lineReceipts, setLineReceipts] = useState({});
 
   const load = useCallback(async () => {
     try {
@@ -446,6 +451,278 @@ export default function LocalEconomyAdmin() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="le-card">
+        <h2>{t('localEconomy.adminRemainderTitle')}</h2>
+        <p>
+          {t('localEconomy.documentsCount')}: {overview.remainderCounts?.documents || 0}
+          {' · '}{t('localEconomy.documentSharesCount')}: {
+            overview.remainderCounts?.document_shares || 0}
+          {' · '}{t('localEconomy.referralsPending')}: {
+            overview.remainderCounts?.referrals_pending || 0}
+          {' · '}{t('localEconomy.lotsExpired')}: {
+            overview.remainderCounts?.lots_expired || 0}
+          {' · '}{t('localEconomy.notificationsPending')}: {
+            overview.remainderCounts?.notifications_pending || 0}
+          {' · '}{t('localEconomy.notificationsFailed')}: {
+            overview.remainderCounts?.notifications_failed || 0}
+          {' · '}{t('localEconomy.withdrawalsDisputed')}: {
+            overview.remainderCounts?.withdrawals_disputed || 0}
+        </p>
+
+        <h3>{t('localEconomy.disputedWithdrawals')}</h3>
+        {(overview.disputedWithdrawals || []).length === 0 ? (
+          <p>{t('localEconomy.withdrawalsEmpty')}</p>
+        ) : (
+          <ul className="le-list">
+            {(overview.disputedWithdrawals || []).map((item) => (
+              <li key={item.id} className="le-row">
+                <span>
+                  {item.amount_minor} {item.currency_code}
+                  {' · '}{t(`localEconomy.status_${item.status}`)}
+                  {item.receipt_ref ? ` · ${item.receipt_ref}` : ''}
+                </span>
+                <span className="le-actions">
+                  <button
+                    type="button" className="le-button"
+                    onClick={() => run(() => api.post(
+                      `/admin/local-economy/savings-withdrawals/${item.id}/resolve`,
+                      { resolution: 'restore' },
+                    ))}
+                  >
+                    {t('localEconomy.resolveRestore')}
+                  </button>
+                  <button
+                    type="button" className="le-button le-button-secondary"
+                    onClick={() => run(() => api.post(
+                      `/admin/local-economy/savings-withdrawals/${item.id}/resolve`,
+                      { resolution: 'complete' },
+                    ))}
+                  >
+                    {t('localEconomy.resolveComplete')}
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <h3>{t('localEconomy.lotsTitle')}</h3>
+        {(overview.lots || []).length === 0 ? (
+          <p>{t('localEconomy.lotsEmpty')}</p>
+        ) : (
+          <ul className="le-list">
+            {(overview.lots || []).map((item) => (
+              <li key={item.id} className="le-row">
+                <span>
+                  <bdi>{item.stock_item_name}</bdi> · {item.lot_code}
+                  {' · '}{t('localEconomy.availableQuantity')}: {item.quantity_on_hand}
+                  {' · '}{t(`localEconomy.status_${item.status}`)}
+                  {item.expires_on ? ` · ${item.expires_on}` : ''}
+                </span>
+                {item.status === 'active' && (
+                  <button
+                    type="button" className="le-button le-button-secondary"
+                    onClick={() => run(() => api.post(
+                      `/admin/local-economy/lots/${item.id}/adjust`,
+                      { status: 'quarantined' },
+                    ))}
+                  >
+                    {t('localEconomy.quarantine')}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {(overview.stockItems || []).length > 0 && (
+          <div className="le-form">
+            {select(
+              'localEconomy.stockItem', lot.stockItemId,
+              (v) => setLot({ ...lot, stockItemId: v }),
+              [{ value: '', label: t('localEconomy.stockItem') },
+                ...(overview.stockItems || []).map((item) => ({
+                  value: item.id,
+                  label: `${item.facility_name} · ${item.name} (${item.quantity_on_hand})`,
+                }))],
+            )}
+            {field('localEconomy.lotCode', lot.lotCode, (v) => setLot({ ...lot, lotCode: v }))}
+            {field('localEconomy.quantity', lot.quantity, (v) => setLot({ ...lot, quantity: v }), { inputMode: 'numeric' })}
+            {field('localEconomy.lotExpiresOn', lot.expiresOn, (v) => setLot({ ...lot, expiresOn: v }), { type: 'date' })}
+            <label className="le-check">
+              <input
+                type="checkbox"
+                checked={lot.coldChainOk !== false}
+                onChange={(e) => setLot({ ...lot, coldChainOk: e.target.checked })}
+              />
+              {t('localEconomy.coldChainOk')}
+            </label>
+            <button
+              type="button" className="le-button"
+              disabled={!lot.stockItemId || !lot.lotCode?.trim()
+                || !(Number(lot.quantity) > 0)}
+              onClick={() => run(() => api.post('/admin/local-economy/lots', {
+                stockItemId: lot.stockItemId,
+                lotCode: lot.lotCode.trim(),
+                quantity: Number(lot.quantity),
+                expiresOn: lot.expiresOn || undefined,
+                coldChainOk: lot.coldChainOk !== false,
+              }))}
+            >
+              {t('localEconomy.receiveLot')}
+            </button>
+          </div>
+        )}
+
+        <h3>{t('localEconomy.settlementBatches')}</h3>
+        <p>{t('localEconomy.settlementBody')}</p>
+        {(overview.settlementBatches || []).length === 0 ? (
+          <p>{t('localEconomy.settlementEmpty')}</p>
+        ) : (
+          <ul className="le-list">
+            {(overview.settlementBatches || []).map((item) => (
+              <li key={item.id} className="le-row">
+                <span>
+                  {item.period_start} - {item.period_end}
+                  {' · '}{t('localEconomy.collected')}: {
+                    item.collected_minor} {item.currency_code}
+                  {' · '}{t('localEconomy.subsidyReceivable')}: {
+                    item.subsidy_receivable_minor}
+                  {' · '}{t(`localEconomy.status_${item.status}`)}
+                </span>
+                <span className="le-actions">
+                  {item.status === 'draft' && (
+                    <button
+                      type="button" className="le-button"
+                      onClick={() => run(() => api.post(
+                        `/admin/local-economy/settlement-batches/${item.id}/approve`, {},
+                      ))}
+                    >
+                      {t('localEconomy.approveBatch')}
+                    </button>
+                  )}
+                  {['draft', 'approved'].includes(item.status) && (
+                    <button
+                      type="button" className="le-button le-button-secondary"
+                      onClick={() => run(() => api.post(
+                        `/admin/local-economy/settlement-batches/${item.id}/cancel`, {},
+                      ))}
+                    >
+                      {t('localEconomy.cancelBatch')}
+                    </button>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="le-form">
+          {select(
+            'localEconomy.facility', batch.facilityId,
+            (v) => setBatch({ ...batch, facilityId: v }),
+            [{ value: '', label: t('localEconomy.facility') }, ...facilityOptions],
+          )}
+          {field('localEconomy.periodStart', batch.periodStart, (v) => setBatch({ ...batch, periodStart: v }), { type: 'date' })}
+          {field('localEconomy.periodEnd', batch.periodEnd, (v) => setBatch({ ...batch, periodEnd: v }), { type: 'date' })}
+          {field('localEconomy.currency', batch.currencyCode, (v) => setBatch({ ...batch, currencyCode: v.toUpperCase() }))}
+          <button
+            type="button" className="le-button"
+            disabled={!batch.facilityId || !batch.periodStart
+              || !batch.periodEnd || !batch.currencyCode}
+            onClick={() => run(() => api.post('/admin/local-economy/settlement-batches', {
+              facilityId: batch.facilityId,
+              periodStart: batch.periodStart,
+              periodEnd: batch.periodEnd,
+              currencyCode: batch.currencyCode,
+              idempotencyKey: `batch:${Date.now()}`,
+            }))}
+          >
+            {t('localEconomy.createBatch')}
+          </button>
+        </div>
+
+        <h3>{t('localEconomy.settlementLinesTitle')}</h3>
+        <ul className="le-list">
+          {(overview.settlementLines || []).map((item) => (
+            <li key={item.id} className="le-row">
+              <span>
+                {t(`localEconomy.line_${item.kind}`)}
+                {' · '}{item.amount_minor} {item.currency_code}
+                {' · '}{t(`localEconomy.status_${item.status}`)}
+              </span>
+              <span className="le-actions">
+                <label className="le-field le-field-inline">
+                  {t('localEconomy.receiptRef')}
+                  <input
+                    value={lineReceipts[item.id] || ''}
+                    onChange={(e) => setLineReceipts({
+                      ...lineReceipts, [item.id]: e.target.value,
+                    })}
+                  />
+                </label>
+                <button
+                  type="button" className="le-button"
+                  disabled={!lineReceipts[item.id]?.trim()}
+                  onClick={() => run(() => api.post(
+                    `/admin/local-economy/settlement-lines/${item.id}/pay`,
+                    {
+                      amountMinor: item.amount_minor,
+                      receiptRef: lineReceipts[item.id].trim(),
+                    },
+                  ))}
+                >
+                  {t('localEconomy.payLine')}
+                </button>
+                <button
+                  type="button" className="le-button le-button-secondary"
+                  onClick={() => run(() => api.post(
+                    `/admin/local-economy/settlement-lines/${item.id}/cancel`, {},
+                  ))}
+                >
+                  {t('localEconomy.cancelLine')}
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+        {(overview.settlementBatches || []).length > 0 && (
+          <div className="le-form">
+            {select(
+              'localEconomy.settlementBatches', line.batchId,
+              (v) => setLine({ ...line, batchId: v }),
+              [{ value: '', label: t('localEconomy.settlementBatches') },
+                ...(overview.settlementBatches || []).map((item) => ({
+                  value: item.id,
+                  label: `${item.period_start} - ${item.period_end}`,
+                }))],
+            )}
+            {select(
+              'localEconomy.lineKind', line.kind,
+              (v) => setLine({ ...line, kind: v }),
+              [{ value: 'payroll', label: t('localEconomy.line_payroll') },
+                { value: 'merchant', label: t('localEconomy.line_merchant') }],
+            )}
+            {field('localEconomy.payeeUserId', line.payeeUserId, (v) => setLine({ ...line, payeeUserId: v }))}
+            {field('localEconomy.amount', line.amountMinor, (v) => setLine({ ...line, amountMinor: v }), { inputMode: 'numeric' })}
+            <button
+              type="button" className="le-button"
+              disabled={!line.batchId || !line.payeeUserId?.trim()
+                || !(Number(line.amountMinor) > 0)}
+              onClick={() => run(() => api.post(
+                `/admin/local-economy/settlement-batches/${line.batchId}/lines`,
+                {
+                  kind: line.kind,
+                  payeeUserId: line.payeeUserId.trim(),
+                  amountMinor: Number(line.amountMinor),
+                  idempotencyKey: `line:${Date.now()}`,
+                },
+              ))}
+            >
+              {t('localEconomy.addLine')}
+            </button>
+          </div>
+        )}
       </section>
 
     </main>
