@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import api from '../../api/axios';
 import { formatMoney, toMinor } from '../../shared/money.js';
 import usePaymentLayersConfig from '../../hooks/usePaymentLayersConfig';
+import SectionLoadError from '../SectionLoadError';
 
 const PROTECTION = { stripe: 3, credit: 2, offline: 1 };
 
@@ -23,12 +24,17 @@ function RailSwitchSection({ job, onChanged }) {
   const [target, setTarget] = useState('');
   const [ack, setAck] = useState(false);
   const [busy, setBusy] = useState(false);
-
-  const load = useCallback(() => {
-    api.get(`/payment-layers/jobs/${job.id}/rail-switch`).then(({ data }) => setState(data)).catch(() => setState(null));
+  // D-3081: a failed rail-switch read is named with retry and keeps
+  // stale state; it never renders as switching being unavailable.
+  const [loadError, setLoadError] = useState(false);
+  const load = useCallback(async () => {
+    try { const { data } = await api.get(`/payment-layers/jobs/${job.id}/rail-switch`); setState(data); setLoadError(false); }
+    catch { setLoadError(true); }
   }, [job.id]);
   useEffect(() => { load(); }, [load]);
-  if (!state?.can_switch) return null;
+  if (!state?.can_switch) {
+    return loadError ? <div className="mt-4"><SectionLoadError compact onRetry={load} /></div> : null;
+  }
 
   const run = async (fn) => {
     setBusy(true);
@@ -41,6 +47,7 @@ function RailSwitchSection({ job, onChanged }) {
   return (
     <section aria-labelledby="rail-switch-h" className="mt-4">
       <h3 id="rail-switch-h" className="font-semibold">{t('paymentRail.switch.title')}</h3>
+      {loadError && <SectionLoadError compact onRetry={load} />}
       <p className="text-sm">{t('paymentRail.switch.current', { rail: t(`paymentRail.rails.${state.rail}.title`) })}</p>
       {pending ? (
         <div className="text-sm mt-2" role="status">
@@ -95,8 +102,12 @@ function OfflineConfirmSection({ job }) {
   const [confirmation, setConfirmation] = useState(null);
   const [ack, setAck] = useState(false);
   const [busy, setBusy] = useState(false);
-  const load = useCallback(() => {
-    api.get(`/payment-layers/jobs/${job.id}/offline-payment`).then(({ data }) => setConfirmation(data.confirmation)).catch(() => {});
+  // D-3081: unknown confirmation state is named, never shown as both
+  // sides unconfirmed, and confirming stays blocked until it loads.
+  const [loadError, setLoadError] = useState(false);
+  const load = useCallback(async () => {
+    try { const { data } = await api.get(`/payment-layers/jobs/${job.id}/offline-payment`); setConfirmation(data.confirmation); setLoadError(false); }
+    catch { setLoadError(true); }
   }, [job.id]);
   useEffect(() => { load(); }, [load]);
   const confirm = async () => {
@@ -108,12 +119,13 @@ function OfflineConfirmSection({ job }) {
     <section aria-labelledby="offline-h" className="mt-4 text-sm">
       <h3 id="offline-h" className="font-semibold">{t('paymentRail.offline.title')}</h3>
       <p>{t('paymentRail.offline.notCovered')}</p>
-      <p>{t('paymentRail.offline.status', {
+      {loadError && <SectionLoadError compact onRetry={load} />}
+      {!loadError && <p>{t('paymentRail.offline.status', {
         customer: confirmation?.customer_confirmed_at ? t('paymentRail.offline.yes') : t('paymentRail.offline.no'),
         helper: confirmation?.helper_confirmed_at ? t('paymentRail.offline.yes') : t('paymentRail.offline.no'),
-      })}</p>
+      })}</p>}
       <label className="flex gap-2 mt-2"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} data-track-private />{t('paymentRail.offlineAck')}</label>
-      <button type="button" className="mt-2 px-3 py-2 border rounded" disabled={busy || !ack} onClick={confirm} data-track-private>{t('paymentRail.offline.confirm')}</button>
+      <button type="button" className="mt-2 px-3 py-2 border rounded" disabled={busy || !ack || loadError} onClick={confirm} data-track-private>{t('paymentRail.offline.confirm')}</button>
     </section>
   );
 }
@@ -125,18 +137,27 @@ function TipSection({ job, currency }) {
   const [quote, setQuote] = useState(null);
   const [busy, setBusy] = useState(false);
   const [tips, setTips] = useState([]);
+  // D-3081: failed tip history and failed quote are named with retry;
+  // stale tips stay and sending stays blocked while the cost quote
+  // for the entered amount is unknown.
+  const [tipsError, setTipsError] = useState(false);
+  const [quoteError, setQuoteError] = useState(false);
+  const [quoteRetry, setQuoteRetry] = useState(0);
   const minor = toMinor(value, currency);
-  const load = useCallback(() => {
-    api.get(`/payment-layers/jobs/${job.id}/tips`).then(({ data }) => setTips(data.tips || [])).catch(() => {});
+  const load = useCallback(async () => {
+    try { const { data } = await api.get(`/payment-layers/jobs/${job.id}/tips`); setTips(data.tips || []); setTipsError(false); }
+    catch { setTipsError(true); }
   }, [job.id]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
-    if (!minor || minor <= 0) { setQuote(null); return undefined; }
+    if (!minor || minor <= 0) { setQuote(null); setQuoteError(false); return undefined; }
     const timer = setTimeout(() => {
-      api.post(`/payment-layers/jobs/${job.id}/tips/quote`, { amount_minor: minor }).then(({ data }) => setQuote(data)).catch(() => setQuote(null));
+      api.post(`/payment-layers/jobs/${job.id}/tips/quote`, { amount_minor: minor })
+        .then(({ data }) => { setQuote(data); setQuoteError(false); })
+        .catch(() => setQuoteError(true));
     }, 300);
     return () => clearTimeout(timer);
-  }, [job.id, minor]);
+  }, [job.id, minor, quoteRetry]);
   const send = async () => {
     setBusy(true);
     try {
@@ -154,11 +175,13 @@ function TipSection({ job, currency }) {
         <span className="block">{t('paymentRail.tips.amount', { currency })}</span>
         <input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} className="border rounded p-1" dir="ltr" />
       </label>
-      {quote && quote.processing_cost_minor !== null && (
+      {quoteError && <SectionLoadError compact onRetry={() => setQuoteRetry((n) => n + 1)} />}
+      {quote && !quoteError && quote.processing_cost_minor !== null && (
         <p className="text-xs mt-1">{t('paymentRail.tips.breakdown', { cost: fmt(quote.processing_cost_minor), helper: fmt(quote.helper_receives_minor) })}</p>
       )}
       <p className="text-xs">{t('paymentRail.tips.noPlatformFee')}</p>
-      <button type="button" className="mt-2 px-3 py-2 border rounded" disabled={busy || !minor || minor <= 0 || quote?.tippable === false} onClick={send} data-track-private>{t('paymentRail.tips.send')}</button>
+      <button type="button" className="mt-2 px-3 py-2 border rounded" disabled={busy || !minor || minor <= 0 || quote?.tippable === false || quoteError} onClick={send} data-track-private>{t('paymentRail.tips.send')}</button>
+      {tipsError && <SectionLoadError compact onRetry={load} />}
       {tips.length > 0 && (
         <ul className="mt-2">
           {tips.map((tip) => <li key={tip.id}>{fmt(tip.amount_minor)} · {t(`paymentRail.tips.status.${tip.status}`, { defaultValue: tip.status })}</li>)}
@@ -176,18 +199,22 @@ function TipSection({ job, currency }) {
 export function JobCashbackReceipt({ job }) {
   const { t, i18n } = useTranslation();
   const [receipt, setReceipt] = useState(null);
-  useEffect(() => {
-    let live = true;
-    api.get(`/payment-layers/jobs/${job.id}/cashback`)
-      .then(({ data }) => { if (live) setReceipt(data.cashback || null); })
-      .catch(() => { if (live) setReceipt(null); });
-    return () => { live = false; };
+  // D-3081: a 404 is the true not-the-payer state and stays hidden;
+  // any other failure is named with retry, never shown as no bonus.
+  const [loadError, setLoadError] = useState(false);
+  const load = useCallback(async () => {
+    try { const { data } = await api.get(`/payment-layers/jobs/${job.id}/cashback`); setReceipt(data.cashback || null); setLoadError(false); }
+    catch (err) { if (err?.response?.status !== 404) setLoadError(true); }
   }, [job.id]);
-  if (!receipt) return null;
+  useEffect(() => { load(); }, [load]);
+  if (!receipt) {
+    return loadError ? <div className="mt-4"><SectionLoadError compact onRetry={load} /></div> : null;
+  }
   const fmt = (m) => formatMoney(Number(m), receipt.currency_code, i18n.language);
   return (
     <section className="border rounded-lg p-4 mt-4 text-sm" aria-labelledby="job-cashback-h" dir={i18n.dir?.()}>
       <h2 id="job-cashback-h" className="text-lg font-semibold">{t('paymentRail.cashbackReceiptTitle')}</h2>
+      {loadError && <SectionLoadError compact onRetry={load} />}
       {receipt.pending_minor > 0 && (
         <p>{t('paymentRail.cashbackPending', {
           amount: fmt(receipt.pending_minor),
