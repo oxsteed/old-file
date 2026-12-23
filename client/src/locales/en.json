@@ -3621,6 +3621,8 @@
     "workspace": "Workspace",
     "businessWorkspace": "Business Workspace",
     "businessWorkspaceNamed": "{{name}} · Business workspace",
+    "businessesLoadFailed": "Businesses could not load",
+    "workspaceContextSaveFailed": "Your business choice could not be saved for next time.",
     "foodOrders": "Food Orders",
     "myApplications": "My applications",
     "account": "Account",
@@ -9662,6 +9664,7 @@
         "reasonRequired": "A reason is required to proceed.",
         "success": "Done. The action was recorded.",
         "failed": "Action failed: {{error}}",
+        "failedGeneric": "The action failed. Nothing was changed; try again.",
         "cancelBooking": "Cancel booking",
         "cancelBookingPrompt": "Cancel booking \"{{service}}\" (#{{id}})? Both the customer and the provider will be notified. Type the reason and choose OK to confirm:",
         "cancelJob": "Cancel job",
@@ -15029,6 +15032,7 @@
     "callbackSubmitting": "Sending...",
     "callbackDone": "Your callback request was sent. An agent will reach out in the window you asked for.",
     "callbackFailed": "Could not send the callback request.",
+    "clearFailed": "The conversation on this device was cleared, but the saved copy could not be deleted. Try again.",
     "callbackInvalid": "Add a phone number and a time window."
   },
   "errorBoundary": {
@@ -57663,6 +57667,7 @@
     "backToSupport": "Back to Help",
     "safetyCta": "Safety Center",
     "errorGeneric": "We could not send your report. Please try again.",
+    "warrantyClaimRequired": "This job has a signed work agreement. File a warranty claim on the agreement first.",
     "disputeNote": "If this is about a job covered by a signed work agreement, file a warranty claim on the agreement first; support will direct you there if that applies."
   },
   "safety": {

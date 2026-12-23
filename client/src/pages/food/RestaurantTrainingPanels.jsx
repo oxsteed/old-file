@@ -24,9 +24,9 @@ import { submitTrainingQuizOffline } from '../../api/restaurantsOffline';
 import { ConfirmDialog } from './foodShared';
 import SignaturePad from '../../components/SignaturePad';
 
-function apiErr(err, fallback) {
-  const m = err?.response?.data?.error?.message || err?.response?.data?.message;
-  return typeof m === 'string' ? m : fallback;
+// D-3150: translated fallback only; raw server English never renders.
+function apiErr(_err, fallback) {
+  return fallback;
 }
 
 const TRAINING_CATEGORIES = ['general', 'kitchen', 'front_of_house', 'cleaning', 'food_safety', 'customer_service', 'safety'];

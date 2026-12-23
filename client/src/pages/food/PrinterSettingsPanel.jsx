@@ -31,8 +31,7 @@ function apiErr(err, fallback, t) {
   if (data.code === 'printer_host_not_local' && typeof t === 'function') {
     return t('printer.hostNotLocal');
   }
-  const m = data?.error?.message || data?.message;
-  return typeof m === 'string' && m ? m : fallback;
+  return fallback;
 }
 
 export default function PrinterSettingsPanel({ t, restaurant }) {

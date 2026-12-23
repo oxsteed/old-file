@@ -41,9 +41,9 @@ import {
   voidPayRunDisbursement,
 } from '../../api/restaurants';
 
-function apiErr(err, fallback) {
-  const m = err?.response?.data?.error?.message || err?.response?.data?.message;
-  return typeof m === 'string' ? m : fallback;
+// D-3150: translated fallback only; raw server English never renders.
+function apiErr(_err, fallback) {
+  return fallback;
 }
 function errCode(err) {
   return err?.response?.data?.error?.code || err?.response?.data?.code || null;

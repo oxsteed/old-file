@@ -5,7 +5,7 @@ import { parseCreditMajorAmount } from '../../lib/creditCurrency';
 import { moneyMinor } from '../../lib/moneyExact';
 
 function errorMessage(error, fallback) {
-  return error?.response?.data?.error?.message || error?.response?.data?.message || fallback;
+  return fallback; // D-3150: translated fallback only
 }
 
 export default function GiftCardProductsPanel({ t, restaurant }) {
