@@ -177,7 +177,6 @@ export default function MessagesListFooter({ userId = null }) {
       </div>
       {expanded && (
         <div className="msg-list-legal-expanded">
-          <p>{`© ${year} ${t('footer.copyrightSuffix')}`}</p>
           <nav aria-label={t('msgShell.legal')}>
             {legalLinksForSurface('messages', { isHidden: isPageHiddenCached }).map((link) => (
               <Link key={link.key} to={link.path} data-track-private>{t(link.labelKey)}</Link>

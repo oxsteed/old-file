@@ -530,7 +530,9 @@ export function resolveStageContext(data, { isProviderSide = false } = {}) {
   if (quoted) {
     return {
       stage: 'quoted',
-      primary: isProviderSide ? { id: 'quote', labelKey: 'businessQuotes.form.createQuote' } : null,
+      primary: isProviderSide
+        ? { id: 'quote', labelKey: 'businessQuotes.form.createQuote' }
+        : { id: 'quoteHistory', labelKey: 'msgMoney.panel.viewQuoteHistory' },
     };
   }
   if (data.booking) return { stage: 'booked', primary: null };
