@@ -123,7 +123,7 @@ function RestaurantCard({ r, t, locale }) {
         </div>
         <span className="fd-card-hours">{restaurantHoursLabel(r, t, locale)}</span>
         {fulfillment.length > 0 && <span className="fd-card-meta">{fulfillment.join(' · ')}</span>}
-        {r.accepting_online_source === 'channel_disabled' && <span className="fd-card-meta">{t('food.home.discovery.onlineUnavailable')}</span>}
+        {(r.accepting_online_source === 'channel_disabled' || (!r.accepting_online_source && r.accepts_online_orders === false)) && <span className="fd-card-meta">{t('food.home.discovery.onlineUnavailable')}</span>}
         {(r.accepting_online_source === 'channel_pause' || r.accepting_online_source === 'legacy_pause' || (!r.accepting_online_source && r.is_accepting_orders_now === false)) && <span className="fd-card-meta">{t('food.home.discovery.ordersPaused')}</span>}
         {notOrderable && <span className="fd-tag">{t('food.home.discovery.notAcceptingOrders')}</span>}
         {cityLine && <span className="fd-card-meta">{cityLine}</span>}
