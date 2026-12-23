@@ -800,3 +800,21 @@ test('admin secondary reads: notices, operations, warehouse, credit stations, le
   assert.match(owned.refunds, /disabled=\{busy \|\| sectionErrors\.detail \|\| sectionErrors\.decisions\}/);
   assert.doesNotMatch(owned.refunds, /keep the row snapshot/);
 });
+
+test('remaining silent reads: access, bookings, restaurant credit, invest, disputes fail named (D-3196)', () => {
+  const access = read('src/admin/pages/AccessControl.jsx');
+  assert.match(access, /loadError \? <div className="mt-6"><SectionLoadError onRetry=\{load\}/);
+  const participant = read('src/components/booking/BookingParticipantView.jsx');
+  assert.match(participant, /errors\.push\('sponsorCharges'\)/);
+  assert.match(participant, /errors\.push\('sponsorReceipt'\)/);
+  const myBookings = read('src/pages/MyBookingsPage.tsx');
+  assert.doesNotMatch(myBookings, /\.catch\(\(\) => \[\]\)/);
+  assert.match(myBookings, /Promise\.allSettled/);
+  const restaurantCredit = read('src/pages/food/RestaurantCreditPage.jsx');
+  assert.doesNotMatch(restaurantCredit, /\.catch\(\(\) => null\)/);
+  const invest = read('src/pages/invest/InvestEntityRaisePage.jsx');
+  assert.doesNotMatch(invest, /listManagedBusinesses\(\)\.catch/);
+  const disputes = read('src/components/RentalDisputesPanel.tsx');
+  assert.match(disputes, /SectionLoadError compact onRetry=\{load\}/);
+  assert.doesNotMatch(disputes, /panel stays empty/);
+});

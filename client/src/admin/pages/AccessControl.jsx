@@ -12,6 +12,7 @@ import SectorDetail from '../components/accessControl/SectorDetail';
 import StarterSetTab from '../components/accessControl/StarterSetTab';
 import SectorInviteComposer from '../components/accessControl/SectorInviteComposer';
 import BulkBar from '../components/accessControl/BulkBar';
+import SectionLoadError from '../../components/SectionLoadError';
 import BulkConfirmDialog from '../components/accessControl/BulkConfirmDialog';
 import { Check as SelectBox } from '../components/accessControl/ui';
 import { selectionState, toggleAll, toggleKey } from '../lib/sectorModel';
@@ -525,8 +526,10 @@ function FeaturePanel({ featureKey, refreshToken, t, name, language, previewAudi
   const [investorDays, setInvestorDays] = useState(7);
   const [investorSentTo, setInvestorSentTo] = useState('');
 
+  const [loadError, setLoadError] = useState(false);
   const load = useCallback(async () => {
     const d = await fetchAccessFeature(featureKey).catch(() => null);
+    setLoadError(!d);
     setDetail(d);
     const l = d?.feature?.license;
     if (l && l.number) {
@@ -554,7 +557,7 @@ function FeaturePanel({ featureKey, refreshToken, t, name, language, previewAudi
           </div>
           <button type="button" onClick={onClose} aria-label={t(`${K}.close`)} className="rounded p-1 text-fg-gray-muted hover:bg-gray-100 dark:hover:bg-white/5"><X className="h-5 w-5" /></button>
         </div>
-        {!f ? <p className={`mt-6 text-sm ${muted}`}>{t(`${K}.loading`)}</p> : (
+        {!f && loadError ? <div className="mt-6"><SectionLoadError onRetry={load} /></div> : !f ? <p className={`mt-6 text-sm ${muted}`}>{t(`${K}.loading`)}</p> : (
           <div className="mt-4 space-y-5">
             <div className="space-y-2">
               <LevelSwitch feature={f} t={t} onLevel={(l) => onLevel(f, l)} compact />
