@@ -388,7 +388,7 @@ input.pjw-slider::-moz-range-thumb { width: 18px; height: 18px; border-radius: 5
 /* ── Review step ─────────────────────────────────────────── */
 .pjw-review-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: .875rem 0; border-bottom: 1px solid var(--pjw-divider); }
 .pjw-review-row:last-child { border-bottom: none; }
-.pjw-review-label { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--pjw-text-muted); min-width: 90px; }
+.pjw-review-label { font-size: .85rem; font-weight: 600; letter-spacing: .06em; color: var(--pjw-text-muted); min-width: 90px; }
 .pjw-review-value { font-size: .875rem; color: var(--pjw-text); flex: 1; line-height: 1.5; }
 .pjw-review-value.is-empty { color: var(--pjw-text-faint); font-style: italic; }
 .pjw-edit-btn { font-size: .75rem; color: var(--pjw-primary); cursor: pointer; white-space: nowrap; background: none; border: none; font-family: var(--pjw-font-body); padding: 0; }
@@ -429,7 +429,7 @@ input.pjw-slider::-moz-range-thumb { width: 18px; height: 18px; border-radius: 5
 .pjw-status-ready { background: var(--pjw-green-bg); color: var(--pjw-green); }
 .pjw-summary-body { padding: 1.25rem 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
 .pjw-sum-row { display: flex; flex-direction: column; gap: .25rem; }
-.pjw-sum-label { font-size: .7rem; color: var(--pjw-text-muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.pjw-sum-label { font-size: .8rem; color: var(--pjw-text-muted); letter-spacing: .06em; font-weight: 600; }
 .pjw-sum-value { font-size: .875rem; color: var(--pjw-text); line-height: 1.4; }
 .pjw-sum-value.is-empty { color: var(--pjw-text-faint); font-style: italic; }
 .pjw-sum-reqs { display: flex; flex-wrap: wrap; gap: .375rem; }

@@ -591,7 +591,7 @@ function markProactiveDismissed() {
       setOpen(false);
       return;
     }
-    navigate('/support/escalation', { state: escalationState() });
+    navigate('/support', { state: escalationState() });
   }, [navigate, location.pathname, escalationState]);
 
   // Item 12: expand the panel into the full page (and back) without losing
@@ -623,7 +623,7 @@ function markProactiveDismissed() {
     if (!signedIn) {
       // Item 5: count the guest handoff for the reply it followed.
       if (fromReplyId) api.post('/chat/feedback', { reply_id: fromReplyId, handoff_followed: true }).catch(() => { /* analytics count only */ });
-      navigate('/support/escalation', { state: escalationState() });
+      navigate('/support', { state: escalationState() });
       return true;
     }
     const handedOffMessage = (ticketNumber) => ({
@@ -665,7 +665,7 @@ function markProactiveDismissed() {
       return true;
     } catch (err) {
       if (err?.response?.status === 401) {
-        navigate('/support/escalation', { state: escalationState() });
+        navigate('/support', { state: escalationState() });
         return true;
       }
       persistIncomingMessage({

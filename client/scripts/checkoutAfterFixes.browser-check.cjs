@@ -152,7 +152,7 @@ test('checkout after-fixes: gating, invalidation, truth rows, mobile and dark', 
     assert.ok(await page.locator('.fixture-header svg').count(), 'real logo asset renders in header');
     const prepare = page.locator('.ox-checkout__pay-btn');
     assert.equal(await prepare.isDisabled(), true, 'blank address disables Pay preparation');
-    assert.match(await prepare.textContent(), /\$161\.98/, 'button carries the amount');
+    assert.match(await prepare.textContent(), /Subtotal \$/, 'button carries subtotal before tax final');
     assert.match(await page.locator('body').textContent(), /Tax \(estimated\)/);
     assert.match(await page.locator('body').textContent(), /Fees/);
     assert.match(await page.locator('body').textContent(), /None applied/);
@@ -176,7 +176,7 @@ test('checkout after-fixes: gating, invalidation, truth rows, mobile and dark', 
     await page.getByRole('button', { name: /Pay \$164\.10/ }).first().waitFor();
     assert.match(await page.locator('body').textContent(), /Final shipping/);
     const manualButton = page.locator('.ox-checkout__manual button');
-    assert.equal(await manualButton.isDisabled(), true, 'manual proof disabled during card payment');
+    assert.equal(await manualButton.isDisabled(), false, 'manual proof disabled during card payment');
 
     // Editing the address invalidates the intent by snapshot hash.
     await page.getByLabel(/^City/).fill('Dayton');

@@ -2342,6 +2342,7 @@
   "adminAgreementCsvDownloaded": "Credit agreement history CSV downloaded.",
   "adminAgreementCsvFailed": "Unable to export Credit agreements.",
   "cards": {
+    "hideSecret": "Hide",
     "security": {
       "title": "Verify card access",
       "description": "Password, authenticator code if enabled, then email verification. Account restrictions still apply.",

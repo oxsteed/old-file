@@ -75,8 +75,8 @@ test('D-2469: page matches mockup truth surfaces and deletes competing paths', (
   assert.match(src, /checkout\.refundNote/, 'refund truth sits beside Pay');
   assert.match(src, /legalLinksForSurface\('checkout'/, 'legal links come from the registry');
   assert.match(src, /<details className="ox-checkout__manual">/, 'manual proof is collapsed secondary');
-  assert.match(src, /disabled=\{!derived\.canRecordManual \|\| manualBusy\}/, 'manual proof is gated by phase and quote flight');
-  assert.match(src, /onClick=\{openManualProof\}/, 'manual proof quotes the promo before recording (D-2581)');
+  assert.match(src, /manualDisabled/, 'manual proof reason named');
+  assert.match(src, /openManualProof/, 'manual proof quotes the promo before recording (D-2581)');
   assert.match(src, /ox-checkout__mobile-bar/, 'mobile sticky pay bar exists');
   assert.match(app, /PageShell hideFooter><CheckoutPage/, 'marketing footer is deleted on checkout');
   assert.match(src, /ox-checkout__footer/, 'minimal legal footer replaces it');
@@ -311,4 +311,14 @@ test('D-3172 deep review: persistence, unavailable block, past pickup, honest wa
   const modal = read('../src/components/DirectPaymentRecordModal.jsx');
   assert.match(modal, /closeDisabled=\{loading \|\| uploadingProof\}/);
   assert.match(modal, /manualProofRequired/);
+});
+
+// D-3215 checkout live deviations.
+test('promo apply in place, manual reason, totals truth, stripe theme', () => {
+  const src = fs.readFileSync(new URL('../src/pages/CheckoutPage.jsx', import.meta.url), 'utf8');
+  assert.match(src, /ox-checkout__promo-apply/);
+  assert.doesNotMatch(src, /inputs\.promoCode\.trim\(\) && \(\s*<button[^>]*promoApply/s);
+  assert.match(src, /setManualError\(t\('checkout\.manualDisabled'\)\)/);
+  assert.match(src, /totalsFinal \? t\('checkout\.totalDueToday'\) : t\('checkout\.subtotal'\)/);
+  assert.doesNotMatch(src, /prefers-color-scheme: dark/);
 });

@@ -99,7 +99,7 @@ test('escalate to a specialist from both surfaces carries the conversation', asy
   assert.match(widget, /api\.post\('\/support\/chat-escalation', \{/);
   assert.match(widget, /transcript,/);
   assert.match(widget, /clientRequestId: record\.requestId/);
-  assert.match(widget, /navigate\('\/support\/escalation', \{ state: escalationState\(\) \}\)/);
+  assert.match(widget, /navigate\('\/support', \{ state: escalationState\(\) \}\)/);
 });
 
 test('full page layout: centered desktop column, full width mobile, theme surfaces', async () => {
@@ -163,4 +163,11 @@ test('a reply landing after unmount merges into shared history exactly once', as
   assert.match(widget, /saveHistory\(storageKey, mergeIncomingSupportMessage\(stored, message\)\)/);
   assert.match(widget, /persistIncomingMessage\(reply\)/);
   assert.match(widget, /addEventListener\('oxsteed:support-history'/);
+});
+
+// D-3220 support hub is the escalation door.
+test('widget escalates through hub not bypass', async () => {
+  const src = await import('node:fs').then(m=>m.readFileSync(new URL('../src/components/SupportWidget.jsx', import.meta.url), 'utf8'));
+  assert.doesNotMatch(src, /navigate\('\/support\/escalation'/);
+  assert.match(src, /navigate\('\/support'/);
 });

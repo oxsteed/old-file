@@ -2342,6 +2342,7 @@
   "adminAgreementCsvDownloaded": "Le CSV de l’historique des accords Credit a été téléchargé.",
   "adminAgreementCsvFailed": "Impossible d’exporter les accords Credit.",
   "cards": {
+    "hideSecret": "Masquer",
     "backToCredit": "Retour à OxSteed Credit",
     "eyebrow": "OxSteed Credit",
     "title": "Mes cartes",

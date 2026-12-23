@@ -20,3 +20,9 @@ test('smart dashboard uses logo loading', () => {
   assert.match(src, /PageLoadingState/);
   assert.doesNotMatch(src, /animate-spin/);
 });
+
+// D-3223 post job labels not raw uppercase.
+test('post job review labels readable', () => {
+  const css = fs.readFileSync(new URL('../src/styles/PostJobPage.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(css, /\.pjw-review-label \{[^}]*uppercase/);
+});

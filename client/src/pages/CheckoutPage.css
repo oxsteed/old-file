@@ -134,3 +134,11 @@
   .ox-checkout__summary { order: -1; }
   .ox-checkout__col .ox-checkout__pay-btn { display: none; }
 }
+
+/* D-3215 checkout live deviations */
+.ox-checkout__promo { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.ox-checkout__promo-apply { min-height: 44px; white-space: normal; }
+.ox-checkout__promo-hint, .ox-checkout__promo .ox-checkout__error, .ox-checkout__promo-remove { grid-column: 1 / -1; }
+body:has(.ox-checkout) .ox-navbar a[href='/restaurants'],
+body:has(.ox-checkout) .ox-navbar a[href='/food/orders'],
+body:has(.ox-checkout) .ox-navbar a[href='/restaurants/orders'] { display: none; }
