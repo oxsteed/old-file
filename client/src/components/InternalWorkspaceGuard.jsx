@@ -1,9 +1,10 @@
 import { Navigate, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { canAccessInternalWorkspace } from '../utils/internalWorkspaces';
+import SessionRecoveryPanel from './SessionRecoveryPanel';
 
 export default function InternalWorkspaceGuard({ children }) {
-  const { user, loading } = useAuth();
+  const { user, loading, verificationUnavailable } = useAuth();
   const location = useLocation();
   const { workspace } = useParams();
 
@@ -17,6 +18,9 @@ export default function InternalWorkspaceGuard({ children }) {
     );
   }
 
+  if (!user && verificationUnavailable) {
+    return <div className="min-h-screen p-6"><SessionRecoveryPanel /></div>;
+  }
   if (!user) {
     return <Navigate to={`/internal/${workspace}/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
   }

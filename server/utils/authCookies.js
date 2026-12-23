@@ -14,7 +14,17 @@
 
 const ACCESS_COOKIE_NAME = 'oxsteed_access';
 const REFRESH_COOKIE_NAME = 'oxsteed_rt';
-const ACCESS_COOKIE_MAX_AGE_MS = 15 * 60 * 1000;
+// The access cookie must live exactly as long as the access JWT it carries
+// (JWT_EXPIRES_IN, default 15m). A shorter cookie forces a refresh on every
+// reload; a longer one presents an expired token that reads as a logout.
+function parseDurationMs(raw, fallbackMs) {
+  const m = String(raw || '').trim().toLowerCase().match(/^(\d+(?:\.\d+)?)\s*([smhd])$/);
+  if (!m) return fallbackMs;
+  const unit = { s: 1000, m: 60 * 1000, h: 60 * 60 * 1000, d: 24 * 60 * 60 * 1000 }[m[2]];
+  const ms = Math.floor(Number(m[1]) * unit);
+  return ms > 0 ? ms : fallbackMs;
+}
+const ACCESS_COOKIE_MAX_AGE_MS = parseDurationMs(process.env.JWT_EXPIRES_IN, 15 * 60 * 1000);
 const REFRESH_COOKIE_MAX_AGE_S = 7 * 24 * 60 * 60;
 const REFRESH_COOKIE_MAX_AGE_REMEMBER_S = 30 * 24 * 60 * 60;
 
@@ -60,10 +70,10 @@ function clearRefreshTokenCookie(res) {
 }
 
 /** Set both session cookies for a freshly issued token pair. */
-function setSessionCookies(res, tokens, { rememberMe = false } = {}) {
+function setSessionCookies(res, tokens, { rememberMe = false, maxAgeMs = null } = {}) {
   if (!tokens) return;
   setAccessTokenCookie(res, tokens.accessToken);
-  setRefreshTokenCookie(res, tokens.refreshToken, { rememberMe });
+  setRefreshTokenCookie(res, tokens.refreshToken, { rememberMe, maxAgeMs });
 }
 
 // Review P1-114: web clients authenticate with the httpOnly cookies and must
@@ -94,6 +104,7 @@ module.exports = {
   REFRESH_COOKIE_MAX_AGE_S,
   REFRESH_COOKIE_MAX_AGE_REMEMBER_S,
   isCookieSecure,
+  parseDurationMs,
   setAccessTokenCookie,
   setRefreshTokenCookie,
   clearRefreshTokenCookie,

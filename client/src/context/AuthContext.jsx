@@ -4,7 +4,7 @@ import { createContext, useContext, useState, useEffect, useCallback, useMemo, u
 import { authAPI, clearStoredSession, hasSessionHint, markSessionHint } from '../api/auth';
 import api from '../api/axios';
 import { useLanguage } from './LanguageContext';
-import { isTransientRefreshFailure } from '../api/authRefreshPolicy';
+import { isDefinitiveSessionFailure } from '../api/authRefreshPolicy';
 import { advanceAuthEpoch, currentAuthEpoch, isCurrentAuthEpoch } from '../api/authSessionEpoch';
 import { broadcastAuthSession, subscribeAuthSession } from '../api/authSessionSync';
 import { isHelperOnboardingComplete } from '../utils/helperOnboarding';
@@ -122,7 +122,7 @@ export function AuthProvider({ children }) {
   const handleVerificationFailure = useCallback((error, epoch) => {
     // An older request must not clear or recover a newer login/logout.
     if (!isCurrentEpoch(epoch)) return;
-    if (!isTransientRefreshFailure(error)) {
+    if (isDefinitiveSessionFailure(error)) {
       clearStoredSession({ reason: 'verification-failed' });
       clearAuthState();
     }
@@ -190,6 +190,38 @@ export function AuthProvider({ children }) {
       mounted = false;
     };
   }, [fetchMe, handleVerificationFailure, captureEpoch]);
+
+  // D-2766: admin idle is human idle. The server refuses refresh after
+  // 30 minutes without a rotation, and rotation used to happen only when
+  // an API call hit an expired access token: a person actively reading,
+  // typing or on a socket-only surface for 30+ minutes was idle-timed-out
+  // on the next reload. While the tab is visible and the person has
+  // actually interacted recently, rotate proactively every ~10 minutes.
+  // Background polling alone never counts, and an unattended tab still
+  // idle-times-out as designed.
+  const lastHumanActivity = useRef(Date.now());
+  const lastProactiveRefresh = useRef(Date.now());
+  useEffect(() => {
+    if (!user) return undefined;
+    const mark = () => { lastHumanActivity.current = Date.now(); };
+    const events = ['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll'];
+    events.forEach((name) => window.addEventListener(name, mark, { passive: true }));
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      if (document.visibilityState !== 'visible') return;
+      if (now - lastHumanActivity.current > 5 * 60 * 1000) return;
+      if (now - lastProactiveRefresh.current < 10 * 60 * 1000) return;
+      try {
+        if (window.sessionStorage.getItem('oxs:impersonation_token')) return;
+      } catch { /* storage optional */ }
+      lastProactiveRefresh.current = now;
+      authAPI.refresh().catch(() => { /* next API call retries via interceptor */ });
+    }, 60 * 1000);
+    return () => {
+      events.forEach((name) => window.removeEventListener(name, mark));
+      window.clearInterval(timer);
+    };
+  }, [user]);
 
   const login = useCallback(async (credentials) => {
     const { data } = await authAPI.login(credentials);
