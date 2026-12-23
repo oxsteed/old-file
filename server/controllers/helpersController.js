@@ -13,7 +13,7 @@ const { AppError }  = require('../middleware/errorHandler');
 const { resolvePublicDisplayName } = require('../utils/publicDisplayName');
 const availabilityService = require('../services/helperAvailabilityService');
 const { isIdentityVerified } = require('../services/helperOnboarding');
-const { evaluateOperatingHours } = require('../utils/foodOperatingHours');
+const { publicChannelState, onlineChannelPausesSql } = require('../services/restaurantMerchantHomeService');
 const accessFlags = require('../services/access/flags');
 const { rootSlugPath, typedProfilePath } = require('../utils/profileSlug');
 const { canonicalPathForProfile } = require('../services/profileSlugResolver');
@@ -153,14 +153,15 @@ function publicHelperStandingPredicate(alias = 'u') {
 /**
  * Open-now restaurants near a point, mapped to the directory row shape with
  * type 'restaurant'. Only visible, non-hidden restaurants inside the radius
- * are considered; the open-now check runs in JS via evaluateOperatingHours.
+ * are considered; the open-now check runs in JS via publicChannelState (D-3030).
  */
 async function fetchOpenRestaurantsNear(lat, lng, radiusMiles, now = new Date()) {
   const { rows } = await pool.query(
     `SELECT fr.id, fr.display_name, fr.cuisine_tags, fr.logo_url, fr.cover_photo_url,
             fr.address_city, fr.address_state, fr.avg_rating, fr.rating_count,
+            fr.status, fr.accepts_online_orders,
             fr.operating_hours, fr.timezone, fr.temporarily_closed_until,
-            fr.is_accepting_orders_now
+            fr.is_accepting_orders_now, ${onlineChannelPausesSql('fr')}
      FROM food_restaurants fr
      JOIN businesses b ON b.id = fr.business_id
      JOIN users owner ON owner.id = b.user_id
@@ -190,12 +191,9 @@ async function fetchOpenRestaurantsNear(lat, lng, radiusMiles, now = new Date())
     [lat, lng, radiusMiles]
   );
   return rows
-    .filter((r) => {
-      const hours = evaluateOperatingHours(r.operating_hours, r.timezone, now);
-      const closedUntil = r.temporarily_closed_until ? new Date(r.temporarily_closed_until) : null;
-      const tempClosed = closedUntil && !Number.isNaN(closedUntil.getTime()) && closedUntil > now;
-      return hours.isOpen && r.is_accepting_orders_now !== false && !tempClosed;
-    })
+    // D-3030: same immediate online accepting state checkout enforces
+    // (disabled channel and per-channel pauses included), not raw flags.
+    .filter((r) => publicChannelState(r, r.online_channel_pauses, { now }).accepting)
     .slice(0, 8)
     .map((r) => ({
       id:               `rest_${r.id}`,

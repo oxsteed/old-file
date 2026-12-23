@@ -163,6 +163,86 @@ test('money and access sections: refunds, bonus, partner, workspaces fail named 
   assert.match(vortex, /bizList\.items\.length === 0 && !workspacesError/);
 });
 
+test('learn and post job: secondary reads fail named, never false-empty (D-3020..D-3022)', () => {
+  const learn = read('src/pages/LearnModePage.jsx');
+  const postJob = read('src/pages/PostJobPage.jsx');
+  for (const [name, source] of [['learn', learn], ['postJob', postJob]]) {
+    assert.match(source, /SectionLoadError/, name);
+    // No raw server English reaches the user on either page.
+    assert.doesNotMatch(source, /response\?\.data\?\.error/, name);
+    assert.doesNotMatch(source, /response\?\.data\?\.message/, name);
+  }
+  // Deleted failure class: silent secondary reads in Learn. The only
+  // remaining empty catches are clipboard, analytics, and view
+  // tracking fire-and-forget writes.
+  for (const section of ['stats', 'catalog', 'productLinks', 'badges', 'programs', 'enrollments', 'completions', 'inHouse', 'mentorProfile', 'mentorCheckins']) {
+    assert.match(learn, new RegExp(`markSectionError\\('${section}'\\)`), section);
+    assert.match(learn, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  assert.doesNotMatch(learn, /api\.get\('\/learn\/(stats|guides|product-links|badges|programs|enrollments\/mine|completions)'\)\s*\n?\s*\.then/);
+  assert.doesNotMatch(learn, /profile\/mine'\)\.catch\(\(\) => \(\{ data: \{ mentor: null \} \}\)\)/);
+  assert.doesNotMatch(learn, /setMentorCheckins\(\[\]\)/);
+  assert.doesNotMatch(learn, /linksByApp\[h\.applicationId\] = \[\]/);
+  assert.doesNotMatch(learn, /setInHouseMatches\(\{\}\)\s*;\s*\}\)\.catch|catch\(\(\) => \{ if \(!cancelled\) setInHouseMatches/);
+  // Per-item reads warn at the item and keep stale rows.
+  for (const state of ['practiceDetailErrors', 'resultLinkErrors', 'assignmentErrors']) {
+    assert.match(learn, new RegExp(state), state);
+  }
+  // False-empty and blind-action guards: programs section renders on
+  // error, enroll and mentor profile save block while state unknown,
+  // unknown assignment never offers to open a new one.
+  assert.match(learn, /programs\.length > 0 \|\| sectionErrors\.programs \|\| sectionErrors\.enrollments/);
+  assert.match(learn, /disabled=\{enrollBusy === program\.slug \|\| Boolean\(sectionErrors\.enrollments\)\}/);
+  assert.match(learn, /disabled=\{profileBusy \|\| Boolean\(sectionErrors\.mentorProfile\)\}/);
+  assert.match(learn, /assignment === null && !assignmentErrors\[h\.applicationId\]/);
+  assert.match(learn, /mentorCheckins\.length > 0 \|\| sectionErrors\.mentorCheckins/);
+  // Post Job: skill and helper lookups, geocode, prefill, draft.
+  for (const state of ['searchError', 'helperHintsError', 'geocodeError', 'prefillError', 'draftLoadError']) {
+    assert.match(postJob, new RegExp(state), state);
+  }
+  assert.doesNotMatch(postJob, /\.catch\(\(\) => setHelperHints\(\[\]\)\)/);
+  assert.doesNotMatch(postJob, /user can still post manually/);
+  assert.doesNotMatch(postJob, /No verified account draft exists/);
+  assert.match(postJob, /query && !loading && !searchError && results\.length === 0/);
+  // Pulled-from-booking banner only after a prefill actually applied,
+  // and server autosave stays off while draft state is unknown: the
+  // failure path never sets serverDraftReady.
+  assert.match(postJob, /fromBookingId && prefillApplied && !prefillError/);
+  assert.match(postJob, /catch \{\n\s*\/\/ D-3022: unknown server draft state\.[\s\S]*?if\(active\)setDraftLoadError\(true\);/);
+});
+
+test('career, credit apply, direct admin sections fail named (D-3010..D-3012)', () => {
+  const career = read('src/pages/CareerOpeningPage.jsx');
+  const credit = read('src/pages/CreditApplyPage.jsx');
+  const direct = read('src/pages/DirectAdminPortalPage.jsx');
+  for (const [name, source] of [['career', career], ['credit', credit], ['direct', direct]]) {
+    assert.doesNotMatch(source, /\.catch\(\(\) => \{\}\)/, name);
+    assert.match(source, /SectionLoadError/, name);
+  }
+  // Career: screener defaults and shareable facts warn with retry;
+  // typed answers and stale facts stay.
+  assert.match(career, /screenerDefaultsError/);
+  assert.match(career, /facts\.error \? <SectionLoadError compact onRetry=\{facts\.reload\}/);
+  // Credit: failed status never clears stale rows, shows the empty
+  // checklist, or opens the form blind; businesses retry in place.
+  assert.doesNotMatch(credit, /setParticipants\(\[\]\)/);
+  assert.match(credit, /participants\.length === 0 && !participantsError/);
+  assert.match(credit, /hasOpenApplication \|\| participantsError/);
+  assert.match(credit, /onRetry=\{loadParticipants\}/);
+  assert.match(credit, /onRetry=\{loadBusinesses\}/);
+  // Direct: profile, inbox queue/detail, calendar blocks/audit,
+  // assignees, and customer context fail named; no raw server text,
+  // no false empty queue, blocks, or record.
+  assert.doesNotMatch(direct, /\?\.response\?\.data\?\.error/);
+  for (const state of ['profileError', 'detailError', 'blocksError', 'auditError', 'assigneesError', 'customerContextError', 'loadError']) {
+    assert.match(direct, new RegExp(state), state);
+  }
+  assert.match(direct, /list\.requests\.length === 0 && !list\.error/);
+  assert.match(direct, /safeBlocks\.length === 0 && !blocksError/);
+  assert.match(direct, /disabled=\{saving \|\| detailError\}/);
+  assert.match(direct, /disabled=\{saving \|\| profileError\}/);
+});
+
 test('business hub and profile: secondary reads fail named (D-3000..D-3001)', () => {
   const hub = read('src/pages/BusinessHubPage.jsx');
   const profile = read('src/pages/BusinessProfilePage.jsx');
