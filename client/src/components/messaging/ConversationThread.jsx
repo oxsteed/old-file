@@ -125,6 +125,7 @@ export default function ConversationThread({
   displayPrefsError = false,
   onRetryDisplayPrefs = null,
   onOpenDetails = null,
+  detailsExceptionCount = 0,
   isMuted = false,
   onToggleMute = null,
 }) {
@@ -1086,11 +1087,16 @@ export default function ConversationThread({
               type="button"
               className="messages-thread-action-icon"
               onClick={onOpenDetails}
-              aria-label={t('msgShell.details')}
+              aria-label={detailsExceptionCount > 0
+                ? t('msgShell.detailsExceptions', { count: detailsExceptionCount })
+                : t('msgShell.details')}
               title={t('msgShell.details')}
               data-track-private
             >
               <Info size={16} aria-hidden />
+              {detailsExceptionCount > 0 ? (
+                <span className="msg-details-exception-badge" aria-hidden>{detailsExceptionCount}</span>
+              ) : null}
             </button>
           )}
           <details className="messages-thread-overflow" onToggle={clampDetailsPopover}>

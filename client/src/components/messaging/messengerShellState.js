@@ -468,3 +468,46 @@ export function dispatchThreadPanelAction(action) {
   if (!type || typeof window === 'undefined') return;
   window.dispatchEvent(new CustomEvent(type));
 }
+
+// ── Triage shell (D-3202): avatar rail, scope counts, Details exceptions ──
+
+/**
+ * Rail order: pinned first, then needs-reply, then unread, then most
+ * recent. The rail is a triage shortcut into the same inbox, never a
+ * second list with its own truth: same rows, same unread rule.
+ */
+export function railConversations(items = [], { userId = null, newInbound = null, limit = 14 } = {}) {
+  const rank = (conv) => {
+    if (isPinnedConversation(conv)) return 0;
+    if (isNeedsReply(conv, userId, newInbound)) return 1;
+    if (!isMutedConversation(conv) && rowHasUnread(conv, newInbound)) return 2;
+    return 3;
+  };
+  return [...items]
+    .sort((a, b) => rank(a) - rank(b)
+      || new Date(b.last_message_at || b.created_at || 0) - new Date(a.last_message_at || a.created_at || 0))
+    .slice(0, limit);
+}
+
+/** Segmented scope counts; must agree with the rows each scope shows. */
+export function scopeCounts(items = [], sideOf) {
+  const counts = { all: items.length, helper: 0, customer: 0 };
+  for (const conv of items) {
+    const side = sideOf(conv);
+    if (side === 'helper' || side === 'customer') counts[side] += 1;
+  }
+  return counts;
+}
+
+/**
+ * Exceptions waiting inside Details for the open thread, from row facts
+ * only: a reply owed, and a quoted booking awaiting a decision. Zero
+ * renders no badge; unknown facts never invent one.
+ */
+export function detailsExceptionCount(conv, { userId = null, newInbound = null } = {}) {
+  if (!conv) return 0;
+  let count = 0;
+  if (isNeedsReply(conv, userId, newInbound)) count += 1;
+  if (resolveBookingStatus(conv) === 'quoted') count += 1;
+  return count;
+}

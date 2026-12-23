@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { Eye, EyeOff, Lock } from 'lucide-react';
 import Footer from '../components/Footer';
+import AuthBrandPanel from '../components/AuthBrandPanel';
 
 export default function ResetPasswordPage() {
   const { token } = useParams();
@@ -41,14 +42,16 @@ export default function ResetPasswordPage() {
 
   return (
     <div className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)] flex flex-col">
-      <main className="flex-1 flex items-center justify-center px-4">
+      <div className="flex flex-1">
+      <AuthBrandPanel />
+      <main className="flex-1 flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center">
-          <Link to="/" className="text-3xl font-bold text-fg-orange-muted">OxSteed</Link>
+          <Link to="/" className="lg:hidden text-3xl font-bold text-fg-orange-muted">OxSteed</Link>
           <h2 className="mt-6 text-2xl font-bold text-[var(--color-text)]">
             {success ? t('resetPassword.successTitle') : t('resetPassword.title')}
           </h2>
-          <p className="mt-2 text-[var(--color-text-muted)] text-sm">
+          <p className="mt-2 text-[var(--color-text-muted)] text-[15px] leading-relaxed">
             {success
               ? t('resetPassword.successSubtitle')
               : t('resetPassword.subtitle')}
@@ -116,6 +119,7 @@ export default function ResetPasswordPage() {
         )}
       </div>
       </main>
+      </div>
       <Footer />
     </div>
   );
