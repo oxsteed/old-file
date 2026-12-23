@@ -395,7 +395,7 @@ async function updatePushBadge(payload) {
 // A tab on one of these paths may hold an in-progress payment, booking, or
 // POS flow, so a push tap must never navigate it away.
 function isUpdateSensitivePath(pathname = '') {
-  return /^\/(?:checkout|cart|post-job|wallet|pay|qr-payments|agreements)(?:\/|$)/.test(pathname)
+  return /^\/(?:checkout|cart|post-job|wallet|pay|qr-payments|agreements|oxsteed-credit|restaurant-credit|credit)(?:\/|$)/.test(pathname)
     || /(?:^|\/)(?:checkout|book)(?:\/|$)/.test(pathname)
     || /^\/(?:restaurants|food)\/(?:merchant|pos|kitchen|queue|kiosk|screens)(?:\/|$)/.test(pathname)
     || /^\/invoice\/p\//.test(pathname);

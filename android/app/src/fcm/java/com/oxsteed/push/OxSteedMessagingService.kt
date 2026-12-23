@@ -39,7 +39,7 @@ class OxSteedMessagingService : FirebaseMessagingService() {
         PushRegistrars.ensureChannels(this)
         val intent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            message.data["deep_link"]?.let { putExtra(EXTRA_DEEP_LINK, it) }
+            (message.data["deep_link"] ?: message.data["url"])?.let { putExtra(EXTRA_DEEP_LINK, it) }
         }
         val pending = PendingIntent.getActivity(
             this, message.messageId.hashCode(), intent,

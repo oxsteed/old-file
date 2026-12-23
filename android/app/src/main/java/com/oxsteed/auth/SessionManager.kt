@@ -17,6 +17,10 @@ interface AccessTokenProvider {
 
 sealed interface SessionState {
     data object Restoring : SessionState
+    // Refresh failed for a non-auth reason (offline, 5xx): the stored
+    // refresh token is kept and restore can be retried. Only a 401
+    // (expired/revoked) destroys the session (audit HIGH3).
+    data object RestorePending : SessionState
     data object SignedOut : SessionState
     data class SignedIn(val user: AuthUser) : SessionState
 }
@@ -51,12 +55,17 @@ class SessionManager(
         }
         try {
             adopt(api.refresh(refresh))
-        } catch (_: Exception) {
-            // Expired/revoked refresh or offline at cold start: fail closed to
-            // signed out rather than showing a session we cannot prove.
-            tokenStore.clear()
-            accessToken = null
-            _state.value = SessionState.SignedOut
+        } catch (e: Exception) {
+            if (e is ApiException && e.isUnauthorized) {
+                // Expired/revoked: the session is really gone.
+                tokenStore.clear()
+                accessToken = null
+                _state.value = SessionState.SignedOut
+            } else {
+                // Offline or server error at cold start must not destroy
+                // the session: keep the refresh token, offer retry.
+                _state.value = SessionState.RestorePending
+            }
         }
     }
 
@@ -125,9 +134,12 @@ class SessionManager(
             adopt(session)
             session.accessToken
         } catch (e: Exception) {
-            tokenStore.clear()
-            accessToken = null
-            _state.value = SessionState.SignedOut
+            if (e is ApiException && e.isUnauthorized) {
+                tokenStore.clear()
+                accessToken = null
+                _state.value = SessionState.SignedOut
+            }
+            // Network/5xx: keep the refresh token for the next attempt.
             throw e
         }
     }
