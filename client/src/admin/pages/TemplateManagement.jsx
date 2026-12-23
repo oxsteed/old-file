@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import PageMeta from '../../components/PageMeta';
-import { TEMPLATE_REGISTRY } from '../../components/profileTemplates/index';
+import { TEMPLATE_REGISTRY, getTemplateBehavior } from '../../components/profileTemplates/index';
 import { TemplatePreviewThumb, TemplatePreviewPanel } from '../components/AdminTemplatePreview';
 import { SuggestDropdown } from '../../components/SuggestDropdown';
 import '../lib/suggestDropdownAdmin.css';
@@ -76,7 +76,7 @@ function TemplatePreviewModal({ slug, name, category, onClose, t }) {
           <div>
             <p id="tm-preview-title" className="text-gray-900 dark:text-white font-bold text-lg">{name}</p>
             <p className="text-gray-500 text-xs font-mono mt-0.5">{slug}</p>
-            <p className="text-gray-600 dark:text-gray-400 text-xs capitalize mt-1">{category}</p>
+            <p className="text-gray-600 dark:text-gray-400 text-xs capitalize mt-1">{category} · {t(getTemplateBehavior(slug).labelKey)}</p>
             <p className="text-fg-amber-muted/90 text-xs mt-2">{t('adminTemplates.previewDisclaimer')}</p>
           </div>
           <button type="button" onClick={onClose} className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition" aria-label={t('adminTemplates.closePreview')}>
@@ -786,7 +786,7 @@ export default function TemplateManagement() {
                       <div className="text-gray-900 dark:text-white text-sm font-medium">{row.name}</div>
                       <div className="text-gray-600 text-xs font-mono">{row.slug}</div>
                     </td>
-                    <td className="py-3 px-4 text-gray-600 dark:text-gray-400 text-xs capitalize">{row.category}</td>
+                    <td className="py-3 px-4 text-gray-600 dark:text-gray-400 text-xs capitalize">{row.category} · {t(getTemplateBehavior(row.slug).labelKey)}</td>
                     <td className="py-3 px-4 text-right">
                       <span className="text-gray-900 dark:text-white font-semibold">{row.helper_count || 0}</span>
                     </td>

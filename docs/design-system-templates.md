@@ -44,3 +44,16 @@ claim regressing into a migrated family, and verifies accent
 contrast in both themes. Remaining families (Batch1,
 EventsBeautyTech, Home, Creative, Health) migrate the same way, one
 family per checkpoint, appending to that list.
+
+Template-mode depth checkpoint (2026-12-22, D-2723/D-2724): every
+registry slug declares its business mode in `templateBehavior.js`
+(new field-service, event and showroom modes; music/writing join
+creative, tech joins trades diagnostic), each mode declares a
+completable route kind that `BusinessProfilePage` routes by, and
+label/CTA copy resolves through `templateBehavior.modes.*` keys in
+en/es/fr/ht/ar. Admin TemplateManagement shows the localized mode.
+Deleted: the never-mounted TemplateBehaviorPanel and its CSS, the
+English-only headline/workflow/setup copy no surface rendered, and
+the silent standard fallback for real templates. Gate:
+`client/scripts/templateModes.test.mjs` (`npm run test:template-modes`,
+wired into `build:ci`).

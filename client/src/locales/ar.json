@@ -17858,8 +17858,60 @@
     "countryHint": "وسم هذه المنطقة بدولة لتظهر فقط في تعيينات تلك الدولة. اتركها \"عالمي\" لعرضها في كل مكان."
   },
   "templateBehavior": {
-    "bestSetup": "أفضل إعداد لهذا الوضع",
-    "connectedFeatures": "ميزات OxSteed المتصلة"
+    "modes": {
+          "property_manager": {
+                "label": "وضع إدارة العقارات",
+                "primaryCta": "الإبلاغ عن مشكلة صيانة"
+          },
+          "trades_diagnostic": {
+                "label": "وضع التشخيص الفني",
+                "primaryCta": "طلب تشخيص"
+          },
+          "field_service": {
+                "label": "وضع الخدمة الميدانية",
+                "primaryCta": "طلب زيارة"
+          },
+          "appointment_business": {
+                "label": "وضع المواعيد",
+                "primaryCta": "حجز موعد"
+          },
+          "beauty_intake": {
+                "label": "وضع استقبال الجمال",
+                "primaryCta": "بدء استقبال الجمال"
+          },
+          "continuity_intake": {
+                "label": "وضع الاستقبال المستمر",
+                "primaryCta": "بدء الاستقبال الموجه"
+          },
+          "event": {
+                "label": "وضع الفعاليات",
+                "primaryCta": "خطط لفعاليتك"
+          },
+          "showroom": {
+                "label": "وضع صالة العرض",
+                "primaryCta": "حجز تجربة قيادة"
+          },
+          "creative_intake": {
+                "label": "وضع المشروع الإبداعي",
+                "primaryCta": "بدء الاستكشاف الإبداعي"
+          },
+          "professional_intake": {
+                "label": "وضع الارتباط المهني",
+                "primaryCta": "بدء استقبال الارتباط"
+          },
+          "portfolio_business": {
+                "label": "وضع ملف الأعمال",
+                "primaryCta": "طلب استشارة"
+          },
+          "tool_rental": {
+                "label": "وضع تأجير الأدوات",
+                "primaryCta": "تصفح الأدوات القابلة للتأجير"
+          },
+          "service_business": {
+                "label": "وضع أعمال الخدمات",
+                "primaryCta": "حجز خدمة"
+          }
+    }
   },
   "profileTemplates": {
     "popular": "شائع",

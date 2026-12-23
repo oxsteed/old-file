@@ -13,6 +13,7 @@
 // (so the experience is consistent and the "Add another business" CTA is
 // always visible) but it's a single card occupying the full row.
 
+import { SkeletonList } from '../components/ui/Skeleton';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -452,8 +453,8 @@ export default function BusinessOwnerDashboard() {
   if (!loaded) {
     return (
       <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg, #030712)' }}>
-        <main className="flex-1 flex items-center justify-center">
-          <div className="w-8 h-8 border-2 border-orange-500/20 border-t-orange-500 rounded-full animate-spin" />
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8">
+          <SkeletonList count={6} />
         </main>
         <PoweredByOxSteed />
       </div>

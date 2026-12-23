@@ -39,6 +39,7 @@ test('home selects the active mode without rendering the wrong landing page or b
     '../hooks/useAccessProjection': { __esModule: true, default: () => projection },
     'react-i18next': { useTranslation: () => ({ t: key => key }) },
     './RouteErrorBoundary': { __esModule: true, default: ({ children }) => children },
+    './PageLoadingState': { __esModule: true, default: () => React.createElement('i', { 'data-page-loading': 'true' }) },
     './SessionRecoveryBoundary': { __esModule: true, default: ({ children, force }) => force
       ? React.createElement('i', { 'data-session-recovery': 'true' }) : children },
     './featureAccess/FeatureAccessContext': { useFeatureAccess: () => featureAccess },

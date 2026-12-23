@@ -1,3 +1,4 @@
+import { SkeletonTable } from '../components/ui/Skeleton';
 import PwaRuntime from '../components/PwaRuntime';
 import { Suspense } from 'react';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
@@ -232,8 +233,8 @@ function AdminGuard({ children, superOnly = false }) {
   const { t } = useTranslation();
 
   if (loading) return (
-    <div className="h-screen flex items-center justify-center">
-      <div className="animate-spin w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full" />
+    <div className="min-h-screen p-6">
+      <SkeletonTable rows={8} />
     </div>
   );
 

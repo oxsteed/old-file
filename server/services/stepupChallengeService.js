@@ -31,6 +31,7 @@ const pool = require('../db');
 const AppError = require('../utils/appError');
 const { withTransaction } = require('../utils/transaction');
 const emailService = require('./emailService');
+const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { authenticator } = require('@otplib/v12-adapter');
 const { decrypt } = require('../utils/encryption');
 const { adminTotpEnabled } = require('../middleware/adminAuth');
@@ -218,15 +219,6 @@ function normalizeString(value, max = 255) {
   return text.length > max ? text.slice(0, max) : text.slice(0, max);
 }
 
-function escapeHtml(value) {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 /**
  * ADMIN-B1 subject binding: a challenge may be issued for one specific
  * record (subjectType + subjectId, e.g. money_movement_approval / 5).
@@ -350,16 +342,24 @@ async function issueStepupChallenge({ actorUserId, actorEmail, actionType, amoun
   // Fail closed on delivery: a challenge nobody can read must not exist.
   let delivered = false;
   try {
+    // ADMIN-B1: name what the code authorizes (action, amount, and the
+    // subject record when bound) so the approver can tell which payout
+    // or approval they are proving, not just that a code exists.
+    // D-2722: branded code block with a real text part.
+    const authorizes = `This code authorizes: ${actionType} for ${amount} cents (${currency})`
+      + (subject ? ` on ${subject.subjectType} ${subject.subjectId}` : '')
+      + `. It expires in ${STEPUP_CODE_TTL_MINUTES} minutes. If you did not request this, ignore this email.`;
+    const rendered = renderOxSteedEmail({
+      eyebrow: 'OXSTEED SECURITY',
+      title: 'Your OxSteed verification code',
+      intro: authorizes,
+      codeBlocks: [{ label: 'Verification code', code }],
+    });
     const sent = await emailService.send({
       to: email,
       subject: 'Your OxSteed verification code',
-      // ADMIN-B1: name what the code authorizes (action, amount, and the
-      // subject record when bound) so the approver can tell which payout
-      // or approval they are proving, not just that a code exists.
-      html: `<p>Your OxSteed verification code is: <strong>${code}</strong></p>`
-        + `<p>This code authorizes: <strong>${escapeHtml(actionType)}</strong> for <strong>${amount} cents (${escapeHtml(currency)})</strong>`
-        + (subject ? ` on <strong>${escapeHtml(subject.subjectType)} ${escapeHtml(subject.subjectId)}</strong>` : '')
-        + `.</p><p>It expires in ${STEPUP_CODE_TTL_MINUTES} minutes. If you did not request this, ignore this email.</p>`,
+      html: rendered.html,
+      text: rendered.text,
     });
     delivered = Boolean(sent);
   } catch (error) {

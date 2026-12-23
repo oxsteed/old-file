@@ -17858,8 +17858,60 @@
     "countryHint": "Make rejyon sa a ak yon peyi pou li parèt sèlman pou afektasyon nan peyi sa a. Kite l Global pou ofri l toupatou."
   },
   "templateBehavior": {
-    "bestSetup": "Pi bon konfigirasyon pou mòd sa a",
-    "connectedFeatures": "Fonksyon OxSteed ki konekte"
+    "modes": {
+          "property_manager": {
+                "label": "Mòd jesyon pwopriyete",
+                "primaryCta": "Rapòte yon pwoblèm antretyen"
+          },
+          "trades_diagnostic": {
+                "label": "Mòd dyagnostik teknik",
+                "primaryCta": "Mande yon dyagnostik"
+          },
+          "field_service": {
+                "label": "Mòd sèvis sou plas",
+                "primaryCta": "Mande yon vizit"
+          },
+          "appointment_business": {
+                "label": "Mòd randevou",
+                "primaryCta": "Pran yon randevou"
+          },
+          "beauty_intake": {
+                "label": "Mòd akèy bote",
+                "primaryCta": "Kòmanse akèy bote a"
+          },
+          "continuity_intake": {
+                "label": "Mòd akèy kontinyite",
+                "primaryCta": "Kòmanse akèy gide a"
+          },
+          "event": {
+                "label": "Mòd evènman",
+                "primaryCta": "Planifye evènman ou"
+          },
+          "showroom": {
+                "label": "Mòd sal ekspozisyon",
+                "primaryCta": "Rezève yon tès kondwi"
+          },
+          "creative_intake": {
+                "label": "Mòd pwojè kreyatif",
+                "primaryCta": "Kòmanse dekouvèt kreyatif la"
+          },
+          "professional_intake": {
+                "label": "Mòd angajman pwofesyonèl",
+                "primaryCta": "Kòmanse akèy angajman an"
+          },
+          "portfolio_business": {
+                "label": "Mòd pòtfolyo",
+                "primaryCta": "Mande yon konsiltasyon"
+          },
+          "tool_rental": {
+                "label": "Mòd lokasyon zouti",
+                "primaryCta": "Gade zouti ou ka lwe"
+          },
+          "service_business": {
+                "label": "Mòd biznis sèvis",
+                "primaryCta": "Rezève sèvis"
+          }
+    }
   },
   "profileTemplates": {
     "popular": "Popilè",

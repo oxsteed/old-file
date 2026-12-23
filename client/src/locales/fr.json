@@ -17858,8 +17858,60 @@
     "countryHint": "Étiquetez cette région avec un pays pour qu’elle n’apparaisse que pour les affectations de ce pays. Laissez Global pour la proposer partout."
   },
   "templateBehavior": {
-    "bestSetup": "Configuration recommandée pour ce mode",
-    "connectedFeatures": "Fonctionnalités OxSteed connectées"
+    "modes": {
+          "property_manager": {
+                "label": "Mode gestion immobilière",
+                "primaryCta": "Signaler un problème d’entretien"
+          },
+          "trades_diagnostic": {
+                "label": "Mode diagnostic technique",
+                "primaryCta": "Demander un diagnostic"
+          },
+          "field_service": {
+                "label": "Mode service sur site",
+                "primaryCta": "Demander une visite"
+          },
+          "appointment_business": {
+                "label": "Mode rendez-vous",
+                "primaryCta": "Prendre rendez-vous"
+          },
+          "beauty_intake": {
+                "label": "Mode accueil beauté",
+                "primaryCta": "Commencer l’accueil beauté"
+          },
+          "continuity_intake": {
+                "label": "Mode accueil continu",
+                "primaryCta": "Commencer l’accueil guidé"
+          },
+          "event": {
+                "label": "Mode événement",
+                "primaryCta": "Planifiez votre événement"
+          },
+          "showroom": {
+                "label": "Mode showroom",
+                "primaryCta": "Réserver un essai"
+          },
+          "creative_intake": {
+                "label": "Mode projet créatif",
+                "primaryCta": "Commencer la découverte créative"
+          },
+          "professional_intake": {
+                "label": "Mode mission professionnelle",
+                "primaryCta": "Commencer l’accueil de mission"
+          },
+          "portfolio_business": {
+                "label": "Mode portfolio",
+                "primaryCta": "Demander une consultation"
+          },
+          "tool_rental": {
+                "label": "Mode location d’outils",
+                "primaryCta": "Parcourir les outils à louer"
+          },
+          "service_business": {
+                "label": "Mode entreprise de services",
+                "primaryCta": "Réserver un service"
+          }
+    }
   },
   "profileTemplates": {
     "popular": "Populaire",

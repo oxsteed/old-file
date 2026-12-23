@@ -747,6 +747,14 @@ button.ox-chip{min-height:44px}
   animation: ox-shimmer 1.5s ease-in-out infinite;
   border-radius: var(--radius-md);
 }
+@media (prefers-reduced-motion: reduce) {
+  .ox-skeleton { animation: none; }
+}
+.ox-skeleton-line { height: 1rem; margin-block-end: 10px; }
+.ox-skeleton-line--last { inline-size: 62%; margin-block-end: 0; }
+.ox-skeleton-line--name { inline-size: 46%; margin-block-end: 0; }
+.ox-skeleton-line--preview { height: 0.75rem; inline-size: 78%; margin-block-start: 8px; margin-block-end: 0; }
+.ox-skeleton-avatar { width: 2.75rem; height: 2.75rem; flex: none; border-radius: 9999px; }
 
 /* ═══════════════════════════════════════════════════════════════
    Spinner

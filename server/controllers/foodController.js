@@ -18,6 +18,7 @@ const notificationService = require('../services/notificationService');
 const smsNotificationService = require('../services/smsNotificationService');
 const { notifyRefundIssued } = require('../services/refundNotification');
 const emailService = require('../services/emailService');
+const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { maskEmail } = require('../utils/directQuote');
 const { sanitizeMessage } = require('../utils/messageSanitizer');
 const { ensureBusinessConversation, mirrorMessage } = require('../services/businessConversationSync');
@@ -2331,15 +2332,19 @@ async function notifyFoodOrderReady(order, restaurant) {
       // Review P3-844: emailService.send throws on provider failure but
       // returns null when no provider is configured. A null result must fail
       // loud into the non-blocking catch below, never log as "sent".
+      // D-2722: guest food mail uses the branded layout; the dark
+      // checkoutCompletionHtml document remains only as the web
+      // completion page, never as email.
+      const guestRendered = renderOxSteedEmail({
+        title,
+        intro: body,
+        cta: { label: 'Track your order', url: trackUrl },
+      });
       const emailResult = await emailService.send({
         to: order.guest_email,
         subject: `${title} ${queue}`.trim(),
-        html: checkoutCompletionHtml({
-          title,
-          detail: body,
-          actionLabel: 'Track your order',
-          actionHref: trackUrl,
-        }),
+        html: guestRendered.html,
+        text: guestRendered.text,
       });
       if (!emailResult) {
         throw new Error('Email provider not configured - guest order notification not sent');
