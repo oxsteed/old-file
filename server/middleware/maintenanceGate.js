@@ -14,7 +14,7 @@ const { isMaintenanceMode, areNewUserRegistrationsEnabled } = require('../servic
 const EXEMPT_PATHS = new Set(['/health', '/healthz', '/ready', '/api/ready', '/readyz', '/api/health', '/api/health/deep',
   // Exact status probe paths (status-only) for the independent status Worker.
   '/api/health/probes/payments', '/api/health/probes/credit', '/api/health/probes/verify',
-  '/api/health/probes/search-maps', '/api/health/probes/database']);
+  '/api/health/probes/search-maps', '/api/health/probes/database', '/api/health/probes/disk']);
 const ADMIN_API_PREFIX = '/api/admin/';
 // The admin SPA itself must stay reachable during maintenance, otherwise no
 // operator could load the UI to turn the flag back off (the admin API alone

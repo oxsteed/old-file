@@ -737,6 +737,9 @@ async function createPaymentIntentLocked(req, res) {
         discountCents,
         currencyCode: 'USD',
         bonusPaidMinor,
+        totalCents: total,
+        creditPaidMinor,
+        chargeTotalMinor: chargeTotal,
       });
     } catch (previewErr) {
       logger.warn('[checkout] cashback intent preview failed', { error: previewErr.message });
@@ -864,8 +867,11 @@ async function createPaymentIntentLocked(req, res) {
         amount: chargeTotal,
         currency: 'usd',
         receipt_email: receiptEmail || undefined,
-        // Wallets are offered only when actually configured; the
-        // client advertises card only until then (honest methods).
+        // Card includes Apple Pay / Google Pay through Express
+        // Checkout (batch C, same wiring as food). The client
+        // renders a wallet button only when Stripe reports one
+        // available; the amount is this server recompute, and
+        // confirm re-verifies it against the order ledger.
         payment_method_types: ['card'],
         metadata: {
           cartId: cartId.toString(),
@@ -1268,6 +1274,20 @@ async function confirmPayment(req, res) {
     const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
 
     const expectedAmount = Number(storedTransaction.amount_cents);
+    // Batch C ledger equality: the stored charge must equal the
+    // order ledger recompute (total - Bonus - par Credit). A drift
+    // between intent, transaction row and order fails closed
+    // before any paid transition, wallet or card alike.
+    const ledgerChargeTotal = Math.max(0,
+      (Number(order.rows[0].total_cents) || 0)
+      - Math.max(0, Number(order.rows[0].bonus_paid_minor) || 0)
+      - Math.max(0, Number(order.rows[0].credit_paid_minor) || 0));
+    if (expectedAmount !== ledgerChargeTotal) {
+      logger.warn('Checkout ledger mismatch during confirmation', {
+        orderId, paymentIntentId, expectedAmount, ledgerChargeTotal,
+      });
+      return sendError(res, 409, 'Payment does not match this order', 'checkout_ledger_mismatch');
+    }
     const paidAmount = Number(paymentIntent.amount_received || paymentIntent.amount || 0);
     const expectedCurrency = String(storedTransaction.currency || 'usd').toLowerCase();
     const actualCurrency = String(paymentIntent.currency || '').toLowerCase();

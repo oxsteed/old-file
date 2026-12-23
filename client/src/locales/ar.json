@@ -20502,6 +20502,9 @@
     "recordPaymentSubtitle": "سجل فقط دفعا قمت به بالفعل خارج الدفع بالبطاقة.",
     "cartCheckout": "الدفع",
     "cardPayTitle": "الدفع بالبطاقة عبر الإنترنت",
+    "expressPayTitle": "الدفع السريع",
+    "expressPayOrCard": "أو ادفع بالبطاقة",
+    "expressPayFailed": "تعذر إكمال الدفع السريع. سلة التسوق لم تتغير؛ ادفع بالبطاقة بدلاً من ذلك.",
     "cardPayBody": "ادفع هذه السلة بالبطاقة عبر Stripe. قد يختلف المجموع المؤكد لدى مزود الدفع عن مجموع الجلسة إذا تغير الشحن أو الخصومات أو الأسعار.",
     "cardPayStart": "المتابعة إلى الدفع الآمن · {{total}}",
     "cardPayPreparing": "جارٍ تجهيز الدفع بالبطاقة…",
@@ -37178,6 +37181,8 @@
     "checkVerifyDesc": "تهيئة التحقق من الهوية",
     "checkSearchLabel": "البحث والخرائط",
     "checkSearchDesc": "بيانات البحث وتهيئة الخرائط",
+    "checkDiskLabel": "سعة القرص",
+    "checkDiskDesc": "استخدام قرص الخادم، تحذير عند 70 بالمئة وحرج عند 85 بالمئة",
     "poweredBy": "بدعم من OxSteed Network"
   },
   "directAdminPortal": {

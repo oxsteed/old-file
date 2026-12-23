@@ -17,7 +17,7 @@
 const { evaluateStripeKeyReadiness } = require('./stripeKeyReadiness');
 
 const PROBE_COMPONENTS = Object.freeze([
-  'payments', 'credit', 'verify', 'search-maps', 'database',
+  'payments', 'credit', 'verify', 'search-maps', 'database', 'disk',
 ]);
 
 const PROBE_PATHS = Object.freeze(
@@ -100,9 +100,23 @@ async function probeComponentStatus(componentId, { pool, env = process.env, redi
           && configured(env, 'AWS_LOCATION_SECRET_ACCESS_KEY'));
       return maps ? 'ok' : 'degraded';
     }
+    case 'disk': {
+      // 70% warning degrades, 85% critical is a major alert;
+      // unmeasurable disk is unknown, never ok.
+      const { checkDisk } = require('./diskHealth');
+      const disk = await checkDisk({ env });
+      return disk.status;
+    }
     case 'database': {
       // Component is "Database and cache": claim both or degrade.
+      // Batch C: also prove applied migrations match this release.
       if (!(await dbOk(pool, 'SELECT 1'))) return 'degraded';
+      try {
+        const { migrationStatus } = require('./readinessService');
+        const migrations = await withTimeout(
+          Promise.resolve(migrationStatus(pool)).then((m) => m.ok, () => false));
+        if (!migrations) return 'degraded';
+      } catch { return 'degraded'; }
       return (await cacheOk(env, redisClient)) ? 'ok' : 'degraded';
     }
     default:

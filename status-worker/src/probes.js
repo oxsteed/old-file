@@ -22,6 +22,7 @@ export async function probeHttp(url, { fetchFn = fetch, timeoutMs = 8000, expect
     // never inflated into a major outage.
     if (ps === 'unknown') return { ok: false, rawState: 'unknown', latencyMs };
     if (ps === 'degraded') return { ok: false, rawState: 'degraded', latencyMs };
+    if (ps === 'critical') return { ok: false, rawState: 'major_outage', latencyMs };
     if (!res.ok) return { ok: false, rawState: res.status >= 500 ? 'major_outage' : 'degraded', latencyMs };
     if (ps && !['ok', 'healthy', 'operational', 'up'].includes(ps)) return { ok: false, rawState: 'major_outage', latencyMs };
     if (expect && !text.includes(expect)) return { ok: false, rawState: 'degraded', latencyMs };
