@@ -193,4 +193,19 @@ test('career, credit apply, direct admin sections fail named (D-3010..D-3012)', 
   assert.match(direct, /safeBlocks\.length === 0 && !blocksError/);
   assert.match(direct, /disabled=\{saving \|\| detailError\}/);
   assert.match(direct, /disabled=\{saving \|\| profileError\}/);
+test('business hub and profile: secondary reads fail named (D-3000..D-3001)', () => {
+  const hub = read('src/pages/BusinessHubPage.jsx');
+  const profile = read('src/pages/BusinessProfilePage.jsx');
+  for (const [name, source] of [['hub', hub], ['profile', profile]]) {
+    assert.doesNotMatch(source, /\.catch\(\(\) => \{\}\)/, name);
+    assert.doesNotMatch(source, /\.catch\(\(\) => \[\]\)/, name);
+    assert.match(source, /SectionLoadError/, name);
+  }
+  assert.match(hub, /teamSectionErrors/);
+  assert.match(hub, /managedListError/);
+  // Post-mutation refresh failure keeps stale tokens/codes, flags error.
+  assert.match(hub, /tokens: true/);
+  assert.match(hub, /codes: true/);
+  assert.match(profile, /opsSectionError/);
+  assert.match(profile, /setOpsSectionError\(true\)/);
 });
