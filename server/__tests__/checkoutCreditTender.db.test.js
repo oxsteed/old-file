@@ -220,4 +220,150 @@ describeDatabase('marketplace credit tender lifecycle', () => {
     expect(order.status).toBe('refunded');
     expect((await wallet(f.buyerId)).balance).toBe(100000);
   });
+
+  test('multi-seller allocations hold, capture, refund per seller and reconcile', async () => {
+    const f1 = await fixture();
+    const f2 = await fixture();
+    const subordersSvc = require('../services/marketplaceSuborders');
+    const orderId = await createOrder(f1.buyerId, 20000);
+    // Parent totals in createOrder: total=subtotal=credit=20000.
+    await withTransaction(pool, async (client) => {
+      const plan = subordersSvc.planSuborders({
+        lines: [
+          { sellerBusinessId: f1.businessId, sellerOwnerId: f1.ownerId, quantity: 1, unit_price_cents: 12000 },
+          { sellerBusinessId: f2.businessId, sellerOwnerId: f2.ownerId, quantity: 1, unit_price_cents: 8000 },
+        ],
+        subtotalCents: 20000, creditPaidMinor: 20000,
+      });
+      await subordersSvc.createSubordersInTransaction(client, { orderId, plan });
+    });
+    const seller1Before = await partnerBalance(f1.partnerId);
+    const seller2Before = await partnerBalance(f2.partnerId);
+    await tender.holdCreditAllocations({
+      userId: f1.buyerId, orderId,
+      allocations: [
+        { sellerBusinessId: f1.businessId, amountMinor: 12000 },
+        { sellerBusinessId: f2.businessId, amountMinor: 8000 },
+      ],
+    });
+    let w = await wallet(f1.buyerId);
+    expect(w).toEqual({ balance: 100000, reserved: 20000 });
+    expect(await partnerBalance(f1.partnerId)).toBe(seller1Before);
+    expect(await partnerBalance(f2.partnerId)).toBe(seller2Before);
+
+    await withTransaction(pool, async (client) => {
+      await client.query(
+        "UPDATE marketplace_orders SET status = 'paid' WHERE id = $1", [orderId]);
+      await tender.captureCreditTenderInTransaction(client, {
+        orderId, amountMinor: 20000,
+      });
+      const reconciliation = await subordersSvc.reconcileOrderAllocations(client, orderId);
+      expect(reconciliation.discrepancies).toEqual([]);
+      expect(reconciliation.children).toHaveLength(2);
+      expect(reconciliation.children.every((c) => c.status === 'paid')).toBe(true);
+    });
+    w = await wallet(f1.buyerId);
+    expect(w).toEqual({ balance: 80000, reserved: 0 });
+    expect(await partnerBalance(f1.partnerId)).toBe(seller1Before + 12000);
+    expect(await partnerBalance(f2.partnerId)).toBe(seller2Before + 8000);
+
+    // Half refund: each seller funds their own share (6000/4000).
+    await tender.restoreCreditTender({
+      orderId, creditPaidMinor: 20000, targetMinor: 10000, reason: 'test_multi_partial',
+    });
+    expect((await wallet(f1.buyerId)).balance).toBe(90000);
+    expect(await partnerBalance(f1.partnerId)).toBe(seller1Before + 6000);
+    expect(await partnerBalance(f2.partnerId)).toBe(seller2Before + 4000);
+    await tender.restoreCreditTender({
+      orderId, creditPaidMinor: 20000, targetMinor: 10000, reason: 'test_multi_partial',
+    });
+    expect((await wallet(f1.buyerId)).balance).toBe(90000);
+    await tender.restoreCreditTender({
+      orderId, creditPaidMinor: 20000, reason: 'test_multi_full',
+    });
+    expect((await wallet(f1.buyerId)).balance).toBe(100000);
+    expect(await partnerBalance(f1.partnerId)).toBe(seller1Before);
+    expect(await partnerBalance(f2.partnerId)).toBe(seller2Before);
+    const reconciliation = await subordersSvc.reconcileOrderAllocations(pool, orderId);
+    expect(reconciliation.discrepancies).toEqual([]);
+    expect(reconciliation.allocations.every((a) => a.status === 'refunded')).toBe(true);
+  });
+
+  test('manual payment creates a full not-guaranteed order; duplicate proof refused', async () => {
+    const f = await fixture();
+    const manualSvc = require('../services/marketplaceManualOrder');
+    const { rows: [product] } = await pool.query(
+      `INSERT INTO marketplace_products (name, price_cents, quantity_available, reserved_quantity, source_business_id)
+       VALUES ($1, 5000, 3, 0, $2) RETURNING id`,
+      [`Manual widget ${f.suffix}`, f.businessId]);
+    const { rows: [cart] } = await pool.query(
+      'INSERT INTO shopping_carts (helper_id) VALUES ($1) RETURNING id', [f.buyerId]);
+    async function paymentRequest(key) {
+      const { rows: [row] } = await pool.query(
+        `INSERT INTO main_app_payment_requests
+           (requester_id, payer_id, payee_id, business_id, source_type, source_id,
+            amount_cents, currency_code, status, settlement_mode, external_provider,
+            idempotency_key, metadata)
+         VALUES ($1,$1,$2,$3,'other',$4,5000,'USD','requested','manual_direct',
+                 'bank_transfer',$5,'{}'::jsonb) RETURNING *`,
+        [f.buyerId, f.ownerId, f.businessId, String(cart.id), key]);
+      return row;
+    }
+    const priced = {
+      fulfillment: { method: 'pickup', shippingAddress: {} },
+      subtotalCents: 5000, taxCents: 0, shippingCents: 0, totalCents: 5000,
+      lines: [{
+        productId: product.id, quantity: 1, unitPriceCents: 5000,
+        totalPriceCents: 5000, sellerBusinessId: f.businessId,
+        sellerOwnerId: f.ownerId,
+      }],
+    };
+    const request = await paymentRequest(`manual-db-${f.suffix}-1`);
+    const manual = await withTransaction(pool, (client) =>
+      manualSvc.createManualOrderInTransaction(client, {
+        paymentRequest: request, userId: f.buyerId, priced,
+        provider: 'bank_transfer', confirmationCode: `CONF-${f.suffix}`,
+        proofLink: `https://files.example.com/proof/${f.suffix}?sig=1`,
+      }));
+    expect(manual.guarantee_status).toBe('not_guaranteed');
+    expect(manual.status).toBe('pending_confirmation');
+    const { rows: [order] } = await pool.query(
+      'SELECT status, payment_method, total_cents FROM marketplace_orders WHERE id = $1',
+      [manual.order_id]);
+    expect(order).toMatchObject({
+      status: 'pending', payment_method: 'manual_direct', total_cents: '5000',
+    });
+    const { rows: children } = await pool.query(
+      'SELECT * FROM marketplace_suborders WHERE order_id = $1', [manual.order_id]);
+    expect(children).toHaveLength(1);
+    expect(Number(children[0].manual_paid_minor)).toBe(5000);
+    const { rows: [stock] } = await pool.query(
+      'SELECT quantity_available, reserved_quantity FROM marketplace_products WHERE id = $1',
+      [product.id]);
+    expect(Number(stock.reserved_quantity)).toBe(1);
+
+    // Same proof (rotated signature) cannot back a second order.
+    const dupeRequest = await paymentRequest(`manual-db-${f.suffix}-2`);
+    await expect(withTransaction(pool, (client) =>
+      manualSvc.createManualOrderInTransaction(client, {
+        paymentRequest: dupeRequest, userId: f.buyerId, priced,
+        provider: 'bank_transfer', confirmationCode: null,
+        proofLink: `https://files.example.com/proof/${f.suffix}?sig=2`,
+      }))).rejects.toMatchObject({ code: 'checkout_manual_duplicate_proof' });
+
+    // Seller confirmation pays the parent and commits stock.
+    const confirmed = await withTransaction(pool, (client) =>
+      manualSvc.confirmManualOrderInTransaction(client, {
+        paymentRequest: request, actorUserId: f.ownerId,
+      }));
+    expect(confirmed.status).toBe('confirmed');
+    const { rows: [paidOrder] } = await pool.query(
+      'SELECT status FROM marketplace_orders WHERE id = $1', [manual.order_id]);
+    expect(paidOrder.status).toBe('paid');
+    const { rows: [stockAfter] } = await pool.query(
+      'SELECT quantity_available, reserved_quantity FROM marketplace_products WHERE id = $1',
+      [product.id]);
+    expect(Number(stockAfter.quantity_available)).toBe(2);
+    expect(Number(stockAfter.reserved_quantity)).toBe(0);
+  });
 });

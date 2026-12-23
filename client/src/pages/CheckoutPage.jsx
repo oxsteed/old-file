@@ -905,6 +905,7 @@ function CheckoutPageContent() {
                       <details className="ox-checkout__manual">
                         <summary>{t('checkout.manualSummary')}</summary>
                         <div className="warn">{t('checkout.manualWarning')}</div>
+                        <p className="ox-checkout__muted">{t('checkout.manualNotGuaranteed')}</p>
                         <button
                           type="button"
                           className="ox-checkout__ghost"
@@ -1102,6 +1103,11 @@ function CheckoutPageContent() {
                         {creditAvailableMinor > 0 ? (
                           <>
                             <p>{t('checkout.creditTenderAvailable', { amount: money(creditAvailableMinor) })}</p>
+                            {(orderDetails?.credit_tender?.seller_business_ids?.length || 0) > 1 && (
+                              <p>{t('checkout.multiSellerCredit', {
+                                count: orderDetails.credit_tender.seller_business_ids.length,
+                              })}</p>
+                            )}
                             <label>
                               <input type="checkbox" checked={credit.useCredit} disabled={cardPaying || cardConfirmed}
                                 onChange={(e) => edit({ credit: { useCredit: e.target.checked } })} data-track-private />

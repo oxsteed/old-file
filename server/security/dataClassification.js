@@ -101,6 +101,10 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  // Batch B manual order: closed provider enum code chosen from the
+  // record modal (cash/bank_transfer/mobile_money/payment_link/other);
+  // no account identifier or user content is stored in this column.
+  'public.marketplace_manual_payments.provider': ['O1', 'plaintext-justified', 'Closed outside-payment provider enum code; carries no account identifier or user content.'],
   // Checkout tax batch A (2026-12-23): operational money/tax records,
   // no user content. tax_snapshot holds amounts, jurisdiction, rate,
   // and funding-source enums from checkoutTaxEngine only.

@@ -462,6 +462,26 @@ function OrderDetailsPageContent() {
                 </div>
               </section>
 
+              {Array.isArray(order.suborders) && order.suborders.length > 0 && (
+                <section className="order-details-card">
+                  <div className="order-details-card-head"><div><p className="order-details-card-kicker">{t('orders.subordersTitle')}</p><h2>{t('orders.subordersTitle')}</h2></div><span>{order.suborders.length}</span></div>
+                  <div className="order-details-lines">
+                    {order.suborders.map((sub) => (
+                      <DetailLine key={sub.id} icon={Package} label={sub.seller_business_name || t('orders.suborderSeller')}>
+                        {formatCents(sub.total_cents, currencyOptions)}
+                        {Number(sub.credit_paid_minor) > 0
+                          ? ` · ${t('orders.creditAllocation')}: ${formatCents(sub.credit_paid_minor, currencyOptions)}`
+                          : ''}
+                        {` · ${statusText(sub.status, t)}`}
+                      </DetailLine>
+                    ))}
+                    {order.manual_payment && (
+                      <p role="note">{t('orders.manualNotGuaranteed')}</p>
+                    )}
+                  </div>
+                </section>
+              )}
+
               {isFoodOrder && String(order.status || '').toLowerCase() === 'completed' && (
                 <section className="order-details-card">
                   <div className="order-details-card-head"><div><p className="order-details-card-kicker">{t('orders.review')}</p><h2>{reviewDone ? t('orders.reviewDone') : t('orders.reviewTitle')}</h2></div></div>

@@ -41,6 +41,7 @@ async function runMarketplacePendingOrderExpiry({ stripe = null } = {}) {
       const { rows } = await pool.query(
         `SELECT id FROM marketplace_orders
           WHERE status = 'pending'
+            AND COALESCE(payment_method, '') <> 'manual_direct'
             AND created_at < NOW() - ($1 || ' minutes')::interval
           ORDER BY created_at ASC
           LIMIT $2`,
@@ -136,6 +137,11 @@ async function runManualProofPromoExpiry() {
       if (!updated.length) return false;
       await require('../services/manualProofPromoService').releaseManualProofPromo(client, {
         paymentRequest: updated[0], actorUserId: null });
+      // Full manual order expires with its record: parent cancels,
+      // reserved stock releases, proof fingerprint frees.
+      await require('../services/marketplaceManualOrder')
+        .cancelManualOrderInTransaction(client, {
+          paymentRequest: updated[0], status: 'expired' });
       await client.query(
         `INSERT INTO main_app_payment_request_events
            (payment_request_id, actor_user_id, event_type, details)
