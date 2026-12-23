@@ -4,6 +4,7 @@ import { ArrowLeft, RefreshCw, Truck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
+import SectionLoadError from '../components/SectionLoadError';
 import DeliveryTrackingCard from '../components/delivery/DeliveryTrackingCard';
 import DriverTrackingControls from '../components/delivery/DriverTrackingControls';
 // Group 9 Slice G (items 496/497): the offline task checklist with
@@ -107,11 +108,15 @@ export default function DeliveryDetailPage() {
   // Group 9 Slice F (items 488/489/494): the exception summary, the
   // authorized document list, and the disputes for this job. Each
   // read is participant-only server-side; a marketplace driver
-  // previewing an offer gets none of them, so failures resolve to
-  // empty and the sections stay hidden.
+  // previewing an offer is not fetched for at all, and a participant
+  // failure is named per section instead of resolving to empty.
   const [exceptions, setExceptions] = useState(null);
   const [documents, setDocuments] = useState([]);
   const [disputes, setDisputes] = useState([]);
+  // Section honesty (D-3051): participant secondary reads settle
+  // independently. Failure is named through SectionLoadError with
+  // retry, stale rows stay, and no failure renders as empty.
+  const [sectionErrors, setSectionErrors] = useState({});
   const [disputeOpen, setDisputeOpen] = useState(false);
   const [disputeSubject, setDisputeSubject] = useState('payout_amount');
   const [disputeDescription, setDisputeDescription] = useState('');
@@ -150,15 +155,30 @@ export default function DeliveryDetailPage() {
       const response = await getDelivery(id);
       if (sequence !== requestSequence.current) return null;
       setData(response); setDenied(false); setError('');
-      const [exceptionResponse, documentResponse, disputeResponse] = await Promise.all([
-        getJobExceptions(id).catch(() => null),
-        listJobDocuments(id).catch(() => null),
-        listJobDisputes(id).catch(() => null),
+      const responseJob = response.job || {};
+      const responseParticipant = (Boolean(user?.id)
+        && String(responseJob.customer_user_id) === String(user.id))
+        || responseJob.is_assigned_operator === true;
+      if (!responseParticipant) {
+        setExceptions(null); setDocuments([]); setDisputes([]); setSectionErrors({});
+        return response.job || null;
+      }
+      const [exceptionResult, documentResult, disputeResult] = await Promise.allSettled([
+        getJobExceptions(id), listJobDocuments(id), listJobDisputes(id),
       ]);
       if (sequence !== requestSequence.current) return null;
-      setExceptions(exceptionResponse);
-      setDocuments(Array.isArray(documentResponse?.documents) ? documentResponse.documents : []);
-      setDisputes(Array.isArray(disputeResponse?.disputes) ? disputeResponse.disputes : []);
+      const nextErrors = {};
+      if (exceptionResult.status === 'fulfilled') setExceptions(exceptionResult.value);
+      else nextErrors.exceptions = true;
+      if (documentResult.status === 'fulfilled') {
+        setDocuments(Array.isArray(documentResult.value?.documents)
+          ? documentResult.value.documents : []);
+      } else nextErrors.documents = true;
+      if (disputeResult.status === 'fulfilled') {
+        setDisputes(Array.isArray(disputeResult.value?.disputes)
+          ? disputeResult.value.disputes : []);
+      } else nextErrors.disputes = true;
+      setSectionErrors(nextErrors);
       return response.job || null;
     } catch (failure) {
       if (sequence !== requestSequence.current) return null;
@@ -173,10 +193,10 @@ export default function DeliveryDetailPage() {
       }
       return null;
     } finally { if (sequence === requestSequence.current) setLoading(false); }
-  }, [id, t]);
+  }, [id, t, user?.id]);
 
   useEffect(() => {
-    setData(null); setPin(''); setProofValue(''); setReason(''); setNotice(''); setDeclineOpen(false);
+    setData(null); setExceptions(null); setDocuments([]); setDisputes([]); setSectionErrors({}); setPin(''); setProofValue(''); setReason(''); setNotice(''); setDeclineOpen(false);
     uploaded.current = null;
     load();
     return () => { requestSequence.current += 1; };
@@ -491,17 +511,18 @@ export default function DeliveryDetailPage() {
       {/* Group 9 Slice F (item 488): the per-shipment exception
         summary — every issue, delay, failed attempt, and return for
         this shipment in one timeline, read from the existing stores. */}
-      {participant && exceptions && (
+      {participant && (exceptions || sectionErrors.exceptions) && (
         <section className="delivery-panel"><h2>{t('delivery.detail.exceptionsTitle')}</h2>
-          <p>{t('delivery.detail.exceptionsOpenCount', { count: exceptions.openCount || 0 })}</p>
+          {sectionErrors.exceptions && <SectionLoadError onRetry={load} />}
+          {exceptions && <p>{t('delivery.detail.exceptionsOpenCount', { count: exceptions.openCount || 0 })}</p>}
           {/* Group 9 partials Wave 2 Batch O (470/475, G9-A7, D-547):
             once ops has acked the exception (no open issues left) a
             failed job the driver still holds can be resumed by the
             driver. Ops still resolves; this button only appears after
             the ack, and the server refuses it while anything is open. */}
-          {isAssigned && exceptions.resumeAvailable && <p><button type="button" className="delivery-button delivery-button--primary" disabled={busy} onClick={() => act(() => resumeDeliveryJob(id), 'delivery.detail.resumed', 'delivery.errors.resume')} data-track="ui.4c1e141977.38">{t('delivery.detail.resumeDelivery')}</button></p>}
-          {!exceptions.events?.length && <p>{t('delivery.detail.exceptionsEmpty')}</p>}
-          <ol className="delivery-timeline">{(exceptions.events || []).map((event) => <li key={event.id}><span className="delivery-timeline__dot" /><div>
+          {isAssigned && exceptions?.resumeAvailable && <p><button type="button" className="delivery-button delivery-button--primary" disabled={busy} onClick={() => act(() => resumeDeliveryJob(id), 'delivery.detail.resumed', 'delivery.errors.resume')} data-track="ui.4c1e141977.38">{t('delivery.detail.resumeDelivery')}</button></p>}
+          {exceptions && !exceptions.events?.length && !sectionErrors.exceptions && <p>{t('delivery.detail.exceptionsEmpty')}</p>}
+          <ol className="delivery-timeline">{(exceptions?.events || []).map((event) => <li key={event.id}><span className="delivery-timeline__dot" /><div>
             <strong>{t(`delivery.detail.exceptionKinds.${event.kind}`)}{event.code ? ` · ${label('ui.issueCodes', event.code)}` : ''}</strong>
             {event.at && <time dateTime={event.at}>{date(event.at)}</time>}
             {event.description && <p>{event.description}</p>}
@@ -528,7 +549,8 @@ export default function DeliveryDetailPage() {
         (PIN or recipient confirmation) is named, not linked. */}
       {participant && (
         <section className="delivery-panel"><h2>{t('delivery.detail.documentsTitle')}</h2>
-          {!documents.length && <p>{t('delivery.detail.documentsEmpty')}</p>}
+          {sectionErrors.documents && <SectionLoadError onRetry={load} />}
+          {!documents.length && !sectionErrors.documents && <p>{t('delivery.detail.documentsEmpty')}</p>}
           <div className="delivery-extra-list">{documents.map((document) => <div key={`${document.kind}-${document.id}`}>
             <span>{document.kind === 'proof' ? t('delivery.detail.documentProof', { type: label('proofTypes', document.proofType) }) : t('delivery.detail.documentItemPhoto')}</span>
             <small>{date(document.createdAt)}{document.verificationStatus ? ` · ${label('ui.proofStates', document.verificationStatus)}` : ''}</small>
@@ -644,10 +666,11 @@ export default function DeliveryDetailPage() {
         about the payout amount, the assignment facts, or a rating,
         and follows the dispute status here. Resolving a dispute never
         moves money by itself. */}
-      {participant && (disputes.length > 0 || (isAssigned && ['delivered', 'returned'].includes(job.status))) && (
+      {participant && (disputes.length > 0 || sectionErrors.disputes || (isAssigned && ['delivered', 'returned'].includes(job.status))) && (
         <section className="delivery-panel"><h2>{t('delivery.detail.disputeTitle')}</h2><p>{t('delivery.detail.disputeSubtitle')}</p>
+          {sectionErrors.disputes && <SectionLoadError onRetry={load} />}
           {disputes.map((dispute) => <p key={dispute.id}>{t(`delivery.detail.disputeSubjects.${dispute.subject}`)} · {t(`delivery.detail.disputeStatuses.${dispute.status}`)} · {dispute.description}{dispute.resolution ? ` · ${dispute.resolution}` : ''}</p>)}
-          {!disputes.length && <p>{t('delivery.detail.disputeEmpty')}</p>}
+          {!disputes.length && !sectionErrors.disputes && <p>{t('delivery.detail.disputeEmpty')}</p>}
           {isAssigned && ['delivered', 'returned'].includes(job.status) && !disputeOpen && <button type="button" className="delivery-button delivery-button--secondary" disabled={busy} onClick={() => setDisputeOpen(true)} data-track="ui.4c1e141977.34">{t('delivery.detail.disputeSubmit')}</button>}
           {isAssigned && ['delivered', 'returned'].includes(job.status) && disputeOpen && <form onSubmit={(event) => { event.preventDefault(); act(async () => { await createDeliveryDispute(id, { subject: disputeSubject, description: disputeDescription }); setDisputeDescription(''); setDisputeOpen(false); }, 'delivery.detail.disputeSubmitted', 'delivery.errors.issue'); }} data-track="ui.4c1e141977.35"><fieldset className="delivery-form-fields" disabled={busy}>
             <label className="delivery-field">{t('delivery.detail.disputeSubject')}<select className="delivery-input" value={disputeSubject} onChange={(event) => setDisputeSubject(event.target.value)}>{DISPUTE_SUBJECTS.map((subject) => <option key={subject} value={subject}>{t(`delivery.detail.disputeSubjects.${subject}`)}</option>)}</select></label>
