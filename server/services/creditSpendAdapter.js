@@ -49,6 +49,7 @@ const SURFACE_MODES = Object.freeze({
   consulting: 'debit',
   invoices: 'debit',
   rentals: 'debit',
+  products: 'debit', // D-3166 marketplace checkout main Credit tender
   // Logistics buyer installments: immediate debit per confirmed installment.
   logistics: 'debit',
 });

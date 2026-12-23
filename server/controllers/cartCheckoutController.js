@@ -170,12 +170,19 @@ async function getCheckoutSession(req, res) {
     }
 
     const pickup = buildPickupLocations(items.rows);
+    let creditTender = null;
+    try {
+      const q = await require('../services/marketplaceCreditTender').quoteCreditTender({
+        userId, items: items.rows, totalMinor: total, body: {} });
+      creditTender = { available_minor: q.availableMinor, eligible: q.eligible, currency_code: 'USD' };
+    } catch (_) { creditTender = null; }
     res.json({
       success: true,
       data: {
         cartId,
         pickupLocations: pickup.locations,
         pickupAvailable: pickup.pickupAvailable,
+        credit_tender: creditTender,
         cashback_preview: cashbackPreview,
         bonus_tender: bonusTender,
         // Carts are USD-only today; the currency rides with the amounts
@@ -264,6 +271,7 @@ async function createPaymentIntent(req, res) {
   let order = null;
   let paymentIntent = null;
   let bonusSpentMinor = 0;
+  let creditSpentMinor = 0;
   try {
     const { cartId: bodyCartId, email, discountCode, referralLinkCode } = req.body;
     const fulfillment = parseFulfillment(req.body);
@@ -425,7 +433,24 @@ async function createPaymentIntent(req, res) {
         bonusPaidMinor = total > 50 ? total - 50 : 0;
       }
     }
-    const chargeTotal = total - bonusPaidMinor;
+    // D-3166 main Credit tender after Bonus, capped by balance and
+    // remainder; Stripe minimum rule mirrors bonus.
+    const creditTenderSvc = require('../services/marketplaceCreditTender');
+    let creditPaidMinor = 0;
+    let creditSellerBusinessId = null;
+    if (!req.isImpersonated) {
+      const cq = await creditTenderSvc.quoteCreditTender({
+        userId, items: items.rows, totalMinor: total - bonusPaidMinor, body: req.body });
+      creditPaidMinor = cq.creditMinor;
+      creditSellerBusinessId = cq.sellerBusinessId;
+      const afterCredit = total - bonusPaidMinor - creditPaidMinor;
+      if (afterCredit > 0 && afterCredit < 50) {
+        creditPaidMinor = Math.max(0, total - bonusPaidMinor - 50);
+      }
+    } else if (req.body?.useCredit) {
+      throw new AppError('Impersonated sessions cannot spend OxSteed Credit', 403, 'impersonation_blocked');
+    }
+    const chargeTotal = total - bonusPaidMinor - creditPaidMinor;
 
     // Cashback preview for the intent response (see session).
     let cashbackPreview = null;
@@ -448,7 +473,7 @@ async function createPaymentIntent(req, res) {
     const reuse = await withTransaction(pool, async (client) => {
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`marketplace-cart-checkout:${cartId}`]);
       const { rows } = await client.query(
-        `SELECT o.id, o.bonus_paid_minor, o.discount_cents, mt.payment_intent_id,
+        `SELECT o.id, o.bonus_paid_minor, o.credit_paid_minor, o.discount_cents, mt.payment_intent_id,
                 pr.code AS promo_code
            FROM marketplace_orders o
            JOIN marketplace_transactions mt ON mt.order_id = o.id
@@ -473,7 +498,8 @@ async function createPaymentIntent(req, res) {
       Math.max(0, Number(reuse.discount_cents) || 0) !== discountCents
       || String(reuse.promo_code || '').toUpperCase() !== String(promoFields.promoCode || '').toUpperCase());
     if (reuse && (reusePromoMismatch
-      || Math.max(0, Number(reuse.bonus_paid_minor) || 0) !== bonusPaidMinor)) {
+      || Math.max(0, Number(reuse.bonus_paid_minor) || 0) !== bonusPaidMinor
+      || Math.max(0, Number(reuse.credit_paid_minor) || 0) !== creditPaidMinor)) {
       // Tender/promo terms changed: retire the stale pending order,
       // restore its bonus, release its promo, mint a fresh intent.
       await cancelIntentVerified(reuse.payment_intent_id);
@@ -499,6 +525,10 @@ async function createPaymentIntent(req, res) {
           referenceType: 'marketplace_order', referenceId: String(reuse.id),
           reason: 'checkout_terms_changed',
         });
+      }
+      if (Math.max(0, Number(reuse.credit_paid_minor) || 0) > 0) {
+        await creditTenderSvc.restoreCreditTender({
+          orderId: reuse.id, amountMinor: Number(reuse.credit_paid_minor), reason: 'checkout_terms_changed' });
       }
     } else if (reuse) {
       // Encryption Phase 2 (spec 6.5): the client secret is never
@@ -565,6 +595,10 @@ async function createPaymentIntent(req, res) {
             reason: 'checkout_intent_unusable',
           });
         }
+        if (retired && Math.max(0, Number(reuse.credit_paid_minor) || 0) > 0) {
+          await creditTenderSvc.restoreCreditTender({
+            orderId: reuse.id, amountMinor: Number(reuse.credit_paid_minor), reason: 'checkout_intent_unusable' });
+        }
         return sendError(
           res,
           503,
@@ -581,6 +615,7 @@ async function createPaymentIntent(req, res) {
           total,
           charge_total: chargeTotal,
           bonus_paid_minor: bonusPaidMinor,
+          credit_paid_minor: creditPaidMinor,
           subtotal,
           tax,
           shipping,
@@ -610,13 +645,13 @@ async function createPaymentIntent(req, res) {
          (customer_id, cart_id, total_cents, subtotal_cents, tax_cents, shipping_cents,
           discount_cents, status, shipping_address, fulfillment_method,
           pickup_code, pickup_window_start, pickup_window_end,
-          platform_fee_cents, currency_code, bonus_paid_minor, bonus_spend_reference)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 0, 'USD', $14, $15)
+          platform_fee_cents, currency_code, bonus_paid_minor, bonus_spend_reference, credit_paid_minor)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 0, 'USD', $14, $15, $16)
          RETURNING *`,
         [userId, cartId, total, subtotal, tax, shipping, discountCents, 'pending',
          JSON.stringify(shippingAddress || {}), fulfillment.method, pickupCode,
          fulfillment.pickupWindowStart, fulfillment.pickupWindowEnd,
-         bonusPaidMinor > 0 ? bonusPaidMinor : null, null]
+         bonusPaidMinor > 0 ? bonusPaidMinor : null, null, creditPaidMinor > 0 ? creditPaidMinor : null]
       );
 
       const orderId = orderResult.rows[0].id;
@@ -709,6 +744,14 @@ async function createPaymentIntent(req, res) {
       }
     }
 
+    if (creditPaidMinor > 0) {
+      creditSpentMinor = creditPaidMinor;
+      await creditTenderSvc.spendCreditTender({
+        userId, sellerBusinessId: creditSellerBusinessId,
+        amountMinor: creditPaidMinor, orderId: order.id,
+        isImpersonated: Boolean(req.isImpersonated) });
+    }
+
     if (chargeTotal <= 0) {
       // Zero-charge order (Bonus Credit and/or a promo covering the
       // whole total): no Stripe intent exists to confirm, so the
@@ -748,7 +791,8 @@ async function createPaymentIntent(req, res) {
         targetId: String(order.id),
         description: `Marketplace order ${order.id} settled with no card charge (bonus ${bonusPaidMinor}, promo discount ${discountCents} USD minor)`,
         before: { status: 'pending' },
-        after: { status: 'paid', amount_cents: 0, bonus_paid_minor: bonusPaidMinor, currency: 'usd' },
+        after: { status: 'paid', amount_cents: 0, bonus_paid_minor: bonusPaidMinor,
+          credit_paid_minor: creditPaidMinor, currency: 'usd' },
         throwOnError: true,
         req,
       });
@@ -762,11 +806,13 @@ async function createPaymentIntent(req, res) {
         data: {
           orderId: order.id,
           paidByBonus: bonusPaidMinor > 0,
+          paidByCredit: creditPaidMinor > 0,
           paidInFull: true,
           status: 'paid',
           total,
           charge_total: 0,
           bonus_paid_minor: bonusPaidMinor,
+          credit_paid_minor: creditPaidMinor,
           subtotal,
           tax,
           shipping,
@@ -832,6 +878,7 @@ async function createPaymentIntent(req, res) {
         total,
         charge_total: chargeTotal,
         bonus_paid_minor: bonusPaidMinor,
+          credit_paid_minor: creditPaidMinor,
         subtotal,
         tax,
         shipping,
@@ -893,6 +940,10 @@ async function createPaymentIntent(req, res) {
         });
         return false;
       });
+      if (cancelledOrder && creditSpentMinor > 0) {
+        await require('../services/marketplaceCreditTender').restoreCreditTender({
+          orderId: order.id, amountMinor: creditSpentMinor, reason: 'checkout_intent_failed' });
+      }
       if (cancelledOrder && bonusSpentMinor > 0) {
         await require('../services/bonusTenderService').restoreBonusTenderFull({
           userId: req.user.id, currencyCode: 'USD',

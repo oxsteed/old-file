@@ -142,7 +142,7 @@ function CheckoutPageContent() {
   const [session, setSession] = useState(() => createCheckoutSession({ cartId }));
 
   const { inputs } = session;
-  const { fulfillmentMethod, address, pickupWindow, bonus } = inputs;
+  const { fulfillmentMethod, address, pickupWindow, bonus, credit } = inputs;
   const items = orderDetails?.items || [];
   const pickupLocations = orderDetails?.pickupLocations || [];
   const pickupAvailable = orderDetails?.pickupAvailable === true;
@@ -248,6 +248,7 @@ function CheckoutPageContent() {
         ...(referralLinkCode ? { referralLinkCode } : {}),
         ...(user?.email ? { email: user.email } : {}),
         useBonus: bonus.useBonus,
+        useCredit: credit.useCredit,
         bonusAmountMinor: bonus.useBonus && bonus.appliedMinor > 0 ? bonus.appliedMinor : undefined,
       });
       const created = response.data?.data;
@@ -292,9 +293,13 @@ function CheckoutPageContent() {
   const totalCents = intent?.total ?? orderDetails?.total ?? 0;
   const bonusAppliedCents = intent?.bonus_paid_minor
     ?? (bonus.useBonus ? Math.min(bonus.appliedMinor, totalCents) : 0);
+  const creditAvailableMinor = orderDetails?.credit_tender?.eligible
+    ? Math.max(0, Number(orderDetails.credit_tender.available_minor) || 0) : 0;
+  const creditAppliedCents = intent?.credit_paid_minor
+    ?? (credit.useCredit ? Math.min(creditAvailableMinor, Math.max(0, totalCents - bonusAppliedCents)) : 0);
   const dueCents = intent
-    ? (intent.charge_total ?? Math.max(0, totalCents - bonusAppliedCents))
-    : Math.max(0, totalCents - bonusAppliedCents);
+    ? (intent.charge_total ?? Math.max(0, totalCents - bonusAppliedCents - creditAppliedCents))
+    : Math.max(0, totalCents - bonusAppliedCents - creditAppliedCents);
   const taxIsEstimate = intent ? intent.taxIsEstimate === true : orderDetails?.taxIsEstimate !== false;
   const shippingIsEstimate = intent
     ? intent.shippingIsEstimate === true
@@ -866,6 +871,10 @@ function CheckoutPageContent() {
                           <span className="k">{t('bonusTender.summaryLine')}</span>
                           <span className="v">{bonusAppliedCents > 0 ? `-${money(bonusAppliedCents)}` : t('checkout.bonusNone')}</span>
                         </div>
+                        <div className="ox-checkout__row">
+                          <span className="k">{t('checkout.creditTenderTitle')}</span>
+                          <span className="v">{creditAppliedCents > 0 ? `-${money(creditAppliedCents)}` : t('checkout.creditTenderNone')}</span>
+                        </div>
                       </div>
                       <div className="ox-checkout__total">
                         <span className="k">{t('checkout.total')}</span>
@@ -887,7 +896,17 @@ function CheckoutPageContent() {
                         </div>
                       )}
                       <div className="ox-checkout__credit">
-                        <h3>{t('checkout.creditTitle')}</h3>
+                        <h3>{t('checkout.creditTenderTitle')}</h3>
+                        {creditAvailableMinor > 0 ? (
+                          <>
+                            <p>{t('checkout.creditTenderAvailable', { amount: money(creditAvailableMinor) })}</p>
+                            <label>
+                              <input type="checkbox" checked={credit.useCredit} disabled={cardPaying || cardConfirmed}
+                                onChange={(e) => edit({ credit: { useCredit: e.target.checked } })} data-track-private />
+                              {' '}{t('checkout.creditTenderUse')}
+                            </label>
+                          </>
+                        ) : <p>{t('checkout.creditTenderUnavailable')}</p>}
                         <p>{bonusAppliedCents > 0
                           ? t('bonusTender.summaryLine')
                           : t('checkout.creditNone')}</p>

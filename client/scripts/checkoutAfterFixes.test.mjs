@@ -258,3 +258,21 @@ test('D-3165 promo: exact percent, eligible-line base, Apply preview', async () 
   assert.match(page, /checkout\.promoApply/);
   assert.match(page, /promoPreview\.snapshotHash === session\.snapshotHash/);
 });
+
+test('D-3166 main Credit tender: partial/full, single-seller, restore', async () => {
+  const { createRequire } = await import('node:module');
+  const svc = createRequire(import.meta.url)('../../server/services/marketplaceCreditTender.js');
+  assert.equal(svc.computeCreditTender({ availableMinor: 5000, totalMinor: 3000, useCredit: true }), 3000);
+  assert.equal(svc.computeCreditTender({ availableMinor: 5000, totalMinor: 9000, requestedMinor: 2000, useCredit: true }), 2000);
+  assert.equal(svc.computeCreditTender({ availableMinor: 5000, totalMinor: 9000, useCredit: false }), 0);
+  assert.equal(svc.singleSellerBusinessId([{ source_business_id: 7 }, { source_business_id: 7 }]), 7);
+  assert.equal(svc.singleSellerBusinessId([{ source_business_id: 7 }, { source_business_id: 8 }]), null);
+  assert.equal(svc.singleSellerBusinessId([{ source_business_id: null }]), null);
+  const ctrl = read('../../server/controllers/cartCheckoutController.js');
+  assert.match(ctrl, /credit_paid_minor/);
+  assert.match(ctrl, /restoreCreditTender/);
+  assert.match(ctrl, /spendCreditTender/);
+  const page = read('../src/pages/CheckoutPage.jsx');
+  assert.match(page, /creditTenderTitle/);
+  assert.match(page, /useCredit: credit\.useCredit/);
+});

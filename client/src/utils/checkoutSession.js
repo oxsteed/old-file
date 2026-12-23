@@ -24,6 +24,7 @@ export function normalizeCheckoutInputs(inputs = {}) {
   const address = inputs.address || {};
   const pickupWindow = inputs.pickupWindow || {};
   const bonus = inputs.bonus || {};
+  const credit = inputs.credit || {};
   return {
     cartId: clean(inputs.cartId),
     fulfillmentMethod,
@@ -46,6 +47,7 @@ export function normalizeCheckoutInputs(inputs = {}) {
       useBonus: bonus.useBonus !== false,
       appliedMinor: Math.max(0, Math.floor(Number(bonus.appliedMinor) || 0)),
     },
+    credit: { useCredit: credit.useCredit === true },
   };
 }
 
