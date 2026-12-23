@@ -30,7 +30,7 @@ function AuditLogEntry({ entry }) {
           </div>
           <div className="flex-1">
             <p className="text-gray-900 dark:text-white font-medium">{entry.user_name || t('adminSupportAuditLog.systemFallback')}</p>
-            <p className="text-fg-gray dark:text-gray-400 text-sm">{entry.email || t('adminSupportAuditLog.systemEmailFallback', { defaultValue: 'system@oxsteed.com' })}</p>
+            <p className="text-fg-gray dark:text-gray-400 text-sm">{entry.email || t('adminSupportAuditLog.systemEmailFallback')}</p>
           </div>
         </div>
         <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getActionColor(entry.action)}`}>
@@ -204,7 +204,7 @@ export default function SupportAuditLog() {
       window.URL.revokeObjectURL(url);
     } catch (err) {
       console.error('Failed to export logs:', err);
-      toast.error(err?.response?.data?.error || t('adminSupportAuditLog.exportFailed', { defaultValue: 'Failed to export the audit log.' }));
+      toast.error(err?.response?.data?.error || t('adminSupportAuditLog.exportFailed'));
     }
   };
 

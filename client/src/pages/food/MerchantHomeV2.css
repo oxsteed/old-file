@@ -23,7 +23,7 @@
   --mh-warn: var(--color-warning, #854d0e);
   --mh-warn-bg: var(--color-warning-bg, rgba(202, 138, 4, 0.12));
   display: grid;
-  gap: 1rem;
+  gap: var(--density-operator-gap, 12px);
   color: var(--mh-ink);
   min-width: 0;
 }
@@ -143,7 +143,7 @@
   background: var(--mh-surface);
   border: 1px solid var(--mh-line);
   border-radius: 16px;
-  padding: 1rem 1.1rem;
+  padding: var(--density-operator-pad, 16px);
   min-width: 0;
 }
 
@@ -737,4 +737,33 @@
   background: var(--mh-warn-bg);
   color: var(--mh-warn);
   font-weight: 600;
+}
+
+/* Density standard (D-3199): badges wrap in every locale/RTL,
+   empty lanes collapse instead of holding card height. */
+.mh-badge { white-space: normal; overflow-wrap: anywhere; }
+.mh-empty { margin: 0; }
+.mh-card:empty { display: none; }
+
+/* Live Pulse (D-3200): one exception-first strip, metadata inline,
+   sticky alert bar on mobile with large actions. */
+.mh-pulse {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: var(--density-operator-pad, 16px);
+  border: 1px solid var(--mh-line);
+  border-radius: 14px;
+  background: var(--mh-surface);
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  .mh-pulse {
+    position: sticky;
+    bottom: 0;
+    z-index: 6;
+    padding-bottom: calc(var(--density-operator-pad, 16px) + env(safe-area-inset-bottom));
+  }
+  .mh-pulse .mh-badge { min-height: 44px; display: inline-flex; align-items: center; }
 }

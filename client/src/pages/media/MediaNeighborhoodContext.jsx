@@ -247,7 +247,7 @@ export function MediaNeighborhoodProvider({ children, user }) {
     {children}
     {open && <div className="media-location-overlay media-reference-shell" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
       <section ref={dialog} className="media-location-dialog" role="dialog" aria-modal="true" aria-labelledby="media-location-title">
-        <button className="media-location-close" type="button" onClick={() => setOpen(false)} aria-label={t('common.close', { defaultValue: 'Close' })} data-track="ui.0cadc888df.1"><X size={22} /></button>
+        <button className="media-location-close" type="button" onClick={() => setOpen(false)} aria-label={t('common.close')} data-track="ui.0cadc888df.1"><X size={22} /></button>
         <MapPin size={28} aria-hidden="true" />
         <h2 id="media-location-title">{t('media.feed.chooseLocation')}</h2>
         <p>{t('media.landing.locationDescription')}</p>

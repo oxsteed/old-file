@@ -86,16 +86,16 @@ export default function ClientIntakeSharePanel({ open = false, onClose, guestSes
         <div className="client-intake-panel__header-main">
           <span className="client-intake-panel__icon" aria-hidden="true"><ClipboardList /></span>
           <div>
-            <p className="client-intake-panel__eyebrow"><Sparkles aria-hidden="true" />{t('messages.clientIntake.eyebrow', { defaultValue: 'CLIENT INTAKE' })}</p>
+            <p className="client-intake-panel__eyebrow"><Sparkles aria-hidden="true" />{t('messages.clientIntake.eyebrow')}</p>
             <h3 id="client-intake-panel-title">{isFollowUp ? t('messages.clientIntake.followUpTitle') : t('messages.clientIntake.shareTitle')}</h3>
-            <p className="client-intake-panel__subtitle">{isFollowUp ? t('messages.clientIntake.followUpSubtitle') : t('messages.clientIntake.shareSubtitle', { defaultValue: 'Collect the details you need before the work begins.' })}</p>
+            <p className="client-intake-panel__subtitle">{isFollowUp ? t('messages.clientIntake.followUpSubtitle') : t('messages.clientIntake.shareSubtitle')}</p>
           </div>
         </div>
         <button type="button" className="quote-share-panel__close client-intake-panel__close" onClick={onClose} aria-label={t('common.close')} data-track-private><X aria-hidden="true" /></button>
       </header>
 
       <div className="client-intake-panel__progress" aria-live="polite">
-        <span><CheckCircle2 aria-hidden="true" /> {t('messages.clientIntake.progressTitle', { defaultValue: 'Build your form' })}</span>
+        <span><CheckCircle2 aria-hidden="true" /> {t('messages.clientIntake.progressTitle')}</span>
         <span>{filledFieldCount} {t('messages.clientIntake.questionCount', { defaultValue: filledFieldCount === 1 ? 'question' : 'questions' })}</span>
       </div>
 
@@ -103,15 +103,15 @@ export default function ClientIntakeSharePanel({ open = false, onClose, guestSes
         {!isFollowUp ? (
         <section className="client-intake-panel__section" aria-labelledby="client-intake-details-heading">
           <div className="client-intake-panel__section-heading">
-            <div><p className="client-intake-panel__section-kicker">01</p><h4 id="client-intake-details-heading">{t('messages.clientIntake.detailsHeading', { defaultValue: 'Set the direction' })}</h4></div>
-            <span>{t('messages.clientIntake.requiredHint', { defaultValue: 'Required' })}</span>
+            <div><p className="client-intake-panel__section-kicker">01</p><h4 id="client-intake-details-heading">{t('messages.clientIntake.detailsHeading')}</h4></div>
+            <span>{t('messages.clientIntake.requiredHint')}</span>
           </div>
           <label className="client-intake-panel__label">
             <span>{t('messages.clientIntake.titleLabel')} <b aria-hidden="true">*</b></span>
             <input className="client-intake-panel__input client-intake-panel__input--title" value={title} onChange={(event) => setTitle(event.target.value)} required maxLength={120} placeholder={t('messages.clientIntake.titlePlaceholder')} />
           </label>
           <label className="client-intake-panel__label">
-            <span>{t('messages.clientIntake.descriptionLabel')} <em>{t('messages.clientIntake.optional', { defaultValue: 'Optional' })}</em></span>
+            <span>{t('messages.clientIntake.descriptionLabel')} <em>{t('messages.clientIntake.optional')}</em></span>
             <textarea className="client-intake-panel__input client-intake-panel__textarea" value={description} onChange={(event) => setDescription(event.target.value)} rows={3} maxLength={500} placeholder={t('messages.clientIntake.descriptionPlaceholder')} />
           </label>
         </section>
@@ -119,8 +119,8 @@ export default function ClientIntakeSharePanel({ open = false, onClose, guestSes
 
         <section className="client-intake-panel__section" aria-labelledby="client-intake-questions-heading">
           <div className="client-intake-panel__section-heading">
-            <div><p className="client-intake-panel__section-kicker">{isFollowUp ? '01' : '02'}</p><h4 id="client-intake-questions-heading">{t('messages.clientIntake.questionsHeading', { defaultValue: 'Ask what matters' })}</h4></div>
-            <span>{t('messages.clientIntake.questionsHint', { defaultValue: 'Keep it focused' })}</span>
+            <div><p className="client-intake-panel__section-kicker">{isFollowUp ? '01' : '02'}</p><h4 id="client-intake-questions-heading">{t('messages.clientIntake.questionsHeading')}</h4></div>
+            <span>{t('messages.clientIntake.questionsHint')}</span>
           </div>
 
           <div className="client-intake-panel__fields">
@@ -130,19 +130,19 @@ export default function ClientIntakeSharePanel({ open = false, onClose, guestSes
                 <div className="client-intake-field__content">
                   <div className="client-intake-field__topline">
                     <label className="client-intake-panel__label client-intake-field__question">
-                      <span>{t('messages.clientIntake.questionLabel', { defaultValue: 'Question' })} <b aria-hidden="true">*</b></span>
+                      <span>{t('messages.clientIntake.questionLabel')} <b aria-hidden="true">*</b></span>
                       <input className="client-intake-panel__input" value={field.label} onChange={(event) => updateField(index, { label: event.target.value })} required={index === 0} maxLength={180} placeholder={t('messages.clientIntake.questionPlaceholder')} />
                     </label>
-                    <button type="button" className="client-intake-field__remove" onClick={() => removeField(index)} disabled={fields.length === 1} aria-label={t('messages.clientIntake.removeQuestion', { defaultValue: 'Remove question' })} data-track-private><Trash2 aria-hidden="true" /></button>
+                    <button type="button" className="client-intake-field__remove" onClick={() => removeField(index)} disabled={fields.length === 1} aria-label={t('messages.clientIntake.removeQuestion')} data-track-private><Trash2 aria-hidden="true" /></button>
                   </div>
                   <div className="client-intake-field__controls">
                     <label className="client-intake-panel__label client-intake-field__type">
-                      <span>{t('messages.clientIntake.answerType', { defaultValue: 'Answer type' })}</span>
+                      <span>{t('messages.clientIntake.answerType')}</span>
                       <select className="client-intake-panel__input" value={field.type} onChange={(event) => updateField(index, { type: event.target.value })}>
                         <option value="text">{t('messages.clientIntake.text')}</option><option value="textarea">{t('messages.clientIntake.longText')}</option><option value="number">{t('messages.clientIntake.number')}</option><option value="date">{t('messages.clientIntake.date')}</option>
                       </select>
                     </label>
-                    <label className="client-intake-field__required"><input type="checkbox" checked={field.required} onChange={(event) => updateField(index, { required: event.target.checked })} data-track-private /><span>{t('messages.clientIntake.required', { defaultValue: 'Required' })}</span></label>
+                    <label className="client-intake-field__required"><input type="checkbox" checked={field.required} onChange={(event) => updateField(index, { required: event.target.checked })} data-track-private /><span>{t('messages.clientIntake.required')}</span></label>
                   </div>
                 </div>
               </div>
@@ -150,15 +150,15 @@ export default function ClientIntakeSharePanel({ open = false, onClose, guestSes
           </div>
 
           <button type="button" className="client-intake-panel__add" onClick={() => setFields((previous) => [...previous, blank()])} data-track-private>
-            <span><Plus aria-hidden="true" /></span><span><strong>{t('messages.clientIntake.addQuestion')}</strong><small>{t('messages.clientIntake.addQuestionHint', { defaultValue: 'Add another detail for the client to answer' })}</small></span>
+            <span><Plus aria-hidden="true" /></span><span><strong>{t('messages.clientIntake.addQuestion')}</strong><small>{t('messages.clientIntake.addQuestionHint')}</small></span>
           </button>
         </section>
 
         {error ? <p className="quote-share-panel__error client-intake-panel__error" role="alert">{error}</p> : null}
         <footer className="client-intake-panel__footer">
-          <p>{t('messages.clientIntake.sendHint', { defaultValue: 'The client will receive this form in the conversation.' })}</p>
+          <p>{t('messages.clientIntake.sendHint')}</p>
           <div className="client-intake-panel__actions">
-            <button type="button" className="client-intake-panel__cancel" onClick={onClose} disabled={busy} data-track-private>{t('common.cancel', { defaultValue: 'Cancel' })}</button>
+            <button type="button" className="client-intake-panel__cancel" onClick={onClose} disabled={busy} data-track-private>{t('common.cancel')}</button>
             <button type="submit" className="client-intake-panel__submit" disabled={!canShare} data-track-private><Send aria-hidden="true" />{busy ? t('common.saving') : (isFollowUp ? t('messages.clientIntake.sendFollowUp') : t('messages.clientIntake.send'))}</button>
           </div>
         </footer>

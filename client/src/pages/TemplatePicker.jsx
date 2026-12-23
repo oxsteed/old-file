@@ -162,7 +162,7 @@ const PreviewModal = ({ template, slug, isActive, onClose, onActivate, activatin
           {/* Sample-data notice banner */}
           <div className="sticky top-0 z-10 flex items-center justify-center gap-2 px-4 py-2 bg-solid-indigo text-on-solid text-xs font-medium">
             <IcoEye size={13} cls="text-fg-white" />
-            {t('templatePicker.previewSampleNotice', { defaultValue: 'Preview using sample data, your real content will appear once activated' })}
+            {t('templatePicker.previewSampleNotice')}
           </div>
           <ProfileTemplateRenderer slug={slug} profileData={PREVIEW_SAMPLE_DATA} />
         </div>

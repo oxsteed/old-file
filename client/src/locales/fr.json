@@ -34720,6 +34720,13 @@
         "forbidden": "Non disponible pour votre rôle dans ce magasin.",
         "unavailable": "Cette section n'a pas pu être chargée pour le moment. Ce n'est pas zéro.",
         "viewCustomer": "Voir la page client",
+      "livePulse": "Pouls en direct",
+      "setupMode": "Mode configuration : terminez pour passer en direct",
+      "liveMode": "Mode en direct",
+      "openOrders": "{{count}} ouvertes",
+      "exceptionsCount": "{{count}} à traiter",
+      "noExceptions": "Aucune exception",
+      "queueUnknown": "File inconnue",
         "screensLabel": "Écrans en magasin",
         "scope": {
           "label": "Portée du magasin",

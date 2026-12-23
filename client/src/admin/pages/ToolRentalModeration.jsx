@@ -296,13 +296,13 @@ export default function ToolRentalModeration() {
           <table className="w-full text-sm min-w-[900px]">
             <thead>
               <tr className="border-b border-gray-300 dark:border-gray-700">
-                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thTool', { defaultValue: 'TOOL' })}</th>
-                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thOwner', { defaultValue: 'OWNER' })}</th>
-                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thLocation', { defaultValue: 'LOCATION' })}</th>
-                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thRate', { defaultValue: 'RATE' })}</th>
-                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thStatus', { defaultValue: 'STATUS' })}</th>
-                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thCreated', { defaultValue: 'CREATED' })}</th>
-                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thActions', { defaultValue: 'ACTIONS' })}</th>
+                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thTool')}</th>
+                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thOwner')}</th>
+                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thLocation')}</th>
+                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thRate')}</th>
+                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thStatus')}</th>
+                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thCreated')}</th>
+                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminToolRentalModeration.thActions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -314,15 +314,15 @@ export default function ToolRentalModeration() {
                 <tr>
                   <td colSpan={7} className="py-6 px-4">
                     <AdminErrorState
-                      title={t('adminToolRentalModeration.loadFailedTitle', { defaultValue: 'Failed to load tool rentals' })}
-                      message={error?.response?.data?.error || t('adminToolRentalModeration.loadFailedMessage', { defaultValue: 'Could not load tool rentals.' })}
+                      title={t('adminToolRentalModeration.loadFailedTitle')}
+                      message={error?.response?.data?.error || t('adminToolRentalModeration.loadFailedMessage')}
                       onRetry={reload}
                     />
                   </td>
                 </tr>
               ) : tools.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="text-center text-fg-gray dark:text-gray-400 py-12">{t('adminToolRentalModeration.emptyTools', { defaultValue: 'No tool rentals found.' })}</td>
+                  <td colSpan={7} className="text-center text-fg-gray dark:text-gray-400 py-12">{t('adminToolRentalModeration.emptyTools')}</td>
                 </tr>
               ) : tools.map(t => (
                 <tr key={t.id} className="border-b border-line-gray-700/80 hover:bg-gray-200/30 dark:hover:bg-gray-700/30 transition-colors">

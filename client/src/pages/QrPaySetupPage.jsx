@@ -145,7 +145,7 @@ export default function QrPaySetupPage() {
     try {
       const params = new URLSearchParams(window.location.search);
       if (params.get('onboarding') === 'complete') {
-        toast.success(t('qrPay.onboardingComplete', { defaultValue: 'Payout setup complete. You can now create QR codes.' }));
+        toast.success(t('qrPay.onboardingComplete'));
         params.delete('onboarding');
         const next = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
         window.history.replaceState(null, '', next);
@@ -188,7 +188,7 @@ export default function QrPaySetupPage() {
       // Already set up: refresh status.
       await loadStatus();
     } catch {
-      toast.error(t('qrPay.connectError', { defaultValue: 'Could not start payout setup. Please try again.' }));
+      toast.error(t('qrPay.connectError'));
     } finally {
       setConnecting(false);
     }
@@ -199,19 +199,19 @@ export default function QrPaySetupPage() {
     setFormError('');
     const trimmed = label.trim();
     if (!trimmed) {
-      setFormError(t('qrPay.labelRequired', { defaultValue: 'Please add a label so customers know what they are paying for.' }));
+      setFormError(t('qrPay.labelRequired'));
       return;
     }
     let amountCents = null;
     if (amountMode === 'fixed') {
       const parsed = Number.parseFloat(amountDollars);
       if (!Number.isFinite(parsed)) {
-        setFormError(t('qrPay.amountInvalid', { defaultValue: 'Enter an amount between $6 and $100,000.' }));
+        setFormError(t('qrPay.amountInvalid'));
         return;
       }
       amountCents = Math.round(parsed * 100);
       if (amountCents < MIN_AMOUNT_CENTS || amountCents > MAX_AMOUNT_CENTS) {
-        setFormError(t('qrPay.amountInvalid', { defaultValue: 'Enter an amount between $6 and $100,000.' }));
+        setFormError(t('qrPay.amountInvalid'));
         return;
       }
     }
@@ -227,13 +227,13 @@ export default function QrPaySetupPage() {
       setAmountDollars('');
       setAmountMode('open');
       setHighlightId(created?.id ?? null);
-      toast.success(t('qrPay.createSuccess', { defaultValue: 'Payment QR code created.' }));
+      toast.success(t('qrPay.createSuccess'));
       window.setTimeout(() => {
         const el = created?.id != null ? cardRefs.current[created.id] : null;
         el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 120);
     } catch {
-      setFormError(t('qrPay.createError', { defaultValue: 'Could not create the QR code. Please try again.' }));
+      setFormError(t('qrPay.createError'));
     } finally {
       setCreating(false);
     }
@@ -243,10 +243,10 @@ export default function QrPaySetupPage() {
     try {
       await navigator.clipboard.writeText(code.pay_url);
       setCopiedId(code.id);
-      toast.success(t('qrPay.copied', { defaultValue: 'Link copied' }));
+      toast.success(t('qrPay.copied'));
       window.setTimeout(() => setCopiedId((current) => (current === code.id ? null : current)), 2000);
     } catch {
-      toast.error(t('qrPay.createError', { defaultValue: 'Could not create the QR code. Please try again.' }));
+      toast.error(t('qrPay.createError'));
     }
   };
 
@@ -254,7 +254,7 @@ export default function QrPaySetupPage() {
     try {
       await downloadQrPng(code.pay_url, code.label);
     } catch {
-      toast.error(t('qrPay.createError', { defaultValue: 'Could not create the QR code. Please try again.' }));
+      toast.error(t('qrPay.createError'));
     }
   };
 
@@ -264,18 +264,18 @@ export default function QrPaySetupPage() {
       const updated = data?.code || data;
       setCodes((prev) => prev.map((item) => (item.id === code.id ? { ...item, ...updated } : item)));
     } catch {
-      toast.error(t('qrPay.toggleError', { defaultValue: 'Could not update the QR code.' }));
+      toast.error(t('qrPay.toggleError'));
     }
   };
 
   const handleDelete = async (code) => {
-    if (!window.confirm(t('qrPay.confirmDelete', { defaultValue: 'Delete this QR code? Customers who scan it will no longer be able to pay.' }))) return;
+    if (!window.confirm(t('qrPay.confirmDelete'))) return;
     try {
       await api.delete(`/qr-payments/codes/${code.id}`);
       setCodes((prev) => prev.filter((item) => item.id !== code.id));
-      toast.success(t('qrPay.deleteSuccess', { defaultValue: 'QR code deleted.' }));
+      toast.success(t('qrPay.deleteSuccess'));
     } catch {
-      toast.error(t('qrPay.deleteError', { defaultValue: 'Could not delete the QR code.' }));
+      toast.error(t('qrPay.deleteError'));
     }
   };
 
@@ -284,7 +284,7 @@ export default function QrPaySetupPage() {
       return (
         <div className="qrp-state" role="status">
           <Loader2 className="qrp-spin" size={28} aria-hidden="true" />
-          <p>{t('qrPay.loading', { defaultValue: 'Loading...' })}</p>
+          <p>{t('qrPay.loading')}</p>
         </div>
       );
     }
@@ -292,9 +292,9 @@ export default function QrPaySetupPage() {
       return (
         <div className="qrp-state">
           <AlertCircle size={28} aria-hidden="true" />
-          <p>{t('qrPay.loadError', { defaultValue: 'Could not load your QR codes.' })}</p>
+          <p>{t('qrPay.loadError')}</p>
           <button type="button" className="qrp-btn qrp-btn-secondary" onClick={loadStatus}>
-            {t('common.retry', { defaultValue: 'Retry' })}
+            {t('common.retry')}
           </button>
         </div>
       );
@@ -308,15 +308,15 @@ export default function QrPaySetupPage() {
         <div>
           <h2 id="qrp-connect-title">
             {incomplete
-              ? t('qrPay.connectIncompleteTitle', { defaultValue: 'Finish Stripe setup' })
-              : t('qrPay.connectTitle', { defaultValue: 'Connect payouts first' })}
+              ? t('qrPay.connectIncompleteTitle')
+              : t('qrPay.connectTitle')}
           </h2>
           <p>
             {incomplete
               ? t('qrPay.connectIncompleteBody', {
                 defaultValue: 'Your Stripe account is linked but card charges are not enabled yet. Continue in Stripe to finish requirements.',
               })
-              : t('qrPay.connectBody', { defaultValue: 'To receive QR payments, connect your bank account with our secure payment partner. It takes a few minutes.' })}
+              : t('qrPay.connectBody')}
           </p>
         </div>
         <button
@@ -326,10 +326,10 @@ export default function QrPaySetupPage() {
           disabled={connecting}
         >
           {connecting
-            ? t('qrPay.connecting', { defaultValue: 'Connecting...' })
+            ? t('qrPay.connecting')
             : (incomplete
-              ? t('qrPay.connectContinueCta', { defaultValue: 'Continue in Stripe' })
-              : t('qrPay.connectCta', { defaultValue: 'Connect payouts' }))}
+              ? t('qrPay.connectContinueCta')
+              : t('qrPay.connectCta'))}
         </button>
       </section>
     );
@@ -340,7 +340,7 @@ export default function QrPaySetupPage() {
       return (
         <div className="qrp-state" role="status">
           <Loader2 className="qrp-spin" size={28} aria-hidden="true" />
-          <p>{t('qrPay.loading', { defaultValue: 'Loading...' })}</p>
+          <p>{t('qrPay.loading')}</p>
         </div>
       );
     }
@@ -348,9 +348,9 @@ export default function QrPaySetupPage() {
       return (
         <div className="qrp-state">
           <AlertCircle size={28} aria-hidden="true" />
-          <p>{t('qrPay.loadError', { defaultValue: 'Could not load your QR codes.' })}</p>
+          <p>{t('qrPay.loadError')}</p>
           <button type="button" className="qrp-btn qrp-btn-secondary" onClick={loadCodes}>
-            {t('common.retry', { defaultValue: 'Retry' })}
+            {t('common.retry')}
           </button>
         </div>
       );
@@ -359,7 +359,7 @@ export default function QrPaySetupPage() {
       return (
         <div className="qrp-state">
           <QrCode size={28} aria-hidden="true" />
-          <p>{t('qrPay.codesEmpty', { defaultValue: 'You have not created any payment QR codes yet.' })}</p>
+          <p>{t('qrPay.codesEmpty')}</p>
         </div>
       );
     }
@@ -379,21 +379,21 @@ export default function QrPaySetupPage() {
                   <h3>{code.label}</h3>
                   <span className={`qrp-badge${code.is_active ? ' is-on' : ''}`}>
                     {code.is_active
-                      ? t('qrPay.activeBadge', { defaultValue: 'Active' })
-                      : t('qrPay.inactiveBadge', { defaultValue: 'Inactive' })}
+                      ? t('qrPay.activeBadge')
+                      : t('qrPay.inactiveBadge')}
                   </span>
                 </div>
                 <p className="qrp-amount">
                   {code.amount_cents != null
                     ? formatMoney(code.amount_cents, code.currency, i18n.language)
-                    : t('qrPay.openAmount', { defaultValue: 'Open amount' })}
+                    : t('qrPay.openAmount')}
                 </p>
                 <p className="qrp-stats">
-                  <span>{formatMoney(code.total_received_cents, code.currency, i18n.language)} {t('qrPay.totalReceived', { defaultValue: 'received' })}</span>
+                  <span>{formatMoney(code.total_received_cents, code.currency, i18n.language)} {t('qrPay.totalReceived')}</span>
                   <span aria-hidden="true"> · </span>
                   <span>
                     {(code.succeeded_count ?? code.payment_count) === 1
-                      ? t('qrPay.paymentCountOne', { defaultValue: '1 payment' })
+                      ? t('qrPay.paymentCountOne')
                       : t('qrPay.paymentCountOther', { count: code.succeeded_count ?? code.payment_count ?? 0, defaultValue: '{{count}} payments' })}
                   </span>
                 </p>
@@ -406,15 +406,15 @@ export default function QrPaySetupPage() {
             <div className="qrp-card-actions">
               <button type="button" className="qrp-btn qrp-btn-ghost qrp-btn-sm" onClick={() => handleCopy(code)}>
                 {copiedId === code.id ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
-                {t('qrPay.copyLink', { defaultValue: 'Copy link' })}
+                {t('qrPay.copyLink')}
               </button>
               <button type="button" className="qrp-btn qrp-btn-ghost qrp-btn-sm" onClick={() => handleDownload(code)}>
                 <Download size={15} aria-hidden="true" />
-                {t('qrPay.download', { defaultValue: 'Download' })}
+                {t('qrPay.download')}
               </button>
               <button type="button" className="qrp-btn qrp-btn-ghost qrp-btn-sm" onClick={() => setPrintCode(code)}>
                 <Printer size={15} aria-hidden="true" />
-                {t('qrPay.print', { defaultValue: 'Print' })}
+                {t('qrPay.print')}
               </button>
             </div>
             <div className="qrp-card-footer">
@@ -425,19 +425,19 @@ export default function QrPaySetupPage() {
                 className={`qrp-toggle${code.is_active ? ' is-on' : ''}`}
                 onClick={() => handleToggle(code)}
                 aria-label={code.is_active
-                  ? t('qrPay.deactivate', { defaultValue: 'Deactivate' })
-                  : t('qrPay.activate', { defaultValue: 'Activate' })}
+                  ? t('qrPay.deactivate')
+                  : t('qrPay.activate')}
               >
                 <span className="qrp-toggle-knob" aria-hidden="true" />
                 <span className="qrp-toggle-label">
                   {code.is_active
-                    ? t('qrPay.deactivate', { defaultValue: 'Deactivate' })
-                    : t('qrPay.activate', { defaultValue: 'Activate' })}
+                    ? t('qrPay.deactivate')
+                    : t('qrPay.activate')}
                 </span>
               </button>
               <button type="button" className="qrp-btn qrp-btn-danger-ghost qrp-btn-sm" onClick={() => handleDelete(code)}>
                 <Trash2 size={15} aria-hidden="true" />
-                {t('qrPay.delete', { defaultValue: 'Delete' })}
+                {t('qrPay.delete')}
               </button>
             </div>
           </article>
@@ -448,15 +448,15 @@ export default function QrPaySetupPage() {
 
   return (
     <PageShell>
-      <PageMeta title={t('qrPay.setupTitle', { defaultValue: 'Get paid with QR codes' })} />
+      <PageMeta title={t('qrPay.setupTitle')} />
       <div className="qrpay-page">
         <header className="qrp-header">
           <span className="qrp-header-icon" aria-hidden="true">
             <BadgeDollarSign size={26} />
           </span>
           <div>
-            <h1>{t('qrPay.setupTitle', { defaultValue: 'Get paid with QR codes' })}</h1>
-            <p>{t('qrPay.setupSubtitle', { defaultValue: 'Create QR codes your customers can scan to pay you directly. No app needed on their side.' })}</p>
+            <h1>{t('qrPay.setupTitle')}</h1>
+            <p>{t('qrPay.setupSubtitle')}</p>
           </div>
         </header>
 
@@ -465,24 +465,24 @@ export default function QrPaySetupPage() {
             <section className="qrp-panel" aria-labelledby="qrp-create-title">
               <h2 id="qrp-create-title">
                 <Plus size={18} aria-hidden="true" />
-                {t('qrPay.createTitle', { defaultValue: 'Create a payment QR code' })}
+                {t('qrPay.createTitle')}
               </h2>
               <form onSubmit={handleCreate} className="qrp-form" noValidate>
                 <div className="qrp-field">
-                  <label htmlFor="qrp-label">{t('qrPay.labelLabel', { defaultValue: 'Label' })}</label>
+                  <label htmlFor="qrp-label">{t('qrPay.labelLabel')}</label>
                   <input
                     id="qrp-label"
                     type="text"
                     value={label}
                     maxLength={MAX_LABEL_LENGTH}
                     onChange={(e) => setLabel(e.target.value)}
-                    placeholder={t('qrPay.labelPlaceholder', { defaultValue: 'e.g. Lawn mowing, Bakery pickup' })}
+                    placeholder={t('qrPay.labelPlaceholder')}
                     className="qrp-input"
                   />
                 </div>
 
                 <fieldset className="qrp-field">
-                  <legend>{t('qrPay.amountModeLabel', { defaultValue: 'Amount' })}</legend>
+                  <legend>{t('qrPay.amountModeLabel')}</legend>
                   <div className="qrp-radio-cards">
                     <label className={`qrp-radio-card${amountMode === 'open' ? ' is-selected' : ''}`}>
                       <input
@@ -492,8 +492,8 @@ export default function QrPaySetupPage() {
                         checked={amountMode === 'open'}
                         onChange={() => setAmountMode('open')}
                       />
-                      <strong>{t('qrPay.amountOpen', { defaultValue: 'Customer enters amount' })}</strong>
-                      <span>{t('qrPay.amountOpenHint', { defaultValue: 'The customer chooses how much to pay when they scan.' })}</span>
+                      <strong>{t('qrPay.amountOpen')}</strong>
+                      <span>{t('qrPay.amountOpenHint')}</span>
                     </label>
                     <label className={`qrp-radio-card${amountMode === 'fixed' ? ' is-selected' : ''}`}>
                       <input
@@ -503,15 +503,15 @@ export default function QrPaySetupPage() {
                         checked={amountMode === 'fixed'}
                         onChange={() => setAmountMode('fixed')}
                       />
-                      <strong>{t('qrPay.amountFixed', { defaultValue: 'Fixed amount' })}</strong>
-                      <span>{t('qrPay.amountFixedHint', { defaultValue: 'Every scan pays the same amount.' })}</span>
+                      <strong>{t('qrPay.amountFixed')}</strong>
+                      <span>{t('qrPay.amountFixedHint')}</span>
                     </label>
                   </div>
                 </fieldset>
 
                 {amountMode === 'fixed' && (
                   <div className="qrp-field">
-                    <label htmlFor="qrp-amount">{t('qrPay.amountLabel', { defaultValue: 'Amount (USD)' })}</label>
+                    <label htmlFor="qrp-amount">{t('qrPay.amountLabel')}</label>
                     <div className="qrp-amount-input">
                       <span aria-hidden="true">$</span>
                       <input
@@ -539,15 +539,15 @@ export default function QrPaySetupPage() {
 
                 <button type="submit" className="qrp-btn qrp-btn-primary" disabled={creating}>
                   {creating
-                    ? t('qrPay.creating', { defaultValue: 'Creating...' })
-                    : t('qrPay.createCta', { defaultValue: 'Create QR code' })}
+                    ? t('qrPay.creating')
+                    : t('qrPay.createCta')}
                 </button>
               </form>
             </section>
 
             <section aria-labelledby="qrp-codes-title">
               <h2 id="qrp-codes-title" className="qrp-section-title">
-                {t('qrPay.codesTitle', { defaultValue: 'Your payment QR codes' })}
+                {t('qrPay.codesTitle')}
               </h2>
               {renderCodes()}
             </section>
@@ -562,9 +562,9 @@ export default function QrPaySetupPage() {
           <p className="qrp-print-amount">
             {printCode.amount_cents != null
               ? formatMoney(printCode.amount_cents, printCode.currency, i18n.language)
-              : t('qrPay.openAmount', { defaultValue: 'Open amount' })}
+              : t('qrPay.openAmount')}
           </p>
-          <p className="qrp-print-hint">{t('qrPay.scanHint', { defaultValue: 'Scan with your phone camera to pay.' })}</p>
+          <p className="qrp-print-hint">{t('qrPay.scanHint')}</p>
           <p className="qrp-print-url">{printCode.pay_url}</p>
         </div>
       )}

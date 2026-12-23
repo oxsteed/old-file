@@ -167,7 +167,7 @@ function Modal({ open, onClose, title, children }) {
       <div className="relative bg-surf-gray-900 border border-line-gray-700 rounded-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-5">
           <h3 className="font-bold text-fg-white">{title}</h3>
-          <button onClick={onClose} aria-label={t('common.close', { defaultValue: 'Close' })} className="p-2 text-fg-gray-muted hover:text-fg-white transition rounded-lg hover:bg-surf-gray-800" data-track="ui.911eb77e84.2"><IcoX size={16} aria-hidden="true" /></button>
+          <button onClick={onClose} aria-label={t('common.close')} className="p-2 text-fg-gray-muted hover:text-fg-white transition rounded-lg hover:bg-surf-gray-800" data-track="ui.911eb77e84.2"><IcoX size={16} aria-hidden="true" /></button>
         </div>
         {children}
       </div>

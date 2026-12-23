@@ -55,7 +55,7 @@
 .work-list__row {
   display: flex;
   gap: 12px;
-  padding: 12px;
+  padding: var(--density-pad, 20px);
   border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
   border-radius: 12px;
   min-width: 0;
@@ -94,6 +94,8 @@
 }
 
 .work-list__status {
+  overflow-wrap: anywhere;
+  white-space: normal;
   font-size: 0.72rem;
   font-weight: 700;
   padding: 2px 8px;
@@ -233,7 +235,7 @@
   top: 16px;
   display: grid;
   gap: 10px;
-  padding: 16px;
+  padding: var(--density-pad, 20px);
   border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
   border-radius: 14px;
   min-width: 0;

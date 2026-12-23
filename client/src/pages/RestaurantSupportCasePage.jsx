@@ -122,13 +122,13 @@ export default function RestaurantSupportCasePage() {
   };
 
   const caseStatus = String(supportCase?.status || '').replace(/_/g, ' ');
-  const caseTitle = supportCase?.title || supportCase?.public_case_number || t('support.case', { defaultValue: 'Support case' });
+  const caseTitle = supportCase?.title || supportCase?.public_case_number || t('support.case');
   const orderSnapshot = useMemo(() => parseMaybeJson(supportCase?.order_snapshot), [supportCase?.order_snapshot]);
   const relatedOrderId = supportCase?.order_id || orderSnapshot?.id || null;
 
   const handleSubmit = async () => {
     if (!message.trim() && !attachmentFile) {
-      toast.error(t('support.caseActionRequired', { defaultValue: 'Add a message or attachment first.' }));
+      toast.error(t('support.caseActionRequired'));
       return;
     }
     try {
@@ -151,7 +151,7 @@ export default function RestaurantSupportCasePage() {
         form.append('attachmentType', 'proof');
         await api.post(`/restaurants/support/cases/${caseId}/attachments`, form);
       }
-      toast.success(t('support.replySent', { defaultValue: 'Saved.' }));
+      toast.success(t('support.replySent'));
       setAttachmentFile(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
       await loadCase();
@@ -179,14 +179,14 @@ export default function RestaurantSupportCasePage() {
   if (!supportCase) {
     return (
       <div className="min-h-screen bg-surf-slate-950 text-fg-white">
-        <PageMeta title={t('support.case', { defaultValue: 'Support case' })} noIndex />
+        <PageMeta title={t('support.case')} noIndex />
         <div className="mx-auto flex min-h-screen max-w-4xl items-center justify-center px-4 py-12">
           <div className="w-full max-w-xl rounded-3xl border border-veil/10 bg-surf-slate-950/80 p-8 text-center shadow-2xl">
             <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-rose-500/10 text-fg-rose">
               <ShieldAlert size={28} />
             </div>
-            <h1 className="text-2xl font-semibold text-fg-white">{t('support.caseUnavailable', { defaultValue: 'Support case unavailable' })}</h1>
-            <p className="mt-3 text-fg-slate">{error || t('support.caseUnavailableBody', { defaultValue: 'We could not load this support case.' })}</p>
+            <h1 className="text-2xl font-semibold text-fg-white">{t('support.caseUnavailable')}</h1>
+            <p className="mt-3 text-fg-slate">{error || t('support.caseUnavailableBody')}</p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <button
                 type="button"
@@ -194,7 +194,7 @@ export default function RestaurantSupportCasePage() {
                 className="inline-flex items-center gap-2 rounded-full bg-solid-orange px-5 py-3 font-semibold text-on-solid transition hover:bg-solid-orange-hover"
               >
                 <RefreshCw size={16} />
-                {t('common.retry', { defaultValue: 'Retry' })}
+                {t('common.retry')}
               </button>
               <button
                 type="button"
@@ -202,7 +202,7 @@ export default function RestaurantSupportCasePage() {
                 className="inline-flex items-center gap-2 rounded-full bg-veil/5 px-5 py-3 font-semibold text-fg-slate-strong transition hover:bg-veil/10"
               >
                 <ArrowLeft size={16} />
-                {t('support.supportCenter', { defaultValue: 'Support' })}
+                {t('support.supportCenter')}
               </button>
             </div>
           </div>
@@ -236,25 +236,25 @@ export default function RestaurantSupportCasePage() {
             <Section title={caseTitle} icon={FileText}>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="rounded-2xl border border-veil/10 bg-veil/5 p-4">
-                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.caseNumber', { defaultValue: 'Case number' })}</div>
+                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.caseNumber')}</div>
                   <div className="mt-2 text-lg font-semibold text-fg-white">{supportCase.public_case_number}</div>
                 </div>
                 <div className="rounded-2xl border border-veil/10 bg-veil/5 p-4">
-                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.restaurant', { defaultValue: 'Restaurant' })}</div>
-                  <div className="mt-2 text-lg font-semibold text-fg-white">{supportCase.restaurant_name || t('common.none', { defaultValue: 'None' })}</div>
+                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.restaurant')}</div>
+                  <div className="mt-2 text-lg font-semibold text-fg-white">{supportCase.restaurant_name || t('common.none')}</div>
                 </div>
                 <div className="rounded-2xl border border-veil/10 bg-veil/5 p-4">
-                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.priority', { defaultValue: 'Priority' })}</div>
+                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.priority')}</div>
                   <div className="mt-2 text-lg font-semibold text-fg-white">{supportCase.priority || 'normal'}</div>
                 </div>
                 <div className="rounded-2xl border border-veil/10 bg-veil/5 p-4">
-                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.due', { defaultValue: 'Due' })}</div>
+                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.due')}</div>
                   <div className="mt-2 text-lg font-semibold text-fg-white">{formatDateTime(supportCase.due_at)}</div>
                 </div>
               </div>
             </Section>
 
-            <Section title={t('support.messages', { defaultValue: 'Messages' })} icon={MessageSquare}>
+            <Section title={t('support.messages')} icon={MessageSquare}>
               <div className="space-y-3">
                 {messages.map((msg) => (
                   <article
@@ -271,7 +271,7 @@ export default function RestaurantSupportCasePage() {
                       <div>
                         <div className="font-semibold text-fg-white">{msg.sender_type || 'system'}</div>
                         <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">
-                          {msg.internal_note ? t('support.internalNote', { defaultValue: 'Internal note' }) : t('support.message', { defaultValue: 'Message' })}
+                          {msg.internal_note ? t('support.internalNote') : t('support.message')}
                         </div>
                       </div>
                       <span className="text-xs text-fg-slate-muted">{formatDateTime(msg.created_at)}</span>
@@ -281,7 +281,7 @@ export default function RestaurantSupportCasePage() {
                 ))}
                 {!messages.length && (
                   <div className="rounded-2xl border border-veil/10 bg-veil/5 p-5 text-fg-slate">
-                    {t('support.noMessages', { defaultValue: 'No messages yet.' })}
+                    {t('support.noMessages')}
                   </div>
                 )}
               </div>
@@ -289,34 +289,34 @@ export default function RestaurantSupportCasePage() {
           </div>
 
           <div className="space-y-6">
-            <Section title={t('support.caseDetails', { defaultValue: 'Case details' })} icon={Clock3}>
+            <Section title={t('support.caseDetails')} icon={Clock3}>
               <dl className="space-y-4">
                 <div>
-                  <dt className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.issueType', { defaultValue: 'Issue type' })}</dt>
+                  <dt className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.issueType')}</dt>
                   <dd className="mt-1 text-fg-slate-strong">{String(supportCase.issue_type || 'other').replace(/_/g, ' ')}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.status', { defaultValue: 'Status' })}</dt>
+                  <dt className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.status')}</dt>
                   <dd className="mt-1 text-fg-slate-strong">{String(supportCase.status || '').replace(/_/g, ' ')}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.created', { defaultValue: 'Created' })}</dt>
+                  <dt className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.created')}</dt>
                   <dd className="mt-1 text-fg-slate-strong">{formatDateTime(supportCase.created_at)}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.description', { defaultValue: 'Description' })}</dt>
+                  <dt className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.description')}</dt>
                   <dd className="mt-1 whitespace-pre-wrap text-fg-slate-strong">{supportCase.description}</dd>
                 </div>
               </dl>
             </Section>
 
             {relatedOrderId && (
-              <Section title={t('support.relatedOrder', { defaultValue: 'Related order' })} icon={ExternalLink}>
+              <Section title={t('support.relatedOrder')} icon={ExternalLink}>
                 <Link
                   to={`/food/orders/${relatedOrderId}`}
                   className="inline-flex items-center gap-2 rounded-full bg-solid-orange px-4 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover"
                 >
-                  {t('support.viewOrder', { defaultValue: 'View order' })}
+                  {t('support.viewOrder')}
                   <ExternalLink size={15} />
                 </Link>
               </Section>
@@ -355,16 +355,16 @@ export default function RestaurantSupportCasePage() {
               </Section>
             )}
 
-            <Section title={t('support.attachmentAndReply', { defaultValue: 'Message or proof' })} icon={Paperclip}>
+            <Section title={t('support.attachmentAndReply')} icon={Paperclip}>
               <div className="space-y-3">
                 <textarea
                   value={message}
                   onChange={(e) => { setMessage(e.target.value); if (sendError) { setSendError(''); pendingMessageIdRef.current = null; } }}
                   rows={4}
                   className="w-full rounded-2xl border border-veil/10 bg-veil/5 px-4 py-3 text-fg-slate-strong outline-none placeholder:text-fg-slate-muted focus:border-line-orange-400/90"
-                  placeholder={t('support.replyPlaceholder', { defaultValue: 'Add a message for the restaurant or OxSteed team…' })}
+                  placeholder={t('support.replyPlaceholder')}
                 />
-                {sendError && <div role="alert" className="rounded-2xl border border-line-rose-400/65 bg-rose-500/10 p-3 text-sm text-fg-rose-strong"><div>{sendError}</div><button type="button" onClick={handleSubmit} disabled={sending || (!message.trim() && !attachmentFile)} className="mt-2 inline-flex items-center gap-2 font-semibold text-fg-white underline disabled:opacity-85"><RefreshCw size={14} /> {t('common.retry', { defaultValue: 'Retry' })}</button></div>}
+                {sendError && <div role="alert" className="rounded-2xl border border-line-rose-400/65 bg-rose-500/10 p-3 text-sm text-fg-rose-strong"><div>{sendError}</div><button type="button" onClick={handleSubmit} disabled={sending || (!message.trim() && !attachmentFile)} className="mt-2 inline-flex items-center gap-2 font-semibold text-fg-white underline disabled:opacity-85"><RefreshCw size={14} /> {t('common.retry')}</button></div>}
                 <label className="block">
                   <span className="mb-1 block text-sm text-fg-slate">{t('support.uploadProofFile')}</span>
                   <input
@@ -394,12 +394,12 @@ export default function RestaurantSupportCasePage() {
                   className="inline-flex items-center gap-2 rounded-full bg-solid-orange px-4 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:opacity-85"
                 >
                   <Send size={15} />
-                  {sending ? t('common.sending', { defaultValue: 'Sending…' }) : t('support.saveUpdate', { defaultValue: 'Save update' })}
+                  {sending ? t('common.sending') : t('support.saveUpdate')}
                 </button>
               </div>
             </Section>
 
-            <Section title={t('support.attachments', { defaultValue: 'Attachments' })} icon={Paperclip}>
+            <Section title={t('support.attachments')} icon={Paperclip}>
               <div className="space-y-3">
                 {attachments.map((attachment) => (
                   <article key={attachment.id} className="rounded-2xl border border-veil/10 bg-veil/5 p-4">
@@ -410,7 +410,7 @@ export default function RestaurantSupportCasePage() {
                       </div>
                       {attachment.file_url ? (
                         <a href={attachment.file_url} target="_blank" rel="noreferrer" className="text-sm font-semibold text-fg-orange hover:text-fg-orange-strong">
-                          {t('common.open', { defaultValue: 'Open' })}
+                          {t('common.open')}
                         </a>
                       ) : null}
                     </div>
@@ -418,14 +418,14 @@ export default function RestaurantSupportCasePage() {
                 ))}
                 {!attachments.length && (
                   <div className="rounded-2xl border border-veil/10 bg-veil/5 p-5 text-fg-slate">
-                    {t('support.noAttachments', { defaultValue: 'No attachments yet.' })}
+                    {t('support.noAttachments')}
                   </div>
                 )}
               </div>
             </Section>
 
             {events.length > 0 && (
-              <Section title={t('support.timeline', { defaultValue: 'Timeline' })} icon={Clock3}>
+              <Section title={t('support.timeline')} icon={Clock3}>
                 <div className="space-y-3">
                   {events.slice(-10).map((event) => (
                     <div key={event.id} className="rounded-2xl border border-veil/10 bg-veil/5 p-4">

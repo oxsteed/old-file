@@ -155,7 +155,7 @@ export default function BusinessSkillsSelector({
                         max="99"
                         value={editingMinExp}
                         onChange={(e) => setEditingMinExp(e.target.value)}
-                        placeholder={t('businessSkills.yearsOptional', { defaultValue: 'Years (optional)' })}
+                        placeholder={t('businessSkills.yearsOptional')}
                         className="w-32 px-2 py-1 bg-surf-gray-700 border border-line-gray-600 rounded text-sm text-fg-white"
                       />
                       <button
@@ -195,7 +195,7 @@ export default function BusinessSkillsSelector({
                   <button
                     onClick={() => handleRemoveSkill(skill.skill_id)}
                     className="ms-2 p-1 text-fg-gray-muted hover:text-fg-red-muted transition-colors"
-                    aria-label={t('businessSkills.removeSkillAria', { defaultValue: 'Remove skill' })} data-track="ui.885dac7b2d.4"
+                    aria-label={t('businessSkills.removeSkillAria')} data-track="ui.885dac7b2d.4"
                   >
                     <X className="w-4 h-4" />
                   </button>

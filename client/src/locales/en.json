@@ -34720,6 +34720,13 @@
         "forbidden": "Not available for your role at this store.",
         "unavailable": "This section could not be loaded right now. It is not zero.",
         "viewCustomer": "View customer page",
+      "livePulse": "Live pulse",
+      "setupMode": "Setup mode: finish setup to go live",
+      "liveMode": "Live mode",
+      "openOrders": "{{count}} open",
+      "exceptionsCount": "{{count}} need attention",
+      "noExceptions": "No exceptions",
+      "queueUnknown": "Queue unknown",
         "screensLabel": "In-store screens",
         "scope": {
           "label": "Store scope",

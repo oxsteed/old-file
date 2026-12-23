@@ -10,7 +10,10 @@ const { chromium } = require('playwright-core');
 // rail beside rows on desktop and sticky-bottom on mobile.
 test('work list rail holds across widths, themes, and direction', { timeout: 60_000 }, async () => {
   const root = path.resolve(__dirname, '..');
-  const css = fs.readFileSync(path.join(root, 'src/components/workList/WorkList.css'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'src/components/workList/WorkList.css'), 'utf8')
+    + fs.readFileSync(path.join(root, 'src/index.css'), 'utf8')
+      .split('/* Density scopes')[1].split('}').slice(0, 5).join('}') + '}';
+  const densityCss = ':root{--density-operator-pad:16px;--density-operator-gap:12px;--density-consumer-pad:20px;--density-consumer-gap:16px;--density-kiosk-pad:32px;--density-kiosk-gap:24px;--density-target-min:44px;--density-pad:20px;--density-gap:16px}' + css;
   const bundle = await build({
     stdin: {
       resolveDir: root,
@@ -61,7 +64,7 @@ test('work list rail holds across widths, themes, and direction', { timeout: 60_
               body: `<html dir="${rtl ? 'rtl' : 'ltr'}"><head><style>
                 body{margin:0;padding:16px;font-family:sans-serif;
                 background:${dark ? '#111827' : '#fff'};color:${dark ? '#f9fafb' : '#111827'}}
-                ${css}</style></head><body><div id="root"></div>
+                ${densityCss}</style></head><body><div id="root"></div>
                 <script defer src="/fixture.js"></script></body></html>`,
             });
           });

@@ -341,7 +341,7 @@ export default function SupportCSATAnalytics() {
             </ResponsiveContainer>
             ) : (
               <div className="h-full flex items-center justify-center text-fg-gray-muted text-sm">
-                {t('adminSupportCSAT.noSentimentData', { defaultValue: 'No sentiment data for this period.' })}
+                {t('adminSupportCSAT.noSentimentData')}
               </div>
             )}
           </div>
@@ -386,7 +386,7 @@ export default function SupportCSATAnalytics() {
             </div>
         </>
         ) : (
-          <p className="text-fg-gray-muted text-sm text-center py-12">{t('adminSupportCSAT.noAgentData', { defaultValue: 'No agent data for this period.' })}</p>
+          <p className="text-fg-gray-muted text-sm text-center py-12">{t('adminSupportCSAT.noAgentData')}</p>
         )}
         </div>
 

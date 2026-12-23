@@ -168,3 +168,25 @@ test('call sites use catalog keys with proper interpolation', () => {
     assert.doesNotMatch(source, /t\('common\.confirmDelete',/);
   }
 });
+
+test('sole-option defaultValue never masks a catalog-resolvable key (D-3198)', () => {
+  const catalogs = ['en', 'es', 'fr', 'ht', 'ar'].map((lang) => readJson(`src/locales/${lang}.json`));
+  const pattern = /t\('([A-Za-z0-9_.\-]+)',\s*\{\s*defaultValue:\s*'(?:[^'\\]|\\.)*'\s*\}\)/g;
+  const offenders = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(jsx|js)$/.test(entry.name)) {
+        const source = fs.readFileSync(full, 'utf8');
+        for (const match of source.matchAll(pattern)) {
+          if (catalogs.every((catalog) => typeof resolveCatalogKey(catalog, match[1]) === 'string')) {
+            offenders.push(`${path.relative(root, full)} ${match[1]}`);
+          }
+        }
+      }
+    }
+  };
+  walk(path.join(root, 'src'));
+  assert.deepEqual(offenders, []);
+});

@@ -549,11 +549,11 @@ export default function SuperDashboard() {
 
       <ConfirmDialog
         open={resolveTarget !== null}
-        title={t('superDashboard.resolveIncidentTitle', { defaultValue: 'Resolve incident' })}
-        message={t('superDashboard.resolveIncidentMessage', { defaultValue: 'Describe how this incident was resolved. This note is required.' })}
+        title={t('superDashboard.resolveIncidentTitle')}
+        message={t('superDashboard.resolveIncidentMessage')}
         requireReason
-        reasonLabel={t('superDashboard.resolveIncidentReasonLabel', { defaultValue: 'Resolution note' })}
-        reasonPlaceholder={t('superDashboard.resolveIncidentReasonPlaceholder', { defaultValue: 'What was done to resolve this incident?' })}
+        reasonLabel={t('superDashboard.resolveIncidentReasonLabel')}
+        reasonPlaceholder={t('superDashboard.resolveIncidentReasonPlaceholder')}
         confirmLabel={t('superDashboard.resolve')}
         onConfirm={doResolveIncident}
         onClose={() => setResolveTarget(null)}

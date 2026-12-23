@@ -487,7 +487,7 @@ function JobDetailContent() {
       await assignHelper(bidId, paymentMethod, scheduledStart, scheduledEnd, job?.version ?? null);
       fetchJob(id);
       loadBids();
-      toast.success(t('jobDetail.helperAssigned', { defaultValue: 'Helper assigned successfully' }));
+      toast.success(t('jobDetail.helperAssigned'));
     } catch (err) {
       const errorMsg = getErrorMessage(err);
       toast.error(errorMsg);
@@ -893,7 +893,7 @@ function JobDetailContent() {
                         <div className="jdp-bid-availability">
                           <span className="jdp-bid-avail-label">
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                            {t('jobDetail.helperAvailability', { defaultValue: 'Available:' })}
+                            {t('jobDetail.helperAvailability')}
                           </span>
                           {bid.available_times.slice(0, 3).map((slot, i) => (
                             <span key={i} className="jdp-bid-avail-pill">
@@ -915,7 +915,7 @@ function JobDetailContent() {
                             disabled={actionLoading || loading || loadingPolicies || Boolean(bid.needs_reconfirm)}
                             title={bid.needs_reconfirm ? t('jobEdit.acceptNeedsReconfirm') : undefined} data-track="ui.573dfef74b.3"
                           >
-                            {t('jobDetail.acceptBid', { defaultValue: 'Accept & Schedule' })}
+                            {t('jobDetail.acceptBid')}
                           </button>
                         )}
                       </div>

@@ -2049,7 +2049,7 @@ export default function ConversationThread({
       )}
       {isArchived ? (
         <div className="messages-archived-notice" role="status">
-          <p>{t('messages.archivedReadOnly', { defaultValue: 'This conversation is archived. Restore it to continue messaging.' })}</p>
+          <p>{t('messages.archivedReadOnly')}</p>
           {onRestore ? (
             <button type="button" onClick={onRestore} data-track="ui.5e3226263f.15">
               <RotateCcw size={15} aria-hidden />

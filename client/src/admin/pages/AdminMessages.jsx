@@ -238,7 +238,7 @@ export default function AdminMessages() {
       // show the localized reason instead of the server's English text.
       toast.error(err?.response?.data?.code === 'admin_recipient_ineligible'
         ? t('adminMessages.recipientIneligible')
-        : err?.response?.data?.error || t('adminMessages.sendFailed', { defaultValue: 'Message failed to send. Please try again.' }));
+        : err?.response?.data?.error || t('adminMessages.sendFailed'));
     } finally {
       setSending(false);
     }
@@ -463,7 +463,7 @@ export default function AdminMessages() {
                       <p className="whitespace-pre-wrap">{msg.content}</p>
                       {msg.send_error && (
                         <p className="mt-1 text-[10px] text-fg-red-strong" role="status">
-                          {t('adminMessages.sendFailed', { defaultValue: 'Message failed to send. Please try again.' })}
+                          {t('adminMessages.sendFailed')}
                         </p>
                       )}
                       <p className={`text-[10px] mt-1 ${isMine ? 'text-fg-orange-strong/70' : 'text-fg-gray-muted'}`}>

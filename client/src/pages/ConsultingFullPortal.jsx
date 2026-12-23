@@ -177,14 +177,14 @@ function ActionItemRow({ item, t }) {
           <div className="text-[11px] mt-0.5 flex items-center gap-1" style={{ color: dueColor }}>
             <Clock size={10} />
             {due === 'overdue'
-              ? t('consultingPortal.dueOverdue', { defaultValue: 'Overdue · ' }) + fmtDate(item.due_date, { includeTime: false })
-              : t('consultingPortal.due', { defaultValue: 'Due ' }) + fmtDate(item.due_date, { includeTime: false })}
+              ? t('consultingPortal.dueOverdue') + fmtDate(item.due_date, { includeTime: false })
+              : t('consultingPortal.due') + fmtDate(item.due_date, { includeTime: false })}
           </div>
         )}
       </div>
       {item.priority && item.priority >= 3 && !isDone && (
         <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold uppercase tracking-wider" style={{ background: 'rgba(239,68,68,0.12)', color: '#fca5a5' }}>
-          {t('consultingPortal.priorityHigh', { defaultValue: 'High' })}
+          {t('consultingPortal.priorityHigh')}
         </span>
       )}
     </li>
@@ -221,10 +221,10 @@ function ActiveSessionHero({ session, t, onBookReschedule, onScheduleSession, sc
         <div className="flex-1 min-w-0">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider mb-3" style={{ background: 'rgba(249,115,22,0.15)', color: '#fdba74' }}>
             <Sparkles size={11} />
-            {session.service_tier ? session.service_tier.toUpperCase() : t('consultingPortal.heroEyebrow', { defaultValue: 'Active engagement' })}
+            {session.service_tier ? session.service_tier.toUpperCase() : t('consultingPortal.heroEyebrow')}
           </div>
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight" style={{ color: 'var(--color-text, #f3f4f6)' }}>
-            {session.business_name || t('consultingPortal.yourJourney', { defaultValue: 'Your consulting journey' })}
+            {session.business_name || t('consultingPortal.yourJourney')}
           </h1>
           {Array.isArray(session.areas_of_help) && session.areas_of_help.length > 0 && (
             <div className="flex flex-wrap gap-1.5 mt-3">
@@ -244,7 +244,7 @@ function ActiveSessionHero({ session, t, onBookReschedule, onScheduleSession, sc
           {nextSessionLabel && (
             <div className="rounded-lg border px-3 py-2 text-right" style={{ borderColor: 'rgba(148,163,184,0.2)' }}>
               <div className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--color-text-muted)' }}>
-                {t('consultingPortal.nextSession', { defaultValue: 'Next session' })}
+                {t('consultingPortal.nextSession')}
               </div>
               <div className="text-sm font-semibold mt-0.5">{nextSessionLabel}</div>
               {session.meeting_link ? (
@@ -254,15 +254,15 @@ function ActiveSessionHero({ session, t, onBookReschedule, onScheduleSession, sc
                   rel="noreferrer"
                   className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-fg-orange-muted hover:text-fg-orange" data-track="ui.719d896ad2.1"
                 >
-                  <Video size={11} /> {t('consultingPortal.joinMeeting', { defaultValue: 'Join meeting' })}
+                  <Video size={11} /> {t('consultingPortal.joinMeeting')}
                 </a>
               ) : (
                 <button
                   type="button"
-                  onClick={() => toast(t('consultingPortal.meetingLinkSoon', { defaultValue: 'Meeting link will be available 15 min before.' }))}
+                  onClick={() => toast(t('consultingPortal.meetingLinkSoon'))}
                   className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-fg-orange-muted hover:text-fg-orange" data-track="ui.719d896ad2.1"
                 >
-                  <Video size={11} /> {t('consultingPortal.joinMeeting', { defaultValue: 'Join meeting' })}
+                  <Video size={11} /> {t('consultingPortal.joinMeeting')}
                 </button>
               )}
             </div>
@@ -447,11 +447,11 @@ function ConsultantCard({ session, t }) {
       <Card>
         <h3 className="text-sm font-semibold flex items-center gap-2 mb-2">
           <User size={16} className="text-fg-orange-muted" />
-          {t('consultingPortal.yourConsultant', { defaultValue: 'Your consultant' })}
+          {t('consultingPortal.yourConsultant')}
         </h3>
         <div className="text-xs flex items-start gap-2" style={{ color: 'var(--color-text-muted)' }}>
           <Clock size={14} className="text-fg-orange-muted mt-0.5 flex-shrink-0" />
-          <span>{t('consultingPortal.consultantPending', { defaultValue: 'A consultant will be assigned to you shortly. You\'ll get an email when they reach out.' })}</span>
+          <span>{t('consultingPortal.consultantPending')}</span>
         </div>
       </Card>
     );
@@ -460,14 +460,14 @@ function ConsultantCard({ session, t }) {
     <Card>
       <h3 className="text-sm font-semibold flex items-center gap-2 mb-3">
         <User size={16} className="text-fg-orange-muted" />
-        {t('consultingPortal.yourConsultant', { defaultValue: 'Your consultant' })}
+        {t('consultingPortal.yourConsultant')}
       </h3>
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold" style={{ background: 'rgba(249,115,22,0.15)', color: '#fdba74' }}>
           {(session.consultant_name || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase()}
         </div>
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-semibold truncate">{session.consultant_name || t('consultingPortal.consultantAssigned', { defaultValue: 'Assigned consultant' })}</div>
+          <div className="text-sm font-semibold truncate">{session.consultant_name || t('consultingPortal.consultantAssigned')}</div>
           {session.consultant_email && (
             <div className="text-[11px] truncate" style={{ color: 'var(--color-text-muted)' }}>{session.consultant_email}</div>
           )}
@@ -477,7 +477,7 @@ function ConsultantCard({ session, t }) {
         to="/messages"
         className="inline-flex items-center gap-1.5 text-xs mt-3 text-fg-orange-muted hover:text-fg-orange font-semibold"
       >
-        <MessageSquare size={12} /> {t('consultingPortal.openConversation', { defaultValue: 'Open conversation' })}
+        <MessageSquare size={12} /> {t('consultingPortal.openConversation')}
       </Link>
     </Card>
   );
@@ -503,7 +503,7 @@ function PackageGrid({ packages, t }) {
             to="/consulting-intake"
             className="inline-flex items-center gap-1.5 mt-3 text-xs font-semibold text-fg-orange-muted hover:text-fg-orange"
           >
-            {t('consultingPortal.startWith', { defaultValue: 'Start with this' })} <ArrowRight size={12} />
+            {t('consultingPortal.startWith')} <ArrowRight size={12} />
           </Link>
         </Card>
       ))}
@@ -577,7 +577,7 @@ function ParticipatingEngagements({ user }) {
     setBusy(`ack-${sessionId}`);
     try {
       await confidentialityApi.acknowledgeClientConfidentiality(sessionId);
-      toast.success(t('consultantConfidentiality.acknowledged', { defaultValue: 'Confidentiality acknowledged.' }));
+      toast.success(t('consultantConfidentiality.acknowledged'));
       await load();
     } catch {
       toast.error(t('common.errorUpdating'));
@@ -591,9 +591,9 @@ function ParticipatingEngagements({ user }) {
     try {
       const { data } = await confidentialityApi.exportClientRecord(sessionId);
       downloadEngagementRecord(data, sessionId);
-      toast.success(t('consultantConfidentiality.exported', { defaultValue: 'Engagement record downloaded.' }));
+      toast.success(t('consultantConfidentiality.exported'));
     } catch {
-      toast.error(t('consultantConfidentiality.exportError', { defaultValue: 'Could not export the engagement record.' }));
+      toast.error(t('consultantConfidentiality.exportError'));
     } finally {
       setBusy('');
     }
@@ -604,7 +604,7 @@ function ParticipatingEngagements({ user }) {
       const { data } = await deliverablesApi.downloadClientDocument(doc.id);
       if (data?.url) window.open(data.url, '_blank', 'noopener,noreferrer');
     } catch {
-      toast.error(t('consultantDeliverable.downloadError', { defaultValue: 'Could not prepare the download.' }));
+      toast.error(t('consultantDeliverable.downloadError'));
     }
   };
 
@@ -612,7 +612,7 @@ function ParticipatingEngagements({ user }) {
     <section className="flex flex-col gap-4">
       <h2 className="text-lg font-semibold flex items-center gap-2">
         <ShieldCheck size={18} className="text-fg-orange-muted" />
-        {t('consultantConfidentiality.participatingTitle', { defaultValue: 'Engagements you participate in' })}
+        {t('consultantConfidentiality.participatingTitle')}
       </h2>
       {listError && <SectionLoadError compact onRetry={load} />}
       {engagements.map((item) => {
@@ -643,7 +643,7 @@ function ParticipatingEngagements({ user }) {
                 disabled={busy === `export-${item.id}`}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-semibold transition hover:border-line-orange-400 hover:text-fg-orange disabled:opacity-85 border-[rgba(148,163,184,0.22)] text-[var(--color-text)]" data-track="ui.719d896ad2.12"
               >
-                {t('consultantConfidentiality.export', { defaultValue: 'Export engagement record' })}
+                {t('consultantConfidentiality.export')}
               </button>
             </div>
             {(detail.confidentialityError || detail.deliverablesError) && (
@@ -651,7 +651,7 @@ function ParticipatingEngagements({ user }) {
             )}
             {pending.length === 0 && !detail.confidentialityError ? (
               <p className="text-xs mt-3 text-fg-emerald">
-                {t('consultantConfidentiality.ackDone', { defaultValue: 'Everyone on this engagement has acknowledged confidentiality.' })}
+                {t('consultantConfidentiality.ackDone')}
               </p>
             ) : pending.length === 0 ? null : (
               <p className="text-xs mt-3 text-[var(--color-text-muted)]">
@@ -661,7 +661,7 @@ function ParticipatingEngagements({ user }) {
             {!detail.confidentialityError && (!myAck || !myAck.acknowledgedAt) && (
               <div className="mt-3 flex flex-col gap-2">
                 <p className="text-xs text-[var(--color-text-muted)]">
-                  {t('consultantConfidentiality.ackStatement', { defaultValue: 'I will keep this engagement\u2019s information confidential and share it only with the people on this engagement.' })}
+                  {t('consultantConfidentiality.ackStatement')}
                 </p>
                 <div>
                   <button
@@ -670,14 +670,14 @@ function ParticipatingEngagements({ user }) {
                     disabled={busy === `ack-${item.id}`}
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-solid-emerald hover:bg-solid-emerald-hover text-on-solid text-xs font-semibold transition disabled:opacity-85" data-track="ui.719d896ad2.13"
                   >
-                    {t('consultantConfidentiality.acknowledge', { defaultValue: 'Acknowledge confidentiality' })}
+                    {t('consultantConfidentiality.acknowledge')}
                   </button>
                 </div>
               </div>
             )}
             {myAck?.acknowledgedAt && (
               <p className="text-xs mt-3 text-fg-emerald">
-                {t('consultantConfidentiality.ackYou', { defaultValue: 'You have acknowledged confidentiality.' })}
+                {t('consultantConfidentiality.ackYou')}
               </p>
             )}
             {(detail.deliverables || []).length > 0 && (
@@ -694,7 +694,7 @@ function ParticipatingEngagements({ user }) {
                           <li key={doc.id} className="flex items-center gap-2 text-xs">
                             <span className="flex-1 min-w-0 truncate">{doc.originalName}</span>
                             {doc.expired ? (
-                              <span className="text-fg-red">{t('consultantConfidentiality.docExpired', { defaultValue: 'Access expired' })}</span>
+                              <span className="text-fg-red">{t('consultantConfidentiality.docExpired')}</span>
                             ) : doc.expiresAt ? (
                               <span className="text-[var(--color-text-muted)]">{t('consultantConfidentiality.docExpiry', { defaultValue: 'Access until {{date}}', date: String(doc.expiresAt).slice(0, 10) })}</span>
                             ) : null}
@@ -703,7 +703,7 @@ function ParticipatingEngagements({ user }) {
                               onClick={() => downloadDocument(doc)}
                               className="font-semibold text-fg-indigo hover:text-fg-indigo-strong" data-track="ui.719d896ad2.14"
                             >
-                              {t('consultantDeliverable.download', { defaultValue: 'Download' })}
+                              {t('consultantDeliverable.download')}
                             </button>
                           </li>
                         ))}
@@ -936,7 +936,7 @@ export default function ConsultingFullPortal() {
   if (sessions.length === 0) {
     return (
       <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg, #06080d)', color: 'var(--color-text, #f3f4f6)' }}>
-        <PageMeta title={t('consultingPortal.title', { defaultValue: 'Consulting portal' })} />
+        <PageMeta title={t('consultingPortal.title')} />
         <Navbar />
         <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-10 flex flex-col gap-8">
           {dashboardError && <SectionLoadError onRetry={loadPortal} />}
@@ -953,13 +953,13 @@ export default function ConsultingFullPortal() {
               <div>
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider" style={{ background: 'rgba(249,115,22,0.15)', color: '#fdba74' }}>
                   <Sparkles size={12} />
-                  {t('consultingPortal.emptyEyebrow', { defaultValue: 'Business launch consulting' })}
+                  {t('consultingPortal.emptyEyebrow')}
                 </div>
                 <h1 className="text-3xl md:text-5xl font-bold tracking-tight mt-4 max-w-3xl">
-                  {t('consultingPortal.emptyTitle', { defaultValue: 'Start your consulting journey' })}
+                  {t('consultingPortal.emptyTitle')}
                 </h1>
                 <p className="text-base md:text-lg mt-4 max-w-2xl" style={{ color: 'var(--color-text-muted)' }}>
-                  {t('consultingPortal.emptySubtitle', { defaultValue: 'Pick a package, share what you need help with, and an OxSteed consultant will guide you from idea to launch.' })}
+                  {t('consultingPortal.emptySubtitle')}
                 </p>
 
                 <div className="flex flex-wrap gap-3 mt-6">
@@ -967,35 +967,35 @@ export default function ConsultingFullPortal() {
                     to="/consulting-intake"
                     className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold transition"
                   >
-                    {t('consultingPortal.bookIntake', { defaultValue: 'Book your intake call' })} <ArrowRight size={16} />
+                    {t('consultingPortal.bookIntake')} <ArrowRight size={16} />
                   </Link>
                   <Link
                     to="/business-launch-status"
                     className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border text-sm font-semibold transition hover:border-line-orange-400 hover:text-fg-orange"
                     style={{ borderColor: 'rgba(148,163,184,0.22)', color: 'var(--color-text)' }}
                   >
-                    {t('consultingPortal.viewLaunchStatus', { defaultValue: 'View launch status' })}
+                    {t('consultingPortal.viewLaunchStatus')}
                   </Link>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-8">
                   <Card padding={4} style={{ background: 'rgba(255,255,255,0.04)' }}>
                     <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
-                      <Compass size={11} /> {t('consultingPortal.emptyStat1Label', { defaultValue: 'Starts with clarity' })}
+                      <Compass size={11} /> {t('consultingPortal.emptyStat1Label')}
                     </div>
-                    <div className="text-sm font-semibold mt-2">{t('consultingPortal.emptyStat1Value', { defaultValue: 'Discovery, direction, and package fit' })}</div>
+                    <div className="text-sm font-semibold mt-2">{t('consultingPortal.emptyStat1Value')}</div>
                   </Card>
                   <Card padding={4} style={{ background: 'rgba(255,255,255,0.04)' }}>
                     <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
-                      <ClipboardCheck size={11} /> {t('consultingPortal.emptyStat2Label', { defaultValue: 'Built for execution' })}
+                      <ClipboardCheck size={11} /> {t('consultingPortal.emptyStat2Label')}
                     </div>
-                    <div className="text-sm font-semibold mt-2">{t('consultingPortal.emptyStat2Value', { defaultValue: 'Phases, deliverables, and action items' })}</div>
+                    <div className="text-sm font-semibold mt-2">{t('consultingPortal.emptyStat2Value')}</div>
                   </Card>
                   <Card padding={4} style={{ background: 'rgba(255,255,255,0.04)' }}>
                     <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
-                      <ShieldCheck size={11} /> {t('consultingPortal.emptyStat3Label', { defaultValue: 'One portal after purchase' })}
+                      <ShieldCheck size={11} /> {t('consultingPortal.emptyStat3Label')}
                     </div>
-                    <div className="text-sm font-semibold mt-2">{t('consultingPortal.emptyStat3Value', { defaultValue: 'Sessions, progress, files, and consultant communication' })}</div>
+                    <div className="text-sm font-semibold mt-2">{t('consultingPortal.emptyStat3Value')}</div>
                   </Card>
                 </div>
               </div>
@@ -1009,7 +1009,7 @@ export default function ConsultingFullPortal() {
               >
                 <h2 className="text-base font-semibold flex items-center gap-2">
                   <TrendingUp size={16} className="text-fg-orange-muted" />
-                  {t('consultingPortal.emptyPreviewTitle', { defaultValue: 'What this portal becomes after purchase' })}
+                  {t('consultingPortal.emptyPreviewTitle')}
                 </h2>
                 <div className="mt-4 grid gap-3">
                   <div className="rounded-xl border p-3" style={{ borderColor: 'rgba(148,163,184,0.16)', background: 'rgba(255,255,255,0.03)' }}>
@@ -1042,7 +1042,7 @@ export default function ConsultingFullPortal() {
             <section className="flex flex-col gap-4">
               <h2 className="text-lg font-semibold flex items-center gap-2">
                 <Package size={18} className="text-fg-orange-muted" />
-                {t('consultingPortal.packagesTitle', { defaultValue: 'Choose a starting package' })}
+                {t('consultingPortal.packagesTitle')}
               </h2>
               {packagesError && <SectionLoadError compact onRetry={loadPortal} />}
               <PackageGrid packages={packages} t={t} />
@@ -1089,7 +1089,7 @@ export default function ConsultingFullPortal() {
   // ── ACTIVE PORTAL ──────────────────────────────────────────────────────
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg, #06080d)', color: 'var(--color-text, #f3f4f6)' }}>
-      <PageMeta title={t('consultingPortal.title', { defaultValue: 'Consulting portal' })} />
+      <PageMeta title={t('consultingPortal.title')} />
       <Navbar />
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8 flex flex-col gap-6">
@@ -1127,25 +1127,25 @@ export default function ConsultingFullPortal() {
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <Card padding={4}>
             <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
-              <Target size={11} /> {t('consultingPortal.openItems', { defaultValue: 'Open action items' })}
+              <Target size={11} /> {t('consultingPortal.openItems')}
             </div>
             <div className="text-2xl font-bold mt-1">{actionItemsError ? '—' : openItems.length}</div>
           </Card>
           <Card padding={4} style={overdueOpen.length > 0 ? { borderColor: 'rgba(239,68,68,0.4)', background: 'rgba(239,68,68,0.06)' } : {}}>
             <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: overdueOpen.length > 0 ? '#fca5a5' : 'var(--color-text-muted)' }}>
-              <AlertTriangle size={11} /> {t('consultingPortal.overdue', { defaultValue: 'Overdue' })}
+              <AlertTriangle size={11} /> {t('consultingPortal.overdue')}
             </div>
             <div className="text-2xl font-bold mt-1">{actionItemsError ? '—' : overdueOpen.length}</div>
           </Card>
           <Card padding={4}>
             <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
-              <CalendarClock size={11} /> {t('consultingPortal.upcoming', { defaultValue: 'Upcoming sessions' })}
+              <CalendarClock size={11} /> {t('consultingPortal.upcoming')}
             </div>
             <div className="text-2xl font-bold mt-1">{upcomingSessions.length + (activeSession?.status === 'scheduled' ? 1 : 0)}</div>
           </Card>
           <Card padding={4}>
             <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
-              <Award size={11} /> {t('consultingPortal.completed', { defaultValue: 'Completed' })}
+              <Award size={11} /> {t('consultingPortal.completed')}
             </div>
             <div className="text-2xl font-bold mt-1">{pastSessions.length}</div>
           </Card>
@@ -1158,7 +1158,7 @@ export default function ConsultingFullPortal() {
               <header className="flex items-center justify-between mb-3">
                 <h3 className="text-sm font-semibold flex items-center gap-2">
                   <Target size={16} className="text-fg-orange-muted" />
-                  {t('consultingPortal.actionItems', { defaultValue: 'Action items' })}
+                  {t('consultingPortal.actionItems')}
                 </h3>
                 {openItems.length > 0 && (
                   <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
@@ -1172,14 +1172,14 @@ export default function ConsultingFullPortal() {
               )}
               {openItems.length === 0 && recentDone.length === 0 && !actionItemsError ? (
                 <div className="text-xs py-2" style={{ color: 'var(--color-text-muted)' }}>
-                  {t('consultingPortal.noActionItems', { defaultValue: 'No action items yet. Your consultant will add some after your next session.' })}
+                  {t('consultingPortal.noActionItems')}
                 </div>
               ) : openItems.length === 0 && recentDone.length === 0 ? null : (
                 <>
                   {overdueOpen.length > 0 && (
                     <div className="mb-4">
                       <div className="text-[10px] uppercase tracking-wider mb-1 font-semibold" style={{ color: '#fca5a5' }}>
-                        {t('consultingPortal.sectionOverdue', { defaultValue: 'Overdue' })}
+                        {t('consultingPortal.sectionOverdue')}
                       </div>
                       <ul className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
                         {overdueOpen.map(i => <ActionItemRow key={i.id} item={i} t={t} />)}
@@ -1189,7 +1189,7 @@ export default function ConsultingFullPortal() {
                   {dueSoon.length > 0 && (
                     <div className="mb-4">
                       <div className="text-[10px] uppercase tracking-wider mb-1 font-semibold" style={{ color: '#fdba74' }}>
-                        {t('consultingPortal.sectionDueSoon', { defaultValue: 'Due soon' })}
+                        {t('consultingPortal.sectionDueSoon')}
                       </div>
                       <ul className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
                         {dueSoon.map(i => <ActionItemRow key={i.id} item={i} t={t} />)}
@@ -1199,7 +1199,7 @@ export default function ConsultingFullPortal() {
                   {otherOpen.length > 0 && (
                     <div className="mb-4">
                       <div className="text-[10px] uppercase tracking-wider mb-1 font-semibold" style={{ color: 'var(--color-text-muted)' }}>
-                        {t('consultingPortal.sectionLater', { defaultValue: 'Later' })}
+                        {t('consultingPortal.sectionLater')}
                       </div>
                       <ul className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
                         {otherOpen.map(i => <ActionItemRow key={i.id} item={i} t={t} />)}
@@ -1224,7 +1224,7 @@ export default function ConsultingFullPortal() {
               <Card>
                 <header className="flex items-center gap-2 mb-3">
                   <CalendarClock size={16} className="text-fg-orange-muted" />
-                  <h3 className="text-sm font-semibold">{t('consultingPortal.upcomingSessionsTitle', { defaultValue: 'Upcoming sessions' })}</h3>
+                  <h3 className="text-sm font-semibold">{t('consultingPortal.upcomingSessionsTitle')}</h3>
                 </header>
                 <ul className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
                   {upcomingSessions.map(s => (
@@ -1235,11 +1235,11 @@ export default function ConsultingFullPortal() {
                         </div>
                         <div className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
                           {s.scheduled_status === 'pending_confirmation'
-                            ? t('consultingPortal.tba', { defaultValue: 'TBA' })
+                            ? t('consultingPortal.tba')
                             : (s.scheduled_date
                               ? formatSessionDateTime(s.scheduled_date, s.scheduled_time, s.timezone, undefined)
                                 + (s.timezone ? ` · ${s.timezone}` : '')
-                              : (s.scheduled_at ? fmtDate(s.scheduled_at) : t('consultingPortal.tba', { defaultValue: 'TBA' })))}
+                              : (s.scheduled_at ? fmtDate(s.scheduled_at) : t('consultingPortal.tba')))}
                         </div>
                       </div>
                       {/* Was a dead link to /consulting/:id (no such route):
@@ -1274,7 +1274,7 @@ export default function ConsultingFullPortal() {
               <Card>
                 <header className="flex items-center gap-2 mb-3">
                   <Award size={16} className="text-fg-orange-muted" />
-                  <h3 className="text-sm font-semibold">{t('consultingPortal.pastSessionsTitle', { defaultValue: 'Past sessions' })}</h3>
+                  <h3 className="text-sm font-semibold">{t('consultingPortal.pastSessionsTitle')}</h3>
                 </header>
                 <ul className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
                   {pastSessions.map(s => (
@@ -1284,7 +1284,7 @@ export default function ConsultingFullPortal() {
                           {s.service_tier ? `${s.service_tier} · ` : ''}{s.business_name || `Session #${s.id}`}
                         </div>
                         <div className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
-                          {t('consultingPortal.completedOn', { defaultValue: 'Completed' })} {fmtDate(s.completed_at || s.updated_at, { includeTime: false })}
+                          {t('consultingPortal.completedOn')} {fmtDate(s.completed_at || s.updated_at, { includeTime: false })}
                         </div>
                       </div>
                       {/* Dead link to /consulting/:id/feedback removed: the only
@@ -1305,7 +1305,7 @@ export default function ConsultingFullPortal() {
               <Card>
                 <header className="flex items-center gap-2 mb-3">
                   <FileText size={16} className="text-fg-orange-muted" />
-                  <h3 className="text-sm font-semibold">{t('consultingPortal.activePackages', { defaultValue: 'Your packages' })}</h3>
+                  <h3 className="text-sm font-semibold">{t('consultingPortal.activePackages')}</h3>
                 </header>
                 <ul className="flex flex-col gap-2">
                   {purchases.map(p => (
@@ -1313,7 +1313,7 @@ export default function ConsultingFullPortal() {
                       <div className="font-medium">{p.name}</div>
                       <div className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
                         {p.tier && <span className="uppercase tracking-wider mr-1">{p.tier}</span>}
-                        {p.completed_at ? `· ${t('consultingPortal.completedOn', { defaultValue: 'Completed' })} ${fmtDate(p.completed_at, { includeTime: false })}` : ''}
+                        {p.completed_at ? `· ${t('consultingPortal.completedOn')} ${fmtDate(p.completed_at, { includeTime: false })}` : ''}
                       </div>
                     </li>
                   ))}
@@ -1322,23 +1322,23 @@ export default function ConsultingFullPortal() {
             )}
 
             <Card style={{ background: 'rgba(249,115,22,0.06)', borderColor: 'rgba(249,115,22,0.25)' }}>
-              <h3 className="text-sm font-semibold">{t('consultingPortal.bookMoreTitle', { defaultValue: 'Need more help?' })}</h3>
+              <h3 className="text-sm font-semibold">{t('consultingPortal.bookMoreTitle')}</h3>
               <p className="text-xs mt-1 text-[var(--color-text-muted)]">
-                {t('consultingPortal.bookMoreHint', { defaultValue: 'Add another package or schedule a follow-up session with your consultant.' })}
+                {t('consultingPortal.bookMoreHint')}
               </p>
               <div className="flex flex-col gap-2 mt-3">
                 <Link
                   to="/consulting"
                   className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md bg-solid-orange hover:bg-solid-orange-hover text-on-solid"
                 >
-                  <Plus size={12} /> {t('consultingPortal.addPackage', { defaultValue: 'Add a package' })}
+                  <Plus size={12} /> {t('consultingPortal.addPackage')}
                 </Link>
                 <Link
                   to="/messages"
                   className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md border hover:bg-veil/5"
                   style={{ borderColor: 'var(--color-border)' }}
                 >
-                  <MessageSquare size={12} /> {t('consultingPortal.messageConsultant', { defaultValue: 'Message your consultant' })}
+                  <MessageSquare size={12} /> {t('consultingPortal.messageConsultant')}
                 </Link>
               </div>
             </Card>

@@ -244,8 +244,8 @@ export default function SupportAgentDashboard() {
       <SupportPageShell>
         <SupportEmptyState
           icon={Activity}
-          title={t('adminSupportAgentDashboard.loadFailed', { defaultValue: 'Could not load the agent dashboard' })}
-          body={t('adminSupportAgentDashboard.loadFailedBody', { defaultValue: 'The live agent data could not be loaded. Check your connection and try again.' })}
+          title={t('adminSupportAgentDashboard.loadFailed')}
+          body={t('adminSupportAgentDashboard.loadFailedBody')}
           action={(
             <SupportActionButton icon={RefreshCw} onClick={loadData} tone="primary">
               {t('common.refresh')}
