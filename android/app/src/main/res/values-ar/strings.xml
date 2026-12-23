@@ -141,8 +141,8 @@
     <string name="le_detail">التفاصيل</string>
     <string name="le_reason">السبب</string>
     <string name="le_care_needs">احتياجات الرعاية وإمكانية الوصول</string>
-    <string name="le_savings_target">هدف الادخار (وحدات صغرى)</string>
-    <string name="le_amount">المبلغ (وحدات صغرى)</string>
+    <string name="le_savings_target">هدف الادخار</string>
+    <string name="le_amount">المبلغ</string>
     <string name="le_submit">إرسال</string>
     <string name="le_cancel">إلغاء</string>
     <string name="le_saved_offline">محفوظ على الهاتف. بانتظار الاتصال.</string>
@@ -440,4 +440,5 @@
     <string name="op_confirm_button">تأكيد</string>
     <string name="op_station_confirmed">تم. تم تأكيد معاملة المحطة.</string>
     <string name="op_station_confirm_failed">لم يتم التأكيد. تحقق من الرمز والرقم السري، أو اسأل الوكيل.</string>
+    <string name="le_confirm_amount">تأكيد %1$s</string>
 </resources>

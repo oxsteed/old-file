@@ -141,8 +141,8 @@
     <string name="le_detail">Détails</string>
     <string name="le_reason">Raison</string>
     <string name="le_care_needs">Besoins de soins et d’accessibilité</string>
-    <string name="le_savings_target">Objectif d’épargne (unités mineures)</string>
-    <string name="le_amount">Montant (unités mineures)</string>
+    <string name="le_savings_target">Objectif d’épargne</string>
+    <string name="le_amount">Montant</string>
     <string name="le_submit">Envoyer</string>
     <string name="le_cancel">Annuler</string>
     <string name="le_saved_offline">Enregistré sur le téléphone. En attente de connexion.</string>
@@ -440,4 +440,5 @@
     <string name="op_confirm_button">Confirmer</string>
     <string name="op_station_confirmed">Terminé. La transaction de la station est confirmée.</string>
     <string name="op_station_confirm_failed">Cela n\'a pas été confirmé. Vérifiez le code et le PIN, ou demandez à l\'agent.</string>
+    <string name="le_confirm_amount">Confirmer %1$s</string>
 </resources>

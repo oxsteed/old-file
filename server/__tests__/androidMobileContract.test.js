@@ -49,3 +49,14 @@ test('HIGH5: server push payload carries the deep_link/channel Android reads', (
   expect(kt).toMatch(/data\["deep_link"\]/);
   expect(kt).toMatch(/data\["channel"\]/);
 });
+
+test('HIGH4: LE savings uses major-unit entry with confirm, never raw minor units', () => {
+  const kt = fs.readFileSync(path.join(mainJava, 'com/oxsteed/ui/LocalEconomyScreens.kt'), 'utf8');
+  expect(kt).toMatch(/parseTipToMinor\(amounts\[plan\.id\]/);
+  expect(kt).not.toMatch(/amounts\[plan\.id\]\?\.toLongOrNull\(\)/);
+  for (const dir of ['values', 'values-es', 'values-fr', 'values-ht', 'values-ar']) {
+    const strings = fs.readFileSync(path.join(__dirname, '..', '..', 'android/app/src/main/res', dir, 'strings.xml'), 'utf8');
+    expect(strings).toMatch(/name="le_confirm_amount"/);
+    expect(strings).not.toMatch(/minor units|unidades menores|unités mineures|ti inite|وحدات صغرى/);
+  }
+});
