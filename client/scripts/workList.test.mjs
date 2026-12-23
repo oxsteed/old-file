@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+
+// D-3197: Parts uses the shared work-list + decision rail; bespoke row,
+// subtotal, and duplicate share footer are deleted; unknowns stay unknown.
+test('parts list renders through the shared work list rail', () => {
+  const panel = read('src/components/messaging/PartsListPanel.jsx');
+  assert.match(panel, /from '..\/workList\/WorkList'/);
+  assert.match(panel, /primary: \{[\s\S]*?partsList\.checkout/);
+  assert.match(panel, /secondary: \{[\s\S]*?partsList\.share/);
+  assert.match(panel, /quiet: \{[\s\S]*?partsList\.saveTemplate/);
+  assert.match(panel, /unknown: true/);
+  assert.match(panel, /removedLabel=/);
+  assert.doesNotMatch(panel, /parts-list-panel__items|parts-list-panel__subtotal/);
+  const css = read('src/components/messaging/PartsListPanel.css');
+  assert.doesNotMatch(css, /parts-list-panel__qty|parts-list-panel__subtotal/);
+});
+
+test('shopping cart reuses the shared rail, bespoke summary deleted', () => {
+  const page = read('src/pages/ShoppingCartPage.jsx');
+  assert.match(page, /from '..\/components\/workList\/WorkList'/);
+  assert.doesNotMatch(page, /scp-items-list|scp-summary-section/);
+  assert.match(page, /removedLabel=/);
+});
+
+test('work list holds 44px targets, sticky rail, mobile bottom bar, logo', () => {
+  const css = read('src/components/workList/WorkList.css');
+  assert.match(css, /min-width: 44px/);
+  assert.match(css, /min-height: 44px/);
+  assert.match(css, /position: sticky/);
+  assert.match(css, /@media \(max-width: 760px\)[\s\S]*?bottom: 0/);
+  const jsx = read('src/components/workList/WorkList.jsx');
+  assert.match(jsx, /OxSteedIcon/);
+  assert.match(jsx, /workList\.unknown/);
+});
+
+test('work list and parts rail strings exist in all five locales', () => {
+  for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
+    const catalog = JSON.parse(read(`src/locales/${lang}.json`));
+    assert.equal(Object.keys(catalog.workList).length, 8, lang);
+    for (const key of ['checkout', 'saveTemplate', 'removedItem', 'required',
+      'available', 'unavailable', 'suppliedBy', 'inStock', 'lowStock',
+      'approvalPending', 'taxUnknown', 'returnsNote', 'itemsCount', 'subtotal']) {
+      assert.ok(catalog.partsList[key], `${lang} partsList.${key}`);
+    }
+  }
+});
