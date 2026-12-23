@@ -1,6 +1,7 @@
 /**
  * Agreement markers for messenger.
- * Runtime marker fields: agreement id, token, status, version, and encoded title.
+ * Runtime marker fields: agreement id, none (D-2861: no token in new
+ * markers; legacy markers still parse), status, version, encoded title.
  */
 
 export const AGREEMENT_STATUSES = [
@@ -27,7 +28,7 @@ export function decodeAgreementTitle(enc) {
 export function buildAgreementMarker(opts = {}) {
   const id = opts.id != null ? String(opts.id).trim() : '';
   if (!id) return '';
-  const token = String(opts.token || '').trim() || 'none';
+  const token = 'none'; // D-2861: never embed a usable token
   const status = AGREEMENT_STATUSES.includes(String(opts.status || '').toLowerCase())
     ? String(opts.status).toLowerCase()
     : 'shared';

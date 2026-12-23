@@ -139,6 +139,17 @@ const BEARER_TOKEN_SURFACES = Object.freeze([
   { key: 'businessQuoteLinks', table: 'business_quotes', column: 'token', pk: 'id' },
   { key: 'helperQuoteLinks', table: 'helper_quotes', column: 'token', pk: 'id' },
   { key: 'businessInvoiceLinks', table: 'business_invoices', column: 'public_token', pk: 'id' },
+  // Booking + chat-agreement slice (D-2860, D-2861): recipient/status/
+  // sponsor/delivery links shown once at issuance, replacement, renewal
+  // or delivery; account parties use authenticated access and internal
+  // notifications carry no token. Chat agreement markers/cards carry no
+  // token; participant/guest access is the read path. Legacy plaintext
+  // dual-reads until this sweeper converts it in place.
+  { key: 'bookingRecipientLinks', table: 'booking_requests', column: 'recipient_token', pk: 'id' },
+  { key: 'bookingStatusLinks', table: 'booking_requests', column: 'status_token', pk: 'id' },
+  { key: 'bookingSponsorLinks', table: 'booking_sponsorships', column: 'invite_token', pk: 'id' },
+  { key: 'bookingDeliveryLinks', table: 'booking_link_deliveries', column: 'token', pk: 'id' },
+  { key: 'chatAgreementLinks', table: 'chat_agreements', column: 'token', pk: 'id' },
 ]);
 
 module.exports = {

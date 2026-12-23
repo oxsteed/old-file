@@ -62,8 +62,8 @@ describe('read-back token home additions (D-2820)', () => {
       expect(c.protection).toBe('hashed');
     }
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
-    expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5625);
-    expect(registry.header.summary.byProtection.hashed).toBe(249);
+    expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5621); // D-2860..D-2862 moved it again
+    expect(registry.header.summary.byProtection.hashed).toBe(258);
   });
 
   test('migration widens, drops plaintext default, converts invoice UUID, backfills nothing', () => {

@@ -12,6 +12,7 @@ const { encrypt, hashTIN, maskTIN, hashIP } = require('../utils/encryption');
 const { encryptSignature } = require('../security/phase2IdentityFields');
 const { issueBearerToken, bearerTokenCandidates } = require('../security/bearerTokens');
 const { blindIndex } = require('../utils/blindIndex');
+const { userContactBlindIndexes } = require('../security/contactFields');
 const { trialDefaults, hasProAccess } = require('../utils/trial');
 const { validate, rules } = require('../utils/validate');
 const { assertRegistrationsOpen } = require('../middleware/maintenanceGate'); // Review P3-7-F07
@@ -376,18 +377,21 @@ async function verifyOTP(req, res) {
                            role, email_verified, onboarding_status, onboarding_completed,
                            membership_tier, profile_completed, tier_selected, terms_accepted, contact_completed,
                            terms_accepted_at, terms_version, terms_acceptance_ip, terms_acceptance_ua,
-                           trial_started_at, trial_ends_at, signup_device_fingerprint)
+                           trial_started_at, trial_ends_at, signup_device_fingerprint,
+                           email_blind_index, phone_blind_index)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'helper', true, 'verified_pending_onboarding', FALSE,
                 'tier1', FALSE, TRUE, TRUE, $12,
                 $13, $14, $15, $16,
-                $17, $18, $19)
+                $17, $18, $19, $20, $21)
         RETURNING id
       `, [reg.email, reg.password_hash, reg.first_name, reg.last_name,
           reg.phone || null, reg.zip_code || null,
           cityU, stateU, addr1, countryU, preferredCurrency,
           Boolean(reg.phone && reg.zip_code),
           reg.terms_accepted_at, reg.terms_version, reg.terms_acceptance_ip || null, reg.terms_acceptance_ua || null,
-          trial_started_at, trial_ends_at, reg.signup_device_fingerprint || null]);
+          trial_started_at, trial_ends_at, reg.signup_device_fingerprint || null,
+          userContactBlindIndexes(reg.email, reg.phone).email_blind_index,
+          userContactBlindIndexes(reg.email, reg.phone).phone_blind_index]);
 
       userId = userResult.rows[0].id;
 

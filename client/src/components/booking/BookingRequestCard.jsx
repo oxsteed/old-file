@@ -93,6 +93,34 @@ export default function BookingRequestCard({ booking, onConvertToJob }) {
   // link for the booker to forward by hand; it is shown with a copy
   // button instead of being discarded behind a success toast.
   const [alternateLink, setAlternateLink] = useState(null);
+  // D-2860: booking links are shown once (create/replace/renew) and
+  // cannot be read back; reads carry on-file flags only. Fresh links
+  // live in card state until the booker copies them.
+  const [freshLinks, setFreshLinks] = useState({
+    statusToken: booking.statusToken || null,
+    recipientToken: booking.recipientToken || null,
+  });
+  useEffect(() => {
+    if (booking.statusToken || booking.recipientToken) {
+      setFreshLinks({
+        statusToken: booking.statusToken || null,
+        recipientToken: booking.recipientToken || null,
+      });
+    }
+  }, [booking.statusToken, booking.recipientToken]);
+  const renewLinks = async () => {
+    try {
+      const renewed = await renewBookingStatusLink(live.id, {});
+      setFreshLinks({
+        statusToken: renewed?.statusToken || null,
+        recipientToken: renewed?.recipientToken || null,
+      });
+      toast.success(t('booking.linkRenewed'));
+      refresh();
+    } catch {
+      toast.error(t('booking.linkRenewFailed'));
+    }
+  };
   const [careText, setCareText] = useState('');
   const [chargeAmount, setChargeAmount] = useState('');
   const [chargeReason, setChargeReason] = useState('');
@@ -362,50 +390,86 @@ export default function BookingRequestCard({ booking, onConvertToJob }) {
               </span>
             </div>
           )}
-          {live.statusToken && !live.statusTokenRevokedAt && (
+          {(freshLinks.statusToken || live.statusTokenOnFile) && !live.statusTokenRevokedAt && (
             <div className="detail-row">
               <span className="detail-label">{t('booking.statusLink')}:</span>
               <span className="detail-value" style={{ overflowWrap: 'anywhere' }}>
-                {`${window.location.origin}/bookings/status/${live.statusToken}`}
-                <button
-                  type="button"
-                  className="booking-btn-secondary"
-                  style={{ marginLeft: '0.5rem' }}
-                  onClick={() => {
-                    navigator.clipboard?.writeText(`${window.location.origin}/bookings/status/${live.statusToken}`);
-                    toast.success(t('booking.linkCopied'));
-                  }} data-track="ui.474702b501.5"
-                >
-                  {t('booking.copyLink')}
-                </button>
+                {freshLinks.statusToken ? (
+                  <>
+                    {`${window.location.origin}/bookings/status/${freshLinks.statusToken}`}
+                    <button
+                      type="button"
+                      className="booking-btn-secondary"
+                      style={{ marginLeft: '0.5rem' }}
+                      onClick={() => {
+                        navigator.clipboard?.writeText(`${window.location.origin}/bookings/status/${freshLinks.statusToken}`);
+                        toast.success(t('booking.linkCopied'));
+                      }} data-track="ui.474702b501.5"
+                    >
+                      {t('booking.copyLink')}
+                    </button>
+                    <span className="booking-field-note"> {t('booking.linkShownOnceNote')}</span>
+                  </>
+                ) : (
+                  <>
+                    {t('booking.linkOnFileNote')}
+                    <button
+                      type="button"
+                      className="booking-btn-secondary"
+                      style={{ marginLeft: '0.5rem' }}
+                      onClick={renewLinks}
+                      data-track="ui.474702b501.5"
+                    >
+                      {t('booking.renewLink')}
+                    </button>
+                  </>
+                )}
               </span>
             </div>
           )}
           {/* G-6: the recipient invite link (accept/decline). The booker
               shares it with a named recipient; account recipients get it
               in-app. Only the booker ever sees this token. */}
-          {live.recipientToken && !live.statusTokenRevokedAt && (
+          {(freshLinks.recipientToken || live.recipientTokenOnFile) && !live.statusTokenRevokedAt && (
             <div className="detail-row">
               <span className="detail-label">{t('booking.recipientInviteLink')}:</span>
               <span className="detail-value" style={{ overflowWrap: 'anywhere' }}>
-                {`${window.location.origin}/bookings/status/${live.recipientToken}`}
-                <button
-                  type="button"
-                  className="booking-btn-secondary"
-                  style={{ marginLeft: '0.5rem' }}
-                  onClick={() => {
-                    navigator.clipboard?.writeText(`${window.location.origin}/bookings/status/${live.recipientToken}`);
-                    toast.success(t('booking.linkCopied'));
-                  }} data-track="ui.474702b501.6"
-                >
-                  {t('booking.copyLink')}
-                </button>
+                {freshLinks.recipientToken ? (
+                  <>
+                    {`${window.location.origin}/bookings/status/${freshLinks.recipientToken}`}
+                    <button
+                      type="button"
+                      className="booking-btn-secondary"
+                      style={{ marginLeft: '0.5rem' }}
+                      onClick={() => {
+                        navigator.clipboard?.writeText(`${window.location.origin}/bookings/status/${freshLinks.recipientToken}`);
+                        toast.success(t('booking.linkCopied'));
+                      }} data-track="ui.474702b501.6"
+                    >
+                      {t('booking.copyLink')}
+                    </button>
+                    <span className="booking-field-note"> {t('booking.linkShownOnceNote')}</span>
+                  </>
+                ) : (
+                  <>
+                    {t('booking.linkOnFileNote')}
+                    <button
+                      type="button"
+                      className="booking-btn-secondary"
+                      style={{ marginLeft: '0.5rem' }}
+                      onClick={renewLinks}
+                      data-track="ui.474702b501.6"
+                    >
+                      {t('booking.renewLink')}
+                    </button>
+                  </>
+                )}
               </span>
             </div>
           )}
           {/* G-6/G-7: the booker revokes both links before the recipient
               responds. Shown only while consent is still pending. */}
-          {(live.statusToken || live.recipientToken) && !live.statusTokenRevokedAt && (live.recipientConsentStatus || 'pending') === 'pending' && (
+          {(live.statusTokenOnFile || live.recipientTokenOnFile || freshLinks.statusToken || freshLinks.recipientToken) && !live.statusTokenRevokedAt && (live.recipientConsentStatus || 'pending') === 'pending' && (
             <div className="detail-row">
               <span className="detail-label">{t('booking.statusLinkRevoke')}:</span>
               <span className="detail-value">
@@ -655,7 +719,13 @@ export default function BookingRequestCard({ booking, onConvertToJob }) {
                       // removed party was notified. A named-only party with
                       // no update email registered is removed silently
                       // (channel 'none'); say so instead of implying a notice.
-                      const replaced = await replaceBookingContact(live.id, { role: replaceRole, name: replaceName.trim(), phone: replacePhone.trim(), email: replaceEmail.trim() });
+                      const replaced = await replaceBookingContact(live.id, { kind: replaceRole, name: replaceName.trim(), phone: replacePhone.trim(), email: replaceEmail.trim() });
+                      if (replaced?.recipientToken || replaced?.statusToken) {
+                        setFreshLinks((prev) => ({
+                          statusToken: replaced.statusToken || prev.statusToken,
+                          recipientToken: replaced.recipientToken || prev.recipientToken,
+                        }));
+                      }
                       if (replaced?.removedChannel === 'none') {
                         toast.success(t('booking.contactReplacedSilent'));
                       } else {
@@ -675,15 +745,7 @@ export default function BookingRequestCard({ booking, onConvertToJob }) {
                   type="button"
                   className="booking-btn-secondary"
                   data-track="ui.474702b501.29"
-                  onClick={async () => {
-                    try {
-                      await renewBookingStatusLink(live.id, {});
-                      toast.success(t('booking.linkRenewed'));
-                      refresh();
-                    } catch {
-                      toast.error(t('booking.linkRenewFailed'));
-                    }
-                  }}
+                  onClick={renewLinks}
                 >
                   {t('booking.renewLink')}
                 </button>

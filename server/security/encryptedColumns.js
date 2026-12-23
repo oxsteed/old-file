@@ -57,6 +57,8 @@ const ENCRYPTED_COLUMNS = Object.freeze([
   { table: 'public.le_care_plans', column: 'needs_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
   { table: 'public.le_safety_checkins', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
   { table: 'public.le_partner_reviews', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'partner_user_id' },
+  // Contact slice (D-2862): AAD bound to booking_id.
+  { table: 'public.booking_link_update_emails', column: 'email_encrypted', purpose: 'contact', pkColumns: ['id'], bindingColumn: 'booking_id' },
 ]);
 
 function contextFor(entry, row) {
