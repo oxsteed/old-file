@@ -193,6 +193,8 @@ test('career, credit apply, direct admin sections fail named (D-3010..D-3012)', 
   assert.match(direct, /safeBlocks\.length === 0 && !blocksError/);
   assert.match(direct, /disabled=\{saving \|\| detailError\}/);
   assert.match(direct, /disabled=\{saving \|\| profileError\}/);
+});
+
 test('business hub and profile: secondary reads fail named (D-3000..D-3001)', () => {
   const hub = read('src/pages/BusinessHubPage.jsx');
   const profile = read('src/pages/BusinessProfilePage.jsx');
