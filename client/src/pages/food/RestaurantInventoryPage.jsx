@@ -1456,7 +1456,7 @@ function RestaurantInventoryPageInner() {
 
   return (
     <PageShell hideNav hideFooter>
-      <div className="fd-page">
+      <div className="fd-page ox-density-operator">
         <div className="fd-hero">
           <TenantIdentity
             name={restaurantName}
