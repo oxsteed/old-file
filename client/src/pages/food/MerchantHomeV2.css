@@ -744,3 +744,26 @@
 .mh-badge { white-space: normal; overflow-wrap: anywhere; }
 .mh-empty { margin: 0; }
 .mh-card:empty { display: none; }
+
+/* Live Pulse (D-3200): one exception-first strip, metadata inline,
+   sticky alert bar on mobile with large actions. */
+.mh-pulse {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: var(--density-operator-pad, 16px);
+  border: 1px solid var(--mh-line);
+  border-radius: 14px;
+  background: var(--mh-surface);
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  .mh-pulse {
+    position: sticky;
+    bottom: 0;
+    z-index: 6;
+    padding-bottom: calc(var(--density-operator-pad, 16px) + env(safe-area-inset-bottom));
+  }
+  .mh-pulse .mh-badge { min-height: 44px; display: inline-flex; align-items: center; }
+}

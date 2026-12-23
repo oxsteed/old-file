@@ -29,3 +29,19 @@ test('parts work list is consumer density, merchant command center operator', ()
   assert.match(merchantCss, /var\(--density-operator-pad/);
   assert.match(merchantCss, /\.mh-badge \{ white-space: normal/);
 });
+
+test('merchant IA: live pulse, setup vs live, sticky mobile alert', () => {
+  const merchant = read('src/pages/food/MerchantHomeV2.jsx');
+  assert.match(merchant, /mh-pulse/);
+  assert.match(merchant, /merchantHome\.livePulse/);
+  assert.match(merchant, /merchantHome\.setupMode/);
+  assert.match(merchant, /merchantHome\.queueUnknown/);
+  const css = read('src/pages/food/MerchantHomeV2.css');
+  assert.match(css, /\.mh-pulse \{/);
+  assert.match(css, /position: sticky/);
+  for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
+    const catalog = JSON.parse(read(`src/locales/${lang}.json`));
+    assert.ok(catalog.food.merchantHome.livePulse, lang);
+    assert.ok(catalog.food.merchantHome.setupMode, lang);
+  }
+});

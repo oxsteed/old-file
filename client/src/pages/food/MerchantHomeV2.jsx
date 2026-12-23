@@ -596,6 +596,31 @@ export default function MerchantHomeV2({
         </p>
       )}
 
+      <section className="mh-pulse" aria-label={t('food.merchantHome.livePulse')}>
+        <strong>{t('food.merchantHome.livePulse')}</strong>
+        <span className={`mh-badge${restaurantStatus === 'active' && setupBlockers.length === 0 ? ' mh-badge--ok' : ' mh-badge--bad'}`}>
+          {restaurantStatus === 'active' && setupBlockers.length === 0
+            ? t('food.merchantHome.liveMode')
+            : t('food.merchantHome.setupMode')}
+        </span>
+        <span>{heroHeadline}</span>
+        <span>
+          {queue.status === 'ok'
+            ? t('food.merchantHome.openOrders', {
+              count: LANES.reduce((sum, lane) => sum + (queue.data.lanes?.[lane]?.orders || []).length, 0)
+                + (Number(queue.data.marketplace?.openCount) || 0),
+            })
+            : t('food.merchantHome.queueUnknown')}
+        </span>
+        <span>
+          {exceptions.status === 'ok'
+            ? (exceptions.data.active.length > 0
+              ? t('food.merchantHome.exceptionsCount', { count: exceptions.data.active.length })
+              : t('food.merchantHome.noExceptions'))
+            : t('food.merchantHome.unknown')}
+        </span>
+      </section>
+
       <section id="merchant-home-truth" className="mh-card mh-hero" aria-label={t('food.merchantHome.truth.title')}>
         <div className="mh-hero-head">
           <div>
