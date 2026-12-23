@@ -12,6 +12,7 @@ import { createSubmitGuard } from '../utils/submitGuard';
 import { formatMoney } from '../shared/money.js';
 import { resolveCheckoutCurrency } from '../utils/checkoutCurrency';
 import BonusTenderToggle from '../components/BonusTenderToggle.jsx';
+import AddressAutocomplete from '../components/AddressAutocomplete';
 import {
   attachCheckoutIntent,
   cancelCheckoutIntent,
@@ -20,6 +21,7 @@ import {
   deriveCheckoutState,
   editCheckoutSession,
   pickupWindowPayload,
+  shippingAddressPayload,
 } from '../utils/checkoutSession';
 import { legalLinksForSurface } from '../shared/legalLinks.js';
 import { isPageHiddenCached } from '../utils/pageVisibilityMatch.js';
@@ -217,11 +219,9 @@ function CheckoutPageContent() {
       const response = await api.post(`/carts/${cartId}/payment-intent`, {
         cartId,
         fulfillmentMethod,
-        ...(fulfillmentMethod === 'shipping'
-          ? { shippingAddress: { ...address, country: address.country.trim().toUpperCase() } }
-          : {}),
+        ...(fulfillmentMethod === 'shipping' ? shippingAddressPayload(inputs) : {}),
         ...pickupWindowPayload(inputs),
-        ...(inputs.promoCode ? { discountCode: inputs.promoCode } : {}),
+        ...(inputs.promoCode.trim() ? { discountCode: inputs.promoCode.trim() } : {}),
         ...(referralLinkCode ? { referralLinkCode } : {}),
         ...(user?.email ? { email: user.email } : {}),
         useBonus: bonus.useBonus,
@@ -312,7 +312,7 @@ function CheckoutPageContent() {
         ? 'checkout.pickupWindowInvalid' : 'checkout.addressRequired'));
       return;
     }
-    if (!inputs.promoCode) {
+    if (!inputs.promoCode.trim()) {
       setManualQuote(null);
       setPaymentRecordOpen(true);
       return;
@@ -322,11 +322,9 @@ function CheckoutPageContent() {
       const response = await api.post(`/carts/${cartId}/promo-quote`, {
         cartId,
         fulfillmentMethod,
-        ...(fulfillmentMethod === 'shipping'
-          ? { shippingAddress: { ...address, country: address.country.trim().toUpperCase() } }
-          : {}),
+        ...(fulfillmentMethod === 'shipping' ? shippingAddressPayload(inputs) : {}),
         ...pickupWindowPayload(inputs),
-        discountCode: inputs.promoCode,
+        discountCode: inputs.promoCode.trim(),
       });
       const quote = response.data?.data;
       if (!quote || !Number.isSafeInteger(quote.discountedTotal)) {
@@ -512,7 +510,20 @@ function CheckoutPageContent() {
                         <div className="ox-checkout__fields">
                           <label className="ox-checkout__field ox-checkout__field--full">
                             <span>{t('checkout.addressStreet')} *</span>
-                            <input value={address.street} onChange={(e) => edit({ address: { ...address, street: e.target.value } })} autoComplete="street-address" required />
+                            <AddressAutocomplete
+                              value={address.street}
+                              onChange={(street) => edit({ address: { ...address, street } })}
+                              onSelect={(place) => edit({ address: {
+                                ...address,
+                                street: place.addressLine1 || address.street,
+                                city: place.city || address.city,
+                                state: place.state || address.state,
+                                zip: place.zip || address.zip,
+                                country: (place.country || address.country || '').slice(0, 2),
+                              } })}
+                              autoComplete="street-address"
+                              required
+                            />
                           </label>
                           <label className="ox-checkout__field">
                             <span>{t('checkout.addressCity')} *</span>
@@ -878,14 +889,12 @@ function CheckoutPageContent() {
         sourceLabel={orderDetails?.cartId ? `${t('checkout.cartCheckout')} · ${orderDetails.cartId}` : t('checkout.cartCheckout')}
         amountCents={manualQuote && manualQuote.snapshotHash === session.snapshotHash
           ? manualQuote.discountedTotal : totalCents}
-        promoCode={inputs.promoCode || null}
+        promoCode={inputs.promoCode.trim() || null}
         promoDiscountCents={manualQuote && manualQuote.snapshotHash === session.snapshotHash
           ? manualQuote.discount : null}
         checkoutBody={{
           fulfillmentMethod,
-          ...(fulfillmentMethod === 'shipping'
-            ? { shippingAddress: { ...address, country: address.country.trim().toUpperCase() } }
-            : {}),
+          ...(fulfillmentMethod === 'shipping' ? shippingAddressPayload(inputs) : {}),
           ...pickupWindowPayload(inputs),
         }}
         currencyCode={checkoutCurrency}

@@ -162,3 +162,33 @@ test('D-3160: partial pickup window never crashes and preserves fields', async (
   assert.equal((page.match(/pickupWindowPayload\(inputs\)/g) || []).length, 3, 'all payload sites use the safe serializer');
   assert.match(page, /ox-checkout-pickup-error/, 'inline recovery guidance is rendered');
 });
+
+test('D-3161: typing spaces in checkout text fields preserves them until submit', async () => {
+  const m = await import('../src/utils/checkoutSession.js');
+  let session = m.createCheckoutSession({ cartId: 'c1' });
+  let typed = '';
+  for (const ch of '1525 E Home Rd') {
+    typed += ch;
+    session = m.editCheckoutSession(session, { address: { ...session.inputs.address, street: typed } });
+    assert.equal(session.inputs.address.street, typed);
+  }
+  assert.equal(session.inputs.address.street, '1525 E Home Rd');
+  for (const field of ['city', 'state', 'zip']) {
+    session = m.editCheckoutSession(session, { address: { ...session.inputs.address, [field]: 'New York ' } });
+    assert.ok(session.inputs.address[field].endsWith(' '), field);
+  }
+  session = m.editCheckoutSession(session, { promoCode: 'save 10 ' });
+  assert.equal(session.inputs.promoCode, 'SAVE 10 ');
+  const payload = m.shippingAddressPayload({
+    address: { street: ' 1525  E Home Rd ', city: ' Springfield ', state: ' oh ', zip: ' 45503 ', country: ' us ' },
+  });
+  assert.deepEqual(payload, { shippingAddress: { street: '1525 E Home Rd', city: 'Springfield', state: 'OH', zip: '45503', country: 'US' } });
+  assert.equal(
+    m.checkoutSnapshotHash({ address: { ...completeAddress, street: '1200 Main Street ' } }),
+    m.checkoutSnapshotHash({ address: completeAddress }),
+    'trailing space alone does not invalidate intent',
+  );
+  const page = read('../src/pages/CheckoutPage.jsx');
+  assert.match(page, /<AddressAutocomplete/, 'street uses shared address autocomplete');
+  assert.match(page, /onSelect=\{\(place\)/, 'suggestion fills city state zip country');
+});

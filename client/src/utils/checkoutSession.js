@@ -12,6 +12,13 @@ function clean(value) {
   return String(value ?? '').trim().replace(/\s+/g, ' ');
 }
 
+// D-3161: editing state is raw. Trimming on each keystroke ate the
+// trailing space in "1525 E Home Rd", yielding "1525EHomeRd".
+// Canonicalization happens only for hash, prerequisites, and payloads.
+function raw(value) {
+  return String(value ?? '');
+}
+
 export function normalizeCheckoutInputs(inputs = {}) {
   const fulfillmentMethod = inputs.fulfillmentMethod === 'pickup' ? 'pickup' : 'shipping';
   const address = inputs.address || {};
@@ -24,17 +31,17 @@ export function normalizeCheckoutInputs(inputs = {}) {
     // type. Only the selected method is serialized or validated, so a
     // partial pickup window survives recovery instead of being erased.
     address: {
-      street: clean(address.street),
-      city: clean(address.city),
-      state: clean(address.state).toUpperCase(),
-      zip: clean(address.zip),
-      country: clean(address.country).toUpperCase().slice(0, 2),
+      street: raw(address.street),
+      city: raw(address.city),
+      state: raw(address.state).toUpperCase(),
+      zip: raw(address.zip),
+      country: raw(address.country).toUpperCase(),
     },
     pickupWindow: {
-      start: clean(pickupWindow.start),
-      end: clean(pickupWindow.end),
+      start: raw(pickupWindow.start),
+      end: raw(pickupWindow.end),
     },
-    promoCode: clean(inputs.promoCode).toUpperCase(),
+    promoCode: raw(inputs.promoCode).toUpperCase(),
     bonus: {
       useBonus: bonus.useBonus !== false,
       appliedMinor: Math.max(0, Math.floor(Number(bonus.appliedMinor) || 0)),
@@ -45,8 +52,23 @@ export function normalizeCheckoutInputs(inputs = {}) {
 // Deterministic non-cryptographic hash (FNV-1a over the canonical JSON).
 // It is an invalidation token, not a security boundary: the server re-prices
 // and re-verifies amount, currency, and ownership before marking paid.
+function canonicalCheckoutInputs(inputs = {}) {
+  const normalized = normalizeCheckoutInputs(inputs);
+  return {
+    ...normalized,
+    address: { ...Object.fromEntries(Object.entries(normalized.address).map(([k, v]) => [k, clean(v)])), country: clean(normalized.address.country).slice(0, 2) },
+    pickupWindow: { start: clean(normalized.pickupWindow.start), end: clean(normalized.pickupWindow.end) },
+    promoCode: clean(normalized.promoCode),
+  };
+}
+
+export function shippingAddressPayload(inputs = {}) {
+  const { address } = canonicalCheckoutInputs(inputs);
+  return { shippingAddress: { ...address, country: address.country.toUpperCase() } };
+}
+
 export function checkoutSnapshotHash(inputs = {}) {
-  const canonical = JSON.stringify(normalizeCheckoutInputs(inputs));
+  const canonical = JSON.stringify(canonicalCheckoutInputs(inputs));
   let hash = 0x811c9dc5;
   for (let i = 0; i < canonical.length; i += 1) {
     hash ^= canonical.charCodeAt(i);
@@ -61,7 +83,8 @@ export function checkoutSnapshotHash(inputs = {}) {
 export function pickupWindowPayload(inputs = {}) {
   const normalized = normalizeCheckoutInputs(inputs);
   if (normalized.fulfillmentMethod !== 'pickup') return {};
-  const { start, end } = normalized.pickupWindow;
+  const start = clean(normalized.pickupWindow.start);
+  const end = clean(normalized.pickupWindow.end);
   if (!start && !end) return {};
   const startMs = new Date(start).getTime();
   const endMs = new Date(end).getTime();
@@ -75,7 +98,8 @@ export function pickupWindowPayload(inputs = {}) {
 export function checkoutPrerequisites(inputs = {}) {
   const normalized = normalizeCheckoutInputs(inputs);
   if (normalized.fulfillmentMethod === 'pickup') {
-    const { start, end } = normalized.pickupWindow;
+    const start = clean(normalized.pickupWindow.start);
+    const end = clean(normalized.pickupWindow.end);
     const startMs = new Date(start).getTime();
     const endMs = new Date(end).getTime();
     const valid = (!start && !end)
@@ -87,7 +111,7 @@ export function checkoutPrerequisites(inputs = {}) {
       requiredFields: 1,
     };
   }
-  const { street, city, state, zip, country } = normalized.address;
+  const { street, city, state, zip, country } = canonicalCheckoutInputs(inputs).address;
   const checks = [
     street.length >= 3,
     city.length >= 2,
