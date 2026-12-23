@@ -258,7 +258,7 @@ export default function MerchantHomeV2({
   const exceptions = sectionOf(payload, 'exceptions');
 
   const knownOpenForChannel = useCallback((channel) => {
-    if (queue.status !== 'ok') return 0;
+    if (queue.status !== 'ok') return null;
     if (channel === 'marketplace') return Number(queue.data.marketplace?.openCount) || 0;
     return LANES.reduce((sum, lane) => sum
       + (queue.data.lanes?.[lane]?.orders || []).filter((order) => order.channel === channel).length, 0);
@@ -484,7 +484,7 @@ export default function MerchantHomeV2({
 
   if (phase === 'loading') {
     return (
-      <div className="mh-root" aria-busy="true">
+      <div className="mh-root ox-density-operator" aria-busy="true">
         {header}
         <p className="mh-loading" role="status">{t('food.merchantHome.loading')}</p>
         <div className="mh-skeletons" aria-hidden="true">
@@ -499,7 +499,7 @@ export default function MerchantHomeV2({
 
   if (phase === 'error' || !payload) {
     return (
-      <div className="mh-root">
+      <div className="mh-root ox-density-operator">
         {header}
         <section className="mh-card mh-error" role="alert">
           <h3>{t('food.merchantHome.unknown')}</h3>
@@ -570,7 +570,7 @@ export default function MerchantHomeV2({
   );
 
   return (
-    <div className="mh-root">
+    <div className="mh-root ox-density-operator">
       {header}
       {refreshFailed && (
         <p className="mh-refresh-failed" role="status">{t('food.merchantHome.refreshFailed')}</p>
@@ -595,6 +595,31 @@ export default function MerchantHomeV2({
           })}
         </p>
       )}
+
+      <section className="mh-pulse" aria-label={t('food.merchantHome.livePulse')}>
+        <strong>{t('food.merchantHome.livePulse')}</strong>
+        <span className={`mh-badge${restaurantStatus === 'active' && setupBlockers.length === 0 ? ' mh-badge--ok' : ' mh-badge--bad'}`}>
+          {restaurantStatus === 'active' && setupBlockers.length === 0
+            ? t('food.merchantHome.liveMode')
+            : t('food.merchantHome.setupMode')}
+        </span>
+        <span>{heroHeadline}</span>
+        <span>
+          {queue.status === 'ok'
+            ? t('food.merchantHome.openOrders', {
+              count: LANES.reduce((sum, lane) => sum + (queue.data.lanes?.[lane]?.orders || []).length, 0)
+                + (Number(queue.data.marketplace?.openCount) || 0),
+            })
+            : t('food.merchantHome.queueUnknown')}
+        </span>
+        <span>
+          {exceptions.status === 'ok'
+            ? (exceptions.data.active.length > 0
+              ? t('food.merchantHome.exceptionsCount', { count: exceptions.data.active.length })
+              : t('food.merchantHome.noExceptions'))
+            : t('food.merchantHome.unknown')}
+        </span>
+      </section>
 
       <section id="merchant-home-truth" className="mh-card mh-hero" aria-label={t('food.merchantHome.truth.title')}>
         <div className="mh-hero-head">
@@ -865,7 +890,7 @@ export default function MerchantHomeV2({
                                 <strong>
                                   {t('food.merchantHome.queue.orderLabel', { number: order.queueNumber ?? order.id })}
                                 </strong>
-                                <span>{formatFoodMoney(order.totalCents, order.currencyCode || 'USD')}</span>
+                                <span>{order.currencyCode ? formatFoodMoney(order.totalCents, order.currencyCode) : t('workList.unknown')}</span>
                               </div>
                               <p className="mh-order-meta">
                                 {t(`food.merchantHome.truth.channels.${order.channel}`)}
@@ -926,7 +951,7 @@ export default function MerchantHomeV2({
                         <li key={order.id} className="mh-order">
                           <div className="mh-order-head">
                             <strong>{order.provider}</strong>
-                            <span>{formatFoodMoney(order.totalCents, order.currencyCode || 'USD')}</span>
+                            <span>{order.currencyCode ? formatFoodMoney(order.totalCents, order.currencyCode) : t('workList.unknown')}</span>
                           </div>
                           <p className="mh-order-meta">
                             {order.externalOrderId}
@@ -1425,7 +1450,7 @@ export default function MerchantHomeV2({
           <p>
             {t('food.merchantHome.queue.cancelMessage', {
               order: cancelOrder.queueNumber ?? cancelOrder.id,
-              amount: formatFoodMoney(cancelOrder.totalCents, cancelOrder.currencyCode || 'USD'),
+              amount: cancelOrder.currencyCode ? formatFoodMoney(cancelOrder.totalCents, cancelOrder.currencyCode) : t('workList.unknown'),
             })}
           </p>
           <div className="mh-modal-actions">

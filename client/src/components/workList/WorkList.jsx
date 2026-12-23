@@ -32,12 +32,13 @@ export default function WorkList({
   removedLabel = null,
   onUndoRemove = null,
   mutating = false,
+  density = 'consumer',
   rail = null,
   children = null,
 }) {
   const { t } = useTranslation();
   return (
-    <section className="work-list" aria-label={title}>
+    <section className={`work-list ox-density-${density}`} aria-label={title}>
       <header className="work-list__head">
         <OxSteedIcon size={22} />
         <div className="work-list__head-text">

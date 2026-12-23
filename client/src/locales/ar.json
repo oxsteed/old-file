@@ -34731,6 +34731,13 @@
         "forbidden": "غير متاح لدورك في هذا المتجر.",
         "unavailable": "تعذر تحميل هذا القسم الآن. إنه ليس صفرا.",
         "viewCustomer": "عرض صفحة العميل",
+      "livePulse": "النبض المباشر",
+      "setupMode": "وضع الإعداد: أكمل الإعداد للانطلاق",
+      "liveMode": "الوضع المباشر",
+      "openOrders": "{{count}} مفتوحة",
+      "exceptionsCount": "{{count}} تحتاج انتباهًا",
+      "noExceptions": "لا استثناءات",
+      "queueUnknown": "قائمة الانتظار غير معروفة",
         "screensLabel": "شاشات داخل المتجر",
         "scope": {
           "label": "نطاق المتجر",

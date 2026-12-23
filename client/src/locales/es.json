@@ -34720,6 +34720,13 @@
         "forbidden": "No disponible para tu rol en esta tienda.",
         "unavailable": "Esta sección no se pudo cargar ahora. No es cero.",
         "viewCustomer": "Ver página del cliente",
+      "livePulse": "Pulso en vivo",
+      "setupMode": "Modo configuración: termina para salir en vivo",
+      "liveMode": "Modo en vivo",
+      "openOrders": "{{count}} abiertas",
+      "exceptionsCount": "{{count}} necesitan atención",
+      "noExceptions": "Sin excepciones",
+      "queueUnknown": "Cola desconocida",
         "screensLabel": "Pantallas en la tienda",
         "scope": {
           "label": "Alcance de tienda",

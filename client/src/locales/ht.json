@@ -34720,6 +34720,13 @@
         "forbidden": "Pa disponib pou wòl ou nan magazen sa a.",
         "unavailable": "Seksyon sa a pa t ka chaje kounye a. Se pa zewo.",
         "viewCustomer": "Gade paj kliyan an",
+      "livePulse": "Batman an dirèk",
+      "setupMode": "Mòd konfigirasyon: fini pou w ale an dirèk",
+      "liveMode": "Mòd an dirèk",
+      "openOrders": "{{count}} louvri",
+      "exceptionsCount": "{{count}} bezwen atansyon",
+      "noExceptions": "Pa gen eksepsyon",
+      "queueUnknown": "Ke a pa konnen",
         "screensLabel": "Ekran nan magazen an",
         "scope": {
           "label": "Dimansyon magazen",
