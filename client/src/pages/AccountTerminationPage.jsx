@@ -39,13 +39,15 @@ export default function AccountTerminationPage() {
       .catch(() => setIpAddress('N/A'));
 
     fetchAcceptanceHistory();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   const fetchAcceptanceHistory = async () => {
     try {
-      // Session presence is tracked via the stored user; the access token
-      // itself lives in the httpOnly cookie.
-      if (!localStorage.getItem('user')) return;
+      // D-2768: identity comes from AuthContext (server-verified), never
+      // the stored profile; evicted storage must not hide history from a
+      // valid cookie session.
+      if (!user) return;
 
       const { data } = await api.get('/legal/account_termination/history');
       setAcceptanceHistory(data.history || []);

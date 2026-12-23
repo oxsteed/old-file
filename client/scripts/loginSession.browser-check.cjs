@@ -209,7 +209,7 @@ test('an older rejected refresh cannot expire a newer password login', async () 
   try {
     const page = await env.browser.newPage();await seedCookieSession(page,env.url);
     await page.goto(`${env.url}/dashboard`);await page.locator('[data-user]').waitFor();
-    env.expireAccess();env.setRefreshFailure({status:401,code:'revoked'});release=env.delayRefresh();
+    env.expireAccess();env.setRefreshFailure({status:401,code:'token_revoked'});release=env.delayRefresh();
     await page.evaluate(()=>{window.oldVerification=window.fixtureAuth.refreshUser().catch(error=>error.code);});
     await release.started;
     env.setRefreshFailure(null);env.setUser({id:'new-account'});
@@ -369,7 +369,7 @@ test('transient explicit refresh preserves the verified user; real expiry still 
       await page.evaluate(()=>window.fixtureAuth.refreshSession().catch(()=>{}));
       assert.equal(await page.locator('[data-user]').innerText(),'synthetic');
     }
-    env.setRefreshFailure({status:401,code:'revoked'});
+    env.setRefreshFailure({status:401,code:'token_revoked'});
     await page.evaluate(()=>window.fixtureAuth.refreshSession().catch(()=>{}));
     await page.waitForURL('**/login');
     assert.equal(await page.locator('[data-user]').count(),0);

@@ -58,7 +58,7 @@ exports.startPwaFixture = async () => {
         }
         if (url.pathname === '/api/auth/refresh')
           return json(
-            state.user ? { user: state.user } : { error: 'expired' },
+            state.user ? { user: state.user } : { error: 'expired', code: 'token_expired' },
             state.user ? 200 : 401,
           );
         if (url.pathname === '/api/auth/logout') {
@@ -69,7 +69,7 @@ exports.startPwaFixture = async () => {
       }
       if (url.pathname === '/api/auth/me')
         return json(
-          state.user ? { user: state.user } : { error: 'expired' },
+          state.user ? { user: state.user } : { error: 'expired', code: 'token_expired' },
           state.user ? 200 : 401,
         );
       if (url.pathname === '/api/jobs/draft') return json(state.draft);

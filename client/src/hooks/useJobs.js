@@ -1,6 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import api from '../api/axios';
-import { withTokenValidation } from '../api/tokenValidator';
+// D-2768: no stored-profile gate. The httpOnly cookie is authoritative;
+// a missing localStorage user (evicted storage) must not block mutations
+// for a valid cookie session, and a 401 is handled by the refresh
+// interceptor, never by clearing the stored user here.
 
 export default function useJobs() {
   const jobRequest = useRef(0);
@@ -64,10 +67,10 @@ export default function useJobs() {
   }, []);
 
   const createJob = async (jobData) => {
-    return withTokenValidation(async () => {
+    return (async () => {
       const { data } = await api.post('/jobs', jobData);
       return data;
-    });
+    })();
   };
 
   // JSON merge-patch with optimistic concurrency: the server rejects the edit
@@ -79,7 +82,7 @@ export default function useJobs() {
     if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
     const body = { ...patch };
     if (!etag && version !== undefined && version !== null) body.expected_version = version;
-    const response = await withTokenValidation(() => api.patch(`/jobs/${id}`, body, { headers }));
+    const response = await api.patch(`/jobs/${id}`, body, { headers });
     const data = response.data;
     if (data?.job && String(data.job.id) === String(job?.id)) setJob((current) => ({ ...current, ...data.job }));
     return { ...data, etag: response.headers?.etag || null };
@@ -92,11 +95,11 @@ export default function useJobs() {
   }, []);
 
   const reconfirmBid = async (bidId, body = {}) => {
-    return withTokenValidation(() => api.post(`/bids/${bidId}/reconfirm`, body).then(r => r.data));
+    return api.post(`/bids/${bidId}/reconfirm`, body).then(r => r.data);
   };
 
   const cancelJob = async (id, reason) => {
-    return withTokenValidation(() => api.post(`/jobs/${id}/cancel`, { reason }).then(r => r.data));
+    return api.post(`/jobs/${id}/cancel`, { reason }).then(r => r.data);
   };
 
   const assignHelper = async (bidId, paymentMethod, scheduledStart = null, scheduledEnd = null, expectedJobVersion = null) => {
@@ -107,15 +110,15 @@ export default function useJobs() {
     if (expectedJobVersion !== null && expectedJobVersion !== undefined) body.expected_job_version = expectedJobVersion;
     if (scheduledStart) body.scheduled_start = scheduledStart;
     if (scheduledEnd)   body.scheduled_end   = scheduledEnd;
-    return withTokenValidation(() => api.post('/jobs/assign', body).then(r => r.data));
+    return api.post('/jobs/assign', body).then(r => r.data);
   };
 
   const startJob = async (id) => {
-    return withTokenValidation(() => api.post(`/jobs/${id}/start`).then(r => r.data));
+    return api.post(`/jobs/${id}/start`).then(r => r.data);
   };
 
   const completeJob = async (id, body) => {
-    return withTokenValidation(() => api.post(`/jobs/${id}/complete`, body ?? {}).then(r => r.data));
+    return api.post(`/jobs/${id}/complete`, body ?? {}).then(r => r.data);
   };
 
   // Bids

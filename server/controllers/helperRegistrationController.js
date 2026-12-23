@@ -1,6 +1,7 @@
 // server/controllers/helperRegistrationController.js
 const crypto = require('crypto');
-const { setSessionCookies, setAccessTokenCookie } = require('../utils/authCookies');
+const { bodyTokens } = require('../utils/authCookies');
+const { insertSession, setIssuedSessionCookies } = require('../utils/sessionIssuance');
 const pool = require('../db');
 const bcrypt = require('bcrypt');
 const { generateTokens } = require('../middleware/auth');
@@ -457,20 +458,14 @@ async function verifyOTP(req, res) {
     );
 
     const tokens = generateTokens(fullRows[0]);
-    // Persist the refresh token so subsequent /auth/refresh calls work
-    const hashedRefresh = crypto.createHash('sha256').update(tokens.refreshToken).digest('hex');
-    await pool.query(
-      "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '7 days', $4)",
-      [userId, hashedRefresh, crypto.createHash('sha256').update(tokens.accessToken).digest('hex'), tokens.sid]
-    );
-    setSessionCookies(res, tokens);
+    const issued = await insertSession(pool, { user: fullRows[0], tokens });
+    setIssuedSessionCookies(res, tokens, issued);
 
     await issueSessionCsrf(res, userId, tokens.sid);
     res.json({
       message: 'Email verified',
       user: formatAuthUser(fullRows[0]),
-      accessToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
+      ...bodyTokens(req, tokens),
     });
   } catch (err) {
     if (client) {
