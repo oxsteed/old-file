@@ -211,3 +211,14 @@ test('D-3162 outside-payment modal: X, Esc, focus trap, sticky footer, viewport 
   assert.match(css, /\.ox-modal-scroll \{[^}]*overflow-y: auto/s);
   assert.match(css, /width: 44px/);
 });
+
+test('D-3163 checkout layout: bounded summary column, nowrap prices, no launcher', async () => {
+  const css = read('../src/pages/CheckoutPage.css');
+  assert.match(css, /grid-template-columns: minmax\(0, 1fr\) minmax\(0, 400px\)/);
+  assert.match(css, /\.ox-checkout__summary \{[^}]*min-width: 0/s);
+  assert.match(css, /\.ox-checkout__item-price \{[^}]*white-space: nowrap/s);
+  assert.match(css, /box-sizing: border-box/);
+  const { isSupportWidgetSuppressedPath } = await import('../src/components/supportWidgetState.js');
+  assert.equal(isSupportWidgetSuppressedPath('/checkout/abc'), true);
+  assert.equal(isSupportWidgetSuppressedPath('/products'), false);
+});

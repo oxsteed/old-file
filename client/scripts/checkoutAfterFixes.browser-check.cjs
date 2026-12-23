@@ -179,7 +179,35 @@ test('checkout after-fixes: gating, invalidation, truth rows, mobile and dark', 
     assert.equal(await mobileBar.isVisible(), true, 'mobile pay bar visible');
     assert.match(await mobileBar.textContent(), /\$/);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    if (overflow > 1) console.log('OVERFLOWERS', await page.evaluate(() => [...document.querySelectorAll('*')].map((el) => { const r = el.getBoundingClientRect(); return [el.className?.toString().slice(0,60), Math.round(r.left), Math.round(r.right)]; }).filter(([, l, r]) => r > document.documentElement.clientWidth + 1 || l < -1).slice(0, 15)));
     assert.ok(overflow <= 1, `no horizontal overflow at mobile width (${overflow})`);
+
+    // D-3163 layout: summary never overlaps main column at any width,
+    // theme, or direction; prices never wrap.
+    await page.goto(`${base}/checkout/cart-1`);
+    await page.getByRole('heading', { name: 'Checkout', exact: true }).waitFor();
+    await page.getByRole('radio', { name: /Pick up/ }).click();
+    for (const [w, h] of [[320, 700], [390, 844], [1360, 900], [1594, 1080]]) {
+      for (const theme of ['light', 'dark']) {
+        for (const dir of ['ltr', 'rtl']) {
+          await page.setViewportSize({ width: w, height: h });
+          await page.evaluate(([t, d]) => { document.documentElement.setAttribute('data-theme', t); document.documentElement.setAttribute('dir', d); }, [theme, dir]);
+          await page.waitForTimeout(150);
+          const m = await page.evaluate(() => {
+            const col = document.querySelector('.ox-checkout__col').getBoundingClientRect();
+            const sum = document.querySelector('.ox-checkout__summary').getBoundingClientRect();
+            const overlapX = Math.min(col.right, sum.right) - Math.max(col.left, sum.left);
+            const overlapY = Math.min(col.bottom, sum.bottom) - Math.max(col.top, sum.top);
+            return { overlapX, overlapY, bad: [...document.querySelectorAll('*')].map((el) => { const r = el.getBoundingClientRect(); return [el.className?.toString().slice(0,50), Math.round(r.left), Math.round(r.right)]; }).filter(([, l, r]) => r > document.documentElement.clientWidth + 1 || l < -1).slice(0, 8), overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+              priceWrap: getComputedStyle(document.querySelector('.ox-checkout__item-price')).whiteSpace };
+          });
+          assert.ok(!(m.overlapX > 1 && m.overlapY > 1), `summary overlaps main at ${w} ${theme} ${dir}: ${JSON.stringify(m)}`);
+          assert.ok(m.overflow <= 1, `horizontal overflow at ${w} ${theme} ${dir}: ${m.overflow} ${JSON.stringify(m.bad)}`);
+          assert.equal(m.priceWrap, 'nowrap');
+        }
+      }
+    }
+    await page.evaluate(() => { document.documentElement.removeAttribute('dir'); document.documentElement.removeAttribute('data-theme'); });
 
     // 503 keeps Pay disabled behind the error banner.
     await page.goto(`${base}/checkout/cart-1?scenario=error`);
