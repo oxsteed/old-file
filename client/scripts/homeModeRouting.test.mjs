@@ -193,19 +193,23 @@ test('customer discovery exposes bookings while helper actions follow helper acc
   user = { role: 'helper', default_mode: 'customer' };
   hasHelperAccess = false;
   let html = render();
-  assert.match(html, /href="\/my-bookings"/);
+  // D-3211: one primary (Post Job) plus quiet Order Food.
   assert.match(html, /href="\/post-job"/);
+  assert.match(html, /href="\/restaurants"/);
+  assert.doesNotMatch(html, /href="\/my-bookings"/);
   assert.doesNotMatch(html, /href="\/jobs"/);
   // Helper access switches the hero to the work actions, whatever the role.
   user = { role: 'helper', default_mode: 'helper' };
   hasHelperAccess = true;
   html = render();
   assert.match(html, /href="\/jobs"/);
-  assert.match(html, /href="\/helper-dashboard"/);
+  assert.match(html, /href="\/restaurants"/);
+  assert.doesNotMatch(html, /href="\/helper-dashboard"/);
   user = null;
   hasHelperAccess = false;
   html = render();
   assert.match(html, /href="\/join"/);
-  assert.match(html, /href="\/helpers"/);
+  assert.match(html, /href="\/restaurants"/);
+  assert.doesNotMatch(html, /href="\/helpers"/);
   assert.doesNotMatch(html, /href="\/my-bookings"/);
 });
