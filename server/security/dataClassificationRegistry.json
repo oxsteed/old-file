@@ -13,15 +13,15 @@
    "columns": 20774,
    "jsonbColumns": 549,
    "byClass": {
-    "O1": 14840,
+    "O1": 14842,
     "S1": 331,
-    "S3": 4506,
+    "S3": 4504,
     "S2": 1097
    },
    "byProtection": {
-    "plaintext-justified": 14840,
+    "plaintext-justified": 14842,
     "encrypted": 47,
-    "plaintext-debt": 5623,
+    "plaintext-debt": 5621,
     "hashed": 261,
     "never-stored": 3
    }
@@ -3285,8 +3285,6 @@
   "public.marketing_contact_log.source",
   "public.marketing_suppressions.source",
   "public.marketing_suppressions.subject_key",
-  "public.marketplace_manual_payments.confirmed_by",
-  "public.marketplace_manual_payments.provider",
   "public.marketplace_order_items.fulfilled_quantity",
   "public.marketplace_order_items.quantity",
   "public.marketplace_orders.bonus_spend_reference",
@@ -69235,10 +69233,10 @@
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
-   "confirmed_by": [
-    "S3",
-    "plaintext-debt",
-    "phase2-personal: default-deny classification; encrypt or justify in overrides"
+   "confirmed_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
    "created_at": [
     "O1",
@@ -69286,9 +69284,9 @@
     "One-way hash/digest stored for comparison; plaintext is never stored."
    ],
    "provider": [
-    "S3",
-    "plaintext-debt",
-    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+    "O1",
+    "plaintext-justified",
+    "Closed outside-payment provider enum code; carries no account identifier or user content."
    ],
    "status": [
     "O1",

@@ -82,7 +82,7 @@ CREATE TABLE IF NOT EXISTS marketplace_manual_payments (
     CHECK (status IN ('pending_confirmation','confirmed','cancelled','expired')),
   proof_fingerprint CHAR(64),
   confirmation_fingerprint CHAR(64),
-  confirmed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  confirmed_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
   confirmed_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

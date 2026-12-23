@@ -101,6 +101,10 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  // Batch B manual order: closed provider enum code chosen from the
+  // record modal (cash/bank_transfer/mobile_money/payment_link/other);
+  // no account identifier or user content is stored in this column.
+  'public.marketplace_manual_payments.provider': ['O1', 'plaintext-justified', 'Closed outside-payment provider enum code; carries no account identifier or user content.'],
   // Retail decrement/catalog (2026-12-20): service-generated stock
   // movement reference (closed type enum + marketplace order id) and
   // the catalog-applied timestamp; no user content.

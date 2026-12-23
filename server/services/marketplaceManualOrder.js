@@ -158,7 +158,7 @@ async function confirmManualOrderInTransaction(client, { paymentRequest, actorUs
     [manual.order_id, `manual:${paymentRequest.id}`, manual.amount_minor]);
   const { rows: [updated] } = await client.query(
     `UPDATE marketplace_manual_payments
-        SET status = 'confirmed', confirmed_by = $2, confirmed_at = NOW(),
+        SET status = 'confirmed', confirmed_by_user_id = $2, confirmed_at = NOW(),
             updated_at = NOW()
       WHERE id = $1 RETURNING *`,
     [manual.id, actorUserId]);
