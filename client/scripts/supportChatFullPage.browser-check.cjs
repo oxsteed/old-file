@@ -93,9 +93,9 @@ test('support panel expands to the full page and back with continuity', { timeou
             <Routes>
               <Route path="/dashboard" element={<main><h1>Dashboard</h1></main>} />
               <Route path="/support/chat" element={<main><SupportWidget variant="page" /></main>} />
-              <Route path="/support/escalation" element={<Escalation />} />
+              <Route path="/support" element={<Escalation />} />
             </Routes>
-            {!onChatPage && location.pathname !== '/support/escalation' && <SupportWidget />}
+            {!onChatPage && location.pathname !== '/support' && <SupportWidget />}
           </>;
         }
         createRoot(document.getElementById('root')).render(<BrowserRouter><App /></BrowserRouter>);`,
@@ -156,7 +156,7 @@ test('support panel expands to the full page and back with continuity', { timeou
     await page.getByRole('button', { name: 'Minimize chat' }).waitFor({ state: 'detached' });
     // Escalate as a guest: the conversation is carried into the handoff.
     await page.getByRole('button', { name: 'Escalate to a specialist' }).first().click();
-    await page.waitForURL('**/support/escalation');
+    await page.waitForURL('**/support');
     const prefill = await page.getByTestId('prefill').textContent();
     assert.match(prefill, /My Saturday booking is still pending/);
     // Back to the chat page, then the back control returns to the dashboard.
@@ -173,7 +173,7 @@ test('support panel expands to the full page and back with continuity', { timeou
     assert.equal(await page.getByLabel('Message input').inputValue(), 'Can I move it to Sunday?');
     // Escalate from the panel strip too.
     await page.getByRole('button', { name: 'Escalate to a specialist' }).click();
-    await page.waitForURL('**/support/escalation');
+    await page.waitForURL('**/support');
     assert.match(await page.getByTestId('prefill').textContent(), /My Saturday booking is still pending/);
     assert.deepEqual(errors, []);
   } finally {
