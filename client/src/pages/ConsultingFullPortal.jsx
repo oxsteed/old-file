@@ -37,6 +37,7 @@ import ConsultingPaymentModal from '../components/ConsultingPaymentModal';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import PageMeta from '../components/PageMeta';
+import SectionLoadError from '../components/SectionLoadError';
 import {
   CalendarClock, CheckCircle2, Circle, AlertTriangle, FileText, User, ArrowRight,
   Sparkles, Clock, Video, Award, MessageSquare, Package, Loader2, Plus,
@@ -296,9 +297,12 @@ function ActiveSessionHero({ session, t, onBookReschedule, onScheduleSession, sc
 // attendance confirmation once the start has passed, and cancellation.
 // Rendered under the hero for the active session; returns null when there
 // is nothing to act on.
-function SchedulePanel({ session, detail, t, onChanged, onReschedule, onCancel }) {
+function SchedulePanel({ session, detail, detailError, onRetryDetail, t, onChanged, onReschedule, onCancel }) {
   const [busy, setBusy] = useState('');
-  if (!session?.scheduled_id || !detail) return null;
+  if (!session?.scheduled_id) return null;
+  // D-3061: an unread appointment warns with retry instead of hiding
+  // proposals, attendance, and cancellation as if none existed.
+  if (!detail) return detailError ? <SectionLoadError compact onRetry={onRetryDetail} /> : null;
   const scheduled = detail.scheduled || {};
   const proposals = (detail.proposals || []).filter((p) => p.status === 'proposed');
   const attendance = detail.attendance || [];
@@ -309,7 +313,7 @@ function SchedulePanel({ session, detail, t, onChanged, onReschedule, onCancel }
     : false;
   const cancellable = ['confirmed', 'pending_confirmation'].includes(scheduled.status);
   const canConfirmAttendance = startPassed && !clientConfirmed && ['confirmed', 'completed'].includes(scheduled.status);
-  if (proposals.length === 0 && !canConfirmAttendance && !cancellable && !clientConfirmed && !consultantConfirmed) return null;
+  if (!detailError && proposals.length === 0 && !canConfirmAttendance && !cancellable && !clientConfirmed && !consultantConfirmed) return null;
 
   const runAction = async (key, fn, successKey) => {
     setBusy(key);
@@ -317,8 +321,8 @@ function SchedulePanel({ session, detail, t, onChanged, onReschedule, onCancel }
       await fn();
       if (successKey) toast.success(t(successKey));
       onChanged?.();
-    } catch (err) {
-      toast.error(err.response?.data?.message || t('common.errorUpdating'));
+    } catch {
+      toast.error(t('common.errorUpdating'));
     } finally {
       setBusy('');
     }
@@ -326,6 +330,9 @@ function SchedulePanel({ session, detail, t, onChanged, onReschedule, onCancel }
 
   return (
     <Card>
+      {detailError && (
+        <div className="mb-3"><SectionLoadError compact onRetry={onRetryDetail} /></div>
+      )}
       <h3 className="text-sm font-semibold flex items-center gap-2 mb-3">
         <CalendarClock size={16} className="text-fg-orange-muted" />
         {t('consultingPortal.schedulePanelTitle')}
@@ -514,28 +521,48 @@ function ParticipatingEngagements({ user }) {
   const [engagements, setEngagements] = useState([]);
   const [details, setDetails] = useState({});
   const [loaded, setLoaded] = useState(false);
+  const [listError, setListError] = useState(false);
   const [busy, setBusy] = useState('');
 
+  // D-3061: participating reads fail named. A failed list keeps stale
+  // engagements and warns with retry instead of disappearing; a failed
+  // per-engagement confidentiality or deliverables read keeps its stale
+  // rows, suppresses the all-acknowledged claim, and blocks blind
+  // acknowledgment.
   const load = async () => {
     try {
       const { data } = await confidentialityApi.listParticipatingSessions();
       const list = Array.isArray(data?.engagements) ? data.engagements : [];
       setEngagements(list);
+      setListError(false);
       const entries = await Promise.all(list.map(async (item) => {
         const [confRes, boardRes] = await Promise.all([
-          confidentialityApi.getClientConfidentiality(item.id).catch(() => null),
-          deliverablesApi.listClientDeliverables(item.id).catch(() => null),
+          confidentialityApi.getClientConfidentiality(item.id)
+            .then((res) => ({ ok: true, data: res.data }))
+            .catch(() => ({ ok: false, data: null })),
+          deliverablesApi.listClientDeliverables(item.id)
+            .then((res) => ({ ok: true, data: res.data }))
+            .catch(() => ({ ok: false, data: null })),
         ]);
-        return [item.id, {
-          confidentiality: confRes?.data || null,
-          deliverables: Array.isArray(boardRes?.data?.deliverables) ? boardRes.data.deliverables : [],
-        }];
+        return [item.id, confRes, boardRes];
       }));
-      const map = {};
-      for (const [id, detail] of entries) map[id] = detail;
-      setDetails(map);
+      setDetails((prev) => {
+        const next = { ...prev };
+        for (const [id, confRes, boardRes] of entries) {
+          const stale = prev[id] || {};
+          next[id] = {
+            confidentiality: confRes.ok ? (confRes.data || null) : (stale.confidentiality || null),
+            confidentialityError: !confRes.ok,
+            deliverables: boardRes.ok
+              ? (Array.isArray(boardRes.data?.deliverables) ? boardRes.data.deliverables : [])
+              : (stale.deliverables || []),
+            deliverablesError: !boardRes.ok,
+          };
+        }
+        return next;
+      });
     } catch {
-      toast.error(t('consultantConfidentiality.loadError', { defaultValue: 'Could not load confidentiality details.' }));
+      setListError(true);
     } finally {
       setLoaded(true);
     }
@@ -544,7 +571,7 @@ function ParticipatingEngagements({ user }) {
   useEffect(() => { load(); }, []);
 
   if (!loaded) return null;
-  if (engagements.length === 0) return null;
+  if (engagements.length === 0 && !listError) return null;
 
   const acknowledge = async (sessionId) => {
     setBusy(`ack-${sessionId}`);
@@ -552,8 +579,8 @@ function ParticipatingEngagements({ user }) {
       await confidentialityApi.acknowledgeClientConfidentiality(sessionId);
       toast.success(t('consultantConfidentiality.acknowledged', { defaultValue: 'Confidentiality acknowledged.' }));
       await load();
-    } catch (err) {
-      toast.error(err.response?.data?.error || t('common.errorUpdating', { defaultValue: 'Could not save that change.' }));
+    } catch {
+      toast.error(t('common.errorUpdating'));
     } finally {
       setBusy('');
     }
@@ -587,6 +614,7 @@ function ParticipatingEngagements({ user }) {
         <ShieldCheck size={18} className="text-fg-orange-muted" />
         {t('consultantConfidentiality.participatingTitle', { defaultValue: 'Engagements you participate in' })}
       </h2>
+      {listError && <SectionLoadError compact onRetry={load} />}
       {engagements.map((item) => {
         const detail = details[item.id] || {};
         const parties = detail.confidentiality?.parties || [];
@@ -618,16 +646,19 @@ function ParticipatingEngagements({ user }) {
                 {t('consultantConfidentiality.export', { defaultValue: 'Export engagement record' })}
               </button>
             </div>
-            {pending.length === 0 ? (
+            {(detail.confidentialityError || detail.deliverablesError) && (
+              <div className="mt-3"><SectionLoadError compact onRetry={load} /></div>
+            )}
+            {pending.length === 0 && !detail.confidentialityError ? (
               <p className="text-xs mt-3 text-fg-emerald">
                 {t('consultantConfidentiality.ackDone', { defaultValue: 'Everyone on this engagement has acknowledged confidentiality.' })}
               </p>
-            ) : (
+            ) : pending.length === 0 ? null : (
               <p className="text-xs mt-3 text-[var(--color-text-muted)]">
                 {pending.map((party) => t('consultantConfidentiality.ackPending', { defaultValue: 'Still waiting on {{name}}.', name: [party.firstName, party.lastName].filter(Boolean).join(' ') || party.email || party.userId })).join(' ')}
               </p>
             )}
-            {(!myAck || !myAck.acknowledgedAt) && (
+            {!detail.confidentialityError && (!myAck || !myAck.acknowledgedAt) && (
               <div className="mt-3 flex flex-col gap-2">
                 <p className="text-xs text-[var(--color-text-muted)]">
                   {t('consultantConfidentiality.ackStatement', { defaultValue: 'I will keep this engagement\u2019s information confidential and share it only with the people on this engagement.' })}
@@ -709,23 +740,35 @@ export default function ConsultingFullPortal() {
   const [rescheduleSession, setRescheduleSession] = useState(null);
   const [cancelTarget, setCancelTarget] = useState(null);
   const [loaded, setLoaded] = useState(false);
+  // D-3061: dashboard, packages, action-item, and appointment-detail
+  // reads fail named, keep stale rows, and never render as an empty
+  // portal, missing packages, false zeros, or a missing schedule panel.
+  const [dashboardError, setDashboardError] = useState(false);
+  const [packagesError, setPackagesError] = useState(false);
+  const [actionItemsError, setActionItemsError] = useState(false);
+  const [actionItemsRetry, setActionItemsRetry] = useState(0);
+  const [sessionDetailsError, setSessionDetailsError] = useState(false);
 
   // 1. Load dashboard + packages in parallel.
-  useEffect(() => {
-    let cancelled = false;
-    const safe = (url) => api.get(url).then(r => r.data).catch(() => null);
-    Promise.all([
-      safe('/consulting/portal/dashboard'),
-      safe('/consulting/packages'),
-    ]).then(([d, p]) => {
-      if (cancelled) return;
-      setSessions(Array.isArray(d?.sessions) ? d.sessions : []);
-      setPurchases(Array.isArray(d?.purchases) ? d.purchases : []);
-      setPackages(Array.isArray(p) ? p : []);
-      setLoaded(true);
-    });
-    return () => { cancelled = true; };
-  }, []);
+  const loadPortal = async () => {
+    const read = (url) => api.get(url)
+      .then((r) => ({ ok: true, data: r.data }))
+      .catch(() => ({ ok: false, data: null }));
+    const [d, p] = await Promise.all([
+      read('/consulting/portal/dashboard'),
+      read('/consulting/packages'),
+    ]);
+    if (d.ok) {
+      setSessions(Array.isArray(d.data?.sessions) ? d.data.sessions : []);
+      setPurchases(Array.isArray(d.data?.purchases) ? d.data.purchases : []);
+    }
+    setDashboardError(!d.ok);
+    if (p.ok) setPackages(Array.isArray(p.data) ? p.data : []);
+    setPackagesError(!p.ok);
+    setLoaded(true);
+  };
+
+  useEffect(() => { loadPortal(); }, []);
 
   // 2. Lazy-load action items for the active sessions.
   useEffect(() => {
@@ -735,17 +778,20 @@ export default function ConsultingFullPortal() {
     Promise.all(
       targets.map(s =>
         api.get(`/consulting/sessions/${s.id}/action-items`)
-          .then(r => ({ id: s.id, items: r.data || [] }))
-          .catch(() => ({ id: s.id, items: [] })),
+          .then(r => ({ id: s.id, ok: true, items: r.data || [] }))
+          .catch(() => ({ id: s.id, ok: false, items: [] })),
       ),
     ).then((all) => {
       if (cancelled) return;
-      const map = {};
-      for (const { id, items } of all) map[id] = items;
-      setActionItems(map);
+      setActionItemsError(all.some((entry) => !entry.ok));
+      setActionItems((prev) => {
+        const next = { ...prev };
+        for (const { id, ok, items } of all) if (ok) next[id] = items;
+        return next;
+      });
     });
     return () => { cancelled = true; };
-  }, [sessions]);
+  }, [sessions, actionItemsRetry]);
 
   // Re-read the dashboard (sessions + purchases) and return the sessions.
   const fetchDashboardSessions = async () => {
@@ -753,8 +799,11 @@ export default function ConsultingFullPortal() {
       const d = await api.get('/consulting/portal/dashboard').then(r => r.data);
       if (Array.isArray(d?.sessions)) setSessions(d.sessions);
       if (Array.isArray(d?.purchases)) setPurchases(d.purchases);
+      setDashboardError(false);
       return Array.isArray(d?.sessions) ? d.sessions : sessions;
     } catch {
+      // Stale sessions stay visible under the warning.
+      setDashboardError(true);
       return sessions;
     }
   };
@@ -816,6 +865,7 @@ export default function ConsultingFullPortal() {
           .catch(() => null),
       ),
     );
+    setSessionDetailsError(entries.some((entry) => !entry));
     setSessionDetails((prev) => {
       const next = { ...prev };
       for (const entry of entries) if (entry) next[entry[0]] = entry[1];
@@ -889,6 +939,8 @@ export default function ConsultingFullPortal() {
         <PageMeta title={t('consultingPortal.title', { defaultValue: 'Consulting portal' })} />
         <Navbar />
         <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-10 flex flex-col gap-8">
+          {dashboardError && <SectionLoadError onRetry={loadPortal} />}
+          {!dashboardError && (<>
           <section
             className="rounded-3xl border p-6 md:p-8 overflow-hidden"
             style={{
@@ -983,18 +1035,21 @@ export default function ConsultingFullPortal() {
             </div>
           </section>
 
+          </>)}
           <ParticipatingEngagements user={user} />
 
-          {packages.length > 0 && (
+          {(packages.length > 0 || packagesError) && !dashboardError && (
             <section className="flex flex-col gap-4">
               <h2 className="text-lg font-semibold flex items-center gap-2">
                 <Package size={18} className="text-fg-orange-muted" />
                 {t('consultingPortal.packagesTitle', { defaultValue: 'Choose a starting package' })}
               </h2>
+              {packagesError && <SectionLoadError compact onRetry={loadPortal} />}
               <PackageGrid packages={packages} t={t} />
             </section>
           )}
 
+          {!dashboardError && (
           <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Card padding={5}>
               <div className="text-[10px] uppercase tracking-wider mb-2" style={{ color: 'var(--color-text-muted)' }}>
@@ -1024,6 +1079,7 @@ export default function ConsultingFullPortal() {
               </p>
             </Card>
           </section>
+          )}
         </main>
         <Footer />
       </div>
@@ -1037,6 +1093,7 @@ export default function ConsultingFullPortal() {
       <Navbar />
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8 flex flex-col gap-6">
+        {dashboardError && <SectionLoadError compact onRetry={loadPortal} />}
         {activeSession && (
           <ActiveSessionHero
             session={activeSession}
@@ -1053,6 +1110,8 @@ export default function ConsultingFullPortal() {
           <SchedulePanel
             session={activeSession}
             detail={sessionDetails[activeSession.scheduled_id]}
+            detailError={sessionDetailsError}
+            onRetryDetail={() => loadSessionDetails(sessions)}
             t={t}
             onChanged={refreshSchedule}
             onReschedule={() => setRescheduleSession(activeSession)}
@@ -1070,13 +1129,13 @@ export default function ConsultingFullPortal() {
             <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
               <Target size={11} /> {t('consultingPortal.openItems', { defaultValue: 'Open action items' })}
             </div>
-            <div className="text-2xl font-bold mt-1">{openItems.length}</div>
+            <div className="text-2xl font-bold mt-1">{actionItemsError ? '—' : openItems.length}</div>
           </Card>
           <Card padding={4} style={overdueOpen.length > 0 ? { borderColor: 'rgba(239,68,68,0.4)', background: 'rgba(239,68,68,0.06)' } : {}}>
             <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: overdueOpen.length > 0 ? '#fca5a5' : 'var(--color-text-muted)' }}>
               <AlertTriangle size={11} /> {t('consultingPortal.overdue', { defaultValue: 'Overdue' })}
             </div>
-            <div className="text-2xl font-bold mt-1">{overdueOpen.length}</div>
+            <div className="text-2xl font-bold mt-1">{actionItemsError ? '—' : overdueOpen.length}</div>
           </Card>
           <Card padding={4}>
             <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
@@ -1108,11 +1167,14 @@ export default function ConsultingFullPortal() {
                 )}
               </header>
 
-              {openItems.length === 0 && recentDone.length === 0 ? (
+              {actionItemsError && (
+                <div className="mb-3"><SectionLoadError compact onRetry={() => setActionItemsRetry((n) => n + 1)} /></div>
+              )}
+              {openItems.length === 0 && recentDone.length === 0 && !actionItemsError ? (
                 <div className="text-xs py-2" style={{ color: 'var(--color-text-muted)' }}>
                   {t('consultingPortal.noActionItems', { defaultValue: 'No action items yet. Your consultant will add some after your next session.' })}
                 </div>
-              ) : (
+              ) : openItems.length === 0 && recentDone.length === 0 ? null : (
                 <>
                   {overdueOpen.length > 0 && (
                     <div className="mb-4">
