@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Copy, Plus, Loader, ArrowLeft } from 'lucide-react';
+import { Copy, ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import PageMeta from '../components/PageMeta';
+import PageLoadingState from '../components/PageLoadingState';
 import useShoppingCart from '../hooks/useShoppingCart';
 import { shareApi } from '../api/marketplaceApi';
 import '../styles/ShoppingCartPage.css';
@@ -91,12 +92,7 @@ export default function ShoppingCartPage() {
   const totals = calculateTotals();
 
   if (loading) {
-    return (
-      <div className="scp-loading">
-        <Loader className="scp-spinner" />
-        <p>{t('common.loading')}</p>
-      </div>
-    );
+    return <PageLoadingState />;
   }
 
   if (!cart && error) {
@@ -216,9 +212,8 @@ export default function ShoppingCartPage() {
           }}
           rail={{
             lines: [
-              { label: t('marketplace.subtotal'), value: formatMoney(totals.subtotal, cart.currency || 'USD', i18n.language) },
-              { label: t('marketplace.tax'), value: formatMoney(totals.tax, cart.currency || 'USD', i18n.language) },
-              { label: t('marketplace.total'), value: formatMoney(totals.total, cart.currency || 'USD', i18n.language), emphasis: true },
+              { label: t('marketplace.subtotal'), value: formatMoney(totals.subtotal, cart.currency || 'USD', i18n.language), emphasis: true },
+              { label: t('partsList.taxUnknown'), unknown: true },
             ],
             note: t('partsList.returnsNote'),
             primary: items.length > 0 ? {
