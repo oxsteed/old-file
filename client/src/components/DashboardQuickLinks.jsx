@@ -69,7 +69,7 @@ export const DASHBOARD_QUICK_LINKS = {
     link('/franchise/status', 'franchiseApplicantDashboard.title', FileText),
     link('/franchise/territory', 'franchiseApplicantDashboard.territory', Store),
     link('/franchise/my-locations', 'dashboards.franchise.myLocationsTitle', MapPin),
-    link('/support/escalation', 'nav.support', ShieldCheck),
+    link('/support', 'nav.support', ShieldCheck),
     QR_GENERATOR_LINK,
     WALLET_LINK,
     link('/settings', 'nav.settings', Settings),

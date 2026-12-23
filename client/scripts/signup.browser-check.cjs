@@ -17,7 +17,7 @@ async function fixture() {
     '../api/businesses': `export const listMyInvitations=async()=>window.missingInvite?[]:[{id:'invite-123',business_name:'Synthetic team',role:'employee'}];
       export const acceptInvitation=async(id)=>{window.calls.push({url:'accept-invitation',id});};
       export const declineInvitation=async(id)=>{window.calls.push({url:'decline-invitation',id});};`,
-    '../api/auth': `export const persistSessionPayload=()=>{}; export const authAPI = { post: async () => ({}) }; export const clearStoredSession = () => {}; export default { get: async () => ({ data: {} }), post: async () => ({ data: {} }), put: async () => ({ data: {} }) };`,
+    '../api/auth': `export const persistSessionPayload=()=>{}; export const authAPI = { post: async () => ({}) }; export const clearStoredSession = () => {}; export const hasSessionHint = () => false; export const markSessionHint = () => {}; export default { get: async () => ({ data: {} }), post: async () => ({ data: {} }), put: async () => ({ data: {} }) };`,
     '../components/PageMeta': `export default ()=>null;`,
     '../components/Footer': `import React from 'react';export default ()=> <footer data-footer>© OxSteed</footer>;`,
     './Navbar': `import React from 'react'; export {OxSteedIcon} from '${root}/src/components/OxSteedIcon.jsx'; export default () => <nav>Mock Navbar</nav>;`,

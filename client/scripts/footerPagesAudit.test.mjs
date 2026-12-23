@@ -157,8 +157,9 @@ test('audited regressions stay fixed', async () => {
   assert.equal((community.match(/to="\/post-job"/g) || []).length, 1, 'community: duplicate CTA set');
 
   const support = await read(REGISTRY['/support']);
-  assert.equal((support.match(/to="\/support\/escalation"/g) || []).length, 1, 'support: duplicate escalation link');
-  assert.ok(support.includes('support.hub.areasUnavailable'), 'support: areas error must not read as unstaffed');
+  const supportForm = await read('src/components/support/SupportTicketForm.jsx');
+  assert.ok(supportForm.includes('support.hub.areasUnavailable'), 'support: areas error must not read as unstaffed');
+  assert.ok(support.includes('SUPPORT_DESTINATIONS.myTickets'), 'support: my tickets is its own destination');
 
   const status = await read(REGISTRY['/status']);
   assert.ok(status.includes('t(meta.stateKey)'), 'status: badge must render the translated state');

@@ -105,7 +105,11 @@ test('clearStoredSession wipes support chat storage and the widget is scoped by 
   assert.ok(!widget.includes("'oxsteed_chat_history'"), 'no unscoped history key');
   assert.match(widget, /chatHistoryKey\(storageScope\)/);
   assert.match(widget, /<AISupportWidget key=\{scope\} storageScope=\{scope\}/);
-  assert.match(widget, /if \(authLoading\) return null;/);
+  // D-2940: auth/capability loading waits before any scoped read;
+  // the panel stays hidden and the page shows a loading shell
+  // instead of the old blank page.
+  assert.match(widget, /if \(loading \|\| authLoading\) \{/);
+  assert.match(widget, /support\.hub\.loading/);
   assert.match(widget, /api\.delete\('\/chat\/support-thread'\)/);
 });
 

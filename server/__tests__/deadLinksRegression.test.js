@@ -160,9 +160,11 @@ const CASES = [
     checks: [{ file: 'server/controllers/businessStaffScheduleController.js', snippet: "action_url: '/business'," }],
   },
   {
-    dead: '/support/my-tickets',
-    fixed: '/support/escalation',
-    checks: [{ file: 'server/controllers/paymentDisputeAdminController.js', snippet: "action_url: '/support/my-tickets'," }],
+    // D-2947: /support/my-tickets is now the living ticket list
+    // route, so the literal is a correct destination again.
+    dead: '/support/my-tickets (pre-list-route)',
+    fixed: '/support/my-tickets',
+    checks: [],
   },
   {
     dead: '/settings/security',

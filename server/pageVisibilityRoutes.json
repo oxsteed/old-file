@@ -1560,6 +1560,11 @@
     "title": "Support Escalation"
   },
   {
+    "path": "/support/my-tickets",
+    "section": "support",
+    "title": "Support My Tickets"
+  },
+  {
     "path": "/support/my-tickets/:ticketId",
     "section": "support",
     "title": "Support My Tickets Ticket Id"

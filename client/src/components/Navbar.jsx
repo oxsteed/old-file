@@ -378,7 +378,11 @@ export default function Navbar() {
             borderTop: '1px solid var(--color-border)',
           }}
         >
-          {accessT('progressiveAccess.home.workspaceLinksUnavailable')}
+          {accessT(navigation.projectionNotice === 'loading'
+            ? 'progressiveAccess.home.workspaceLinksLoading'
+            : navigation.projectionNotice === 'rollback'
+              ? 'progressiveAccess.home.workspaceLinksUnavailableNoRetry'
+              : 'progressiveAccess.home.workspaceLinksUnavailable')}
         </div>
       )}
 
