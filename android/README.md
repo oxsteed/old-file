@@ -88,8 +88,32 @@ detail in `docs/android-checkout-earner.md`):
 - FCM still gated on the real `app/google-services.json` (absent,
   Emile domain, never faked); push reads unavailable without it.
 
+Operator core checkpoint (2026-12-22, D-2880..D-2887, detail in
+`docs/android-operator-core.md`):
+
+- Runner inbox with tenant identity first: pre-claim offers, claim and
+  decline, assigned job cards driven only by server `allowed_actions`,
+  proof and issue reports, presence, cash ledger. Manager dispatch
+  board with roster eligibility and assign/reassign/unassign/cancel;
+  a server 403 hides it.
+- Employee portal: narrow bootstrap, tenant name and "Employed by"
+  first, time clock with store picker and PIN only when the store
+  requires it, schedule acknowledgement, pay estimate naming its
+  unknowns, tips and finalized stubs.
+- One signed offline queue (Keystore ECDSA P-256, canonical bytes
+  identical to web/server) for runner custody and portal punches:
+  labeled waiting, conflicts named, PIN and customer codes never
+  queued, money and assignment never queued.
+- Stations: workspace inventory/availability/history, agent cash
+  sessions for completable kinds only, customer consent preview
+  before any PIN from the QR deep link. Station money is online-only
+  and fails closed.
+- Operator surfaces render only when the server proves them for the
+  account. FCM still gated on the real `app/google-services.json`
+  (absent, Emile domain, never faked).
+
 Next: card payment via Stripe SDK and direct-payment proof, loyalty
-and bonus tender controls, runner dispatch and employee portal,
-assetlinks once the signing fingerprint exists, push verification on
-a physical device. Money paths fail closed; offline never fakes
-success.
+and bonus tender controls, camera/QR scanning, break attestation
+form, assetlinks once the signing fingerprint exists, push
+verification on a physical device. Money paths fail closed; offline
+never fakes success.

@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -34,6 +36,9 @@ import androidx.compose.ui.unit.dp
 import com.oxsteed.R
 import com.oxsteed.auth.Persona
 import com.oxsteed.core.EarnerApi
+import com.oxsteed.core.OperatorAccess
+import com.oxsteed.core.OperatorApi
+import com.oxsteed.core.OperatorQueueStore
 import com.oxsteed.core.EarnerJob
 import com.oxsteed.core.Money
 import com.oxsteed.core.OperatorOrderFlow
@@ -51,7 +56,7 @@ import kotlinx.coroutines.launch
  * failure leaves the surface exactly as the server has it.
  */
 
-private enum class WorkSection { Jobs, Bookings, Earnings, Operator }
+private enum class WorkSection { Jobs, Bookings, Earnings, Operator, Runner, Dispatch, Portal, Station }
 
 @Composable
 fun WorkScreen(
@@ -59,10 +64,24 @@ fun WorkScreen(
     persona: Persona,
     tenantName: String?,
     onRoute: (String) -> Unit,
+    operatorApi: OperatorApi? = null,
+    operatorAccess: OperatorAccess? = null,
+    queueStore: OperatorQueueStore? = null,
+    userId: Long = 0,
+    online: Boolean = true,
 ) {
-    var section by remember(persona) {
+    val hasWorkspaces = operatorAccess?.workspaces?.isNotEmpty() == true
+    val hasStations = operatorAccess?.stations?.isNotEmpty() == true
+    var section by remember(persona, hasWorkspaces, hasStations) {
         mutableStateOf(
-            if (persona == Persona.Restaurant) WorkSection.Operator else WorkSection.Jobs,
+            when {
+                persona == Persona.Runner && hasWorkspaces -> WorkSection.Runner
+                persona == Persona.Restaurant -> WorkSection.Operator
+                persona == Persona.Helper -> WorkSection.Jobs
+                hasWorkspaces -> WorkSection.Portal
+                hasStations -> WorkSection.Station
+                else -> WorkSection.Jobs
+            }
         )
     }
     Column(Modifier.fillMaxSize()) {
@@ -78,7 +97,8 @@ fun WorkScreen(
             ScreenTitle(R.string.work)
         }
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (persona == Persona.Restaurant) {
@@ -92,7 +112,7 @@ fun WorkScreen(
                     onClick = { section = WorkSection.Bookings },
                     label = { Text(stringResource(R.string.incoming_bookings)) },
                 )
-            } else {
+            } else if (persona == Persona.Helper) {
                 FilterChip(
                     selected = section == WorkSection.Jobs,
                     onClick = { section = WorkSection.Jobs },
@@ -109,12 +129,54 @@ fun WorkScreen(
                     label = { Text(stringResource(R.string.earnings)) },
                 )
             }
+            // Operator sections render only when the server proved the
+            // surface for this account (D-2880); unproven stays unseen.
+            if (operatorApi != null && hasWorkspaces) {
+                FilterChip(
+                    selected = section == WorkSection.Runner,
+                    onClick = { section = WorkSection.Runner },
+                    label = { Text(stringResource(R.string.op_runner)) },
+                )
+                FilterChip(
+                    selected = section == WorkSection.Dispatch,
+                    onClick = { section = WorkSection.Dispatch },
+                    label = { Text(stringResource(R.string.op_dispatch)) },
+                )
+                FilterChip(
+                    selected = section == WorkSection.Portal,
+                    onClick = { section = WorkSection.Portal },
+                    label = { Text(stringResource(R.string.employee_portal)) },
+                )
+            }
+            if (operatorApi != null && hasStations) {
+                FilterChip(
+                    selected = section == WorkSection.Station,
+                    onClick = { section = WorkSection.Station },
+                    label = { Text(stringResource(R.string.op_station)) },
+                )
+            }
         }
         when (section) {
             WorkSection.Jobs -> HelperJobsSection(api)
             WorkSection.Bookings -> IncomingBookingsSection(api, onRoute)
             WorkSection.Earnings -> EarningsSection(api, onRoute)
             WorkSection.Operator -> OperatorSection(api)
+            WorkSection.Runner -> if (operatorApi != null && queueStore != null) {
+                RunnerSection(operatorApi, queueStore, userId, online)
+            }
+            WorkSection.Dispatch -> if (operatorApi != null && operatorAccess != null) {
+                DispatchSection(operatorApi, operatorAccess.workspaces)
+            }
+            WorkSection.Portal -> if (operatorApi != null && queueStore != null &&
+                operatorAccess != null
+            ) {
+                PortalSection(
+                    operatorApi, queueStore, userId, online, operatorAccess.workspaces,
+                )
+            }
+            WorkSection.Station -> if (operatorApi != null && operatorAccess != null) {
+                StationSection(operatorApi, operatorAccess.stations, online)
+            }
         }
     }
 }
