@@ -38635,6 +38635,7 @@
         "privacy": "Confidentialité"
       },
       "uploadResume": "Téléverser un CV",
+      "partialLoadError": "Une partie de vos informations de carrière n’a pas pu se charger. Les comptes peuvent être incomplets.",
       "stats": {
         "applications": "Candidatures",
         "applicationsValue": "{{active}} actives, {{completed}} terminées",

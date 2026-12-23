@@ -38650,6 +38650,7 @@
         "privacy": "الخصوصية"
       },
       "uploadResume": "رفع السيرة الذاتية",
+      "partialLoadError": "تعذّر تحميل بعض معلومات مسيرتك المهنية. قد تكون الأعداد غير مكتملة.",
       "stats": {
         "applications": "الطلبات",
         "applicationsValue": "{{active}} نشطة، {{completed}} مكتملة",

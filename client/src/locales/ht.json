@@ -38635,6 +38635,7 @@
         "privacy": "Konfidansyalite"
       },
       "uploadResume": "Voye yon CV",
+      "partialLoadError": "Kèk nan enfòmasyon karyè ou pa t ka chaje. Kont yo ka pa konplè.",
       "stats": {
         "applications": "Aplikasyon",
         "applicationsValue": "{{active}} aktif, {{completed}} konplete",

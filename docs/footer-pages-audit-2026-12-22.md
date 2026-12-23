@@ -173,3 +173,58 @@ coordinator.
   tiers render as unknown, and the products page states the invite
   access path honestly with a support route. No legal or live identity
   behavior changed.
+
+## Per-page matrix (deep redo, 2026-12-23)
+
+Counts are static evidence from each primary component (buttons/links/forms/inputs in source);
+fixture evidence covers the eight information pages in five locales, both themes, 320/390/1360px.
+Every page: route exists in App.jsx, footer label key exists in en/es/fr/ht/ar, no dead control,
+no nested link, no duplicate data-track (gate). Live legs not verified for any page: production
+data, real accounts, payments, sends, and deploys were not touched; authenticated and money
+flows are code-and-fixture verified only.
+
+| Route | Buttons | Links | Forms | Inputs | Finding / fix |
+|---|---:|---:|---:|---:|---|
+| /discover | 8 | 13 | 0 | 1 | Popular/search error retry; nested card links split; translated radius; 44px chips. |
+| /helpers | 13 | 1 | 0 | 1 | Shell nav/footer/meta present; directory states reviewed; no dead control found. |
+| /restaurants | 11 | 7 | 1 | 3 | Food home states reviewed; map places list fallback when no map key. |
+| /products | 11 | 0 | 0 | 5 | Dead quick filters and duplicate pills deleted; radio categories; error not empty; honest unfiltered empty. |
+| /jobs | 10 | 0 | 0 | 0 | Empty distinguishes filtered from none posted; duplicate post-job link deleted. |
+| /food-trucks | 3 | 4 | 1 | 1 | Load-more error alerts; RTL arrow; fixture-rendered all locales/themes/widths. |
+| /direct | 4 | 7 | 0 | 3 | Translated load error with working retry; coming-soon selectable; locale prices; no dimmed text. |
+| /delivery | 1 | 3 | 0 | 0 | Guest landing FAQ aria-controls; signed-in duplicate tracking ids renumbered. |
+| /media | 7 | 11 | 0 | 0 | Honest empty heading; error retry; duplicate tracking checked. |
+| /logistics | 0 | 3 | 0 | 0 | Campaign empty already honest; procurement access failure reviewed. |
+| /tool-rentals | 11 | 2 | 0 | 0 | Empty distinguishes filtered from none listed; duplicate list-tool link deleted. |
+| /pricing | 2 | 0 | 0 | 5 | Quote rate/minimum/cap shown; retail label fixed; honest quote states; translated countries. |
+| /how-it-works | 1 | 5 | 0 | 0 | Static guide links route-checked; no dead control found. |
+| /learn | 144 | 17 | 7 | 94 | Duplicate tracking ids renumbered; cohort duplicate controls distinguished. |
+| /community | 0 | 3 | 0 | 0 | Duplicate CTA set deleted; fixture-rendered. |
+| /careers/interview-tips | 0 | 4 | 0 | 0 | Static content route-checked. |
+| /careers/salaries | 3 | 3 | 2 | 8 | Employer search error alerts instead of empty suggestions. |
+| /trust | 0 | 3 | 0 | 0 | Fixture-rendered; accordion aria-controls via FmAccordion. |
+| /about | 0 | 5 | 0 | 0 | Solid/accent contrast split; 44px contacts; decorative numbers hidden. |
+| /careers | 12 | 1 | 1 | 20 | Duplicate clear/browse-all deleted; clear only when filtered. |
+| /careers/employers | 3 | 4 | 1 | 8 | Clear only when filters applied; empty honest. |
+| /press | 0 | 3 | 0 | 0 | Fixture-rendered all locales/themes/widths. |
+| /referrals | 0 | 4 | 0 | 0 | Fixture-rendered; guest panel state reviewed. |
+| /blog | 0 | 4 | 0 | 0 | Fixture-rendered all locales/themes/widths. |
+| /login | 4 | 5 | 1 | 6 | Page title/meta added; auth nav and footer present. |
+| /join | 12 | 9 | 2 | 6 | Auth nav, meta, footer present; forms reviewed. |
+| /post-job | 44 | 5 | 0 | 24 | Collapsed details inert; checkbox role on header only; Enter/Space toggle. |
+| /dashboard | 0 | 0 | 0 | 0 | Investor self-navigation deleted; false-zero tiles fixed; spinner labelled. |
+| /business-hub | 106 | 21 | 2 | 74 | Raw status/category/urgency/bill-to/unit labels translated; duplicate tracking renumbered. |
+| /oxsteed-credit | 60 | 11 | 11 | 22 | Holds/pending attention buttons switch activity tab; states reviewed. |
+| /careers/me | 2 | 1 | 0 | 0 | Secondary load failures warn with retry instead of silent null sections. |
+| /support | 3 | 2 | 1 | 5 | Areas error retry; duplicate escalation link deleted; 44px controls. |
+| /support/report | 1 | 4 | 1 | 7 | Guest success goes to Help, not dashboard bounce. |
+| /safety | 0 | 3 | 0 | 0 | Fixture-rendered; one home per CTA. |
+| /verify | 21 | 1 | 7 | 28 | Shell/meta, affordance, no HT default, age validation, completable recovery, degraded warning. |
+| /faqs | 0 | 4 | 0 | 0 | Fixture-rendered; accordions open in fixture. |
+| /status | 1 | 2 | 0 | 0 | Translated badges/details; severity order; locale timestamp; contrast. |
+
+Unverified live legs, named: signed-in role dashboards beyond customer, Credit money
+movement and holds release, Verify enrollment/recovery against live identity data, support
+ticket submission, job posting submission, checkout and payment, newsletter subscribe,
+join-code redemption, and production map tiles (no key in this environment). These need
+seeded-account live audit; nothing here claims them.

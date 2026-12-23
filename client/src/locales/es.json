@@ -38635,6 +38635,7 @@
         "privacy": "Privacidad"
       },
       "uploadResume": "Subir currículum",
+      "partialLoadError": "Parte de tu información laboral no se pudo cargar. Los conteos pueden estar incompletos.",
       "stats": {
         "applications": "Postulaciones",
         "applicationsValue": "{{active}} activas, {{completed}} completadas",

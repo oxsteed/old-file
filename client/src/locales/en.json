@@ -38635,6 +38635,7 @@
         "privacy": "Privacy"
       },
       "uploadResume": "Upload Résumé",
+      "partialLoadError": "Some of your career information could not load. Counts may be incomplete.",
       "stats": {
         "applications": "Applications",
         "applicationsValue": "{{active}} Active, {{completed}} Completed",

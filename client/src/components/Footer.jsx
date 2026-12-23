@@ -146,7 +146,7 @@ export default function Footer() {
               </a>
               <a
                 href="tel:+19374085169"
-                aria-label={t('footer.callOxSteed', { phone: OXSTEED_MAIN_PHONE })}
+                aria-label={t('footer.callOxSteed', { defaultValue: 'Call OxSteed at {{phone}}', phone: OXSTEED_MAIN_PHONE })}
                 className="site-footer__contact-link" data-track="ui.618acf1427.2"
               >
                 <bdi dir="ltr">{OXSTEED_MAIN_PHONE}</bdi>
