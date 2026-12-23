@@ -88,9 +88,11 @@ test('session truth is decided before chat availability', async () => {
   assert.match(hub, /verificationUnavailable/);
   assert.match(hub, /<SessionRecoveryPanel \/>/);
   assert.match(hub, /authLoading/);
-  // Chat link only when chat can complete; one escalation link.
-  assert.match(hub, /chatAvailable && <Link to="\/support\/chat"/);
-  assert.equal((hub.match(/\/support\/escalation/g) || []).length, 1);
+  // D-2947: three exact destinations, no shared hrefs (gate in
+  // supportDestinations.test.mjs).
+  assert.match(hub, /SUPPORT_DESTINATIONS\.chat/);
+  assert.match(hub, /SUPPORT_DESTINATIONS\.myTickets/);
+  assert.match(hub, /SUPPORT_DESTINATIONS\.escalation/);
 });
 
 test('one shared completable form for hub and chat, email always offered', async () => {

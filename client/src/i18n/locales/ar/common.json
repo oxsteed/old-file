@@ -7460,7 +7460,9 @@
       "workspaceUnavailable": "لم تعد مساحة العمل هذه متاحة، لذا تعرض لك الصفحة الرئيسية الشخصية.",
       "workspaceReady": "مساحة العمل المعتمدة الخاصة بك جاهزة.",
       "openWorkspace": "افتح مساحة العمل الخاصة بك",
-      "workspaceLinksUnavailable": "روابط مساحة العمل غير متاحة، جارٍ إعادة المحاولة."
+      "workspaceLinksUnavailable": "روابط مساحة العمل غير متاحة، جارٍ إعادة المحاولة.",
+      "workspaceLinksLoading": "جار تحميل روابط مساحة العمل...",
+      "workspaceLinksUnavailableNoRetry": "روابط مساحة العمل غير متاحة الآن."
     },
     "accessUpdated": "تم تحديث وصولك.",
     "viewStatus": "عرض الحالة",

@@ -7460,7 +7460,9 @@
       "workspaceUnavailable": "Ese espacio de trabajo ya no está disponible, así que estás viendo tu inicio personal.",
       "workspaceReady": "Tu espacio de trabajo aprobado está listo.",
       "openWorkspace": "Abrir tu espacio de trabajo",
-      "workspaceLinksUnavailable": "Enlaces del espacio de trabajo no disponibles, reintentando."
+      "workspaceLinksUnavailable": "Enlaces del espacio de trabajo no disponibles, reintentando.",
+      "workspaceLinksLoading": "Cargando enlaces del espacio de trabajo...",
+      "workspaceLinksUnavailableNoRetry": "Los enlaces del espacio de trabajo no están disponibles ahora."
     },
     "accessUpdated": "Tu acceso se actualizó.",
     "viewStatus": "Ver estado",

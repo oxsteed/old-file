@@ -113,7 +113,8 @@ describe('destination classification (D-2740/D-2741)', () => {
   test('dead legacy destinations rewrite to living routes', () => {
     expect(classifyNotificationDestination('/admin/careers').path).toBe('/admin/super/careers');
     expect(classifyNotificationDestination('/become-helper').path).toBe('/join?mode=helper');
-    expect(classifyNotificationDestination('/support/my-tickets').path).toBe('/support/escalation');
+    // D-2947: /support/my-tickets is the living ticket list, never rewritten to the escalation form.
+    expect(classifyNotificationDestination('/support/my-tickets').path).toBe('/support/my-tickets');
     expect(classifyNotificationDestination('/admin/reviews/reports/9').path).toBe('/admin/moderation');
   });
 

@@ -6,24 +6,22 @@ import PageMeta from '../components/PageMeta';
 import SessionRecoveryPanel from '../components/SessionRecoveryPanel';
 import SupportTicketForm, { SUPPORT_EMAIL } from '../components/support/SupportTicketForm';
 import { useAuth } from '../hooks/useAuth';
-import { useCapabilities } from '../hooks/useCapabilities';
 import { chatStorageScope } from '../lib/supportChatStorage';
+import { SUPPORT_DESTINATIONS } from '../shared/supportDestinations';
 
 // Support hub (D-2749/D-2750, D-2940..D-2945): choose an area, see
 // honest staffing and queue truth, then send. The ticket form is
 // the shared SupportTicketForm, the same completable path
 // /support/chat renders when chat is unavailable; the hub's private
-// form copy and its duplicate escalation links are deleted. The
-// chat link only shows when chat can actually complete, and the
-// form never renders until guest vs signed-in is known, so a ticket
-// is never filed under the wrong person.
+// form copy is deleted. Each hub button is one exact completable
+// destination (D-2947), and the form never renders until guest vs
+// signed-in is known, so a ticket is never filed under the wrong
+// person.
 export default function SupportHubPage() {
   const { t } = useTranslation();
   const { user, loading: authLoading, verificationUnavailable } = useAuth();
-  const { isAvailable, loading: capabilitiesLoading } = useCapabilities();
   const [searchParams] = useSearchParams();
   const location = useLocation();
-  const chatAvailable = !capabilitiesLoading && isAvailable('aiSupport');
   const initialMessage = typeof location.state?.supportDraft === 'string' ? location.state.supportDraft : '';
 
   return (
@@ -58,11 +56,14 @@ export default function SupportHubPage() {
           )}
         </div>
 
+        {/* D-2947: each button is one exact completable destination.
+            Chat completes even when chat is unavailable (ticket form
+            in place), My tickets is the ticket list, Escalate is the
+            escalation form. No two buttons share a destination. */}
         <nav className="mt-8 flex flex-wrap gap-4 text-sm text-fg-orange">
-          {chatAvailable && <Link to="/support/chat" className="inline-flex min-h-[44px] items-center" data-track-private>{t('support.hub.chat')}</Link>}
-          <Link to="/support/escalation" className="inline-flex min-h-[44px] items-center" data-track-private>
-            {user ? t('support.hub.myTickets') : t('support.hub.escalation')}
-          </Link>
+          <Link to={SUPPORT_DESTINATIONS.chat} className="inline-flex min-h-[44px] items-center" data-track-private>{t('support.hub.chat')}</Link>
+          <Link to={SUPPORT_DESTINATIONS.myTickets} className="inline-flex min-h-[44px] items-center" data-track-private>{t('support.hub.myTickets')}</Link>
+          <Link to={SUPPORT_DESTINATIONS.escalation} className="inline-flex min-h-[44px] items-center" data-track-private>{t('support.hub.escalation')}</Link>
         </nav>
       </main>
       <Footer />
