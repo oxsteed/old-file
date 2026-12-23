@@ -303,6 +303,7 @@ import {
   railConversations,
   scopeCounts,
   detailsExceptionCount,
+  resolveStageContext,
 } from '../src/components/messaging/messengerShellState.js';
 import fs from 'node:fs';
 
@@ -367,4 +368,21 @@ test('composer is one row with merged plus panel, duplicates deleted', () => {
     const catalog = JSON.parse(fs.readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), 'utf8'));
     assert.ok(catalog.msgShell.dealTools && catalog.msgShell.writingTools, lang);
   }
+});
+
+// D-3206 stage context + keyboard-safe composer.
+test('stage context derives one primary from facts only', () => {
+  assert.deepEqual(resolveStageContext(null), { stage: 'unknown', primary: null });
+  assert.equal(resolveStageContext({}, { isProviderSide: true }).primary.id, 'schedule');
+  assert.equal(resolveStageContext({}).primary, null);
+  assert.equal(resolveStageContext({ job: {}, quotes: [{ status: 'sent' }] }).stage, 'quoted');
+  assert.equal(resolveStageContext({ job: {}, booking: {} }).stage, 'booked');
+  const ws = fs.readFileSync(new URL('../src/components/messaging/MessagingWorkspace.jsx', import.meta.url), 'utf8');
+  assert.match(ws, /--msg-keyboard-inset/);
+  const css = fs.readFileSync(new URL('../src/components/messaging/MsgShellV2.css', import.meta.url), 'utf8');
+  assert.match(css, /msg-stage-primary/);
+  assert.match(css, /var\(--msg-keyboard-inset/);
+  for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
+    const catalog = JSON.parse(fs.readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), 'utf8'));
+    assert.equal(Object.keys(catalog.msgShell.stage).length, 5, lang);  }
 });

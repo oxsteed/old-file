@@ -58282,9 +58282,16 @@
     "focusMode": "Focus mode",
     "exitFocusMode": "Exit focus mode",
     "moreFilters": "More filters",
+    "stageContext": "Job stage",
+    "stage": {
+      "unknown": "Stage unknown",
+      "noJob": "No job linked yet",
+      "quoted": "Quote awaiting decision",
+      "booked": "Booked",
+      "inProgress": "Job in progress"
+    },
     "dealTools": "Deal tools",
-    "writingTools": "Writing",
-    "detailsExceptions": "Details, {{count}} need attention",
+    "writingTools": "Writing",    "detailsExceptions": "Details, {{count}} need attention",
     "jobsFilter": "Jobs",
     "gestureHint": "Tap the overflow button on a row or message for actions. Swipe and long press work too.",
     "dismissHint": "Dismiss hint",

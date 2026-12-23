@@ -1080,3 +1080,43 @@ html.dark .messages-page.workspace .msg-help-send:disabled {
     grid-template-columns: 64px minmax(0, 1fr) 44px;
   }
 }
+
+/* D-3206 stage context + keyboard-safe sticky composer/sheet */
+.msg-stage-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border: 1px solid var(--messenger-border);
+  border-radius: 12px;
+}
+
+.msg-stage-label {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.msg-stage-primary {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: #c2410c;
+  color: #ffffff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.messages-page.workspace .messages-composer {
+  position: sticky;
+  bottom: 0;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--msg-keyboard-inset, 0px));
+}
+
+@media (max-width: 1279px) {
+  .msg-details-pane.is-open {
+    bottom: var(--msg-keyboard-inset, 0px);
+  }
+}

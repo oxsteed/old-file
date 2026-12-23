@@ -511,3 +511,32 @@ export function detailsExceptionCount(conv, { userId = null, newInbound = null }
   if (resolveBookingStatus(conv) === 'quoted') count += 1;
   return count;
 }
+
+/**
+ * Stage context (D-3206): one stage, one primary action, derived only
+ * from money-context facts. Unknown or healthy states render the stage
+ * with no primary rather than inventing a next step.
+ */
+export function resolveStageContext(data, { isProviderSide = false } = {}) {
+  if (!data) return { stage: 'unknown', primary: null };
+  const quotes = Array.isArray(data.quotes) ? data.quotes : [];
+  const quoted = quotes.some((q) => ['sent', 'draft'].includes(String(q.status || '').toLowerCase()));
+  if (!data.job) {
+    return {
+      stage: 'noJob',
+      primary: isProviderSide ? { id: 'schedule', labelKey: 'msgMoney.panel.createBooking' } : null,
+    };
+  }
+  if (quoted) {
+    return {
+      stage: 'quoted',
+      primary: isProviderSide ? { id: 'quote', labelKey: 'businessQuotes.form.createQuote' } : null,
+    };
+  }
+  if (data.booking) return { stage: 'booked', primary: null };
+  if (quotes.length > 0) return { stage: 'quoted', primary: null };
+  return {
+    stage: 'inProgress',
+    primary: isProviderSide ? { id: 'quote', labelKey: 'businessQuotes.form.createQuote' } : null,
+  };
+}

@@ -4,7 +4,7 @@ import { Bell, Calculator, ChevronDown, ChevronLeft, ChevronRight, FileText, Fol
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import useMoneyContext from './useMoneyContext';
-import { dispatchThreadPanelAction } from './messengerShellState';
+import { dispatchThreadPanelAction, resolveStageContext } from './messengerShellState';
 import { formatCents } from '../helperProfile/chat/messengerQuotes.js';
 import { attachmentTypeLabel, formatFileSize } from '../../utils/msgMedia';
 import { formatReplyDuration } from '../../utils/msgNotify';
@@ -225,6 +225,20 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
       ) : null}
       {data ? (
         <div className="msg-money-panel-body">
+          {(() => {
+            const stageContext = resolveStageContext(data, { isProviderSide });
+            return (
+              <section className="msg-stage-context" aria-label={t('msgShell.stageContext')}>
+                <span className="msg-stage-label">{t(`msgShell.stage.${stageContext.stage}`)}</span>
+                {stageContext.primary ? (
+                  <button type="button" className="msg-stage-primary"
+                    onClick={() => dispatchThreadPanelAction(stageContext.primary.id)} data-track-private>
+                    {t(stageContext.primary.labelKey)}
+                  </button>
+                ) : null}
+              </section>
+            );
+          })()}
           <section className={sectionClass('contact')} aria-label={t('msgMoney.panel.contact')}>
             {sectionHead('contact', t('msgMoney.panel.contact'))}
             <p className="msg-money-contact-name">
