@@ -12,7 +12,6 @@ import { derivePalettePages } from '../src/utils/paletteVisibility.js';
 import {
   navItemAccessibleLabel,
   navItemDisplayLabel,
-  navItemLabelIdentity,
   normalizeTenantName,
   tenantNavInitial,
 } from '../src/utils/tenantNavigation.js';
@@ -53,10 +52,10 @@ test('footer strip names each tenant, stable destinations, no generic duplicates
   const tenants = strip.filter((item) => item.workspace);
   assert.deepEqual(tenants.map((item) => item.to), ['/business/3/workspace', '/business/4/workspace']);
   assert.deepEqual(tenants.map((item) => navItemDisplayLabel(item, t)), ['pare food', 'all car']);
-  assert.deepEqual(tenants.map((item) => item.tenantInitial), ['P', 'A']);
+  assert.deepEqual(tenants.map((item) => tenantNavInitial(item.tenantName)), ['P', 'A']);
   assert.equal(tenants[1].tenantLogoUrl, 'https://example.test/all-car.png');
   assert.equal(navItemAccessibleLabel(tenants[0], t), 'pare food · Business workspace');
-  const labels = strip.map((item) => navItemLabelIdentity(item));
+  const labels = strip.map((item) => navItemDisplayLabel(item, t));
   assert.equal(new Set(labels).size, labels.length, 'duplicate visible label in strip');
   assert.ok(!JSON.stringify(strip).includes('yourBusinessWorkspace'));
   for (const item of strip) assert.match(item.labelKey, /\./, 'labelKey is a catalog key, never a raw name');
@@ -116,7 +115,7 @@ test('restaurant portal links carry the restaurant name plus portal context', ()
     'all car · Employee portal',
   ]);
   const strip = footerYourOxSteed({ id: 1 }, { projection: team });
-  const labels = strip.map((item) => navItemLabelIdentity(item));
+  const labels = strip.map((item) => navItemDisplayLabel(item, t));
   assert.equal(new Set(labels).size, labels.length);
 });
 

@@ -58,7 +58,7 @@ test('Your OxSteed strip is signed-in only, tenant-named, deduped against column
   // D-2780: the tenant's real name leads; labelKey stays a catalog key.
   assert.equal(strip[1].labelKey, 'nav.businessWorkspace');
   assert.equal(strip[1].tenantName, 'to pare food');
-  assert.equal(strip[1].tenantInitial, 'T');
+  assert.equal(strip[1].tenantName[0].toUpperCase(), 'T');
 });
 
 test('Your OxSteed strip hides nonhuman actors and carries entitled tools', () => {

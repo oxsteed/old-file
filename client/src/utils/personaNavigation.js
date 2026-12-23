@@ -248,10 +248,7 @@ function organizationLinks(projection) {
         // D-2780: one portal per restaurant, labeled with that
         // restaurant's real name plus portal context, never a row of
         // identical generic "Employee portal" links.
-        const identity = tenantNavIdentity(scope, {
-          id: restaurantId,
-          name: scope.businessName ?? scope.business_name ?? scope.name,
-        });
+        const identity = tenantNavIdentity(scope, scope.businessName ?? scope.business_name ?? scope.name);
         links.push(link(
           `restaurant-portal-${restaurantId}`,
           `/restaurants/${encodeURIComponent(restaurantId)}/portal`,
@@ -273,7 +270,7 @@ function organizationLinks(projection) {
     // renderers lead with tenantName and its logo or initial.
     links.push(link(`workspace-${scopeId}`, `/business/${encodeURIComponent(scopeId)}/workspace`, 'nav.businessWorkspace', {
       scopeId: String(scopeId), workspace: true, protected: true, section: 'business',
-      ...tenantNavIdentity(scope, { id: scopeId }),
+      ...tenantNavIdentity(scope),
     }));
   }
   return annotateTenantDuplicates(links);

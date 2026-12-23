@@ -2,7 +2,6 @@ import { LAUNCH_VISIBILITY } from './launchScope.js';
 import { canUseQrGenerator } from './modeAccess.js';
 import { deriveAdaptiveNavigation } from './personaNavigation.js';
 import { filterVisiblePageLinks, isAdminRole } from './pageVisibilityMatch.js';
-import { navItemLabelIdentity } from './tenantNavigation.js';
 
 const link = (to, labelKey) => ({ to, labelKey });
 
@@ -127,7 +126,10 @@ export function footerYourOxSteed(user, { showSupportWorkspace = false, visibili
   const add = (item) => {
     if (!item?.to || seenDestinations.has(item.to) || columnDestinations.has(item.to) || links.length >= 6) return;
     if (item.workspace && !item.tenantName && columnDestinations.has('/business-hub')) return;
-    const labelIdentity = navItemLabelIdentity(item);
+    // Duplicate visible labels collapse even when destinations differ.
+    const labelIdentity = item.tenantName
+      ? `tenant:${item.labelKey}:${item.tenantName.toLowerCase()}:${item.tenantDisambiguator || ''}`
+      : `key:${item.labelKey}`;
     if (seenLabels.has(labelIdentity)) return;
     seenDestinations.add(item.to);
     seenLabels.add(labelIdentity);

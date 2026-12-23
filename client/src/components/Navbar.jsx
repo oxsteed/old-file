@@ -631,7 +631,7 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
           onClick={close}
         >
           {item.tenantName && (
-            <TenantMark name={item.tenantName} logoUrl={item.tenantLogoUrl} initial={item.tenantInitial} />
+            <TenantMark name={item.tenantName} logoUrl={item.tenantLogoUrl} />
           )}
           <bdi>{navItemDisplayLabel(item, t)}</bdi>
         </PrefetchLink>

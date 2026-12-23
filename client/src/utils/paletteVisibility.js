@@ -51,8 +51,7 @@ export function derivePalettePages(projection, { isAdmin = false } = {}) {
     pages.push({
       id: `page:${item.id}`, to: item.to, labelKey: item.labelKey,
       labelParams: item.labelParams, workspace: item.workspace,
-      tenantId: item.tenantId, tenantName: item.tenantName,
-      tenantLogoUrl: item.tenantLogoUrl, tenantInitial: item.tenantInitial,
+      tenantName: item.tenantName, tenantLogoUrl: item.tenantLogoUrl,
       tenantDisambiguator: item.tenantDisambiguator,
     });
   }

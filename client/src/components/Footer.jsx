@@ -190,7 +190,7 @@ export default function Footer() {
                   ariaLabel={item.tenantName ? navItemAccessibleLabel(item, t) : undefined}
                 >
                   {item.tenantName && (
-                    <TenantMark name={item.tenantName} logoUrl={item.tenantLogoUrl} initial={item.tenantInitial} />
+                    <TenantMark name={item.tenantName} logoUrl={item.tenantLogoUrl} />
                   )}
                   <bdi>{navItemDisplayLabel(item, t)}</bdi>
                 </FooterLink>
