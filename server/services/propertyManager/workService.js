@@ -574,8 +574,10 @@ async function routeEmergencyCore(db, businessId, r, actor, { manual = false } =
   const targets = [...new Set([...people, owner].map(String))].filter(id => actor == null || id !== String(actor));
   const { rows: [s] } = await db.query('SELECT emergency_phone, emergency_instructions FROM property_operation_settings WHERE business_id=$1', [businessId]).catch(() => ({ rows: [] }));
   const key = manual ? `property_emergency:${r.id}:manual:${Date.now()}` : `property_emergency:${r.id}`;
-  for (const t of targets) await notify(t, 'property_emergency', { title: r.title }, key, reqUrl(businessId));
+  // Audit event first: a paged recipient (or a reader racing the page)
+  // must never observe the alert before its routing record exists.
   await event(db, r.id, actor || null, 'emergency_routed', null, { notified: targets.length, manual });
+  for (const t of targets) await notify(t, 'property_emergency', { title: r.title }, key, reqUrl(businessId));
   const { rows: contacts } = await db.query(`SELECT a.role, NULLIF(TRIM(CONCAT(u.first_name,' ',u.last_name)),'') AS name, u.phone FROM property_staff_assignments a JOIN users u ON u.id=a.user_id
     WHERE a.property_id=$1 AND a.user_id = ANY($2::uuid[])`, [r.property_id, people]).catch(() => ({ rows: [] }));
   return { notified: targets.length, contacts, emergency_phone: s?.emergency_phone || null, emergency_instructions: s?.emergency_instructions || null };
