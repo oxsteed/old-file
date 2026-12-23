@@ -1,6 +1,7 @@
 'use strict';
 
-// Local Economy Backbone P1+P2+P3 against the real database: registry ->
+// Local Economy Backbone P1+P2+P3+remainder against the real database:
+// registry ->
 // orderable directory -> booking/consent/slot/stock -> ticket ->
 // meter account -> tariff bill + subsidy -> cash attestation, with
 // wrong-person and replay checks. Explicit opt-in to the shared
@@ -714,5 +715,408 @@ dbDescribe('local economy P1 against the real database', () => {
     expect(JSON.stringify(adminOverview.partnerGrants)).not.toContain('ciphertext');
   });
 
+
+
+  test('remainder lots/vault/referral/withdrawal/settlement/outbox', async () => {
+    const payee = await makeUser('Payee');
+    const town = (await auth(request(app).post('/api/admin/local-economy/towns'), admin)
+      .send({
+        name: `Remainder Town ${tag}`, countryCode: 'HT',
+        slug: `remainder-town-${tag}`, timezone: 'America/Port-au-Prince',
+        currencyCode: 'HTG', status: 'active',
+      })).body.town;
+    const operator = (await auth(request(app).post('/api/admin/local-economy/operators'), admin)
+      .send({
+        townId: town.id, userId: operatorUser.id,
+        name: `Remainder Operator ${tag}`, kind: 'health',
+        status: 'active', credentialStatus: 'verified',
+      })).body.operator;
+    const facility = (await auth(request(app).post('/api/admin/local-economy/facilities'), admin)
+      .send({
+        townId: town.id, operatorId: operator.id,
+        name: `Remainder Clinic ${tag}`, kind: 'clinic', status: 'open',
+      })).body.facility;
+    const makeOffering = async (name, kind, extra = {}) => (await auth(
+      request(app).post('/api/admin/local-economy/offerings'), admin,
+    ).send({ facilityId: facility.id, name, kind, status: 'active', ...extra })).body.offering;
+    const day = (offset) => new Date(Date.now() + offset * 86400000)
+      .toISOString().slice(0, 10);
+
+    // Lots are FEFO stock truth: expired lot units stay in the cache but
+    // never project or allocate.
+    const stock = (await auth(request(app).post('/api/admin/local-economy/stock'), admin)
+      .send({
+        facilityId: facility.id, itemCode: `med-${tag}`, name: `Med ${tag}`,
+        quantityOnHand: 0, unitKind: 'box', status: 'active',
+      })).body.stockItem;
+    const pharmacy = await makeOffering(`Pharmacy ${tag}`, 'pharmacy_order', {
+      priceMinor: 1000, currencyCode: 'HTG', stockItemId: stock.id,
+    });
+    const receive = async (lotCode, quantity, expiresOn) => auth(
+      request(app).post('/api/local-economy/operator/lots'), operatorUser,
+    ).send({ stockItemId: stock.id, lotCode, quantity, expiresOn });
+    const lotA = (await receive(`A-${tag}`, 3, day(2))).body.lot;
+    const lotB = (await receive(`B-${tag}`, 5, day(30))).body.lot;
+    await receive(`OLD-${tag}`, 10, day(-1));
+    expect((await receive(`A-${tag}`, 1, day(9))).status).toBe(409);
+    let directory = (await auth(request(app).get('/api/local-economy/directory'), resident)).body.items;
+    expect(directory.find((i) => i.offeringId === pharmacy.id)?.availableQuantity).toBe(8);
+    // Admin quantity overwrite is refused once lots exist.
+    const overwrite = await auth(request(app).post('/api/admin/local-economy/stock'), admin)
+      .send({
+        facilityId: facility.id, itemCode: `med-${tag}`, name: `Med ${tag}`,
+        quantityOnHand: 99, unitKind: 'box', status: 'active',
+      });
+    expect(overwrite.status).toBe(409);
+    expect(overwrite.body.code).toBe('stock_lot_tracked');
+
+    const booked = await auth(request(app).post('/api/local-economy/appointments'), resident)
+      .send({
+        offeringId: pharmacy.id, quantity: 4, consent: true,
+        idempotencyKey: `lot-book-${tag}`,
+      });
+    expect(booked.status).toBe(201);
+    let allocations = (await pool.query(
+      `SELECT lot_id, quantity FROM le_lot_allocations
+        WHERE appointment_id = $1 AND status = 'allocated' ORDER BY quantity DESC`,
+      [booked.body.appointment.id],
+    )).rows;
+    expect(allocations.map((r) => [r.lot_id, Number(r.quantity)]))
+      .toEqual([[lotA.id, 3], [lotB.id, 1]]);
+    await auth(
+      request(app).post(`/api/local-economy/appointments/${booked.body.appointment.id}/cancel`),
+      resident,
+    );
+    let lotRows = (await pool.query(
+      'SELECT id, quantity_on_hand FROM le_inventory_lots WHERE stock_item_id = $1',
+      [stock.id],
+    )).rows;
+    expect(Number(lotRows.find((r) => r.id === lotA.id).quantity_on_hand)).toBe(3);
+    expect(Number(lotRows.find((r) => r.id === lotB.id).quantity_on_hand)).toBe(5);
+
+    const booked2 = await auth(request(app).post('/api/local-economy/appointments'), resident)
+      .send({
+        offeringId: pharmacy.id, quantity: 2, consent: true,
+        idempotencyKey: `lot-book2-${tag}`,
+      });
+    expect(booked2.status).toBe(201);
+    expect(booked2.body.charge.dueMinor).toBe(2000);
+    const settledPharmacy = await auth(
+      request(app).post(`/api/local-economy/operator/charges/${booked2.body.charge.id}/settle-cash`),
+      operatorUser,
+    ).send({ amountMinor: 2000, receiptRef: `pharm-r-${tag}` });
+    expect(settledPharmacy.body.charge.status).toBe('paid');
+    // Adjustments only write down.
+    const adjustUp = await auth(
+      request(app).post(`/api/local-economy/operator/lots/${lotB.id}/adjust`), operatorUser,
+    ).send({ quantityOnHand: 99 });
+    expect(adjustUp.status).toBe(400);
+    const adjustDown = await auth(
+      request(app).post(`/api/local-economy/operator/lots/${lotB.id}/adjust`), operatorUser,
+    ).send({ quantityOnHand: 4 });
+    expect(adjustDown.status).toBe(200);
+
+    // Document vault: URL refused, verify-only hides, view reveals,
+    // revoke and wrong-person fail closed, admin never sees content.
+    const urlDoc = await auth(request(app).post('/api/local-economy/documents'), resident)
+      .send({ kind: 'land', title: 'Plot', reference: 'https://example.invalid/x' });
+    expect(urlDoc.status).toBe(400);
+    const doc = await auth(request(app).post('/api/local-economy/documents'), resident)
+      .send({
+        kind: 'land', title: `Plot ${tag}`, reference: `REF-${tag}`,
+        idempotencyKey: `doc-${tag}`,
+      });
+    expect(doc.status).toBe(201);
+    const docRows = (await pool.query(
+      'SELECT title_ciphertext, reference_ciphertext FROM le_documents WHERE id = $1',
+      [doc.body.document.id],
+    )).rows;
+    expect(JSON.stringify(docRows)).not.toContain(`REF-${tag}`);
+    const share = await auth(
+      request(app).post(`/api/local-economy/documents/${doc.body.document.id}/share`), resident,
+    ).send({
+      facilityId: facility.id, scope: 'verify_only',
+      expiresAt: new Date(Date.now() + 7 * 86400000).toISOString(),
+    });
+    expect(share.status).toBe(201);
+    const verifyRead = await auth(
+      request(app).post(`/api/local-economy/operator/document-shares/${share.body.share.id}/read`),
+      operatorUser,
+    ).send({});
+    expect(verifyRead.status).toBe(200);
+    expect(verifyRead.body.document.title).toBeNull();
+    expect(verifyRead.body.document.reference).toBeNull();
+    const strangerRead = await auth(
+      request(app).post(`/api/local-economy/operator/document-shares/${share.body.share.id}/read`),
+      stranger,
+    ).send({});
+    expect(strangerRead.status).toBe(403);
+    await auth(
+      request(app).post(`/api/local-economy/documents/${doc.body.document.id}/share`), resident,
+    ).send({
+      facilityId: facility.id, scope: 'view_reference',
+      expiresAt: new Date(Date.now() + 7 * 86400000).toISOString(),
+    });
+    const viewRead = await auth(
+      request(app).post(`/api/local-economy/operator/document-shares/${share.body.share.id}/read`),
+      operatorUser,
+    ).send({});
+    expect(viewRead.body.document.reference).toBe(`REF-${tag}`);
+    await auth(
+      request(app).post(`/api/local-economy/document-shares/${share.body.share.id}/revoke`), resident,
+    ).send({});
+    const revokedRead = await auth(
+      request(app).post(`/api/local-economy/operator/document-shares/${share.body.share.id}/read`),
+      operatorUser,
+    ).send({});
+    expect(revokedRead.status).toBeGreaterThanOrEqual(400);
+    const adminOverview = (await auth(
+      request(app).get('/api/admin/local-economy/overview'), admin,
+    )).body;
+    expect(adminOverview.remainderCounts.documents).toBeGreaterThan(0);
+    expect(JSON.stringify(adminOverview)).not.toContain(`REF-${tag}`);
+
+    // Referral: consent required, operator accepts and completes,
+    // resident cancels a second one, stranger cannot transition.
+    const health = await makeOffering(`Visit ${tag}`, 'health_appointment', {
+      priceMinor: 3000, currencyCode: 'HTG', requiresConsent: true,
+    });
+    const noConsentRef = await auth(request(app).post('/api/local-economy/referrals'), resident)
+      .send({ destinationOfferingId: health.id, reason: 'pain' });
+    expect(noConsentRef.status).toBe(400);
+    const referral = await auth(request(app).post('/api/local-economy/referrals'), resident)
+      .send({
+        destinationOfferingId: health.id, kind: 'transport',
+        reason: 'needs ride', documentId: doc.body.document.id,
+        transportNeeded: true, consent: true,
+        idempotencyKey: `ref-${tag}`,
+      });
+    expect(referral.status).toBe(201);
+    const strangerRef = await auth(
+      request(app).post(`/api/local-economy/operator/referrals/${referral.body.referral.id}/status`),
+      stranger,
+    ).send({ status: 'accepted' });
+    expect(strangerRef.status).toBe(403);
+    const accepted = await auth(
+      request(app).post(`/api/local-economy/operator/referrals/${referral.body.referral.id}/status`),
+      operatorUser,
+    ).send({ status: 'accepted' });
+    expect(accepted.body.referral.status).toBe('accepted');
+    const completed = await auth(
+      request(app).post(`/api/local-economy/operator/referrals/${referral.body.referral.id}/status`),
+      operatorUser,
+    ).send({ status: 'completed' });
+    expect(completed.body.referral.status).toBe('completed');
+    const referral2 = await auth(request(app).post('/api/local-economy/referrals'), resident)
+      .send({
+        destinationOfferingId: health.id, consent: true,
+        idempotencyKey: `ref2-${tag}`,
+      });
+    const cancelledRef = await auth(
+      request(app).post(`/api/local-economy/referrals/${referral2.body.referral.id}/cancel`),
+      resident,
+    ).send({});
+    expect(cancelledRef.body.referral.status).toBe('cancelled');
+
+    // Savings withdrawal: reserve cap, no self-approve, exact attest
+    // deducts once, confirm completes; dispute restores via admin.
+    const savingsOffering = await makeOffering(`Savings ${tag}`, 'funeral_savings');
+    const savings = await auth(request(app).post('/api/local-economy/savings-plans'), resident)
+      .send({
+        offeringId: savingsOffering.id, targetMinor: 10000,
+        currencyCode: 'HTG', idempotencyKey: `rem-sav-${tag}`,
+      });
+    const savingsId = savings.body.savingsPlan.id;
+    const contribution = await auth(
+      request(app).post(`/api/local-economy/savings-plans/${savingsId}/contribute`), resident,
+    ).send({ amountMinor: 6000, idempotencyKey: `rem-contrib-${tag}` });
+    await auth(
+      request(app).post(`/api/local-economy/operator/charges/${contribution.body.charge.id}/settle-cash`),
+      operatorUser,
+    ).send({ amountMinor: 6000, receiptRef: `rem-sav-r-${tag}` });
+    const withdrawal = await auth(
+      request(app).post(`/api/local-economy/savings-plans/${savingsId}/withdrawals`), resident,
+    ).send({ amountMinor: 4000, idempotencyKey: `wd-${tag}` });
+    expect(withdrawal.status).toBe(201);
+    const overReserve = await auth(
+      request(app).post(`/api/local-economy/savings-plans/${savingsId}/withdrawals`), resident,
+    ).send({ amountMinor: 3000, idempotencyKey: `wd-over-${tag}` });
+    expect(overReserve.status).toBe(409);
+    const selfApprove = await auth(
+      request(app).post(`/api/local-economy/operator/savings-withdrawals/${withdrawal.body.withdrawal.id}/transition`),
+      resident,
+    ).send({ action: 'approve' });
+    expect(selfApprove.status).toBe(403);
+    await auth(
+      request(app).post(`/api/local-economy/operator/savings-withdrawals/${withdrawal.body.withdrawal.id}/transition`),
+      operatorUser,
+    ).send({ action: 'approve' });
+    const wrongAttest = await auth(
+      request(app).post(`/api/local-economy/operator/savings-withdrawals/${withdrawal.body.withdrawal.id}/transition`),
+      operatorUser,
+    ).send({ action: 'attest', amountMinor: 3999, receiptRef: `wd-r-${tag}` });
+    expect(wrongAttest.status).toBeGreaterThanOrEqual(400);
+    const attested = await auth(
+      request(app).post(`/api/local-economy/operator/savings-withdrawals/${withdrawal.body.withdrawal.id}/transition`),
+      operatorUser,
+    ).send({ action: 'attest', amountMinor: 4000, receiptRef: `wd-r-${tag}` });
+    expect(attested.body.withdrawal.status).toBe('paid_pending_confirm');
+    let plans = (await auth(request(app).get('/api/local-economy/me/savings-plans'), resident)).body.items;
+    expect(plans.find((x) => x.id === savingsId).savedMinor).toBe(2000);
+    const confirmed = await auth(
+      request(app).post(`/api/local-economy/savings-withdrawals/${withdrawal.body.withdrawal.id}/confirm`),
+      resident,
+    ).send({});
+    expect(confirmed.body.withdrawal.status).toBe('completed');
+
+    const withdrawal2 = await auth(
+      request(app).post(`/api/local-economy/savings-plans/${savingsId}/withdrawals`), resident,
+    ).send({ amountMinor: 2000, idempotencyKey: `wd2-${tag}` });
+    await auth(
+      request(app).post(`/api/local-economy/operator/savings-withdrawals/${withdrawal2.body.withdrawal.id}/transition`),
+      operatorUser,
+    ).send({ action: 'approve' });
+    await auth(
+      request(app).post(`/api/local-economy/operator/savings-withdrawals/${withdrawal2.body.withdrawal.id}/transition`),
+      operatorUser,
+    ).send({ action: 'attest', amountMinor: 2000, receiptRef: `wd2-r-${tag}` });
+    const disputed = await auth(
+      request(app).post(`/api/local-economy/savings-withdrawals/${withdrawal2.body.withdrawal.id}/dispute`),
+      resident,
+    ).send({ detail: 'cash never arrived' });
+    expect(disputed.body.withdrawal.status).toBe('disputed');
+    const resolved = await auth(
+      request(app).post(`/api/admin/local-economy/savings-withdrawals/${withdrawal2.body.withdrawal.id}/resolve`),
+      admin,
+    ).send({ resolution: 'restore' });
+    expect(resolved.status).toBe(200);
+    plans = (await auth(request(app).get('/api/local-economy/me/savings-plans'), resident)).body.items;
+    expect(plans.find((x) => x.id === savingsId).savedMinor).toBe(2000);
+
+    // Settlement: contribution excluded, unique charge link, second
+    // person approves, lines capped, exact payout completes the batch.
+    const healthCharge = await auth(request(app).post('/api/local-economy/operator/charges'), operatorUser)
+      .send({ offeringId: health.id, userId: resident.id, amountMinor: 3000, currencyCode: 'HTG' });
+    expect(healthCharge.status).toBe(201);
+    await auth(
+      request(app).post(`/api/local-economy/operator/charges/${healthCharge.body.charge.id}/settle-cash`),
+      operatorUser,
+    ).send({ amountMinor: 3000, receiptRef: `health-r-${tag}` });
+    const batch = await auth(request(app).post('/api/local-economy/operator/settlement-batches'), operatorUser)
+      .send({
+        facilityId: facility.id, periodStart: day(-1), periodEnd: day(1),
+        currencyCode: 'HTG', idempotencyKey: `batch-${tag}`,
+      });
+    expect(batch.status).toBe(201);
+    expect(batch.body.batch.collectedMinor).toBe(5000);
+    expect(batch.body.batch.chargeCount).toBe(2);
+    const selfApproveBatch = await auth(
+      request(app).post(`/api/local-economy/operator/settlement-batches/${batch.body.batch.id}/approve`),
+      operatorUser,
+    ).send({});
+    expect(selfApproveBatch.status).toBeGreaterThanOrEqual(400);
+    const approvedBatch = await auth(
+      request(app).post(`/api/admin/local-economy/settlement-batches/${batch.body.batch.id}/approve`),
+      admin,
+    ).send({});
+    expect(approvedBatch.body.batch.status).toBe('approved');
+    const payroll = await auth(
+      request(app).post(`/api/local-economy/operator/settlement-batches/${batch.body.batch.id}/lines`),
+      operatorUser,
+    ).send({
+      kind: 'payroll', payeeUserId: payee.id, amountMinor: 3000,
+      idempotencyKey: `line-pay-${tag}`,
+    });
+    expect(payroll.status).toBe(201);
+    const overLine = await auth(
+      request(app).post(`/api/local-economy/operator/settlement-batches/${batch.body.batch.id}/lines`),
+      operatorUser,
+    ).send({
+      kind: 'merchant', payeeUserId: stranger.id, amountMinor: 2001,
+      idempotencyKey: `line-over-${tag}`,
+    });
+    expect(overLine.status).toBe(409);
+    const merchant = await auth(
+      request(app).post(`/api/local-economy/operator/settlement-batches/${batch.body.batch.id}/lines`),
+      operatorUser,
+    ).send({
+      kind: 'merchant', payeeUserId: stranger.id, amountMinor: 2000,
+      idempotencyKey: `line-merch-${tag}`,
+    });
+    expect(merchant.status).toBe(201);
+    await auth(
+      request(app).post(`/api/admin/local-economy/settlement-lines/${payroll.body.line.id}/pay`),
+      admin,
+    ).send({ amountMinor: 3000, receiptRef: `pay-r-${tag}` });
+    await auth(
+      request(app).post(`/api/local-economy/operator/settlement-lines/${merchant.body.line.id}/pay`),
+      operatorUser,
+    ).send({ amountMinor: 2000, receiptRef: `merch-r-${tag}` });
+    const batchRows = (await pool.query(
+      'SELECT status FROM le_settlement_batches WHERE id = $1', [batch.body.batch.id],
+    )).rows;
+    expect(batchRows[0].status).toBe('completed');
+    const secondBatch = await auth(request(app).post('/api/local-economy/operator/settlement-batches'), operatorUser)
+      .send({
+        facilityId: facility.id, periodStart: day(-1), periodEnd: day(1),
+        currencyCode: 'HTG', idempotencyKey: `batch2-${tag}`,
+      });
+    expect(secondBatch.status).toBe(409);
+
+    // Notification outbox: committed with the state changes, delivered
+    // once by the worker, retryable after failure.
+    const outbox = (await pool.query(
+      `SELECT event_kind, status FROM le_notification_outbox
+        WHERE recipient_user_id = $1`,
+      [resident.id],
+    )).rows;
+    expect(outbox.some((r) => r.event_kind === 'withdrawal_status')).toBe(true);
+    expect(outbox.some((r) => r.event_kind === 'referral_status')).toBe(true);
+    const worker = require('../services/localEconomyNotifications');
+    const sent = [];
+    await worker.processLocalEconomyOutbox({
+      db: pool,
+      notify: async (payload) => { sent.push(payload); return { ok: true }; },
+    });
+    expect(sent.some((p) => p.userId === resident.id
+      && p.type === 'local_economy_update')).toBe(true);
+    expect(JSON.stringify(sent)).not.toContain(`REF-${tag}`);
+    const sentAfter = (await pool.query(
+      `SELECT COUNT(*)::int AS n FROM le_notification_outbox
+        WHERE recipient_user_id = $1 AND status = 'sent'`,
+      [resident.id],
+    )).rows[0].n;
+    expect(sentAfter).toBeGreaterThan(0);
+    await pool.query(
+      `INSERT INTO le_notification_outbox
+         (recipient_user_id, event_kind, entity_kind, entity_id, dedupe_key)
+       VALUES ($1, 'ticket_status', 'ticket', $2, $3)`,
+      [resident.id, crypto.randomUUID(), `retry-${tag}`],
+    );
+    await worker.processLocalEconomyOutbox({
+      db: pool,
+      notify: async () => { throw new Error('provider down'); },
+    });
+    let retryRow = (await pool.query(
+      'SELECT status, attempts FROM le_notification_outbox WHERE dedupe_key = $1',
+      [`retry-${tag}`],
+    )).rows[0];
+    expect(retryRow.status).toBe('pending');
+    expect(Number(retryRow.attempts)).toBe(1);
+    await pool.query(
+      `UPDATE le_notification_outbox SET next_attempt_at = NOW() - INTERVAL '1 minute'
+        WHERE dedupe_key = $1`,
+      [`retry-${tag}`],
+    );
+    await worker.processLocalEconomyOutbox({
+      db: pool,
+      notify: async () => ({ ok: true }),
+    });
+    retryRow = (await pool.query(
+      'SELECT status FROM le_notification_outbox WHERE dedupe_key = $1',
+      [`retry-${tag}`],
+    )).rows[0];
+    expect(retryRow.status).toBe('sent');
+  });
 
 });
