@@ -69,6 +69,7 @@ import { SuggestDropdown } from '../../components/SuggestDropdown';
 import '../../styles/FoodRestaurantPage.css';
 import PromoCodeField from '../../components/food/PromoCodeField';
 import PublicReservationRequest from './PublicReservationRequest';
+import SectionLoadError from '../../components/SectionLoadError';
 
 // Stripe for in-checkout card payments and credit top-ups. Same lazy pattern
 // as the /restaurant-credit page: null when the publishable key is missing,
@@ -259,6 +260,8 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
   const [dietaryFilter, setDietaryFilter] = useState('all');
   const [excludedAllergens, setExcludedAllergens] = useState([]);
   const [saved, setSaved] = useState(false);
+  const [favoritesError, setFavoritesError] = useState(false);
+  const [favoritesRetry, setFavoritesRetry] = useState(0);
   const [saveSaving, setSaveSaving] = useState(false);
   const [deliveryMode, setDeliveryMode] = useState('pickup');
   // Message-the-restaurant composer
@@ -383,11 +386,14 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
     let alive = true;
     listFavoriteRestaurants()
       .then((ids) => {
-        if (alive) setSaved(ids.map(Number).includes(Number(restaurantId)));
+        if (alive) {
+          setSaved(ids.map(Number).includes(Number(restaurantId)));
+          setFavoritesError(false);
+        }
       })
-      .catch(() => {});
+      .catch(() => { if (alive) setFavoritesError(true); });
     return () => { alive = false; };
-  }, [user, restaurantId]);
+  }, [user, restaurantId, favoritesRetry]);
 
   // ── Dish favorites (P2-8-F14: favorite-items endpoints had no client UI) ──
   const [favoriteItemIds, setFavoriteItemIds] = useState([]);
@@ -400,9 +406,9 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
       .then((d) => {
         if (alive) setFavoriteItemIds(d?.favoriteItemIds || []);
       })
-      .catch(() => {});
+      .catch(() => { if (alive) setFavoritesError(true); });
     return () => { alive = false; };
-  }, [user]);
+  }, [user, favoritesRetry]);
 
   // NOTE: modalItemFavorited is computed after the modalItem declaration
   // below (TDZ: reading modalItem earlier crashes the render).
@@ -2414,6 +2420,11 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
 
           {/* ── Info card ── */}
           <div className="rp-info-card">
+            {user && favoritesError && (
+              <div style={{ marginBottom: 10 }}>
+                <SectionLoadError compact onRetry={() => setFavoritesRetry((n) => n + 1)} />
+              </div>
+            )}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 10 }}>
               <div style={{ width: 68, height: 68, borderRadius: 16, background: accent, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, border: '3px solid #fff', boxShadow: '0 2px 16px rgba(0,0,0,0.16)', marginTop: -32, flexShrink: 0, overflow: 'hidden' }}>
                 {restaurant.logo_url
@@ -2424,7 +2435,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                 <button onClick={handleMessageClick} aria-label={t('food.restaurant.messageAria')} style={{ height: 36, padding: '0 14px', borderRadius: 9999, border: '1.5px solid #e2e8f0', background: '#fff', color: '#0f172a', fontSize: 13, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.2">
                   {`✉ ${t('food.restaurant.message')}`}
                 </button>
-                <button onClick={handleSaveToggle} disabled={saveSaving} style={{ height: 36, padding: '0 14px', borderRadius: 9999, border: '1.5px solid #e2e8f0', background: '#fff', color: saved ? accent : '#94a3b8', fontSize: 13, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.3">
+                <button onClick={handleSaveToggle} disabled={saveSaving || (Boolean(user) && favoritesError)} style={{ height: 36, padding: '0 14px', borderRadius: 9999, border: '1.5px solid #e2e8f0', background: '#fff', color: saved ? accent : '#94a3b8', fontSize: 13, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.3">
                   {saved ? `♥ ${t('food.common.saved')}` : `♡ ${t('food.common.save')}`}
                 </button>
                 <button onClick={onShare} aria-label={t('food.restaurant.share')} style={{ height: 36, padding: '0 14px', borderRadius: 9999, border: '1.5px solid #e2e8f0', background: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b' }} data-track="ui.a612ceb6f0.4">{`↗ ${t('food.restaurant.share')}`}</button>
@@ -2495,7 +2506,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                 </button>
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button onClick={handleMessageClick} aria-label={t('food.restaurant.messageAria')} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #e2e8f0', background: '#fff', color: '#0f172a', fontSize: 13, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.9">{`✉ ${t('food.restaurant.message')}`}</button>
-                  <button onClick={handleSaveToggle} disabled={saveSaving} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #e2e8f0', background: '#fff', color: saved ? accent : '#94a3b8', fontSize: 13, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.10">{saved ? `♥ ${t('food.common.saved')}` : `♡ ${t('food.common.save')}`}</button>
+                  <button onClick={handleSaveToggle} disabled={saveSaving || (Boolean(user) && favoritesError)} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #e2e8f0', background: '#fff', color: saved ? accent : '#94a3b8', fontSize: 13, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.10">{saved ? `♥ ${t('food.common.saved')}` : `♡ ${t('food.common.save')}`}</button>
                   <button onClick={onShare} aria-label={t('food.restaurant.share')} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #e2e8f0', background: '#fff', color: '#64748b', fontSize: 13, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.11">{`↗ ${t('food.restaurant.share')}`}</button>
                 </div>
                 {user && (

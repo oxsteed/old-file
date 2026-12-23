@@ -20,6 +20,7 @@ import {
   restaurantHoursLabel,
   restaurantFulfillmentLabels,
 } from './restaurantDiscovery';
+import SectionLoadError from '../../components/SectionLoadError';
 import '../../styles/FoodPages.css';
 import '../../styles/RestaurantDiscovery.css';
 
@@ -174,6 +175,8 @@ export default function FoodHomePage() {
   const [activeCuisine, setActiveCuisine] = useState(null);
   const [showMap, setShowMap] = useState(false);
   const [recentOrders, setRecentOrders] = useState([]);
+  const [recentOrdersError, setRecentOrdersError] = useState(false);
+  const [recentOrdersRetry, setRecentOrdersRetry] = useState(0);
   const [externalPlaces, setExternalPlaces] = useState([]);
   const [sort, setSort] = useState('recommended');
   const [openNow, setOpenNow] = useState(false);
@@ -246,11 +249,11 @@ export default function FoodHomePage() {
             return true;
           })
           .slice(0, 5);
-        if (active) setRecentOrders(deduped);
+        if (active) { setRecentOrders(deduped); setRecentOrdersError(false); }
       })
-      .catch(() => {});
+      .catch(() => { if (active) setRecentOrdersError(true); });
     return () => { active = false; };
-  }, [user]);
+  }, [user, recentOrdersRetry]);
 
   useEffect(() => {
     if (!geo) {
@@ -500,6 +503,11 @@ export default function FoodHomePage() {
       url: `https://oxsteed.com/restaurants/r/${r.id}`,
     })))} />
     <div className="fd-home-page rd-page">
+      {user && recentOrdersError && (
+        <div style={{ margin: '0.75rem 1rem 0' }}>
+          <SectionLoadError compact onRetry={() => setRecentOrdersRetry((n) => n + 1)} />
+        </div>
+      )}
       {/* ── Hero banner ── */}
       <div className="fd-home-hero">
         <div className="fd-home-hero-inner">
