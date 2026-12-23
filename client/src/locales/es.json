@@ -14687,6 +14687,25 @@
     "working": "Procesando..."
   },
   "homePage": {
+    "popularSearches": "Búsquedas populares",
+    "lanes": {
+      "title": "Más formas en que OxSteed ayuda",
+      "foodTitle": "Pedir comida",
+      "foodDesc": "Explora restaurantes cercanos y pide para recoger o a domicilio.",
+      "foodCta": "Ver restaurantes",
+      "directTitle": "OxSteed Direct",
+      "directDesc": "Reserva servicios de la empresa OxSteed con precios y horarios claros.",
+      "directCta": "Ver servicios Direct"
+    },
+    "how": {
+      "title": "Cómo funciona",
+      "step1Title": "Publica tu trabajo",
+      "step1Desc": "Describe lo que necesitas y dónde. Publicar es gratis.",
+      "step2Title": "Compara ayudantes",
+      "step2Desc": "Ve ayudantes cercanos, sus habilidades y precios.",
+      "step3Title": "Reserva y paga con seguridad",
+      "step3Desc": "Acuerda el precio en el chat y paga por OxSteed."
+    },
     "company": {
       "kicker": "OxSteed como empresa",
       "heading": "OxSteed",

@@ -14687,6 +14687,25 @@
     "working": "جارٍ العمل..."
   },
   "homePage": {
+    "popularSearches": "عمليات بحث شائعة",
+    "lanes": {
+      "title": "طرق أخرى يساعد بها OxSteed",
+      "foodTitle": "اطلب الطعام",
+      "foodDesc": "تصفح المطاعم القريبة منك واطلب للاستلام أو التوصيل.",
+      "foodCta": "عرض المطاعم",
+      "directTitle": "OxSteed Direct",
+      "directDesc": "احجز خدمات شركة OxSteed بأسعار ومواعيد واضحة.",
+      "directCta": "عرض خدمات Direct"
+    },
+    "how": {
+      "title": "كيف يعمل",
+      "step1Title": "انشر عملك",
+      "step1Desc": "صف ما تحتاجه وأين. النشر مجاني.",
+      "step2Title": "قارن المساعدين",
+      "step2Desc": "شاهد المساعدين القريبين ومهاراتهم وأسعارهم.",
+      "step3Title": "احجز وادفع بأمان",
+      "step3Desc": "اتفق على السعر في المحادثة وادفع عبر OxSteed."
+    },
     "company": {
       "kicker": "OxSteed كشركة",
       "heading": "OxSteed",

@@ -14687,6 +14687,25 @@
     "working": "N ap travay..."
   },
   "homePage": {
+    "popularSearches": "Rechèch popilè",
+    "lanes": {
+      "title": "Lòt fason OxSteed ede",
+      "foodTitle": "Kòmande manje",
+      "foodDesc": "Gade restoran ki pre ou epi kòmande pou w pran oswa livrezon.",
+      "foodCta": "Wè restoran yo",
+      "directTitle": "OxSteed Direct",
+      "directDesc": "Rezève sèvis konpayi OxSteed ak pri ak orè ki klè.",
+      "directCta": "Wè sèvis Direct yo"
+    },
+    "how": {
+      "title": "Kijan li mache",
+      "step1Title": "Pibliye travay ou",
+      "step1Desc": "Dekri sa w bezwen ak ki kote. Pibliye gratis.",
+      "step2Title": "Konpare èd yo",
+      "step2Desc": "Wè èd ki pre, konpetans yo ak pri yo.",
+      "step3Title": "Rezève epi peye an sekirite",
+      "step3Desc": "Antann sou pri a nan mesaj epi peye atravè OxSteed."
+    },
     "company": {
       "kicker": "OxSteed kòm yon konpayi",
       "heading": "OxSteed",
