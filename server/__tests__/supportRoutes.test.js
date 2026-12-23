@@ -241,7 +241,7 @@ describe('support routes', () => {
       .mockResolvedValueOnce({ rows: [] })
       // ADM-033: no guest email lookup before the INSERT.
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ id: 'ticket-1', ticket_number: 1001 }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'ticket-1', ticket_number: 1001, user_id: null, email: 'guest@example.com' }] })
       .mockResolvedValueOnce({ rows: [] });
 
     const res = await request(buildApp())
@@ -257,6 +257,56 @@ describe('support routes', () => {
     expect(res.status).toBe(200);
     expect(res.body.ticket_id).toBe('ticket-1');
     expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO support_messages/.test(sql))).toBe(false);
+  });
+
+  test('idempotency replay under the wrong person conflicts and leaks no ticket (D-2944)', async () => {
+    const clientRequestId = '44444444-4444-4444-8444-444444444444';
+    mockQuery
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ id: 'ticket-1', ticket_number: 1001, user_id: null, email: 'owner@example.com' }] })
+      .mockResolvedValueOnce({ rows: [] });
+
+    const res = await request(buildApp())
+      .post('/api/support/request')
+      .set('Idempotency-Key', clientRequestId)
+      .send({
+        name: 'Someone Else',
+        email: 'someone@example.com',
+        subject: 'Inventory sync issue',
+        message: 'Inventory did not sync after retrying.',
+      });
+
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('support_request_conflict');
+    expect(res.body.ticket_id).toBeUndefined();
+    expect(res.body.ticket_number).toBeUndefined();
+  });
+
+  test('signed-in ticket identity comes from the session, not supplied fields (D-2942)', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ ...authUserRow() }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ id: 'ticket-2', ticket_number: 1002 }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] });
+
+    const res = await request(buildApp())
+      .post('/api/support/request')
+      .set('Authorization', authHeader())
+      .send({
+        name: 'Someone Else',
+        email: 'someone@example.com',
+        subject: 'Help',
+        message: 'Please help.',
+        area: 'general',
+      });
+
+    expect(res.status).toBe(201);
+    const ticketInsert = mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_tickets/.test(sql));
+    expect(ticketInsert[1][0]).toBe(USER_ID);
+    expect(ticketInsert[1][1]).toBe('Mobile User');
+    expect(ticketInsert[1][2]).toBe('mobile@example.com');
   });
 
   test('replays an authenticated ticket reply without changing ticket state twice', async () => {

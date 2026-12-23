@@ -102,9 +102,11 @@ test('full page layout: centered desktop column, full width mobile, theme surfac
   assert.match(widget, /role=\{isPage \? 'region' : 'dialog'\}/);
   assert.match(widget, /!isPage && e\.key === 'Escape'/);
   assert.match(widget, /\{!isPage && \(!open \|\| !isMobile\) && \(/);
-  // AI unavailable hides the AI surface on the page too, offering the
-  // human path instead (AI visibility rule).
-  assert.match(widget, /if \(isPage\) \{[\s\S]*?navigate\('\/support\/escalation'\)/);
+  // Chat unavailable hides the chat surface on the page too and
+  // renders the shared hub ticket form in place instead of the old
+  // dead-end Back/OxSteed Support buttons (D-2940, AI visibility).
+  assert.match(widget, /support\.hub\.chatUnavailableTitle/);
+  assert.match(widget, /<SupportTicketForm key=\{scope\}/);
 });
 
 test('new copy exists in all five locales with no em dashes and no defaultValue', async () => {
