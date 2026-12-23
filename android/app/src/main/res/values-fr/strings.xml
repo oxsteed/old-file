@@ -48,6 +48,7 @@
     <string name="channel_money">Argent</string>
     <string name="channel_system">Système</string>
     <string name="restoring_session">Restauration de votre session…</string>
+    <string name="session_restore_offline">Vous semblez hors ligne. Votre session est enregistrée sur ce téléphone et sera restaurée dès votre reconnexion.</string>
     <string name="workspace_label">Espace de travail</string>
     <string name="employee_portal">Portail employé</string>
     <string name="kitchen">Cuisine</string>

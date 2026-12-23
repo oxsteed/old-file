@@ -48,6 +48,7 @@
     <string name="channel_money">المال</string>
     <string name="channel_system">النظام</string>
     <string name="restoring_session">جارٍ استعادة جلستك…</string>
+    <string name="session_restore_offline">يبدو أنك غير متصل. جلستك محفوظة على هذا الهاتف وستتم استعادتها عند عودة الاتصال.</string>
     <string name="workspace_label">مساحة العمل</string>
     <string name="employee_portal">بوابة الموظف</string>
     <string name="kitchen">المطبخ</string>

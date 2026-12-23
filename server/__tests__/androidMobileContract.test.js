@@ -1,0 +1,35 @@
+'use strict';
+
+// Mobile/PWA audit HIGH3/HIGH6 contract gates over the Android sources:
+// no invented USD currency defaults, and the session refresh token is
+// destroyed only on a 401, never on network/5xx failures.
+const fs = require('fs');
+const path = require('path');
+
+const mainJava = path.join(__dirname, '..', '..', 'android', 'app', 'src', 'main', 'java');
+function ktFiles(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) return ktFiles(p);
+    return e.name.endsWith('.kt') ? [p] : [];
+  });
+}
+
+test('HIGH6: Android never defaults a missing currency to USD', () => {
+  for (const file of ktFiles(mainJava)) {
+    const src = fs.readFileSync(file, 'utf8');
+    expect(src).not.toMatch(/ifBlank\s*\{\s*"USD"\s*\}/);
+    expect(src).not.toMatch(/\?:\s*"USD"/);
+  }
+  const models = fs.readFileSync(path.join(mainJava, 'com/oxsteed/core/Models.kt'), 'utf8');
+  expect(models).toMatch(/currencyCode\.isBlank\(\)/);
+});
+
+test('HIGH3: session token clears only on unauthorized refresh', () => {
+  const src = fs.readFileSync(path.join(mainJava, 'com/oxsteed/auth/SessionManager.kt'), 'utf8');
+  expect(src).toMatch(/RestorePending/);
+  const clears = src.match(/tokenStore\.clear\(\)/g) || [];
+  // logout + restore-401 + refresh-401; no unconditional catch-all clear.
+  expect(clears.length).toBe(3);
+  expect(src).not.toMatch(/catch \(_: Exception\) \{\s*\/\/ Expired\/revoked refresh or offline/);
+});

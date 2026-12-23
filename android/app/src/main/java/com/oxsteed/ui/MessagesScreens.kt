@@ -118,7 +118,7 @@ fun ConversationsScreen(api: CustomerApi, onConversation: (String, String) -> Un
                                         Text(
                                             Money.format(
                                                 cents,
-                                                conversation.quoteCurrency ?: "USD",
+                                                conversation.quoteCurrency ?: "",
                                             ),
                                             style = MaterialTheme.typography.bodySmall,
                                         )

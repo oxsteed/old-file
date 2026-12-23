@@ -148,6 +148,15 @@ fun OxSteedApp(session: SessionManager, deepLink: String? = null) {
             CircularProgressIndicator()
             Text(stringResource(R.string.restoring_session))
         }
+        SessionState.RestorePending -> Column(
+            Modifier.fillMaxSize().padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(stringResource(R.string.session_restore_offline))
+            Button(onClick = { scope.launch { session.restore() } }) {
+                Text(stringResource(R.string.retry))
+            }
+        }
         SessionState.SignedOut -> AuthScreen(session) { /* state flow drives UI */ }
         is SessionState.SignedIn -> SignedInShell(session, current.user, deepLink) {
             scope.launch { session.logout() }

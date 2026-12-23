@@ -57,7 +57,7 @@ data class RestaurantSummary(
                 description = o.optString("description").ifBlank { null },
                 city = listOf(o.optString("address_city"), o.optString("address_state"))
                     .filter { it.isNotBlank() }.joinToString(", ").ifBlank { null },
-                currencyCode = o.optString("currency_code").ifBlank { "USD" },
+                currencyCode = o.optString("currency_code").ifBlank { "" },
                 fulfillmentModes = modes,
                 acceptsOnlineOrders = o.optBoolean("accepts_online_orders", true),
                 prepTimeMin = if (o.has("prep_time_min") && !o.isNull("prep_time_min")) {
@@ -133,7 +133,7 @@ data class MenuItem(
                 name = name,
                 description = o.optString("description").ifBlank { null },
                 priceCents = o.optLong("price_cents"),
-                currencyCode = o.optString("currency_code").ifBlank { "USD" },
+                currencyCode = o.optString("currency_code").ifBlank { "" },
                 isAvailable = o.optBoolean("is_available", true),
                 categoryName = categoryName,
                 modifierGroups = groups,
@@ -391,7 +391,7 @@ data class OrderQuote(
                 expiresAt = quote.optString("expiresAt").ifBlank { quote.optString("expires_at") }
                     .ifBlank { null },
                 currencyCode = quote.optString("currencyCode")
-                    .ifBlank { quote.optString("currency_code") }.ifBlank { "USD" },
+                    .ifBlank { quote.optString("currency_code") }.ifBlank { "" },
                 subtotalCents = cents("subtotalCents", "subtotal_cents"),
                 discountCents = cents("discountCents", "discount_cents"),
                 taxCents = cents("taxCents", "tax_cents"),

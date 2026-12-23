@@ -48,6 +48,7 @@
     <string name="channel_money">Dinero</string>
     <string name="channel_system">Sistema</string>
     <string name="restoring_session">Restaurando tu sesión…</string>
+    <string name="session_restore_offline">Parece que no tienes conexión. Tu sesión está guardada en este teléfono y se restaurará cuando vuelvas a conectarte.</string>
     <string name="workspace_label">Espacio de trabajo</string>
     <string name="employee_portal">Portal del empleado</string>
     <string name="kitchen">Cocina</string>

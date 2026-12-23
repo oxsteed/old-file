@@ -48,6 +48,7 @@
     <string name="channel_money">Lajan</string>
     <string name="channel_system">Sistèm</string>
     <string name="restoring_session">N ap retabli sesyon ou…</string>
+    <string name="session_restore_offline">Ou sanble ou pa gen koneksyon. Sesyon ou sove sou telefòn sa a epi l ap retabli lè koneksyon an retounen.</string>
     <string name="workspace_label">Espas travay</string>
     <string name="employee_portal">Pòtay anplwaye</string>
     <string name="kitchen">Kizin</string>
