@@ -10,7 +10,6 @@ import { useCookieConsentContext } from '../context/CookieConsentContext';
 import { useTranslation } from 'react-i18next';
 import { footerNavigation, footerYourOxSteed } from '../utils/footerNavigation';
 import { navItemAccessibleLabel, navItemDisplayLabel } from '../utils/tenantNavigation';
-import TenantMark from './TenantMark';
 import { useFeatureAccess } from './featureAccess/FeatureAccessContext';
 import { filterNavItems } from '../utils/featureAccess';
 import { JOIN_TEAM_OPEN_EVENT, consumeJoinTeamAfterLogin } from '../utils/joinTeam';
@@ -21,6 +20,7 @@ import { resolveVisitorLocation, FALLBACK_LOCATION } from '../utils/visitorLocat
 import { legalLinksForSurface } from '../shared/legalLinks.js';
 import { isPageHiddenCached } from '../utils/pageVisibilityMatch.js';
 import './Footer.css';
+import './TenantIdentity.css';
 
 // Below the fold on every page: keep the newsletter form out of the
 // initial bundle (PWA startup budget); the fallback reserves its height.
@@ -189,9 +189,11 @@ export default function Footer() {
                   to={item.to}
                   ariaLabel={item.tenantName ? navItemAccessibleLabel(item, t) : undefined}
                 >
-                  {item.tenantName && (
-                    <TenantMark name={item.tenantName} logoUrl={item.tenantLogoUrl} />
-                  )}
+                  {item.tenantName && (item.tenantLogoUrl ? (
+                    <img className="ti-mark ti-mark--logo ti-mark--nav" src={item.tenantLogoUrl} alt="" aria-hidden="true" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                  ) : (
+                    <span className="ti-mark ti-mark--initial ti-mark--nav" aria-hidden="true">{Array.from(item.tenantName)[0].toUpperCase()}</span>
+                  ))}
                   <bdi>{navItemDisplayLabel(item, t)}</bdi>
                 </FooterLink>
               ))}

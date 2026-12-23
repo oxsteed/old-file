@@ -18,7 +18,7 @@ tenant collapsed to the same words.
 
 Tenant navigation identity: `client/src/utils/tenantNavigation.js` is
 the one model every surface reads. A per-tenant destination carries
-`tenantName`, `tenantLogoUrl`, `tenantInitial`, and `tenantId` as
+`tenantName` and `tenantLogoUrl` as
 data; `labelKey` always stays a real catalog key (the translated
 generic context). The access projection
 (`server/services/access/resolver.js`, `accessService.js`) now sends

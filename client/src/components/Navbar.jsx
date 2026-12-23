@@ -20,7 +20,6 @@ import LanguageSelector from './LanguageSelector';
 const BusinessSwitcher = lazy(() => import('./BusinessSwitcher'));
 import { navbarNavigation, navbarLinkActive } from '../utils/navbarNavigation';
 import { navItemAccessibleLabel, navItemDisplayLabel } from '../utils/tenantNavigation';
-import TenantMark from './TenantMark';
 import { footerNavigation } from '../utils/footerNavigation';
 import useAccessProjection from '../hooks/useAccessProjection';
 import { useNavDisclosure } from '../hooks/useNavDisclosure';
@@ -630,9 +629,6 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
           aria-label={item.tenantName ? navItemAccessibleLabel(item, t) : undefined}
           onClick={close}
         >
-          {item.tenantName && (
-            <TenantMark name={item.tenantName} logoUrl={item.tenantLogoUrl} />
-          )}
           <bdi>{navItemDisplayLabel(item, t)}</bdi>
         </PrefetchLink>
       ))}

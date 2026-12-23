@@ -153,10 +153,10 @@ test('surfaces render tenant identity, account grid does not repeat switcher ten
   const navbar = await read('../src/components/Navbar.jsx');
   const switcher = await read('../src/components/BusinessSwitcher.jsx');
   const footerCss = await read('../src/components/Footer.css');
-  assert.match(footer, /TenantMark name=\{item\.tenantName\}/);
+  assert.match(footer, /ti-mark--nav/);
   assert.match(footer, /navItemDisplayLabel\(item, t\)/);
   assert.match(navbar, /item\.workspace\) continue/, 'account panel tenant home is the switcher');
-  assert.match(navbar, /TenantMark name=\{item\.tenantName\}/);
+  assert.match(navbar, /navItemDisplayLabel\(item, t\)/);
   assert.match(switcher, /TenantMark name=\{displayName\(b\)\} logoUrl=\{b\.logo_url\}/);
   assert.doesNotMatch(switcher, /function BizAvatar/, 'initials-only avatar deleted');
   assert.match(footerCss, /\.site-footer__your-oxsteed \.site-footer__link bdi/);
