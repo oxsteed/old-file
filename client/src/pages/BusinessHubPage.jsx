@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
 import TenantIdentity, { PoweredByOxSteed } from '../components/TenantIdentity';
+import SectionLoadError from '../components/SectionLoadError';
 import LanguageSelector from '../components/LanguageSelector';
 import ThemeToggle from '../components/ThemeToggle';
 import toast from 'react-hot-toast';
@@ -648,6 +649,9 @@ function BusinessHubInner() {
   const [tokenForm, setTokenForm]         = useState({ role: 'representative', expires_in: '7d' });
   const [generatingToken, setGeneratingToken] = useState(false);
   const [accessCodes, setAccessCodes]     = useState([]);
+  // D-3000: secondary team reads fail named, never as empty lists.
+  const [teamSectionErrors, setTeamSectionErrors] = useState({});
+  const [managedListError, setManagedListError] = useState(false);
   const [accessCodeForm, setAccessCodeForm] = useState({ role: 'employee', label: '', requires_approval: true, max_uses: '', expires_in_days: '' });
   const [generatingAccessCode, setGeneratingAccessCode] = useState(false);
   const [showOnceCode, setShowOnceCode] = useState(null); // { code, label, role } — shown once after create/rotate
@@ -704,14 +708,18 @@ function BusinessHubInner() {
       let listFailed = false;
       let owned = [];
       let managed = [];
+      let managedFailed = false;
       try {
         [owned, managed] = await Promise.all([
           listBusinesses(),
-          listManagedBusinesses().catch(() => []),
+          listManagedBusinesses().catch(() => { managedFailed = true; return []; }),
         ]);
       } catch {
         listFailed = true;
       }
+      // A failed managed read is named, never rendered as "no managed
+      // businesses" in the switcher (D-3000).
+      setManagedListError(managedFailed);
       const ownedTagged   = owned.map(b   => ({ ...b, _role: 'owner'    }));
       const managedTagged = managed.map(b => ({ ...b, _role: b.role }));
       const seen = new Set(ownedTagged.map(b => String(b.id)));
@@ -770,7 +778,7 @@ function BusinessHubInner() {
   // on the access-changed event so the list never keeps showing a
   // business the member can no longer open.
   useEffect(() => {
-    const refetch = () => { loadBusinesses().catch(() => {}); };
+    const refetch = () => { loadBusinesses(); };
     window.addEventListener('focus', refetch);
     window.addEventListener(ACCESS_CHANGED_EVENT, refetch);
     return () => {
@@ -983,23 +991,29 @@ function BusinessHubInner() {
     if (!bizId) return;
     setMembersLoading(true);
     try {
+      // D-3000: each secondary read settles on its own. A failure keeps
+      // the stale rows and raises a named section error with retry; it
+      // never replaces tokens, codes, roles, or history with empty.
+      const errors = {};
+      const settle = (key, promise) => promise.catch(() => { errors[key] = true; return null; });
       const [m, inv, managed, tokens, codes, roles, offboarding] = await Promise.all([
         listMemberships(bizId),
         listMyInvitations(),
-        listManagedBusinesses(),
-        LAUNCH_VISIBILITY.businessHubVortexAccess ? listVortexTokens(bizId).catch(() => []) : Promise.resolve([]),
-        LAUNCH_VISIBILITY.businessHubVortexAccess ? listAccessCodes(bizId).catch(() => []) : Promise.resolve([]),
-        listJobRoles(bizId).catch(() => []),
-        listOffboardingRecords(bizId).catch(() => []),
+        settle('managed', listManagedBusinesses()),
+        LAUNCH_VISIBILITY.businessHubVortexAccess ? settle('tokens', listVortexTokens(bizId)) : Promise.resolve([]),
+        LAUNCH_VISIBILITY.businessHubVortexAccess ? settle('codes', listAccessCodes(bizId)) : Promise.resolve([]),
+        settle('roles', listJobRoles(bizId)),
+        settle('offboarding', listOffboardingRecords(bizId)),
       ]);
-      setJobRoles(roles);
-      setOffboardingRecords(offboarding);
+      setTeamSectionErrors(errors);
+      if (roles) setJobRoles(roles);
+      if (offboarding) setOffboardingRecords(offboarding);
       // listMemberships returns user_email; the team table expects member_email.
       setMembers(m.map((row) => ({ ...row, member_email: row.member_email || row.user_email })));
       setInvitations(inv);
-      setManagedBiz(managed);
-      setVortexTokens(tokens);
-      setAccessCodes(codes);
+      if (managed) setManagedBiz(managed);
+      if (tokens) setVortexTokens(tokens);
+      if (codes) setAccessCodes(codes);
     } catch { toast.error(t('businessHub.toastLoadTeamFail')); }
     finally { setMembersLoading(false); }
   }, [bizId, t]);
@@ -1244,7 +1258,7 @@ function BusinessHubInner() {
     closeModal();
     toast.success(t('businessHub.toastBizAdded'));
     navigate(nextPath, { state: { createdBusiness: business }, replace: true });
-    loadBusinesses().catch(() => {});
+    loadBusinesses();
   }
 
   // ── invoice CRUD ──────────────────────────────────────────────────────────
@@ -1604,8 +1618,9 @@ function BusinessHubInner() {
     try {
       await generateVortexToken(bizId, tokenForm);
       toast.success(t('businessHub.toastVortexGenerated'));
-      const tokens = await listVortexTokens(bizId).catch(() => []);
-      setVortexTokens(tokens);
+      const tokens = await listVortexTokens(bizId).catch(() => null);
+      if (tokens) { setVortexTokens(tokens); setTeamSectionErrors((e) => ({ ...e, tokens: false })); }
+      else setTeamSectionErrors((e) => ({ ...e, tokens: true }));
     } catch (e) { toast.error(e?.response?.data?.error || t('businessHub.toastVortexGenerateFail')); }
     finally { setGeneratingToken(false); }
   }
@@ -1615,8 +1630,9 @@ function BusinessHubInner() {
     try {
       await revokeVortexToken(bizId, tokenId);
       toast.success(t('businessHub.toastTokenRevoked'));
-      const tokens = await listVortexTokens(bizId).catch(() => []);
-      setVortexTokens(tokens);
+      const tokens = await listVortexTokens(bizId).catch(() => null);
+      if (tokens) { setVortexTokens(tokens); setTeamSectionErrors((e) => ({ ...e, tokens: false })); }
+      else setTeamSectionErrors((e) => ({ ...e, tokens: true }));
     } catch { toast.error(t('businessHub.toastTokenRevokeFail')); }
   }
 
@@ -1640,8 +1656,9 @@ function BusinessHubInner() {
       }
       toast.success(t('businessHub.toastAccessCodeCreated'));
       setAccessCodeForm(current => ({ ...current, label: '', max_uses: '', expires_in_days: '' }));
-      const codes = await listAccessCodes(bizId).catch(() => []);
-      setAccessCodes(codes);
+      const codes = await listAccessCodes(bizId).catch(() => null);
+      if (codes) { setAccessCodes(codes); setTeamSectionErrors((e) => ({ ...e, codes: false })); }
+      else setTeamSectionErrors((e) => ({ ...e, codes: true }));
     } catch (e) {
       toast.error(e?.response?.data?.error || t('businessHub.toastAccessCodeCreateFail'));
     } finally {
@@ -1654,8 +1671,9 @@ function BusinessHubInner() {
     try {
       await revokeAccessCode(bizId, codeId);
       toast.success(t('businessHub.toastAccessCodeRevoked'));
-      const codes = await listAccessCodes(bizId).catch(() => []);
-      setAccessCodes(codes);
+      const codes = await listAccessCodes(bizId).catch(() => null);
+      if (codes) { setAccessCodes(codes); setTeamSectionErrors((e) => ({ ...e, codes: false })); }
+      else setTeamSectionErrors((e) => ({ ...e, codes: true }));
     } catch {
       toast.error(t('businessHub.toastAccessCodeRevokeFail'));
     }
@@ -1671,8 +1689,9 @@ function BusinessHubInner() {
         setShowOnceCode({ code: rotated.code, label: rotated.label, role: rotated.role });
       }
       toast.success(t('businessHub.toastCodeRotated'));
-      const codes = await listAccessCodes(bizId).catch(() => []);
-      setAccessCodes(codes);
+      const codes = await listAccessCodes(bizId).catch(() => null);
+      if (codes) { setAccessCodes(codes); setTeamSectionErrors((e) => ({ ...e, codes: false })); }
+      else setTeamSectionErrors((e) => ({ ...e, codes: true }));
     } catch {
       toast.error(t('businessHub.toastCodeRotateFail'));
     }
@@ -2002,6 +2021,7 @@ function BusinessHubInner() {
           </div>
         ) : (
           <>
+            {managedListError && <SectionLoadError compact onRetry={() => loadBusinesses()} />}
             <div className="bh-switcher">
               <span className="bh-switcher-label">{t('businessHub.switcherLabel')}</span>
               <select value={bizId} onChange={e => handleSwitchBiz(e.target.value)}>
@@ -2659,6 +2679,8 @@ function BusinessHubInner() {
                 onResend={handleResendInvite}
                 onExpireInvite={handleExpireInvite}
                 offboardingRecords={offboardingRecords}
+                teamSectionErrors={teamSectionErrors}
+                onRetryTeam={loadTeam}
                 lastOffboarding={lastOffboarding}
                 onRehire={handleRehire}
                 onApproveRehire={handleApproveRehire}
@@ -3948,6 +3970,7 @@ function TeamTab({
   onAccept, onDecline, onApprove, onDeny, onChangeRole,
   isOwner = false, canEditPermissions = false, onEditPermissions,
   showOnceCode, onDismissShowOnceCode,
+  teamSectionErrors = {}, onRetryTeam,
 }) {
   const { t } = useTranslation();
   const roleLabel = (role) => {
@@ -3987,6 +4010,9 @@ function TeamTab({
 
   return (
     <div className="bh-team">
+      {Object.values(teamSectionErrors).some(Boolean) && (
+        <SectionLoadError compact onRetry={onRetryTeam} />
+      )}
       {isOwner && businessId && <Suspense fallback={null}><RoleTemplates businessId={businessId}/></Suspense>}
 
       {/* ── Pending invitations received by the logged-in user ─────────── */}
@@ -4162,7 +4188,7 @@ function TeamTab({
                     onClick={() => {
                       navigator.clipboard.writeText(showOnceCode.code).then(() => {
                         toast.success(t('businessHub.btnCopied'));
-                      }).catch(() => {});
+                      }).catch(() => toast.error(t('common.sectionLoadFailed')));
                     }} data-track="ui.83b215c0c9.72"
                   >
                     {t('businessHub.btnCopy')}
