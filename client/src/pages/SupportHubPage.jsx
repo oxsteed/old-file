@@ -68,7 +68,7 @@ export default function SupportHubPage() {
       <Navbar />
       <main className="mx-auto w-full max-w-3xl px-4 py-10">
         <h1 className="text-3xl font-bold">{t('support.hub.title')}</h1>
-        <p className="mt-2 text-slate-300">{t('support.hub.subtitle')}</p>
+        <p className="mt-2 text-fg-slate">{t('support.hub.subtitle')}</p>
 
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3" role="radiogroup" aria-label={t('support.hub.title')}>
           {SUPPORT_AREAS.map((area) => {
@@ -85,7 +85,7 @@ export default function SupportHubPage() {
               >
                 <span className="font-semibold">{t(`support.hub.areas.${area.id}`)}</span>
                 {row && (
-                  <span className="mt-1 block text-xs text-slate-300">
+                  <span className="mt-1 block text-xs text-fg-slate">
                     {row.staffed ? t('support.hub.staffed') : row.fallbackStaffed ? t('support.hub.generalFallback') : t('support.hub.noStaff')}
                   </span>
                 )}
@@ -95,7 +95,7 @@ export default function SupportHubPage() {
         </div>
 
         {truth && (
-          <div className="mt-4 rounded-2xl border border-slate-700 bg-slate-900 p-4 text-sm text-slate-200" aria-live="polite">
+          <div className="mt-4 rounded-2xl border border-slate-700 bg-slate-900 p-4 text-sm text-fg-slate-strong" aria-live="polite">
             <p>{truth.staffed ? t('support.hub.staffed') : truth.fallbackStaffed ? t('support.hub.generalFallback') : t('support.hub.noStaff')}</p>
             <p className="mt-1">{t('support.hub.queueAhead', { count: truth.openQueue })}</p>
             {truth.medianWaitMinutes != null && (
@@ -138,7 +138,7 @@ export default function SupportHubPage() {
           </form>
         )}
 
-        <nav className="mt-8 flex flex-wrap gap-4 text-sm text-orange-300">
+        <nav className="mt-8 flex flex-wrap gap-4 text-sm text-fg-orange">
           <Link to="/support/chat">{t('support.hub.chat')}</Link>
           <Link to="/support/escalation">{t('support.hub.myTickets')}</Link>
           <Link to="/support/escalation">{t('support.hub.escalation')}</Link>
