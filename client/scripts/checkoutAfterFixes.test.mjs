@@ -259,7 +259,7 @@ test('D-3165 promo: exact percent, eligible-line base, Apply preview', async () 
   assert.match(page, /promoPreview\.snapshotHash === session\.snapshotHash/);
 });
 
-test('D-3166 main Credit tender: partial/full, single-seller, restore', async () => {
+test('D-3166 main Credit tender: partial/full, multi-seller allocations, restore', async () => {
   const { createRequire } = await import('node:module');
   const svc = createRequire(import.meta.url)('../../server/services/marketplaceCreditTender.js');
   assert.equal(svc.computeCreditTender({ availableMinor: 5000, totalMinor: 3000, useCredit: true }), 3000);
@@ -271,7 +271,8 @@ test('D-3166 main Credit tender: partial/full, single-seller, restore', async ()
   const ctrl = read('../../server/controllers/cartCheckoutController.js');
   assert.match(ctrl, /credit_paid_minor/);
   assert.match(ctrl, /restoreCreditTender/);
-  assert.match(ctrl, /spendCreditTender/);
+  assert.match(ctrl, /holdCreditAllocations/);
+  assert.match(ctrl, /createSubordersInTransaction/);
   const page = read('../src/pages/CheckoutPage.jsx');
   assert.match(page, /creditTenderTitle/);
   assert.match(page, /useCredit: credit\.useCredit/);
