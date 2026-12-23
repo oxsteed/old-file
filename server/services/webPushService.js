@@ -10,7 +10,7 @@
  * - failure_count is CONSECUTIVE: a successful send resets it to 0
  *   (here and in webPushController subscribe/rotate), so reaching
  *   MAX_CONSECUTIVE_FAILURES means the endpoint is dead, not flaky.
- * - 400/404/410/413 prove the subscription itself is invalid, so the
+ * - 400/404/410 prove the subscription itself is invalid, so the
  *   row is deactivated at once instead of waiting out that budget.
  * - 429 is a provider-side throttle, not a dead endpoint: it does not
  *   increment failure_count and never deactivates, but it aborts the
@@ -65,7 +65,7 @@ const RATE_LIMIT_RETRY_BACKOFF_MS = 2000;
 const RATE_LIMIT_RETRY_MAX_BACKOFF_MS = 10000;
 // Statuses that prove the subscription itself is invalid, not the network:
 // deactivate at once instead of waiting out the consecutive-failure budget.
-const IMMEDIATE_DEACTIVATE_STATUSES = new Set([400, 404, 410, 413]);
+const IMMEDIATE_DEACTIVATE_STATUSES = new Set([400, 404, 410]); // 413 = our payload bug, never endpoint death (MED11)
 
 exports.MAX_FANOUT = MAX_FANOUT;
 exports.MAX_CONSECUTIVE_FAILURES = MAX_CONSECUTIVE_FAILURES;
@@ -154,7 +154,17 @@ exports.sendToUser = async (userId, payload) => {
 
   if (!subs.length) return { sent: 0, failed: 0, deactivated: 0, retried: 0, dropped: 0 };
 
-  const body = JSON.stringify(payload);
+  // Cap the payload under push-service limits (~4KB): an oversized
+  // payload must degrade to title/body, never 413 the whole fleet.
+  let body = JSON.stringify(payload);
+  if (Buffer.byteLength(body) > 3500) {
+    body = JSON.stringify({
+      id: payload?.id, type: payload?.type,
+      title: String(payload?.title || 'OxSteed').slice(0, 120),
+      body: String(payload?.body || '').slice(0, 240),
+      action_url: payload?.action_url,
+    });
+  }
   let sent = 0, failed = 0, deactivated = 0;
   let rateLimited = false;
   // Subscriptions the 429 abort skipped: never attempted in the main pass,

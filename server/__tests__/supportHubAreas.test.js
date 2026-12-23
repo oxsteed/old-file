@@ -31,9 +31,11 @@ describe('support hub areas', () => {
     const query = async (sql) => {
       if (sql.includes('admin_permission_grants')) return { rows: [{ n: 2 }] };
       if (sql.includes('support_agents')) return { rows: [{ skill: 'technical', n: 1 }] };
-      return { rows: [{ open_queue: 3, wait_sample: 2, median_wait_minutes: 40 }] };
+      return { rows: SUPPORT_AREAS.flatMap((a) => a.categories).map((category) => ({ category, open_queue: 3, wait_minutes: [30, 50] })) };
     };
-    const { areas, generalStaffed } = await getSupportAreas(query);
+    let calls = 0; const counted = async (...a) => { calls += 1; return query(...a); };
+    const { areas, generalStaffed } = await getSupportAreas(counted);
+    expect(calls).toBe(3); // staff + skills + one grouped queue query, never per-area
     expect(generalStaffed).toBe(true);
     const technical = areas.find((a) => a.id === 'technical');
     expect(technical).toMatchObject({ staffed: true, routedTo: 'technical', openQueue: 3, medianWaitMinutes: null });
@@ -47,11 +49,11 @@ describe('support hub areas', () => {
     const query = async (sql) => {
       if (sql.includes('admin_permission_grants')) return { rows: [{ n: 0 }] };
       if (sql.includes('support_agents')) return { rows: [] };
-      return { rows: [{ open_queue: 0, wait_sample: 9, median_wait_minutes: 37.6 }] };
+      return { rows: [{ category: 'money_credit', open_queue: 0, wait_minutes: [10, 20, 30, 35, 37.6, 50, 60, 70, 80] }, { category: 'billing', open_queue: 0, wait_minutes: [] }] };
     };
     const { areas, generalStaffed } = await getSupportAreas(query);
     expect(generalStaffed).toBe(false);
-    expect(areas[0].medianWaitMinutes).toBe(38);
+    expect(areas[0].medianWaitMinutes).toBe(38); // exact median of 9 samples
     expect(areas[0].fallbackStaffed).toBe(false);
   });
 
