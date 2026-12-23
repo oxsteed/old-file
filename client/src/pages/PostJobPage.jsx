@@ -21,6 +21,7 @@ import { notifyMoneyMoment } from '../utils/pwaInstall';
 import { notifyPushMoment } from '../utils/pushPrompt';
 import QuickPostFlow, { QuickPostChoice } from '../components/quick/QuickPostFlow';
 import WritingAssistant from '../components/writing/WritingAssistant';
+import SectionLoadError from '../components/SectionLoadError';
 
 import { CATEGORIES, CAT_BY_ID } from '../constants/jobCategories';
 
@@ -561,12 +562,16 @@ function SkillSearch({ onAddSkill }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
+  // D-3022: a failed skill lookup is named with exact-query retry and
+  // keeps stale results; it never reads as no matching skills.
+  const [searchError, setSearchError] = useState(false);
   const { t } = useTranslation();
 
   const handleSearch = useCallback(async (q) => {
     setQuery(q);
     if (!q.trim()) {
       setResults([]);
+      setSearchError(false);
       return;
     }
     setLoading(true);
@@ -575,8 +580,9 @@ function SkillSearch({ onAddSkill }) {
         params: { q, limit: 20 }
       });
       setResults(res.data.skills || []);
-    } catch (err) {
-      setResults([]);
+      setSearchError(false);
+    } catch {
+      setSearchError(true);
     } finally {
       setLoading(false);
     }
@@ -594,6 +600,11 @@ function SkillSearch({ onAddSkill }) {
         autoComplete="off"
       />
       {loading && <div style={{ fontSize: '0.75rem', color: 'var(--muted-text)', marginTop: '0.5rem' }}>{t('common.loading')}</div>}
+      {searchError && (
+        <div style={{ marginTop: '0.5rem' }}>
+          <SectionLoadError compact onRetry={() => handleSearch(query)} />
+        </div>
+      )}
       {query && results.length > 0 && (
         <div style={{
           position: 'absolute',
@@ -616,6 +627,7 @@ function SkillSearch({ onAddSkill }) {
                 onAddSkill(skill);
                 setQuery('');
                 setResults([]);
+                setSearchError(false);
               }}
               style={{
                 display: 'block',
@@ -637,7 +649,7 @@ function SkillSearch({ onAddSkill }) {
           ))}
         </div>
       )}
-      {query && !loading && results.length === 0 && (
+      {query && !loading && !searchError && results.length === 0 && (
         <div style={{ fontSize: '0.75rem', color: 'var(--muted-text)', marginTop: '0.5rem' }}>
           {t('businessSkills.noResults')}
         </div>
@@ -745,6 +757,19 @@ export default function PostJobPage() {
     return () => { active = false; };
   }, [shareId]);
     const [helperHints, setHelperHints] = useState([]);
+  // D-3022: secondary reads on this page fail named, keep stale state,
+  // and retry the exact fetch. Server draft autosave stays off while
+  // the server draft state is unknown, so a failed read cannot be
+  // overwritten by an empty form.
+  const [helperHintsError, setHelperHintsError] = useState(false);
+  const [prefillError, setPrefillError] = useState(false);
+  const [prefillRetry, setPrefillRetry] = useState(0);
+  const [prefillApplied, setPrefillApplied] = useState(false);
+  const [draftLoadError, setDraftLoadError] = useState(false);
+  const [draftRetry, setDraftRetry] = useState(0);
+  const [geocodeError, setGeocodeError] = useState(false);
+  const draftLoadStarted = useRef(false);
+  const draftInitialRevision = useRef(null);
 
   const photoInputRef       = useRef(null);
   const videoInputRef       = useRef(null);
@@ -769,6 +794,7 @@ export default function PostJobPage() {
         statePrefill.locationCountry || user?.country || ''
       );
       bookingPrefillApplied.current = true;
+      setPrefillApplied(true);
       setForm((f) => ({
         ...f,
         title: statePrefill.title || f.title,
@@ -794,6 +820,8 @@ export default function PostJobPage() {
           prefill.locationCountry || user?.country || ''
         );
         bookingPrefillApplied.current = true;
+        setPrefillApplied(true);
+        setPrefillError(false);
         setForm((f) => ({
           ...f,
           title: prefill.title || f.title,
@@ -806,11 +834,13 @@ export default function PostJobPage() {
         }));
         navigate('/post-job', { replace: true });
       } catch {
-        /* user can still post manually */
+        // D-3022: manual posting stays possible, but the failed prefill
+        // is named with retry instead of reading as an empty booking.
+        if (!cancelled) setPrefillError(true);
       }
     })();
     return () => { cancelled = true; };
-  }, [fromBookingId, location.state, navigate, user?.country]);
+  }, [fromBookingId, location.state, navigate, user?.country, prefillRetry]);
 
   useEffect(() => {
     if (!isMaintenanceRequestMode || bookingPrefillApplied.current || fromBookingId || location.state?.bookingPrefill) return;
@@ -843,8 +873,13 @@ export default function PostJobPage() {
     let active = true;
     const revision = draftEdits.current;
     if (!user?.id || shareId || sharedApplied.current || fromBookingId || flowMode || location.state?.bookingPrefill) { setDraftReady(true);setServerDraftReady(true); return; }
+    // D-3022: a retry reruns only the server read. It never re-restores
+    // the local snapshot over edits made since the first attempt.
+    const firstAttempt = !draftLoadStarted.current;
+    draftLoadStarted.current = true;
+    if (draftInitialRevision.current === null) draftInitialRevision.current = revision;
     (async () => {
-      const local = await readJobDraft(user.id);
+      const local = firstAttempt ? await readJobDraft(user.id) : null;
       if (!active) return;
       if (local && revision === draftEdits.current) {
         const files=local.files||[], previews=files.map(file=>URL.createObjectURL(file));
@@ -857,15 +892,24 @@ export default function PostJobPage() {
       setDraftReady(true);
       try {
         const {data}=await api.get('/jobs/draft',{timeout:8000});
-        if(active && data && revision===draftEdits.current && (!local || Date.parse(data.updated_at)>local.savedAt)) {
+        // A null body is the server saying no draft exists. Applying a
+        // found draft is safe only while nothing was typed since the
+        // first attempt; typed work is never replaced by a retry.
+        const untouched = draftEdits.current === draftInitialRevision.current;
+        if(active && data && untouched && (!local || Date.parse(data.updated_at)>local.savedAt)) {
           setForm(f=>({...f,...data.payload,mediaFiles:f.mediaFiles,mediaPreviews:f.mediaPreviews,mediaTab:f.mediaFiles.length?'photos':(data.payload?.mediaTab||f.mediaTab),step:Math.min(4,Math.max(1,data.wizard_step||1)),draftId:data.id}));
           if(local)setDraftRecovery('serverUpdated');
         }
-      } catch { /* No verified account draft exists on this device. */ }
-      if(active)setServerDraftReady(true);
+        if(active){setDraftLoadError(false);setServerDraftReady(true);}
+      } catch {
+        // D-3022: unknown server draft state. Warn with retry and keep
+        // server autosave off so this form cannot overwrite a draft
+        // that failed to load.
+        if(active)setDraftLoadError(true);
+      }
     })();
     return()=>{active=false;};
-  }, [user?.id,flowMode,fromBookingId,location.state]);
+  }, [user?.id,flowMode,fromBookingId,location.state,draftRetry]);
 
   // Store files locally only. Neither backgrounding nor reconnecting submits a job.
   useEffect(()=>{
@@ -975,7 +1019,7 @@ export default function PostJobPage() {
     const zip     = form.locationZip.trim();
     const country = form.locationCountry.trim();
     // Need at minimum a city to geocode
-    if (!city) return;
+    if (!city) { setGeocodeError(false); return; }
     const parts = [city, state, zip, country].filter(Boolean);
     const q = parts.join(', ');
     set({ geocoding: true });
@@ -989,9 +1033,31 @@ export default function PostJobPage() {
           locationLng: hit.lng || null,
         });
       }
-    } catch (_) {}
+      setGeocodeError(false);
+    } catch {
+      // D-3022: typed location stays; unknown coordinates are named
+      // with retry instead of silently posting without them.
+      setGeocodeError(true);
+    }
     finally { set({ geocoding: false }); }
   }
+
+  // Preferred-helper lookup: stale hints stay under a named warning on
+  // failure; retry reruns the exact current query.
+  const searchHelpers = useCallback(async (value) => {
+    if (value.length < 2) {
+      setHelperHints([]);
+      setHelperHintsError(false);
+      return;
+    }
+    try {
+      const r = await api.get(`/helpers?query=${encodeURIComponent(value)}&limit=5`);
+      setHelperHints(r.data.helpers || []);
+      setHelperHintsError(false);
+    } catch {
+      setHelperHintsError(true);
+    }
+  }, []);
 
   // ── Media handling ────────────────────────────────────────────────────────
   function handleMediaFiles(files) {
@@ -1167,17 +1233,9 @@ export default function PostJobPage() {
         // The server returns stable codes per field (shared job schema).
         setErrors(postJobFieldErrors(err.response.data.fields, t));
       } else {
-        // Fallback to error message
-        const msg = err?.response?.data?.error || err?.message || t('postJob.errorToast');
-        setErrors({ submit: msg });
+        // D-3022: translated failure only, never raw server English.
+        setErrors({ submit: t('postJob.errorToast') });
       }
-      // Log error details for debugging
-      console.error('[PostJob] createJob failed:', {
-        status: err?.response?.status,
-        error: err?.response?.data?.error,
-        fields: err?.response?.data?.fields,
-        message: err?.message,
-      });
     } finally {
       set({ submitting: false });
     }
@@ -1312,6 +1370,12 @@ export default function PostJobPage() {
         <main className="pjw-main-wrap" onInputCapture={() => {draftEdits.current++;}}>
           {draftRecovery && <p role="status" className="pjw-draft-recovery">{t(`pwaExperience.${draftRecovery}`)}</p>}
           {shareStatus && <p role={shareStatus === 'error' ? 'alert' : 'status'} className="rounded-xl border border-line-orange-500/65 p-4">{t(shareStatus === 'error' ? 'pwaShell.shareError' : 'pwaShell.sharedReady')}</p>}
+          {draftLoadError && (
+            <div className="mb-3"><SectionLoadError compact onRetry={() => setDraftRetry((n) => n + 1)} /></div>
+          )}
+          {prefillError && (
+            <div className="mb-3"><SectionLoadError compact onRetry={() => setPrefillRetry((n) => n + 1)} /></div>
+          )}
 
           {/* ── Page header ────────────────────────────────────────────────── */}
           <header className="pjw-hero">
@@ -1352,7 +1416,7 @@ export default function PostJobPage() {
                 <a href={`/helpers/${directHelperId}`} style={{ marginLeft:'auto', color:'#fb923c', textDecoration:'underline', whiteSpace:'nowrap' }} data-track="ui.2ed5b810ee.14">{t('postJob.viewProfile')}</a>
               </div>
             )}
-            {fromBookingId && (
+            {fromBookingId && prefillApplied && !prefillError && (
               <div style={{ marginTop:'12px', padding:'12px 16px', background:'rgba(59,130,246,0.08)', border:'1px solid rgba(59,130,246,0.25)', borderRadius:'12px', fontSize:'13px', color:'#93c5fd' }}>
                 {t('postJob.prefillFromBooking', 'We pulled details from your booking request. Review everything below before posting publicly.')}
               </div>
@@ -1466,6 +1530,9 @@ export default function PostJobPage() {
                     {t('postJob.locationSection')}
                     {form.geocoding && <span className="pjw-geocoding-spinner" style={{ position: 'static', transform: 'none', marginLeft: '0.25rem' }} aria-label={t('postJob.locating')} />}
                   </label>
+                  {geocodeError && (
+                    <div className="mb-3"><SectionLoadError compact onRetry={handleLocationBlur} /></div>
+                  )}
 
                   {/* Row 1: City + State/Region */}
                   <div className="pjw-field-row" style={{ marginBottom: '0.75rem' }}>
@@ -1952,13 +2019,14 @@ export default function PostJobPage() {
                 onChange={e => {
                   const v = e.target.value;
                   set({ preferredHelperName: v, preferredHelperId: '' });
-                  if (v.length >= 2) {
-                    api.get(`/helpers?query=${encodeURIComponent(v)}&limit=5`)
-                      .then(r => setHelperHints(r.data.helpers || []))
-                      .catch(() => setHelperHints([]));
-                  } else { setHelperHints([]); }
+                  searchHelpers(v);
                 }}
                 onBlur={() => setTimeout(() => setHelperHints([]), 200)} />
+              {helperHintsError && (
+                <div className="mb-3">
+                  <SectionLoadError compact onRetry={() => searchHelpers(form.preferredHelperName)} />
+                </div>
+              )}
               {helperHints.length > 0 && (
                 <ul className="pjw-autocomplete">
                   {helperHints.map(h => (
@@ -1966,6 +2034,7 @@ export default function PostJobPage() {
                       onMouseDown={() => {
                         set({ preferredHelperId: h.id, preferredHelperName: h.ownerName });
                         setHelperHints([]);
+                        setHelperHintsError(false);
                       }}>
                       {h.ownerName} {h.rating ? `★ ${h.rating}` : ''}
                     </li>
