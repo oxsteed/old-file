@@ -61,9 +61,10 @@ export default function Customer360Panel({ data, loading, lifecycle = [], lifecy
       const response = await request(reason.trim());
       toast.success(response?.status === 202 ? t('adminOpsAudit.refundQueued') : copy('resolution.success', { defaultValue: 'Done. The action was recorded.' }));
       if (onResolutionAction) await onResolutionAction();
-    } catch (error) {
-      const message = error?.response?.data?.error || error?.response?.data?.message || error?.message || 'unknown';
-      toast.error(copy('resolution.failed', { defaultValue: 'Action failed: {{error}}', error: message }));
+    } catch {
+      // D-3152: money-action failure is translated; raw server English
+      // never renders and nothing is claimed changed.
+      toast.error(copy('resolution.failedGeneric'));
     } finally {
       setResolutionBusy(null);
     }
@@ -158,9 +159,8 @@ export default function Customer360Panel({ data, loading, lifecycle = [], lifecy
         ? copy('resolution.creditAdjustPending', { defaultValue: 'Adjustment proposed. A second admin must approve it before it applies.' })
         : copy('resolution.creditAdjustApplied', { defaultValue: 'Credit adjustment applied.' }));
       if (onResolutionAction) await onResolutionAction();
-    } catch (error) {
-      const message = error?.response?.data?.error || error?.message || 'unknown';
-      toast.error(copy('resolution.failed', { defaultValue: 'Action failed: {{error}}', error: message }));
+    } catch {
+      toast.error(copy('resolution.failedGeneric'));
     } finally {
       setResolutionBusy(null);
     }

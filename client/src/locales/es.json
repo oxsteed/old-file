@@ -3621,6 +3621,8 @@
     "workspace": "Espacio de trabajo",
     "businessWorkspace": "Espacio del negocio",
     "businessWorkspaceNamed": "{{name}} · Espacio del negocio",
+    "businessesLoadFailed": "No se pudieron cargar los negocios",
+    "workspaceContextSaveFailed": "Tu elección de negocio no se pudo guardar para la próxima vez.",
     "foodOrders": "Pedidos de comida",
     "myApplications": "Mis solicitudes",
     "account": "Cuenta",
@@ -9687,6 +9689,7 @@
         "reasonRequired": "Se requiere un motivo para continuar.",
         "success": "Listo. La acción quedó registrada.",
         "failed": "La acción falló: {{error}}",
+        "failedGeneric": "La acción falló. No se cambió nada; inténtalo de nuevo.",
         "cancelBooking": "Cancelar reserva",
         "cancelBookingPrompt": "¿Cancelar la reserva \"{{service}}\" (n.º {{id}})? Se notificará tanto al cliente como al proveedor. Escriba el motivo y elija Aceptar para confirmar:",
         "cancelJob": "Cancelar trabajo",
@@ -15054,6 +15057,7 @@
     "callbackSubmitting": "Enviando...",
     "callbackDone": "Tu solicitud fue enviada. Un agente te contactará en la ventana que pediste.",
     "callbackFailed": "No se pudo enviar la solicitud.",
+    "clearFailed": "La conversación en este dispositivo se borró, pero la copia guardada no se pudo eliminar. Inténtalo de nuevo.",
     "callbackInvalid": "Agrega un número de teléfono y una ventana horaria."
   },
   "errorBoundary": {
@@ -57688,6 +57692,7 @@
     "backToSupport": "Volver a Ayuda",
     "safetyCta": "Centro de seguridad",
     "errorGeneric": "No pudimos enviar tu reporte. Inténtalo de nuevo.",
+    "warrantyClaimRequired": "Este trabajo tiene un acuerdo firmado. Presenta primero un reclamo de garantía sobre el acuerdo.",
     "disputeNote": "Si se trata de un trabajo cubierto por un acuerdo de trabajo firmado, presenta primero una reclamación de garantía sobre el acuerdo; soporte te indicará si aplica."
   },
   "safety": {

@@ -14,7 +14,8 @@ import './FooterMissingPages.css';
 // to the server allowlist; priority to low/normal/high/urgent. The server
 // answers 201 { ticket_id, ticket_number }. A dispute about a job with a
 // signed work agreement and no warranty claim is refused 409
-// (warranty_claim_required); the server message is shown verbatim.
+// (warranty_claim_required); D-3152 shows translated copy by code,
+ // never raw server English.
 const CATEGORIES = ['general', 'billing', 'technical', 'account', 'dispute', 'verification', 'accessibility', 'other'];
 const PRIORITIES = ['low', 'normal', 'high', 'urgent'];
 
@@ -52,9 +53,10 @@ export default function SupportReportPage() {
       });
       setTicket({ id: data?.ticket_id, number: data?.ticket_number, jobNotLinked: Boolean(jobId.trim()) && data?.job_linked === false });
     } catch (err) {
-      const fields = err?.response?.data?.fields;
-      const fieldError = fields ? Object.values(fields).join(' ') : '';
-      setError(err?.response?.data?.error || err?.response?.data?.message || fieldError || t('supportReport.errorGeneric'));
+      const code = err?.response?.data?.code || err?.response?.data?.error?.code;
+      setError(code === 'warranty_claim_required'
+        ? t('supportReport.warrantyClaimRequired')
+        : t('supportReport.errorGeneric'));
     } finally {
       setSubmitting(false);
     }

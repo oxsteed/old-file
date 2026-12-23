@@ -48,6 +48,7 @@
     <string name="channel_money">Lajan</string>
     <string name="channel_system">Sistèm</string>
     <string name="restoring_session">N ap retabli sesyon ou…</string>
+    <string name="session_restore_offline">Ou sanble ou pa gen koneksyon. Sesyon ou sove sou telefòn sa a epi l ap retabli lè koneksyon an retounen.</string>
     <string name="workspace_label">Espas travay</string>
     <string name="employee_portal">Pòtay anplwaye</string>
     <string name="kitchen">Kizin</string>
@@ -140,8 +141,8 @@
     <string name="le_detail">Detay</string>
     <string name="le_reason">Rezon</string>
     <string name="le_care_needs">Bezwen swen ak aksè</string>
-    <string name="le_savings_target">Objektif epay (ti inite)</string>
-    <string name="le_amount">Montan (ti inite)</string>
+    <string name="le_savings_target">Objektif epay</string>
+    <string name="le_amount">Montan</string>
     <string name="le_submit">Voye</string>
     <string name="le_cancel">Anile</string>
     <string name="le_saved_offline">Anrejistre sou telefòn nan. Ap tann koneksyon.</string>
@@ -439,4 +440,7 @@
     <string name="op_confirm_button">Konfime</string>
     <string name="op_station_confirmed">Fini. Tranzaksyon estasyon an konfime.</string>
     <string name="op_station_confirm_failed">Sa pa t konfime. Verifye kòd la ak PIN lan, oswa mande ajan an.</string>
+    <string name="le_confirm_amount">Konfime %1$s</string>
+    <string name="update_required">Gen yon mizajou obligatwa ki disponib. Tanpri mete OxSteed ajou pou w kontinye.</string>
+    <string name="update_now">Mete ajou kounye a</string>
 </resources>

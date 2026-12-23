@@ -43,6 +43,7 @@ import com.oxsteed.core.LeSnapshot
 import com.oxsteed.core.LocalEconomyApi
 import com.oxsteed.core.LocalEconomyStore
 import com.oxsteed.core.Money
+import com.oxsteed.core.parseTipToMinor
 import com.oxsteed.core.PendingLeSubmission
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -474,6 +475,12 @@ private fun LeSavingsSection(
     if (plans.isEmpty()) return
     val scope = rememberCoroutineScope()
     var amounts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    // HIGH4: major-unit entry, explicit confirm with the formatted
+    // amount, busy guard, and one idempotency key per attempt reused
+    // across double-taps/retries until it succeeds.
+    var confirming by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    var busy by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val attemptKeys = remember { mutableMapOf<String, String>() }
     Text(stringResource(R.string.le_savings_plans), style = MaterialTheme.typography.titleMedium)
     plans.forEach { plan ->
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -497,28 +504,57 @@ private fun LeSavingsSection(
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
-                    Button(
-                        onClick = {
-                            val amount = amounts[plan.id]?.toLongOrNull() ?: return@Button
-                            scope.launch {
-                                try {
-                                    api.post(
-                                        "/local-economy/savings-plans/${plan.id}/contribute",
-                                        JSONObject()
-                                            .put("amountMinor", amount)
-                                            .put(
-                                                "idempotencyKey",
-                                                "${plan.id}:${UUID.randomUUID()}",
-                                            ),
-                                    )
-                                    onDone()
-                                } catch (_: ApiException) {
-                                    onError()
+                    val currency = plan.currencyCode?.takeIf { it.isNotBlank() }
+                    val parsed = currency?.let {
+                        parseTipToMinor(amounts[plan.id] ?: "", it)?.takeIf { v -> v > 0 }
+                    }
+                    if (confirming[plan.id] != null && confirming[plan.id] == parsed && currency != null) {
+                        Button(
+                            onClick = {
+                                if (plan.id in busy) return@Button
+                                val amount = parsed ?: return@Button
+                                busy = busy + plan.id
+                                val key = attemptKeys.getOrPut("${plan.id}:$amount") {
+                                    "${plan.id}:${UUID.randomUUID()}"
                                 }
-                            }
-                        },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) { Text(stringResource(R.string.le_contribute)) }
+                                scope.launch {
+                                    try {
+                                        api.post(
+                                            "/local-economy/savings-plans/${plan.id}/contribute",
+                                            JSONObject()
+                                                .put("amountMinor", amount)
+                                                .put("idempotencyKey", key),
+                                        )
+                                        attemptKeys.remove("${plan.id}:$amount")
+                                        confirming = confirming - plan.id
+                                        onDone()
+                                    } catch (_: ApiException) {
+                                        onError()
+                                    } finally {
+                                        busy = busy - plan.id
+                                    }
+                                }
+                            },
+                            enabled = plan.id !in busy,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Text(
+                                stringResource(
+                                    R.string.le_confirm_amount,
+                                    Money.format(parsed ?: 0, currency),
+                                ),
+                            )
+                        }
+                    } else {
+                        Button(
+                            onClick = {
+                                if (parsed == null) onError()
+                                else confirming = confirming + (plan.id to parsed)
+                            },
+                            enabled = plan.id !in busy,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) { Text(stringResource(R.string.le_contribute)) }
+                    }
                 }
             }
         }
@@ -675,6 +711,9 @@ private fun LeWithdrawalsSection(
 ) {
     val scope = rememberCoroutineScope()
     var amounts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var confirming by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
+    var busy by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val attemptKeys = remember { mutableMapOf<String, String>() }
     Text(stringResource(R.string.le_withdrawals), style = MaterialTheme.typography.titleMedium)
     plans.filter { (it.amountMinor ?: 0) > 0 }.forEach { plan ->
         Row(
@@ -688,32 +727,62 @@ private fun LeWithdrawalsSection(
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
-            Button(
-                onClick = {
-                    val amount = amounts[plan.id]?.toLongOrNull() ?: return@Button
-                    if (!LeRemainder.withdrawalRequestValid(amount, plan.amountMinor)) {
-                        onError()
-                        return@Button
-                    }
-                    scope.launch {
-                        try {
-                            api.post(
-                                "/local-economy/savings-plans/${plan.id}/withdrawals",
-                                JSONObject()
-                                    .put("amountMinor", amount)
-                                    .put(
-                                        "idempotencyKey",
-                                        "wd:${plan.id}:${UUID.randomUUID()}",
-                                    ),
-                            )
-                            onDone()
-                        } catch (_: ApiException) {
-                            onError()
+            val currency = plan.currencyCode?.takeIf { it.isNotBlank() }
+            val parsed = currency?.let {
+                parseTipToMinor(amounts[plan.id] ?: "", it)?.takeIf { v -> v > 0 }
+            }
+            if (confirming[plan.id] != null && confirming[plan.id] == parsed && currency != null) {
+                Button(
+                    onClick = {
+                        if (plan.id in busy) return@Button
+                        val amount = parsed ?: return@Button
+                        busy = busy + plan.id
+                        val key = attemptKeys.getOrPut("wd:${plan.id}:$amount") {
+                            "wd:${plan.id}:${UUID.randomUUID()}"
                         }
-                    }
-                },
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text(stringResource(R.string.le_request_withdrawal)) }
+                        scope.launch {
+                            try {
+                                api.post(
+                                    "/local-economy/savings-plans/${plan.id}/withdrawals",
+                                    JSONObject()
+                                        .put("amountMinor", amount)
+                                        .put("idempotencyKey", key),
+                                )
+                                attemptKeys.remove("wd:${plan.id}:$amount")
+                                confirming = confirming - plan.id
+                                onDone()
+                            } catch (_: ApiException) {
+                                onError()
+                            } finally {
+                                busy = busy - plan.id
+                            }
+                        }
+                    },
+                    enabled = plan.id !in busy,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(
+                        stringResource(
+                            R.string.le_confirm_amount,
+                            Money.format(parsed ?: 0, currency),
+                        ),
+                    )
+                }
+            } else {
+                Button(
+                    onClick = {
+                        if (parsed == null ||
+                            !LeRemainder.withdrawalRequestValid(parsed, plan.amountMinor)
+                        ) {
+                            onError()
+                        } else {
+                            confirming = confirming + (plan.id to parsed)
+                        }
+                    },
+                    enabled = plan.id !in busy,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.le_request_withdrawal)) }
+            }
         }
     }
     withdrawals.forEach { withdrawal ->
@@ -999,7 +1068,15 @@ private fun LeOfferingForm(
                                             .put("offeringId", offering.offeringId)
                                             .put(
                                                 "targetMinor",
-                                                target.toLongOrNull() ?: 0L,
+                                                // Major-unit entry in the
+                                                // offering currency (HIGH4);
+                                                // unknown currency or bad
+                                                // input refuses, never 0/100x.
+                                                offering.currencyCode
+                                                    ?.takeIf { it.isNotBlank() }
+                                                    ?.let { parseTipToMinor(target, it) }
+                                                    ?.takeIf { it > 0 }
+                                                    ?: throw ApiException(400, null),
                                             )
                                             .put("idempotencyKey", key),
                                     )

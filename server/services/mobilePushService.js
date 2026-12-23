@@ -151,13 +151,28 @@ function getApnsJwt() {
   return token;
 }
 
-function normalizeData(data = {}, actionUrl = null, notifId = null) {
+// One push contract both sides (audit HIGH5): Android reads
+// data.deep_link and data.channel; url/notifId stay for iOS/legacy.
+// Channel names mirror PushRegistrar CHANNEL_* constants.
+function channelForType(type) {
+  const t = String(type || '');
+  if (/^(food_|order_|delivery_|booking_|appointment_)/.test(t)) return 'orders';
+  if (/^(message_|new_message)/.test(t)) return 'messages';
+  if (/^(job_|bid_|career_)/.test(t)) return 'jobs';
+  if (/^(payment_|credit_|wallet_|payout_)/.test(t)) return 'money';
+  return 'system';
+}
+exports.channelForType = channelForType;
+
+function normalizeData(data = {}, actionUrl = null, notifId = null, type = null) {
   return {
     ...data,
-    ...(actionUrl ? { url: actionUrl } : {}),
+    ...(type ? { type: String(type), channel: channelForType(type) } : {}),
+    ...(actionUrl ? { url: actionUrl, deep_link: actionUrl } : {}),
     ...(notifId ? { notifId: String(notifId) } : {}),
   };
 }
+exports.normalizeData = normalizeData;
 
 function normalizeFcmData(data = {}) {
   return Object.fromEntries(
@@ -185,6 +200,7 @@ function requestJson(url, options, body = null) {
         resolve({ statusCode: res.statusCode, json });
       });
     });
+    req.setTimeout(10000, () => req.destroy(new Error('push provider request timed out')));
     req.on('error', reject);
     if (body) req.write(typeof body === 'string' ? body : JSON.stringify(body));
     req.end();
@@ -248,6 +264,8 @@ async function sendApns(token, payload) {
       'apns-topic': APNS_BUNDLE_ID,
       'apns-push-type': 'alert',
       'apns-priority': '10',
+      'apns-expiration': String(Math.floor(Date.now() / 1000) + 3600),
+      ...(payload?.notifId ? { 'apns-collapse-id': `notif-${payload.notifId}` } : {}),
     });
 
     const chunks = [];
@@ -284,6 +302,11 @@ async function sendFcm(token, { title, body, data }) {
       token,
       notification: { title, body },
       data: normalizeFcmData(data),
+      android: {
+        priority: 'high',
+        ttl: '3600s',
+        ...(data?.notifId ? { collapse_key: `notif-${data.notifId}` } : {}),
+      },
       apns: {
         payload: {
           aps: { sound: 'default', badge: 1 },
@@ -329,7 +352,7 @@ function shouldDisableFcm(statusCode, json) {
     /registration token is not a valid/i.test(message);
 }
 
-exports.sendToUser = async (userId, { title, body, data = {}, action_url = null, notifId = null }) => {
+exports.sendToUser = async (userId, { title, body, data = {}, action_url = null, notifId = null, type = null }) => {
   const { rows: storedRows } = await db.query(
     `SELECT id, token, token_encrypted, user_id, provider
      FROM mobile_push_tokens
@@ -353,7 +376,7 @@ exports.sendToUser = async (userId, { title, body, data = {}, action_url = null,
 
   if (!rows.length) return { sent: 0, failed: 0, skipped: 0 };
 
-  const pushData = normalizeData(data, action_url, notifId);
+  const pushData = normalizeData(data, action_url, notifId, type || data?.type || null);
   const payload = {
     aps: {
       alert: { title, body },
@@ -367,12 +390,15 @@ exports.sendToUser = async (userId, { title, body, data = {}, action_url = null,
   let failed = 0;
   let skipped = 0;
 
-  for (const row of rows) {
+  // Bounded concurrency (audit MED16): at most 5 provider requests in
+  // flight, each with its own timeout, instead of a sequential await
+  // chain that blocks the caller on up to 50 devices.
+  async function sendRow(row) {
     try {
       if (row.provider === 'apns') {
         if (!apnsConfigured()) {
           skipped += 1;
-          continue;
+          return;
         }
         const result = await sendApns(row.token, payload);
         if (result.status === 200) {
@@ -386,13 +412,13 @@ exports.sendToUser = async (userId, { title, body, data = {}, action_url = null,
             await disableToken(row.id, result.body?.reason || `apns_${result.status}`);
           }
         }
-        continue;
+        return;
       }
 
       if (row.provider === 'fcm') {
         if (!fcmConfigured()) {
           skipped += 1;
-          continue;
+          return;
         }
         const result = await sendFcm(row.token, { title, body, data: pushData });
         if (result.statusCode >= 200 && result.statusCode < 300) {
@@ -406,7 +432,7 @@ exports.sendToUser = async (userId, { title, body, data = {}, action_url = null,
             await disableToken(row.id, result.json?.error?.status || `fcm_${result.statusCode}`);
           }
         }
-        continue;
+        return;
       }
 
       skipped += 1;
@@ -414,6 +440,9 @@ exports.sendToUser = async (userId, { title, body, data = {}, action_url = null,
       failed += 1;
       logger.warn('[MobilePush] Send failed', { userId, provider: row.provider, error: err.message });
     }
+  }
+  for (let i = 0; i < rows.length; i += 5) {
+    await Promise.all(rows.slice(i, i + 5).map(sendRow));
   }
 
   return { sent, failed, skipped };

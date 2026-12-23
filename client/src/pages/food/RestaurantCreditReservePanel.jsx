@@ -93,7 +93,7 @@ function ReserveCardForm({ clientSecret, amountCents, currency, onConfirmed }) {
         payment_method: { card: elements.getElement(CardElement) },
       });
       if (error) {
-        setCardError(error.message || t('food.creditCenter.reserve.cardFailed'));
+        setCardError(t('food.creditCenter.reserve.cardFailed'));
         return;
       }
       if (paymentIntent && ['succeeded', 'processing', 'requires_capture'].includes(paymentIntent.status)) {

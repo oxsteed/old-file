@@ -183,7 +183,7 @@ data class FoodOrder(
                 status = o.optString("status").ifBlank { "unknown" },
                 paymentStatus = o.optString("payment_status").ifBlank { null },
                 fulfillmentType = o.optString("fulfillment_type").ifBlank { null },
-                currencyCode = o.optString("currency_code").ifBlank { "USD" },
+                currencyCode = o.optString("currency_code").ifBlank { "" },
                 subtotalCents = o.optLong("subtotal_cents"),
                 discountCents = o.optLong("discount_cents"),
                 taxCents = o.optLong("tax_cents"),
@@ -245,7 +245,7 @@ data class CreditAccount(
 ) {
     companion object {
         fun fromJson(o: JSONObject): CreditAccount = CreditAccount(
-            currencyCode = o.optString("currencyCode").ifBlank { "USD" },
+            currencyCode = o.optString("currencyCode").ifBlank { "" },
             balanceCents = o.optLong("balanceCents"),
             reservedCents = o.optLong("reservedCents"),
             availableBalanceCents = o.optLong("availableBalanceCents"),
@@ -271,7 +271,7 @@ data class CreditTransaction(
                 type = o.optString("transactionType").ifBlank { "transaction" },
                 status = o.optString("status").ifBlank { null },
                 amountCents = o.optLong("amountCents"),
-                currencyCode = o.optString("currencyCode").ifBlank { "USD" },
+                currencyCode = o.optString("currencyCode").ifBlank { "" },
                 description = o.optString("description").ifBlank { null },
                 createdAt = (o.optString("postedAt").ifBlank { o.optString("createdAt") })
                     .ifBlank { null },
@@ -292,6 +292,9 @@ fun <T> JSONArray?.mapObjects(parse: (JSONObject) -> T?): List<T> {
 /** Money in minor units, formatted in the order/account currency. Never a USD literal. */
 object Money {
     fun format(minorUnits: Long, currencyCode: String, locale: Locale = Locale.getDefault()): String {
+        // Unknown currency: hide the amount rather than inventing USD
+        // (global-first, audit HIGH6).
+        if (currencyCode.isBlank()) return "\u2014"
         val currency = try {
             Currency.getInstance(currencyCode.uppercase(Locale.US))
         } catch (_: Exception) {
