@@ -875,7 +875,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       setFollowUpDueAt('');
       setFollowUpNote('');
       await loadFollowUpReminders(selected.id);
-      toast.success('Follow-up reminder created.');
+      toast.success(copy('followUpCreated'));
     } catch (error) {
       toast.error(error?.response?.data?.error || 'Could not create follow-up reminder.');
     } finally {
@@ -947,7 +947,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
         loadChannelDeliveries(selected.id),
         loadDetail(selected.id, { quiet: true }),
       ]);
-      toast.success('Channel reply delivered.');
+      toast.success(copy('channelReplyDelivered'));
     } catch (error) {
       toast.error(error?.response?.data?.error || 'Could not retry this channel reply.');
       await loadChannelDeliveries(selected.id);
@@ -969,7 +969,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       setMergeReason('');
       await loadConversations({ quiet: true });
       setSelectedId(targetId);
-      toast.success('Conversations merged and history preserved.');
+      toast.success(copy('conversationsMerged'));
     } catch (error) {
       toast.error(error?.response?.data?.error || 'Could not merge these conversations.');
     } finally {
@@ -1069,12 +1069,12 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       .find((message) => !message.is_agent && message.message_type !== 'internal_note');
     const sourceContent = String(sourceMessage?.content || selected.description || '').trim();
     if (!sourceContent) {
-      toast.error('There is no customer message to draft a reply for.');
+      toast.error(copy('noCustomerMessageToDraft'));
       return;
     }
     const targetBusinessId = selected.business_id || businessId;
     if (!targetBusinessId) {
-      toast.error('This conversation is missing a support business.');
+      toast.error(copy('missingSupportBusiness'));
       return;
     }
     setAiDraftBusy(true);
@@ -1085,7 +1085,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
         language: user?.preferred_language || 'en',
       });
       setAiDraft(data?.data || null);
-      toast.success('AI draft ready for your review. It was not sent.');
+      toast.success(copy('aiDraftReady'));
     } catch (error) {
       toast.error(error?.response?.data?.error || 'AI drafting is unavailable. Use a manual reply instead.');
     } finally {
@@ -1105,7 +1105,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
         loadDetail(selected.id, { quiet: true }),
         loadCustomer360(selected.id),
       ]);
-      toast.success('Approved AI draft sent to the customer.');
+      toast.success(copy('aiDraftSent'));
     } catch (error) {
       toast.error(error?.response?.data?.error || 'This AI draft could not be applied.');
     } finally {
@@ -1120,7 +1120,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
     try {
       await api.post(`/support/${targetBusinessId}/ai/drafts/${aiDraft.id}/discard`);
       setAiDraft(null);
-      toast.success('AI draft discarded.');
+      toast.success(copy('aiDraftDiscarded'));
     } catch (error) {
       toast.error(error?.response?.data?.error || 'This AI draft could not be discarded.');
     } finally {
@@ -1137,7 +1137,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       await loadDetail(selected.id, { quiet: true });
       setEditingMessageId(null);
       setEditingContent('');
-      toast.success('Reply updated.');
+      toast.success(copy('replyUpdated'));
     } catch (error) {
       toast.error(error?.response?.data?.error || 'This reply can no longer be edited.');
     } finally {
@@ -1147,7 +1147,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
 
   const redactMessage = async (message) => {
     if (!selected?.id || !message?.id || busy || message.redacted_at) return;
-    const reason = window.prompt('Reason for redacting this message (optional):', 'Sensitive information');
+    const reason = window.prompt(copy('redactReasonPrompt'), copy('redactReasonDefault'));
     if (reason === null) return;
     setBusy(true);
     try {
@@ -1156,7 +1156,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
         loadDetail(selected.id, { quiet: true }),
         loadCustomer360(selected.id),
       ]);
-      toast.success('Message redacted from future conversation views.');
+      toast.success(copy('messageRedacted'));
     } catch (error) {
       toast.error(error?.response?.data?.error || 'This message could not be redacted.');
     } finally {
@@ -1260,7 +1260,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
               ariaLabel={copy('searchPlaceholder')}
             />
           </div>
-          <p className="mt-2 text-[11px] text-slate-600">{copy('shortcuts')}: <span className="text-fg-slate-muted">/</span> search · <span className="text-fg-slate-muted">j/k</span> move · <span className="text-fg-slate-muted">r</span> reply</p>
+          <p className="mt-2 text-[11px] text-slate-600">{copy('shortcuts')}: <span className="text-fg-slate-muted">/</span> {copy('shortcutSearch')} · <span className="text-fg-slate-muted">j/k</span> {copy('shortcutMove')} · <span className="text-fg-slate-muted">r</span> {copy('shortcutReply')}</p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs">
               <option value="active">{copy('status.active')}</option>
@@ -1651,12 +1651,12 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                       <section className="rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-sm font-semibold text-fg-emerald-strong">{copy('customerReview')}</span>
-                          <span className="text-lg text-fg-orange" aria-label={`${selected.review.rating} out of 5 stars`}>
+                          <span className="text-lg text-fg-orange" aria-label={copy('ratingAria', { rating: selected.review.rating })}>
                             {'★'.repeat(Number(selected.review.rating || 0))}{'☆'.repeat(Math.max(0, 5 - Number(selected.review.rating || 0)))}
                           </span>
                         </div>
                         {selected.review.comment && <p className="mt-2 text-sm text-fg-slate-strong">{selected.review.comment}</p>}
-                        {selected.review.nps_score != null && <p className="mt-2 text-xs text-fg-slate">NPS: <span className="font-semibold text-fg-orange-strong">{selected.review.nps_score}/10</span></p>}
+                        {selected.review.nps_score != null && <p className="mt-2 text-xs text-fg-slate">{copy('npsLabel')}: <span className="font-semibold text-fg-orange-strong">{selected.review.nps_score}/10</span></p>}
                         <p className="mt-2 text-[11px] text-slate-500">{copy('submitted')} {formatWhen(selected.review.updated_at || selected.review.created_at)}</p>
                       </section>
                     )}
@@ -1664,7 +1664,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                       <section className="rounded-2xl border border-slate-700 bg-slate-900/80 p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2 text-sm font-semibold text-fg-orange-strong">
-                            <History size={16} /> Customer history
+                            <History size={16} /> {copy('customerHistory')}
                           </div>
                           <span className="rounded-full border border-orange-500/30 px-2.5 py-1 text-[11px] font-semibold text-fg-orange-strong">
                             {copy('previousConversations', { count: selected.customerHistory.previousConversationCount })}

@@ -295,6 +295,7 @@ const RestaurantSupportCasePage = lazyWithRetry(() => import('./pages/Restaurant
 const RestaurantSupportCasesPage = lazyWithRetry(() => import('./pages/RestaurantSupportCases'));
 const RestaurantMerchantSupportPage = lazyWithRetry(() => import('./pages/RestaurantMerchantSupport'));
 const SupportEscalationPage = lazyWithRetry(() => import('./pages/SupportEscalationPage'));
+const SupportHubPage = lazyWithRetry(() => import('./pages/SupportHubPage'));
 const SupportChatPage = lazyWithRetry(() => import('./pages/SupportChatPage'));
 const SupportAgentPortalPage = lazyWithRetry(() => import('./pages/SupportAgentPortalPage'));
 const SupportAgentWorkspacePage = lazyWithRetry(() => import('./pages/SupportAgentWorkspacePage'));
@@ -829,7 +830,7 @@ export default function App() {
                     <Route path="/food/track/:token"     element={<FoodTrackPage />} />
 
                     {/* ── Support & Help ───────────────────────────────────── */}
-                    <Route path="/support"                element={<Navigate to="/support/escalation" replace />} />
+                    <Route path="/support"                element={<Guarded><SupportHubPage /></Guarded>} />
                     {/* Item 12: full-page support chat, same conversation as the panel. */}
                     <Route path="/support/chat"           element={<Guarded><RouteErrorBoundary><SupportChatPage /></RouteErrorBoundary></Guarded>} />
                     <Route path="/support/escalation"     element={<Guarded><SupportEscalationPage /></Guarded>} />

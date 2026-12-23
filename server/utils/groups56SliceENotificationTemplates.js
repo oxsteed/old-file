@@ -138,6 +138,10 @@ exports.groups56SliceENotifications = {
     title: t('Support ticket SLA breached', 'SLA de ticket de soporte incumplido', 'SLA du ticket de support dépassé', 'SLA tikè sipò a depase', 'تم تجاوز اتفاقية مستوى الخدمة لتذكرة الدعم'),
     body: empty,
   },
+  support_conversation_sla_breach: {
+    title: t('Support conversation SLA breached', 'SLA de conversación de soporte incumplido', 'SLA de la conversation de support dépassé', 'SLA konvèsasyon sipò a depase', 'تم تجاوز اتفاقية مستوى الخدمة لمحادثة الدعم'),
+    body: empty,
+  },
   'admin:account_change': {
     title: t('Your Account Was Modified', 'Tu cuenta fue modificada', 'Votre compte a été modifié', 'Yo modifye kont ou a', 'تم تعديل حسابك'),
     body: empty,

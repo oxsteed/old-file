@@ -229,7 +229,7 @@ export default function SupportAgentManagement() {
                 <div className="text-xl font-semibold text-gray-900 dark:text-white">{t('adminSupportAgents.profileTitle')}</div>
                 <div className="mt-1 text-sm text-gray-500">{t('adminSupportAgents.profileDescription')}</div>
               </div>
-              <button onClick={() => setSelectedAgent(null)} aria-label={t('adminSupportAgents.close')} className="text-2xl text-gray-500 hover:text-gray-900 dark:hover:text-white">x</button>
+              <button onClick={() => setSelectedAgent(null)} aria-label={t('adminSupportAgents.close')} className="text-2xl text-gray-500 hover:text-gray-900 dark:hover:text-white" aria-hidden="true">×</button>
             </div>
             <div className="space-y-5 px-6 py-6">
               <div>
