@@ -539,3 +539,102 @@ test('tool owner, payment layers, logistics remainder, media: secondary reads fa
   }
   assert.match(media, /!communities\.length && !sectionErrors\.communities/);
 });
+
+test('restaurant panels, switcher, palette, support: secondary reads fail named (D-3150..D-3153)', () => {
+  const owned = {
+    locations: read('src/pages/food/FoodLocationsPanel.jsx'),
+    promotions: read('src/pages/food/FoodPromotionsPanel.jsx'),
+    discounts: read('src/pages/food/RestaurantDiscountsPanel.jsx'),
+    tax: read('src/pages/food/TaxRulesPanel.jsx'),
+    ops: read('src/pages/food/RestaurantOpsPanels.jsx'),
+    reports: read('src/pages/food/RestaurantReportsPanel.jsx'),
+    switcher: read('src/components/BusinessSwitcher.jsx'),
+    palette: read('src/components/CommandPalette.jsx'),
+    paletteItems: read('src/components/commandPaletteItems.js'),
+    helperSupport: read('src/components/HelperJobSupport.jsx'),
+    widget: read('src/components/SupportWidget.jsx'),
+    workspace: read('src/components/support/SupportConversationWorkspace.jsx'),
+    ticketForm: read('src/components/support/SupportTicketForm.jsx'),
+    customer360: read('src/components/support/Customer360Panel.jsx'),
+    escalation: read('src/pages/SupportEscalationPage.jsx'),
+    myTickets: read('src/pages/SupportMyTicketsPage.jsx'),
+    ticketDetail: read('src/pages/SupportTicketDetailPage.jsx'),
+    report: read('src/pages/SupportReportPage.jsx'),
+    agentPortal: read('src/pages/SupportAgentPortalPage.jsx'),
+    merchantSupport: read('src/pages/RestaurantMerchantSupport.jsx'),
+    supportCases: read('src/pages/RestaurantSupportCases.jsx'),
+    supportCase: read('src/pages/RestaurantSupportCasePage.jsx'),
+  };
+  for (const [name, source] of Object.entries(owned)) {
+    // Deleted failure class: silent secondary catches and raw server
+    // English reaching the user on owned surfaces. Coded fields
+    // (status/code) may still branch; message text may not render.
+    assert.doesNotMatch(source, /\.catch\(\(\) => (?:\{\}|\[\]|null|set\w+\(\[\]\))\)/, name);
+    assert.doesNotMatch(source, /response\?\.data\?\.error(?!\?\.code)/, name);
+    assert.doesNotMatch(source, /response\?\.data\?\.message/, name);
+  }
+  for (const name of ['locations', 'promotions', 'discounts', 'tax', 'ops', 'reports',
+    'palette', 'helperSupport', 'widget', 'workspace', 'ticketForm', 'escalation',
+    'ticketDetail', 'agentPortal', 'merchantSupport', 'supportCase']) {
+    assert.match(owned[name], /SectionLoadError/, name);
+  }
+  // Restaurant panels: sections named, stale kept, blind actions block.
+  assert.match(owned.locations, /sectionErrors\.locations/);
+  assert.match(owned.locations, /sectionErrors\.regions/);
+  assert.match(owned.promotions, /disabled=\{saving \|\| loadError\}/);
+  assert.match(owned.discounts, /definitions\.length === 0 && !loadError/);
+  assert.match(owned.tax, /disabled=\{saving \|\| loadError\}/);
+  assert.match(owned.ops, /actionsError/);
+  assert.match(owned.ops, /disabled=\{busy \|\| !linkActionId \|\| actionsError\}/);
+  for (const section of ['prime', 'schedules', 'deliveries', 'policies', 'erasure', 'brands', 'attestations']) {
+    assert.match(owned.reports, new RegExp(`markSectionError\\('${section}'\\)|settle\\(\\w+, '${section}'`), section);
+    assert.match(owned.reports, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  assert.match(owned.reports, /schedules\.length === 0 && !sectionErrors\.schedules/);
+  // Shared food error helper: translated fallback only.
+  const foodShared = read('src/pages/food/foodShared.jsx');
+  assert.doesNotMatch(foodShared, /data\?\.error\?\.message/);
+  assert.match(foodShared, /common\.sectionLoadFailed/);
+  // Switcher: named retry, same-user stale kept, wrong-context cleared,
+  // tenant name still leads; workspace-context write failure is named.
+  assert.match(owned.switcher, /nav\.businessesLoadFailed/);
+  assert.match(owned.switcher, /loadedUserRef\.current !== userId/);
+  assert.match(owned.switcher, /Promise\.allSettled/);
+  assert.match(owned.switcher, /nav\.workspaceContextSaveFailed/);
+  assert.doesNotMatch(owned.switcher, /setBusinesses\(\[\]\);\n      \} finally/);
+  // Palette: module, live, recents, and Discover failures named with
+  // exact retry; no-results suppresses while unknown.
+  assert.match(owned.paletteItems, /failedSections/);
+  assert.match(owned.paletteItems, /settleSections/);
+  assert.match(owned.palette, /discoverError/);
+  assert.match(owned.palette, /!loading && !loadError && !discoverError && visibleItems\.length === 0/);
+  assert.match(owned.palette, /retryDynamic/);
+  // Support: workspace sections named, false zero/empty suppressed,
+  // blind external send and reassignment block while unknown.
+  for (const section of ['detail', 'customer360', 'lifecycle', 'followUps', 'channelDeliveries',
+    'exceptions', 'escalationHistory', 'channelCapabilities', 'agents', 'agentEmployment',
+    'templates', 'knowledge', 'markRead']) {
+    assert.match(owned.workspace, new RegExp(`markSectionError\\('${section}'\\)`), section);
+    assert.match(owned.workspace, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  assert.match(owned.workspace, /queueError && conversations\.length === 0 \? '—'/);
+  assert.match(owned.workspace, /escalationHistory\.length === 0 && !sectionErrors\.escalationHistory/);
+  assert.match(owned.workspace, /knowledgeArticles\.length === 0 && !sectionErrors\.knowledge/);
+  assert.match(owned.workspace, /isExternalChannel && sectionErrors\.channelCapabilities/);
+  assert.match(owned.customer360, /resolution\.failedGeneric/);
+  assert.match(owned.widget, /threadError/);
+  assert.match(owned.widget, /supportWidget\.clearFailed/);
+  assert.match(owned.escalation, /refreshError/);
+  assert.match(owned.escalation, /routingError/);
+  assert.match(owned.escalation, /agentsOnline \?\? '—'/);
+  assert.match(owned.myTickets, /tickets\.length === 0 && !error/);
+  assert.doesNotMatch(owned.myTickets, /setTickets\(null\)/);
+  assert.match(owned.report, /warranty_claim_required/);
+  assert.match(owned.report, /supportReport\.warrantyClaimRequired/);
+  for (const section of ['employments', 'opportunities', 'applications', 'managedBusinesses']) {
+    assert.match(owned.agentPortal, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  assert.match(owned.agentPortal, /sectionErrors\.employments && employments\.length === 0 \? '—'/);
+  assert.match(owned.merchantSupport, /restaurantsError/);
+  assert.doesNotMatch(owned.supportCases, /setCases\(\[\]\)/);
+});

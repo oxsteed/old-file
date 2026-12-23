@@ -5,6 +5,7 @@ import api from '../api/axios';
 import PageMeta from '../components/PageMeta';
 import { listMyFoodRestaurants } from '../api/food';
 import { createMessageRequestId } from '../lib/messageRequestId';
+import SectionLoadError from '../components/SectionLoadError';
 
 // Merchant restaurant support surface (finding 7): list and detail for one
 // restaurant, calling the merchant endpoints (/:restaurantId/support/cases)
@@ -14,11 +15,9 @@ import { createMessageRequestId } from '../lib/messageRequestId';
 // customer.
 const PAGE_LIMIT = 50;
 
-function serverErrorMessage(err, fallback) {
-  const serverError = err?.response?.data?.error;
-  if (typeof serverError === 'string' && serverError) return serverError;
-  if (serverError?.message) return serverError.message;
-  return err?.message || fallback;
+// D-3152: translated fallback only; raw server English never renders.
+function serverErrorMessage(_err, fallback) {
+  return fallback;
 }
 
 export default function RestaurantMerchantSupport() {
@@ -44,6 +43,7 @@ export default function RestaurantMerchantSupport() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
+  const [restaurantsError, setRestaurantsError] = useState(false);
 
   // The detail link carries ?restaurantId=, so sync it when navigation
   // changes the query without remounting this component.
@@ -52,14 +52,18 @@ export default function RestaurantMerchantSupport() {
     if (queryRestaurantId && queryRestaurantId !== restaurantId) setRestaurantId(queryRestaurantId);
   }, [searchParams]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
+  const loadRestaurants = () => {
     listMyFoodRestaurants()
       .then((rows) => {
         setRestaurants(rows || []);
+        setRestaurantsError(false);
         if (!restaurantId && rows?.length) setRestaurantId(String(rows[0].id));
       })
-      .catch(() => setRestaurants([]));
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+      // D-3152: tenant list failure warns with exact retry; the known
+      // restaurant identity is never replaced by an empty selector.
+      .catch(() => setRestaurantsError(true));
+  };
+  useEffect(() => { loadRestaurants(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadList = async (nextOffset) => {
     if (!restaurantId) return;
@@ -74,7 +78,7 @@ export default function RestaurantMerchantSupport() {
       setTotal(response.data?.total ?? 0);
     } catch (err) {
       setLoadError(serverErrorMessage(err, t('restaurantSupport.loadFailed')));
-      setCases([]);
+      // D-3152: stale cases stay under the load warning.
     } finally {
       setLoading(false);
     }
@@ -123,6 +127,7 @@ export default function RestaurantMerchantSupport() {
         <h1 className="text-2xl font-bold">{t('restaurantSupport.merchantTitle')}</h1>
         <p className="mt-1 text-sm text-fg-slate-muted">{t('restaurantSupport.merchantSubtitle')}</p>
 
+        {restaurantsError && <div className="mt-4"><SectionLoadError compact onRetry={loadRestaurants} /></div>}
         <div className="mt-4 flex flex-wrap gap-2">
           <select value={restaurantId} onChange={(event) => { setRestaurantId(event.target.value); setOffset(0); }} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white">
             {restaurants.map((restaurant) => (
@@ -156,7 +161,7 @@ export default function RestaurantMerchantSupport() {
                 <section className="rounded-3xl border border-veil/10 bg-surf-slate-950/75 p-5">
                   <h3 className="font-semibold">{t('restaurantSupport.respondTitle')}</h3>
                   <textarea value={reply} onChange={(event) => setReply(event.target.value)} rows={4} className="mt-2 w-full rounded-lg bg-surf-slate-800 px-3 py-2 text-fg-white" />
-                  <button type="button" disabled={busy || !reply.trim()} onClick={() => { runAction('/respond', { message: reply.trim() }, 'restaurantSupport.responded'); setReply(''); }} className="mt-2 rounded-lg bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid disabled:opacity-85">
+                  <button type="button" disabled={busy || !reply.trim() || Boolean(detailError)} onClick={() => { runAction('/respond', { message: reply.trim() }, 'restaurantSupport.responded'); setReply(''); }} className="mt-2 rounded-lg bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid disabled:opacity-85">
                     {t('restaurantSupport.respond')}
                   </button>
                 </section>
@@ -164,7 +169,7 @@ export default function RestaurantMerchantSupport() {
                   <h3 className="font-semibold">{t('restaurantSupport.manageTitle')}</h3>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <input value={assignTo} onChange={(event) => setAssignTo(event.target.value)} placeholder={t('restaurantSupport.assignPlaceholder')} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" />
-                    <button type="button" disabled={busy} onClick={() => runAction('/assign', { assignedToUserId: assignTo || null }, 'restaurantSupport.assigned')} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm font-semibold">{t('restaurantSupport.assign')}</button>
+                    <button type="button" disabled={busy || Boolean(detailError)} onClick={() => runAction('/assign', { assignedToUserId: assignTo || null }, 'restaurantSupport.assigned')} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm font-semibold">{t('restaurantSupport.assign')}</button>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <select value={offerResolution} onChange={(event) => setOfferResolution(event.target.value)} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white">
@@ -174,7 +179,7 @@ export default function RestaurantMerchantSupport() {
                       ))}
                     </select>
                     <input value={offerAmount} onChange={(event) => setOfferAmount(event.target.value.replace(/[^0-9]/g, ''))} placeholder={t('restaurantSupport.amountPlaceholder')} inputMode="numeric" className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" />
-                    <button type="button" disabled={busy || !offerResolution} onClick={() => runAction('/offer-resolution', { resolution: offerResolution, amountCents: offerAmount ? Number(offerAmount) : null }, 'restaurantSupport.offered')} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm font-semibold">{t('restaurantSupport.offer')}</button>
+                    <button type="button" disabled={busy || !offerResolution || Boolean(detailError)} onClick={() => runAction('/offer-resolution', { resolution: offerResolution, amountCents: offerAmount ? Number(offerAmount) : null }, 'restaurantSupport.offered')} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm font-semibold">{t('restaurantSupport.offer')}</button>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <input value={resolveNote} onChange={(event) => setResolveNote(event.target.value)} placeholder={t('restaurantSupport.resolveNotePlaceholder')} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" />
@@ -210,7 +215,7 @@ export default function RestaurantMerchantSupport() {
               </div>
             )}
             {!loading && !loadError && cases.length === 0 && <p className="text-sm text-fg-slate-muted">{t('restaurantSupport.empty')}</p>}
-            {!loading && !loadError && cases.length > 0 && (
+            {!loading && cases.length > 0 && (
               <div className="space-y-3">
                 {cases.map((supportCase) => (
                   <Link key={supportCase.id} to={`/restaurants/merchant/support/cases/${supportCase.id}?restaurantId=${restaurantId}`} className="block rounded-xl border border-veil/10 bg-surf-slate-900 p-4 hover:border-line-orange-500/85">
@@ -223,7 +228,7 @@ export default function RestaurantMerchantSupport() {
                 ))}
               </div>
             )}
-            {!loading && !loadError && total > 0 && (
+            {!loading && total > 0 && (
               <div className="mt-4 flex flex-wrap items-center gap-3">
                 <span className="text-sm text-fg-slate-muted">{t('restaurantSupport.showing', { from, to, total })}</span>
                 <button type="button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_LIMIT))} className="rounded-lg bg-surf-slate-800 px-3 py-1.5 text-sm font-semibold disabled:opacity-85">{t('common.previous')}</button>
