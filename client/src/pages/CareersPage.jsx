@@ -492,8 +492,7 @@ export default function CareersPage() {
                 <div className="ox-careers-empty-state">
                   <p className="ox-careers-empty">{t('careers.noOpenings')}</p>
                   <div className="ox-careers-actions">
-                    <button type="button" className="ox-careers-btn" onClick={resetFilters} data-track="ui.22e920e77f.11">{t('careers.mk.search.clear')}</button>
-                    <button type="button" className="ox-careers-btn primary" onClick={resetFilters} data-track="ui.22e920e77f.12">{t('careers.mk.search.browseAll')}</button>
+                    {activeCount ? <button type="button" className="ox-careers-btn primary" onClick={resetFilters} data-track="ui.22e920e77f.12">{t('careers.mk.search.browseAll')}</button> : null}
                     <JoinTeamButton />
                   </div>
                 </div>

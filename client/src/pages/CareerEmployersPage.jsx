@@ -88,7 +88,7 @@ export default function CareerEmployersPage() {
           <div className="ox-careers-empty-state">
             <p className="ox-careers-empty">{t('careers.mk.employers.none')}</p>
             <div className="ox-careers-actions">
-              <button type="button" className="ox-careers-btn" onClick={reset} data-track="ui.c0a0f26c4c.7">{t('careers.mk.search.clear')}</button>
+              {JSON.stringify(query) !== JSON.stringify(BLANK_FORM) ? <button type="button" className="ox-careers-btn" onClick={reset} data-track="ui.c0a0f26c4c.7">{t('careers.mk.search.clear')}</button> : null}
               <JoinTeamButton />
             </div>
           </div>

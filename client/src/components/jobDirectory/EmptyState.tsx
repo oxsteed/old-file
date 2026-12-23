@@ -51,7 +51,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
             ? t('jobsDir.noResultsQuery', { query })
             : selectedCategory
             ? t('jobsDir.noJobsCat', { category: categoryLabel })
-            : t('jobsDir.noJobsFiltered')}
+            : hasFilters ? t('jobsDir.noJobsFiltered') : t('jobsDir.noJobsYet')}
         </p>
       </div>
 
@@ -110,13 +110,6 @@ const EmptyState: React.FC<EmptyStateProps> = ({
         </div>
       )}
 
-      <p className="text-xs text-fg-gray max-w-xs">
-        {t('jobsDir.dontSeeWhat')}{' '}
-        <Link to="/post-job" className="text-fg-brand-muted hover:text-fg-brand-muted transition-colors">
-          {t('jobsDir.postYourOwn')}
-        </Link>{' '}
-        {t('jobsDir.postYourOwnTrailing')}
-      </p>
     </div>
   );
 };

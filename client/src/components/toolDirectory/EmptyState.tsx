@@ -46,7 +46,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
             ? t('toolRentalsDir.noResultsQuery', { query })
             : selectedCategory
             ? t('toolRentalsDir.noToolsCat', { category: categoryLabel })
-            : t('toolRentalsDir.noToolsFiltered')}
+            : hasFilters ? t('toolRentalsDir.noToolsFiltered') : t('toolRentalsDir.noToolsYet')}
         </p>
       </div>
 
@@ -95,13 +95,6 @@ const EmptyState: React.FC<EmptyStateProps> = ({
         </div>
       )}
 
-      <p className="text-xs text-fg-gray max-w-xs">
-        {t('toolRentalsDir.dontSeeWhat')}{' '}
-        <Link to="/profile/tool-rentals" className="text-fg-brand-muted hover:text-fg-brand-muted transition-colors">
-          {t('toolRentalsDir.listForFree')}
-        </Link>{' '}
-        {t('toolRentalsDir.listForFreeTrailing')}
-      </p>
     </div>
   );
 };

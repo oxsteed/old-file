@@ -15,11 +15,11 @@ const CHECKS = [
 ];
 
 const STATUS_META = {
-  operational: { color: '#16a34a', icon: CheckCircle2, stateKey: 'statusPage.stateOperational', titleKey: 'statusPage.headlineOperationalTitle', messageKey: 'statusPage.headlineOperationalMessage' },
-  degraded: { color: '#f97316', icon: AlertTriangle, stateKey: 'statusPage.stateDegraded', titleKey: 'statusPage.headlineDegradedTitle', messageKey: 'statusPage.headlineDegradedMessage' },
-  outage: { color: '#dc2626', icon: XCircle, stateKey: 'statusPage.stateOutage', titleKey: 'statusPage.headlineOutageTitle', messageKey: 'statusPage.headlineOutageMessage' },
-  unknown: { color: '#64748b', icon: AlertTriangle, stateKey: 'statusPage.stateUnknown', titleKey: 'statusPage.headlineUnknownTitle', messageKey: 'statusPage.headlineUnknownMessage' },
-  checking: { color: '#2563eb', icon: RefreshCw, stateKey: 'statusPage.stateChecking', titleKey: 'statusPage.headlineCheckingTitle', messageKey: 'statusPage.headlineCheckingMessage' },
+  operational: { color: '#4ade80', icon: CheckCircle2, stateKey: 'statusPage.stateOperational', titleKey: 'statusPage.headlineOperationalTitle', messageKey: 'statusPage.headlineOperationalMessage' },
+  degraded: { color: '#fdba74', icon: AlertTriangle, stateKey: 'statusPage.stateDegraded', titleKey: 'statusPage.headlineDegradedTitle', messageKey: 'statusPage.headlineDegradedMessage' },
+  outage: { color: '#fca5a5', icon: XCircle, stateKey: 'statusPage.stateOutage', titleKey: 'statusPage.headlineOutageTitle', messageKey: 'statusPage.headlineOutageMessage' },
+  unknown: { color: '#cbd5e1', icon: AlertTriangle, stateKey: 'statusPage.stateUnknown', titleKey: 'statusPage.headlineUnknownTitle', messageKey: 'statusPage.headlineUnknownMessage' },
+  checking: { color: '#93c5fd', icon: RefreshCw, stateKey: 'statusPage.stateChecking', titleKey: 'statusPage.headlineCheckingTitle', messageKey: 'statusPage.headlineCheckingMessage' },
 };
 
 function classifyResult(response, payload) {
@@ -32,9 +32,9 @@ function classifyResult(response, payload) {
   return 'unknown';
 }
 
-function formatTimestamp(value, notCheckedYet) {
+function formatTimestamp(value, notCheckedYet, locale) {
   if (!value) return notCheckedYet;
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(locale, {
     year: 'numeric', month: 'short', day: 'numeric',
     hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short',
   }).format(new Date(value));
@@ -60,13 +60,13 @@ function StatusBadge({ status }) {
       textTransform: 'capitalize',
     }}>
       <Icon size={16} />
-      {normalized === 'checking' ? 'Checking' : normalized}
+      {t(meta.stateKey)}
     </span>
   );
 }
 
 export default function StatusPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [checks, setChecks] = useState(() => CHECKS.map((check) => ({
     ...check,
     status: 'checking',
@@ -80,9 +80,11 @@ export default function StatusPage() {
 
   const overallStatus = useMemo(() => {
     if (lastUpdated && nowTick - new Date(lastUpdated).getTime() > 3 * 60 * 1000) return 'unknown';
-    if (checks.some((check) => check.status === 'checking')) return 'checking';
+    // D-2967: a known outage or degradation outranks checks still running;
+    // the headline never says "checking" over a component already down.
     if (checks.some((check) => check.critical && check.status === 'outage')) return 'outage';
     if (checks.some((check) => check.status === 'degraded' || check.status === 'outage')) return 'degraded';
+    if (checks.some((check) => check.status === 'checking')) return 'checking';
     if (checks.some((check) => check.status === 'unknown')) return 'unknown';
     return 'operational';
   }, [checks, lastUpdated, nowTick]);
@@ -104,11 +106,13 @@ export default function StatusPage() {
         const payload = contentType.includes('application/json') ? await response.json() : null;
         const latencyMs = Math.round(performance.now() - startedAt);
         const status = classifyResult(response, payload);
+        // D-2963: detail is user-visible, so it is translated; raw server
+        // error/status strings never render.
         const detail = payload?.checks
           ? Object.entries(payload.checks)
-              .map(([name, result]) => `${name}: ${result?.ok ? 'ok' : 'attention'}`)
+              .map(([name, result]) => `${name}: ${t(result?.ok ? 'statusPage.detailOk' : 'statusPage.detailAttention')}`)
               .join(' · ')
-          : payload?.error || payload?.status || `HTTP ${response.status}`;
+          : t('statusPage.detailHttp', { code: response.status });
 
         return {
           ...check,
@@ -191,6 +195,7 @@ export default function StatusPage() {
               background: 'rgba(255,255,255,.08)',
               color: '#f8fafc',
               padding: '10px 14px',
+              minHeight: 44,
               fontWeight: 800,
               cursor: refreshing ? 'wait' : 'pointer',
             }} data-track="ui.e42bf47766.2"
@@ -250,7 +255,7 @@ export default function StatusPage() {
               }}>
                 <span style={metricPillStyle}>
                   <Clock3 size={16} />
-                  {t('statusPage.lastUpdated')} {formatTimestamp(lastUpdated, t('statusPage.notCheckedYet'))}
+                  {t('statusPage.lastUpdated')} {formatTimestamp(lastUpdated, t('statusPage.notCheckedYet'), i18n.resolvedLanguage || i18n.language)}
                 </span>
                 <span style={metricPillStyle}>
                   <Activity size={16} />
@@ -369,6 +374,6 @@ const metricPillStyle = {
 
 const detailRowStyle = {
   display: 'grid',
-  gridTemplateColumns: '82px 1fr',
+  gridTemplateColumns: 'minmax(82px, auto) 1fr',
   gap: 12,
 };

@@ -453,6 +453,7 @@ html:not(.dark),
    ═══════════════════════════════════════════════════════════════ */
 .ox-btn {
   display: inline-flex;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);

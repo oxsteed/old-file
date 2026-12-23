@@ -10,6 +10,7 @@ import { userPasskeyAPI } from '../api/twoFactor';
 import { persistSessionPayload } from '../api/auth';
 import Footer from '../components/Footer';
 import AuthNavbar from '../components/AuthNavbar';
+import PageMeta from '../components/PageMeta';
 import { resolveAuthReturnPath } from '../utils/authReturnPath';
 import { diditGateSatisfied } from '../utils/diditGate';
 import { isValidSignatureName, loginPrerequisites } from '../shared/loginPrerequisites.js';
@@ -222,6 +223,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
 
   return (
     <div className={`${embedded ? 'media-auth-content' : 'min-h-screen'} bg-[var(--color-bg)] text-[var(--color-text)] flex flex-col`}>
+      {!embedded && <PageMeta title={t('login.title')} description={t('login.subtitle')} url="https://oxsteed.com/login" />}
 
       <AuthNavbar
         cta={{

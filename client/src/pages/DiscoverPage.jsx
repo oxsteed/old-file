@@ -129,6 +129,7 @@ export default function DiscoverPage() {
   const [alerts, setAlerts] = useState([]);
   const [popular, setPopular] = useState([]);
   const [popularLoading, setPopularLoading] = useState(false);
+  const [popularError, setPopularError] = useState(false);
   const [recent, setRecent] = useState(() => readRecent());
   const [showMap, setShowMap] = useState(false);
   const requestGeneration = useRef(0);
@@ -208,6 +209,7 @@ export default function DiscoverPage() {
   const loadPopular = useCallback(async () => {
     const generation = ++requestGeneration.current;
     setPopularLoading(true);
+    setPopularError(false);
     try {
       const params = { radius: 60, ...(resultType ? { type: resultType } : {}), ...(city && state ? { city, state } : locationText ? { location: locationText } : {}) };
       if (hasSearchGeo) {
@@ -219,7 +221,10 @@ export default function DiscoverPage() {
       setPopular(data.results || []);
     } catch {
       if (generation !== requestGeneration.current) return;
+      // D-2961: a failed popular load is an error with retry, never the
+      // false-empty "no listings" state.
       setPopular([]);
+      setPopularError(true);
     } finally {
       if (generation === requestGeneration.current) setPopularLoading(false);
     }
@@ -369,7 +374,7 @@ export default function DiscoverPage() {
                     <Link
                       key={term}
                       to={buildDiscoverHref(term)}
-                      className="px-3 py-1.5 rounded-full bg-surf-gray-800 border border-line-gray-600 text-sm text-fg-gray-strong hover:border-line-orange-500/85"
+                      className="inline-flex min-h-11 items-center px-3 py-1.5 rounded-full bg-surf-gray-800 border border-line-gray-600 text-sm text-fg-gray-strong hover:border-line-orange-500/85"
                     >
                       {term}
                     </Link>
@@ -384,8 +389,14 @@ export default function DiscoverPage() {
                 <Sparkles className="w-4 h-4 text-fg-violet-muted" aria-hidden />
                 {t('discover.popularNearYou')}
               </h2>
-              {popularLoading && <p className="text-fg-gray-muted text-sm">{t('common.loading')}</p>}
-              {!popularLoading && popular.length === 0 && (
+              {popularLoading && <p className="text-fg-gray-muted text-sm" role="status">{t('common.loading')}</p>}
+              {!popularLoading && popularError && (
+                <div role="alert" className="flex flex-wrap items-center gap-3">
+                  <p className="text-sm text-fg-red-muted">{t('discover.popularError')}</p>
+                  <button type="button" onClick={loadPopular} className="min-h-11 px-4 py-2 rounded-lg border border-line-gray-600 text-sm text-fg-gray-strong hover:bg-surf-gray-800" data-track="ui.1fbc0342b4.7">{t('common.retry')}</button>
+                </div>
+              )}
+              {!popularLoading && !popularError && popular.length === 0 && (
                 <p className="text-sm text-fg-gray-muted">{t('discover.popularEmpty')}</p>
               )}
               {!popularLoading && popular.length > 0 && (
@@ -405,7 +416,7 @@ export default function DiscoverPage() {
                               <div className="text-xs text-fg-gray-muted truncate">{r.subtitle}</div>
                             ) : null}
                           </div>
-                          <ChevronRight className="w-4 h-4 text-fg-gray shrink-0" aria-hidden />
+                          <ChevronRight className="w-4 h-4 text-fg-gray shrink-0 rtl:rotate-180" aria-hidden />
                         </Link>
                       </li>
                     );
@@ -477,7 +488,7 @@ export default function DiscoverPage() {
                   onChange={(e) => setAlertRadius(parseInt(e.target.value, 10))}
                   className="w-32"
                 />
-                <span className="text-fg-gray-strong tabular-nums">{alertRadius} mi</span>
+                <span className="text-fg-gray-strong tabular-nums">{t('discover.distanceAway', { miles: alertRadius })}</span>
               </label>
               <button
                 type="button"
@@ -500,9 +511,9 @@ export default function DiscoverPage() {
                         {a.query}
                       </Link>
                       {' · '}
-                      {a.radius_miles} mi
+                      {t('discover.distanceAway', { miles: a.radius_miles })}
                     </span>
-                    <button type="button" onClick={() => removeAlert(a.id)} className="text-fg-red-muted hover:underline shrink-0" data-track="ui.1fbc0342b4.2">
+                    <button type="button" onClick={() => removeAlert(a.id)} className="min-h-11 text-fg-red-muted hover:underline shrink-0" data-track="ui.1fbc0342b4.2">
                       {t('common.remove')}
                     </button>
                   </li>
@@ -512,8 +523,13 @@ export default function DiscoverPage() {
           </div>
         )}
 
-        {loading && <p className="text-fg-gray-muted">{t('common.loading')}</p>}
-        {error && <p className="text-fg-red-muted">{error}</p>}
+        {loading && <p className="text-fg-gray-muted" role="status">{t('common.loading')}</p>}
+        {error && (
+          <div role="alert" className="mb-4 flex flex-wrap items-center gap-3">
+            <p className="text-fg-red-muted">{error}</p>
+            <button type="button" onClick={() => load(0, false)} className="min-h-11 px-4 py-2 rounded-lg border border-line-gray-600 text-sm text-fg-gray-strong hover:bg-surf-gray-800" data-track="ui.1fbc0342b4.8">{t('common.retry')}</button>
+          </div>
+        )}
 
         {!loading && !error && mapPlaces.length > 0 && (
           <div className="mb-6">
@@ -576,10 +592,10 @@ export default function DiscoverPage() {
                 const freshness = freshnessLabel(r);
                 return (
                   <li key={`${r.type}-${r.id}-${r.title}`}>
-                    <Link
-                      to={r.url}
-                      className="block rounded-xl border border-line-gray-700 bg-surf-gray-900/50 p-4 hover:border-line-orange-500/85 hover:bg-surf-gray-900 transition-colors"
-                    >
+                    {/* D-2962: card is an article, not a Link wrapping the
+                        related-helper Links (nested interactive). The
+                        title/action Link is the one main destination. */}
+                    <article className="block rounded-xl border border-line-gray-700 bg-surf-gray-900/50 p-4 hover:border-line-orange-500/85 hover:bg-surf-gray-900 transition-colors">
                       <div className="flex items-start gap-3">
                         <div className="w-10 h-10 rounded-lg bg-surf-gray-800 flex items-center justify-center shrink-0 text-fg-orange">
                           <Icon className="w-5 h-5" aria-hidden />
@@ -606,7 +622,9 @@ export default function DiscoverPage() {
                             )}
                           </div>
                           <h3 className="text-base font-semibold text-fg-white">
-                            {highlightTerms.length ? highlightText(r.title, highlightTerms) : r.title}
+                            <Link to={r.url} className="hover:underline">
+                              {highlightTerms.length ? highlightText(r.title, highlightTerms) : r.title}
+                            </Link>
                           </h3>
                           {r.subtitle ? (
                             <p className="text-sm text-fg-gray-muted line-clamp-2 mt-1">
@@ -634,9 +652,9 @@ export default function DiscoverPage() {
                             {freshness && <span>{freshness}</span>}
                           </div>
                           <div className="mt-2">
-                            <span className="inline-flex items-center text-xs font-medium text-fg-orange-muted">
-                              {t(actionKey)} <ChevronRight className="w-3.5 h-3.5 ml-0.5" aria-hidden />
-                            </span>
+                            <Link to={r.url} className="inline-flex min-h-11 items-center text-xs font-medium text-fg-orange-muted hover:underline">
+                              {t(actionKey)} <ChevronRight className="w-3.5 h-3.5 ms-0.5 rtl:rotate-180" aria-hidden />
+                            </Link>
                           </div>
                           {Array.isArray(r.related) && r.related.length > 0 && (
                             <div className="mt-3 pt-3 border-t border-line-gray-800">
@@ -646,8 +664,7 @@ export default function DiscoverPage() {
                                   <Link
                                     key={rel.url}
                                     to={rel.url}
-                                    onClick={(e) => e.stopPropagation()}
-                                    className="text-xs text-fg-violet-strong hover:underline"
+                                    className="inline-flex min-h-11 items-center text-xs text-fg-violet-strong hover:underline"
                                   >
                                     {rel.title}
                                   </Link>
@@ -657,7 +674,7 @@ export default function DiscoverPage() {
                           )}
                         </div>
                       </div>
-                    </Link>
+                    </article>
                   </li>
                 );
               })}
@@ -666,7 +683,7 @@ export default function DiscoverPage() {
               <button
                 type="button"
                 onClick={() => load(offset + limit, true)}
-                className="mt-6 w-full py-3 rounded-xl border border-line-gray-600 text-sm text-fg-gray-strong hover:bg-surf-gray-800" data-track="ui.1fbc0342b4.4"
+                className="mt-6 w-full py-3 rounded-xl border border-line-gray-600 text-sm text-fg-gray-strong hover:bg-surf-gray-800" data-track="ui.1fbc0342b4.6"
               >
                 {t('discover.loadMore')}
               </button>

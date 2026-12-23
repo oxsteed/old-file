@@ -83,9 +83,9 @@ const CardSkeleton = () => (
         <div className="h-3 bg-surf-gray-800 rounded flex-1" />
         <div className="h-3 bg-surf-gray-800 rounded w-16" />
       </div>
-      <div className="flex gap-2 pt-2">
-        <button className="flex-1 h-9 bg-surf-gray-800 rounded-xl" disabled data-track="ui.038c715468.1" />
-        <button className="flex-1 h-9 bg-surf-gray-800 rounded-xl" disabled data-track="ui.038c715468.2" />
+      <div className="flex gap-2 pt-2" aria-hidden="true">
+        <div className="flex-1 h-9 bg-surf-gray-800 rounded-xl" />
+        <div className="flex-1 h-9 bg-surf-gray-800 rounded-xl" />
       </div>
     </div>
   </div>
@@ -110,7 +110,7 @@ const FilterDrawer = ({ open, onClose, children, activeCount }) => {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 flex flex-col" role="dialog" aria-modal="true" aria-label={t('marketplace.filters')}>
       <div className="absolute inset-0 bg-black/70" onClick={onClose} aria-hidden="true" />
       <div className="relative mt-auto bg-surf-gray-950 rounded-t-2xl flex flex-col max-h-[90vh] shadow-2xl">
         <div className="flex justify-center pt-3 pb-1 flex-shrink-0">
@@ -127,7 +127,7 @@ const FilterDrawer = ({ open, onClose, children, activeCount }) => {
           </h2>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-fg-gray-muted hover:text-fg-white hover:bg-surf-gray-800 transition-colors"
+            className="min-h-11 min-w-11 p-1.5 rounded-lg text-fg-gray-muted hover:text-fg-white hover:bg-surf-gray-800 transition-colors"
             aria-label={t('common.close')} data-track="ui.038c715468.3"
           >
             <X className="w-5 h-5" />
@@ -232,19 +232,6 @@ const DirectoryHero = ({ searchValue, onSearch }) => {
             />
           </div>
 
-          {/* Popular categories */}
-          <div className="mt-4 flex flex-wrap gap-2">
-            {PRODUCT_CATEGORIES.slice(0, 6).map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => onSearch(cat.id)}
-                className="px-3 py-1.5 bg-surf-gray-800 hover:bg-surf-gray-700 border border-line-gray-700 rounded-full text-xs text-fg-gray hover:text-fg-white transition-colors" data-track="ui.038c715468.6"
-              >
-                {marketplaceCategoryLabel(t, cat.id)}
-              </button>
-            ))}
-          </div>
         </div>
       </div>
     </div>
@@ -275,7 +262,7 @@ const SkillFilterStrip = ({ skills, selectedSkillId, onSelectSkill, showingRecom
               <button
                 type="button"
                 onClick={() => onSelectSkill('')}
-                className="text-sm text-fg-orange-muted hover:text-fg-orange transition-colors" data-track="ui.038c715468.7"
+                className="min-h-11 text-sm text-fg-orange-muted hover:text-fg-orange transition-colors" data-track="ui.038c715468.7"
               >
                 {t('marketplace.clearSkillFilter', { defaultValue: 'Clear skill filter' })}
               </button>
@@ -289,7 +276,7 @@ const SkillFilterStrip = ({ skills, selectedSkillId, onSelectSkill, showingRecom
                   key={skill.id}
                   type="button"
                   onClick={() => onSelectSkill(active ? '' : String(skill.skill_id))}
-                  className={`px-3 py-1.5 rounded-full text-sm border transition-colors ${
+                  className={`min-h-11 px-3 py-1.5 rounded-full text-sm border transition-colors ${
                     active
                       ? 'bg-orange-500/20 border-line-orange-500 text-fg-orange-strong'
                       : 'bg-surf-gray-800 border-line-gray-700 text-fg-gray hover:bg-surf-gray-700 hover:text-fg-white'
@@ -312,39 +299,20 @@ const FilterPanel = ({ selectedCategory, selectedMinPrice, selectedMaxPrice, onC
 
   return (
     <div className="space-y-6">
-      {/* Quick Filters */}
-      <div>
-        <h3 className="text-xs font-semibold text-fg-gray-muted uppercase tracking-widest mb-3">
-          {t('marketplace.quickFilters')}
-        </h3>
-        <div className="space-y-2">
-          <label className="flex items-center gap-3 cursor-pointer group">
-            <input type="checkbox" className="w-4 h-4 rounded border-line-gray-600 bg-surf-gray-800 accent-orange-500" data-track="ui.038c715468.9" />
-            <span className="text-sm text-fg-gray-muted group-hover:text-fg-gray">{t('marketplace.inStock')}</span>
-          </label>
-          <label className="flex items-center gap-3 cursor-pointer group">
-            <input type="checkbox" className="w-4 h-4 rounded border-line-gray-600 bg-surf-gray-800 accent-orange-500" data-track="ui.038c715468.10" />
-            <span className="text-sm text-fg-gray-muted group-hover:text-fg-gray">{t('marketplace.discounted')}</span>
-          </label>
-          <label className="flex items-center gap-3 cursor-pointer group">
-            <input type="checkbox" className="w-4 h-4 rounded border-line-gray-600 bg-surf-gray-800 accent-orange-500" data-track="ui.038c715468.11" />
-            <span className="text-sm text-fg-gray-muted group-hover:text-fg-gray">{t('marketplace.onSale')}</span>
-          </label>
-        </div>
-      </div>
-
-      {/* Category Checkboxes */}
+      {/* Category (single-select radio: one category at a time) */}
       <div>
         <h3 className="text-xs font-semibold text-fg-gray-muted uppercase tracking-widest mb-3">
           {t('marketplace.category')}
         </h3>
         <div className="space-y-2 max-h-48 overflow-y-auto">
           {PRODUCT_CATEGORIES.map((cat) => (
-            <label key={cat.id} className="flex items-center gap-3 cursor-pointer group">
+            <label key={cat.id} className="flex min-h-11 items-center gap-3 cursor-pointer group">
               <input
-                type="checkbox"
+                type="radio"
+                name="marketplace-category"
                 checked={selectedCategory === cat.id}
-                onChange={(e) => onCategoryChange(e.target.checked ? cat.id : '')}
+                onChange={() => onCategoryChange(selectedCategory === cat.id ? '' : cat.id)}
+                onClick={() => { if (selectedCategory === cat.id) onCategoryChange(''); }}
                 className="w-4 h-4 rounded border-line-gray-600 bg-surf-gray-800 accent-orange-500" data-track="ui.038c715468.12"
               />
               <span className="text-sm text-fg-gray-muted group-hover:text-fg-gray">{marketplaceCategoryLabel(t, cat.id)}</span>
@@ -402,19 +370,21 @@ const FilterPanel = ({ selectedCategory, selectedMinPrice, selectedMaxPrice, onC
 };
 
 // ── Empty state ───────────────────────────────────────────────────────────────
-const EmptyState = ({ onReset }) => {
+const EmptyState = ({ onReset, hasFilters }) => {
   const { t } = useTranslation();
   return (
     <div className="text-center py-16">
       <ShoppingCart className="w-12 h-12 text-fg-gray mx-auto mb-4" />
       <h3 className="text-xl font-semibold text-fg-white mb-2">{t('marketplace.noProducts')}</h3>
-      <p className="text-fg-gray-muted mb-6">{t('marketplace.tryDifferentFilters')}</p>
-      <button
-        onClick={onReset}
-        className="px-6 py-2.5 rounded-xl bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-medium text-sm transition-colors" data-track="ui.038c715468.13"
-      >
-        {t('marketplace.clearAll')}
-      </button>
+      <p className="text-fg-gray-muted mb-6">{t(hasFilters ? 'marketplace.tryDifferentFilters' : 'marketplace.noProductsYet')}</p>
+      {hasFilters && (
+        <button
+          onClick={onReset}
+          className="px-6 py-2.5 rounded-xl bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-medium text-sm transition-colors" data-track="ui.038c715468.13"
+        >
+          {t('marketplace.clearAll')}
+        </button>
+      )}
     </div>
   );
 };
@@ -504,7 +474,7 @@ export default function ProductMarketplacePage() {
   const shouldUseSearch = trimmedSearchQuery.length >= 2;
 
   // Infinite scroll products
-  const { data, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage } = useInfiniteQuery({
+  const { data, isLoading, isError, refetch, isFetchingNextPage, hasNextPage, fetchNextPage } = useInfiniteQuery({
     queryKey: ['products', trimmedSearchQuery, selectedCategory, selectedMinPrice, selectedMaxPrice, selectedSkillId, sortBy, shouldUseRecommended],
     queryFn: async ({ pageParam = 1 }) => {
       const minPrice = selectedMinPrice ? Number(selectedMinPrice) : null;
@@ -681,15 +651,26 @@ export default function ProductMarketplacePage() {
             {/* Group 1, item 32: customer DIY kit picker. */}
             <DiyKitPicker signedIn={!!user} />
 
+            {isError && allProducts.length > 0 && (
+              <div className="flex flex-wrap items-center gap-3" role="alert">
+                <p className="text-sm text-fg-red-muted">{t('marketplace.loadError')}</p>
+                <button type="button" onClick={() => refetch()} className="min-h-11 px-4 py-2 rounded-xl border border-line-gray-700 text-sm text-fg-gray-strong" data-track="ui.038c715468.17">{t('common.retry')}</button>
+              </div>
+            )}
             {/* Grid */}
-            {isLoading && allProducts.length === 0 ? (
+            {isError && allProducts.length === 0 ? (
+              <div className="text-center py-16" role="alert">
+                <p className="text-fg-gray-muted mb-6">{t('marketplace.loadError')}</p>
+                <button type="button" onClick={() => refetch()} className="min-h-11 px-6 py-2.5 rounded-xl bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-medium text-sm transition-colors" data-track="ui.038c715468.18">{t('common.retry')}</button>
+              </div>
+            ) : isLoading && allProducts.length === 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5" aria-busy="true">
                 {Array.from({ length: PAGE_SIZE }).map((_, i) => (
                   <CardSkeleton key={i} />
                 ))}
               </div>
             ) : allProducts.length === 0 ? (
-              <EmptyState onReset={handleClearAllFilters} />
+              <EmptyState onReset={handleClearAllFilters} hasFilters={activeFilterCount > 0} />
             ) : (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5" role="list">
@@ -725,11 +706,12 @@ export default function ProductMarketplacePage() {
 
       {/* Create Cart Modal */}
       {showNewCartModal && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70">
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70" role="dialog" aria-modal="true" aria-label={t('marketplace.createNewCart')}>
           <div className="bg-surf-gray-950 border border-line-gray-800 rounded-2xl shadow-2xl p-6 max-w-sm w-full mx-4">
             <h2 className="text-xl font-bold text-fg-white mb-4">{t('marketplace.createNewCart')}</h2>
             <input
               type="text"
+              aria-label={t('marketplace.cartNamePlaceholder')}
               placeholder={t('marketplace.cartNamePlaceholder')}
               value={newCartName}
               onChange={(e) => setNewCartName(e.target.value)}

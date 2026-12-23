@@ -14,7 +14,7 @@
 .pricing-page__brand { max-width: 180px; margin-bottom: 24px; }
 .pricing-page__tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 28px 0; }
 .pricing-page__tabs button {
-  padding: 10px 16px; border-radius: 999px; cursor: pointer;
+  min-height: 44px; padding: 10px 16px; border-radius: 999px; cursor: pointer;
   background: var(--pricing-surface); color: var(--pricing-ink);
   border: 1px solid var(--pricing-border);
 }
@@ -36,7 +36,7 @@
 }
 .pricing-page__calc label { display: block; margin: 12px 0; }
 .pricing-page__calc input, .pricing-page__calc select {
-  width: 100%; padding: 14px; border-radius: 12px; border: 0; margin-top: 6px;
+  width: 100%; min-height: 44px; font-size: 1rem; padding: 14px; border-radius: 12px; border: 0; margin-top: 6px;
   background: var(--pricing-surface); color: var(--pricing-ink);
 }
 .pricing-page__row {
@@ -49,3 +49,6 @@
   .pricing-page { padding: 32px 16px; }
   .pricing-page__grid, .pricing-page__calc { grid-template-columns: 1fr; }
 }
+
+.pricing-page__error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.pricing-page__error button { min-height: 44px; padding: 10px 16px; border-radius: 999px; cursor: pointer; background: var(--color-action); color: var(--color-on-action); border: 1px solid var(--color-action); font-weight: 700; }
