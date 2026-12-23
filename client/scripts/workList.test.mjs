@@ -51,3 +51,26 @@ test('work list and parts rail strings exist in all five locales', () => {
     }
   }
 });
+
+// D-3201: shared cart reuses the rail; invented flat tax deleted from
+// both carts; empty shared cart offers no approve action; page waits
+// use the animated logo state, not a generic spinner.
+test('shared cart reuses the shared rail, invented tax deleted', () => {
+  const page = read('src/pages/SharedCartPage.jsx');
+  assert.match(page, /from '..\/components\/workList\/WorkList'/);
+  assert.match(page, /partsList\.taxUnknown/);
+  assert.match(page, /unknown: true/);
+  assert.match(page, /items\.length === 0/);
+  assert.match(page, /PageLoadingState/);
+  assert.doesNotMatch(page, /scp-page-item|scp-page-summary|scp-page-spinner/);
+  assert.doesNotMatch(page, /\* 0\.1/);
+  const css = read('src/styles/SharedCartPage.css');
+  assert.doesNotMatch(css, /scp-page-item|scp-page-summary|scp-page-spinner/);
+  const hook = read('src/hooks/useShoppingCart.js');
+  assert.doesNotMatch(hook, /\* 0\.1/);
+  assert.match(hook, /tax: null/);
+  const cart = read('src/pages/ShoppingCartPage.jsx');
+  assert.match(cart, /partsList\.taxUnknown/);
+  assert.match(cart, /PageLoadingState/);
+  assert.doesNotMatch(cart, /scp-spinner/);
+});

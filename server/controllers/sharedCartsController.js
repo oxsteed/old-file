@@ -356,7 +356,8 @@ const viewSharedCart = async (req, res) => {
       `SELECT json_build_object(
           'id', c.id, 'name', c.name, 'description', c.description,
           'status', c.status, 'subtotalCents', c.subtotal_cents,
-          'taxCents', c.tax_cents, 'totalCents', c.total_cents
+          'taxCents', c.tax_cents, 'totalCents', c.total_cents,
+          'currency', c.currency
         ) AS cart
          FROM shopping_carts c WHERE c.id = $1`,
       [sharedCart.cart_id]

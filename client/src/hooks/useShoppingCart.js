@@ -159,23 +159,16 @@ export const useShoppingCart = (cartId) => {
     [cartId]
   );
 
-  // Calculate totals
+  // D-3201: only the subtotal is known before checkout. Tax depends on
+  // the funding source and delivery jurisdiction and is computed by the
+  // checkout tax engine, so it stays unknown here; the invented flat
+  // 10% tax and the total built on it are deleted.
   const calculateTotals = useCallback(() => {
     const subtotal = items.reduce((sum, item) => {
       return sum + (item.unit_price_cents || 0) * item.quantity;
     }, 0);
 
-    const tax = Math.round(subtotal * 0.1); // Simplified 10% tax
-    const total = subtotal + tax;
-
-    return {
-      subtotal,
-      tax,
-      total,
-      subtotalFormatted: (subtotal / 100).toFixed(2),
-      taxFormatted: (tax / 100).toFixed(2),
-      totalFormatted: (total / 100).toFixed(2),
-    };
+    return { subtotal, tax: null, total: null };
   }, [items]);
 
   return {
