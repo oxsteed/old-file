@@ -1418,7 +1418,7 @@ export default function OxsteedCreditPage() {
                     <button type="button" className="ox-credit-menu-backdrop" aria-label={t('redesign.closeMenu')} onClick={() => setMenuOpen(false)} />
                     <div className="ox-credit-menu" role="menu">
                       <Link role="menuitem" to="/wallet" onClick={() => setMenuOpen(false)}><ArrowDownLeft size={16} aria-hidden="true" /> {t('backToWallet')}</Link>
-                      <button type="button" role="menuitem" onClick={() => openDrawer('statements')}><Receipt size={16} aria-hidden="true" /> {t('statements.link', { defaultValue: 'Statements' })}</button>
+                      <button type="button" role="menuitem" onClick={() => openDrawer('statements')}><Receipt size={16} aria-hidden="true" /> {t('statements.link')}</button>
                       <button type="button" role="menuitem" onClick={() => openDrawer('account')}><WalletCards size={16} aria-hidden="true" /> {t('redesign.cardsAndAccount')}</button>
                       <Link role="menuitem" to="/credit/apply" onClick={() => setMenuOpen(false)}><ArrowUpRight size={16} aria-hidden="true" /> {t('creditApplyTitle')}</Link>
                     </div>

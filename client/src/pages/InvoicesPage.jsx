@@ -244,7 +244,7 @@ export default function InvoicesPage() {
                 <h2>{t('invoices.activityTitle')}</h2>
                 <p>{t('invoices.activityDescription')}</p>
               </div>
-              <span>{t('invoices.recordCount', { count: invoices.length, defaultValue: '{{count}} record' })}</span>
+              <span>{t('invoices.recordCount', { count: invoices.length })}</span>
             </div>
 
             <div className="invoices-table">
