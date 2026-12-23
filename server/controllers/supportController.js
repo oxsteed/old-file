@@ -296,7 +296,20 @@ exports.getSupportAreas = async (req, res) => {
  */
 exports.submitSupportRequest = async (req, res, next) => {
   try {
-    const { name, email, subject, message, category = 'general', priority = 'normal', sender_language = 'en' } = req.body;
+    const { name: suppliedName, email: suppliedEmail, subject, message, category = 'general', priority = 'normal', sender_language = 'en' } = req.body;
+    // D-2942: a signed-in session is the identity. Name and email come
+    // from the account, never from client-supplied fields, so a ticket
+    // linked to one person cannot carry another person's contact
+    // details (or be filed as them from a shared device). Guests type
+    // their own and stay unlinked (ADM-033 below).
+    const sessionName = req.user
+      ? [req.user.first_name, req.user.last_name].filter(Boolean).join(' ').trim()
+      : '';
+    const name = req.user ? (sessionName || suppliedName) : suppliedName;
+    const email = req.user ? (req.user.email || suppliedEmail) : suppliedEmail;
+    if (typeof name !== 'string' || typeof email !== 'string') {
+      throw new AppError('Validation failed', 400, 'validation_failed', { name: 'Name is required', email: 'Email is required' });
+    }
     const jobId = req.body?.job_id || req.body?.jobId || null;
     const clientRequestId = req.get('Idempotency-Key')
       || req.body.clientRequestId
@@ -438,6 +451,20 @@ exports.submitSupportRequest = async (req, res, next) => {
       );
       ticket = replay.rows[0];
       if (!ticket) throw new AppError('Support request retry could not be recovered', 409, 'support_request_retry_failed');
+      // D-2944: an idempotency key only replays for its owner. The
+      // same key under a different account, or a guest ticket claimed
+      // with a different email, is a conflict and leaks no ticket
+      // number to the wrong person.
+      const replayOwned = ticket.user_id
+        ? Boolean(req.user?.id) && String(ticket.user_id) === String(req.user.id)
+        : !req.user?.id && String(ticket.email || '').toLowerCase() === email.trim().toLowerCase();
+      if (!replayOwned) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          error: 'This support request could not be retried. Please send it again.',
+          code: 'support_request_conflict',
+        });
+      }
       await client.query('COMMIT');
       return res.status(200).json({
         ticket_id: ticket.id,

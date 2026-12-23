@@ -61,9 +61,14 @@ describe('support hub areas', () => {
     expect(app).toContain('<SupportHubPage />');
     expect(app).not.toContain('Navigate to="/support/escalation"');
     const hub = read('client/src/pages/SupportHubPage.jsx');
-    expect(hub).toContain("api.get('/support/areas')");
-    expect(hub).toContain("api.post('/support/request'");
-    expect(hub).toContain('area: selected');
+    // D-2941: one shared form for hub and chat-unavailable; the
+    // hub's private copy is deleted.
+    expect(hub).toContain('<SupportTicketForm');
+    expect(hub).not.toContain("api.post('/support/request'");
+    const form = read('client/src/components/support/SupportTicketForm.jsx');
+    expect(form).toContain("api.get('/support/areas')");
+    expect(form).toContain("api.post('/support/request'");
+    expect(form).toContain('area: selected');
     const ctrl = read('server/controllers/supportController.js');
     expect(ctrl).toContain('supportAreaById(req.body.area)');
     expect(ctrl).toContain('supportSlaHours(safeCategory, safePriority)');

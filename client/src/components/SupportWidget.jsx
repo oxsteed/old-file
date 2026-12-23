@@ -6,6 +6,8 @@ import SpeechToTextInput from './SpeechToTextInput';
 import SessionRecoveryPanel from './SessionRecoveryPanel';
 import WritingAssistant from './writing/WritingAssistant';
 import SupportLauncher from './SupportLauncher';
+import SupportTicketForm from './support/SupportTicketForm';
+import { buildSupportTicketPrefill } from './support/supportTicketState';
 import { useCapabilities } from '../hooks/useCapabilities';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAuth } from '../context/AuthContext';
@@ -1569,7 +1571,8 @@ function markProactiveDismissed() {
 export default function SupportWidget({initialRequest, variant = 'panel'}) {
   const isPage = variant === 'page';
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
   const isMediaPage = /^\/media(?:\/|$)/.test(pathname);
   const { t } = useTranslation();
   const { isAvailable, loading } = useCapabilities();
@@ -1577,39 +1580,99 @@ export default function SupportWidget({initialRequest, variant = 'panel'}) {
   // Mobile/PWA M8: the no-AI fallback FAB shares the 1024px breakpoint, so
   // it is green below 1024px and dark above, like the main FAB.
   const isMobile = useIsMobile();
+  const scope = chatStorageScope(user);
+  const identityKnown = !authLoading && (Boolean(user) || !verificationUnavailable);
+  // D-2940: once the unavailable ticket form is on the page it stays
+  // until the person leaves, so a capability recovery mid-typing
+  // never swaps the surface and erases the ticket being written.
+  const unavailableLatchedRef = useRef(false);
+  if (isPage && identityKnown && !loading && !isAvailable('aiSupport')) unavailableLatchedRef.current = true;
 
-  useEffect(() => { if (initialRequest && !loading && !isAvailable('aiSupport')) navigate('/support'); }, [initialRequest, loading, isAvailable, navigate]);
+  useEffect(() => { if (!isPage && initialRequest && !loading && !isAvailable('aiSupport')) navigate('/support'); }, [isPage, initialRequest, loading, isAvailable, navigate]);
 
-  if (loading) return null;
-  if (!isAvailable('aiSupport')) {
-    // AI unavailable: no AI surface on either variant. The full page offers
-    // the human path in page form instead of a floating button.
-    if (isPage) {
-      return (
-        <div className="flex justify-center w-full h-dvh bg-surf-gray-950">
-          <div className="w-full max-w-[760px] h-full bg-surf-gray-900 sm:border-x border-line-gray-800 flex flex-col items-center justify-center gap-4 px-6 text-center">
-            <button
-              type="button"
-              onClick={() => navigate(supportChatBackTarget(location.state))}
-              className="px-3 py-1.5 rounded-full border border-line-orange-500/85 bg-orange-500/10 text-fg-orange-muted text-xs font-semibold transition hover:bg-orange-500/20 active:scale-95"
-            >
-              {t('supportWidget.backFromFullPage')}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/support/escalation')}
-              className="px-5 py-3 min-h-[44px] rounded-full bg-action hover:bg-action-hover text-on-action text-sm font-semibold transition active:scale-95"
-            >
-              {t('supportWidget.talkToHuman')}
-            </button>
-          </div>
+  // D-2942: once identity is known, drop the unscoped legacy history
+  // and, when signed in, the guest bucket, on every variant. The
+  // unavailable page reads prefill only from this scope afterwards.
+  useEffect(() => { if (identityKnown) pruneSupportChatStorage(scope); }, [identityKnown, scope]);
+
+  // D-2940: the full page is never empty. Loading, session recovery,
+  // and chat-unavailable all render the same page shell with Back,
+  // the support title, and a body that says what is happening and
+  // what can be completed. The old dead end (Back and an unexplained
+  // OxSteed Support button, or a blank page while loading) is deleted.
+  const pageShell = (body) => (
+    <div className="flex justify-center w-full min-h-dvh bg-surf-gray-950">
+      <div className="w-full max-w-[760px] min-h-dvh bg-surf-gray-900 sm:border-x border-line-gray-800 flex flex-col">
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-line-gray-800">
+          <button
+            type="button"
+            onClick={() => navigate(supportChatBackTarget(location.state), { state: { supportDraft: location.state?.supportDraft } })}
+            className="flex min-h-[44px] items-center gap-1.5 flex-shrink-0 px-3 py-1.5 rounded-full border border-line-orange-500/85 bg-orange-500/10 text-fg-orange-muted text-xs font-semibold transition hover:bg-orange-500/20 active:scale-95"
+            data-track-private
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="rtl:-scale-x-100" aria-hidden="true">
+              <polyline points="15 18 9 12 15 6"/>
+            </svg>
+            {t('supportWidget.backFromFullPage')}
+          </button>
+          <h1 className="font-semibold text-fg-white text-sm truncate">{t('supportWidget.talkToHuman')}</h1>
         </div>
+        <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">{body}</div>
+      </div>
+    </div>
+  );
+
+  // D-2767/D-2942: verification unavailable is not guest, and it is
+  // decided before chat availability. The full page recovers in
+  // place; the floating panel stays hidden rather than opening a
+  // guest-scoped history or ticket for a possibly signed-in person.
+  if (!user && verificationUnavailable) {
+    return isPage ? pageShell(<SessionRecoveryPanel />) : null;
+  }
+
+  // Wait for capability and auth truth so history, prefill, and
+  // ticket identity are never read from or written to the wrong
+  // person's scope. The page shows an honest loading state; the
+  // panel simply has not appeared yet.
+  if (loading || authLoading) {
+    if (!isPage) return null;
+    return pageShell(
+      <div role="status" aria-busy="true">
+        <p className="text-sm text-fg-gray">{t('support.hub.loading')}</p>
+        <div className="mt-6 space-y-3" aria-hidden="true">
+          <div className="h-11 rounded-2xl bg-surf-gray-800" />
+          <div className="h-11 rounded-2xl bg-surf-gray-800" />
+          <div className="h-32 rounded-2xl bg-surf-gray-800" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAvailable('aiSupport') || unavailableLatchedRef.current) {
+    // Chat unavailable: no chat surface and no mention of it on
+    // either variant (AI visibility rule). The full page is the
+    // support hub ticket form in place, prefilled with this
+    // person's own scoped words and draft; the panel goes to the
+    // hub, the one support entry, instead of a second door.
+    if (isPage) {
+      const prefill = buildSupportTicketPrefill(
+        loadHistory(chatHistoryKey(scope)) || [],
+        location.state?.supportDraft,
+      );
+      return pageShell(
+        <>
+          <h2 className="text-xl font-bold text-fg-white">{t('support.hub.chatUnavailableTitle')}</h2>
+          <p className="mt-2 text-sm text-fg-gray">{t('support.hub.chatUnavailableBody')}</p>
+          <div className="mt-6">
+            <SupportTicketForm key={scope} user={user} initialMessage={prefill} idPrefix="support-chat" />
+          </div>
+        </>
       );
     }
     return (
       <SupportLauncher
         type="button"
-        onClick={() => navigate('/support/escalation')}
+        onClick={() => navigate('/support')}
         className={`${isMediaPage ? 'media-support-launcher ' : ''}support-contact-fab fixed bottom-[4.75rem] lg:bottom-5 end-5 z-40 rounded-full ${isMobile ? 'bg-solid-green hover:bg-solid-green-hover text-on-solid' : 'bg-surf-gray-900 hover:bg-surf-gray-950 text-fg-white'} px-4 py-3 min-h-[44px] text-sm font-semibold shadow-xl transition`}
         aria-label={t('supportWidget.talkToHuman')}
       >
@@ -1618,17 +1681,6 @@ export default function SupportWidget({initialRequest, variant = 'panel'}) {
     );
   }
 
-  // Wait for auth so history is never read from or written to the wrong
-  // user's key. Keying by scope remounts the widget on login/logout.
-  if (authLoading) return null;
-  // D-2767: verification unavailable is not guest. The full page recovers
-  // in place; the floating panel stays hidden rather than opening a
-  // guest-scoped history for a possibly signed-in person.
-  if (!user && verificationUnavailable) {
-    return isPage
-      ? <div className="min-h-screen p-6"><SessionRecoveryPanel /></div>
-      : null;
-  }
-  const scope = chatStorageScope(user);
+  // Keying by scope remounts the widget on login/logout.
   return <AISupportWidget key={scope} storageScope={scope} initialRequest={initialRequest} signedIn={Boolean(user)} variant={variant} />;
 }

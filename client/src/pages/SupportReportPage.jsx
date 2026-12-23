@@ -5,6 +5,7 @@ import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
+import { supportTicketIdentity } from '../components/support/supportTicketState';
 import './FooterMissingPages.css';
 
 // D-1789: posts the exact submitSupportRequest shape
@@ -20,8 +21,11 @@ const PRIORITIES = ['low', 'normal', 'high', 'urgent'];
 export default function SupportReportPage() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
-  const [name, setName] = useState(user ? `${user.first_name || ''} ${user.last_name || ''}`.trim() : '');
-  const [email, setEmail] = useState(user?.email || '');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  // D-2942: signed-in identity is the session, locked here and
+  // enforced on the server; only guests type name and email.
+  const identity = supportTicketIdentity(user);
   const [subject, setSubject] = useState('');
   const [category, setCategory] = useState('general');
   const [priority, setPriority] = useState('normal');
@@ -37,8 +41,8 @@ export default function SupportReportPage() {
     setSubmitting(true);
     try {
       const { data } = await api.post('/support/request', {
-        name: name.trim(),
-        email: email.trim(),
+        name: identity.signedIn ? identity.name : name.trim(),
+        email: identity.signedIn ? identity.email : email.trim(),
         subject: subject.trim(),
         message: message.trim(),
         category,
@@ -87,11 +91,11 @@ export default function SupportReportPage() {
                 <div className="fm-field-row fm-field-row-2">
                   <div className="fm-field">
                     <label htmlFor="support-report-name">{t('supportReport.name')}</label>
-                    <input id="support-report-name" type="text" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} />
+                    <input id="support-report-name" type="text" autoComplete="name" required readOnly={identity.signedIn} value={identity.signedIn ? identity.name : name} onChange={(e) => setName(e.target.value)} />
                   </div>
                   <div className="fm-field">
                     <label htmlFor="support-report-email">{t('supportReport.email')}</label>
-                    <input id="support-report-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+                    <input id="support-report-email" type="email" autoComplete="email" required readOnly={identity.signedIn} value={identity.signedIn ? identity.email : email} onChange={(e) => setEmail(e.target.value)} />
                   </div>
                 </div>
                 <div className="fm-field">

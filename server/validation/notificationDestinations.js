@@ -63,7 +63,6 @@ const LEGACY_NOTIFICATION_DESTINATIONS = {
   '/settings/payouts': '/helper/payouts',
   '/settings/security': '/settings?tab=security',
   '/signup': '/join',
-  '/support/my-tickets': '/support/escalation',
   '/become-helper': '/join?mode=helper',
   '/business/launch': '/business-hub',
   '/helper/profile': '/helper/profile/edit',
