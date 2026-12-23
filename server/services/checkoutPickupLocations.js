@@ -17,7 +17,7 @@ function buildPickupLocations(items) {
       const name = clean(item.pickup_business_name);
       bySeller.set(key, {
         sellerBusinessId: item.source_business_id ?? null,
-        known: Boolean(name && address.street && address.city),
+        known: Boolean(item.source_business_id != null && name && address.street && address.city),
         name, address,
         phone: clean(item.pickup_phone),
         hours: Array.isArray(item.pickup_hours) ? item.pickup_hours : [],

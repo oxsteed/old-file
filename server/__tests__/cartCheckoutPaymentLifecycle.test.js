@@ -28,11 +28,13 @@ test('cancels an orphaned marketplace intent and order when transaction recordin
       .mockResolvedValueOnce({ rows: [{
         product_id: 'product-1', price_cents: 2500, quantity: 1, quantity_available: 3,
         is_active: true, is_available: true,
-        affiliate_url: null, business_product_id: null, source_business_id: null,
+        affiliate_url: null, business_product_id: null, source_business_id: 7, pickup_business_name: 'All Car', pickup_street: '1525 E Home Rd', pickup_city: 'Springfield', pickup_state: 'OH', pickup_zip: '45503', pickup_country: 'US', pickup_phone: null, pickup_hours: [],
       }] }) // items
       .mockResolvedValueOnce({ rows: [] }) // bonus config (slice D quote)
       .mockResolvedValueOnce({ rows: [{ vested: 0, pending: 0 }] }) // bonus balance lots
       .mockResolvedValueOnce({ rows: [] }) // bonus account
+      .mockResolvedValueOnce({ rows: [] }) // main Credit balance (D-3166)
+      .mockResolvedValueOnce({ rows: [{ related: true }] }) // cashback related-party check
       .mockResolvedValueOnce({ rows: [] }) // advisory lock
       .mockResolvedValueOnce({ rows: [] }) // reusable pending order
       .mockResolvedValueOnce({ rows: [{ id: 77, cart_id: 'cart-1', status: 'pending' }] }) // order
@@ -71,11 +73,13 @@ test('fails closed and cancels the order when Stripe omits the client secret', a
       .mockResolvedValueOnce({ rows: [{
         product_id: 'product-1', price_cents: 2500, quantity: 1, quantity_available: 3,
         is_active: true, is_available: true,
-        affiliate_url: null, business_product_id: null, source_business_id: null,
+        affiliate_url: null, business_product_id: null, source_business_id: 7, pickup_business_name: 'All Car', pickup_street: '1525 E Home Rd', pickup_city: 'Springfield', pickup_state: 'OH', pickup_zip: '45503', pickup_country: 'US', pickup_phone: null, pickup_hours: [],
       }] }) // items
       .mockResolvedValueOnce({ rows: [] }) // bonus config (slice D quote)
       .mockResolvedValueOnce({ rows: [{ vested: 0, pending: 0 }] }) // bonus balance lots
       .mockResolvedValueOnce({ rows: [] }) // bonus account
+      .mockResolvedValueOnce({ rows: [] }) // main Credit balance (D-3166)
+      .mockResolvedValueOnce({ rows: [{ related: true }] }) // cashback related-party check
       .mockResolvedValueOnce({ rows: [] }) // advisory lock
       .mockResolvedValueOnce({ rows: [] }) // reusable pending order
       .mockResolvedValueOnce({ rows: [{ id: 78, cart_id: 'cart-1', status: 'pending' }] }) // order
@@ -114,11 +118,13 @@ test('rejects a reusable marketplace payment row without a client secret', async
       .mockResolvedValueOnce({ rows: [{
         product_id: 'product-1', price_cents: 2500, quantity: 1, quantity_available: 3,
         is_active: true, is_available: true,
-        affiliate_url: null, business_product_id: null, source_business_id: null,
+        affiliate_url: null, business_product_id: null, source_business_id: 7, pickup_business_name: 'All Car', pickup_street: '1525 E Home Rd', pickup_city: 'Springfield', pickup_state: 'OH', pickup_zip: '45503', pickup_country: 'US', pickup_phone: null, pickup_hours: [],
       }] }) // items
       .mockResolvedValueOnce({ rows: [] }) // bonus config (slice D quote)
       .mockResolvedValueOnce({ rows: [{ vested: 0, pending: 0 }] }) // bonus balance lots
       .mockResolvedValueOnce({ rows: [] }) // bonus account
+      .mockResolvedValueOnce({ rows: [] }) // main Credit balance (D-3166)
+      .mockResolvedValueOnce({ rows: [{ related: true }] }) // cashback related-party check
       .mockResolvedValueOnce({ rows: [] }) // advisory lock
       .mockResolvedValueOnce({ rows: [{ id: 79, payment_intent_id: 'pi-replay', client_secret: null }] }) // reusable order
       .mockResolvedValueOnce({ rows: [] }) // retire transaction
@@ -151,11 +157,13 @@ test('snapshots the cart-helper referrer program onto the order line at checkout
     .mockResolvedValueOnce({ rows: [{
       product_id: 'product-1', price_cents: 2500, quantity: 1, quantity_available: 3,
       is_active: true, is_available: true, source: 'homedepot',
-      affiliate_url: 'https://homedepot.example/widget', business_product_id: null, source_business_id: null,
+      affiliate_url: 'https://homedepot.example/widget', business_product_id: null, source_business_id: 7, pickup_business_name: 'All Car', pickup_street: '1525 E Home Rd', pickup_city: 'Springfield', pickup_state: 'OH', pickup_zip: '45503', pickup_country: 'US', pickup_phone: null, pickup_hours: [],
     }] }) // items
     .mockResolvedValueOnce({ rows: [] }) // bonus config (slice D quote)
     .mockResolvedValueOnce({ rows: [{ vested: 0, pending: 0 }] }) // bonus balance lots
     .mockResolvedValueOnce({ rows: [] }) // bonus account
+      .mockResolvedValueOnce({ rows: [] }) // main Credit balance (D-3166)
+      .mockResolvedValueOnce({ rows: [{ related: true }] }) // cashback related-party check
     .mockResolvedValueOnce({ rows: [] }) // advisory lock
     .mockResolvedValueOnce({ rows: [] }) // reusable pending order
     .mockResolvedValueOnce({ rows: [{ id: 80, cart_id: 'cart-1', status: 'pending' }] }) // order
@@ -188,11 +196,13 @@ test('snapshots NULL when no referrer attribution exists', async () => {
     .mockResolvedValueOnce({ rows: [{
       product_id: 'product-1', price_cents: 2500, quantity: 1, quantity_available: 3,
       is_active: true, is_available: true, source: 'homedepot',
-      affiliate_url: 'https://homedepot.example/widget', business_product_id: null, source_business_id: null,
+      affiliate_url: 'https://homedepot.example/widget', business_product_id: null, source_business_id: 7, pickup_business_name: 'All Car', pickup_street: '1525 E Home Rd', pickup_city: 'Springfield', pickup_state: 'OH', pickup_zip: '45503', pickup_country: 'US', pickup_phone: null, pickup_hours: [],
     }] }) // items
     .mockResolvedValueOnce({ rows: [] }) // bonus config (slice D quote)
     .mockResolvedValueOnce({ rows: [{ vested: 0, pending: 0 }] }) // bonus balance lots
     .mockResolvedValueOnce({ rows: [] }) // bonus account
+      .mockResolvedValueOnce({ rows: [] }) // main Credit balance (D-3166)
+      .mockResolvedValueOnce({ rows: [{ related: true }] }) // cashback related-party check
     .mockResolvedValueOnce({ rows: [] }) // advisory lock
     .mockResolvedValueOnce({ rows: [] }) // reusable pending order
     .mockResolvedValueOnce({ rows: [{ id: 81, cart_id: 'cart-1', status: 'pending' }] }) // order
