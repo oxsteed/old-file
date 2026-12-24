@@ -105,6 +105,11 @@ async function sweepSupportTicketSla(db) {
         AND escalated_at IS NULL
         AND sla_due_at IS NOT NULL
         AND sla_due_at <= NOW()
+        AND NOT EXISTS (
+          SELECT 1 FROM support_conversations sc
+           WHERE sc.support_ticket_id = support_tickets.id
+             AND sc.status IN ('resolved', 'closed')
+        )
       ORDER BY sla_due_at ASC
       LIMIT $1`,
     [BATCH_SIZE]
@@ -157,6 +162,11 @@ async function sweepSupportTicketSla(db) {
         AND escalated_at IS NOT NULL
         AND sla_due_at IS NOT NULL
         AND sla_due_at <= NOW()
+        AND NOT EXISTS (
+          SELECT 1 FROM support_conversations sc
+           WHERE sc.support_ticket_id = support_tickets.id
+             AND sc.status IN ('resolved', 'closed')
+        )
         AND COALESCE(
           (metadata->>'sla_last_reescalated_at')::timestamptz,
           (metadata->>'sla_escalated_at')::timestamptz,
