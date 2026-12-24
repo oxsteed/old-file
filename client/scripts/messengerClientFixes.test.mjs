@@ -121,8 +121,11 @@ test('customer, helper, and business workspaces render without state initializat
         embedded: scenario.embedded,
       }));
       assert.match(html, /messages-workspace/, `${scenario.pathname}, connected=${connected}`);
-      // v2 shell: search is a closed door by default, opened from the title row.
-      assert.match(html, /msg-list-search-btn/);
+      if (scenario.embedded) assert.match(html, /msg-list-search-btn/);
+      else {
+        assert.doesNotMatch(html, /msg-list-search-btn/);
+        assert.match(html, /msg-inbox-search-row/);
+      }
       if (scenario.conversationId) assert.match(html, /data-thread="conversation"/);
       if (scenario.inquiryId) assert.match(html, /data-thread="guest"/);
     }

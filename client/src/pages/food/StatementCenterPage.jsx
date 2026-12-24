@@ -171,6 +171,9 @@ export default function StatementCenterPage() {
                                 <span className="statement-center-account-name">
                                   <strong><bdi>{accountLabel(item)}</bdi></strong>
                                   <span>{item.records.map(value => text(`record_${value.product}`)).join(' · ')}</span>
+                                  {item.records.filter(value => value.freshness && value.freshness.state !== 'none').map(value => (
+                                    <span key={value.key}>{freshnessText(value.freshness)}</span>
+                                  ))}
                                 </span>
                               </span>
                               <span className="statement-center-account-footer">

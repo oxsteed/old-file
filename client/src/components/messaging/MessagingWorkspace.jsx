@@ -206,7 +206,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const [detailsOpen, setDetailsOpen] = useState(() => {
     try { return localStorage.getItem(`oxs:msg-details-open:${shellUserKey}`) === 'on'; } catch { return false; }
   });
-  const [wideInbox, setWideInbox] = useState(() => Boolean(window.matchMedia?.('(min-width: 1280px)').matches));
+  const [wideInbox, setWideInbox] = useState(() => typeof window !== 'undefined'
+    && Boolean(window.matchMedia?.('(min-width: 1280px)').matches));
   useEffect(() => {
     const media = window.matchMedia?.('(min-width: 1280px)');
     if (!media) return undefined;
