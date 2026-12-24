@@ -1718,7 +1718,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       {embedded ? (
         <div className="messages-embedded-workspace">{workspaceContent}</div>
       ) : (
-        <PageShell>{workspaceContent}</PageShell>
+        <PageShell hideFooter>{workspaceContent}</PageShell>
       )}
       <MessageToast toasts={messageToasts} onReply={replyToMessageToast} onDismiss={dismissMessageToast} />
     </>
