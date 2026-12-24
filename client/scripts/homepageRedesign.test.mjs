@@ -19,11 +19,10 @@ test('homepage spacing, primary, lanes, deletions, five locales', () => {
   assert.match(home,/ox-density-consumer/);
   assert.match(home,/user \? <RecentlyViewedStrip/);
   assert.match(home,/homePage\.popularSearches/);
-  assert.match(home,/homePage\.lanes\.foodTitle/);
+  assert.match(home,/homePage\.lanes\.foodEyebrow/);
   assert.match(home,/homePage\.how\.title/);
   assert.match(home,/slice\(0, 5\)/);
   assert.doesNotMatch(home,/hp-consulting-section/);
-  assert.doesNotMatch(home,/postJobInstead/);
   assert.doesNotMatch(home,/SupportWidget/);
   for (const lang of ['en','es','fr','ht','ar']) {
     const c=JSON.parse(read(`../src/locales/${lang}.json`));

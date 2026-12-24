@@ -14689,23 +14689,42 @@
   },
   "homePage": {
     "popularSearches": "Recherches populaires",
+    "popularChips": {
+      "plumbing": "Plomberie",
+      "handyman": "Bricoleur",
+      "lawnCare": "Entretien de pelouse",
+      "movingHelp": "Aide au déménagement",
+      "houseCleaning": "Ménage"
+    },
     "lanes": {
-      "title": "D’autres façons dont OxSteed aide",
+      "title": "Deux autres façons dont OxSteed vous aide",
+      "sub": "Cuisine de restaurants locaux, ou un devis pour un service géré par l'entreprise.",
+      "directPriceLine": "Minimum de 100 $ · Examinez le devis avant de réserver",
+      "directCheck2": "Idéal pour les appels planifiés, livraisons, transport et nettoyage",
+      "directCheck1": "Accueil axé service : dites-nous ce qu’il vous faut, ajoutez des photos",
+      "directHeadline": "Nous gérons tout le travail",
+      "directEyebrow": "OXSTEED DIRECT",
+      "foodNote": "À emporter ou livraison",
+      "foodCheck2": "Prix et frais affichés avant le paiement",
+      "foodCheck1": "Voyez qui est ouvert avant de commander",
+      "foodHeadline": "Restaurants locaux, prêts maintenant",
+      "foodEyebrow": "COMMANDER À MANGER",
       "foodTitle": "Commander à manger",
-      "foodDesc": "Parcourez les restaurants près de chez vous, à emporter ou en livraison.",
+      "foodDesc": "Parcourez les restaurants et food trucks près de chez vous, puis commandez à emporter ou en livraison.",
       "foodCta": "Voir les restaurants",
       "directTitle": "OxSteed Direct",
-      "directDesc": "Réservez les services de l’entreprise OxSteed, prix et horaires clairs.",
-      "directCta": "Voir les services Direct"
+      "directDesc": "Besoin d'un devis pour un service géré par l'entreprise ? OxSteed Direct s'occupe de tout, de la demande au reçu.",
+      "directCta": "Demander un devis"
     },
     "how": {
       "title": "Comment ça marche",
-      "step1Title": "Publiez votre travail",
-      "step1Desc": "Décrivez votre besoin et le lieu. La publication est gratuite.",
-      "step2Title": "Comparez les aides",
-      "step2Desc": "Voyez les aides proches, leurs compétences et leurs prix.",
+      "sub": "De la publication à la fin, en trois étapes.",
+      "step1Title": "Publiez votre tâche",
+      "step1Desc": "Décrivez le travail, ajoutez des photos et fixez le moment. Publier est gratuit.",
+      "step2Title": "Comparez les offres locales",
+      "step2Desc": "Voyez notes, avis, distance et prix avant de choisir quelqu’un.",
       "step3Title": "Réservez et payez en sécurité",
-      "step3Desc": "Convenez du prix par message et payez via OxSteed."
+      "step3Desc": "Votre adresse reste privée jusqu’à la réservation. Vous payez quand le travail est terminé."
     },
     "company": {
       "kicker": "OxSteed en tant qu'entreprise",
@@ -14765,8 +14784,8 @@
       "findHelper": "Trouver un prestataire",
       "browseJobs": "Parcourir les missions",
       "discoverAll": "Tout découvrir",
-      "helperLabel": "Rechercher un service ou une compétence",
-      "helperPh": "Rechercher un service ou une compétence",
+      "helperLabel": "Service ou compétence",
+      "helperPh": "Service ou compétence",
       "jobsLabel": "Rechercher une mission",
       "jobsPh": "Rechercher des missions par mot-clé",
       "discoverLabel": "Rechercher dans tout le réseau",

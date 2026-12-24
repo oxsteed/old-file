@@ -640,8 +640,14 @@ export default function HomePage() {
           {user ? <RecentlyViewedStrip kind="helpers" variant="chips" className="hp-strip-recent" /> : null}
           <div className="hp-popular">
             <span className="hp-popular-label">{t('homePage.popularSearches')}</span>
-            {SKILL_TILES.slice(0, 6).map(tile => (
-              <Link key={tile.slug} to={`/helpers?skill=${tile.slug}`} className="hp-popular-chip">{tile.name}</Link>
+            {[
+              { slug: 'plumbing', label: t('homePage.popularChips.plumbing') },
+              { slug: 'cleaning', label: t('homePage.popularChips.houseCleaning') },
+              { slug: 'moving', label: t('homePage.popularChips.movingHelp') },
+              { slug: 'landscaping', label: t('homePage.popularChips.lawnCare') },
+              { slug: null, label: t('homePage.popularChips.handyman') },
+            ].map(chip => (
+              <Link key={chip.label} to={chip.slug ? `/helpers?skill=${chip.slug}` : '/helpers'} className="hp-popular-chip">{chip.label}</Link>
             ))}
           </div>
         </div>
@@ -728,18 +734,31 @@ export default function HomePage() {
         <div className="hp-container">
           <div className="hp-section-head">
             <h2 className="hp-section-title">{t('homePage.lanes.title')}</h2>
+            <p className="hp-section-sub">{t('homePage.lanes.sub')}</p>
           </div>
           <div className="hp-lanes">
-            <Link to="/restaurants" className="hp-lane hp-lane--food">
-              <span className="hp-lane-title">{t('homePage.lanes.foodTitle')}</span>
+            <div className="hp-lane hp-lane--food">
+              <span className="hp-lane-eyebrow">{t('homePage.lanes.foodEyebrow')}</span>
+              <span className="hp-lane-headline">{t('homePage.lanes.foodHeadline')}</span>
               <span className="hp-lane-desc">{t('homePage.lanes.foodDesc')}</span>
-              <span className="hp-lane-cta">{t('homePage.lanes.foodCta')}</span>
-            </Link>
-            <Link to="/direct/services" className="hp-lane hp-lane--direct">
-              <span className="hp-lane-title">{t('homePage.lanes.directTitle')}</span>
-              <span className="hp-lane-desc">{t('homePage.lanes.directDesc')} {t('homePage.consulting.ctaPrice')} · {t('homePage.consulting.ctaSubtext')}</span>
-              <span className="hp-lane-cta">{t('homePage.lanes.directCta')}</span>
-            </Link>
+              <span className="hp-lane-check">✓ {t('homePage.lanes.foodCheck1')}</span>
+              <span className="hp-lane-check">✓ {t('homePage.lanes.foodCheck2')}</span>
+              <span className="hp-lane-actions">
+                <Link to="/restaurants" className="hp-lane-cta">{t('homePage.lanes.foodCta')} ›</Link>
+                <span className="hp-lane-note">{t('homePage.lanes.foodNote')}</span>
+              </span>
+            </div>
+            <div className="hp-lane hp-lane--direct">
+              <span className="hp-lane-eyebrow">{t('homePage.lanes.directEyebrow')}</span>
+              <span className="hp-lane-headline">{t('homePage.lanes.directHeadline')}</span>
+              <span className="hp-lane-desc">{t('homePage.lanes.directDesc')}</span>
+              <span className="hp-lane-check">✓ {t('homePage.lanes.directCheck1')}</span>
+              <span className="hp-lane-check">✓ {t('homePage.lanes.directCheck2')}</span>
+              <span className="hp-lane-actions">
+                <Link to="/direct/services" className="hp-lane-cta">{t('homePage.lanes.directCta')} ›</Link>
+              </span>
+              <span className="hp-lane-price">{t('homePage.lanes.directPriceLine')}</span>
+            </div>
           </div>
         </div>
       </section>
@@ -749,12 +768,15 @@ export default function HomePage() {
         <div className="hp-container">
           <div className="hp-section-head">
             <h2 className="hp-section-title">{t('homePage.how.title')}</h2>
+            <p className="hp-section-sub">{t('homePage.how.sub')}</p>
           </div>
           <div className="hp-how">
             {[1, 2, 3].map(step => (
               <div key={step} className="hp-how-step">
-                <span className="hp-how-num" aria-hidden="true">{step}</span>
-                <h3 className="hp-how-title">{t(`homePage.how.step${step}Title`)}</h3>
+                <div className="hp-how-top">
+                  <span className="hp-how-num" aria-hidden="true">{step}</span>
+                  <h3 className="hp-how-title">{t(`homePage.how.step${step}Title`)}</h3>
+                </div>
                 <p className="hp-how-desc">{t(`homePage.how.step${step}Desc`)}</p>
               </div>
             ))}
@@ -784,6 +806,9 @@ export default function HomePage() {
                     {user ? t('homePage.cta.viewDashboard') : t('homePage.cta.listSkills')}
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
                   </Link>
+                  {!user && (
+                    <Link to="/post-job" className="hp-cta-quiet">{t('homePage.cta.postJobInstead')}</Link>
+                  )}
                 </>
               )}
             </div>

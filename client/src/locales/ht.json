@@ -14689,23 +14689,42 @@
   },
   "homePage": {
     "popularSearches": "Rechèch popilè",
+    "popularChips": {
+      "plumbing": "Plonbri",
+      "handyman": "Brikolè",
+      "lawnCare": "Swen gazon",
+      "movingHelp": "Èd demenajman",
+      "houseCleaning": "Netwayaj kay"
+    },
     "lanes": {
-      "title": "Lòt fason OxSteed ede",
+      "title": "De lòt fason OxSteed ede",
+      "sub": "Manje restoran lokal, oswa yon pri pou yon sèvis konpayi a jere.",
+      "directPriceLine": "Minimòm $100 · Gade pri a anvan w rezève",
+      "directCheck2": "Pi bon pou apèl pwograme, livrezon, transpò, netwayaj",
+      "directCheck1": "Sèvis anvan tout: di nou sa w bezwen, ajoute foto",
+      "directHeadline": "Nou jere tout travay la",
+      "directEyebrow": "OXSTEED DIRECT",
+      "foodNote": "Vin pran oswa livrezon",
+      "foodCheck2": "Pri ak frè parèt anvan w peye",
+      "foodCheck1": "Gade kiyès ki louvri anvan w kòmande",
+      "foodHeadline": "Restoran lokal, pare kounye a",
+      "foodEyebrow": "KÒMANDE MANJE",
       "foodTitle": "Kòmande manje",
-      "foodDesc": "Gade restoran ki pre ou epi kòmande pou w pran oswa livrezon.",
-      "foodCta": "Wè restoran yo",
+      "foodDesc": "Gade restoran ak kamyon manje ki pre w, epi kòmande pou w vin pran oswa pou livrezon.",
+      "foodCta": "Gade restoran yo",
       "directTitle": "OxSteed Direct",
-      "directDesc": "Rezève sèvis konpayi OxSteed ak pri ak orè ki klè.",
-      "directCta": "Wè sèvis Direct yo"
+      "directDesc": "Ou bezwen yon pri pou yon sèvis konpayi a jere? OxSteed Direct jere tout travay la, depi demann lan rive resi a.",
+      "directCta": "Mande yon pri"
     },
     "how": {
       "title": "Kijan li mache",
+      "sub": "Depi piblikasyon rive fini, nan twa etap.",
       "step1Title": "Pibliye travay ou",
-      "step1Desc": "Dekri sa w bezwen ak ki kote. Pibliye gratis.",
-      "step2Title": "Konpare èd yo",
-      "step2Desc": "Wè èd ki pre, konpetans yo ak pri yo.",
+      "step1Desc": "Dekri travay la, ajoute foto, epi fikse lè a. Pibliye gratis.",
+      "step2Title": "Konpare òf lokal yo",
+      "step2Desc": "Gade nòt, kantite avi, distans ak pri anvan w chwazi yon moun.",
       "step3Title": "Rezève epi peye an sekirite",
-      "step3Desc": "Antann sou pri a nan mesaj epi peye atravè OxSteed."
+      "step3Desc": "Adrès ou rete prive jiskaske w rezève. Ou peye lè travay la fini."
     },
     "company": {
       "kicker": "OxSteed kòm yon konpayi",
@@ -14765,8 +14784,8 @@
       "findHelper": "Jwenn yon asistan",
       "browseJobs": "Gade travay yo",
       "discoverAll": "Dekouvri tout bagay",
-      "helperLabel": "Chèche yon sèvis oswa yon konpetans",
-      "helperPh": "Chèche yon sèvis oswa yon konpetans",
+      "helperLabel": "Sèvis oswa konpetans",
+      "helperPh": "Sèvis oswa konpetans",
       "jobsLabel": "Chèche yon travay",
       "jobsPh": "Chèche travay pa mo kle",
       "discoverLabel": "Chèche nan tout rezo a",
