@@ -1113,6 +1113,8 @@ exports.claimTicket = async (req, res) => {
       claimed_by_name: `${req.user.first_name} ${req.user.last_name}`,
     });
 
+    // Case seam: claiming the ticket moves the linked conversation too.
+    await require('../services/supportCaseSyncService').mirrorTicketClaim(db, ticket.id, req.user.id);
     logger.info('Ticket claimed', { ticketId: ticket.id, adminId: req.user.id });
     return res.json({ ticket: updated });
   } catch (err) {
@@ -1213,6 +1215,9 @@ exports.updateStatus = async (req, res, next) => {
       }));
     }
     if (replayed) return res.json({ ticket });
+    // Case seam: resolving/closing/reopening the ticket moves the linked
+    // conversation the same way.
+    await require('../services/supportCaseSyncService').mirrorTicketStatus(db, ticket.id, status);
     notifyUser(ticket.user_id, 'support:ticket_updated', {
       ticket_id: ticket.id, ticket_number: ticket.ticket_number, status,
     });
