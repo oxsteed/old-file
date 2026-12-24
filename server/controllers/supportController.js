@@ -23,6 +23,11 @@ const { hasGlobalGrant } = require('../middleware/adminAuth');
 const supportEmployerService = require('../services/supportEmployerService');
 const { logAdminAction } = require('../services/auditService');
 const { supportAreaById, supportSlaHours } = require('../validation/supportAreas');
+const {
+  createSupportCase,
+  generateCaseAccessToken,
+  hashCaseAccessToken,
+} = require('../services/supportCaseService');
 const { getSupportAreas } = require('../services/supportAreaService');
 
 const HANDOFF_IMAGE_RE = /^data:image\/(png|jpe?g|webp);base64,([A-Za-z0-9+/=]+)$/;
@@ -330,8 +335,10 @@ exports.submitSupportRequest = async (req, res, next) => {
       throw new AppError('Validation failed', 400, 'validation_failed', fields);
     }
 
-    const allowedPriority = ['low', 'normal', 'high', 'urgent'];
-    const safePriority = allowedPriority.includes(priority) ? priority : 'normal';
+    // One Case (Phase 2): priority is derived, never user-chosen. The
+    // approved design removed the priority selector; safety and dispute
+    // areas start high, everything else normal, and staff reprioritize
+    // in the workspace. A client-sent priority is ignored on purpose.
 
     // Group 1, item 40: accessibility assistance requests are a first-class
     // category, not silently downgraded to 'general'.
@@ -341,6 +348,9 @@ exports.submitSupportRequest = async (req, res, next) => {
     const hubArea = supportAreaById(req.body.area);
     const safeCategory = hubArea ? hubArea.id
       : allowedCategory.includes(category?.toLowerCase?.()) ? category.toLowerCase() : 'general';
+    const safePriority = (safeCategory === 'safety' || safeCategory === 'dispute')
+      ? 'high'
+      : 'normal';
 
     // Review P1-3-F08 / P1-17-F01: complaint barrier, support-ticket entry.
     // A signed work agreement is the first stop for work-quality complaints:
@@ -412,52 +422,62 @@ exports.submitSupportRequest = async (req, res, next) => {
     try {
       await client.query('BEGIN');
 
-    // ADM-033: link the ticket to a user account ONLY when the request is
+    // ADM-033: link the case to a user account ONLY when the request is
     // authenticated. Matching a guest-supplied email against the users table
-    // lets anyone plant tickets on somebody else's account (the victim then
-    // sees the ticket under "my tickets" and follow-up emails go out in the
+    // lets anyone plant cases on somebody else's account (the victim then
+    // sees the case under "my cases" and follow-up emails go out in the
     // platform's name). Guests stay unlinked; email ownership is proven by
     // the session, not by claiming an address.
     const userId = req.user?.id || null;
 
-    const ticketRes = await client.query(
-      `INSERT INTO support_tickets
-         (user_id, name, email, subject, category, priority, status, source, client_request_id, metadata, sla_due_at)
-       VALUES ($1, $2, $3, $4, $5, $6, 'open', 'widget', $7, $8::jsonb,
-               NOW() + ($9::int * INTERVAL '1 hour'))
-       ON CONFLICT (client_request_id)
-       WHERE client_request_id IS NOT NULL DO NOTHING
-       RETURNING *`,
-      [
-        userId,
-        name.trim(),
-        email.trim().toLowerCase(),
-        (subject?.trim() || 'Support Request').slice(0, 500),
-        safeCategory,
-        safePriority,
-        clientRequestId,
-        JSON.stringify({
-          ...(linkedJobId ? { job_id: linkedJobId } : {}),
-          ...(hubArea ? { area: hubArea.id, escalation: hubArea.id === 'general' ? 'admin_sla' : 'general' } : {}),
-        }),
-        supportSlaHours(safeCategory, safePriority),
-      ]
-    );
-    let ticket = ticketRes.rows[0];
-    if (!ticket && clientRequestId) {
-      const replay = await client.query(
-        `SELECT * FROM support_tickets WHERE client_request_id = $1`,
-        [clientRequestId]
-      );
-      ticket = replay.rows[0];
-      if (!ticket) throw new AppError('Support request retry could not be recovered', 409, 'support_request_retry_failed');
+    // One Case (Phase 2): the one door writes through the single case
+    // creation path. The ticket-era response fields stay as aliases of
+    // the case identity until Phase 4 removes them.
+    const created = await createSupportCase(client, {
+      userId,
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      subject: subject?.trim() ? subject.trim().slice(0, 500) : null,
+      message: message.trim(),
+      area: hubArea ? hubArea.id : null,
+      category: safeCategory,
+      priority: safePriority,
+      linkedType: linkedJobId ? 'job' : null,
+      linkedId: linkedJobId,
+      metadata: {
+        ...(linkedJobId ? { job_id: linkedJobId } : {}),
+        // Contextual-door context (One Case): an access request id is
+        // a digit string the handoff validated; booking ids ride as
+        // context only. The job link above is the one verified link.
+        ...(/^\d{1,18}$/.test(String(req.body?.accessRequestId || ''))
+          ? { access_request_id: String(req.body.accessRequestId) }
+          : {}),
+        ...(isUuid(String(req.body?.bookingId || ''))
+          ? { booking_id: String(req.body.bookingId) }
+          : {}),
+        ...(/^\d{1,18}$/.test(String(req.body?.toolBookingId || ''))
+          ? { tool_booking_id: String(req.body.toolBookingId) }
+          : {}),
+        sender_language: safeLanguage,
+      },
+      clientRequestId,
+      clientMessageId: clientRequestId,
+      channel: 'web_chat',
+    });
+
+    if (created.replayed) {
       // D-2944: an idempotency key only replays for its owner. The
-      // same key under a different account, or a guest ticket claimed
-      // with a different email, is a conflict and leaks no ticket
+      // same key under a different account, or a guest case claimed
+      // with a different email, is a conflict and leaks no case
       // number to the wrong person.
-      const replayOwned = ticket.user_id
-        ? Boolean(req.user?.id) && String(ticket.user_id) === String(req.user.id)
-        : !req.user?.id && String(ticket.email || '').toLowerCase() === email.trim().toLowerCase();
+      const { rows: ownerRows } = await client.query(
+        `SELECT customer_id, guest_email, metadata FROM support_conversations WHERE id = $1`,
+        [created.id]
+      );
+      const owner = ownerRows[0] || {};
+      const replayOwned = owner.customer_id
+        ? Boolean(req.user?.id) && String(owner.customer_id) === String(req.user.id)
+        : !req.user?.id && String(owner.guest_email || '').toLowerCase() === email.trim().toLowerCase();
       if (!replayOwned) {
         await client.query('ROLLBACK');
         return res.status(409).json({
@@ -467,43 +487,82 @@ exports.submitSupportRequest = async (req, res, next) => {
       }
       await client.query('COMMIT');
       return res.status(200).json({
-        ticket_id: ticket.id,
-        ticket_number: ticket.ticket_number,
-        job_linked: Boolean(ticket.metadata?.job_id),
+        ticket_id: created.id,
+        ticket_number: created.caseNumber,
+        case_id: created.id,
+        case_number: created.caseNumber,
+        job_linked: Boolean(owner.metadata?.job_id),
+        replayed: true,
         message: 'Your support request has already been received.',
       });
     }
 
-    const { rows: messageRows } = await client.query(
-      `INSERT INTO support_messages
-         (ticket_id, sender_id, sender_name, sender_email, content,
-          sender_language, is_internal, is_from_admin, client_message_id)
-       VALUES ($1, $2, $3, $4, $5, $6, false, false, $7)
-       RETURNING id`,
-      [ticket.id, userId, name.trim(), email.trim().toLowerCase(), message.trim(), safeLanguage, clientRequestId]
-    );
+    // Guests get an emailed case link (One Case): the token is shown
+    // once, in that email; only its hash is stored on the case.
+    let guestAccessToken = null;
+    if (!userId) {
+      guestAccessToken = generateCaseAccessToken();
+      await client.query(
+        `UPDATE support_conversations SET access_token_hash = $2 WHERE id = $1`,
+        [created.id, hashCaseAccessToken(guestAccessToken)]
+      );
+    }
 
     await client.query('COMMIT');
 
+    const caseTicketShape = {
+      id: created.id,
+      ticket_number: created.caseNumber,
+      subject: subject?.trim()
+        ? subject.trim().slice(0, 500)
+        : message.trim().split('\n').map((line) => line.trim()).find(Boolean)?.slice(0, 255) || 'Support request',
+      priority: safePriority,
+      preferred_language: safeLanguage,
+    };
     await announceNewSupportTicket({
-      ticket,
+      ticket: caseTicketShape,
       userId,
       name: name.trim(),
       email: email.trim(),
-      messageId: messageRows[0]?.id,
+      messageId: created.messageId,
       body: message,
       title: 'New support request',
     });
 
+    if (guestAccessToken) {
+      const caseUrl = absoluteUrl(`/support/guest/cases/${created.id}?t=${guestAccessToken}`);
+      const linkRendered = renderOxSteedEmail({
+        language: safeLanguage,
+        eyebrow: 'OXSTEED SUPPORT',
+        title: 'Your support case link',
+        intro: `Hi ${name.trim()},\n\nYour case #${created.caseNumber} is open. Use this link to read replies and continue the same conversation:`,
+        cta: { label: 'Open your case', url: caseUrl },
+        notice: {
+          title: 'Keep this email',
+          body: `Case #${created.caseNumber} is your reference. The link above is the only way to reopen this conversation as a guest, so do not share it.`,
+          tone: 'neutral',
+        },
+      });
+      sendEmail({
+        to: email.trim().toLowerCase(),
+        subject: `[Case #${created.caseNumber}] Your OxSteed support case link`,
+        html: linkRendered.html,
+        text: linkRendered.text,
+        language: safeLanguage,
+      }).catch(() => { /* non-fatal */ });
+    }
+
       return res.status(201).json({
-        ticket_id:     ticket.id,
-        ticket_number: ticket.ticket_number,
+        ticket_id:     created.id,
+        ticket_number: created.caseNumber,
+        case_id:       created.id,
+        case_number:   created.caseNumber,
         job_linked:    Boolean(linkedJobId),
         message: 'Your support request has been received. Check your email for confirmation.',
       });
     } catch (err) {
       await client.query('ROLLBACK');
-      logger.error('Failed to create support ticket', { err });
+      logger.error('Failed to create support case', { err });
       throw new AppError('Failed to submit support request', 500, 'support_request_failed');
     } finally {
       client.release();
@@ -564,78 +623,70 @@ exports.createChatEscalation = async (req, res, next) => {
     const email = (u.email || '').trim().toLowerCase();
     if (!email) throw new AppError('Account email is required', 400, 'validation_failed');
 
+    // One Case (Phase 2): the chat handoff opens a case through the
+    // single creation path, transcript as the first message and the
+    // staff context as a system note on the same thread.
     const client = await db.connect();
-    let ticket;
-    let messageId;
+    let created;
     try {
       await client.query('BEGIN');
-      const ticketRes = await client.query(
-        `INSERT INTO support_tickets
-           (user_id, name, email, subject, category, priority, status, source, client_request_id, metadata, sla_due_at)
-         VALUES ($1, $2, $3, $4, 'chat_escalation', 'high', 'open', 'widget', $5, $6::jsonb,
-                 NOW() + INTERVAL '4 hours')
-         ON CONFLICT (client_request_id)
-         WHERE client_request_id IS NOT NULL DO NOTHING
-         RETURNING *`,
-        [
-          userId,
-          name,
-          email,
-          String(subject || 'Chat escalation').slice(0, 500),
-          clientRequestId,
-          JSON.stringify({
-            page: pagePath,
-            transcript: transcriptText || '(no transcript captured)',
-            language: senderLanguage,
-            snapshot_summary: snapshotSummary || null,
-          }),
-        ]
-      );
-      ticket = ticketRes.rows[0];
-      if (!ticket && clientRequestId) {
-        // Replay: return the ticket this handoff already opened. Scoped to
-        // the caller so a guessed id never reveals someone else's ticket.
-        const replay = await client.query(
-          'SELECT id, ticket_number, user_id FROM support_tickets WHERE client_request_id = $1',
-          [clientRequestId]
+      created = await createSupportCase(client, {
+        userId,
+        name,
+        email,
+        subject: String(subject || 'Chat escalation').slice(0, 500),
+        message: transcriptText || '(no transcript captured)',
+        category: 'chat_escalation',
+        priority: 'high',
+        metadata: {
+          source: 'chat_escalation',
+          page: pagePath,
+          transcript: transcriptText || '(no transcript captured)',
+          language: senderLanguage,
+          snapshot_summary: snapshotSummary || null,
+        },
+        clientRequestId,
+        clientMessageId: clientRequestId,
+        channel: 'web_chat',
+      });
+      if (created.replayed) {
+        // Replay: return the case this handoff already opened. Scoped
+        // to the caller so a guessed id never reveals someone else's.
+        const { rows: ownerRows } = await client.query(
+          'SELECT customer_id FROM support_conversations WHERE id = $1',
+          [created.id]
         );
         await client.query('COMMIT');
-        const existing = replay.rows[0];
-        if (!existing || String(existing.user_id) !== String(userId)) {
+        if (!ownerRows[0] || String(ownerRows[0].customer_id) !== String(userId)) {
           throw new AppError('Chat handoff retry could not be recovered', 409, 'escalation_retry_failed');
         }
         return res.status(200).json({
-          ticket_id: existing.id,
-          ticket_number: existing.ticket_number,
+          ticket_id: created.id,
+          ticket_number: created.caseNumber,
+          case_id: created.id,
+          case_number: created.caseNumber,
           replayed: true,
           message: 'Your chat was already handed off to support.',
         });
       }
-      const messageRes = await client.query(
-        `INSERT INTO support_messages
-           (ticket_id, sender_id, sender_name, sender_email, content,
-            sender_language, is_internal, is_from_admin, client_message_id)
-         VALUES ($1, $2, $3, $4, $5, $6, false, false, $7)
-         RETURNING id`,
-        [ticket.id, userId, name, email, transcriptText || '(no transcript captured)', senderLanguage, clientRequestId]
-      );
-      messageId = messageRes.rows[0]?.id;
       // Staff-only context note: page, account summary, screenshot flag.
+      // A system message on the case thread; customer loaders read
+      // text messages only, so it never renders for the customer.
       const contextLines = [`Chat handoff context`, `Page: ${pagePath || '(unknown)'}`];
       if (snapshotSummary) contextLines.push('', snapshotSummary);
       if (image) contextLines.push('', 'The user attached a screenshot in chat (see Handoff screenshot).');
       await client.query(
-        `INSERT INTO support_messages
-           (ticket_id, sender_id, sender_name, sender_email, content,
-            sender_language, is_internal, is_from_admin)
-         VALUES ($1, NULL, 'OxSteed AI', NULL, $2, $3, true, false)`,
-        [ticket.id, contextLines.join('\n').slice(0, 5000), senderLanguage]
+        `INSERT INTO support_conversation_messages
+           (conversation_id, sender_id, sender_name, sender_email, content,
+            is_agent, message_type, created_at, updated_at)
+         VALUES ($1, NULL, 'OxSteed AI', NULL, $2, TRUE, 'system', NOW(), NOW())`,
+        [created.id, contextLines.join('\n').slice(0, 5000)]
       );
       await client.query('COMMIT');
     } catch (err) {
       await client.query('ROLLBACK').catch(() => {});
       if (err instanceof AppError) throw err;
-      logger.error('Failed to create chat escalation', { err });
+      logger.error('Failed to create chat escalation case', { err });
       throw new AppError('Failed to hand off to support', 500, 'escalation_failed');
     } finally {
       client.release();
@@ -646,8 +697,8 @@ exports.createChatEscalation = async (req, res, next) => {
       require('../services/supportChatFeedback').markHandoffFollowed({ replyId: req.body.reply_id, userId });
     }
 
-    // The screenshot is stored after commit (a replay never re-uploads it)
-    // and linked from the ticket metadata; staff get a signed URL.
+    // The screenshot is stored after commit (a replay never re-uploads
+    // it) and linked from the case metadata; staff get a signed URL.
     if (image) {
       let imageKey = null;
       try {
@@ -655,10 +706,10 @@ exports.createChatEscalation = async (req, res, next) => {
         imageKey = await uploadFile(image.buffer, 'support-tickets', image.filename, image.mime);
         if (!imageKey) throw new Error('Screenshot storage unavailable');
         await db.query(
-          `UPDATE support_tickets
+          `UPDATE support_conversations
               SET metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('image_key', $2::text, 'image_mime', $3::text)
             WHERE id = $1`,
-          [ticket.id, imageKey, image.mime]
+          [created.id, imageKey, image.mime]
         );
         imageKey = null;
       } catch (err) {
@@ -666,24 +717,32 @@ exports.createChatEscalation = async (req, res, next) => {
           const { deleteFile } = require('../utils/storage');
           await deleteFile(imageKey).catch(() => {});
         }
-        logger.warn('chat handoff image upload failed', { err: err.message, ticketId: ticket.id });
+        logger.warn('chat handoff image upload failed', { err: err.message, caseId: created.id });
       }
     }
 
     // Same staff notifications and confirmation email as the support form.
     await announceNewSupportTicket({
-      ticket,
+      ticket: {
+        id: created.id,
+        ticket_number: created.caseNumber,
+        subject: String(subject || 'Chat escalation').slice(0, 500),
+        priority: 'high',
+        preferred_language: senderLanguage,
+      },
       userId,
       name,
       email,
-      messageId,
+      messageId: created.messageId,
       body: transcriptText || '(no transcript captured)',
       title: 'Chat handed off to support',
     });
 
     return res.status(201).json({
-      ticket_id: ticket.id,
-      ticket_number: ticket.ticket_number,
+      ticket_id: created.id,
+      ticket_number: created.caseNumber,
+      case_id: created.id,
+      case_number: created.caseNumber,
       message: 'Handed off to support with your chat attached.',
     });
   } catch (error) {

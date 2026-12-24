@@ -11,7 +11,7 @@ export function statementCorrectionNotice(product) {
 }
 
 export function supportsStatementCase(caseSupport) {
-  return ['credit_disputes', 'support_tickets'].includes(caseSupport);
+  return ['credit_disputes', 'support_cases'].includes(caseSupport);
 }
 
 export function statementAccessiblePath(item) {

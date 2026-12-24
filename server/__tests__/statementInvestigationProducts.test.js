@@ -465,7 +465,7 @@ ddescribe('statement investigation: all products (disposable DB)', () => {
     expect(list.body.product).toBe('helper_earnings');
     expect(list.body.entries).toHaveLength(1);
     expect(list.body.entries[0].entryId).toBe(f.helperEntryId);
-    expect(list.body.entries[0].caseSupport).toBe('support_tickets');
+    expect(list.body.entries[0].caseSupport).toBe('support_cases');
     expect(list.body.entries[0].statusAsOf).toBe('historical');
 
     const drill = await request(app).get(entryUrl(f.helperDocId, f.helperEntryId)).set(as(f.helperId, 'helper')).expect(200);
@@ -537,7 +537,7 @@ ddescribe('statement investigation: all products (disposable DB)', () => {
     expect(second.body.caseId).toBe(first.body.caseId);
     expect(second.body.replayed).toBe(true);
     const cases = await request(app).get(`${path}/cases`).set(as(f.helperId, 'helper')).expect(200);
-    expect(cases.body.caseSupport).toBe('support_tickets');
+    expect(cases.body.caseSupport).toBe('support_cases');
     expect(cases.body.cases).toHaveLength(1);
     const { rows: [ticket] } = await pool.query('SELECT metadata FROM support_conversations WHERE id = $1', [first.body.caseId]);
     expect(ticket.metadata.statement.documentId).toBe(f.helperDocId);

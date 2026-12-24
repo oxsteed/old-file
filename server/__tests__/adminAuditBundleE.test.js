@@ -45,16 +45,17 @@ describe('ADM-033 guest ticket submission', () => {
     mockQuery.mockImplementation(async (sql, params) => {
       const q = String(sql);
       if (q === 'BEGIN' || q === 'COMMIT' || q === 'ROLLBACK') return { rows: [] };
-      if (q.includes('INSERT INTO support_tickets')) {
+      // One Case (Phase 2): the door writes a case; identity is the
+      // customer_id param, guest name/email ride as guest fields.
+      if (q.includes('INSERT INTO support_conversations')) {
         return {
           rows: [{
-            id: 'ticket-1', ticket_number: 1001, user_id: params[0],
-            name: params[1], email: params[2], subject: params[3],
-            priority: params[4], created_at: new Date().toISOString(),
+            id: 'case-1', case_number: 1001, status: 'open',
+            priority: params[7], created_at: new Date().toISOString(),
           }],
         };
       }
-      if (q.includes('INSERT INTO support_messages')) return { rows: [{ id: 'm1' }] };
+      if (q.includes('INSERT INTO support_conversation_messages')) return { rows: [{ id: 'm1' }] };
       if (q.includes("WHERE role IN ('admin', 'super_admin')")) return { rows: [] };
       return { rows: [], rowCount: 0 };
     });
@@ -81,9 +82,9 @@ describe('ADM-033 guest ticket submission', () => {
 
     expect(res.status).toHaveBeenCalledWith(201);
     const insertCall = mockQuery.mock.calls.find(([sql]) =>
-      String(sql).includes('INSERT INTO support_tickets'));
+      String(sql).includes('INSERT INTO support_conversations'));
     expect(insertCall).toBeDefined();
-    expect(insertCall[1][0]).toBeNull(); // user_id param
+    expect(insertCall[1][1]).toBeNull(); // customer_id param
     // No email-based account lookup may run for guests.
     const emailLookups = mockQuery.mock.calls.filter(([sql]) =>
       String(sql).includes('LOWER(email)'));
@@ -98,8 +99,8 @@ describe('ADM-033 guest ticket submission', () => {
     await flush();
 
     const insertCall = mockQuery.mock.calls.find(([sql]) =>
-      String(sql).includes('INSERT INTO support_tickets'));
-    expect(insertCall[1][0]).toBe('user-9');
+      String(sql).includes('INSERT INTO support_conversations'));
+    expect(insertCall[1][1]).toBe('user-9');
   });
 
   test('confirmation email escapes guest-controlled name/subject', async () => {

@@ -1550,6 +1550,16 @@
     "title": "Support Callbacks"
   },
   {
+    "path": "/support/cases",
+    "section": "support",
+    "title": "Support Cases"
+  },
+  {
+    "path": "/support/cases/:caseId",
+    "section": "support",
+    "title": "Support Cases Case Id"
+  },
+  {
     "path": "/support/chat",
     "section": "support",
     "title": "Support Chat"
@@ -1558,6 +1568,11 @@
     "path": "/support/escalation",
     "section": "support",
     "title": "Support Escalation"
+  },
+  {
+    "path": "/support/guest/cases/:caseId",
+    "section": "support",
+    "title": "Support Guest Cases Case Id"
   },
   {
     "path": "/support/my-tickets",

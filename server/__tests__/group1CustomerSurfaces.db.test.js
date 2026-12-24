@@ -423,8 +423,10 @@ ddescribe('Group 1 customer surfaces', () => {
     const { res, nextErr } = await callWithNext(supportCtrl.submitSupportRequest, req);
     expect(nextErr).toBeNull();
     expect(res.statusCode).toBe(201);
+    // One Case (Phase 2): the door writes a case; the category rides
+    // on the case row.
     const { rows: [ticket] } = await pool.query(
-      'SELECT category FROM support_tickets WHERE id = $1',
+      'SELECT category FROM support_conversations WHERE id = $1',
       [res.payload.ticket_id],
     );
     expect(ticket.category).toBe('accessibility');
@@ -443,7 +445,7 @@ ddescribe('Group 1 customer surfaces', () => {
     });
     expect(unknown.nextErr).toBeNull();
     const { rows: [ticket2] } = await pool.query(
-      'SELECT category FROM support_tickets WHERE id = $1',
+      'SELECT category FROM support_conversations WHERE id = $1',
       [unknown.res.payload.ticket_id],
     );
     expect(ticket2.category).toBe('general');

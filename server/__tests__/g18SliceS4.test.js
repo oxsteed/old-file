@@ -424,10 +424,11 @@ function mockIntakeDb({ partyRows = [], emailUserRows = [] } = {}) {
   mockQuery.mockImplementation(async (sql) => {
     if (/SELECT id FROM users WHERE LOWER\(email\)/.test(sql)) return { rows: emailUserRows };
     if (/SELECT id FROM jobs WHERE id = \$1 AND \(client_id/.test(sql)) return { rows: partyRows };
-    if (/INSERT INTO support_tickets/.test(sql)) {
-      return { rows: [{ id: 'ticket-1', ticket_number: 1001, subject: 'Help', name: 'User', priority: 'normal', metadata: {} }] };
+    // One Case (Phase 2): intake writes a case through createSupportCase.
+    if (/INSERT INTO support_conversations/.test(sql)) {
+      return { rows: [{ id: 'case-1', case_number: 1001, status: 'open', priority: 'normal', created_at: 'now' }] };
     }
-    if (/INSERT INTO support_messages/.test(sql)) return { rows: [{ id: 'msg-1' }] };
+    if (/INSERT INTO support_conversation_messages/.test(sql)) return { rows: [{ id: 'msg-1' }] };
     return { rows: [] };
   });
 }
@@ -439,7 +440,7 @@ const intakeReq = ({ user = null, category = 'billing' } = {}) => ({
   },
   get: () => undefined,
 });
-const intakeInsert = () => mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_tickets/.test(sql));
+const intakeInsert = () => mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_conversations/.test(sql));
 
 describe('G18-A17 intake job link is party-checked for all categories', () => {
   test('authenticated party keeps the link in a non-dispute category', async () => {
@@ -449,7 +450,9 @@ describe('G18-A17 intake job link is party-checked for all categories', () => {
       intakeReq({ user: { id: CLIENT_ID, role: 'customer' } }), res, jest.fn());
     expect(res.status).toHaveBeenCalledWith(201);
     expect(res.json.mock.calls[0][0].job_linked).toBe(true);
-    expect(JSON.parse(intakeInsert()[1][7]).job_id).toBe(JOB_ID);
+    expect(intakeInsert()[1][9]).toBe('job');
+    expect(intakeInsert()[1][10]).toBe(JOB_ID);
+    expect(JSON.parse(intakeInsert()[1][11]).job_id).toBe(JOB_ID);
   });
 
   test('authenticated non-party ticket is created without the job link', async () => {
@@ -459,7 +462,8 @@ describe('G18-A17 intake job link is party-checked for all categories', () => {
       intakeReq({ user: { id: CLIENT_ID, role: 'customer' } }), res, jest.fn());
     expect(res.status).toHaveBeenCalledWith(201);
     expect(res.json.mock.calls[0][0].job_linked).toBe(false);
-    expect(JSON.parse(intakeInsert()[1][7])).toEqual({});
+    expect(intakeInsert()[1][9]).toBeNull();
+    expect(JSON.parse(intakeInsert()[1][11]).job_id).toBeUndefined();
   });
 
   test('guest ticket is created without the job link even when the email matches a party', async () => {
@@ -468,7 +472,8 @@ describe('G18-A17 intake job link is party-checked for all categories', () => {
     await supportController.submitSupportRequest(intakeReq(), res, jest.fn());
     expect(res.status).toHaveBeenCalledWith(201);
     expect(res.json.mock.calls[0][0].job_linked).toBe(false);
-    expect(JSON.parse(intakeInsert()[1][7])).toEqual({});
+    expect(intakeInsert()[1][9]).toBeNull();
+    expect(JSON.parse(intakeInsert()[1][11]).job_id).toBeUndefined();
   });
 
   test('guest ticket without a job is unaffected', async () => {

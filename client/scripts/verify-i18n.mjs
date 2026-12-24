@@ -870,9 +870,13 @@ verifyPageHasNoHardcodedUiText('src/pages/MyBookingsPage.tsx');
 verifyPageHasNoHardcodedUiText('src/pages/food/FoodOrderConfirmation.jsx');
 verifyPageHasNoHardcodedUiText('src/pages/OrderHistoryPage.jsx');
 verifyPageHasNoHardcodedUiText('src/pages/OrderDetailsPage.jsx');
-verifyPageHasNoHardcodedUiText('src/pages/SupportEscalationPage.jsx');
+// One Case (Phase 2): SupportEscalationPage and the ticket detail
+// page are deleted; the case surfaces take their place in the gate.
 verifyPageHasNoHardcodedUiText('src/pages/SupportHubPage.jsx');
-verifyPageHasNoHardcodedUiText('src/pages/SupportTicketDetailPage.jsx');
+verifyPageHasNoHardcodedUiText('src/pages/SupportMyCasesPage.jsx');
+verifyPageHasNoHardcodedUiText('src/pages/SupportCaseDetailPage.jsx');
+verifyPageHasNoHardcodedUiText('src/pages/SupportGuestCasePage.jsx');
+verifyPageHasNoHardcodedUiText('src/components/support/SupportCaseThread.jsx');
 // D-2748: support agent/admin surfaces are in the gate too; raw keys
 // there were invisible to verify:i18n because the pages were unlisted.
 for (const supportPage of [

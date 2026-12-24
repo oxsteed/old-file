@@ -276,7 +276,7 @@ test('widget renders a handoff nudge card without auto-redirect', async () => {
   assert.ok(code.includes('handoff_suggested'), 'reads the server handoff flag');
   assert.ok(code.includes('m.handoff'), 'marks the nudge message');
   assert.ok(code.includes('supportWidget.handoffTitle'), 'localizes the nudge card');
-  assert.ok(code.includes('/support/escalation'), 'links to the escalation flow');
+  assert.ok(code.includes("navigate('/support', { state: escalationState() })"), 'links to the one support door (the escalation page is deleted; its route redirects here)');
 });
 
 test('widget caps history per turn and composer length', async () => {

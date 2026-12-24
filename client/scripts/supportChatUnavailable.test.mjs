@@ -88,11 +88,11 @@ test('session truth is decided before chat availability', async () => {
   assert.match(hub, /verificationUnavailable/);
   assert.match(hub, /<SessionRecoveryPanel \/>/);
   assert.match(hub, /authLoading/);
-  // D-2947: three exact destinations, no shared hrefs (gate in
+  // One Case (Phase 2): the door itself is the only destination the
+  // hub names; follow-up lives at My Cases (gate in
   // supportDestinations.test.mjs).
-  assert.match(hub, /SUPPORT_DESTINATIONS\.chat/);
-  assert.match(hub, /SUPPORT_DESTINATIONS\.myTickets/);
-  assert.match(hub, /SUPPORT_DESTINATIONS\.escalation/);
+  assert.match(hub, /SUPPORT_DESTINATIONS\.myCases/);
+  assert.doesNotMatch(hub, /SUPPORT_DESTINATIONS\.chat|SUPPORT_DESTINATIONS\.myTickets|SUPPORT_DESTINATIONS\.escalation/);
 });
 
 test('one shared completable form for hub and chat, email always offered', async () => {
@@ -118,7 +118,9 @@ test('one shared completable form for hub and chat, email always offered', async
   assert.match(form, /support\.hub\.guestNotice/);
   assert.match(form, /support\.hub\.sentGuest/);
   // Mobile touch targets and theme tokens, no hard-coded surfaces.
-  assert.ok((form.match(/min-h-\[44px\]/g) || []).length >= 5);
+  // The area select and the text inputs share INPUT_CLASS, so the
+  // 44px floor appears once there plus on each standalone control.
+  assert.ok((form.match(/min-h-\[44px\]/g) || []).length >= 4);
   assert.doesNotMatch(form, /bg-white|bg-black|text-black|#fff|#000/);
   assert.match(form, /bg-surf-slate-900/);
   assert.match(form, /text-fg-white/);

@@ -355,7 +355,7 @@ ddescribe('statement investigation (disposable DB)', () => {
     const before=(await pool.query('SELECT balance_cents,ledger_version FROM food_customer_wallet_accounts WHERE id=$1',[movement.account.id])).rows[0];
     await request(app).post(path+'/cases').set(as(f.intruderId)).send({ reason:'unrecognized' }).expect(404);
     const drill=await request(app).get(path).set(as(f.ownerId)).expect(200);
-    expect(drill.body.statement.caseSupport).toBe('support_tickets');
+    expect(drill.body.statement.caseSupport).toBe('support_cases');
     const first=await request(app).post(path+'/cases').set(as(f.ownerId)).send({ reason:'unrecognized' }).expect(201);
     const second=await request(app).post(path+'/cases').set(as(f.ownerId)).send({ reason:'unrecognized' }).expect(200);
     expect(second.body.caseId).toBe(first.body.caseId);

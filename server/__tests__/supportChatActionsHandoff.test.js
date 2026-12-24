@@ -279,8 +279,9 @@ describe('item 3: handoff carries page, account summary and screenshot', () => {
   function handoffRows() {
     mockQuery.mockImplementation(async (sql, params) => {
       if (/SELECT first_name, last_name, email FROM users/.test(sql)) return { rows: [{ first_name: 'Ana', last_name: 'Ruiz', email: 'ana@example.com' }] };
-      if (/INSERT INTO support_tickets/.test(sql)) return { rows: [{ id: 't-1', ticket_number: 'OX-7', subject: params[3], priority: 'high', name: params[1], created_at: 'now' }] };
-      if (/INSERT INTO support_messages/.test(sql)) return { rows: [{ id: 'm-1' }] };
+      // One Case (Phase 2): the handoff writes a case, not a ticket.
+      if (/INSERT INTO support_conversations/.test(sql)) return { rows: [{ id: 't-1', case_number: 7, status: 'open', priority: 'high', created_at: 'now' }] };
+      if (/INSERT INTO support_conversation_messages/.test(sql)) return { rows: [{ id: 'm-1' }] };
       if (/main_app_payout_requests/.test(sql)) return { rows: [{ amount_cents: 4000, currency_code: 'USD', payout_method: 'bank', status: 'failed', requested_at: '2026-10-18', processed_at: null }] };
       return { rows: [] };
     });
@@ -292,11 +293,13 @@ describe('item 3: handoff carries page, account summary and screenshot', () => {
     handoffRows();
     const res = await request(app()).post('/chat-escalation').send({ ...base, image: PNG });
     expect(res.status).toBe(201);
-    const ticketInsert = mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_tickets/.test(sql));
-    const meta = JSON.parse(ticketInsert[1][5]);
+    const caseInsert = mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_conversations/.test(sql));
+    const meta = JSON.parse(caseInsert[1][11]);
     expect(meta.page).toBe('/wallet');
     expect(meta.snapshot_summary).toMatch(/payout/i);
-    const note = mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_messages/.test(sql) && /true, false\)/.test(sql));
+    // The staff-only context rides as a system message on the case
+    // thread; customer loaders never render system messages.
+    const note = mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_conversation_messages/.test(sql) && /'system'/.test(sql));
     expect(note[1][1]).toMatch(/Page: \/wallet/);
     expect(note[1][1]).toMatch(/screenshot/);
     expect(storage.uploadFile).toHaveBeenCalledWith(expect.any(Buffer), 'support-tickets', 'chat-screenshot.png', 'image/png');
@@ -317,10 +320,10 @@ describe('item 3: handoff carries page, account summary and screenshot', () => {
 
   test('removes a screenshot when the post-commit metadata link fails', async () => {
     mockQuery.mockImplementation(async (sql, params) => {
-      if (/jsonb_build_object\('image_key'/.test(sql)) throw new Error('ticket metadata unavailable');
+      if (/jsonb_build_object\('image_key'/.test(sql)) throw new Error('case metadata unavailable');
       if (/SELECT first_name, last_name, email FROM users/.test(sql)) return { rows: [{ first_name: 'Ana', last_name: 'Ruiz', email: 'ana@example.com' }] };
-      if (/INSERT INTO support_tickets/.test(sql)) return { rows: [{ id: 't-1', ticket_number: 'OX-7', subject: params[3], priority: 'high', name: params[1], created_at: 'now' }] };
-      if (/INSERT INTO support_messages/.test(sql)) return { rows: [{ id: 'm-1' }] };
+      if (/INSERT INTO support_conversations/.test(sql)) return { rows: [{ id: 't-1', case_number: 7, status: 'open', priority: 'high', created_at: 'now' }] };
+      if (/INSERT INTO support_conversation_messages/.test(sql)) return { rows: [{ id: 'm-1' }] };
       return { rows: [] };
     });
 

@@ -73,7 +73,11 @@ describe('support hub areas', () => {
     expect(form).toContain('area: selected');
     const ctrl = read('server/controllers/supportController.js');
     expect(ctrl).toContain('supportAreaById(req.body.area)');
-    expect(ctrl).toContain('supportSlaHours(safeCategory, safePriority)');
+    // One Case (Phase 2): the door writes through the single case
+    // creation path; the case SLA clock comes from its priority
+    // windows, not a ticket-era per-area hour count.
+    expect(ctrl).toContain('createSupportCase(client, {');
+    expect(read('server/services/supportCaseService.js')).toContain('SLA_WINDOW_MS');
     expect(ctrl).toContain('t.category = ANY');
     expect(read('server/routes/support.js')).toContain("router.get('/areas'");
     expect(read('client/src/admin/pages/SupportTickets.jsx')).toContain('params.area = area');

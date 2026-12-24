@@ -1,19 +1,21 @@
-// Support destination contract (D-2947/D-2948). Each support
-// button goes to exactly one completable destination, and generic
-// support entry is always the hub. The old drift is deleted: My
-// tickets pointed at the escalation form, /support rendered the
-// escalation page inside the media modal, and notifications
-// rewrote /support/my-tickets to the escalation form because the
-// list route did not exist. Escalation is only for escalating or
-// contacting support about an existing issue, never a synonym for
-// the hub or the ticket list.
+// Support destination contract (One Case, Phase 2). There is one
+// door: the hub at /support. Every support button goes to exactly
+// one completable destination: the hub for a new case, My Cases for
+// follow-up. The ticket-era doors are deleted: chat, escalation,
+// report, and my-tickets survive only as redirects into the door or
+// the case list, never as destinations a button points at.
 export const SUPPORT_DESTINATIONS = Object.freeze({
   hub: '/support',
-  chat: '/support/chat',
-  myTickets: '/support/my-tickets',
-  escalation: '/support/escalation',
+  myCases: '/support/cases',
 });
 
+export function supportCasePath(caseId) {
+  return `${SUPPORT_DESTINATIONS.myCases}/${encodeURIComponent(String(caseId))}`;
+}
+
+// Ticket-era alias: older components still ask for a ticket path;
+// a ticket id and a case id resolve through the same redirect, so
+// the alias lands on the case surface either way.
 export function supportTicketPath(ticketId) {
-  return `${SUPPORT_DESTINATIONS.myTickets}/${encodeURIComponent(String(ticketId))}`;
+  return supportCasePath(ticketId);
 }

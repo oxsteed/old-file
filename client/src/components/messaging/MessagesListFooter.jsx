@@ -21,10 +21,10 @@ import { isPageHiddenCached } from '../../utils/pageVisibilityMatch.js';
  *
  * Help opens a simple support modal, not a ticket form and not the AI
  * widget: greeting, quick links, and a composer. The first send creates
- * the support ticket through the existing chat-escalation endpoint;
- * later sends reply on that ticket. The conversation is preserved per
- * user across minimize and reload, and Expand hands off to the full
- * escalation page.
+ * the support case through the existing chat-escalation endpoint;
+ * later sends reply on that case. The conversation is preserved per
+ * user across minimize and reload, and Expand hands off to the
+ * support hub.
  */
 
 
@@ -119,7 +119,7 @@ export default function MessagesListFooter({ userId = null }) {
     try {
       let ticketId = help.ticketId;
       if (ticketId) {
-        await api.post(`/support/my-tickets/${ticketId}/reply`, {
+        await api.post(`/support/my-cases/${ticketId}/reply`, {
           content,
           sender_language: i18n.language || 'en',
           clientMessageId: crypto.randomUUID(),
@@ -134,7 +134,7 @@ export default function MessagesListFooter({ userId = null }) {
           clientRequestId,
           ...(attachment?.dataUrl ? { image: attachment.dataUrl } : {}),
         });
-        ticketId = data?.ticket_id || null;
+        ticketId = data?.case_id || data?.ticket_id || null;
         setHelp((prev) => ({ ...prev, clientRequestId }));
       }
       setHelp((prev) => ({
@@ -199,7 +199,7 @@ export default function MessagesListFooter({ userId = null }) {
                 <p>{t('msgShell.supportReplyTime')}</p>
               </div>
               <Link
-                to="/support/escalation"
+                to="/support"
                 className="msg-help-icon-btn"
                 aria-label={t('msgShell.supportExpand')}
                 title={t('msgShell.supportExpand')}
