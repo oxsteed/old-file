@@ -11,7 +11,6 @@ const logger = require('../utils/logger');
 const bookingController = require('../controllers/bookingController');
 const bookingRecipientService = require('../services/bookingRecipientService');
 const householdDelegationService = require('../services/householdDelegationService');
-const cleanupOldMessagesJob = require('../jobs/cleanupOldMessages');
 const guestChatRetention = require('../jobs/guestChatRetentionCleanup');
 const { cleanupExpiredSupportMessages } = require('../jobs/supportConversationRetentionCleanup');
 const { pollTranslationJobs } = require('../modules/jobs/translationJobWorker');
@@ -425,15 +424,6 @@ class BackgroundWorkers {
           this.log.warn('Abandoned pay_now order sweep failed', { error: err.message });
         }
       });
-
-      this.scheduleFencedCron(cleanupOldMessagesJob.cronExpression, 'support-message-cleanup', async () => {
-        try {
-          const result = await cleanupOldMessagesJob.handler();
-          this.log.info('Support message cleanup job completed', result);
-        } catch (err) {
-          this.log.error('Support message cleanup job failed', { error: err.message });
-        }
-      }, { ttlSeconds: 900 });
 
       this.scheduleFencedCron(guestChatRetention.cronExpression, 'guest-chat-retention-cleanup', async () => {
         try {
