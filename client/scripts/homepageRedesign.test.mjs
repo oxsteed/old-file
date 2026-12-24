@@ -18,6 +18,12 @@ test('homepage spacing, primary, lanes, deletions, five locales', () => {
   // (color: inherit, no underline) outranks .hp-text-link, so the food
   // line scopes its own brand color, weight, and underline above it.
   assert.match(css,/\.hp-hero-food-line \.hp-text-link \{[^}]*color: var\(--hp-primary\)[^}]*font-weight: 600[^}]*text-decoration: underline/);
+  // Breakpoint rules must come after the base grid rule in the file:
+  // same specificity means a later base rule silently wins at every
+  // width (mobile rendered 5 squeezed columns, words breaking mid-word).
+  const baseIdx = css.indexOf('.hp-cat-grid {');
+  assert.ok(css.indexOf('@media (max-width: 900px) { .hp-cat-grid') > baseIdx, '900px grid breakpoint after base rule');
+  assert.ok(css.indexOf('@media (max-width: 560px) { .hp-cat-grid') > baseIdx, '560px grid breakpoint after base rule');
   assert.doesNotMatch(hero,/myWork/);
   const home=read('../src/pages/HomePage.jsx');
   assert.match(home,/ox-density-consumer/);

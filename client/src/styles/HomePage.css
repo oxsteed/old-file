@@ -382,8 +382,6 @@
 }
 .hp-hero-food-line { margin: 0 0 1rem; font-size: .95rem; color: var(--hp-text-muted); }
 .hp-hero-food-line .hp-text-link { min-height: 44px; color: var(--hp-primary); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-@media (max-width: 900px) { .hp-cat-grid { grid-template-columns: repeat(3, 1fr); } }
-@media (max-width: 560px) { .hp-cat-grid { grid-template-columns: repeat(2, 1fr); } }
 .hp-search-field .hp-search-clear {
   margin-left: .25rem;
 }
@@ -689,6 +687,8 @@
   grid-template-columns: repeat(5, 1fr);
   gap: .75rem;
 }
+@media (max-width: 900px) { .hp-cat-grid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 560px) { .hp-cat-grid { grid-template-columns: repeat(2, 1fr); } }
 .hp-cat-card {
   display: flex; flex-direction: column;
   background: var(--hp-surface-2); border: 1.5px solid var(--hp-border);
