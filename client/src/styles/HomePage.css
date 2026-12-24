@@ -49,7 +49,7 @@
 }
 
 /* ── Container ───────────────────────────────────────────── */
-.hp-container { max-width: 1280px; margin-inline: auto; padding-inline: 1.5rem; }
+.hp-container { max-width: 1180px; margin-inline: auto; padding-inline: 1.5rem; }
 
 /* ── Nav ─────────────────────────────────────────────────── */
 .hp-nav {
@@ -98,7 +98,7 @@
 .hp-hero {
   display: grid; grid-template-columns: 1fr 380px;
   gap: 3rem; align-items: center;
-  max-width: 1280px; margin-inline: auto;
+  max-width: 1180px; margin-inline: auto;
   padding: 3rem 1.5rem 2.5rem;
 }
 @media (max-width: 900px) {
@@ -1112,3 +1112,23 @@ html:not(.dark) .hp-root .hp-btn-primary:hover,
 body:has(.hp-root) .ox-navbar a[href='/post-job'] { background: transparent !important; color: inherit !important; border: 1px solid currentColor; }
 .hp-section { padding-block: 2rem; }
 .hp-cat-name, .hp-cat-desc { overflow-wrap: anywhere; }
+
+/* ── Mockup parity: composition, lanes, how-it-works, popular strip ── */
+.hp-section-head { text-align: left; }
+.hp-lane--food { background: rgba(34, 197, 94, 0.08); border-color: rgba(34, 197, 94, 0.35); }
+.hp-lane--direct { background: rgba(249, 115, 22, 0.08); border-color: rgba(249, 115, 22, 0.35); }
+.hp-lane .hp-lane-cta {
+  align-self: flex-start; margin-top: auto; padding: .55rem 1rem;
+  border-radius: var(--hp-radius-full); font-weight: 700; font-size: .85rem;
+  color: #fff; background: var(--hp-primary);
+}
+.hp-lane--food .hp-lane-cta { background: #15803d; }
+.hp-how-step {
+  background: var(--hp-surface-2); border: 1px solid var(--hp-border);
+  border-radius: var(--hp-radius-lg);
+}
+.hp-how-num { background: var(--hp-primary); color: #fff; }
+.hp-popular {
+  border: 1px solid var(--hp-border); border-radius: var(--hp-radius-lg);
+  background: var(--hp-surface-2); padding: .75rem 1rem;
+}

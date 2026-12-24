@@ -730,12 +730,12 @@ export default function HomePage() {
             <h2 className="hp-section-title">{t('homePage.lanes.title')}</h2>
           </div>
           <div className="hp-lanes">
-            <Link to="/restaurants" className="hp-lane">
+            <Link to="/restaurants" className="hp-lane hp-lane--food">
               <span className="hp-lane-title">{t('homePage.lanes.foodTitle')}</span>
               <span className="hp-lane-desc">{t('homePage.lanes.foodDesc')}</span>
               <span className="hp-lane-cta">{t('homePage.lanes.foodCta')}</span>
             </Link>
-            <Link to="/direct/services" className="hp-lane">
+            <Link to="/direct/services" className="hp-lane hp-lane--direct">
               <span className="hp-lane-title">{t('homePage.lanes.directTitle')}</span>
               <span className="hp-lane-desc">{t('homePage.lanes.directDesc')} {t('homePage.consulting.ctaPrice')} · {t('homePage.consulting.ctaSubtext')}</span>
               <span className="hp-lane-cta">{t('homePage.lanes.directCta')}</span>

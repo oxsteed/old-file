@@ -276,7 +276,7 @@ export default function LiveHelpersHeroCard() {
                     gap: '0.75rem',
                     padding: '0.625rem 0',
                     borderTop: '1px solid var(--hp-divider)',
-                    opacity: i === currentIndex ? 1 : 0.5,
+                    opacity: 1,
                     transition: 'opacity 0.3s ease',
                     textDecoration: 'none',
                     color: 'inherit',
@@ -428,6 +428,21 @@ export default function LiveHelpersHeroCard() {
                 </Link>
               );
             })}
+            <Link
+              to="/helpers"
+              style={{
+                display: 'block',
+                textAlign: 'center',
+                padding: '0.625rem 0 0.125rem',
+                borderTop: '1px solid var(--hp-divider)',
+                fontSize: '.8rem',
+                fontWeight: 600,
+                color: 'var(--hp-primary)',
+                textDecoration: 'none',
+              }}
+            >
+              {t('liveHelpers.viewEveryone')} ›
+            </Link>
           </div>
         ) : (
           !isLoading_ && (
