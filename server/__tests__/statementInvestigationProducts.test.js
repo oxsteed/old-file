@@ -531,7 +531,7 @@ ddescribe('statement investigation: all products (disposable DB)', () => {
       .send({ reason: 'incorrect_amount', description: 'Wrong payout' }).expect(201);
     expect(first.body.caseId).toBeTruthy();
     expect(first.body.replayed).toBe(false);
-    expect(first.body.detailUrl).toMatch('/support/my-tickets/');
+    expect(first.body.detailUrl).toMatch('/support/cases/');
     const second = await request(app).post(`${path}/cases`).set(as(f.helperId, 'helper'))
       .send({ reason: 'incorrect_amount', description: 'Wrong payout' }).expect(200);
     expect(second.body.caseId).toBe(first.body.caseId);
