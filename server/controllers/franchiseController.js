@@ -15,6 +15,7 @@ const { sendFranchiseStandardReminders } = require('../jobs/franchiseStandardRem
 // G12-A1 (D-640): territory invitation delivery — in-app + email through
 // the shared notification path for invitees who already have an account.
 const { sendNotification } = require('../services/notificationService');
+const { createSupportCase } = require('../services/supportCaseService');
 // G12S-A1/B1 (D-2314): the territory lifecycle state machine is the one
 // shared definition of dead (rejected/archived) territories and of the
 // audited restore transition; no ad hoc status arrays in this file.
@@ -6935,11 +6936,13 @@ async function buildTerritoryCoverage(applicationId) {
 
 // ── Group 12 Slice 3f (626-630): monitor locations ──────────────────────────
 // 628 (D-327): the service exception summary. An exception IS a support
-// ticket attached to a territory — no parallel exception store (D-293).
-// The attachment is two nullable columns on support_tickets; the summary
-// below derives on read, so it can never drift from the tickets.
-const EXCEPTION_OPEN_STATUSES = ['open', 'assigned', 'in_progress', 'waiting_user'];
-const EXCEPTION_OPEN_SQL = `('open', 'assigned', 'in_progress', 'waiting_user')`;
+// case attached to a territory — no parallel exception store (D-293).
+// The attachment is two nullable columns on support_conversations; the
+// summary below derives on read, so it can never drift from the cases.
+// One Door, One Case Phase 4: this subsystem reads cases; the response
+// keeps the ticket-era field names (ticket_number is the case number).
+const EXCEPTION_OPEN_STATUSES = ['open', 'in_progress', 'waiting_for_customer'];
+const EXCEPTION_OPEN_SQL = `('open', 'in_progress', 'waiting_for_customer')`;
 const UUID_RE = /^[0-9a-f-]{36}$/i;
 
 // The territory's tickets, newest first, each carrying its location link
@@ -6966,7 +6969,7 @@ function buildTicketConditions(applicationId, { status = 'all', locationId = nul
   if (requesterId) {
     // G12S-B4 (D-2395): member read-back is own-scope only.
     params.push(requesterId);
-    conditions.push(`t.user_id = $${params.length}`);
+    conditions.push(`t.customer_id = $${params.length}`);
   }
   if (locationId === 'unassigned') {
     conditions.push('t.franchise_location_id IS NULL');
@@ -6984,7 +6987,7 @@ async function fetchTerritoryTickets(applicationId, { status = 'all', locationId
   // a 404, not an empty page.
   if (before) {
     const { rows: cursorRows } = await db.query(
-      `SELECT created_at FROM support_tickets
+      `SELECT created_at FROM support_conversations
         WHERE id = $1 AND franchise_application_id = $2`,
       [before, applicationId]
     );
@@ -6998,13 +7001,13 @@ async function fetchTerritoryTickets(applicationId, { status = 'all', locationId
   }
   params.push(limit);
   const { rows } = await db.query(
-    `SELECT t.id, t.ticket_number, t.subject, t.category, t.priority, t.status,
-            t.user_id, t.name AS requester_name, t.email AS requester_email,
+    `SELECT t.id, t.case_number AS ticket_number, t.subject, t.category, t.priority, t.status,
+            t.customer_id AS user_id, t.guest_name AS requester_name, t.guest_email AS requester_email,
             t.created_at, t.updated_at, t.resolved_at, t.metadata,
             t.franchise_application_id AS application_id,
             t.franchise_location_id AS location_id,
             l.name AS location_name
-       FROM support_tickets t
+       FROM support_conversations t
        LEFT JOIN franchise_locations l ON l.id = t.franchise_location_id
       WHERE ${conditions.join(' AND ')}
       ORDER BY t.created_at DESC, t.id DESC
@@ -7020,7 +7023,7 @@ async function fetchTerritoryTickets(applicationId, { status = 'all', locationId
 async function countTerritoryTickets(applicationId, { status = 'all', locationId = null, category = null, requesterId = null } = {}) {
   const { conditions, params } = buildTicketConditions(applicationId, { status, locationId, category, requesterId });
   const { rows } = await db.query(
-    `SELECT COUNT(*)::int AS total FROM support_tickets t
+    `SELECT COUNT(*)::int AS total FROM support_conversations t
       WHERE ${conditions.join(' AND ')}`,
     params
   );
@@ -7040,13 +7043,13 @@ async function buildExceptionSummary(applicationId) {
               COUNT(*) FILTER (WHERE status IN ${EXCEPTION_OPEN_SQL}
                                  AND priority IN ('urgent', 'high'))::int AS open_urgent_count,
               MIN(created_at) FILTER (WHERE status IN ${EXCEPTION_OPEN_SQL}) AS oldest_open_at
-         FROM support_tickets
+         FROM support_conversations
         WHERE franchise_application_id = $1`,
       [applicationId]
     ),
     db.query(
       `SELECT status, COUNT(*)::int AS count
-         FROM support_tickets
+         FROM support_conversations
         WHERE franchise_application_id = $1
         GROUP BY status
         ORDER BY count DESC, status ASC`,
@@ -7054,7 +7057,7 @@ async function buildExceptionSummary(applicationId) {
     ),
     db.query(
       `SELECT category, COUNT(*)::int AS count
-         FROM support_tickets
+         FROM support_conversations
         WHERE franchise_application_id = $1
         GROUP BY category
         ORDER BY count DESC, category ASC`,
@@ -7062,7 +7065,7 @@ async function buildExceptionSummary(applicationId) {
     ),
     db.query(
       `SELECT priority, COUNT(*)::int AS count
-         FROM support_tickets
+         FROM support_conversations
         WHERE franchise_application_id = $1
         GROUP BY priority
         ORDER BY count DESC, priority ASC`,
@@ -7074,7 +7077,7 @@ async function buildExceptionSummary(applicationId) {
               COUNT(*) FILTER (WHERE t.status IN ${EXCEPTION_OPEN_SQL})::int AS open_count,
               COUNT(*) FILTER (WHERE t.status IN ${EXCEPTION_OPEN_SQL}
                                  AND t.priority IN ('urgent', 'high'))::int AS open_urgent_count
-         FROM support_tickets t
+         FROM support_conversations t
          LEFT JOIN franchise_locations l ON l.id = t.franchise_location_id
         WHERE t.franchise_application_id = $1
         GROUP BY t.franchise_location_id, l.name
@@ -7142,16 +7145,23 @@ async function getExceptionSummaryAsAdmin(req, res) {
 // number the operator sees (e.g. 1001) — the link form only ever has
 // the number, so both resolve here.
 async function findTicketByIdOrNumber(client, ticketParam, columns) {
+  // Phase 4: tickets are cases now. Callers keep asking for ticket-era
+  // column names; translate them to the case columns here so every
+  // caller reads one shape (ticket_number is the case number, user_id
+  // is the case's customer).
+  const caseColumns = columns
+    .replace(/\bticket_number\b/g, 'case_number AS ticket_number')
+    .replace(/\buser_id\b/g, 'customer_id AS user_id');
   if (UUID_RE.test(ticketParam)) {
     const { rows } = await client.query(
-      `SELECT ${columns} FROM support_tickets WHERE id = $1`,
+      `SELECT ${caseColumns} FROM support_conversations WHERE id = $1`,
       [ticketParam]
     );
     return rows[0] || null;
   }
   if (/^\d+$/.test(ticketParam)) {
     const { rows } = await client.query(
-      `SELECT ${columns} FROM support_tickets WHERE ticket_number = $1`,
+      `SELECT ${caseColumns} FROM support_conversations WHERE case_number = $1`,
       [Number(ticketParam)]
     );
     return rows[0] || null;
@@ -7209,10 +7219,10 @@ async function linkTerritoryTicket(client, applicationId, ticketId, locationId, 
     return { error: { status: 409, body: { error: 'That ticket is already linked to another territory. Unlink it there first.', code: 'ticket_linked_elsewhere' } } };
   }
   const { rows } = await client.query(
-    `UPDATE support_tickets
+    `UPDATE support_conversations
         SET franchise_application_id = $1, franchise_location_id = $2
       WHERE id = $3
-      RETURNING id, ticket_number`,
+      RETURNING id, case_number AS ticket_number`,
     [applicationId, locationId, ticket.id]
   );
   await logActivity(client, applicationId, actorId, 'ticket_linked',
@@ -7317,10 +7327,10 @@ async function unlinkTerritoryTicket(client, applicationId, ticketId, actorId) {
     return { error: { status: 404, body: { error: 'Support ticket not found.', code: 'ticket_not_found' } } };
   }
   const { rows } = await client.query(
-    `UPDATE support_tickets
+    `UPDATE support_conversations
         SET franchise_application_id = NULL, franchise_location_id = NULL
       WHERE id = $1
-      RETURNING id, ticket_number`,
+      RETURNING id, case_number AS ticket_number`,
     [ticket.id]
   );
   await logActivity(client, applicationId, actorId, 'ticket_unlinked',
@@ -7416,18 +7426,18 @@ async function unlinkTicketFromTerritoryAsAdmin(req, res) {
 async function fetchEscalations(applicationId, { ownUserId = null, page = null, includePii = false } = {}) {
   const params = [applicationId, ownUserId];
   const { rows } = await db.query(
-    `SELECT e.*, t.ticket_number, t.subject, t.category, t.priority, t.status,
+    `SELECT e.*, t.case_number AS ticket_number, t.subject, t.category, t.priority, t.status,
             t.franchise_location_id AS location_id, l.name AS location_name,
             u.first_name AS escalated_by_first_name,
             u.last_name AS escalated_by_last_name,
             u.email AS escalated_by_email,
             COUNT(*) OVER()::int AS __total_count
        FROM franchise_ticket_escalations e
-       JOIN support_tickets t ON t.id = e.ticket_id
+       JOIN support_conversations t ON t.id = e.ticket_id
        LEFT JOIN franchise_locations l ON l.id = t.franchise_location_id
        LEFT JOIN users u ON u.id = e.escalated_by
       WHERE e.application_id = $1
-        AND ($2::uuid IS NULL OR t.user_id = $2 OR e.escalated_by = $2)
+        AND ($2::uuid IS NULL OR t.customer_id = $2 OR e.escalated_by = $2)
       ORDER BY e.created_at DESC, e.id DESC${franchisePageClause(params, page)}`,
     params
   );
@@ -7442,7 +7452,7 @@ async function fetchEscalations(applicationId, { ownUserId = null, page = null, 
 // member-filed ticket visible in their own queue.
 async function escalateTerritoryTicket(client, applicationId, ticketId, actorId, reason, { isAdmin }) {
   const ticket = await findTicketByIdOrNumber(
-    client, ticketId, 'id, ticket_number, user_id, status, priority, franchise_application_id');
+    client, ticketId, 'id, ticket_number, user_id, status, priority, franchise_application_id, reopened_at');
   if (!ticket) {
     return { error: { status: 404, body: { error: 'Support ticket not found.', code: 'ticket_not_found' } } };
   }
@@ -7452,19 +7462,18 @@ async function escalateTerritoryTicket(client, applicationId, ticketId, actorId,
   if (['resolved', 'closed'].includes(ticket.status)) {
     return { error: { status: 409, body: { error: 'A resolved or closed exception cannot be escalated.', code: 'exception_closed' } } };
   }
-  await client.query('SELECT id FROM support_tickets WHERE id = $1 FOR UPDATE', [ticket.id]);
+  await client.query('SELECT id FROM support_conversations WHERE id = $1 FOR UPDATE', [ticket.id]);
   const { rows: existing } = await client.query(
     `SELECT id, created_at FROM franchise_ticket_escalations
       WHERE ticket_id = $1 ORDER BY created_at DESC LIMIT 1`,
     [ticket.id]
   );
   if (existing.length) {
-    const { rows: reopened } = await client.query(
-      `SELECT 1 FROM support_ticket_events
-        WHERE ticket_id = $1 AND event_type = 'reopened' AND created_at > $2 LIMIT 1`,
-      [ticket.id, existing[0].created_at]
-    );
-    if (!reopened.length) {
+    // Phase 4: a reopen after the last escalation starts a new episode;
+    // cases stamp reopened_at on reopen (Phase 2) instead of writing a
+    // support_ticket_events row.
+    const reopenedAfter = ticket.reopened_at && new Date(ticket.reopened_at) > new Date(existing[0].created_at);
+    if (!reopenedAfter) {
       return { error: { status: 409, body: { error: 'This exception is already escalated.', code: 'exception_already_escalated' } } };
     }
   }
@@ -7478,7 +7487,7 @@ async function escalateTerritoryTicket(client, applicationId, ticketId, actorId,
     [applicationId, ticket.id, actorId, reason, priorityBefore, priorityAfter]
   );
   await client.query(
-    'UPDATE support_tickets SET priority = $1, updated_at = NOW() WHERE id = $2',
+    'UPDATE support_conversations SET priority = $1, updated_at = NOW() WHERE id = $2',
     [priorityAfter, ticket.id]
   );
   const { rows: actorRows } = await client.query(
@@ -7488,10 +7497,10 @@ async function escalateTerritoryTicket(client, applicationId, ticketId, actorId,
   const actorName = [actor.first_name, actor.last_name].filter(Boolean).join(' ')
     || actor.email || 'Headquarters';
   await client.query(
-    `INSERT INTO support_messages
-       (ticket_id, sender_id, sender_name, sender_email, content, sender_language, is_internal, is_from_admin)
-     VALUES ($1, $2, $3, $4, $5, 'en', false, $6)`,
-    [ticket.id, actorId, actorName, actor.email || '',
+    `INSERT INTO support_conversation_messages
+       (conversation_id, sender_id, content, message_type, is_agent)
+     VALUES ($1, $2, $3, 'text', $4)`,
+    [ticket.id, actorId,
       `Escalated to headquarters (priority ${priorityBefore} → urgent): ${reason}`, Boolean(isAdmin)]
   );
   await logActivity(client, applicationId, actorId, 'ticket_escalated',
@@ -7718,13 +7727,13 @@ async function fetchRemediations(applicationId, { ownerId = null, page = null, i
     conditions.push(`r.owner_user_id = $${params.length}`);
   }
   const { rows } = await db.query(
-    `SELECT r.*, t.ticket_number, t.subject, t.category, t.priority, t.status,
+    `SELECT r.*, t.case_number AS ticket_number, t.subject, t.category, t.priority, t.status,
             t.franchise_location_id AS location_id, l.name AS location_name,
             u.first_name AS owner_first_name, u.last_name AS owner_last_name,
             u.email AS owner_email,
             COUNT(*) OVER()::int AS __total_count
        FROM franchise_remediations r
-       JOIN support_tickets t ON t.id = r.ticket_id
+       JOIN support_conversations t ON t.id = r.ticket_id
        LEFT JOIN franchise_locations l ON l.id = t.franchise_location_id
        LEFT JOIN users u ON u.id = r.owner_user_id
       WHERE ${conditions.join(' AND ')}
@@ -7919,13 +7928,13 @@ async function listMyRemediations(req, res) {
   const page = parseFranchiseListPage(req.query);
   try {
     const { rows } = await db.query(
-      `SELECT r.*, t.ticket_number, t.subject, t.category, t.priority, t.status,
+      `SELECT r.*, t.case_number AS ticket_number, t.subject, t.category, t.priority, t.status,
               t.franchise_location_id AS location_id, l.name AS location_name,
               u.first_name AS owner_first_name, u.last_name AS owner_last_name,
               u.email AS owner_email,
               COUNT(*) OVER()::int AS __total_count
          FROM franchise_remediations r
-         JOIN support_tickets t ON t.id = r.ticket_id
+         JOIN support_conversations t ON t.id = r.ticket_id
          LEFT JOIN franchise_locations l ON l.id = t.franchise_location_id
          LEFT JOIN users u ON u.id = r.owner_user_id
         WHERE r.owner_user_id = $1
@@ -8015,7 +8024,7 @@ async function fetchCorrectiveActions(applicationId, { ticketId = null, status =
     ))`);
   }
   const { rows } = await db.query(
-    `SELECT a.*, t.ticket_number, t.subject AS ticket_subject,
+    `SELECT a.*, t.case_number AS ticket_number, t.subject AS ticket_subject,
             r.id AS remediation_id, r.owner_user_id AS remediation_owner_id,
             r.due_date AS remediation_due_date,
             u.first_name AS owner_first_name, u.last_name AS owner_last_name,
@@ -8023,7 +8032,7 @@ async function fetchCorrectiveActions(applicationId, { ticketId = null, status =
             (SELECT COUNT(*)::int FROM franchise_action_evidence e WHERE e.action_id = a.id) AS evidence_count,
             COUNT(*) OVER()::int AS __total_count
        FROM franchise_corrective_actions a
-       JOIN support_tickets t ON t.id = a.ticket_id
+       JOIN support_conversations t ON t.id = a.ticket_id
        LEFT JOIN franchise_remediations r ON r.id = a.remediation_id
        LEFT JOIN users u ON u.id = r.owner_user_id
       WHERE ${conditions.join(' AND ')}
@@ -8733,7 +8742,7 @@ async function buildLocationHealth(applicationId) {
             COUNT(*) FILTER (WHERE status IN ${EXCEPTION_OPEN_SQL})::int AS open_count,
             COUNT(*) FILTER (WHERE status IN ${EXCEPTION_OPEN_SQL}
                                AND priority IN ('urgent', 'high'))::int AS open_urgent_count
-       FROM support_tickets
+       FROM support_conversations
       WHERE franchise_application_id = $1 AND franchise_location_id IS NOT NULL
       GROUP BY franchise_location_id`,
     [applicationId]
@@ -8943,34 +8952,27 @@ async function createPolicyQuestionCore(client, applicationId, actorId, {
   );
   const actor = actorRows[0] || {};
   const name = [actor.first_name, actor.last_name].filter(Boolean).join(' ') || actor.email || 'Franchise operator';
+  const created = await createSupportCase(client, {
+    userId: actorId,
+    name,
+    email: actor.email || '',
+    subject,
+    message: question,
+    area: 'franchise',
+    category: POLICY_QUESTION_CATEGORY,
+    priority,
+    metadata: standardId ? { standard_id: standardId } : {},
+  });
   const { rows: ticketRows } = await client.query(
-    `INSERT INTO support_tickets
-       (user_id, name, email, subject, category, priority, status, source,
-        franchise_application_id, franchise_location_id, metadata)
-     VALUES ($1, $2, $3, $4, $5, $6, 'open', 'direct', $7, $8, $9::jsonb)
-     RETURNING id, ticket_number, subject, category, priority, status,
-               franchise_application_id AS application_id,
-               franchise_location_id AS location_id, created_at, metadata`,
-    [
-      actorId,
-      name,
-      actor.email || '',
-      subject,
-      POLICY_QUESTION_CATEGORY,
-      priority,
-      applicationId,
-      locationId,
-      JSON.stringify(standardId ? { standard_id: standardId } : {}),
-    ]
+    `UPDATE support_conversations
+        SET franchise_application_id = $1, franchise_location_id = $2
+      WHERE id = $3
+      RETURNING id, case_number AS ticket_number, subject, category, priority, status,
+                franchise_application_id AS application_id,
+                franchise_location_id AS location_id, created_at, metadata`,
+    [applicationId, locationId, created.id]
   );
   const ticket = ticketRows[0];
-  await client.query(
-    `INSERT INTO support_messages
-       (ticket_id, sender_id, sender_name, sender_email, content,
-        sender_language, is_internal, is_from_admin)
-     VALUES ($1, $2, $3, $4, $5, 'en', false, false)`,
-    [ticket.id, actorId, name, actor.email || '', question]
-  );
   await logActivity(client, applicationId, actorId, 'policy_question_asked',
     `Policy question #${ticket.ticket_number} asked: ${subject}.`,
     { ticket_id: ticket.id, standard_id: standardId || null, location_id: locationId || null });
@@ -9997,10 +9999,10 @@ function territoryCasesUnionSql() {
          t.created_at AS created_at,
          t.franchise_location_id AS location_id,
          l.name AS location_name,
-         t.ticket_number AS ticket_number,
+         t.case_number AS ticket_number,
          t.priority AS priority,
-         t.name AS actor_name
-         FROM support_tickets t
+         t.guest_name AS actor_name
+         FROM support_conversations t
          LEFT JOIN franchise_locations l ON l.id = t.franchise_location_id
         WHERE t.franchise_application_id = $1
        UNION ALL
@@ -10060,11 +10062,11 @@ function territoryCasesUnionSql() {
          e.created_at AS created_at,
          t.franchise_location_id AS location_id,
          l.name AS location_name,
-         t.ticket_number AS ticket_number,
+         t.case_number AS ticket_number,
          t.priority AS priority,
          COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name
          FROM franchise_ticket_escalations e
-         JOIN support_tickets t ON t.id = e.ticket_id
+         JOIN support_conversations t ON t.id = e.ticket_id
          LEFT JOIN franchise_locations l ON l.id = t.franchise_location_id
          LEFT JOIN users u ON u.id = e.escalated_by
         WHERE e.application_id = $1
@@ -10077,11 +10079,11 @@ function territoryCasesUnionSql() {
          a.created_at AS created_at,
          t.franchise_location_id AS location_id,
          l.name AS location_name,
-         t.ticket_number AS ticket_number,
+         t.case_number AS ticket_number,
          t.priority AS priority,
          COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name
          FROM franchise_corrective_actions a
-         JOIN support_tickets t ON t.id = a.ticket_id
+         JOIN support_conversations t ON t.id = a.ticket_id
          LEFT JOIN franchise_locations l ON l.id = t.franchise_location_id
          LEFT JOIN users u ON u.id = a.created_by
         WHERE a.application_id = $1`;
@@ -10124,7 +10126,7 @@ async function buildTerritoryCases(applicationId, { status = 'all', type = 'all'
   if (before) {
     const { rows: cursorRows } = await db.query(
       `SELECT created_at FROM (
-         SELECT id, created_at FROM support_tickets WHERE franchise_application_id = $1
+         SELECT id, created_at FROM support_conversations WHERE franchise_application_id = $1
          UNION ALL SELECT id, created_at FROM franchise_training_escalations WHERE application_id = $1
          UNION ALL SELECT id, created_at FROM franchise_handoffs WHERE application_id = $1
          UNION ALL SELECT id, created_at FROM franchise_ops_appointment_slots WHERE application_id = $1
@@ -10253,58 +10255,59 @@ function supportHistoryUnionSql() {
   return `SELECT
          CASE WHEN t.category = 'policy_question' THEN 'policy_question_asked' ELSE 'ticket_created' END AS kind,
          t.created_at AS at,
-         ('#' || t.ticket_number || ' — ' || t.subject) AS title,
+         ('#' || t.case_number || ' — ' || t.subject) AS title,
          t.category AS summary,
          t.id AS ref_id,
-         t.ticket_number AS ticket_number,
-         t.name AS actor_name,
+         t.case_number AS ticket_number,
+         t.guest_name AS actor_name,
          NULL::timestamptz AS starts_at
-         FROM support_tickets t
+         FROM support_conversations t
         WHERE t.franchise_application_id = $1
        UNION ALL
        SELECT 'ticket_resolved' AS kind,
          t.resolved_at AS at,
-         ('#' || t.ticket_number || ' — ' || t.subject) AS title,
+         ('#' || t.case_number || ' — ' || t.subject) AS title,
          'resolved' AS summary,
-         t.id AS ref_id, t.ticket_number, t.name AS actor_name,
+         t.id AS ref_id, t.case_number AS ticket_number, t.guest_name AS actor_name,
          NULL::timestamptz AS starts_at
-         FROM support_tickets t
+         FROM support_conversations t
         WHERE t.franchise_application_id = $1 AND t.resolved_at IS NOT NULL
        UNION ALL
        SELECT 'ticket_closed' AS kind,
          t.closed_at AS at,
-         ('#' || t.ticket_number || ' — ' || t.subject) AS title,
+         ('#' || t.case_number || ' — ' || t.subject) AS title,
          'closed' AS summary,
-         t.id AS ref_id, t.ticket_number, t.name AS actor_name,
+         t.id AS ref_id, t.case_number AS ticket_number, t.guest_name AS actor_name,
          NULL::timestamptz AS starts_at
-         FROM support_tickets t
+         FROM support_conversations t
         WHERE t.franchise_application_id = $1 AND t.closed_at IS NOT NULL
        UNION ALL
        SELECT 'ticket_reply' AS kind,
          m.created_at AS at,
-         ('#' || t.ticket_number || ' — ' || t.subject) AS title,
+         ('#' || t.case_number || ' — ' || t.subject) AS title,
          LEFT(m.content, 300) AS summary,
-         t.id AS ref_id, t.ticket_number,
-         COALESCE(m.sender_name, 'Support') AS actor_name,
+         t.id AS ref_id, t.case_number AS ticket_number,
+         COALESCE(NULLIF(CONCAT_WS(' ', mu.first_name, mu.last_name), ''), mu.email, 'Support') AS actor_name,
          NULL::timestamptz AS starts_at
-         FROM support_messages m
-         JOIN support_tickets t ON t.id = m.ticket_id
-        WHERE t.franchise_application_id = $1 AND NOT m.is_internal
+         FROM support_conversation_messages m
+         JOIN support_conversations t ON t.id = m.conversation_id
+         LEFT JOIN users mu ON mu.id = m.sender_id
+        WHERE t.franchise_application_id = $1 AND m.message_type <> 'internal_note'
           AND EXISTS (
-            SELECT 1 FROM support_messages m2
-             WHERE m2.ticket_id = m.ticket_id
+            SELECT 1 FROM support_conversation_messages m2
+             WHERE m2.conversation_id = m.conversation_id
                AND (m2.created_at, m2.id) < (m.created_at, m.id)
           )
        UNION ALL
        SELECT 'escalation' AS kind,
          e.created_at AS at,
-         ('#' || t.ticket_number || ' — ' || t.subject) AS title,
+         ('#' || t.case_number || ' — ' || t.subject) AS title,
          e.reason AS summary,
-         t.id AS ref_id, t.ticket_number,
+         t.id AS ref_id, t.case_number AS ticket_number,
          COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
          NULL::timestamptz AS starts_at
          FROM franchise_ticket_escalations e
-         JOIN support_tickets t ON t.id = e.ticket_id
+         JOIN support_conversations t ON t.id = e.ticket_id
          LEFT JOIN users u ON u.id = e.escalated_by
         WHERE e.application_id = $1
        UNION ALL
@@ -10379,12 +10382,12 @@ function supportHistoryUnionSql() {
        SELECT 'corrective_action_verified' AS kind,
          a.reviewed_at AS at,
          a.title AS title,
-         ('#' || t.ticket_number) AS summary,
-         a.id AS ref_id, t.ticket_number,
+         ('#' || t.case_number) AS summary,
+         a.id AS ref_id, t.case_number,
          COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
          NULL::timestamptz AS starts_at
          FROM franchise_corrective_actions a
-         JOIN support_tickets t ON t.id = a.ticket_id
+         JOIN support_conversations t ON t.id = a.ticket_id
          LEFT JOIN users u ON u.id = a.reviewed_by
         WHERE a.application_id = $1 AND a.status = 'verified' AND a.reviewed_at IS NOT NULL
        UNION ALL
@@ -10392,24 +10395,24 @@ function supportHistoryUnionSql() {
          a.reviewed_at AS at,
          a.title AS title,
          a.review_reason AS summary,
-         a.id AS ref_id, t.ticket_number,
+         a.id AS ref_id, t.case_number,
          COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
          NULL::timestamptz AS starts_at
          FROM franchise_corrective_actions a
-         JOIN support_tickets t ON t.id = a.ticket_id
+         JOIN support_conversations t ON t.id = a.ticket_id
          LEFT JOIN users u ON u.id = a.reviewed_by
         WHERE a.application_id = $1 AND a.status = 'in_progress'
           AND a.reviewed_at IS NOT NULL AND a.review_reason IS NOT NULL
        UNION ALL
        SELECT 'remediation_assigned' AS kind,
          r.created_at AS at,
-         ('#' || t.ticket_number || ' — ' || t.subject) AS title,
+         ('#' || t.case_number || ' — ' || t.subject) AS title,
          NULL AS summary,
-         r.id AS ref_id, t.ticket_number,
+         r.id AS ref_id, t.case_number,
          COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
          NULL::timestamptz AS starts_at
          FROM franchise_remediations r
-         JOIN support_tickets t ON t.id = r.ticket_id
+         JOIN support_conversations t ON t.id = r.ticket_id
          LEFT JOIN users u ON u.id = r.owner_user_id
         WHERE r.application_id = $1
        UNION ALL
@@ -10417,11 +10420,11 @@ function supportHistoryUnionSql() {
          e.created_at AS at,
          COALESCE(e.file_name, 'Evidence') AS title,
          e.note AS summary,
-         e.id AS ref_id, t.ticket_number,
+         e.id AS ref_id, t.case_number,
          COALESCE(NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS actor_name,
          NULL::timestamptz AS starts_at
          FROM franchise_action_evidence e
-         JOIN support_tickets t ON t.id = e.ticket_id
+         JOIN support_conversations t ON t.id = e.ticket_id
          LEFT JOIN users u ON u.id = e.uploaded_by
         WHERE e.application_id = $1
        UNION ALL
@@ -10538,7 +10541,7 @@ async function buildSupportHistory(applicationId, { limit = 100, before = null }
   const total = countRow?.total ?? rows.length;
   const byKind = await db.query(
     `SELECT kind, COUNT(*)::int AS count FROM (
-       SELECT 'ticket' AS kind FROM support_tickets WHERE franchise_application_id = $1
+       SELECT 'ticket' AS kind FROM support_conversations WHERE franchise_application_id = $1
        UNION ALL
        SELECT 'training_escalation' FROM franchise_training_escalations WHERE application_id = $1
        UNION ALL
@@ -10548,11 +10551,11 @@ async function buildSupportHistory(applicationId, { limit = 100, before = null }
   );
   const openCases = await db.query(
     `SELECT
-       (SELECT COUNT(*)::int FROM support_tickets
+       (SELECT COUNT(*)::int FROM support_conversations
          WHERE franchise_application_id = $1 AND status IN ${EXCEPTION_OPEN_SQL})
        + (SELECT COUNT(*)::int FROM franchise_training_escalations
            WHERE application_id = $1 AND status IN ('open', 'in_progress')) AS open_count,
-       (SELECT COUNT(*)::int FROM support_tickets
+       (SELECT COUNT(*)::int FROM support_conversations
          WHERE franchise_application_id = $1 AND status IN ('resolved', 'closed'))
        + (SELECT COUNT(*)::int FROM franchise_training_escalations
            WHERE application_id = $1 AND status = 'resolved') AS resolved_count`,
@@ -12249,7 +12252,7 @@ async function buildTerritoryCapacity(applicationId) {
     db.query(
       `SELECT franchise_location_id AS location_id,
               COUNT(*) FILTER (WHERE status IN ${EXCEPTION_OPEN_SQL})::int AS open_count
-         FROM support_tickets
+         FROM support_conversations
         WHERE franchise_application_id = $1 AND franchise_location_id IS NOT NULL
         GROUP BY franchise_location_id`,
       [applicationId]
@@ -12809,7 +12812,7 @@ async function buildLaunchDependencies(applicationId) {
             COUNT(*) FILTER (WHERE status IN ${EXCEPTION_OPEN_SQL})::int AS open_count,
             COUNT(*) FILTER (WHERE status IN ${EXCEPTION_OPEN_SQL}
                                AND priority IN ('urgent', 'high'))::int AS open_urgent_count
-       FROM support_tickets
+       FROM support_conversations
       WHERE franchise_application_id = $1 AND franchise_location_id IS NOT NULL
       GROUP BY franchise_location_id`,
     [applicationId]
@@ -13239,7 +13242,7 @@ async function buildRecordsManifest(client, applicationId) {
             JOIN franchise_standards s ON s.id = a.standard_id
            WHERE s.application_id = $1`),
     count('SELECT COUNT(*)::int AS n FROM franchise_training_assignments WHERE application_id = $1'),
-    count('SELECT COUNT(*)::int AS n FROM support_tickets WHERE franchise_application_id = $1'),
+    count('SELECT COUNT(*)::int AS n FROM support_conversations WHERE franchise_application_id = $1'),
     count('SELECT COUNT(*)::int AS n FROM franchise_expansion_notes WHERE application_id = $1'),
     count('SELECT COUNT(*)::int AS n FROM franchise_activity_log WHERE application_id = $1'),
   ]);
@@ -13741,12 +13744,12 @@ async function executeHandoffTransfer(client, { handoffId, applicationId, outgoi
 async function fetchHandoffTransfers(applicationId, handoffId, { page = null, includePii = false } = {}) {
   const params = [applicationId, handoffId];
   const { rows } = await db.query(
-    `SELECT t.*, tk.ticket_number, tk.subject,
+    `SELECT t.*, tk.case_number AS ticket_number, tk.subject,
             fu.first_name AS from_first_name, fu.last_name AS from_last_name, fu.email AS from_email,
             tu.first_name AS to_first_name, tu.last_name AS to_last_name, tu.email AS to_email,
             COUNT(*) OVER()::int AS __total_count
        FROM franchise_handoff_transfers t
-       LEFT JOIN support_tickets tk ON tk.id = t.ticket_id
+       LEFT JOIN support_conversations tk ON tk.id = t.ticket_id
        LEFT JOIN users fu ON fu.id = t.from_user_id
        LEFT JOIN users tu ON tu.id = t.to_user_id
       WHERE t.application_id = $1 AND t.handoff_id = $2
@@ -14582,7 +14585,7 @@ async function removeTerritoryAccessAsAdmin(req, res) {
       const { rows: remediationsReassigned } = await client.query(
         `UPDATE franchise_remediations r
             SET owner_user_id = $3, updated_at = NOW()
-           FROM support_tickets t
+           FROM support_conversations t
           WHERE r.ticket_id = t.id
             AND r.application_id = $1 AND r.owner_user_id = $2
             AND t.status NOT IN ('resolved', 'closed')

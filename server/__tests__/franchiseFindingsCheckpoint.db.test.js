@@ -222,7 +222,7 @@ describeDb('franchise findings checkpoint D-2394..D-2397', () => {
       `INSERT INTO franchise_location_managers (application_id, location_id, manager_user_id)
        VALUES ($1, $2, $3)`, [applicationId, location.id, manager]);
     const { rows: [ticket] } = await db.query(
-      `INSERT INTO support_tickets (user_id, name, email, subject, category, status, franchise_application_id)
+      `INSERT INTO support_conversations (customer_id, guest_name, guest_email, subject, category, status, franchise_application_id)
        VALUES ($1, 'Fran', $2, 'Broken sign', 'general', 'open', $3) RETURNING id`,
       [operator, `ffind-${operator}@example.invalid`, applicationId]);
     await db.query(

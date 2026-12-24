@@ -493,10 +493,10 @@ describeDb('Group 12 Slice 3h: Plan development (636-640)', () => {
         [applicationId, locationId, member.id],
       );
       await db.query(
-        `INSERT INTO support_tickets
-           (user_id, name, email, subject, category, priority, status, source,
+        `INSERT INTO support_conversations
+           (customer_id, guest_name, guest_email, subject, category, priority, status,
             franchise_application_id, franchise_location_id)
-         VALUES ($1, $2, $3, 'Oven down', 'general', 'normal', 'open', 'widget', $4, $5)`,
+         VALUES ($1, $2, $3, 'Oven down', 'general', 'normal', 'open', $4, $5)`,
         [operator.id, 'Franchise Fixture', operator.email, applicationId, locationId],
       );
 
@@ -812,10 +812,10 @@ describeDb('Group 12 Slice 3h: Plan development (636-640)', () => {
         .send({ service_name: 'Dine-in', available: true })
         .expect(201);
       const { rows: [ticket] } = await db.query(
-        `INSERT INTO support_tickets
-           (user_id, name, email, subject, category, priority, status, source,
+        `INSERT INTO support_conversations
+           (customer_id, guest_name, guest_email, subject, category, priority, status,
             franchise_application_id, franchise_location_id)
-         VALUES ($1, $2, $3, 'Oven down', 'general', 'urgent', 'open', 'widget', $4, $5)
+         VALUES ($1, $2, $3, 'Oven down', 'general', 'urgent', 'open', $4, $5)
          RETURNING id`,
         [operator.id, 'Franchise Fixture', operator.email, applicationId, locationId],
       );
@@ -824,7 +824,7 @@ describeDb('Group 12 Slice 3h: Plan development (636-640)', () => {
       expect(depOf(deps.body.locations[0], 'exceptions').status).toBe('blocked');
       expect(deps.body.locations[0].overall).toBe('blocked');
 
-      await db.query("UPDATE support_tickets SET status = 'resolved', resolved_at = NOW() WHERE id = $1", [ticket.id]);
+      await db.query("UPDATE support_conversations SET status = 'resolved', resolved_at = NOW() WHERE id = $1", [ticket.id]);
       deps = await depsAs(operator, applicationId).expect(200);
       expect(depOf(deps.body.locations[0], 'exceptions').status).toBe('satisfied');
 
