@@ -1139,7 +1139,7 @@ router.get('/csat/analytics', async (req, res, next) => {
            FROM support_conversations
            WHERE status IN ('resolved', 'closed')
              AND updated_at >= NOW() - $2::interval
-             AND ($1 IS NULL OR business_id = $1)
+             AND ($1::integer IS NULL OR business_id = $1::integer)
          )
          SELECT
            (SELECT COUNT(*)::int FROM finished) AS surveys_sent,
@@ -1151,7 +1151,7 @@ router.get('/csat/analytics', async (req, res, next) => {
          FROM support_conversation_reviews scr
          JOIN support_conversations sc ON sc.id=scr.conversation_id
          WHERE scr.created_at >= NOW() - $2::interval
-           AND ($1 IS NULL OR sc.business_id=$1)`,
+           AND ($1::integer IS NULL OR sc.business_id=$1::integer)`,
         [businessId, interval]
       ),
       db.query(
@@ -1162,7 +1162,7 @@ router.get('/csat/analytics', async (req, res, next) => {
          FROM support_conversation_reviews scr
          JOIN support_conversations sc ON sc.id = scr.conversation_id
          WHERE scr.created_at >= NOW() - $2::interval
-           AND ($1 IS NULL OR sc.business_id = $1)
+           AND ($1::integer IS NULL OR sc.business_id = $1::integer)
          GROUP BY 1 ORDER BY 1 ASC`,
         [businessId, interval]
       ),
@@ -1180,7 +1180,7 @@ router.get('/csat/analytics', async (req, res, next) => {
          LEFT JOIN support_agents sa ON sa.id = sc.agent_id
          LEFT JOIN users u ON u.id = sa.user_id
          WHERE scr.created_at >= NOW() - $2::interval
-           AND ($1 IS NULL OR sc.business_id = $1)
+           AND ($1::integer IS NULL OR sc.business_id = $1::integer)
          GROUP BY 1 ORDER BY avg_rating DESC, responses DESC`,
         [businessId, interval]
       ),
@@ -1195,7 +1195,7 @@ router.get('/csat/analytics', async (req, res, next) => {
          LEFT JOIN support_agents sa ON sa.id = sc.agent_id
          LEFT JOIN users au ON au.id = sa.user_id
          WHERE scr.created_at >= NOW() - $2::interval
-           AND ($1 IS NULL OR sc.business_id = $1)
+           AND ($1::integer IS NULL OR sc.business_id = $1::integer)
          ORDER BY scr.created_at DESC LIMIT 25`,
         [businessId, interval]
       ),
