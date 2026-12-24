@@ -1,6 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
-  CalendarClock, Clock, Image, Loader2, Paperclip, Plus, Send, Smile, X,
+  CalendarClock, Check, Clock, Image, Loader2, Paperclip, Plus, Send, Smile, X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -61,6 +61,8 @@ const ConversationComposer = forwardRef(function ConversationComposer({
   inputRef,
   starters = [],
   showStarters = false,
+  inbox = false,
+  hasBooking = false,
   quickReplies = [],
   // v2 slice 4: persona job actions, rendered first when a job exists
   // (thread-owned: [{ id, label }]); onJobAction(id) runs the existing
@@ -616,6 +618,15 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         </div>
       )}
 
+      {inbox && !plusOpen && !disabled && !showStarters && !(value || '').trim() && (
+        <div className="inbox-replies" role="group" aria-label={t('messages.quickReplies.title')}>
+          {['thanks', hasBooking ? 'gateCode' : 'update', 'soundsGood'].map((key) => (
+            <button type="button" key={key} onClick={() => insertQuickReply(t(`msgShell.inbox.${key}`).replace(/…$/, ' '))} data-track-private>
+              <Check size={12} aria-hidden />{t(`msgShell.inbox.${key}`)}
+            </button>
+          ))}
+        </div>
+      )}
       {plusOpen && !disabled && (
         <div className="msg-plus-panel" role="group" aria-label={t('messages.shell.moreActions')}>
           {jobActions.length > 0 && (
@@ -823,7 +834,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         >
           {uploading ? <Loader2 size={16} className="animate-spin" /> : <Image size={16} />}
         </button>
-        <button
+        {(!inbox || plusOpen) && <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={disabled || uploading || !conversationId}
@@ -831,9 +842,10 @@ const ConversationComposer = forwardRef(function ConversationComposer({
           title={t('messages.attachFile')} data-track="ui.ed6bf3c432.5"
         >
           <Paperclip size={16} />
-        </button>
-        {plusOpen && (
+        </button>}
+        {(inbox || plusOpen) && (
         <span className="msg-composer-extra-tools">
+          <VoiceRecorder disabled={disabled || uploading || !conversationId} onAttach={handleVoiceAttach} />
           <button
             type="button"
             onClick={() => setPopover(popover === 'emoji' ? null : 'emoji')}
@@ -844,6 +856,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
           >
             <Smile size={16} aria-hidden />
           </button>
+          {plusOpen && <>
           <button
             type="button"
             onClick={() => setPopover(popover === 'gif' ? null : 'gif')}
@@ -854,7 +867,6 @@ const ConversationComposer = forwardRef(function ConversationComposer({
           >
             <span aria-hidden>GIF</span>
           </button>
-          <VoiceRecorder disabled={disabled || uploading || !conversationId} onAttach={handleVoiceAttach} />
           <LocationShare disabled={disabled || !conversationId} onShare={handleLocationShare} />
           <button
             type="button"
@@ -866,6 +878,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
           >
             <CalendarClock size={16} aria-hidden />
           </button>
+          </>}
           {popover === 'emoji' && <EmojiPicker onInsert={insertEmoji} onClose={() => setPopover(null)} />}
           {popover === 'gif' && <GifPicker onInsert={handleGifInsert} onClose={() => setPopover(null)} />}
           {popover === 'schedule' && (
@@ -929,7 +942,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
             {t('messages.characterCount', { count: remaining })}
           </span>
         ) : (
-          <span>{t('messages.characterMax', { max: footer.characterHint.max.toLocaleString() })}</span>
+          <span className={inbox ? 'msg-a11y-sr-only' : undefined}>{t('messages.characterMax', { max: footer.characterHint.max.toLocaleString() })}</span>
         )}
       </div>
 
@@ -958,7 +971,8 @@ const ConversationComposer = forwardRef(function ConversationComposer({
           aria-multiline="true"
         />
         <button type="submit" disabled={!canSend} aria-label={t('messages.sendMessage')} data-track="ui.ed6bf3c432.7">
-          {sending || uploading ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
+          {sending || uploading ? <Loader2 size={18} className="animate-spin" /> : <Send size={16} />}
+          {inbox && <span>{t('common.send')}</span>}
         </button>
       </form>
     </div>

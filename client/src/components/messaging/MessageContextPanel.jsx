@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { InboxContact, InboxJobDetails } from './InboxJobDetails';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Bell, Calculator, ChevronDown, ChevronLeft, ChevronRight, FileText, Folder, Image, MapPin, Phone, ShieldCheck } from 'lucide-react';
+import { Bell, Calculator, ChevronDown, ChevronLeft, ChevronRight, FileText, Folder, Image, Phone, ShieldCheck } from 'lucide-react';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import useMoneyContext from './useMoneyContext';
@@ -62,7 +63,7 @@ function quoteStatusLabel(t, status) {
  * and the provider payout line. Replaces the provider-only contact
  * drawer for signed-in threads.
  */
-export default function MessageContextPanel({ conversationId, role = 'customer', onOpenQuoteHistory = null, collapsed = false, onToggleCollapsed = null, providerMode = false, isBusinessConversation = false, isArchived = false, exceptionCount = 0, showInboxSummary = false, checklistJobId = null }) {
+export default function MessageContextPanel({ conversationId, role = 'customer', onOpenQuoteHistory = null, collapsed = false, onToggleCollapsed = null, providerMode = false, isBusinessConversation = false, isArchived = false, exceptionCount = 0, showInboxSummary = false, checklistJobId = null, onJobAction }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language || 'en';
   const { data, loading, error, refresh } = useMoneyContext(conversationId);
@@ -82,13 +83,19 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
   const [replyStatsError, setReplyStatsError] = useState(false);
   const [replyRetry, setReplyRetry] = useState(0);
   // Mobile refactor v2: details sections are collapsed, single-open.
-  const [openDetailSection, setOpenDetailSection] = useState('contact');
+  const [openDetailSection, setOpenDetailSection] = useState(showInboxSummary ? null : 'contact');
+  const panelBody = useRef(null);
+  const openSection = (section) => {
+    setOpenDetailSection(section);
+    requestAnimationFrame(() => panelBody.current?.querySelector(`[data-section="${section}"]`)?.focus());
+  };
   const sectionClass = (id) => `msg-money-section${openDetailSection === id ? '' : ' is-closed'}`;
   const sectionHead = (id, label) => (
     <h3>
       <button
         type="button"
         className="msg-money-section-toggle"
+        data-section={id}
         aria-expanded={openDetailSection === id}
         onClick={() => setOpenDetailSection(openDetailSection === id ? null : id)}
         data-track-private
@@ -204,7 +211,7 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
   return (
     <aside className="msg-money-panel" aria-label={t('msgMoney.panel.title')}>
       <header className="msg-money-panel-head">
-        <h2>{t('msgMoney.panel.title')}</h2>
+        <h2>{t(showInboxSummary && data?.isCustomer && data.job ? 'msgShell.inbox.details' : 'msgMoney.panel.title')}</h2>
         {/* v2 slice 3 (D-1667): collapse chevron by the title, as in the
             picture. It points right, toward the edge the panel collapses
             to; the collapsed rail points back left. */}
@@ -226,9 +233,17 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
         </p>
       ) : null}
       {data ? (
-        <div className="msg-money-panel-body">
+        <div className="msg-money-panel-body" ref={panelBody}>
+          {showInboxSummary && <>
+            <InboxContact key={data.contact?.userId} contact={data.contact} isCustomer={data.isCustomer} />
+            {data.job && <InboxJobDetails data={data} archived={isArchived} openSection={openSection} onJobAction={onJobAction} />}
+            {(checklistJobId || data.job?.id) && (
+              <JobChecklistCard conversationId={conversationId} jobId={checklistJobId || data.job.id} compact />
+            )}
+          </>}
           {(() => {
             const stageContext = resolveStageContext(data, { isProviderSide });
+            if (showInboxSummary && data.job && !stageContext.primary) return null;
             return (
               <section className="msg-stage-context" aria-label={t('msgShell.stageContext')}>
                 <span className="msg-stage-label">{t(`msgShell.stage.${stageContext.stage}`)}</span>
@@ -322,20 +337,7 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
             </div>
           </section>
 
-          {showInboxSummary && data.job && <section className="msg-inbox-job-summary" aria-label={t('jobDetail.details')}>
-            <div className="msg-inbox-job-title">
-              <strong>{data.job.title}</strong>
-              {data.booking?.status && <span>{t(`msgList.booking.${data.booking.status}`, {
-                defaultValue: String(data.booking.status).replaceAll('_', ' '),
-              })}</span>}
-            </div>
-            {data.booking?.date && <p>{t('msgMoney.panel.bookingWhen')} · {formatPanelDate(data.booking.date, locale)}
-              {data.booking.start && ` · ${String(data.booking.start).slice(0, 5)}`}
-            </p>}
-            {data.booking?.serviceLocation && <p><MapPin size={14} aria-hidden />{data.booking.serviceLocation}</p>}
-            <Link to={`/jobs/${data.job.id}`}>{t('jobsDir.viewJob')} <ChevronRight size={14} aria-hidden /></Link>
-          </section>}
-          {checklistJobId && <JobChecklistCard conversationId={conversationId} jobId={checklistJobId} compact />}
+
 
           {/* Additional booking details are shown for the helper or business. */}
           {!data.job || (data.booking?.serviceLocation && (role === 'helper' || isBusinessConversation)) ? (
