@@ -2036,7 +2036,6 @@ async function prerenderPublicPages(req, res, next) {
 
   const canonicalRedirects = {
     '/features': '/how-it-works',
-    '/support': '/support/escalation',
     '/request-quote': '/direct/request-quote',
     '/quote-request': '/direct/request-quote',
     '/food': '/restaurants',
