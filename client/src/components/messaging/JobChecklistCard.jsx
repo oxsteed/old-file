@@ -116,7 +116,7 @@ export default function JobChecklistCard({ conversationId, jobId = null, compact
           ))}
         </ul>
       )}
-      {compact && !adding && <button type="button" className="msg-money-link" onClick={() => setAdding(true)}>
+      {compact && !adding && <button type="button" className="msg-money-link" onClick={() => setAdding(true)} data-track="ui.6498bac693.3">
         {t('msgMoney.checklist.add')}
       </button>}
       {(!compact || adding) && <div className="msg-money-checklist-add">
@@ -156,7 +156,7 @@ export default function JobChecklistCard({ conversationId, jobId = null, compact
         >
           {t('msgMoney.checklist.add')}
         </button>
-        {compact && <button type="button" className="msg-money-link" onClick={() => setAdding(false)}>
+        {compact && <button type="button" className="msg-money-link" onClick={() => setAdding(false)} data-track="ui.6498bac693.4">
           {t('common.cancel')}
         </button>}
       </div>}
