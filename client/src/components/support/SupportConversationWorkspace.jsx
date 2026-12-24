@@ -109,7 +109,13 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
   const copy = (key, options) => t(`support.workspace.${key}`, options);
   const { user } = useAuth();
   const [conversations, setConversations] = useState([]);
-  const [selectedId, setSelectedId] = useState(null);
+  // Deep links from search and user detail arrive as
+  // /admin/support?ticket=<case id>: open that case on mount. The
+  // embedded business workspace never preselects.
+  const [selectedId, setSelectedId] = useState(() => {
+    if (embedded || typeof window === 'undefined') return null;
+    return new URLSearchParams(window.location.search).get('ticket') || null;
+  });
   const [detail, setDetail] = useState(null);
   // G1-B7: the booking linked to the open conversation (channel_metadata),
   // loaded through the same redacted read admins use.

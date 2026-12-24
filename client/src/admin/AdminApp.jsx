@@ -2,7 +2,7 @@ import { SkeletonTable } from '../components/ui/Skeleton';
 import PwaRuntime from '../components/PwaRuntime';
 import { Suspense } from 'react';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../hooks/useAuth';
@@ -227,6 +227,14 @@ const ProviderHealthPage = lazyWithRetry(() => import('./pages/ProviderHealthPag
 const OpsIntegrationsPage = lazyWithRetry(() => import('./pages/OpsIntegrationsPage'));
 const UnifiedDashboard = lazyWithRetry(() => import('./pages/UnifiedDashboard'));
 
+// One Case: /admin/support is the agent workspace. Deep links from
+// search and user detail carry ?ticket=<case id>; the workspace
+// opens that case, so the query rides through the redirect.
+function SupportHomeRedirect() {
+  const location = useLocation();
+  return <Navigate to={{ pathname: adminRoute('supportChat').path, search: location.search }} replace />;
+}
+
 function AdminGuard({ children, superOnly = false }) {
   const { user, loading, verificationUnavailable } = useAuth();
   const { t } = useTranslation();
@@ -359,7 +367,7 @@ export default function AdminApp() {
           <Route path={adminRoute('restaurantAnalytics').relative} element={<GrantGuard grant={adminRoute('restaurantAnalytics').grant}><RestaurantAnalytics /></GrantGuard>} />
           <Route path={adminRoute('foodOrders').relative} element={<GrantGuard grant={adminRoute('foodOrders').grant}><AdminFoodOrders /></GrantGuard>} />
           <Route path={adminRoute('foodOrderDetail').relative} element={<GrantGuard grant={adminRoute('foodOrderDetail').grant}><AdminFoodOrderDetail /></GrantGuard>} />
-          <Route path={adminRoute('support').relative} element={<Navigate to={adminRoute('supportChat').path} replace />} />
+          <Route path={adminRoute('support').relative} element={<SupportHomeRedirect />} />
           <Route path={adminRoute('supportCallbacks').relative} element={<GrantGuard grant={adminRoute('supportCallbacks').grant}><SupportCallbacks /></GrantGuard>} />
           <Route path={adminRoute('queueOversight').relative} element={<GrantGuard grant={adminRoute('queueOversight').grant}><QueueOversight /></GrantGuard>} />
           <Route path={adminRoute('businessReviews').relative} element={<GrantGuard grant={adminRoute('businessReviews').grant}><BusinessReviews /></GrantGuard>} />
