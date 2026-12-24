@@ -1,5 +1,7 @@
 'use strict';
 
+const crypto = require('crypto');
+
 // One Door, One Case: the single creation path for support cases.
 // A case is a support_conversations row (the survivor record) plus its
 // thread in support_conversation_messages. Every door (hub, panel,
@@ -34,6 +36,13 @@ function normalizeArea(area, category) {
     .replace(/[\s-]+/g, '_');
   if (CASE_AREAS.includes(raw)) return raw;
   if (raw === 'billing') return 'money_credit';
+  // Hub registry ids (validation/supportAreas) name the same nine
+  // areas with shorter ids; fold them onto the case spellings so a
+  // hub submission keeps its area instead of landing in 'other'.
+  if (raw === 'jobs') return 'jobs_bookings';
+  if (raw === 'account_verify' || raw === 'account' || raw === 'verification') return 'account_verification';
+  if (raw === 'logistics_station') return 'logistics_stations';
+  if (raw === 'general') return 'other';
   return 'other';
 }
 
@@ -72,6 +81,11 @@ async function createSupportCase(client, {
     ? priority
     : 'normal';
   const safeArea = normalizeArea(area, category);
+  // Category keeps its own truth (accessibility, dispute, billing)
+  // even when it folds onto a broader area for routing.
+  const safeCategory = typeof category === 'string' && category.trim()
+    ? category.trim().toLowerCase().slice(0, 64)
+    : safeArea;
   const safeSubject = firstLineAsSubject(content, subject);
   const guestName = userId ? null : (String(name || '').trim().slice(0, 255) || null);
   const guestEmail = userId
@@ -103,13 +117,13 @@ async function createSupportCase(client, {
     clientRequestId
       ? [
           businessId, userId, guestName, guestEmail, safeSubject,
-          safeArea, safeArea, safePriority, slaDueAt,
+          safeCategory, safeArea, safePriority, slaDueAt,
           linkedType, linkedId == null ? null : String(linkedId),
           JSON.stringify(safeMetadata), clientRequestId, channel, now,
         ]
       : [
           businessId, userId, guestName, guestEmail, safeSubject,
-          safeArea, safeArea, safePriority, slaDueAt,
+          safeCategory, safeArea, safePriority, slaDueAt,
           linkedType, linkedId == null ? null : String(linkedId),
           JSON.stringify(safeMetadata), channel, now,
         ],
@@ -173,4 +187,21 @@ async function createSupportCase(client, {
   };
 }
 
-module.exports = { createSupportCase, CASE_AREAS, SLA_WINDOW_MS, normalizeArea };
+// Guest case access: the emailed link carries a token shown once; only
+// its SHA-256 hash is stored on the case (access_token_hash).
+function generateCaseAccessToken() {
+  return crypto.randomBytes(32).toString('base64url');
+}
+
+function hashCaseAccessToken(token) {
+  return crypto.createHash('sha256').update(String(token)).digest('hex');
+}
+
+module.exports = {
+  createSupportCase,
+  CASE_AREAS,
+  SLA_WINDOW_MS,
+  normalizeArea,
+  generateCaseAccessToken,
+  hashCaseAccessToken,
+};

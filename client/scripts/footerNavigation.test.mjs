@@ -19,7 +19,7 @@ const expected = [
   ['/how-it-works', '/learn', '/community', '/careers/interview-tips', '/careers/salaries', '/trust'],
   ['/about', '/careers', '/careers/employers', '/press', '/referrals', '/blog'],
   guestAccount,
-  ['/support', '/support/report', '/safety', '/verify', '/faqs', '/status'],
+  ['/support', '/support/cases', '/safety', '/verify', '/faqs', '/status'],
 ];
 
 test('six balanced columns, one home per destination, for guests and signed-in accounts', () => {

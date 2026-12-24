@@ -88,19 +88,19 @@ const ALL_PRODUCTS = new Set([...CREDIT_PRODUCTS, ...SETTLEMENT_PRODUCTS]);
 //   existing credit dispute system fits (openCreditDispute).
 // - restaurant: restaurant wallet ledger entries have no transaction row and
 //   no existing case API accepts ledger-entry disputes, so entries link to
-//   support tickets (deterministic client_request_id dedupe).
+//   support cases (deterministic client_request_id dedupe).
 // - restaurant_settlement: sub-bank journal entries map onto
 //   oxsteed_credit_transactions, but that journal is merchant money with no
-//   customer-dispute semantics; merchant entry questions go to support.
+//   customer-dispute semantics; merchant entry questions go to support cases.
 // - helper_earnings / business: movements are immutable source-history
 //   observations with no dispute API at all; support tickets are the case
 //   channel. No new case system is invented for any product.
 const CASE_SUPPORT = Object.freeze({
   oxsteed: 'credit_disputes',
-  restaurant: 'support_tickets',
-  restaurant_settlement: 'support_tickets',
-  helper_earnings: 'support_tickets',
-  business: 'support_tickets',
+  restaurant: 'support_cases',
+  restaurant_settlement: 'support_cases',
+  helper_earnings: 'support_cases',
+  business: 'support_cases',
 });
 
 const CASE_REASONS = Object.freeze({

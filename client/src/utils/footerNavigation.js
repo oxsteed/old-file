@@ -77,7 +77,7 @@ export function footerNavigation(user, { visibility = LAUNCH_VISIBILITY } = {}) 
       ];
   const support = [
     link('/support', 'footer.helpCenter'),
-    link('/support/report', 'footer.reportIssue'),
+    link('/support/cases', 'footer.myCases'),
     link('/safety', 'footer.safetyCenter'),
     link('/verify', 'footer.verification'),
     link('/faqs', 'footer.faqs'),

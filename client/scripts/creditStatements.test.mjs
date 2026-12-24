@@ -133,9 +133,11 @@ test('accessible statement links preserve each settlement product and revision i
   assert.equal(new URL(amendment, 'https://oxsteed.invalid').searchParams.get('version'), 'amendment');
 });
 
-test('Restaurant Credit support tickets expose the same report action as credit disputes', () => {
+test('Restaurant Credit support cases expose the same report action as credit disputes', () => {
   assert.equal(supportsStatementCase('credit_disputes'), true);
-  assert.equal(supportsStatementCase('support_tickets'), true);
+  assert.equal(supportsStatementCase('support_cases'), true);
+  // One Case rename (Phase 2): the ticket-era label no longer resolves.
+  assert.equal(supportsStatementCase('support_tickets'), false);
   assert.equal(supportsStatementCase('unsupported'), false);
   assert.equal(supportsStatementCase(undefined), false);
 });

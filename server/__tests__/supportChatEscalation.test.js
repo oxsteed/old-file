@@ -42,22 +42,26 @@ function buildApp(userId = USER_ID) {
   return app;
 }
 
-function routeQueries({ replayRow = null, insertTicket = true } = {}) {
+function routeQueries({ replayRow = null, insertCase = true } = {}) {
   const calls = [];
   mockQuery.mockImplementation(async (sql, params) => {
     calls.push({ sql: String(sql), params });
     if (/SELECT first_name, last_name, email FROM users/.test(sql)) {
       return { rows: [{ first_name: 'Ana', last_name: 'Ruiz', email: 'Ana@Example.com' }] };
     }
-    if (/INSERT INTO support_tickets/.test(sql)) {
-      return insertTicket
-        ? { rows: [{ id: 't-1', ticket_number: 'OX-1042', subject: params[3], priority: 'high', name: params[1], created_at: 'now' }] }
+    // One Case (Phase 2): the handoff writes a case, not a ticket.
+    if (/INSERT INTO support_conversations/.test(sql)) {
+      return insertCase
+        ? { rows: [{ id: 't-1', case_number: 1042, status: 'open', priority: 'high', created_at: 'now' }] }
         : { rows: [] };
     }
-    if (/SELECT id, ticket_number, user_id FROM support_tickets/.test(sql)) {
+    if (/SELECT id, case_number, status, priority, created_at\s+FROM support_conversations/.test(sql)) {
       return { rows: replayRow ? [replayRow] : [] };
     }
-    if (/INSERT INTO support_messages/.test(sql)) return { rows: [{ id: 'm-1' }] };
+    if (/SELECT customer_id FROM support_conversations/.test(sql)) {
+      return { rows: replayRow ? [{ customer_id: replayRow.user_id }] : [] };
+    }
+    if (/INSERT INTO support_conversation_messages/.test(sql)) return { rows: [{ id: 'm-1' }] };
     if (/FROM users/.test(sql) && /role IN/.test(sql)) return { rows: [{ id: 'admin-1', role: 'admin', email: 'admin@example.com', first_name: 'Ad' }] };
     return { rows: [] };
   });
@@ -77,17 +81,21 @@ const body = {
   sender_language: 'ht',
 };
 
-test('creates the ticket, notifies staff, emails the user and returns the ticket number', async () => {
+test('creates the case, notifies staff, emails the user and returns the case number', async () => {
   const calls = routeQueries();
   const res = await request(buildApp()).post('/chat-escalation').send(body);
   expect(res.status).toBe(201);
-  expect(res.body.ticket_number).toBe('OX-1042');
+  expect(res.body.ticket_number).toBe(1042);
+  expect(res.body.case_number).toBe(1042);
+  expect(res.body.case_id).toBe('t-1');
 
-  const ticketInsert = calls.find((c) => /INSERT INTO support_tickets/.test(c.sql));
-  expect(ticketInsert.sql).toMatch(/ON CONFLICT \(client_request_id\)/);
-  expect(ticketInsert.params).toContain(REQUEST_ID);
-  const messageInsert = calls.find((c) => /INSERT INTO support_messages/.test(c.sql));
-  expect(messageInsert.params[5]).toBe('ht');
+  const caseInsert = calls.find((c) => /INSERT INTO support_conversations/.test(c.sql));
+  expect(caseInsert.sql).toMatch(/ON CONFLICT \(client_request_id\)/);
+  expect(caseInsert.params).toContain(REQUEST_ID);
+  // The user's language rides in the case metadata now, not a message column.
+  expect(JSON.parse(caseInsert.params[11]).language).toBe('ht');
+  const messageInsert = calls.find((c) => /INSERT INTO support_conversation_messages/.test(c.sql));
+  expect(messageInsert).toBeTruthy();
 
   expect(scheduleSupportMessageNotifications).toHaveBeenCalledWith(expect.objectContaining({ ticketId: 't-1', messageId: 'm-1' }));
   // Item 10: the all-admin 'support:new_ticket' socket broadcast was
@@ -103,23 +111,24 @@ test('creates the ticket, notifies staff, emails the user and returns the ticket
 test('unsupported languages fall back to English', async () => {
   const calls = routeQueries();
   await request(buildApp()).post('/chat-escalation').send({ ...body, sender_language: 'xx' });
-  expect(calls.find((c) => /INSERT INTO support_messages/.test(c.sql)).params[5]).toBe('en');
+  const caseInsert = calls.find((c) => /INSERT INTO support_conversations/.test(c.sql));
+  expect(JSON.parse(caseInsert.params[11]).language).toBe('en');
 });
 
-test('a repeated handoff with the same clientRequestId returns the existing ticket without notifying again', async () => {
-  routeQueries({ insertTicket: false, replayRow: { id: 't-1', ticket_number: 'OX-1042', user_id: USER_ID } });
+test('a repeated handoff with the same clientRequestId returns the existing case without notifying again', async () => {
+  routeQueries({ insertCase: false, replayRow: { id: 't-1', case_number: 1042, status: 'open', priority: 'high', created_at: 'now', user_id: USER_ID } });
   const res = await request(buildApp()).post('/chat-escalation').send(body);
   expect(res.status).toBe(200);
-  expect(res.body).toMatchObject({ ticket_number: 'OX-1042', replayed: true });
+  expect(res.body).toMatchObject({ ticket_number: 1042, case_number: 1042, replayed: true });
   expect(scheduleSupportMessageNotifications).not.toHaveBeenCalled();
   expect(sendEmail).not.toHaveBeenCalled();
 });
 
-test('a replayed id owned by another user never reveals that ticket', async () => {
-  routeQueries({ insertTicket: false, replayRow: { id: 't-9', ticket_number: 'OX-9', user_id: OTHER_USER } });
+test('a replayed id owned by another user never reveals that case', async () => {
+  routeQueries({ insertCase: false, replayRow: { id: 't-9', case_number: 9009, status: 'open', priority: 'high', created_at: 'now', user_id: OTHER_USER } });
   const res = await request(buildApp()).post('/chat-escalation').send(body);
   expect(res.status).toBe(409);
-  expect(JSON.stringify(res.body)).not.toContain('OX-9');
+  expect(JSON.stringify(res.body)).not.toContain('9009');
 });
 
 test('a malformed clientRequestId is rejected', async () => {

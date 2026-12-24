@@ -16,7 +16,7 @@ test('all direct-load guards use the shared recovery panel', () => {
     'src/components/InternalWorkspaceGuard.jsx',
     'src/components/LogisticsOperatorGuard.jsx',
     'src/components/DeviceOrStaffRoute.jsx',
-    'src/pages/SupportEscalationPage.jsx',
+    'src/pages/SupportHubPage.jsx',
     'src/components/SupportWidget.jsx',
     'src/admin/pages/Login.jsx',
   ]) {

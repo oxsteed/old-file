@@ -119,7 +119,7 @@ export default function MessagesListFooter({ userId = null }) {
     try {
       let ticketId = help.ticketId;
       if (ticketId) {
-        await api.post(`/support/my-tickets/${ticketId}/reply`, {
+        await api.post(`/support/my-cases/${ticketId}/reply`, {
           content,
           sender_language: i18n.language || 'en',
           clientMessageId: crypto.randomUUID(),
@@ -134,7 +134,7 @@ export default function MessagesListFooter({ userId = null }) {
           clientRequestId,
           ...(attachment?.dataUrl ? { image: attachment.dataUrl } : {}),
         });
-        ticketId = data?.ticket_id || null;
+        ticketId = data?.case_id || data?.ticket_id || null;
         setHelp((prev) => ({ ...prev, clientRequestId }));
       }
       setHelp((prev) => ({

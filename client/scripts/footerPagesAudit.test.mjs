@@ -44,7 +44,7 @@ const REGISTRY = {
   '/oxsteed-credit': 'src/pages/food/OxsteedCreditPage.jsx',
   '/careers/me': 'src/pages/MyCareerApplicationsPage.jsx',
   '/support': 'src/pages/SupportHubPage.jsx',
-  '/support/report': 'src/pages/SupportReportPage.jsx',
+  '/support/cases': 'src/pages/SupportMyCasesPage.jsx',
   '/safety': 'src/pages/SafetyPage.jsx',
   '/verify': 'src/pages/OxsteedVerifyPage.jsx',
   '/faqs': 'src/pages/FaqsPage.jsx',
@@ -159,7 +159,7 @@ test('audited regressions stay fixed', async () => {
   const support = await read(REGISTRY['/support']);
   const supportForm = await read('src/components/support/SupportTicketForm.jsx');
   assert.ok(supportForm.includes('support.hub.areasUnavailable'), 'support: areas error must not read as unstaffed');
-  assert.ok(support.includes('SUPPORT_DESTINATIONS.myTickets'), 'support: my tickets is its own destination');
+  assert.ok(support.includes('SUPPORT_DESTINATIONS.myCases'), 'support: my cases is its own destination');
 
   const status = await read(REGISTRY['/status']);
   assert.ok(status.includes('t(meta.stateKey)'), 'status: badge must render the translated state');

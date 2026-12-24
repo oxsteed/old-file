@@ -33,19 +33,25 @@ export function getCorrectionDiff(product, documentId, correctionId, { signal } 
   ).then((response) => response.data);
 }
 
-// Case follow-up messaging reuses the EXISTING support ticket APIs.
-// getMyTicket returns { ticket, messages }; reply posts a follow-up message.
+// Case follow-up messaging uses the One Case endpoints (Phase 2):
+// statement cases are support cases, so the thread and reply live on
+// /support/my-cases. The response is mapped back to the { ticket,
+// messages } shape this module's consumers already read, with the
+// case carrying ticket_number as an alias of case_number.
 // Idempotency-Key dedupes retried replies server-side.
 export function getSupportTicket(ticketId, { signal } = {}) {
   if (!ticketId) throw new Error('Invalid support case');
-  return api.get(`/support/my-tickets/${encodeURIComponent(String(ticketId))}`, { signal })
-    .then((response) => response.data);
+  return api.get(`/support/my-cases/${encodeURIComponent(String(ticketId))}`, { signal })
+    .then((response) => {
+      const data = response.data || {};
+      return { ticket: data.case || null, messages: data.messages || [] };
+    });
 }
 
 export function replyToSupportTicket(ticketId, content, { idempotencyKey } = {}) {
   if (!ticketId) throw new Error('Invalid support case');
   return api.post(
-    `/support/my-tickets/${encodeURIComponent(String(ticketId))}/reply`,
+    `/support/my-cases/${encodeURIComponent(String(ticketId))}/reply`,
     { content },
     idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined,
   ).then((response) => response.data);

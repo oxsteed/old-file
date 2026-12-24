@@ -583,10 +583,11 @@ function markProactiveDismissed() {
     }),
   }), [messages, t]);
 
-  // Navigate to escalation page
+  // Navigate to the one support door (the escalation page is gone;
+  // its route redirects here with the draft preserved).
   const handleEscalate = useCallback(() => {
-    // If already on the escalation page, just close the chat like the X does.
-    if (location.pathname === '/support/escalation') {
+    // If already on the support door, just close the chat like the X does.
+    if (location.pathname === '/support') {
       markProactiveDismissed();
       setOpen(false);
       return;
@@ -602,10 +603,18 @@ function markProactiveDismissed() {
     // reply or escalation on it.
     if (!canLeaveSupportSurface({ loading, escalating })) return;
     saveHistory(storageKey, messages);
+    // One Case: with a case open, expand lands on the case thread at
+    // /support with the case open; without one it lands on the door.
+    if (escalation?.caseId) {
+      navigate(`/support/cases/${escalation.caseId}`, {
+        state: { from: `${location.pathname}${location.search}` },
+      });
+      return;
+    }
     navigate(SUPPORT_CHAT_PATH, {
       state: { from: `${location.pathname}${location.search}`, supportDraft: input },
     });
-  }, [storageKey, messages, navigate, location.pathname, location.search, input, loading, escalating]);
+  }, [storageKey, messages, navigate, location.pathname, location.search, input, loading, escalating, escalation]);
 
   const handleBackFromFullPage = useCallback(() => {
     if (!canLeaveSupportSurface({ loading, escalating })) return;
@@ -626,10 +635,10 @@ function markProactiveDismissed() {
       navigate('/support', { state: escalationState() });
       return true;
     }
-    const handedOffMessage = (ticketNumber) => ({
+    const handedOffMessage = (caseNumber) => ({
       role: 'assistant',
-      content: ticketNumber
-        ? t('supportWidget.escalatedWithTicket', { ticketNumber: formatTicketNumberForCopy(ticketNumber) })
+      content: caseNumber
+        ? t('supportWidget.escalatedWithCase', { caseNumber: formatTicketNumberForCopy(caseNumber) })
         : t('supportWidget.escalated'),
       ts: new Date().toISOString(),
     });
@@ -657,11 +666,11 @@ function markProactiveDismissed() {
         clientRequestId: record.requestId,
         sender_language: i18n.language || localStorage.getItem('oxs:language') || 'en',
       });
-      const ticketNumber = data?.ticket_number ?? null;
-      const next = { ...record, ticketNumber };
+      const caseNumber = data?.case_number ?? data?.ticket_number ?? null;
+      const next = { ...record, ticketNumber: caseNumber, caseId: data?.case_id ?? data?.ticket_id ?? null };
       writeEscalation(storageScope, next);
       setEscalation(next);
-      persistIncomingMessage(handedOffMessage(ticketNumber));
+      persistIncomingMessage(handedOffMessage(caseNumber));
       return true;
     } catch (err) {
       if (err?.response?.status === 401) {

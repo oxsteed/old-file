@@ -106,7 +106,6 @@ const PressPage = lazyWithRetry(() => import('./pages/PressPage'));
 const FaqsPage = lazyWithRetry(() => import('./pages/FaqsPage'));
 const PricingPage = lazyWithRetry(() => import('./pages/PricingPage'));
 const ReferralsPage = lazyWithRetry(() => import('./pages/ReferralsPage'));
-const SupportReportPage = lazyWithRetry(() => import('./pages/SupportReportPage'));
 const SafetyPage = lazyWithRetry(() => import('./pages/SafetyPage'));
 const TrustPage = lazyWithRetry(() => import('./pages/TrustPage'));
 const ProPage = lazyWithRetry(() => import('./pages/ProPage'));
@@ -289,15 +288,14 @@ const LifeVehiclesPage = lazyWithRetry(() => import('./pages/LifeVehiclesPage'))
 const LifeHomesPage = lazyWithRetry(() => import('./pages/LifeHomesPage'));
 const OrderHistoryPage = lazyWithRetry(() => import('./pages/OrderHistoryPage'));
 const OrderDetailsPage = lazyWithRetry(() => import('./pages/OrderDetailsPage'));
-const SupportTicketDetailPage = lazyWithRetry(() => import('./pages/SupportTicketDetailPage'));
 const MyCallbacksPage = lazyWithRetry(() => import('./pages/MyCallbacksPage'));
 const RestaurantSupportCasePage = lazyWithRetry(() => import('./pages/RestaurantSupportCasePage'));
 const RestaurantSupportCasesPage = lazyWithRetry(() => import('./pages/RestaurantSupportCases'));
 const RestaurantMerchantSupportPage = lazyWithRetry(() => import('./pages/RestaurantMerchantSupport'));
-const SupportEscalationPage = lazyWithRetry(() => import('./pages/SupportEscalationPage'));
 const SupportHubPage = lazyWithRetry(() => import('./pages/SupportHubPage'));
-const SupportMyTicketsPage = lazyWithRetry(() => import('./pages/SupportMyTicketsPage'));
-const SupportChatPage = lazyWithRetry(() => import('./pages/SupportChatPage'));
+const SupportMyCasesPage = lazyWithRetry(() => import('./pages/SupportMyCasesPage'));
+const SupportCaseDetailPage = lazyWithRetry(() => import('./pages/SupportCaseDetailPage'));
+const SupportGuestCasePage = lazyWithRetry(() => import('./pages/SupportGuestCasePage'));
 const SupportAgentPortalPage = lazyWithRetry(() => import('./pages/SupportAgentPortalPage'));
 const SupportAgentWorkspacePage = lazyWithRetry(() => import('./pages/SupportAgentWorkspacePage'));
 const StatusPage = lazyWithRetry(() => import('./pages/StatusPage'));
@@ -434,6 +432,29 @@ function LegacyHelperProfileRedirect() {
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(helperId || ''));
   const pathname = isUuid ? `/helpers/${helperId}` : `/${String(helperId || '').toLowerCase()}`;
   return <Navigate to={{ pathname, search: location.search, hash: location.hash }} replace />;
+}
+
+// One Case (Phase 2): a ticket-era detail link lands on the same
+// record's case page. The Phase 1 migration folded every ticket into
+// a case, and the case detail serves both id shapes.
+function LegacySupportTicketRedirect() {
+  const { ticketId } = useParams();
+  const location = useLocation();
+  return <Navigate to={{ pathname: `/support/cases/${ticketId}`, search: location.search, hash: location.hash }} replace />;
+}
+
+// One Case (Phase 2): the ticket-era doors (chat, escalation, report)
+// redirect into the one door with their area preset. Route state and
+// query params ride along: contextual handoffs carry their drafted
+// first message in state and their linkage (job, booking, access
+// request) in the query string, and dropping either would make the
+// user retype it or lose the record the case is about.
+function LegacySupportDoorRedirect({ area }) {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  if (area && !params.get('area')) params.set('area', area);
+  const search = params.toString();
+  return <Navigate to={{ pathname: '/support', search: search ? `?${search}` : '' }} state={location.state} replace />;
 }
 
 // Settings Access absorbs Settings Applications. The old path redirects
@@ -677,7 +698,7 @@ export default function App() {
                     <Route path="/pricing"                 element={<Guarded><PricingPage /></Guarded>} />
                     <Route path="/faqs"                  element={<Guarded><FaqsPage /></Guarded>} />
                     <Route path="/referrals"             element={<Guarded><ReferralsPage /></Guarded>} />
-                    <Route path="/support/report"         element={<Guarded><SupportReportPage /></Guarded>} />
+                    <Route path="/support/report"         element={<LegacySupportDoorRedirect area="safety" />} />
                     <Route path="/safety"                 element={<Guarded><SafetyPage /></Guarded>} />
                     <Route path="/trust"                  element={<Guarded><TrustPage /></Guarded>} />
                     <Route path="/pro"                    element={<Guarded><ProPage /></Guarded>} />
@@ -823,11 +844,16 @@ export default function App() {
 
                     {/* ── Support & Help ───────────────────────────────────── */}
                     <Route path="/support"                element={<Guarded><SupportHubPage /></Guarded>} />
-                    {/* Item 12: full-page support chat, same conversation as the panel. */}
-                    <Route path="/support/chat"           element={<Guarded><RouteErrorBoundary><SupportChatPage /></RouteErrorBoundary></Guarded>} />
-                    <Route path="/support/escalation"     element={<Guarded><SupportEscalationPage /></Guarded>} />
-                    <Route path="/support/my-tickets" element={<Guarded><ProtectedRoute><RouteErrorBoundary><SupportMyTicketsPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
-                    <Route path="/support/my-tickets/:ticketId" element={<Guarded><ProtectedRoute><RouteErrorBoundary><SupportTicketDetailPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    {/* One Case (Phase 2): My Cases replaces My Tickets. */}
+                    <Route path="/support/cases" element={<Guarded><ProtectedRoute><RouteErrorBoundary><SupportMyCasesPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/support/cases/:caseId" element={<Guarded><ProtectedRoute><RouteErrorBoundary><SupportCaseDetailPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/support/guest/cases/:caseId" element={<Guarded><SupportGuestCasePage /></Guarded>} />
+                    {/* Ticket-era doors redirect into the one door with
+                        their area preset; the forms are deleted. */}
+                    <Route path="/support/chat"           element={<LegacySupportDoorRedirect />} />
+                    <Route path="/support/escalation"     element={<LegacySupportDoorRedirect area="general" />} />
+                    <Route path="/support/my-tickets" element={<Navigate to="/support/cases" replace />} />
+                    <Route path="/support/my-tickets/:ticketId" element={<Guarded><ProtectedRoute><LegacySupportTicketRedirect /></ProtectedRoute></Guarded>} />
                     {/* G18R-A6: my callback requests; the contacted notice links here. */}
                     <Route path="/support/callbacks" element={<Guarded><ProtectedRoute><RouteErrorBoundary><MyCallbacksPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/support/agent" element={<Guarded><ProtectedRoute><SupportAgentPortalPage /></ProtectedRoute></Guarded>} />

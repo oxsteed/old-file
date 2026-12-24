@@ -73,14 +73,30 @@ router.post('/public/conversations/:conversationId/reopen', conversationMessageL
 router.get('/areas', authenticatedLimiter, optionalAuth, supportTicketController.getSupportAreas);
 router.post('/request', authenticatedLimiter, optionalAuth, supportTicketController.submitSupportRequest);
 
+// One Case guest surface (Phase 2): the emailed case link carries a
+// token that opens exactly one case. No account, no verification code.
+const supportCasesController = require('../controllers/supportCasesController');
+router.get('/guest/cases/:caseId', authenticatedLimiter, supportCasesController.getGuestCase);
+router.post('/guest/cases/:caseId/reply', conversationMessageLimiter, supportCasesController.replyToGuestCase);
+router.post('/guest/cases/:caseId/reopen', conversationMessageLimiter, supportCasesController.reopenGuestCase);
+router.post('/guest/cases/:caseId/resolve', conversationMessageLimiter, supportCasesController.resolveGuestCase);
+
 // All routes require authentication
 router.use(requireAuth);
 
-// Authenticated customer ticket lifecycle.
+// Authenticated customer ticket lifecycle (legacy tickets remain
+// readable here until the Phase 4 fold-in removes the table).
 router.get('/my-tickets', supportTicketController.getMyTickets);
 router.get('/my-tickets/:ticketId', supportTicketController.getMyTicket);
 router.post('/my-tickets/:ticketId/reopen', supportTicketController.reopenMyTicket);
 router.post('/my-tickets/:ticketId/reply', supportTicketController.replyToMyTicket);
+
+// Authenticated customer case lifecycle (One Case, Phase 2).
+router.get('/my-cases', supportCasesController.listMyCases);
+router.get('/my-cases/:caseId', supportCasesController.getMyCase);
+router.post('/my-cases/:caseId/reply', supportCasesController.replyToMyCase);
+router.post('/my-cases/:caseId/reopen', supportCasesController.reopenMyCase);
+router.post('/my-cases/:caseId/resolve', supportCasesController.resolveMyCase);
 
 // Slice C item 29 (G18-A6): callback requests. In-app first; phone
 // only when the user asks. No phone-call integration: this is the

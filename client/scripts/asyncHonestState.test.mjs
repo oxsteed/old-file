@@ -556,10 +556,10 @@ test('restaurant panels, switcher, palette, support: secondary reads fail named 
     workspace: read('src/components/support/SupportConversationWorkspace.jsx'),
     ticketForm: read('src/components/support/SupportTicketForm.jsx'),
     customer360: read('src/components/support/Customer360Panel.jsx'),
-    escalation: read('src/pages/SupportEscalationPage.jsx'),
-    myTickets: read('src/pages/SupportMyTicketsPage.jsx'),
-    ticketDetail: read('src/pages/SupportTicketDetailPage.jsx'),
-    report: read('src/pages/SupportReportPage.jsx'),
+    myCases: read('src/pages/SupportMyCasesPage.jsx'),
+    caseDetail: read('src/pages/SupportCaseDetailPage.jsx'),
+    guestCase: read('src/pages/SupportGuestCasePage.jsx'),
+    caseThread: read('src/components/support/SupportCaseThread.jsx'),
     agentPortal: read('src/pages/SupportAgentPortalPage.jsx'),
     merchantSupport: read('src/pages/RestaurantMerchantSupport.jsx'),
     supportCases: read('src/pages/RestaurantSupportCases.jsx'),
@@ -574,8 +574,8 @@ test('restaurant panels, switcher, palette, support: secondary reads fail named 
     assert.doesNotMatch(source, /response\?\.data\?\.message/, name);
   }
   for (const name of ['locations', 'promotions', 'discounts', 'tax', 'ops', 'reports',
-    'palette', 'helperSupport', 'widget', 'workspace', 'ticketForm', 'escalation',
-    'ticketDetail', 'agentPortal', 'merchantSupport', 'supportCase']) {
+    'palette', 'helperSupport', 'widget', 'workspace', 'ticketForm',
+    'agentPortal', 'merchantSupport', 'supportCase']) {
     assert.match(owned[name], /SectionLoadError/, name);
   }
   // Restaurant panels: sections named, stale kept, blind actions block.
@@ -624,13 +624,10 @@ test('restaurant panels, switcher, palette, support: secondary reads fail named 
   assert.match(owned.customer360, /resolution\.failedGeneric/);
   assert.match(owned.widget, /threadError/);
   assert.match(owned.widget, /supportWidget\.clearFailed/);
-  assert.match(owned.escalation, /refreshError/);
-  assert.match(owned.escalation, /routingError/);
-  assert.match(owned.escalation, /agentsOnline \?\? '—'/);
-  assert.match(owned.myTickets, /tickets\.length === 0 && !error/);
-  assert.doesNotMatch(owned.myTickets, /setTickets\(null\)/);
-  assert.match(owned.report, /warranty_claim_required/);
-  assert.match(owned.report, /supportReport\.warrantyClaimRequired/);
+  assert.match(owned.myCases, /cases\.length === 0 && !error/);
+  assert.doesNotMatch(owned.myCases, /setCases\(null\)/);
+  assert.match(owned.ticketForm, /warranty_claim_required/);
+  assert.match(owned.ticketForm, /support\.hub\.warrantyClaimRequired/);
   for (const section of ['employments', 'opportunities', 'applications', 'managedBusinesses']) {
     assert.match(owned.agentPortal, new RegExp(`sectionErrors\\.${section}`), section);
   }

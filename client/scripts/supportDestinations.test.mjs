@@ -1,59 +1,61 @@
-// Support destination contract gate (D-2947..D-2950). Live class:
+// Support destination contract gate (One Case, Phase 2). Live class:
 // Chat blank, My tickets opened the escalation form with no list,
 // /support meant the hub in one place and the escalation page in
 // another, and the workspace-links banner claimed a retry that was
-// never scheduled. Each button now has one exact completable
-// destination and generic support entry is always the hub.
+// never scheduled. There is now one door and one list: the hub for a
+// new case, My Cases for follow-up, and every ticket-era door
+// (chat, escalation, report, my-tickets) survives only as a redirect
+// into one of those two.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { SUPPORT_DESTINATIONS, supportTicketPath } from '../src/shared/supportDestinations.js';
+import { SUPPORT_DESTINATIONS, supportCasePath, supportTicketPath } from '../src/shared/supportDestinations.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const src = (rel) => readFile(join(root, rel), 'utf8');
 const LOCALES = ['en', 'es', 'fr', 'ht', 'ar'];
 const LIST_KEYS = [
-  'ticketsLoading', 'ticketsEmpty', 'ticketsError', 'retry',
-  'newTicket', 'ticketNumber', 'statusOpen', 'statusAssigned',
-  'statusInProgress', 'statusWaitingUser', 'statusResolved', 'statusClosed',
+  'casesLoading', 'casesEmpty', 'casesError', 'retry',
+  'newCase', 'caseNumber', 'statusOpen', 'statusReopened',
+  'statusInProgress', 'statusWaitingReply', 'statusResolved', 'statusClosed',
 ];
 
-test('destinations are distinct and ticket paths encode the id', () => {
+test('destinations are the door and the case list, and case paths encode the id', () => {
   assert.deepEqual(SUPPORT_DESTINATIONS, {
     hub: '/support',
-    chat: '/support/chat',
-    myTickets: '/support/my-tickets',
-    escalation: '/support/escalation',
+    myCases: '/support/cases',
   });
-  assert.equal(new Set(Object.values(SUPPORT_DESTINATIONS)).size, 4);
-  assert.equal(supportTicketPath('a/b'), '/support/my-tickets/a%2Fb');
+  assert.equal(new Set(Object.values(SUPPORT_DESTINATIONS)).size, 2);
+  assert.equal(supportCasePath('a/b'), '/support/cases/a%2Fb');
+  // The ticket-era alias lands on the same case surface.
+  assert.equal(supportTicketPath('a/b'), '/support/cases/a%2Fb');
 });
 
-test('every destination is a real route and hub buttons are exact', async () => {
+test('every destination is a real route and the ticket-era doors redirect', async () => {
   const app = await src('src/App.jsx');
   for (const path of Object.values(SUPPORT_DESTINATIONS)) {
     assert.match(app, new RegExp(`path="${path.replace(/\//g, '\\/')}"`), `${path} route`);
   }
-  assert.match(app, /path="\/support\/my-tickets" element=\{<Guarded><ProtectedRoute>/);
-  const hub = await src('src/pages/SupportHubPage.jsx');
-  assert.match(hub, /to=\{SUPPORT_DESTINATIONS\.chat\}[^>]*>\{t\('support\.hub\.chat'\)\}/);
-  assert.match(hub, /to=\{SUPPORT_DESTINATIONS\.myTickets\}[^>]*>\{t\('support\.hub\.myTickets'\)\}/);
-  assert.match(hub, /to=\{SUPPORT_DESTINATIONS\.escalation\}[^>]*>\{t\('support\.hub\.escalation'\)\}/);
+  assert.match(app, /path="\/support\/cases"\s+element=\{<Guarded><ProtectedRoute>/);
+  assert.match(app, /path="\/support\/chat"\s+element=\{<LegacySupportDoorRedirect/);
+  assert.match(app, /path="\/support\/escalation"\s+element=\{<LegacySupportDoorRedirect area="general"/);
+  assert.match(app, /path="\/support\/report"\s+element=\{<LegacySupportDoorRedirect area="safety"/);
+  assert.match(app, /path="\/support\/my-tickets" element=\{<Navigate to="\/support\/cases" replace \/>\}/);
 });
 
-test('my tickets is a list with loading, empty, and error truth', async () => {
-  const page = await src('src/pages/SupportMyTicketsPage.jsx');
-  assert.match(page, /api\.get\('\/support\/my-tickets'\)/);
-  assert.match(page, /support\.hub\.ticketsLoading/);
-  assert.match(page, /support\.hub\.ticketsEmpty/);
-  assert.match(page, /support\.hub\.ticketsError/);
+test('my cases is a list with loading, empty, and error truth', async () => {
+  const page = await src('src/pages/SupportMyCasesPage.jsx');
+  assert.match(page, /api\.get\('\/support\/my-cases'\)/);
+  assert.match(page, /support\.hub\.casesLoading/);
+  assert.match(page, /support\.hub\.casesEmpty/);
+  assert.match(page, /support\.hub\.casesError/);
   assert.match(page, /role="alert"/);
   assert.match(page, /onClick=\{load\}/);
-  assert.match(page, /to=\{supportTicketPath\(ticket\.id\)\}/);
+  assert.match(page, /to=\{supportCasePath\(supportCase\.id\)\}/);
   // Error is not empty: the empty state requires a loaded array.
-  assert.match(page, /tickets !== null && tickets\.length === 0/);
+  assert.match(page, /cases !== null && cases\.length === 0/);
   assert.ok((page.match(/min-h-\[44px\]/g) || []).length >= 4);
   assert.doesNotMatch(page, /bg-white|bg-black|text-black/);
 });
@@ -86,7 +88,7 @@ test('workspace banner copy matches the projection state and retry is real', asy
   }
 });
 
-test('ticket list copy exists in five locales with no em dashes', async () => {
+test('case list copy exists in five locales with no em dashes', async () => {
   for (const code of LOCALES) {
     const hub = JSON.parse(await src(`src/locales/${code}.json`)).support.hub;
     for (const key of LIST_KEYS) {

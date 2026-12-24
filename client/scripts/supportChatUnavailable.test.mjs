@@ -88,11 +88,11 @@ test('session truth is decided before chat availability', async () => {
   assert.match(hub, /verificationUnavailable/);
   assert.match(hub, /<SessionRecoveryPanel \/>/);
   assert.match(hub, /authLoading/);
-  // D-2947: three exact destinations, no shared hrefs (gate in
+  // One Case (Phase 2): the door itself is the only destination the
+  // hub names; follow-up lives at My Cases (gate in
   // supportDestinations.test.mjs).
-  assert.match(hub, /SUPPORT_DESTINATIONS\.chat/);
-  assert.match(hub, /SUPPORT_DESTINATIONS\.myTickets/);
-  assert.match(hub, /SUPPORT_DESTINATIONS\.escalation/);
+  assert.match(hub, /SUPPORT_DESTINATIONS\.myCases/);
+  assert.doesNotMatch(hub, /SUPPORT_DESTINATIONS\.chat|SUPPORT_DESTINATIONS\.myTickets|SUPPORT_DESTINATIONS\.escalation/);
 });
 
 test('one shared completable form for hub and chat, email always offered', async () => {

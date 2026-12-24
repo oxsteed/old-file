@@ -1,8 +1,9 @@
-// Item 12: support chat full page (/support/chat). The panel expands into
-// the same conversation at a real route; back returns to where the panel
-// was opened; escalate to a specialist works from both surfaces and
-// carries the conversation. Pure helpers are exercised directly, the rest
-// is source contract like the other support suites.
+// One Case (Phase 2): the full-page support chat is deleted. The
+// panel's expand lands on the one door (or on the open case), the
+// /support/chat route redirects into the door with its state intact,
+// and the panel handoff creates a Case whose number is shown once.
+// Pure helpers are exercised directly, the rest is source contract
+// like the other support suites.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -34,19 +35,19 @@ test('back target only ever goes to a same-site path', () => {
   assert.equal(supportChatBackTarget({}), '/');
   assert.equal(supportChatBackTarget({ from: 'https://evil.example/' }), '/');
   assert.equal(supportChatBackTarget({ from: '//evil.example/' }), '/');
-  assert.equal(supportChatBackTarget({ from: '/\\evil.example' }), '/');
+  assert.equal(supportChatBackTarget({ from: '/\\\\evil.example' }), '/');
   assert.equal(supportChatBackTarget({ from: '/support/chat' }), '/');
   assert.equal(supportChatBackTarget({ from: 42 }), '/');
 });
 
-test('the full page is a real route and the floating panel stays off it', async () => {
+test('/support/chat redirects into the door and the floating panel stays off support surfaces', async () => {
   const app = await src('src/App.jsx');
-  assert.match(app, /const SupportChatPage = lazyWithRetry\(\(\) => import\('\.\/pages\/SupportChatPage'\)\)/);
-  assert.match(app, /<Route path="\/support\/chat"\s+element=\{<Guarded><RouteErrorBoundary><SupportChatPage \/><\/RouteErrorBoundary><\/Guarded>\} \/>/);
+  assert.match(app, /path="\/support\/chat"\s+element=\{<LegacySupportDoorRedirect \/>\}/);
+  assert.doesNotMatch(app, /SupportChatPage/);
   // Gate (D-3122): no duplicate floating panel/FAB over any support
-  // surface, not only the full-page chat.
+  // surface.
   assert.match(app, /isSupportWidgetSuppressedPath\(pathname\)/);
-  for (const p of ['/support', '/support/chat', '/support/my-tickets/9', '/support/agent/workspace', '/support/escalation', '/direct/support', '/messages', '/media/x', '/restaurants/merchant/orders']) {
+  for (const p of ['/support', '/support/chat', '/support/my-tickets/9', '/support/cases', '/support/agent/workspace', '/support/escalation', '/direct/support', '/messages', '/media/x', '/restaurants/merchant/orders']) {
     assert.equal(isSupportWidgetSuppressedPath(p), true, p);
   }
   // Emile override 2026-12-24: '/' is suppressed (D-3122 bypassed for the
@@ -55,8 +56,6 @@ test('the full page is a real route and the floating panel stays off it', async 
   for (const p of ['/food', '/supportive', '/helpers/mike-plumber', '/mike-plumber']) {
     assert.equal(isSupportWidgetSuppressedPath(p), false, p);
   }
-  const page = await src('src/pages/SupportChatPage.jsx');
-  assert.match(page, /<SupportWidget variant="page" \/>/);
 });
 
 test('expand control sits beside minimize and close in the panel header', async () => {
@@ -66,56 +65,40 @@ test('expand control sits beside minimize and close in the panel header', async 
   const close = widget.indexOf("t('supportWidget.closeChat')");
   assert.ok(expand > -1 && minimize > expand && close > minimize, 'expand, then minimize, then close');
   assert.match(widget, /onClick=\{handleExpandToFullPage\}/);
-  // Panel-only controls never render on the full page.
-  assert.match(widget, /\{!isPage && !isMobile && \(/);
-  assert.match(widget, /Close \(panel only; the full page exits via Back\)/);
 });
 
-test('continuity: one component, one history key, draft carried both ways', async () => {
+test('expand lands on the open case, or on the door with the draft carried', async () => {
   const widget = await src('src/components/SupportWidget.jsx');
-  // Both surfaces are the same component keyed by the same storage scope,
-  // so history, escalation record, and server thread are shared by design.
   assert.match(widget, /const storageKey = chatHistoryKey\(storageScope\)/);
-  assert.match(widget, /variant=\{variant\}/);
   assert.match(widget, /loadHistory\(storageKey\)/);
-  // Expand flushes history before navigating and remembers where it came from.
-  assert.match(widget, /const handleExpandToFullPage = useCallback\(\(\) => \{[\s\S]*?saveHistory\(storageKey, messages\);\s+navigate\(SUPPORT_CHAT_PATH, \{\s+state: \{ from: `\$\{location\.pathname\}\$\{location\.search\}`, supportDraft: input \}/);
-  // Back flushes too and returns through the validated target.
-  assert.match(widget, /navigate\(supportChatBackTarget\(location\.state\), \{ state: \{ supportDraft: input \} \}\)/);
-  assert.match(widget, /onClick=\{handleBackFromFullPage\}/);
-  assert.match(widget, /t\('supportWidget\.backFromFullPage'\)/);
+  // With a case open, expand goes to the case thread; without one it
+  // goes to the door with history flushed and the draft in state.
+  assert.match(widget, /if \(escalation\?\.caseId\) \{\s+navigate\(`\/support\/cases\/\$\{escalation\.caseId\}`/);
+  assert.match(widget, /saveHistory\(storageKey, messages\);[\s\S]{0,200}?if \(escalation\?\.caseId\)/);
+  assert.match(widget, /navigate\(SUPPORT_CHAT_PATH, \{\s+state: \{ from: `\$\{location\.pathname\}\$\{location\.search\}`, supportDraft: input \}/);
   // The unsent draft is restored on whichever surface mounts next.
   assert.match(widget, /typeof location\.state\?\.supportDraft === 'string'/);
 });
 
-test('escalate to a specialist from both surfaces carries the conversation', async () => {
+test('escalate to a specialist carries the conversation and opens a case', async () => {
   const widget = await src('src/components/SupportWidget.jsx');
-  // The strip above the composer is not variant-gated: panel and page both
-  // get it, and the page header has its own labelled button.
   const strip = widget.indexOf("t('supportWidget.escalateSpecialistHint')");
   assert.ok(strip > -1);
-  assert.doesNotMatch(widget.slice(Math.max(0, strip - 400), strip), /\{isPage &&/);
   const escalateButtons = widget.match(/onClick=\{\(\) => handleChatEscalation\(\)\}/g) || [];
   assert.ok(escalateButtons.length >= 3, `handoff card + strip + page header, got ${escalateButtons.length}`);
-  // The handoff itself carries the transcript (signed-in ticket) or the
-  // prefilled escalation page (guest), with the persisted idempotency key.
+  // The handoff carries the transcript (signed-in case) or the
+  // prefilled door (guest), with the persisted idempotency key, and
+  // the confirmation names the case number exactly once.
   assert.match(widget, /api\.post\('\/support\/chat-escalation', \{/);
   assert.match(widget, /transcript,/);
   assert.match(widget, /clientRequestId: record\.requestId/);
+  assert.match(widget, /data\?\.case_number \?\? data\?\.ticket_number/);
+  assert.match(widget, /supportWidget\.escalatedWithCase/);
   assert.match(widget, /navigate\('\/support', \{ state: escalationState\(\) \}\)/);
 });
 
-test('full page layout: centered desktop column, full width mobile, theme surfaces', async () => {
+test('chat unavailable renders the shared case form in place (D-2940, AI visibility)', async () => {
   const widget = await src('src/components/SupportWidget.jsx');
-  assert.match(widget, /'flex justify-center w-full h-dvh bg-surf-gray-950'/);
-  assert.match(widget, /'w-full max-w-\[760px\] h-full bg-surf-gray-900 sm:border-x border-line-gray-800 flex flex-col/);
-  // Not a modal on the page: no focus trap, no Escape-to-close, no FAB.
-  assert.match(widget, /role=\{isPage \? 'region' : 'dialog'\}/);
-  assert.match(widget, /!isPage && e\.key === 'Escape'/);
-  assert.match(widget, /\{!isPage && \(!open \|\| !isMobile\) && \(/);
-  // Chat unavailable hides the chat surface on the page too and
-  // renders the shared hub ticket form in place instead of the old
-  // dead-end Back/OxSteed Support buttons (D-2940, AI visibility).
   assert.match(widget, /support\.hub\.chatUnavailableTitle/);
   assert.match(widget, /<SupportTicketForm key=\{scope\}/);
 });
@@ -132,10 +115,11 @@ test('new copy exists in all five locales with no em dashes and no defaultValue'
       assert.ok(copy[key] && copy[key].length > 2, `${code} ${key}`);
       assert.doesNotMatch(copy[key], /—/, `${code} ${key} has no em dash`);
     }
+    assert.ok(copy.escalatedWithCase && !/—/.test(copy.escalatedWithCase), `${code} escalatedWithCase`);
   }
 });
 
-test('expand and back wait for an in-flight reply or escalation', async () => {
+test('expand waits for an in-flight reply or escalation', async () => {
   // Regression: navigating mid-reply unmounted the surface and the answer
   // was set on the dead component, never reaching shared history.
   assert.equal(canLeaveSupportSurface({}), true);
@@ -144,9 +128,8 @@ test('expand and back wait for an in-flight reply or escalation', async () => {
   assert.equal(canLeaveSupportSurface({ loading: true, escalating: true }), false);
   const widget = await src('src/components/SupportWidget.jsx');
   assert.match(widget, /const handleExpandToFullPage = useCallback\(\(\) => \{[\s\S]*?if \(!canLeaveSupportSurface\(\{ loading, escalating \}\)\) return;/);
-  assert.match(widget, /const handleBackFromFullPage = useCallback\(\(\) => \{\s+if \(!canLeaveSupportSurface\(\{ loading, escalating \}\)\) return;/);
   const disabled = widget.match(/disabled=\{!canLeaveSupportSurface\(\{ loading, escalating \}\)\}/g) || [];
-  assert.equal(disabled.length, 2, 'both expand and back disable in flight');
+  assert.ok(disabled.length >= 1, 'expand disables in flight');
 });
 
 test('a reply landing after unmount merges into shared history exactly once', async () => {
@@ -166,11 +149,4 @@ test('a reply landing after unmount merges into shared history exactly once', as
   assert.match(widget, /saveHistory\(storageKey, mergeIncomingSupportMessage\(stored, message\)\)/);
   assert.match(widget, /persistIncomingMessage\(reply\)/);
   assert.match(widget, /addEventListener\('oxsteed:support-history'/);
-});
-
-// D-3220 support hub is the escalation door.
-test('widget escalates through hub not bypass', async () => {
-  const src = await import('node:fs').then(m=>m.readFileSync(new URL('../src/components/SupportWidget.jsx', import.meta.url), 'utf8'));
-  assert.doesNotMatch(src, /navigate\('\/support\/escalation'/);
-  assert.match(src, /navigate\('\/support'/);
 });
