@@ -14,6 +14,10 @@ test('homepage spacing, primary, lanes, deletions, five locales', () => {
   assert.match(hero,/hero\.orderFood/);
   assert.match(hero,/hero\.browseHelpers/);
   assert.match(hero,/hero\.hungryInstead/);
+  // The Order Food link must read as a link: the .hp-root anchor reset
+  // (color: inherit, no underline) outranks .hp-text-link, so the food
+  // line scopes its own brand color, weight, and underline above it.
+  assert.match(css,/\.hp-hero-food-line \.hp-text-link \{[^}]*color: var\(--hp-primary\)[^}]*font-weight: 600[^}]*text-decoration: underline/);
   assert.doesNotMatch(hero,/myWork/);
   const home=read('../src/pages/HomePage.jsx');
   assert.match(home,/ox-density-consumer/);
