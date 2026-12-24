@@ -2650,6 +2650,8 @@
     "helpTitle": "Besoin d'aide ?",
     "helpCopy": "Quelque chose ne va pas, ou une transaction mérite un second regard ? Signalez le problème depuis la transaction elle-même, ou contactez l'assistance.",
     "accountNumber": "Numéro de compte",
+    "showNumber": "Afficher",
+    "hideNumber": "Masquer",
     "memberCode": "Code membre",
     "accountHolder": "Titulaire du compte",
     "accountNumberNote": "Ceci est votre numéro de compte OxSteed Credit. Ce n'est pas un numéro d'acheminement bancaire et il ne peut pas recevoir de virements bancaires.",

@@ -2650,6 +2650,8 @@
     "helpTitle": "Need help?",
     "helpCopy": "Something looks wrong, or a transaction needs a second look? Report the problem from the transaction itself, or contact support.",
     "accountNumber": "Account number",
+    "showNumber": "Show",
+    "hideNumber": "Hide",
     "memberCode": "Member code",
     "accountHolder": "Account holder",
     "accountNumberNote": "This is your OxSteed Credit account number. It is not a bank routing number, and it cannot receive bank transfers.",
