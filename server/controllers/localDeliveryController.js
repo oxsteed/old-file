@@ -10,7 +10,7 @@ const { getSignedDownloadUrl } = require('../utils/storage');
 const { encryptPlate, decryptPlate, serializeVehicle } = require('../security/phase2IdentityFields');
 const { geocodeAddress } = require('./geoController');
 const { broadcastToUser } = require('../services/socketService');
-const { createLinkedSupportTicket } = require('../services/supportTicketLinkService');
+const { createSupportCase } = require('../services/supportCaseService');
 const { canStatusTransition, canInternalAssign, canReleaseToMarketplace, TERMINAL_STATUSES } = require('../services/localDeliveryState');
 const { accrueDriverPayout, approvePayout, markPayoutPaid, recordExternalEvidence, attestExternalEvidence, withdrawExternalEvidence, voidPayout, getPayout } = require('../services/deliveryDriverPayoutService');
 // Group 9 Slice C (items 462/463): multi-stop sequence + window warnings.
@@ -1580,17 +1580,17 @@ exports.createIssue = async (req, res, next) => {
       ? (() => { const hash = crypto.createHash('sha256').update(`delivery-issue:${job.id}:${actionKey}`).digest('hex');
         return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-${hash.slice(12, 16)}-${hash.slice(16, 20)}-${hash.slice(20, 32)}`; })()
       : null;
-    const ticket = await createLinkedSupportTicket(client, {
+    const ticket = await createSupportCase(client, {
       userId: req.user.id,
       name: [req.user.first_name, req.user.last_name].filter(Boolean).join(' ') || req.user.email,
       email: req.user.email,
       subject: `Delivery ${job.reference}: ${code}`,
+      message: description,
       category: 'delivery_exception',
       priority: ['damage', 'missing_shipment', 'wrong_item', 'closed_site'].includes(code) ? 'high' : 'normal',
-      source: 'escalation',
       metadata: { deliveryJobId: String(job.id), deliveryReference: job.reference, issueCode: code },
-      initialMessage: description,
       clientRequestId: ticketRequestId,
+      clientMessageId: ticketRequestId,
     });
     // delivery_jobs.support_ticket_id is a BIGINT (migration 571) while
     // support_tickets.id is a UUID, so the old `ticket.id` write failed

@@ -54,7 +54,7 @@ const { creditMutationLimiter } = require('../middleware/rateLimiter');
 const pool = require('../db');
 const { hashDocument } = require('../services/creditStatementService');
 const { openCreditDispute, formatDispute } = require('../services/oxsteedCreditService');
-const { createLinkedSupportTicket } = require('../services/supportTicketLinkService');
+const { createSupportCase } = require('../services/supportCaseService');
 const entryAnnotations = require('../services/statementEntryAnnotationService');
 const { withTransaction } = require('../utils/transaction');
 
@@ -715,12 +715,13 @@ async function openRestaurantEntryCase({ customerId, accountId, document, entry,
       periodFrom: document.period?.from || null, periodTo: document.period?.to || null,
     };
     const { name, email } = await userDisplayName(client, customerId);
-    const ticket = await createLinkedSupportTicket(client, {
+    const ticket = await createSupportCase(client, {
       userId: customerId, name, email,
-      subject: 'Restaurant Credit statement entry review', category: 'payment', source: 'direct',
+      subject: 'Restaurant Credit statement entry review', category: 'payment',
       metadata: { source: 'statement_investigation', reasonCode: reason.reasonCode, statement },
-      initialMessage: buildEvidenceSummary({ document, entry, maskedReference: maskReference(journal.referenceId), reasonLabel: REASON_LABELS[reasonKey], customerText }),
+      message: buildEvidenceSummary({ document, entry, maskedReference: maskReference(journal.referenceId), reasonLabel: REASON_LABELS[reasonKey], customerText }),
       clientRequestId: restaurantCaseRequestId(customerId, accountId, entry.id),
+      clientMessageId: restaurantCaseRequestId(customerId, accountId, entry.id),
     });
     const { rows: [stored] } = await client.query(
       'SELECT id, status, created_at, updated_at, metadata FROM support_conversations WHERE id = $1 AND customer_id = $2', [ticket.id, customerId]);
@@ -748,12 +749,13 @@ async function openSettlementEntryCase({ product, userId, scope, document, entry
       periodFrom: document.period?.from || null, periodTo: document.period?.to || null,
     };
     const { name, email } = await userDisplayName(client, userId);
-    const ticket = await createLinkedSupportTicket(client, {
+    const ticket = await createSupportCase(client, {
       userId, name, email,
-      subject: SETTLEMENT_CASE_SUBJECTS[product], category: 'payment', source: 'direct',
+      subject: SETTLEMENT_CASE_SUBJECTS[product], category: 'payment',
       metadata: { source: 'statement_investigation', product, reasonCode: reason.reasonCode, statement },
-      initialMessage: buildEvidenceSummary({ document, entry, maskedReference: maskReference(rechecked.referenceId), reasonLabel: REASON_LABELS[reasonKey], customerText }),
+      message: buildEvidenceSummary({ document, entry, maskedReference: maskReference(rechecked.referenceId), reasonLabel: REASON_LABELS[reasonKey], customerText }),
       clientRequestId: settlementCaseRequestId(product, userId, document.id, entry.id),
+      clientMessageId: settlementCaseRequestId(product, userId, document.id, entry.id),
     });
     const { rows: [stored] } = await client.query(
       'SELECT id, status, created_at, updated_at, metadata FROM support_conversations WHERE id = $1 AND customer_id = $2', [ticket.id, userId]);

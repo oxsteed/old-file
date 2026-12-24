@@ -78,7 +78,7 @@ async function checkAction(userId, type, params, query = db.query.bind(db)) {
     case 'reopen_ticket':
     case 'reply_ticket': {
       const { rows } = await query(
-        'SELECT id, ticket_number, status FROM support_tickets WHERE id = $1 AND user_id = $2',
+        'SELECT id, case_number AS ticket_number, status FROM support_conversations WHERE id = $1 AND customer_id = $2',
         [params.ticket_id, userId]
       );
       const t = rows[0];
@@ -104,7 +104,7 @@ async function checkAction(userId, type, params, query = db.query.bind(db)) {
         booking: 'SELECT id FROM booking_requests WHERE id::text = $1 AND (customer_id = $2 OR helper_id = $2)',
         job: 'SELECT id FROM jobs WHERE id::text = $1 AND (client_id = $2 OR assigned_helper_id = $2) AND deleted_at IS NULL',
         dispute: 'SELECT id FROM disputes WHERE id::text = $1 AND (opened_by = $2 OR against_user = $2)',
-        ticket: 'SELECT id FROM support_tickets WHERE id::text = $1 AND user_id = $2',
+        ticket: 'SELECT id FROM support_conversations WHERE id::text = $1 AND customer_id = $2',
       }[target];
       const { rows } = await query(sql, [id, userId]);
       if (!rows[0]) return deny('not_found');

@@ -7002,13 +7002,16 @@ async function fetchTerritoryTickets(applicationId, { status = 'all', locationId
   params.push(limit);
   const { rows } = await db.query(
     `SELECT t.id, t.case_number AS ticket_number, t.subject, t.category, t.priority, t.status,
-            t.customer_id AS user_id, t.guest_name AS requester_name, t.guest_email AS requester_email,
+            t.customer_id AS user_id,
+            COALESCE(t.guest_name, NULLIF(CONCAT_WS(' ', u.first_name, u.last_name), ''), u.email) AS requester_name,
+            COALESCE(t.guest_email, u.email) AS requester_email,
             t.created_at, t.updated_at, t.resolved_at, t.metadata,
             t.franchise_application_id AS application_id,
             t.franchise_location_id AS location_id,
             l.name AS location_name
        FROM support_conversations t
        LEFT JOIN franchise_locations l ON l.id = t.franchise_location_id
+       LEFT JOIN users u ON u.id = t.customer_id
       WHERE ${conditions.join(' AND ')}
       ORDER BY t.created_at DESC, t.id DESC
       LIMIT $${params.length}`,

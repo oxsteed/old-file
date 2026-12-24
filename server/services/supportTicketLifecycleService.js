@@ -4,12 +4,15 @@ const db = require('../db');
 const { withTransaction } = require('../utils/transaction');
 const { AppError } = require('../middleware/errorHandler');
 const { logAdminAction } = require('./auditService');
+const { SLA_WINDOW_MS } = require('./supportCaseService');
 
+// One Door, One Case: the lifecycle runs on cases, in the case status
+// vocabulary. (The service keeps its module name until the Phase 4
+// rename pass; every caller already passes case ids.)
 const TRANSITIONS = {
-  open: new Set(['assigned', 'in_progress', 'waiting_user', 'resolved']),
-  assigned: new Set(['open', 'in_progress', 'waiting_user', 'resolved']),
-  in_progress: new Set(['waiting_user', 'resolved', 'closed']),
-  waiting_user: new Set(['in_progress', 'resolved', 'closed']),
+  open: new Set(['in_progress', 'waiting_for_customer', 'resolved']),
+  in_progress: new Set(['waiting_for_customer', 'resolved', 'closed']),
+  waiting_for_customer: new Set(['in_progress', 'resolved', 'closed']),
   resolved: new Set(['closed', 'open']),
   closed: new Set(['open']),
 };
@@ -64,9 +67,9 @@ async function transitionTicket({ ticketId, actor, status, ownerOnly = false, re
   }
   return withTransaction(db, async client => {
     const { rows: [before] } = await client.query(
-      `SELECT t.*, u.preferred_language
-         FROM support_tickets t LEFT JOIN users u ON u.id = t.user_id
-        WHERE t.id = $1 ${ownerOnly ? 'AND t.user_id = $2' : ''}
+      `SELECT t.*, t.customer_id AS user_id, t.case_number AS ticket_number, u.preferred_language
+         FROM support_conversations t LEFT JOIN users u ON u.id = t.customer_id
+        WHERE t.id = $1 ${ownerOnly ? 'AND t.customer_id = $2' : ''}
         FOR UPDATE OF t`, ownerOnly ? [ticketId, actor.id] : [ticketId],
     );
     if (!before) throw new AppError('Ticket not found', 404, 'ticket_not_found');
@@ -97,7 +100,7 @@ async function transitionTicket({ ticketId, actor, status, ownerOnly = false, re
     const stampEvidence = async () => {
       if (!proposed) return null;
       const { rows: [stamped] } = await client.query(
-        `UPDATE support_tickets
+        `UPDATE support_conversations
             SET metadata = COALESCE(metadata, '{}'::jsonb)
               || jsonb_build_object(
                    'resolution_summary', COALESCE($2, metadata->>'resolution_summary'),
@@ -120,9 +123,9 @@ async function transitionTicket({ ticketId, actor, status, ownerOnly = false, re
       const stamped = await stampEvidence();
       const finalTicket = stamped || before;
       const { rows: [event] } = await client.query(
-        `INSERT INTO support_ticket_events (ticket_id, actor_id, event_type, before_status, after_status)
-         VALUES ($1, $2, 'closure_evidence_stamped', $3, $3) RETURNING id`,
-        [ticketId, actor.id, before.status],
+        `INSERT INTO support_conversation_lifecycle_events (conversation_id, status_from, status_to, changed_by, change_reason)
+         VALUES ($1, $2, $2, $3, 'closure_evidence_stamped') RETURNING id`,
+        [ticketId, before.status, actor.id],
       );
       if (!ownerOnly) await logAdminAction({
         client, adminId: actor.id, action: 'support_ticket_closure_evidence_stamped',
@@ -139,20 +142,33 @@ async function transitionTicket({ ticketId, actor, status, ownerOnly = false, re
     if (!TRANSITIONS[before.status]?.has(status)) {
       throw new AppError('This ticket status change is not allowed.', 409, 'invalid_status_transition');
     }
+    // Reopen (approved semantics): the case returns to the shared
+    // queue unassigned and the claim clock restarts, matching
+    // supportCasesController.reopenCaseRow.
+    const reopening = status === 'open' && ['resolved', 'closed'].includes(before.status);
+    const slaDueAt = reopening
+      ? new Date(Date.now() + (SLA_WINDOW_MS[before.priority] || SLA_WINDOW_MS.normal))
+      : null;
     const { rows: [ticket] } = await client.query(
-      `UPDATE support_tickets SET status = $2::text, updated_at = now(),
+      `UPDATE support_conversations SET status = $2::text, updated_at = now(),
          resolved_at = CASE WHEN $2::text = 'resolved' THEN now() WHEN $2::text = 'open' THEN NULL ELSE resolved_at END,
-         closed_at = CASE WHEN $2::text = 'closed' THEN now() WHEN $2::text = 'open' THEN NULL ELSE closed_at END
-       WHERE id = $1 AND status = $3 RETURNING *`, [ticketId, status, before.status],
+         closed_at = CASE WHEN $2::text = 'closed' THEN now() WHEN $2::text = 'open' THEN NULL ELSE closed_at END,
+         agent_id = CASE WHEN $4::boolean THEN NULL ELSE agent_id END,
+         assigned_at = CASE WHEN $4::boolean THEN NULL ELSE assigned_at END,
+         reopened_at = CASE WHEN $4::boolean THEN now() ELSE reopened_at END,
+         sla_escalated_at = CASE WHEN $4::boolean THEN NULL ELSE sla_escalated_at END,
+         sla_due_at = CASE WHEN $4::boolean THEN $5::timestamptz ELSE sla_due_at END
+       WHERE id = $1 AND status = $3
+       RETURNING *, customer_id AS user_id, case_number AS ticket_number`, [ticketId, status, before.status, reopening, slaDueAt],
     );
     if (!ticket) throw new AppError('Ticket changed during update', 409, 'ticket_state_conflict');
     const stamped = await stampEvidence();
     const finalTicket = stamped || ticket;
     const reopened = status === 'open' && ['resolved', 'closed'].includes(before.status);
     const { rows: [event] } = await client.query(
-      `INSERT INTO support_ticket_events (ticket_id, actor_id, event_type, before_status, after_status)
+      `INSERT INTO support_conversation_lifecycle_events (conversation_id, status_from, status_to, changed_by, change_reason)
        VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      [ticketId, actor.id, reopened ? 'reopened' : 'status_changed', before.status, status],
+      [ticketId, before.status, status, actor.id, reopened ? 'reopened' : 'status_changed'],
     );
     if (!ownerOnly) await logAdminAction({
       client, adminId: actor.id, action: reopened ? 'support_ticket_reopened' : 'support_ticket_status_changed',

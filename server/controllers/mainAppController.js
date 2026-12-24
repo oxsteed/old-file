@@ -3,7 +3,6 @@
 const pool = require('../db');
 const { resolveDeliveryFeeCents, resolveDeliveryRadiusMeters } = require('../services/restaurantDeliveryPricing');
 const { verifyPaymentRequestBusiness } = require('../services/paymentRequestBusiness');
-const { createLinkedSupportTicket } = require('../services/supportTicketLinkService');
 const { createSupportCase } = require('../services/supportCaseService');
 const slotEngine = require('../services/bookingSlotEngine');
 const mainAppContracts = require('../models/mainAppContractsModel');
@@ -388,7 +387,7 @@ function tintForActivityType(type) {
 async function queryActivitySupportCases(userId, limit) {
   const { rows } = await pool.query(
     `SELECT t.id,
-            t.ticket_number,
+            t.case_number AS ticket_number,
             t.subject,
             t.category,
             t.priority,
@@ -396,11 +395,11 @@ async function queryActivitySupportCases(userId, limit) {
             t.created_at,
             t.updated_at,
             (SELECT COUNT(*)
-               FROM support_messages sm
-              WHERE sm.ticket_id = t.id
-                AND sm.is_internal = FALSE) AS message_count
-       FROM support_tickets t
-      WHERE t.user_id = $1
+               FROM support_conversation_messages sm
+              WHERE sm.conversation_id = t.id
+                AND sm.message_type <> 'internal_note') AS message_count
+       FROM support_conversations t
+      WHERE t.customer_id = $1
       ORDER BY COALESCE(t.updated_at, t.created_at) DESC
       LIMIT $2`,
     [userId, limit]
@@ -1779,14 +1778,14 @@ async function pagedActivitySupportCases(userId, limit, cursor, q) {
   const params = [userId];
   const timeExpr = 'COALESCE(t.updated_at, t.created_at)';
   const keyset = activityKeyset(params, cursor, { timeExpr, idExpr: 't.id', source: 'support_case' });
-  const search = activitySearch(params, q, ['t.subject', 't.ticket_number::text']);
+  const search = activitySearch(params, q, ['t.subject', 't.case_number::text']);
   params.push(limit);
   const { rows } = await pool.query(
-    `SELECT t.id, t.ticket_number, t.subject, t.category, t.priority, t.status, t.created_at, t.updated_at,
+    `SELECT t.id, t.case_number AS ticket_number, t.subject, t.category, t.priority, t.status, t.created_at, t.updated_at,
             ${timeExpr}::text AS cursor_at,
-            (SELECT COUNT(*) FROM support_messages sm WHERE sm.ticket_id = t.id AND sm.is_internal = FALSE) AS message_count
-       FROM support_tickets t
-      WHERE t.user_id = $1${keyset}${search}
+            (SELECT COUNT(*) FROM support_conversation_messages sm WHERE sm.conversation_id = t.id AND sm.message_type <> 'internal_note') AS message_count
+       FROM support_conversations t
+      WHERE t.customer_id = $1${keyset}${search}
       ORDER BY ${timeExpr} DESC, t.id::text DESC
       LIMIT $${params.length}`,
     params,
@@ -3168,10 +3167,10 @@ exports.getDisputeRefunds = async (req, res, next) => {
       `SELECT d.id, d.source_type, d.source_id, d.transaction_reference, d.reason, d.details, d.refund_method,
               d.requested_refund_cents, d.currency_code, d.status, d.support_ticket_uuid,
               d.opened_at, d.resolved_at,
-              t.ticket_number AS support_ticket_number,
+              t.case_number AS support_ticket_number,
               t.status AS support_ticket_status
          FROM main_app_payment_disputes d
-         LEFT JOIN support_tickets t ON t.id = d.support_ticket_uuid
+         LEFT JOIN support_conversations t ON t.id = d.support_ticket_uuid OR t.support_ticket_id = d.support_ticket_uuid
         WHERE d.user_id = $1
         ORDER BY d.opened_at DESC
         LIMIT 100`,
@@ -3245,14 +3244,13 @@ exports.createDisputeRefund = async (req, res, next) => {
       );
       const user = userRows[0] || {};
       const userName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'OxSteed user';
-      const supportTicket = await createLinkedSupportTicket(client, {
+      const supportTicket = await createSupportCase(client, {
         userId: req.user.id,
         name: userName,
         email: user.email || req.user.email || 'support@oxsteed.com',
         subject: `Refund request: ${normalizedSourceType}`,
         category: 'refund_dispute',
         priority: 'normal',
-        source: 'direct',
         metadata: {
           source: 'main_app_payment_dispute',
           sourceType: normalizedSourceType,
@@ -3263,7 +3261,7 @@ exports.createDisputeRefund = async (req, res, next) => {
           currencyCode,
           app: 'oxsteed-main',
         },
-        initialMessage: [
+        message: [
           `A refund/dispute request was opened from OxSteed Main.`,
           `Source: ${normalizedSourceType}`,
           sourceId ? `Source ID: ${sourceId}` : null,

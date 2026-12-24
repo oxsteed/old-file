@@ -96,7 +96,7 @@ const {
   consumeManagerApproval,
   linkApproval,
 } = require('../services/restaurantStaffIdentityService');
-const { createLinkedSupportTicket } = require('../services/supportTicketLinkService');
+const { createSupportCase } = require('../services/supportCaseService');
 const { stripReservedFoodOrderMetadata } = require('../services/foodOrderRefundCounter');
 const { scheduleSupportMessageNotifications } = require('../services/supportNotificationService');
 const { getClientRequestId } = require('../utils/idempotency');
@@ -4033,13 +4033,12 @@ exports.reportDeviceIssue = async (req, res, next) => {
       [restaurantId]
     );
     if (!restaurant) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
-    const ticket = await withTransaction(pool, async (client) => createLinkedSupportTicket(client, {
+    const ticket = await withTransaction(pool, async (client) => createSupportCase(client, {
       name: normalizeString(req.body.contactName || req.body.contact_name, 160) || `${restaurant.display_name} device`,
       email: normalizeString(req.body.contactEmail || req.body.contact_email, 255) || 'support@oxsteed.com',
       subject: normalizeString(req.body.subject, 240) || `Restaurant device issue: ${restaurant.display_name}`,
       category: 'technical',
       priority: normalizeString(req.body.priority, 20) || 'normal',
-      source: 'direct',
       metadata: {
         source: 'restaurant_device',
         restaurantId,
@@ -4051,8 +4050,9 @@ exports.reportDeviceIssue = async (req, res, next) => {
         appVersion: req.body.appVersion || req.body.app_version || device.app_version || null,
         platform: req.body.platform || device.platform || null,
       },
-      initialMessage: description,
+      message: description,
       clientRequestId,
+      clientMessageId: clientRequestId,
     }), 'restaurant_device_report_issue');
     if (!ticket.replayed) {
       scheduleSupportMessageNotifications({

@@ -283,8 +283,8 @@ async function getSupportAccountSnapshot(userId, options = {}) {
     latestClosedTicket: async () => {
       const { rows } = await query(
         `SELECT st.id, st.status
-           FROM support_tickets st
-          WHERE st.user_id = $1 AND st.status IN ('resolved', 'closed')
+           FROM support_conversations st
+          WHERE st.customer_id = $1 AND st.status IN ('resolved', 'closed')
             AND st.updated_at > NOW() - INTERVAL '30 days'
           ORDER BY st.updated_at DESC LIMIT 1`,
         [userId]
@@ -334,8 +334,8 @@ async function getSupportAccountSnapshot(userId, options = {}) {
     tickets: async () => {
       const { rows } = await query(
         `SELECT id, status, COUNT(*) OVER ()::int AS n
-           FROM support_tickets
-          WHERE user_id = $1 AND status NOT IN ('resolved', 'closed')
+           FROM support_conversations
+          WHERE customer_id = $1 AND status NOT IN ('resolved', 'closed')
           ORDER BY created_at DESC LIMIT 1`,
         [userId]
       );
