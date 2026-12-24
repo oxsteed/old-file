@@ -359,6 +359,7 @@ export default function OxsteedCreditPage() {
   const [accountDetails, setAccountDetails] = useState(null);
   const [accountDetailsLoading, setAccountDetailsLoading] = useState(false);
   const [accountDetailsRetry, setAccountDetailsRetry] = useState(0);
+  const [revealedAccountFields, setRevealedAccountFields] = useState({});
   // Self-serve conversion quote (D-794): the quote the drawer requested,
   // shown with rate, fee, and expiry before the customer confirms.
   const [conversionTargetCurrency, setConversionTargetCurrency] = useState('');
@@ -1722,8 +1723,7 @@ accountStatus === 'active' && <section className="ox-credit-panel ox-credit-rest
               <div className="ox-credit-loading" role="status" aria-live="polite">{t('loadingAccount')}</div>
             ) : accountDetails ? (
               <dl className="ox-credit-details-list">
-                <div><dt>{t('redesign.accountNumber')}</dt><dd>{accountDetails.accountNumber || '—'}</dd><button type="button" className="ox-credit-detail-link" onClick={() => copyText(accountDetails.accountNumber, t('redesign.copied'))}>{t('redesign.copy')}</button></div>
-                <div><dt>{t('redesign.memberCode')}</dt><dd>{accountDetails.memberCode || '—'}</dd><button type="button" className="ox-credit-detail-link" onClick={() => copyText(accountDetails.memberCode, t('redesign.copied'))}>{t('redesign.copy')}</button></div>
+                {[{ key: 'accountNumber', label: t('redesign.accountNumber'), value: accountDetails.accountNumber }, { key: 'memberCode', label: t('redesign.memberCode'), value: accountDetails.memberCode }].map((field) => { const revealed = Boolean(revealedAccountFields[field.key]); const masked = field.value ? `••••${String(field.value).slice(-2)}` : '—'; return <div key={field.key}><dt>{field.label}</dt><dd>{revealed ? field.value : masked}</dd><button type="button" className="ox-credit-detail-link" aria-pressed={revealed} onClick={() => setRevealedAccountFields((current) => ({ ...current, [field.key]: !revealed }))}>{revealed ? t('redesign.hideNumber') : t('redesign.showNumber')}</button>{revealed && <button type="button" className="ox-credit-detail-link" onClick={() => copyText(field.value, t('redesign.copied'))}>{t('redesign.copy')}</button>}</div>; })}
                 <div><dt>{t('redesign.accountHolder')}</dt><dd>{accountDetails.accountHolderName || '—'}</dd></div>
               </dl>
             ) : sectionErrors.accountDetails ? (
