@@ -23,7 +23,7 @@ const { hashDocument } = require('../services/creditStatementService');
 const artifacts = require('../services/statementArtifactService');
 const amendments = require('../services/statementAmendmentService');
 const walletService = require('../services/foodWalletService');
-const supportController = require('../controllers/supportController');
+const supportCasesController = require('../controllers/supportCasesController');
 const { authenticate } = require('../middleware/auth');
 jest.setTimeout(120000);
 
@@ -113,7 +113,8 @@ describeDatabase('R09/R10/R12 real self-service API integration', () => {
     app.use('/api/statements', require('../routes/statementRenditions'));
     app.use('/api', require('../routes/statementCenter'));
     app.use('/api', require('../routes/statementInvestigation'));
-    app.get('/api/support/my-tickets/:ticketId', authenticate, supportController.getMyTicket);
+    app.get('/api/support/my-cases/:caseId', authenticate, supportCasesController.getMyCase);
+    app.get('/api/support/cases/:caseId', authenticate, supportCasesController.getMyCase);
     app.use((error,_req,res,_next) => res.status(error.statusCode || error.status || 500).json({ code: error.code, error: error.message }));
     documents = await Promise.all([original('business',businessId,owner,storage),original('restaurant_settlement',restaurantId,owner,storage),original('helper_earnings',helper.id,helper,storage)]);
     const v1 = await addVersion(documents[0],proposer,approver,1,null,storage);
