@@ -118,7 +118,9 @@ test('one shared completable form for hub and chat, email always offered', async
   assert.match(form, /support\.hub\.guestNotice/);
   assert.match(form, /support\.hub\.sentGuest/);
   // Mobile touch targets and theme tokens, no hard-coded surfaces.
-  assert.ok((form.match(/min-h-\[44px\]/g) || []).length >= 5);
+  // The area select and the text inputs share INPUT_CLASS, so the
+  // 44px floor appears once there plus on each standalone control.
+  assert.ok((form.match(/min-h-\[44px\]/g) || []).length >= 4);
   assert.doesNotMatch(form, /bg-white|bg-black|text-black|#fff|#000/);
   assert.match(form, /bg-surf-slate-900/);
   assert.match(form, /text-fg-white/);

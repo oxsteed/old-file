@@ -34,6 +34,27 @@ export default function SupportHubPage() {
     : handoff.prefillMessage || '';
   const [query, setQuery] = useState('');
   const [recentCases, setRecentCases] = useState(null);
+  // Popular shortcuts preset the form's area through the controlled
+  // picker and take the user straight to the form.
+  const [presetArea, setPresetArea] = useState(() => searchParams.get('area') || 'money_credit');
+  const choosePopular = (areaId) => {
+    setPresetArea(areaId);
+    setQuery('');
+    document.getElementById('support-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const popularTopics = [
+    { area: 'money_credit', labelKey: 'support.hub.popularRefund' },
+    { area: 'jobs', labelKey: 'support.hub.popularReschedule' },
+    { area: 'food_restaurant', labelKey: 'support.hub.popularOrder' },
+    { area: 'account_verify', labelKey: 'support.hub.popularVerification' },
+  ];
+  const faqQuestions = [
+    'support.hub.faqRefunds',
+    'support.hub.faqNoShow',
+    'support.hub.faqVerify',
+    'support.hub.faqFoodOrder',
+    'support.hub.faqPayment',
+  ];
 
   useEffect(() => {
     if (!user) { setRecentCases(null); return; }
@@ -48,7 +69,7 @@ export default function SupportHubPage() {
     <div className="min-h-screen bg-surf-slate-950 text-fg-white">
       <PageMeta title={t('support.hub.title')} />
       <Navbar />
-      <main className="mx-auto w-full max-w-3xl px-4 py-10">
+      <main className="mx-auto w-full max-w-6xl px-4 py-10">
         <h1 className="text-3xl font-bold">{t('support.hub.title')}</h1>
         <p className="mt-2 text-fg-slate">{t('support.hub.subtitle')}</p>
 
@@ -64,7 +85,25 @@ export default function SupportHubPage() {
           />
         </label>
 
-        <div className="mt-6">
+        <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-slate">
+          <span className="font-semibold text-fg-white">{t('support.hub.popularLabel')}</span>
+          {popularTopics.map((topic, index) => (
+            <span key={topic.area} className="inline-flex items-center gap-2">
+              {index > 0 && <span aria-hidden="true">•</span>}
+              <button
+                type="button"
+                onClick={() => choosePopular(topic.area)}
+                className="inline-flex min-h-[44px] items-center text-fg-orange underline-offset-2 hover:underline"
+                data-track-private
+              >
+                {t(topic.labelKey)}
+              </button>
+            </span>
+          ))}
+        </p>
+
+        <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div id="support-form">
           {authLoading ? (
             <p className="text-sm text-fg-slate" role="status" aria-busy="true">{t('support.hub.loading')}</p>
           ) : !user && verificationUnavailable ? (
@@ -84,6 +123,8 @@ export default function SupportHubPage() {
               initialArea={searchParams.get('area') || ''}
               initialMessage={initialMessage}
               areaQuery={query}
+              selectedArea={presetArea}
+              onSelectedAreaChange={setPresetArea}
               linkJobId={handoff.jobId}
               accessRequestId={handoff.accessRequestId}
               bookingId={handoff.bookingId}
@@ -93,37 +134,70 @@ export default function SupportHubPage() {
           )}
         </div>
 
-        {user && recentCases && recentCases.length > 0 && (
-          <section className="mt-10" aria-label={t('support.hub.myCases')}>
+        <aside className="space-y-6">
+          <section className="rounded-2xl border border-line-slate-700 bg-surf-slate-900 p-5" aria-label={t('support.hub.myCases')}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-xl font-bold">{t('support.hub.myCases')}</h2>
-              <Link to={SUPPORT_DESTINATIONS.myCases} className="inline-flex min-h-[44px] items-center text-sm text-fg-orange" data-track-private>
-                {t('support.hub.viewAllCases')}
-              </Link>
+              <h2 className="text-lg font-bold">{t('support.hub.myCases')}</h2>
+              {user && (
+                <Link to={SUPPORT_DESTINATIONS.myCases} className="inline-flex min-h-[44px] items-center text-sm text-fg-orange" data-track-private>
+                  {t('support.hub.viewAllCases')}
+                </Link>
+              )}
             </div>
-            <ul className="mt-3 space-y-3">
-              {recentCases.map((supportCase) => (
-                <li key={supportCase.id}>
-                  <Link
-                    to={supportCasePath(supportCase.id)}
-                    className="block min-h-[44px] rounded-2xl border border-line-slate-700 bg-surf-slate-900 p-4 transition hover:border-line-orange-400"
-                    data-track-private
-                  >
-                    <span className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold text-fg-white">{supportCase.subject}</span>
-                      <span className="rounded-full border border-line-slate-700 px-2.5 py-1 text-xs font-semibold text-fg-slate">
-                        {t(`support.hub.${caseStatusKey(supportCase)}`)}
+            {user && recentCases && recentCases.length > 0 ? (
+              <ul className="mt-3 space-y-3">
+                {recentCases.map((supportCase) => (
+                  <li key={supportCase.id}>
+                    <Link
+                      to={supportCasePath(supportCase.id)}
+                      className="block min-h-[44px] rounded-2xl border border-line-slate-700 bg-surf-slate-950 p-4 transition hover:border-line-orange-400"
+                      data-track-private
+                    >
+                      <span className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-fg-white">{supportCase.subject}</span>
+                        <span className="rounded-full border border-line-slate-700 px-2.5 py-1 text-xs font-semibold text-fg-slate">
+                          {t(`support.hub.${caseStatusKey(supportCase)}`)}
+                        </span>
                       </span>
-                    </span>
-                    <span className="mt-1 block text-xs text-fg-slate">
-                      {t('support.hub.caseNumber', { number: supportCase.case_number })}
-                    </span>
+                      <span className="mt-1 block text-xs text-fg-slate">
+                        {t('support.hub.caseNumber', { number: supportCase.case_number })}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-fg-slate">
+                {user ? t('support.hub.casesEmpty') : t('support.hub.myCasesGuestNote')}
+              </p>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-line-slate-700 bg-surf-slate-900 p-5" aria-label={t('support.hub.faqHeading')}>
+            <h2 className="text-lg font-bold">{t('support.hub.faqHeading')}</h2>
+            <ul className="mt-2">
+              {faqQuestions.map((key) => (
+                <li key={key}>
+                  <Link to="/faqs" className="flex min-h-[44px] items-center text-sm text-fg-orange underline-offset-2 hover:underline" data-track-private>
+                    {t(key)}
                   </Link>
                 </li>
               ))}
             </ul>
+            <Link to="/faqs" className="mt-1 inline-flex min-h-[44px] items-center text-sm font-semibold text-fg-orange" data-track-private>
+              {t('support.hub.viewAllFaqs')} →
+            </Link>
           </section>
-        )}
+
+          <section className="rounded-2xl border border-line-slate-700 bg-surf-slate-900 p-5" aria-label={t('support.hub.otherWaysHeading')}>
+            <h2 className="text-lg font-bold">{t('support.hub.otherWaysHeading')}</h2>
+            <a href={`mailto:${SUPPORT_EMAIL}`} className="mt-2 inline-flex min-h-[44px] items-center text-sm text-fg-orange underline underline-offset-2" data-track-private>
+              <bdi dir="ltr">{SUPPORT_EMAIL}</bdi>
+            </a>
+            <p className="mt-1 text-sm text-fg-slate">{t('support.hub.otherWaysNote')}</p>
+          </section>
+        </aside>
+        </div>
       </main>
       <Footer />
     </div>

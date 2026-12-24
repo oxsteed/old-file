@@ -16,7 +16,7 @@ const INPUT_CLASS = 'mt-1 w-full min-h-[44px] rounded-xl border border-line-slat
 // unavailable. One send creates a Case through POST /support/request;
 // there is no second form. Priority is derived on the server (safety
 // starts high, everything else normal), so there is no priority
-// selector, and the subject is optional because the case takes its
+// selector, and there is no subject field: the case takes its
 // subject from the first line of the message. Staffing truth comes
 // from /api/support/areas; when that read fails the form says
 // staffing is unknown and still sends, and email is always offered.
@@ -25,13 +25,21 @@ const INPUT_CLASS = 'mt-1 w-full min-h-[44px] rounded-xl border border-line-slat
 // unlinked, and gets an emailed case link. Parents key this form by
 // storage scope so one person's typed words never carry into another
 // person's session.
-export default function SupportTicketForm({ user, initialArea = '', initialMessage = '', idPrefix = 'support-ticket', areaQuery = '', linkJobId = null, accessRequestId = null, bookingId = null, toolBookingId = null }) {
+export default function SupportTicketForm({ user, initialArea = '', initialMessage = '', idPrefix = 'support-ticket', areaQuery = '', linkJobId = null, accessRequestId = null, bookingId = null, toolBookingId = null, selectedArea, onSelectedAreaChange }) {
   const { t, i18n } = useTranslation();
   const identity = supportTicketIdentity(user);
   const [areas, setAreas] = useState(null);
   const [areasError, setAreasError] = useState(false);
-  const [selected, setSelected] = useState(() => supportAreaById(initialArea)?.id || '');
-  const [form, setForm] = useState({ name: '', email: '', subject: '', message: initialMessage || '' });
+  // The picker defaults to the first area (the mockup opens on Money
+  // and Credit); a contextual door presets its own area, and the hub
+  // can control the selection for its Popular shortcuts.
+  const [internalSelected, setInternalSelected] = useState(() => supportAreaById(initialArea)?.id || SUPPORT_AREAS[0].id);
+  const selected = selectedArea !== undefined ? selectedArea : internalSelected;
+  const setSelected = (areaId) => {
+    if (onSelectedAreaChange) onSelectedAreaChange(areaId);
+    else setInternalSelected(areaId);
+  };
+  const [form, setForm] = useState({ name: '', email: '', message: initialMessage || '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState(null);
@@ -67,7 +75,6 @@ export default function SupportTicketForm({ user, initialArea = '', initialMessa
       const res = await api.post('/support/request', {
         name: identity.signedIn ? identity.name : form.name,
         email: identity.signedIn ? identity.email : form.email,
-        subject: form.subject,
         message: form.message,
         area: selected,
         clientRequestId: requestIdRef.current,
@@ -98,7 +105,7 @@ export default function SupportTicketForm({ user, initialArea = '', initialMessa
     requestIdRef.current = createMessageRequestId();
     setSent(null);
     setError('');
-    setForm((prev) => ({ ...prev, subject: '', message: '' }));
+    setForm((prev) => ({ ...prev, message: '' }));
   }
 
   const emailFallback = (
@@ -142,35 +149,37 @@ export default function SupportTicketForm({ user, initialArea = '', initialMessa
     );
   }
 
+  const query = areaQuery.trim().toLowerCase();
+  const visibleAreas = SUPPORT_AREAS.filter((area) => (
+    !query || t(`support.hub.areas.${area.id}`).toLowerCase().includes(query)
+  ));
+  const pickerAreas = visibleAreas.some((area) => area.id === selected)
+    ? visibleAreas
+    : [...visibleAreas, supportAreaById(selected)].filter(Boolean);
+
   return (
     <div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3" role="radiogroup" aria-label={t('support.hub.title')}>
-        {SUPPORT_AREAS.filter((area) => {
-          const query = areaQuery.trim().toLowerCase();
-          if (!query) return true;
-          return t(`support.hub.areas.${area.id}`).toLowerCase().includes(query);
-        }).map((area) => {
-          const row = (areas || []).find((entry) => entry.id === area.id);
-          return (
-            <button
-              key={area.id}
-              type="button"
-              role="radio"
-              aria-checked={selected === area.id}
-              onClick={() => { setSelected(area.id); setError(''); }}
-              className={`min-h-[44px] rounded-2xl border p-4 text-left ${selected === area.id ? 'border-line-orange-400 bg-orange-500/10' : 'border-line-slate-700 bg-surf-slate-900'}`}
-              data-track-private
-            >
-              <span className="font-semibold text-fg-white">{t(`support.hub.areas.${area.id}`)}</span>
-              {row && (
-                <span className="mt-1 block text-xs text-fg-slate">
-                  {row.staffed ? t('support.hub.staffed') : row.fallbackStaffed ? t('support.hub.generalFallback') : t('support.hub.noStaff')}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      <h2 className="text-xl font-bold">{t('support.hub.formHeading')}</h2>
+      <p className="mt-2 text-sm text-fg-slate" role="status">
+        {identity.signedIn
+          ? t('support.hub.sendingAs', { email: identity.email })
+          : t('support.hub.guestNotice')}
+      </p>
+
+      <label htmlFor={`${idPrefix}-area`} className="mt-5 block text-sm text-fg-white">
+        {t('support.hub.areaLabel')} *
+        <select
+          id={`${idPrefix}-area`}
+          value={selected}
+          onChange={(event) => { setSelected(event.target.value); setError(''); }}
+          className={INPUT_CLASS}
+          data-track-private
+        >
+          {pickerAreas.map((area) => (
+            <option key={area.id} value={area.id}>{t(`support.hub.areas.${area.id}`)}</option>
+          ))}
+        </select>
+      </label>
 
       {areas === null && (
         <p className="mt-4 text-sm text-fg-slate" role="status">{t('support.hub.loading')}</p>
@@ -198,13 +207,7 @@ export default function SupportTicketForm({ user, initialArea = '', initialMessa
         </p>
       )}
 
-      <p className="mt-4 text-sm text-fg-slate" role="status">
-        {identity.signedIn
-          ? t('support.hub.sendingAs', { email: identity.email })
-          : t('support.hub.guestNotice')}
-      </p>
-
-      <form onSubmit={submit} className="mt-3 space-y-3" data-track-private>
+      <form onSubmit={submit} className="mt-4 space-y-3" data-track-private>
         {error && (
           <p className="rounded-xl border border-line-red-800/85 bg-red-500/14 p-3 text-sm text-fg-red-strong" role="alert">{error}</p>
         )}
@@ -233,9 +236,6 @@ export default function SupportTicketForm({ user, initialArea = '', initialMessa
             />
           </label>
         </div>
-        <label htmlFor={`${idPrefix}-subject`} className="block text-sm text-fg-white">{t('support.hub.subjectOptional')}
-          <input id={`${idPrefix}-subject`} value={form.subject} onChange={set('subject')} maxLength={500} className={INPUT_CLASS} />
-        </label>
         <label htmlFor={`${idPrefix}-message`} className="block text-sm text-fg-white">{t('support.hub.message')}
           <textarea id={`${idPrefix}-message`} required rows={5} maxLength={5000} value={form.message} onChange={set('message')} className={INPUT_CLASS} />
         </label>
