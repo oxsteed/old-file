@@ -10,16 +10,16 @@
   ],
   "summary": {
    "tables": 1681,
-   "columns": 20789,
+   "columns": 20791,
    "jsonbColumns": 551,
    "byClass": {
-    "O1": 14852,
+    "O1": 14854,
     "S1": 332,
     "S3": 4507,
     "S2": 1098
    },
    "byProtection": {
-    "plaintext-justified": 14852,
+    "plaintext-justified": 14854,
     "encrypted": 47,
     "plaintext-debt": 5625,
     "hashed": 262,
@@ -107626,6 +107626,16 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "franchise_application_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "franchise_location_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
    "guest_access_token_hash": [
     "S1",
