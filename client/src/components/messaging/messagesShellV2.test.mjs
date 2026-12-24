@@ -106,8 +106,8 @@ test('footer and help: collapsed legal bar, legal links, simple support modal', 
   }
   assert.match(footer, /openSettings/);
   assert.match(footer, /chat-escalation/);
-  assert.match(footer, /my-tickets/);
-  assert.match(footer, /support\/escalation/);
+  assert.match(footer, /my-cases/);
+  assert.match(footer, /to="\/support"/);
   assert.ok(!/subject.*input|category/i.test(footer), 'no ticket subject or category field in the modal');
 });
 
