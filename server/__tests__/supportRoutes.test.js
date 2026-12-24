@@ -321,48 +321,6 @@ describe('support routes', () => {
     expect(caseInsert[1][3]).toBeNull();
   });
 
-  test('replays an authenticated ticket reply without changing ticket state twice', async () => {
-    const clientMessageId = '33333333-3333-4333-8333-333333333333';
-    mockQuery
-      .mockResolvedValueOnce({ rows: [{ ...authUserRow() }] })
-      .mockResolvedValueOnce({ rows: [{ id: 'ticket-1', status: 'waiting_user', assigned_to: null, ticket_number: 1001, subject: 'Help', name: 'Mobile', email: 'mobile@example.com' }] })
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ id: 'message-1', ticket_id: 'ticket-1', content: 'Following up', client_message_id: clientMessageId }] });
-
-    const res = await request(buildApp())
-      .post('/api/support/my-tickets/ticket-1/reply')
-      .set('Authorization', authHeader())
-      .send({ content: 'Following up', clientMessageId });
-
-    expect(res.status).toBe(200);
-    expect(res.body.message.id).toBe('message-1');
-    expect(mockQuery.mock.calls.some(([sql]) => /UPDATE support_tickets/.test(sql))).toBe(false);
-  });
-
-  test('lists the signed-in user support tickets', async () => {
-    mockQuery
-      .mockResolvedValueOnce({ rows: [{ ...authUserRow(), id: ADMIN_ID, role: 'super_admin' }] })
-      .mockResolvedValueOnce({
-        rows: [{
-          id: 'ticket-1',
-          ticket_number: 'SUP-101',
-          subject: 'Inventory sync issue',
-          category: 'technical',
-          priority: 'normal',
-          status: 'open',
-          message_count: '1',
-        }],
-      });
-
-    const res = await request(buildApp())
-      .get('/api/support/my-tickets')
-      .set('Authorization', authHeader());
-
-    expect(res.status).toBe(200);
-    expect(res.body.tickets).toHaveLength(1);
-    expect(res.body.tickets[0].ticket_number).toBe('SUP-101');
-  });
-
   test('keeps multipart false internal flag as a public support reply', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ ...authUserRow(), id: ADMIN_ID, email: 'admin@example.com', role: 'super_admin' }] })
@@ -488,8 +446,6 @@ describe('support routes', () => {
       .mockResolvedValueOnce({ rows: [{ id: 'conversation-1', business_id: null, customer_id: USER_ID, status: 'open', agent_id: null }] })
       .mockResolvedValueOnce({ rows: [{ id: 'conversation-1', status: 'resolved', resolution_status: 'resolved', resolution_reason_code: 'other', resolution_summary: 'Issue fixed and next steps provided.' }] })
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [] })
-      // Case seam: one link lookup for the conversation->ticket mirror.
       .mockResolvedValueOnce({ rows: [] });
 
     const res = await request(buildApp())
@@ -498,8 +454,7 @@ describe('support routes', () => {
       .send({ status: 'resolved', resolutionSummary: 'Issue fixed and next steps provided.' });
 
     expect(res.status).toBe(200);
-    expect(mockQuery).toHaveBeenCalledTimes(6);
-    expect(mockQuery.mock.calls[5][0]).toMatch(/SELECT support_ticket_id FROM support_conversations/);
+    expect(mockQuery).toHaveBeenCalledTimes(5);
     expect(mockQuery.mock.calls[2][0]).toMatch(/UPDATE support_conversations/);
     expect(mockQuery.mock.calls[2][0]).toMatch(/AND status = \$\d+ RETURNING \*/);
     expect(mockQuery.mock.calls[3][0]).toMatch(/UPDATE support_queue/);

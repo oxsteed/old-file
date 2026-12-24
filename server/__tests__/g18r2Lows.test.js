@@ -31,23 +31,6 @@ beforeEach(() => {
   resetMocks();
 });
 
-describe('G18R2-A2 customer ticket read does not leak admin sender_email', () => {
-  test('message select omits sender_email', async () => {
-    mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: 9, subject: 'Help' }] })
-      .mockResolvedValueOnce({ rows: [{ id: 1, sender_name: 'Agent', content: 'Hi', is_from_admin: true }] });
-    const res = resDouble();
-    await supportController.getMyTicket(
-      { params: { ticketId: 9 }, user: { id: USER_ID } },
-      res,
-      (err) => { throw err; },
-    );
-    const messageSql = mockQuery.mock.calls[1][0];
-    expect(messageSql).not.toContain('sender_email');
-    expect(res.payload.messages[0]).not.toHaveProperty('sender_email');
-  });
-});
-
 describe('G18R2-A4 callback queue truncation is signalled', () => {
   test('listCallbacks returns total and truncated, rows carry no total_count', async () => {
     mockQuery.mockResolvedValueOnce({

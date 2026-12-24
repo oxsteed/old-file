@@ -84,13 +84,6 @@ router.post('/guest/cases/:caseId/resolve', conversationMessageLimiter, supportC
 // All routes require authentication
 router.use(requireAuth);
 
-// Authenticated customer ticket lifecycle (legacy tickets remain
-// readable here until the Phase 4 fold-in removes the table).
-router.get('/my-tickets', supportTicketController.getMyTickets);
-router.get('/my-tickets/:ticketId', supportTicketController.getMyTicket);
-router.post('/my-tickets/:ticketId/reopen', supportTicketController.reopenMyTicket);
-router.post('/my-tickets/:ticketId/reply', supportTicketController.replyToMyTicket);
-
 // Authenticated customer case lifecycle (One Case, Phase 2).
 router.get('/my-cases', supportCasesController.listMyCases);
 router.get('/my-cases/:caseId', supportCasesController.getMyCase);

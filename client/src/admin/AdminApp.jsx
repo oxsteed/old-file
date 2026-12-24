@@ -27,7 +27,6 @@ const adminQueryClient = new QueryClient({
 const SuperDashboard = lazyWithRetry(() => import('./pages/super/Dashboard'));
 const UserDetail = lazyWithRetry(() => import('./pages/super/UserDetail'));
 const Customer360 = lazyWithRetry(() => import('./pages/Customer360'));
-const SupportTicketDetailPage = lazyWithRetry(() => import('./pages/SupportTicketDetailPage'));
 const ReportDetailPage = lazyWithRetry(() => import('./pages/ReportDetailPage'));
 const AdminNotFound = lazyWithRetry(() => import('./pages/AdminNotFound'));
 const WorkspaceHomePage = lazyWithRetry(() => import('./pages/WorkspaceHomePage'));
@@ -148,7 +147,6 @@ const OxsteedVerifyAdmin = lazyWithRetry(() => import('./pages/OxsteedVerifyAdmi
 const OxsteedLogisticsAdmin = lazyWithRetry(() => import('./pages/OxsteedLogisticsAdmin'));
 const LocalEconomyAdmin = lazyWithRetry(() => import('./pages/LocalEconomyAdmin'));
 const ContentRemovals = lazyWithRetry(() => import('./pages/ContentRemovals'));
-const SupportTickets = lazyWithRetry(() => import('./pages/SupportTickets'));
 const SupportCallbacks = lazyWithRetry(() => import('./pages/SupportCallbacks'));
 const QueueOversight = lazyWithRetry(() => import('./pages/QueueOversight'));
 const BusinessReviews = lazyWithRetry(() => import('./pages/BusinessReviews'));
@@ -361,11 +359,11 @@ export default function AdminApp() {
           <Route path={adminRoute('restaurantAnalytics').relative} element={<GrantGuard grant={adminRoute('restaurantAnalytics').grant}><RestaurantAnalytics /></GrantGuard>} />
           <Route path={adminRoute('foodOrders').relative} element={<GrantGuard grant={adminRoute('foodOrders').grant}><AdminFoodOrders /></GrantGuard>} />
           <Route path={adminRoute('foodOrderDetail').relative} element={<GrantGuard grant={adminRoute('foodOrderDetail').grant}><AdminFoodOrderDetail /></GrantGuard>} />
-          <Route path={adminRoute('support').relative} element={<GrantGuard grant={adminRoute('support').grant}><SupportTickets /></GrantGuard>} />
+          <Route path={adminRoute('support').relative} element={<Navigate to={adminRoute('supportChat').path} replace />} />
           <Route path={adminRoute('supportCallbacks').relative} element={<GrantGuard grant={adminRoute('supportCallbacks').grant}><SupportCallbacks /></GrantGuard>} />
           <Route path={adminRoute('queueOversight').relative} element={<GrantGuard grant={adminRoute('queueOversight').grant}><QueueOversight /></GrantGuard>} />
           <Route path={adminRoute('businessReviews').relative} element={<GrantGuard grant={adminRoute('businessReviews').grant}><BusinessReviews /></GrantGuard>} />
-          <Route path={adminRoute('supportTicketDetail').relative} element={<GrantGuard grant={adminRoute('supportTicketDetail').grant}><SupportTicketDetailPage /></GrantGuard>} />
+          <Route path={adminRoute('supportTicketDetail').relative} element={<Navigate to={adminRoute('supportChat').path} replace />} />
           <Route path={adminRoute('supportBooking').relative} element={<GrantGuard grant={adminRoute('supportBooking').grant}><SupportBookingDetail /></GrantGuard>} />
           <Route path={adminRoute('supportChat').relative} element={<GrantGuard grant={adminRoute('supportChat').grant}><SupportAgentChat /></GrantGuard>} />
           <Route path={adminRoute('quoteRequests').relative} element={<GrantGuard grant={adminRoute('quoteRequests').grant}><QuoteRequestsInbox /></GrantGuard>} />
