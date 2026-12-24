@@ -37,7 +37,9 @@ describeDb('Group 4 rest: job support and payment issue intake (185, 190)', () =
     app.use(require('../middleware/errorHandler').errorHandler);
   });
   afterAll(async () => {
-    await pool.query("DELETE FROM support_conversations WHERE metadata->>'job_id' = $1", [jobId]);
+    // Cases with lifecycle events are append-only guarded; teardown
+    // tolerates the guard like the other case suites do.
+    await pool.query("DELETE FROM support_conversations WHERE metadata->>'job_id' = $1", [jobId]).catch(() => {});
     await pool.query('DELETE FROM jobs WHERE id = $1', [jobId]);
     await pool.query('DELETE FROM access_grants WHERE user_id = ANY($1::uuid[])', [[helper, other, client]]);
     await pool.end();
