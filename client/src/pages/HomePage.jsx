@@ -634,18 +634,18 @@ export default function HomePage() {
         <LiveHelpersHeroCard />
       </section>
 
-      {/* -- Popular searches: curated skill doors, one tap each -- */}
+      {/* -- One strip: Recently viewed (signed-in) + Popular searches -- */}
       <section className="hp-container" aria-label={t('homePage.popularSearches')}>
-        <div className="hp-popular">
-          <span className="hp-popular-label">{t('homePage.popularSearches')}</span>
-          {SKILL_TILES.slice(0, 6).map(tile => (
-            <Link key={tile.slug} to={`/helpers?skill=${tile.slug}`} className="hp-popular-chip">{tile.name}</Link>
-          ))}
+        <div className="hp-strip">
+          {user ? <RecentlyViewedStrip kind="helpers" variant="chips" className="hp-strip-recent" /> : null}
+          <div className="hp-popular">
+            <span className="hp-popular-label">{t('homePage.popularSearches')}</span>
+            {SKILL_TILES.slice(0, 6).map(tile => (
+              <Link key={tile.slug} to={`/helpers?skill=${tile.slug}`} className="hp-popular-chip">{tile.name}</Link>
+            ))}
+          </div>
         </div>
       </section>
-
-      {/* -- Recently viewed helpers, signed-in only -- */}
-      {user ? <RecentlyViewedStrip kind="helpers" variant="chips" className="hp-container" /> : null}
 
       {/* -- Browse by skill -- */}
       <section className="hp-section">
