@@ -478,7 +478,7 @@
   font-weight: 400; color: var(--hp-text);
   margin-bottom: .625rem;
 }
-.hp-section-sub { font-size: .9375rem; color: var(--hp-text-muted); max-width: 46ch; margin-inline: auto; }
+.hp-section-sub { font-size: .9375rem; color: var(--hp-text-muted); max-width: 46ch; margin-inline: 0; }
 
 /* ── Company / Direct catalog showcase ───────────────────── */
 .hp-company-section {
