@@ -476,6 +476,8 @@ describe('support routes', () => {
       .mockResolvedValueOnce({ rows: [{ id: 'conversation-1', business_id: null, customer_id: USER_ID, status: 'open', agent_id: null }] })
       .mockResolvedValueOnce({ rows: [{ id: 'conversation-1', status: 'resolved', resolution_status: 'resolved', resolution_reason_code: 'other', resolution_summary: 'Issue fixed and next steps provided.' }] })
       .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      // Case seam: one link lookup for the conversation->ticket mirror.
       .mockResolvedValueOnce({ rows: [] });
 
     const res = await request(buildApp())
@@ -484,7 +486,8 @@ describe('support routes', () => {
       .send({ status: 'resolved', resolutionSummary: 'Issue fixed and next steps provided.' });
 
     expect(res.status).toBe(200);
-    expect(mockQuery).toHaveBeenCalledTimes(5);
+    expect(mockQuery).toHaveBeenCalledTimes(6);
+    expect(mockQuery.mock.calls[5][0]).toMatch(/SELECT support_ticket_id FROM support_conversations/);
     expect(mockQuery.mock.calls[2][0]).toMatch(/UPDATE support_conversations/);
     expect(mockQuery.mock.calls[2][0]).toMatch(/AND status = \$\d+ RETURNING \*/);
     expect(mockQuery.mock.calls[3][0]).toMatch(/UPDATE support_queue/);

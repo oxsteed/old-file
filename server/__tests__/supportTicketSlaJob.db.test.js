@@ -47,6 +47,11 @@ describeDb('support ticket SLA sweeper', () => {
     // Minimal staff tables so the sweep's shared staff resolution runs
     // its real SQL (no rows: zero staff, so the round stamps without a
     // sendNotification fan-out that would need the notifications table).
+    await db.query(`CREATE TABLE ${schema}.support_conversations (
+      id SERIAL PRIMARY KEY,
+      support_ticket_id INTEGER,
+      status TEXT NOT NULL DEFAULT 'open'
+    )`);
     await db.query(`CREATE TABLE ${schema}.users (
       id UUID PRIMARY KEY,
       role TEXT,
@@ -72,6 +77,7 @@ describeDb('support ticket SLA sweeper', () => {
   afterAll(async () => { await db.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`); await db.end(); });
   beforeEach(async () => {
     await db.query('DELETE FROM support_tickets');
+    await db.query('DELETE FROM support_conversations');
     broadcastToAdmins.mockClear();
   });
 
@@ -110,6 +116,19 @@ describeDb('support ticket SLA sweeper', () => {
     broadcastToAdmins.mockClear();
     const again = await sweepSupportTicketSla(db);
     expect(again.escalated).toBe(0);
+    expect(broadcastToAdmins).not.toHaveBeenCalled();
+  });
+
+  test('never escalates a ticket whose linked conversation is resolved', async () => {
+    const t = await ticket({ priority: 'normal' });
+    await db.query(
+      'INSERT INTO support_conversations (support_ticket_id, status) VALUES ($1, $2)',
+      [t.id, 'resolved']
+    );
+    const result = await sweepSupportTicketSla(db);
+    expect(result.escalated).toBe(0);
+    const after = await state(t.id);
+    expect(after.escalated_at).toBeNull();
     expect(broadcastToAdmins).not.toHaveBeenCalled();
   });
 
