@@ -682,7 +682,7 @@ function supportCaseView(row) {
     caseId: row.id, status: row.status, reasonCode: row.metadata?.reasonCode || 'statement_entry_issue',
     openedAt: row.created_at, updatedAt: row.updated_at || row.created_at,
     statement: row.metadata?.statement || null,
-    detailUrl: `/support/my-tickets/${row.id}`,
+    detailUrl: `/support/cases/${row.id}`,
   };
 }
 

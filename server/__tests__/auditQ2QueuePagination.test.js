@@ -28,7 +28,7 @@ jest.mock('../utils/scopeFilter', () => ({
 }));
 jest.mock('../services/supportCaseLifecycleService', () => ({}));
 jest.mock('../services/supportNotificationService', () => ({}));
-jest.mock('../utils/supportTicketEmail', () => ({}));
+
 jest.mock('../middleware/regionAuth', () => ({ userMatchesAnyRegion: jest.fn(() => true) }));
 
 const adminController = require('../controllers/adminController');

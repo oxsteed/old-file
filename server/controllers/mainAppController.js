@@ -418,7 +418,7 @@ async function queryActivitySupportCases(userId, limit) {
     eventAt: toIso(row.updated_at || row.created_at),
     isUnread: row.status === 'waiting_user',
     actionLabel: 'View Case',
-    actionUrl: `/support/my-tickets/${row.id}`,
+    actionUrl: `/support/cases/${row.id}`,
     canMarkRead: false,
     canDelete: false,
   }));
@@ -1798,7 +1798,7 @@ async function pagedActivitySupportCases(userId, limit, cursor, q) {
     tintKey: row.priority === 'high' || row.priority === 'urgent' ? 'primary' : 'secondary',
     eventAt: toIso(row.updated_at || row.created_at), cursorAt: row.cursor_at,
     isUnread: row.status === 'waiting_user',
-    actionLabel: 'View Case', actionUrl: `/support/my-tickets/${row.id}`, canMarkRead: false, canDelete: false,
+    actionLabel: 'View Case', actionUrl: `/support/cases/${row.id}`, canMarkRead: false, canDelete: false,
   }));
 }
 
@@ -3198,7 +3198,7 @@ exports.getDisputeRefunds = async (req, res, next) => {
           id: String(row.support_ticket_uuid),
           ticketNumber: row.support_ticket_number === null ? null : Number(row.support_ticket_number),
           status: row.support_ticket_status || null,
-          actionUrl: `/support/my-tickets/${row.support_ticket_uuid}`,
+          actionUrl: `/support/cases/${row.support_ticket_uuid}`,
         } : null,
         openedAt: toIso(row.opened_at),
         resolvedAt: toIso(row.resolved_at),

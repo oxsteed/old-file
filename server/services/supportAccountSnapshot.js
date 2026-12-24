@@ -462,12 +462,12 @@ function formatSnapshotForAI(snapshot) {
   }
   if (snapshot.tickets) {
     lines.push(`- Open support tickets: ${snapshot.tickets.open}` +
-      (snapshot.tickets.latestId ? ` (newest: status ${snapshot.tickets.latestStatus}, link: /support/my-tickets/${snapshot.tickets.latestId})` : ''));
+      (snapshot.tickets.latestId ? ` (newest: status ${snapshot.tickets.latestStatus}, link: /support/cases/${snapshot.tickets.latestId})` : ''));
   } else if (typeof snapshot.openTickets === 'number') {
     lines.push(`- Open support tickets: ${snapshot.openTickets}`);
   }
   if (snapshot.latestClosedTicket?.id) {
-    lines.push(`- Most recently ${snapshot.latestClosedTicket.status} support ticket: id ${snapshot.latestClosedTicket.id} (link: /support/my-tickets/${snapshot.latestClosedTicket.id})`);
+    lines.push(`- Most recently ${snapshot.latestClosedTicket.status} support ticket: id ${snapshot.latestClosedTicket.id} (link: /support/cases/${snapshot.latestClosedTicket.id})`);
   }
   if (snapshot.profile && snapshot.profile.emailVerified === false) {
     lines.push('- Email address: not verified yet');

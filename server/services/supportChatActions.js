@@ -113,7 +113,7 @@ async function checkAction(userId, type, params, query = db.query.bind(db)) {
         booking: '/my-bookings',
         job: `/jobs/${id}`,
         dispute: `/disputes/${id}`,
-        ticket: `/support/my-tickets/${id}`,
+        ticket: `/support/cases/${id}`,
       }[target];
       return { ok: true, display: { path } };
     }
@@ -139,9 +139,9 @@ function executionPlan(row, display = {}) {
   const p = row.params || {};
   switch (row.action_type) {
     case 'reopen_ticket':
-      return { kind: 'api', method: 'post', url: `/support/my-tickets/${encodeURIComponent(p.ticket_id)}/reopen`, body: {} };
+      return { kind: 'api', method: 'post', url: `/support/my-cases/${encodeURIComponent(p.ticket_id)}/reopen`, body: {} };
     case 'reply_ticket':
-      return { kind: 'api', method: 'post', url: `/support/my-tickets/${encodeURIComponent(p.ticket_id)}/reply`, body: { content: p.message, clientMessageId: row.id } };
+      return { kind: 'api', method: 'post', url: `/support/my-cases/${encodeURIComponent(p.ticket_id)}/reply`, body: { content: p.message, clientMessageId: row.id } };
     case 'resend_verification_email':
       return { kind: 'api', method: 'post', url: '/auth/resend-verification', body: {} };
     case 'cancel_booking_request':
