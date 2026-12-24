@@ -96,7 +96,11 @@ export function PersonaMobileBar({ actions }) {
 // Lazy-loaded from Navbar so the persona derivation, sticky registry,
 // and notifications store stay out of the PWA startup bundle.
 export function PersonaButtons({ variant, user, projection, needsAttention, unreadMessages }) {
+  const location = useLocation();
   const actions = usePersonaActions({ user, projection, needsAttention, unreadMessages });
+  // Money and auth routes own the primary action on desktop too;
+  // persona shortcuts must not compete with checkout/payment.
+  if (EXCLUDED_PREFIXES.some((prefix) => location.pathname.startsWith(prefix))) return null;
   return variant === 'mobile'
     ? <PersonaMobileBar actions={actions} />
     : <PersonaActionPair actions={actions} />;

@@ -294,11 +294,16 @@ test('D-3172 deep review: persistence, unavailable block, past pickup, honest wa
     { items, unavailableCount: 1 });
   assert.equal(state.canPrepare, false);
   assert.equal(state.canRecordManual, false);
+  const localDateTime = (ms) => {
+    const d = new Date(ms);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
   const past = m.checkoutPrerequisites({
     fulfillmentMethod: 'pickup',
     pickupWindow: {
-      start: new Date(Date.now() - 7200e3).toISOString().slice(0, 16),
-      end: new Date(Date.now() - 3600e3).toISOString().slice(0, 16),
+      start: localDateTime(Date.now() - 7200e3),
+      end: localDateTime(Date.now() - 3600e3),
     },
   });
   assert.equal(past.complete, false);
@@ -318,7 +323,12 @@ test('promo apply in place, manual reason, totals truth, stripe theme', () => {
   const src = fs.readFileSync(new URL('../src/pages/CheckoutPage.jsx', import.meta.url), 'utf8');
   assert.match(src, /ox-checkout__promo-apply/);
   assert.doesNotMatch(src, /inputs\.promoCode\.trim\(\) && \(\s*<button[^>]*promoApply/s);
-  assert.match(src, /setManualError\(t\('checkout\.manualDisabled'\)\)/);
+  assert.match(src, /disabled=\{manualBusy \|\| !derived\.canRecordManual \|\| !derived\.prerequisites\.complete\}/);
+  assert.match(src, /checkout\.subtotalBeforeTaxShipping/);
+  assert.doesNotMatch(src, /<span className="k">\{t\('checkout\.total'\)\}<\/span>/);
+  const persona = fs.readFileSync(new URL('../src/components/PersonaActions.jsx', import.meta.url), 'utf8');
+  assert.match(persona, /Money and auth routes own the primary action on desktop too/);
+  assert.match(persona, /EXCLUDED_PREFIXES\.some/);
   assert.match(src, /totalsFinal \? t\('checkout\.totalDueToday'\) : t\('checkout\.subtotal'\)/);
   assert.doesNotMatch(src, /prefers-color-scheme: dark/);
 });
