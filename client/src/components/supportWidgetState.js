@@ -114,7 +114,8 @@ export function mergeIncomingSupportMessage(messages, incoming) {
  */
 export function isSupportWidgetSuppressedPath(pathname) {
   const p = String(pathname || '');
-  return /^\/checkout(?:\/|$)/.test(p) // D-3163: focused payment flow; launcher covered promo helper
+  return p === '/' // Emile override 2026-12-24: bypass the D-3122 gate on the homepage; the approved mockup has no floating pill there and the footer carries the support door
+    || /^\/checkout(?:\/|$)/.test(p) // D-3163: focused payment flow; launcher covered promo helper
     || /^\/support(?:\/|$)/.test(p)
     || /^\/direct\/support(?:\/|$)/.test(p)
     || /^\/restaurants\/(?:merchant\/support|support\/cases)(?:\/|$)/.test(p)

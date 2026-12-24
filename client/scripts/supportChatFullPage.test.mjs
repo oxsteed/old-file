@@ -49,7 +49,10 @@ test('the full page is a real route and the floating panel stays off it', async 
   for (const p of ['/support', '/support/chat', '/support/my-tickets/9', '/support/agent/workspace', '/support/escalation', '/direct/support', '/messages', '/media/x', '/restaurants/merchant/orders']) {
     assert.equal(isSupportWidgetSuppressedPath(p), true, p);
   }
-  for (const p of ['/', '/food', '/supportive', '/helpers/mike-plumber', '/mike-plumber']) {
+  // Emile override 2026-12-24: '/' is suppressed (D-3122 bypassed for the
+  // homepage only; the approved mockup has no floating pill there).
+  assert.equal(isSupportWidgetSuppressedPath('/'), true, '/');
+  for (const p of ['/food', '/supportive', '/helpers/mike-plumber', '/mike-plumber']) {
     assert.equal(isSupportWidgetSuppressedPath(p), false, p);
   }
   const page = await src('src/pages/SupportChatPage.jsx');
