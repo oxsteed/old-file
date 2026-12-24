@@ -127,6 +127,7 @@ export default function ConversationThread({
   onRetryDisplayPrefs = null,
   onOpenDetails = null,
   detailsExceptionCount = 0,
+  checklistInDetails = false,
   isMuted = false,
   onToggleMute = null,
 }) {
@@ -1422,7 +1423,7 @@ export default function ConversationThread({
         }}
       >
         {/* Slice E (item 47): shared job checklist card, visible to both sides. */}
-        {jobId ? (
+        {jobId && !checklistInDetails ? (
           <JobChecklistCard conversationId={artifactConversationId} jobId={jobId} />
         ) : null}
         {hasMoreMessages && messages.length > 0 && (

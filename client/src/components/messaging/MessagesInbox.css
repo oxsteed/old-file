@@ -1,0 +1,223 @@
+/* The standalone inbox keeps the list, conversation and details in one workspace. */
+.messages-page.workspace.messages-page--inbox {
+  --messenger-surface: var(--color-surface);
+  --messenger-surface-raised: var(--color-surface-2);
+  --messenger-border: var(--color-border-strong);
+  --messenger-text: var(--color-text);
+  --messenger-muted: var(--color-text-faint);
+  --messenger-accent: var(--color-primary);
+  background: var(--color-bg);
+  color: var(--messenger-text);
+  padding-inline: clamp(12px, 2vw, 28px);
+}
+
+.messages-page--inbox .messages-workspace:not(.messages-workspace--empty):not(.messages-workspace--quotes) {
+  gap: 12px;
+}
+.messages-page--inbox .messages-inbox-pane,
+.messages-page--inbox .messages-thread-pane,
+.messages-page--inbox .msg-details-pane .msg-money-panel {
+  border: 1px solid var(--messenger-border);
+  border-radius: 12px;
+  background: var(--messenger-surface);
+  box-shadow: 0 2px 8px rgb(15 23 42 / 5%);
+}
+.messages-page--inbox .msg-details-pane .msg-money-panel { box-shadow: none; }
+.messages-page--inbox .msg-inbox-head {
+  padding: 14px 14px 12px;
+  border-bottom: 1px solid var(--messenger-border);
+}
+.messages-page--inbox .msg-list-title-row h1 { font-size: 1.25rem; }
+.messages-page--inbox .msg-inbox-search-row { margin-block: 10px; }
+.messages-page--inbox .msg-inbox-search-row .messages-search {
+  min-height: 42px;
+  padding: 0 10px;
+  border: 1px solid var(--messenger-border);
+  border-radius: 8px;
+  background: var(--messenger-surface);
+  color: var(--messenger-muted);
+}
+.messages-page--inbox .msg-inbox-search-row input {
+  background: transparent;
+  color: var(--messenger-text);
+}
+.msg-inbox-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-block: 2px;
+}
+.msg-inbox-filters button {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--messenger-border);
+  border-radius: 999px;
+  background: var(--messenger-surface);
+  color: var(--messenger-text);
+  font: inherit;
+  font-size: .78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.msg-inbox-filters button[aria-pressed='true'] {
+  border-color: #172335;
+  background: #172335;
+  color: #fff;
+}
+.messages-page--inbox .msg-list-section {
+  padding: 8px 14px;
+  background: var(--messenger-surface-raised);
+  color: var(--messenger-muted);
+  font-size: .68rem;
+}
+.messages-page--inbox .messages-row.sms-conversation-row {
+  min-height: 90px;
+  padding: 12px 14px;
+  gap: 10px;
+  border-bottom: 1px solid var(--messenger-border);
+}
+.messages-page--inbox .messages-row.sms-conversation-row.active {
+  background: rgb(249 115 22 / 10%);
+  box-shadow: inset 3px 0 #f97316;
+}
+[dir='rtl'] .messages-page--inbox .messages-row.sms-conversation-row.active {
+  box-shadow: inset -3px 0 #f97316;
+}
+.messages-page--inbox .messages-avatar { border-radius: 50%; }
+.messages-page--inbox .messages-row-top strong,
+.messages-page--inbox .messages-thread-name { color: var(--messenger-text); }
+.messages-page--inbox .messages-row-top { gap: 6px; }
+.messages-page--inbox .messages-row-top strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.messages-page--inbox .messages-row-top > span { flex-shrink: 0; font-size: .72rem; }
+.messages-page--inbox .messages-preview,
+.messages-page--inbox .messages-row-top > span { color: var(--messenger-muted); }
+.messages-page--inbox .messages-thread-head {
+  padding: 12px 16px;
+  background: var(--messenger-surface);
+}
+.messages-page--inbox .msg-thread-hero {
+  margin: 0;
+  padding: 12px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--messenger-border);
+  border-radius: 0;
+  background: rgb(249 115 22 / 8%);
+}
+.messages-page.workspace.messages-page--inbox .messages-bubble.mine { background: #1e293b; color: #fff; }
+.messages-page.workspace.messages-page--inbox .messages-bubble.theirs {
+  background: var(--color-surface-3);
+  color: var(--messenger-text);
+}
+html:not(.dark) .messages-page.workspace.messages-page--inbox .messages-bubble.theirs {
+  background: var(--color-surface-3) !important;
+  color: var(--messenger-text) !important;
+}
+.messages-page.workspace.messages-page--inbox.msg-a11y-high-contrast .messages-bubble.mine {
+  background: #1d4ed8;
+  color: #fff;
+  border: 2px solid #1e3a8a;
+}
+html .messages-page.workspace.messages-page--inbox.msg-a11y-high-contrast .messages-bubble.theirs {
+  background: #fff !important;
+  color: #111827 !important;
+  border: 2px solid #111827;
+}
+.messages-page.workspace.messages-page--inbox .messages-thread {
+  background: var(--messenger-surface);
+}
+.messages-page--inbox .msg-inbox-job-summary,
+.messages-page--inbox .msg-money-checklist--compact {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--messenger-border);
+  border-radius: 9px;
+  background: var(--messenger-surface);
+}
+.msg-inbox-job-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--messenger-text);
+}
+.msg-inbox-job-title span {
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--messenger-surface-raised);
+  color: var(--messenger-muted);
+  font-size: .72rem;
+  font-weight: 650;
+  text-transform: capitalize;
+}
+.msg-inbox-job-summary p,
+.msg-inbox-job-summary a {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 8px 0 0;
+  color: var(--messenger-muted);
+  font-size: .82rem;
+}
+.msg-inbox-job-summary a { color: var(--color-primary); font-weight: 650; text-decoration: none; }
+.messages-page--inbox .msg-money-checklist--compact .msg-money-checklist-add { margin-block-start: 8px; }
+.messages-page--inbox .messages-composer {
+  border-top: 1px solid var(--messenger-border);
+  background: var(--messenger-surface);
+}
+.messages-page--inbox :is(button, a, input, textarea):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+@media (min-width: 1280px) {
+  .messages-page--inbox .messages-workspace.has-context-panel:not(.messages-workspace--panel-collapsed):not(.is-focus-mode) {
+    grid-template-columns: minmax(270px, 320px) minmax(0, 1fr) minmax(250px, 300px);
+  }
+  .messages-page--inbox .messages-workspace.has-context-panel.messages-workspace--panel-collapsed:not(.is-focus-mode) {
+    grid-template-columns: minmax(270px, 320px) minmax(0, 1fr) 44px;
+  }
+  .messages-page--inbox .messages-workspace.is-focus-mode.has-context-panel {
+    grid-template-columns: minmax(0, 1fr) minmax(250px, 300px);
+  }
+  .messages-page--inbox .messages-workspace.is-focus-mode.has-context-panel.messages-workspace--panel-collapsed {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+}
+@media (min-width: 1024px) {
+  .messages-page--inbox .msg-gesture-hint { display: none; }
+  .messages-page--inbox .messages-workspace:not(.messages-workspace--empty):not(.messages-workspace--quotes):not(.has-context-panel):not(.is-focus-mode) {
+    grid-template-columns: minmax(270px, 320px) minmax(0, 1fr);
+  }
+  .messages-page--inbox .messages-workspace.is-focus-mode { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .messages-page.workspace.messages-page--inbox { padding-inline: 8px; }
+  .messages-page--inbox .msg-inbox-head { padding: 12px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .messages-page--inbox .messages-bubble-wrap { position: relative; }
+  .messages-page--inbox .messages-bubble-meta .messages-bubble-actions,
+  .messages-page--inbox .messages-bubble-meta .msg-a11y-read-aloud {
+    position: absolute;
+    inset-block-end: 100%;
+    z-index: 3;
+    background: var(--messenger-surface);
+    border-radius: 6px;
+  }
+  .messages-page--inbox .messages-bubble-meta .messages-bubble-actions { inset-inline-end: 88px; }
+  .messages-page--inbox .messages-bubble-meta .msg-a11y-read-aloud { inset-inline-end: 44px; }
+  .messages-page--inbox .messages-bubble-wrap .msg-reactions { position: static; margin-block-start: 0; }
+  .messages-page--inbox .messages-bubble-wrap .msg-reactions-picker-wrap {
+    position: absolute;
+    inset-block-end: 100%;
+    inset-inline-end: 0;
+    z-index: 4;
+  }
+}

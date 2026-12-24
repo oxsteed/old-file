@@ -3,28 +3,28 @@
  *
  * One breakpoint scale: 640, 1024, 1280. Single pane under 1024 (list,
  * thread, details sheet), two panes 1024-1279, three panes from 1280.
- * Bounded height: the page is exactly 100dvh minus the navbar, panes
- * scroll internally, the composer stays pinned, and no marketing footer
- * or floating pill renders over the thread. Logical properties only.
+ * The workspace fills the viewport below the navbar. Panes scroll
+ * internally and the composer stays pinned. The standard footer follows
+ * the workspace in the page flow.
  */
 
-/* ── Bounded height, no marketing footer, no floating pills ── */
+/* Keep the workspace bounded while allowing the page to scroll to the footer. */
 .ox-page:has(> .ox-main > .messages-page.workspace) {
-  height: 100dvh;
-  min-height: 0;
-  overflow: hidden;
+  min-height: 100dvh;
+  overflow: visible;
 }
 
 .ox-main:has(> .messages-page.workspace) {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .ox-main > .messages-page.workspace {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
+  height: max(26rem, calc(100dvh - 3.75rem - 1px - env(safe-area-inset-top, 0px)));
   min-height: 0;
   display: flex;
   flex-direction: column;

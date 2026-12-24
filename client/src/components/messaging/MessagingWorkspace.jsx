@@ -78,6 +78,7 @@ import {
 import '../../pages/MessagesPage.css';
 import './SharedMessengerShell.css';
 import './MsgShellV2.css';
+import './MessagesInbox.css';
 import { isRateLimited, settleSections } from '../../lib/asyncState';
 
 const ARCHIVE_PAGE_SIZE = 50;
@@ -125,7 +126,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const [embeddedInquiryId, setEmbeddedInquiryId] = useState(null);
   const [conversations, setConversations] = useState([]);
   const [archivedConversations, setArchivedConversations] = useState([]);
-  const [showArchived, setShowArchived] = useState(false);
+  const [embeddedArchived, setEmbeddedArchived] = useState(false);
   const [archivedLoading, setArchivedLoading] = useState(false);
   const [archivedError, setArchivedError] = useState('');
   const [archivedHasMore, setArchivedHasMore] = useState(false);
@@ -141,6 +142,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   // never overwrite the newer list or clear its loading state.
   const convFetchSeqRef = useRef(0);
   const archivedFetchSeqRef = useRef(0);
+  const fetchArchivedRef = useRef(null);
   const [convHasMore, setConvHasMore] = useState(false);
   const [convLoadingMore, setConvLoadingMore] = useState(false);
   // Mobile refactor v2: pane, conversation, search, and filter live in
@@ -149,6 +151,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   // shared link lands on the same filtered list. Embedded workspaces
   // (Business Hub, media) keep local state and never touch the URL.
   const [searchParams, setSearchParams] = useSearchParams();
+  const showArchived = embedded ? embeddedArchived : searchParams.get('archive') === '1';
   const [query, setQueryState] = useState(() => (embedded ? '' : searchParams.get('q') || ''));
   const [filter, setFilterState] = useState(() => {
     const value = embedded ? 'all' : searchParams.get('filter') || 'all';
@@ -195,7 +198,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const [filtersOpen, setFiltersOpen] = useState(() => {
     try { return localStorage.getItem(`oxs:msg-filters-open:${shellUserKey}`) === 'on'; } catch { return false; }
   });
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(!embedded);
   const [openSection, setOpenSection] = useState(null); // advanced | archived | starred | settings
   const [hintSeen, setHintSeen] = useState(() => {
     try { return localStorage.getItem(`oxs:msg-hint-seen:${shellUserKey}`) === 'on'; } catch { return false; }
@@ -203,6 +206,19 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const [detailsOpen, setDetailsOpen] = useState(() => {
     try { return localStorage.getItem(`oxs:msg-details-open:${shellUserKey}`) === 'on'; } catch { return false; }
   });
+  const [wideInbox, setWideInbox] = useState(() => typeof window !== 'undefined'
+    && Boolean(window.matchMedia?.('(min-width: 1280px)').matches));
+  useEffect(() => {
+    const media = window.matchMedia?.('(min-width: 1280px)');
+    if (!media) return undefined;
+    const update = () => {
+      setWideInbox(media.matches);
+      if (!media.matches) setDetailsOpen(false);
+    };
+    media.addEventListener('change', update);
+    update();
+    return () => media.removeEventListener('change', update);
+  }, []);
   const [focusMode, setFocusMode] = useState(() => {
     try { return localStorage.getItem(`oxs:msg-focus-mode:${shellUserKey}`) === 'on'; } catch { return false; }
   });
@@ -249,12 +265,17 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const setQuery = (value) => { setQueryState(value); writeListParams({ q: value }); };
   const setFilter = (value) => { setFilterState(value); writeListParams({ filter: value }); };
   const setSideFilter = (value) => { setSideFilterState(value); writeListParams({ side: value }); };
-  const listSearchString = () => {
+  const setShowArchived = (value) => {
+    if (embedded) setEmbeddedArchived(value);
+    else writeListParams({ archive: value ? '1' : null });
+  };
+  const listSearchString = (archive = showArchived) => {
     if (embedded) return '';
     const params = new URLSearchParams();
     if (query) params.set('q', query);
     if (filter !== 'all') params.set('filter', filter);
     if (sideFilter !== 'all') params.set('side', sideFilter);
+    if (archive) params.set('archive', '1');
     const text = params.toString();
     return text ? `?${text}` : '';
   };
@@ -318,7 +339,9 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     : null);
   const selectedId = selectedGuestId ? `guest-${selectedGuestId}` : conversationId || null;
   const hasThread = Boolean(conversationId || selectedInquiryId);
-  useEffect(() => { setDetailsOpen(false); }, [conversationId, selectedInquiryId]);
+  useEffect(() => {
+    setDetailsOpen(!embedded && Boolean(window.matchMedia?.('(min-width: 1280px)').matches));
+  }, [conversationId, selectedInquiryId, embedded]);
   // Slice G (item 70): Ctrl/Cmd+K focuses the list search, Ctrl/Cmd+F
   // opens in-thread search (dispatched as an event; the thread owns its
   // panel). v2 slice 3 (D-1666): the hook now takes the left-pane search
@@ -498,6 +521,11 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       if (isCurrentFetch()) setArchivedLoading(false);
     }
   }, [archivedOffset, businessId, t]);
+
+  useEffect(() => { fetchArchivedRef.current = fetchArchived; }, [fetchArchived]);
+  useEffect(() => {
+    if (showArchived) void fetchArchivedRef.current?.();
+  }, [showArchived]);
 
   useAppResume(fetchConversations);
 
@@ -872,7 +900,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           setEmbeddedConversationId(null);
           setEmbeddedInquiryId(null);
         }
-        else navigate(`${basePath}${listSearchString()}`);
+        else navigate(`${basePath}${listSearchString(false)}`);
       }
     } catch (err) {
       toast.error(isRateLimited(err) ? t('messages.rateLimitedWait') : t('messages.restoreFailed'));
@@ -1060,12 +1088,12 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     await archiveConversation(conv.id);
   };
 
-  const closeThread = () => {
+  const closeThread = (archiveOverride) => {
     if (embedded) {
       setEmbeddedConversationId(null);
       setEmbeddedInquiryId(null);
     }
-    else navigate(`${basePath}${listSearchString()}`);
+    else navigate(`${basePath}${listSearchString(typeof archiveOverride === 'boolean' ? archiveOverride : showArchived)}`);
   };
 
   // v2 slice 3 (D-1659): the archived toggle and the quote-history toggle
@@ -1073,18 +1101,19 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   // behavior is unchanged (opening either clears the open thread, D-1645).
   const toggleArchived = () => {
     const next = !showArchived;
-    setShowArchived(next);
-    if (next) {
-      fetchArchived();
-      if (hasThread) closeThread();
+    if (next && hasThread && !embedded) {
+      closeThread(true);
+      return;
     }
+    setShowArchived(next);
+    if (next && hasThread) closeThread();
   };
 
   const toggleQuoteHistory = () => {
     const next = !showQuoteHistory;
     setShowQuoteHistory(next);
     setShowArchived(false);
-    if (next && hasThread) closeThread();
+    if (next && hasThread) closeThread(false);
   };
 
   // Slice I (item 81): arrow keys move between conversations, Enter opens,
@@ -1100,6 +1129,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const workspaceDir = isRtlLanguage(i18n.language) ? 'rtl' : 'ltr';
   const selectedConversation = [...conversations, ...archivedConversations]
     .find((conv) => String(conv.id) === String(selectedId));
+  const sidebarChecklistJobId = !embedded && !businessId && wideInbox && detailsOpen && !contextPanelCollapsed
+    ? selectedConversation?.job_id || null : null;
   // v2 slice 3 (D-1670): the thread refuses the provider-only panels on
   // archived threads (canUseProviderTools needs !isArchived), so the panel
   // hides its create buttons there instead of rendering dead ones.
@@ -1116,7 +1147,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
 
   const workspaceContent = (
     <div
-      className={`messages-page workspace${hasThread ? ' has-thread' : ''}${showStandaloneEmpty ? ' inbox-empty' : ''} ${displayPrefClasses(displayPrefs)}`.trim()}
+      className={`messages-page workspace${!embedded ? ' messages-page--inbox' : ''}${hasThread ? ' has-thread' : ''}${showStandaloneEmpty ? ' inbox-empty' : ''} ${displayPrefClasses(displayPrefs)}`.trim()}
       dir={workspaceDir}
     >
         {showWorkspaceSettings && (
@@ -1130,7 +1161,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           />
         )}
 
-        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}${!showStandaloneEmpty && conversations.length > 0 ? ' has-avatar-rail' : ''}${focusMode && hasThread ? ' is-focus-mode' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen ? ' has-context-panel' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen && contextPanelCollapsed ? ' messages-workspace--panel-collapsed' : ''}`}>        {showInboxNotify && (
+        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}${embedded && !showStandaloneEmpty && conversations.length > 0 ? ' has-avatar-rail' : ''}${focusMode && hasThread ? ' is-focus-mode' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen ? ' has-context-panel' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen && contextPanelCollapsed ? ' messages-workspace--panel-collapsed' : ''}`}>        {showInboxNotify && (
           <NotificationSettingsPanel mode="inbox" onClose={() => setShowInboxNotify(false)} />
         )}
 
@@ -1154,7 +1185,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
             ) : showHelperInbox ? <EmptyHelperInbox t={t} /> : <EmptyMessages t={t} />
           ) : (
             <>
-          {conversations.length > 0 && (
+          {embedded && conversations.length > 0 && (
             <ConversationAvatarRail
               items={conversations}
               selectedId={selectedId}
@@ -1210,7 +1241,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                     {t('msgNotify.markAllRead')}
                   </button>
                 )}
-                <button
+                {embedded && <button
                   type="button"
                   className={`msg-list-search-btn${searchOpen ? ' on' : ''}`}
                   aria-expanded={searchOpen}
@@ -1224,9 +1255,9 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 >
                   <Search size={17} aria-hidden />
                   {query.trim() && <span className="msg-list-filter-badge" aria-hidden>1</span>}
-                </button>
+                </button>}
               </div>
-              {searchOpen && (
+              {(!embedded || searchOpen) && (
                 <div className="msg-inbox-search-row">
                   <label
                     className="messages-search"
@@ -1256,6 +1287,28 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                       <X size={15} aria-hidden />
                     </button>
                   )}
+                </div>
+              )}
+              {!embedded && (
+                <div className="msg-inbox-filters" role="group" aria-label={t('messages.filterAriaLabel')}>
+                  {[
+                    ['all', t('messages.allFilter')],
+                    ['bookings', t('msgShell.jobsFilter')],
+                    ['unread', t('messages.unreadFilter')],
+                  ].map(([value, label]) => (
+                    <button key={value} type="button" aria-pressed={!showArchived && filter === value}
+                      onClick={() => {
+                        if (showArchived) {
+                          setFilterState(value);
+                          writeListParams({ archive: null, filter: value });
+                        } else setFilter(value);
+                      }} data-track-private>
+                      {label}
+                    </button>
+                  ))}
+                  <button type="button" aria-pressed={showArchived} aria-label={t('messages.viewArchived')} onClick={toggleArchived} data-track-private>
+                    {t('msgList.archive')}
+                  </button>
                 </div>
               )}
               {!hintSeen && (
@@ -1580,6 +1633,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 onRetryDisplayPrefs={retryDisplayPrefs}
                 onOpenDetails={() => { setContextPanelCollapsed(false); setDetailsOpen(true); }}
                 detailsExceptionCount={detailsOpen ? 0 : detailsExceptionCount(selectedConversation, { userId, newInbound })}
+                checklistInDetails={Boolean(sidebarChecklistJobId)}
                 isMuted={Boolean(selectedConversation?.is_muted)}
                 onToggleMute={businessId || !selectedConversation ? null : () => toggleMute(selectedConversation)}
               />
@@ -1629,13 +1683,15 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
               providerMode={helperRoute}
               isBusinessConversation={Boolean(businessId)}
               isArchived={isSelectedArchived}
+              showInboxSummary={!embedded && !businessId}
+              checklistJobId={sidebarChecklistJobId}
               // D-1639: the panel's "View quote history" link opens the
               // existing quote-history view, same as the More-menu button
               // (which also closes the open thread).
               onOpenQuoteHistory={() => {
                 setShowQuoteHistory(true);
                 setShowArchived(false);
-                if (hasThread) closeThread();
+                if (hasThread) closeThread(false);
               }}
             />
             </div>

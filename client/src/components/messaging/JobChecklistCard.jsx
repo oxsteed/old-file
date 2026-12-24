@@ -13,7 +13,7 @@ const KIND_ORDER = ['parts_ordered', 'arrival_time', 'completion_photo', 'note']
  * Completion photos are recorded as checklist items with a detail line
  * (the photo itself is shared as a message attachment).
  */
-export default function JobChecklistCard({ conversationId, jobId = null }) {
+export default function JobChecklistCard({ conversationId, jobId = null, compact = false }) {
   const { t } = useTranslation();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -23,6 +23,7 @@ export default function JobChecklistCard({ conversationId, jobId = null }) {
   const [label, setLabel] = useState('');
   const [detail, setDetail] = useState('');
   const [saving, setSaving] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
     if (!conversationId) return;
@@ -69,6 +70,7 @@ export default function JobChecklistCard({ conversationId, jobId = null }) {
       if (data?.item) setItems((prev) => [...prev, data.item]);
       setLabel('');
       setDetail('');
+      setAdding(false);
     } catch {
       setError(t('msgMoney.checklist.saveFailed'));
     } finally {
@@ -80,7 +82,7 @@ export default function JobChecklistCard({ conversationId, jobId = null }) {
   const doneCount = items.filter((item) => item.done).length;
 
   return (
-    <section className="msg-money-checklist" aria-label={t('msgMoney.checklist.title')}>
+    <section className={`msg-money-checklist${compact ? ' msg-money-checklist--compact' : ''}`} aria-label={t('msgMoney.checklist.title')}>
       <header className="msg-money-checklist-head">
         <h3>{t('msgMoney.checklist.title')}</h3>
         <span className="msg-money-checklist-count">
@@ -114,7 +116,10 @@ export default function JobChecklistCard({ conversationId, jobId = null }) {
           ))}
         </ul>
       )}
-      <div className="msg-money-checklist-add">
+      {compact && !adding && <button type="button" className="msg-money-link" onClick={() => setAdding(true)} data-track="ui.6498bac693.3">
+        {t('msgMoney.checklist.add')}
+      </button>}
+      {(!compact || adding) && <div className="msg-money-checklist-add">
         <label className="msg-money-field">
           <span>{t('msgMoney.checklist.kindLabel')}</span>
           <select value={kind} onChange={(event) => setKind(event.target.value)}>
@@ -151,8 +156,11 @@ export default function JobChecklistCard({ conversationId, jobId = null }) {
         >
           {t('msgMoney.checklist.add')}
         </button>
-      </div>
-      {jobId ? <p className="msg-money-note">{t('msgMoney.checklist.sharedNote')}</p> : null}
+        {compact && <button type="button" className="msg-money-link" onClick={() => setAdding(false)} data-track="ui.6498bac693.4">
+          {t('common.cancel')}
+        </button>}
+      </div>}
+      {jobId && (!compact || adding) ? <p className="msg-money-note">{t('msgMoney.checklist.sharedNote')}</p> : null}
     </section>
   );
 }

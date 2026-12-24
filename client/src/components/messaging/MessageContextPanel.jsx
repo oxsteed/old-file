@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bell, Calculator, ChevronDown, ChevronLeft, ChevronRight, FileText, Folder, Image, Phone, ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Bell, Calculator, ChevronDown, ChevronLeft, ChevronRight, FileText, Folder, Image, MapPin, Phone, ShieldCheck } from 'lucide-react';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import useMoneyContext from './useMoneyContext';
@@ -14,6 +15,7 @@ import './MsgMoney.css';
 import './MsgTrust.css';
 import './MsgNotify.css';
 import SectionLoadError from '../SectionLoadError';
+import JobChecklistCard from './JobChecklistCard';
 
 const TIP_PRESETS_CENTS = [500, 1000, 2000];
 const PANEL_FILES_LIMIT = 5;
@@ -60,7 +62,7 @@ function quoteStatusLabel(t, status) {
  * and the provider payout line. Replaces the provider-only contact
  * drawer for signed-in threads.
  */
-export default function MessageContextPanel({ conversationId, role = 'customer', onOpenQuoteHistory = null, collapsed = false, onToggleCollapsed = null, providerMode = false, isBusinessConversation = false, isArchived = false, exceptionCount = 0 }) {
+export default function MessageContextPanel({ conversationId, role = 'customer', onOpenQuoteHistory = null, collapsed = false, onToggleCollapsed = null, providerMode = false, isBusinessConversation = false, isArchived = false, exceptionCount = 0, showInboxSummary = false, checklistJobId = null }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language || 'en';
   const { data, loading, error, refresh } = useMoneyContext(conversationId);
@@ -320,15 +322,22 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
             </div>
           </section>
 
-          {/* v2 slice 4 (D-1676): slim panel. The hero now shows the job
-              title, timeline, arrival time, and status, so the panel keeps
-              only what the hero does not: the address, and only for the
-              helper/business viewers whose heroes do not show it (the
-              customer hero's arrival line already carries it). Access,
-              warranty, and about-the-helper have no source in the
-              money-context payload, so none of them is rendered. The
-              no-job state keeps "No job linked" and the provider's
-              Create booking (D-1669, same provider-only gate). */}
+          {showInboxSummary && data.job && <section className="msg-inbox-job-summary" aria-label={t('jobDetail.details')}>
+            <div className="msg-inbox-job-title">
+              <strong>{data.job.title}</strong>
+              {data.booking?.status && <span>{t(`msgList.booking.${data.booking.status}`, {
+                defaultValue: String(data.booking.status).replaceAll('_', ' '),
+              })}</span>}
+            </div>
+            {data.booking?.date && <p>{t('msgMoney.panel.bookingWhen')} · {formatPanelDate(data.booking.date, locale)}
+              {data.booking.start && ` · ${String(data.booking.start).slice(0, 5)}`}
+            </p>}
+            {data.booking?.serviceLocation && <p><MapPin size={14} aria-hidden />{data.booking.serviceLocation}</p>}
+            <Link to={`/jobs/${data.job.id}`}>{t('jobsDir.viewJob')} <ChevronRight size={14} aria-hidden /></Link>
+          </section>}
+          {checklistJobId && <JobChecklistCard conversationId={conversationId} jobId={checklistJobId} compact />}
+
+          {/* Additional booking details are shown for the helper or business. */}
           {!data.job || (data.booking?.serviceLocation && (role === 'helper' || isBusinessConversation)) ? (
             <section className={sectionClass('booking')} aria-label={t('msgMoney.panel.booking')}>
               {sectionHead('booking', t('msgMoney.panel.booking'))}
@@ -552,6 +561,8 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
           </section>
         </div>
       ) : null}
+
+      {!data && checklistJobId && <JobChecklistCard conversationId={conversationId} jobId={checklistJobId} compact />}
 
       <PayWithCreditModal
         open={showTipPay && Boolean(tipRequest)}
