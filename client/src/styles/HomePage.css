@@ -1132,3 +1132,15 @@ body:has(.hp-root) .ox-navbar a[href='/post-job'] { background: transparent !imp
   border: 1px solid var(--hp-border); border-radius: var(--hp-radius-lg);
   background: var(--hp-surface-2); padding: .75rem 1rem;
 }
+
+/* One bordered strip holds Recently viewed + Popular searches (mockup). */
+.hp-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem;
+  border: 1px solid var(--hp-border); border-radius: var(--hp-radius-lg);
+  background: var(--hp-surface-2); padding: .75rem 1rem;
+}
+.hp-strip .hp-popular { border: none; background: transparent; padding: 0; }
+.hp-strip-recent { padding-inline-end: 1rem; border-inline-end: 1px solid var(--hp-divider); }
+@media (max-width: 700px) {
+  .hp-strip-recent { border-inline-end: none; padding-inline-end: 0; }
+}
