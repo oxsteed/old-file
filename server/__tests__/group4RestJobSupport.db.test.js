@@ -37,7 +37,7 @@ describeDb('Group 4 rest: job support and payment issue intake (185, 190)', () =
     app.use(require('../middleware/errorHandler').errorHandler);
   });
   afterAll(async () => {
-    await pool.query("DELETE FROM support_tickets WHERE metadata->>'job_id' = $1", [jobId]);
+    await pool.query("DELETE FROM support_conversations WHERE metadata->>'job_id' = $1", [jobId]);
     await pool.query('DELETE FROM jobs WHERE id = $1', [jobId]);
     await pool.query('DELETE FROM access_grants WHERE user_id = ANY($1::uuid[])', [[helper, other, client]]);
     await pool.end();
@@ -50,9 +50,9 @@ describeDb('Group 4 rest: job support and payment issue intake (185, 190)', () =
     const again = await request(app).post(`/api/helpers/me/jobs/${jobId}/support`).set('x-user', helper).send(body).expect(200);
     expect(again.body).toMatchObject({ duplicate: true, ticket: { id: first.body.ticket.id } });
     expect(notifySupportStaff).toHaveBeenCalledTimes(1);
-    const { rows: [t] } = await pool.query('SELECT category, metadata FROM support_tickets WHERE id = $1', [first.body.ticket.id]);
+    const { rows: [t] } = await pool.query('SELECT category, metadata FROM support_conversations WHERE id = $1', [first.body.ticket.id]);
     expect(t).toMatchObject({ category: 'helper_job', metadata: { job_id: jobId, kind: 'job_issue' } });
-    const { rows: msgs } = await pool.query('SELECT content FROM support_messages WHERE ticket_id = $1', [first.body.ticket.id]);
+    const { rows: msgs } = await pool.query('SELECT content FROM support_conversation_messages WHERE conversation_id = $1', [first.body.ticket.id]);
     expect(msgs).toEqual([{ content: 'Customer is not at the address' }]);
   });
 

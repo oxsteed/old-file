@@ -25,9 +25,10 @@ beforeEach(() => {
 });
 
 describe('legacy support chat compatibility', () => {
-  test('routes a guest to the canonical support ticket even when an admin is online', async () => {
+  test('routes a guest to the canonical support case even when an admin is online', async () => {
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: 'ticket-1', ticket_number: 1001 }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'case-1', case_number: 1001, status: 'open', priority: 'normal', created_at: new Date() }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'support-message-1' }] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] });
 
@@ -46,8 +47,8 @@ describe('legacy support chat compatibility', () => {
       routedTo: 'support_ticket',
       ticketNumber: 1001,
     }));
-    expect(mockQuery.mock.calls[0][0]).toContain('name, email');
-    expect(mockQuery.mock.calls[1][0]).toContain('sender_email');
+    expect(mockQuery.mock.calls[0][0]).toContain('INSERT INTO support_conversations');
+    expect(mockQuery.mock.calls[1][0]).toContain('INSERT INTO support_conversation_messages');
     expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO conversations/.test(sql))).toBe(false);
     expect(socketService.broadcastToAdmins).not.toHaveBeenCalled();
   });
@@ -65,17 +66,17 @@ describe('legacy support chat compatibility', () => {
     expect(mockQuery).not.toHaveBeenCalled();
   });
 
-  test('replays a support ticket initiation without opening a second ticket or sending email again', async () => {
+  test('replays a support case initiation without opening a second case or sending email again', async () => {
     const clientRequestId = '88888888-8888-4888-8888-888888888888';
-    const ticket = { id: 'ticket-1', ticket_number: 1001 };
+    const supportCase = { id: 'case-1', case_number: 1001, status: 'open', priority: 'normal', created_at: new Date() };
     socketService.getSocketCount = jest.fn().mockResolvedValue(0);
     mockQuery
-      .mockResolvedValueOnce({ rows: [] }) // first ticket lookup
-      .mockResolvedValueOnce({ rows: [ticket] }) // first ticket insert
+      .mockResolvedValueOnce({ rows: [supportCase] }) // first case insert
       .mockResolvedValueOnce({ rows: [{ id: 'support-message-1' }] }) // first message insert
+      .mockResolvedValueOnce({ rows: [] }) // message-count update
       .mockResolvedValueOnce({ rows: [] }) // admin lookup for email
-      .mockResolvedValueOnce({ rows: [ticket] }) // retry ticket lookup
-      .mockResolvedValueOnce({ rows: [] }); // retry message conflict
+      .mockResolvedValueOnce({ rows: [] }) // retry case insert (conflict, no row)
+      .mockResolvedValueOnce({ rows: [supportCase] }); // retry replay lookup
 
     const appReq = {
       body: {
@@ -97,7 +98,7 @@ describe('legacy support chat compatibility', () => {
       ticketNumber: 1001,
       idempotent: true,
     }));
-    expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO support_tickets/.test(sql))).toHaveLength(1);
+    expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO support_conversation_messages/.test(sql))).toHaveLength(1);
   });
 
   test('replays an authenticated support message without updating or broadcasting twice', async () => {
@@ -141,8 +142,9 @@ describe('legacy support chat compatibility', () => {
     emailService.sendEmail.mockReturnValueOnce(emailGate);
 
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: 'ticket-1', ticket_number: 1001 }] }) // ticket insert
+      .mockResolvedValueOnce({ rows: [{ id: 'case-1', case_number: 1001, status: 'open', priority: 'normal', created_at: new Date() }] }) // case insert
       .mockResolvedValueOnce({ rows: [{ id: 'support-message-1' }] }) // message insert
+      .mockResolvedValueOnce({ rows: [] }) // message-count update
       .mockResolvedValueOnce({ rows: [] }); // admin lookup for emails
 
     const req = {
@@ -236,8 +238,9 @@ describe('legacy support chat compatibility', () => {
 
     mockQuery
       .mockResolvedValueOnce({ rows: [{ id: 'admin-offline' }] }) // admin list, none online
-      .mockResolvedValueOnce({ rows: [{ id: 'ticket-1', ticket_number: 1001 }] }) // ticket insert
+      .mockResolvedValueOnce({ rows: [{ id: 'case-1', case_number: 1001, status: 'open', priority: 'normal', created_at: new Date() }] }) // case insert
       .mockResolvedValueOnce({ rows: [{ id: 'support-message-1' }] }) // message insert
+      .mockResolvedValueOnce({ rows: [] }) // message-count update
       .mockResolvedValueOnce({ rows: [] }); // admin lookup for emails
 
     const req = {
@@ -260,8 +263,9 @@ describe('legacy support chat compatibility', () => {
     socketService.getSocketCount = jest.fn().mockResolvedValue(0);
     hasGlobalGrant.mockImplementation(async (id) => id === 'admin-authorized');
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: 'ticket-2', ticket_number: 1002 }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'case-2', case_number: 1002, status: 'open', priority: 'normal', created_at: new Date() }] })
       .mockResolvedValueOnce({ rows: [{ id: 'support-message-2' }] })
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [
         { id: 'admin-blocked', role: 'admin', email: 'blocked@example.com', first_name: 'Blocked' },
         { id: 'admin-authorized', role: 'admin', email: 'authorized@example.com', first_name: 'Authorized' },

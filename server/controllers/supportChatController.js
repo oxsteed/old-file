@@ -6,6 +6,7 @@ const { withTransaction } = require('../utils/transaction');
 const { maskEmail } = require('../utils/directQuote');
 const { absoluteUrl } = require('../utils/publicSiteUrl');
 const { hasGlobalGrant } = require('../middleware/adminAuth');
+const { createSupportCase } = require('../services/supportCaseService');
 
 function getClientRequestId(req) {
   const value = req.get?.('Idempotency-Key')
@@ -226,49 +227,23 @@ async function handleTicketEscalation(
   clientRequestId = null,
 ) {
   try {
-    let ticket = null;
-    let replayed = false;
-    if (clientRequestId) {
-      const { rows } = await pool.query(
-        'SELECT id, ticket_number FROM support_tickets WHERE client_request_id = $1 LIMIT 1',
-        [clientRequestId],
-      );
-      ticket = rows[0] || null;
-      replayed = Boolean(ticket);
-    }
-    if (!ticket) {
-      const { rows } = await pool.query(
-        `INSERT INTO support_tickets (
-          user_id, name, email, subject, category, status, priority, source, client_request_id
-        ) VALUES ($1, $2, $3, 'Support request', 'general', 'open', 'normal', 'widget', $4)
-        ON CONFLICT (client_request_id)
-        WHERE client_request_id IS NOT NULL DO NOTHING
-        RETURNING id, ticket_number`,
-        [userId, visitorName, visitorEmail, clientRequestId]
-      );
-      ticket = rows[0] || null;
-      if (!ticket && clientRequestId) {
-        const { rows: replay } = await pool.query(
-          'SELECT id, ticket_number FROM support_tickets WHERE client_request_id = $1 LIMIT 1',
-          [clientRequestId],
-        );
-        ticket = replay[0] || null;
-        replayed = Boolean(ticket);
-      }
-    }
-    if (!ticket) throw new Error('Failed to create support ticket');
-
-    // Insert initial ticket message
-    const { rows: messageRows } = await pool.query(
-      `INSERT INTO support_messages (
-        ticket_id, sender_id, sender_name, sender_email, content, is_internal, is_from_admin, client_message_id
-      ) VALUES ($1, $2, $3, $4, $5, FALSE, FALSE, $6)
-      ON CONFLICT (ticket_id, client_message_id)
-      WHERE client_message_id IS NOT NULL DO NOTHING
-      RETURNING id`,
-      [ticket.id, userId, visitorName, visitorEmail, message, clientRequestId]
-    );
-    if (!messageRows.length && clientRequestId) replayed = true;
+    // One Case: the widget escalation fallback opens a support case
+    // through the single creation path (first message and
+    // clientRequestId replay handled inside). The response keeps its
+    // ticket-era shape; ticketNumber is the case number.
+    const ticket = await createSupportCase(pool, {
+      userId,
+      name: visitorName,
+      email: visitorEmail,
+      subject: 'Support request',
+      message,
+      category: 'general',
+      priority: 'normal',
+      metadata: { source: 'widget' },
+      clientRequestId: clientRequestId || null,
+      clientMessageId: clientRequestId || null,
+    });
+    const replayed = ticket.replayed;
 
     // Respond FIRST so a slow mail provider never blocks the user, then fan
     // out the admin emails off the request path (fire-and-forget with error

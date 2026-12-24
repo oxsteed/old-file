@@ -222,21 +222,34 @@ describe('support reply and report idempotency', () => {
     expect(mockQuery.mock.calls.filter(([sql]) => /UPDATE support_tickets SET/.test(sql))).toHaveLength(1);
   });
 
-  test('replays a main-app support report without creating a second ticket or message', async () => {
+  test('replays a main-app support report without creating a second case or message', async () => {
     const body = { details: 'The dashboard is not loading.', clientRequestId: REQUEST_ID };
-    const ticket = {
-      id: 'ticket-2', ticket_number: 1002, status: 'open', priority: 'normal',
+    const supportCase = {
+      id: 'case-2', case_number: 1002, status: 'open', priority: 'normal',
       created_at: '2026-09-22T12:00:00.000Z',
     };
-
-    mockQuery
-      .mockResolvedValueOnce({ rows: [{ first_name: 'User', last_name: 'One', email: 'user@example.com' }] })
-      .mockResolvedValueOnce({ rows: [ticket] })
-      .mockResolvedValueOnce({ rows: [] }) // initial message
-      .mockResolvedValueOnce({ rows: [] }) // watchlist: no watchers
-      .mockResolvedValueOnce({ rows: [{ first_name: 'User', last_name: 'One', email: 'user@example.com' }] })
-      .mockResolvedValueOnce({ rows: [] }) // duplicate ticket insert
-      .mockResolvedValueOnce({ rows: [ticket] }); // existing ticket lookup
+    // Route by SQL shape (One Case flow): the first case insert
+    // creates, the retry insert conflicts and the replay lookup
+    // returns the same case. Positional mocks are brittle here
+    // because the notification fan-out queries interleave.
+    let caseInsertAttempts = 0;
+    mockQuery.mockImplementation(async (sql) => {
+      const text = String(sql);
+      if (/FROM users/.test(text)) {
+        return { rows: [{ first_name: 'User', last_name: 'One', email: 'user@example.com' }] };
+      }
+      if (/INSERT INTO support_conversations/.test(text)) {
+        caseInsertAttempts += 1;
+        return caseInsertAttempts === 1 ? { rows: [supportCase] } : { rows: [] };
+      }
+      if (/FROM support_conversations\s+WHERE client_request_id/.test(text)) {
+        return { rows: [supportCase] };
+      }
+      if (/INSERT INTO support_conversation_messages/.test(text)) {
+        return { rows: [{ id: 'case-message-1' }] };
+      }
+      return { rows: [] };
+    });
 
     const firstRes = responseDouble();
     await mainAppController.createSupportReport(mainAppRequestDouble(body), firstRes, jest.fn());
@@ -246,7 +259,7 @@ describe('support reply and report idempotency', () => {
     expect(firstRes.status).toHaveBeenCalledWith(201);
     expect(retryRes.status).toHaveBeenCalledWith(200);
     expect(retryRes.json).toHaveBeenCalledWith(expect.objectContaining({ idempotent: true }));
-    expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO support_tickets/.test(sql))).toHaveLength(2);
-    expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO support_messages/.test(sql))).toHaveLength(1);
+    expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO support_conversations/.test(sql))).toHaveLength(2);
+    expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO support_conversation_messages/.test(sql))).toHaveLength(1);
   });
 });

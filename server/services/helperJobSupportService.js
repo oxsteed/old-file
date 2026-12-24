@@ -1,15 +1,16 @@
 'use strict';
 // Group 4 rest (items 185, 190): job-linked support escalation and payment
-// issue intake for the job's assigned helper. Files a support ticket that
+// issue intake for the job's assigned helper. Opens a support case that
 // carries the job reference, alerts support staff after commit, and is
-// retry-safe on clientRequestId. Filing a ticket changes nothing on the job
-// or its money; support works it through the existing ticket tools.
+// retry-safe on clientRequestId. Filing a case changes nothing on the job
+// or its money; support works it through the case queue.
 const pool = require('../db');
 const { withTransaction } = require('../utils/transaction');
 const AppError = require('../utils/appError');
 const logger = require('../utils/logger');
 const { notifySupportStaff } = require('./supportNotificationService');
 const { requireHelper } = require('./helperReputationService');
+const { createSupportCase } = require('./supportCaseService');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KINDS = {
@@ -49,26 +50,41 @@ async function file(userId, jobId, body) {
     const { rows: [user] } = await db.query('SELECT first_name, last_name, email FROM users WHERE id = $1', [userId]);
     const name = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || user?.email || 'Helper';
     const subject = `${kind === 'payment_issue' ? 'Payment issue' : kind === 'safety' ? 'Safety concern' : 'Job issue'}: ${job.title || job.id}`.slice(0, 500);
-    const { rows: [ticket] } = await db.query(
-      `INSERT INTO support_tickets (user_id, name, email, subject, category, priority, status, source,
-                                    client_request_id, metadata, sla_due_at)
-       VALUES ($1, $2, $3, $4, $5, $6, 'open', 'direct', $7, $8::jsonb, NOW() + ($9::text)::interval)
-       ON CONFLICT (client_request_id) WHERE client_request_id IS NOT NULL DO NOTHING
-       RETURNING *`,
-      [userId, name, (user?.email || '').toLowerCase(), subject, spec.category, spec.priority, requestId,
-        JSON.stringify({ helper_job_support: true, job_id: job.id, kind }), spec.sla]);
-    if (!ticket) {
-      const { rows: [prior] } = await db.query('SELECT * FROM support_tickets WHERE client_request_id = $1', [requestId]);
-      if (!prior || String(prior.user_id) !== String(userId) || prior.metadata?.job_id !== job.id || prior.metadata?.kind !== kind) {
+    // One Case: helper job support opens a support case through the
+    // single creation path (SLA window derives from the kind's
+    // priority, matching the old per-kind interval). The replay
+    // ownership check below keeps the old conflict semantics: a retry
+    // key bound to another helper, job, or kind is a 409, not a case.
+    const created = await createSupportCase(db, {
+      userId,
+      subject,
+      message,
+      category: spec.category,
+      priority: spec.priority,
+      linkedType: 'job',
+      linkedId: job.id,
+      metadata: {
+        helper_job_support: true, job_id: job.id, kind,
+        reporter_name: name, reporter_email: (user?.email || '').toLowerCase(),
+      },
+      clientRequestId: requestId,
+      clientMessageId: requestId,
+    });
+    if (created.replayed) {
+      const { rows: [prior] } = await db.query(
+        'SELECT customer_id, metadata FROM support_conversations WHERE client_request_id = $1', [requestId]);
+      if (!prior || String(prior.customer_id) !== String(userId) || prior.metadata?.job_id !== job.id || prior.metadata?.kind !== kind) {
         throw new AppError('Retry key already used', 409, 'idempotency_conflict');
       }
-      return { ticket: prior, created: false };
+      return { ticket: { ...created, subject, metadata: prior.metadata, updated_at: created.created_at }, created: false };
     }
-    await db.query(
-      `INSERT INTO support_messages (ticket_id, sender_id, sender_name, sender_email, content, is_internal, is_from_admin)
-       VALUES ($1, $2, $3, $4, $5, FALSE, FALSE)`,
-      [ticket.id, userId, name, (user?.email || '').toLowerCase(), message]);
-    return { ticket, created: true };
+    return {
+      ticket: {
+        ...created, subject, updated_at: created.created_at,
+        metadata: { helper_job_support: true, job_id: job.id, kind },
+      },
+      created: true,
+    };
   }, 'helper_job_support_file');
   if (outcome.created) {
     try {
@@ -77,7 +93,7 @@ async function file(userId, jobId, body) {
         title: kind === 'payment_issue' ? 'Helper reported a payment issue' : 'Helper escalated a job',
         body: outcome.ticket.subject,
         data: { ticketId: String(outcome.ticket.id), ticketNumber: outcome.ticket.ticket_number, jobId, kind },
-        action_url: `/admin/support/tickets/${outcome.ticket.id}`,
+        action_url: '/support/agent',
         idempotencyKeyPrefix: `helper-job-support-${outcome.ticket.id}`,
       });
     } catch (error) {
@@ -90,8 +106,8 @@ async function file(userId, jobId, body) {
 async function list(userId, jobId) {
   await assignedJob(pool, jobId, userId);
   const { rows } = await pool.query(
-    `SELECT * FROM support_tickets
-      WHERE user_id = $1 AND metadata->>'job_id' = $2 AND COALESCE((metadata->>'helper_job_support')::boolean, false)
+    `SELECT *, case_number AS ticket_number FROM support_conversations
+      WHERE customer_id = $1 AND metadata->>'job_id' = $2 AND COALESCE((metadata->>'helper_job_support')::boolean, false)
       ORDER BY created_at DESC LIMIT 50`, [userId, jobId]);
   return rows.map(present);
 }

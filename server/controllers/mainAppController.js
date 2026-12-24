@@ -4,6 +4,7 @@ const pool = require('../db');
 const { resolveDeliveryFeeCents, resolveDeliveryRadiusMeters } = require('../services/restaurantDeliveryPricing');
 const { verifyPaymentRequestBusiness } = require('../services/paymentRequestBusiness');
 const { createLinkedSupportTicket } = require('../services/supportTicketLinkService');
+const { createSupportCase } = require('../services/supportCaseService');
 const slotEngine = require('../services/bookingSlotEngine');
 const mainAppContracts = require('../models/mainAppContractsModel');
 const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../utils/storage');
@@ -3709,33 +3710,29 @@ exports.createSupportReport = async (req, res, next) => {
     const priority = /payment|safety|fraud|charge|refund/i.test(category) ? 'high' : 'normal';
     const subject = `OxSteed Main report: ${category}`;
 
-    const ticketResult = await pool.query(
-      `INSERT INTO support_tickets
-        (user_id, name, email, subject, category, priority, source, metadata, client_request_id)
-       VALUES ($1, $2, $3, $4, $5, $6, 'direct', $7, $8)
-       ON CONFLICT (client_request_id)
-       WHERE client_request_id IS NOT NULL DO NOTHING
-       RETURNING id, ticket_number, status, priority, created_at`,
-      [
-        req.user.id,
-        name,
-        email,
+    // One Case: the report opens a support case through the single
+    // creation path (which writes the first message and resolves
+    // clientRequestId replays). The response keeps its ticket-era
+    // shape; ticket_number is the case number.
+    let ticket;
+    try {
+      ticket = await createSupportCase(pool, {
+        userId: req.user.id,
         subject,
-        category.toLowerCase().replace(/\s+/g, '_'),
+        message: details,
+        category: category.toLowerCase().replace(/\s+/g, '_'),
         priority,
-        JSON.stringify({ app: 'oxsteed-main-ios', category }),
-        clientRequestId,
-      ]
-    );
-    let ticket = ticketResult.rows[0];
-    if (!ticket && clientRequestId) {
-      const replay = await pool.query(
-        `SELECT id, ticket_number, status, priority, created_at
-           FROM support_tickets WHERE client_request_id = $1`,
-        [clientRequestId]
-      );
-      ticket = replay.rows[0];
-      if (!ticket) return res.status(409).json({ error: { code: 'retry_recovery_failed', message: 'Support report retry could not be recovered.' } });
+        metadata: { app: 'oxsteed-main-ios', category, reporter_name: name, reporter_email: email },
+        clientRequestId: clientRequestId || null,
+        clientMessageId: clientRequestId || null,
+      });
+    } catch (caseError) {
+      if (clientRequestId) {
+        return res.status(409).json({ error: { code: 'retry_recovery_failed', message: 'Support report retry could not be recovered.' } });
+      }
+      throw caseError;
+    }
+    if (ticket.replayed) {
       return res.status(200).json({
         idempotent: true,
         ticket: {
@@ -3748,19 +3745,9 @@ exports.createSupportReport = async (req, res, next) => {
       });
     }
 
-    const messageResult = await pool.query(
-      `INSERT INTO support_messages
-        (ticket_id, sender_id, sender_name, sender_email, content, is_internal, is_from_admin, client_message_id)
-       VALUES ($1, $2, $3, $4, $5, FALSE, FALSE, $6)
-       ON CONFLICT (ticket_id, client_message_id)
-       WHERE client_message_id IS NOT NULL DO NOTHING
-       RETURNING id`,
-      [ticket.id, req.user.id, name, email, details, clientRequestId]
-    );
-
     scheduleSupportMessageNotifications({
       ticketId: ticket.id,
-      messageId: messageResult.rows[0]?.id,
+      messageId: ticket.messageId,
       body: details,
       title: 'New support report',
     });

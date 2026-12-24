@@ -1038,7 +1038,7 @@ describeDatabase('invest routes', () => {
     expect(replay.body.replayed).toBe(true);
     expect(replay.body.ticket.ticketNumber).toBe(first.body.ticket.ticketNumber);
     const { rows } = await pool.query(
-      `SELECT id FROM support_tickets WHERE user_id = $1 AND metadata ->> 'invest_support' = 'true'`,
+      `SELECT id FROM support_conversations WHERE customer_id = $1 AND metadata ->> 'invest_support' = 'true'`,
       [userId],
     );
     expect(rows).toHaveLength(1);

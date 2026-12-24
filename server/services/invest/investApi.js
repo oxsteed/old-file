@@ -45,6 +45,7 @@ const {
 } = require('./participation');
 const { hasGlobalGrant } = require('../../middleware/adminAuth');
 const { getEligibleBalance } = require('./creditLots');
+const { createSupportCase } = require('../supportCaseService');
 const { notifyAmendmentReconfirmation } = require('./investNotifications');
 
 function fail(message, code, status = 400) {
@@ -1591,9 +1592,9 @@ async function myInvestments(userId, { suspended = false } = {}, dbPool = pool) 
     }));
   }
   const { rows: ticketRows } = await dbPool.query(
-    `SELECT id, ticket_number, subject, category, priority, status, metadata, created_at
-       FROM support_tickets
-      WHERE user_id = $1 AND metadata ->> 'invest_support' = 'true'
+    `SELECT id, case_number AS ticket_number, subject, category, priority, status, metadata, created_at
+       FROM support_conversations
+      WHERE customer_id = $1 AND metadata ->> 'invest_support' = 'true'
       ORDER BY created_at DESC`,
     [userId],
   );
@@ -1696,9 +1697,9 @@ async function myInvestments(userId, { suspended = false } = {}, dbPool = pool) 
 // ── Investment support requests ──────────────────────────────────────────
 
 /**
- * Support request tied to an investment or opportunity. It creates a row
- * in the existing support surface (support_tickets + support_messages,
- * the same tables POST /api/support-reports writes), linked by metadata,
+ * Support request tied to an investment or opportunity. It opens a
+ * support case through the single creation path (the same surface
+ * POST /api/support-reports writes), linked by metadata,
  * so investment complaints land in the same queue support already works.
  * Idempotent on the Idempotency-Key header (stored as client_request_id).
  */
@@ -1711,8 +1712,8 @@ async function createSupportRequest(userId, input, dbPool = pool) {
   return withTransaction(dbPool, async (client) => {
     if (clientRequestId) {
       const { rows: existing } = await client.query(
-        `SELECT id, user_id, ticket_number, subject, category, priority, status, metadata, created_at
-           FROM support_tickets WHERE client_request_id = $1`,
+        `SELECT id, customer_id AS user_id, case_number AS ticket_number, subject, category, priority, status, metadata, created_at
+           FROM support_conversations WHERE client_request_id = $1`,
         [clientRequestId],
       );
       if (existing[0]) {
@@ -1748,31 +1749,35 @@ async function createSupportRequest(userId, input, dbPool = pool) {
     const name = [profile.first_name, profile.last_name].filter(Boolean).join(' ') || 'OxSteed user';
     const email = profile.email || 'support@oxsteed.com';
     const isComplaint = /complaint/i.test(categoryValue);
-    const { rows: ticketRows } = await client.query(
-      `INSERT INTO support_tickets
-         (user_id, name, email, subject, category, priority, source, metadata, client_request_id)
-       VALUES ($1, $2, $3, $4, $5, $6, 'direct', $7, $8)
-       RETURNING id, ticket_number, subject, category, priority, status, metadata, created_at`,
-      [
-        userId, name, email,
-        subject ? String(subject).slice(0, 500) : `OxSteed Invest report: ${categoryValue}`,
-        categoryValue, isComplaint ? 'high' : 'normal',
-        JSON.stringify({
-          invest_support: 'true',
-          invest_opportunity_id: opportunityId || null,
-          invest_commitment_id: commitmentId || null,
-        }),
-        clientRequestId || null,
-      ],
-    );
-    const ticket = ticketRows[0];
-    await client.query(
-      `INSERT INTO support_messages
-         (ticket_id, sender_id, sender_name, sender_email, content, is_internal, is_from_admin, client_message_id)
-       VALUES ($1, $2, $3, $4, $5, FALSE, FALSE, $6)`,
-      [ticket.id, userId, name, email, String(details).trim(), clientRequestId || null],
-    );
-    return { ticket: formatSupportTicket(ticket), replayed: false };
+    // One Case: Invest support opens a support case through the
+    // single creation path; the response keeps its ticket-era shape
+    // (ticketNumber is the case number).
+    const investMetadata = {
+      invest_support: 'true',
+      invest_opportunity_id: opportunityId || null,
+      invest_commitment_id: commitmentId || null,
+    };
+    const created = await createSupportCase(client, {
+      userId,
+      subject: subject ? String(subject).slice(0, 500) : `OxSteed Invest report: ${categoryValue}`,
+      message: String(details).trim(),
+      category: categoryValue,
+      priority: isComplaint ? 'high' : 'normal',
+      metadata: investMetadata,
+      clientRequestId: clientRequestId || null,
+      clientMessageId: clientRequestId || null,
+    });
+    const ticket = {
+      id: created.id,
+      ticket_number: created.ticket_number,
+      subject: subject ? String(subject).slice(0, 500) : `OxSteed Invest report: ${categoryValue}`,
+      category: categoryValue,
+      priority: created.priority,
+      status: created.status,
+      metadata: investMetadata,
+      created_at: created.created_at,
+    };
+    return { ticket: formatSupportTicket(ticket), replayed: created.replayed };
   }, 'invest_create_support_request');
 }
 
@@ -1792,9 +1797,9 @@ function formatSupportTicket(row) {
 
 async function listSupportRequests(userId, dbPool = pool) {
   const { rows } = await dbPool.query(
-    `SELECT id, ticket_number, subject, category, priority, status, metadata, created_at
-       FROM support_tickets
-      WHERE user_id = $1 AND metadata ->> 'invest_support' = 'true'
+    `SELECT id, case_number AS ticket_number, subject, category, priority, status, metadata, created_at
+       FROM support_conversations
+      WHERE customer_id = $1 AND metadata ->> 'invest_support' = 'true'
       ORDER BY created_at DESC`,
     [userId],
   );

@@ -3,6 +3,7 @@ const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { getClientRequestId } = require('../utils/idempotency');
 const { scheduleSupportMessageNotifications } = require('../services/supportNotificationService');
+const { createSupportCase } = require('../services/supportCaseService');
 
 const HELPER_ROLES = new Set(['helper', 'helper_pro', 'broker']);
 
@@ -134,70 +135,34 @@ async function submitAppReport(req, res, next) {
     ].filter(Boolean).join('\n');
 
     await client.query('BEGIN');
-    const ticketRes = await client.query(
-      clientRequestId
-        ? `INSERT INTO support_tickets
-             (user_id, name, email, subject, category, priority, status, source, client_request_id)
-           VALUES ($1, $2, $3, $4, 'technical', 'normal', 'open', 'ios_settings', $5)
-           ON CONFLICT (client_request_id)
-           WHERE client_request_id IS NOT NULL DO NOTHING
-           RETURNING id, ticket_number`
-        : `INSERT INTO support_tickets
-             (user_id, name, email, subject, category, priority, status, source)
-           VALUES ($1, $2, $3, $4, 'technical', 'normal', 'open', 'ios_settings')
-           RETURNING id, ticket_number`,
-      clientRequestId
-        ? [req.user.id, name, email, subject, clientRequestId]
-        : [req.user.id, name, email, subject],
-    );
-    let ticket = ticketRes.rows[0];
-    let replayed = false;
-    if (!ticket && clientRequestId) {
-      const existingTicket = await client.query(
-        `SELECT id, ticket_number FROM support_tickets WHERE client_request_id = $1 LIMIT 1`,
-        [clientRequestId],
-      );
-      ticket = existingTicket.rows[0];
-      replayed = Boolean(ticket);
+    // One Case: the iOS settings report opens a support case through
+    // the single creation path (first message and clientRequestId
+    // replay handled inside). The response keeps its ticket-era
+    // shape; ticket_number is the case number.
+    let ticket;
+    try {
+      ticket = await createSupportCase(client, {
+        userId: req.user.id,
+        subject,
+        message: content,
+        category: 'technical',
+        priority: 'normal',
+        metadata: {
+          source: 'ios_settings',
+          reporter_name: name,
+          reporter_email: email,
+          sender_language: req.user.preferred_language || 'en',
+          platform, app_version: appVersion, build_number: buildNumber,
+          git_sha: gitSha, request_id: requestId,
+        },
+        clientRequestId: clientRequestId || null,
+        clientMessageId: clientRequestId || null,
+      });
+    } catch (caseError) {
+      throw new AppError('Support report could not be created or recovered', 500, 'processing_error');
     }
-    if (!ticket) throw new AppError('Support report could not be created or recovered', 500, 'processing_error');
-
-    let messageId = null;
-    if (!replayed) {
-      const { rows: messageRows } = await client.query(
-        clientRequestId
-          ? `INSERT INTO support_messages
-               (ticket_id, sender_id, sender_name, sender_email, content,
-                sender_language, is_internal, is_from_admin, client_message_id)
-             VALUES ($1, $2, $3, $4, $5, $6, false, false, $7)
-             ON CONFLICT (ticket_id, client_message_id)
-             WHERE client_message_id IS NOT NULL DO NOTHING`
-          : `INSERT INTO support_messages
-               (ticket_id, sender_id, sender_name, sender_email, content,
-                sender_language, is_internal, is_from_admin)
-             VALUES ($1, $2, $3, $4, $5, $6, false, false)
-             RETURNING id`,
-        clientRequestId
-          ? [
-              ticket.id,
-              req.user.id,
-              name,
-              email,
-              content,
-              req.user.preferred_language || 'en',
-              clientRequestId,
-            ]
-          : [
-              ticket.id,
-              req.user.id,
-              name,
-              email,
-              content,
-              req.user.preferred_language || 'en',
-            ],
-      );
-      messageId = messageRows[0]?.id || null;
-    }
+    const replayed = ticket.replayed;
+    const messageId = ticket.messageId;
     await client.query('COMMIT');
 
     scheduleSupportMessageNotifications({

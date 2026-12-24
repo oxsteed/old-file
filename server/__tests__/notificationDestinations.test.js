@@ -163,9 +163,9 @@ describe('every emitted destination resolves (gate)', () => {
     expect(dead).toEqual([]);
   });
 
-  test('SLA breach opens the ticket, not the inbox list', () => {
+  test('SLA breach opens the case in the staff workspace, not the inbox list', () => {
     expect(codeOnly(read('server/jobs/supportTicketSlaJob.js')))
-      .toContain('action_url: `/admin/support/tickets/${ticket.id}`');
+      .toContain("action_url: '/admin/support/chat'");
   });
 });
 

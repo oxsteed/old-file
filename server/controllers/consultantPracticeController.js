@@ -4,6 +4,7 @@ const db = require('../db');
 const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
 const { notifySupportStaff } = require('../services/supportNotificationService');
+const { createSupportCase } = require('../services/supportCaseService');
 const { getCutFloorBps, effectiveCutBps, defaultCutBps } = require('../services/consultantCutService');
 
 // Group 10 Slice I (items 546-550): operate the practice.
@@ -541,42 +542,24 @@ async function createSupportIntake(req, res) {
     const user = userRows[0] || {};
     const name = [user.first_name, user.last_name].filter(Boolean).join(' ') || user.email || 'Consultant';
     const outcome = await withTransaction(db, async (client) => {
-      const slaDue = priority === 'urgent' ? '1 hour' : priority === 'high' ? '4 hours' : priority === 'low' ? '72 hours' : '24 hours';
-      const { rows: ticketRows } = await client.query(
-        `INSERT INTO support_tickets
-           (user_id, name, email, subject, category, priority, status, source,
-            client_request_id, metadata, sla_due_at)
-         VALUES ($1, $2, $3, $4, 'consultant_practice', $5, 'open', 'direct',
-                 $6, $7::jsonb, NOW() + ($8::text)::interval)
-         ON CONFLICT (client_request_id)
-         WHERE client_request_id IS NOT NULL DO NOTHING
-         RETURNING *`,
-        [
-          req.user.id,
-          name,
-          (user.email || '').toLowerCase(),
-          subject,
-          priority,
-          clientRequestId === '' ? null : clientRequestId,
-          JSON.stringify({ practice_intake: true }),
-          slaDue,
-        ],
-      );
-      if (ticketRows.length === 0) {
-        const { rows: existing } = await client.query(
-          `SELECT * FROM support_tickets WHERE client_request_id = $1`,
-          [clientRequestId],
-        );
-        return { status: 200, body: { ticket: presentSupportTicket(existing[0], 1), duplicate: true } };
-      }
-      const ticket = ticketRows[0];
-      await client.query(
-        `INSERT INTO support_messages
-           (ticket_id, sender_id, sender_name, sender_email, content, is_internal, is_from_admin)
-         VALUES ($1, $2, $3, $4, $5, FALSE, FALSE)`,
-        [ticket.id, req.user.id, name, (user.email || '').toLowerCase(), message],
-      );
-      return { status: 201, body: { ticket: presentSupportTicket(ticket, 1), duplicate: false } };
+      // One Case: practice support opens a support case through the
+      // single creation path (SLA window derives from priority;
+      // clientRequestId replay handled inside). The response keeps
+      // its ticket-era shape; ticketNumber is the case number.
+      const created = await createSupportCase(client, {
+        userId: req.user.id,
+        subject,
+        message,
+        category: 'consultant_practice',
+        priority,
+        metadata: { practice_intake: true, reporter_name: name, reporter_email: (user.email || '').toLowerCase() },
+        clientRequestId: clientRequestId === '' ? null : clientRequestId,
+        clientMessageId: clientRequestId === '' ? null : clientRequestId,
+      });
+      const ticket = { ...created, subject, updated_at: created.created_at };
+      return created.replayed
+        ? { status: 200, body: { ticket: presentSupportTicket(ticket, 1), duplicate: true } }
+        : { status: 201, body: { ticket: presentSupportTicket(ticket, 1), duplicate: false } };
     }, 'consultant_practice_support_intake');
     // After the transaction commits, never inside it (the Slice B
     // decline pattern): tell support staff, best-effort.
@@ -587,7 +570,7 @@ async function createSupportIntake(req, res) {
           title: 'Consultant requested practice support',
           body: `A consultant filed a practice support request: ${subject}`,
           data: { ticketId: outcome.body.ticket.id, ticketNumber: outcome.body.ticket.ticketNumber },
-          action_url: `/admin/support/tickets/${outcome.body.ticket.id}`,
+          action_url: '/support/agent',
           idempotencyKeyPrefix: `consulting-practice-support-${outcome.body.ticket.id}`,
         });
       } catch (e) {
@@ -605,11 +588,11 @@ async function createSupportIntake(req, res) {
 async function listSupportIntakes(req, res) {
   try {
     const { rows } = await db.query(
-      `SELECT t.id, t.ticket_number, t.subject, t.priority, t.status,
+      `SELECT t.id, t.case_number AS ticket_number, t.subject, t.priority, t.status,
               t.created_at, t.updated_at,
-              (SELECT COUNT(*)::int FROM support_messages m WHERE m.ticket_id = t.id) AS message_count
-         FROM support_tickets t
-        WHERE t.user_id = $1 AND t.category = 'consultant_practice'
+              (SELECT COUNT(*)::int FROM support_conversation_messages m WHERE m.conversation_id = t.id) AS message_count
+         FROM support_conversations t
+        WHERE t.customer_id = $1 AND t.category = 'consultant_practice'
         ORDER BY t.created_at DESC
         LIMIT $2`,
       [req.user.id, MAX_ROWS],
