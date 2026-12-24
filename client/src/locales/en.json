@@ -14689,23 +14689,42 @@
   },
   "homePage": {
     "popularSearches": "Popular searches",
+    "popularChips": {
+      "plumbing": "Plumbing",
+      "handyman": "Handyman",
+      "lawnCare": "Lawn care",
+      "movingHelp": "Moving help",
+      "houseCleaning": "House cleaning"
+    },
     "lanes": {
-      "title": "More ways OxSteed helps",
+      "title": "Two more ways OxSteed helps",
+      "sub": "Food from local restaurants, or a company-run service quote.",
+      "directPriceLine": "$100 minimum · Review the quote before booking",
+      "directCheck2": "Best for scheduled calls, deliveries, hauling, cleanup",
+      "directCheck1": "Service-first intake: tell us what you need, add photos",
+      "directHeadline": "We run the whole job",
+      "directEyebrow": "OXSTEED DIRECT",
+      "foodNote": "Pickup or delivery",
+      "foodCheck2": "Prices and fees shown before checkout",
+      "foodCheck1": "See who is open before you order",
+      "foodHeadline": "Local restaurants, ready now",
+      "foodEyebrow": "ORDER FOOD",
       "foodTitle": "Order food",
-      "foodDesc": "Browse restaurants near you and order for pickup or delivery.",
-      "foodCta": "See restaurants",
+      "foodDesc": "Browse restaurants and food trucks near you, then order for pickup or delivery.",
+      "foodCta": "Browse restaurants",
       "directTitle": "OxSteed Direct",
-      "directDesc": "Book OxSteed company services with clear pricing and scheduling.",
-      "directCta": "See Direct services"
+      "directDesc": "Need a company-run service quote? OxSteed Direct handles the full job from request to receipt.",
+      "directCta": "Request a quote"
     },
     "how": {
       "title": "How it works",
+      "sub": "From posting to done, in three steps.",
       "step1Title": "Post your job",
-      "step1Desc": "Describe what you need and where. Posting is free.",
-      "step2Title": "Compare helpers",
-      "step2Desc": "See nearby helpers, their skills, and their prices.",
+      "step1Desc": "Describe the work, add photos, and set your timing. Posting is free.",
+      "step2Title": "Compare local bids",
+      "step2Desc": "See ratings, review counts, distance, and price before you choose anyone.",
       "step3Title": "Book and pay safely",
-      "step3Desc": "Agree the price in chat and pay through OxSteed."
+      "step3Desc": "Your address stays private until you book. Pay when the work is done."
     },
     "company": {
       "kicker": "OxSteed as a company",
@@ -14765,8 +14784,8 @@
       "findHelper": "Find a Helper",
       "browseJobs": "Browse Jobs",
       "discoverAll": "Discover Everything",
-      "helperLabel": "Search for a service or skill",
-      "helperPh": "Search for a service or skill",
+      "helperLabel": "Service or skill",
+      "helperPh": "Service or skill",
       "jobsLabel": "Search for a job",
       "jobsPh": "Search jobs by keyword",
       "discoverLabel": "Search the entire network",

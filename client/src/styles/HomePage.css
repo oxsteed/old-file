@@ -1144,3 +1144,20 @@ body:has(.hp-root) .ox-navbar a[href='/post-job'] { background: transparent !imp
 @media (max-width: 700px) {
   .hp-strip-recent { border-inline-end: none; padding-inline-end: 0; }
 }
+
+/* ── Copy parity finish: lane card structure, how row, head layout ── */
+.hp-section-head { display: flex; align-items: baseline; gap: .5rem 1rem; flex-wrap: wrap; }
+.hp-lane-eyebrow { font-size: .72rem; font-weight: 800; letter-spacing: .08em; color: var(--hp-primary); }
+.hp-lane--food .hp-lane-eyebrow { color: #15803d; }
+.hp-lane-headline { font-family: var(--hp-font-display, serif); font-size: 1.45rem; font-weight: 600; line-height: 1.15; }
+.hp-lane-check { font-size: .85rem; font-weight: 600; }
+.hp-lane-actions { display: flex; align-items: center; gap: .875rem; margin-top: auto; padding-top: .5rem; }
+.hp-lane-actions .hp-lane-cta { margin-top: 0; text-decoration: none; }
+.hp-lane-note { font-size: .85rem; font-weight: 600; color: var(--hp-text-muted); }
+.hp-lane-price { font-size: .82rem; font-weight: 700; }
+.hp-how-top { display: flex; align-items: center; gap: .75rem; margin-bottom: .5rem; }
+.hp-how-top .hp-how-num { margin-bottom: 0; flex-shrink: 0; }
+.hp-how-top .hp-how-title { margin-bottom: 0; }
+.hp-cta-actions { display: flex; flex-direction: column; align-items: flex-end; gap: .625rem; }
+.hp-cta-quiet { font-size: .9rem; font-weight: 600; color: var(--hp-text-muted); text-decoration: none; }
+.hp-cta-quiet:hover { color: var(--hp-primary); }

@@ -14689,23 +14689,42 @@
   },
   "homePage": {
     "popularSearches": "Búsquedas populares",
+    "popularChips": {
+      "plumbing": "Plomería",
+      "handyman": "Manitas",
+      "lawnCare": "Cuidado del césped",
+      "movingHelp": "Ayuda con mudanzas",
+      "houseCleaning": "Limpieza del hogar"
+    },
     "lanes": {
-      "title": "Más formas en que OxSteed ayuda",
+      "title": "Dos formas más en que OxSteed ayuda",
+      "sub": "Comida de restaurantes locales, o una cotización de servicio gestionado por la empresa.",
+      "directPriceLine": "Mínimo de $100 · Revisa la cotización antes de reservar",
+      "directCheck2": "Ideal para llamadas programadas, entregas, transporte y limpieza",
+      "directCheck1": "Atención primero: cuéntanos qué necesitas y añade fotos",
+      "directHeadline": "Nos encargamos de todo el trabajo",
+      "directEyebrow": "OXSTEED DIRECT",
+      "foodNote": "Recogida o entrega",
+      "foodCheck2": "Precios y cargos mostrados antes de pagar",
+      "foodCheck1": "Ve quién está abierto antes de pedir",
+      "foodHeadline": "Restaurantes locales, listos ahora",
+      "foodEyebrow": "PEDIR COMIDA",
       "foodTitle": "Pedir comida",
-      "foodDesc": "Explora restaurantes cercanos y pide para recoger o a domicilio.",
+      "foodDesc": "Explora restaurantes y food trucks cerca de ti y pide para recoger o a domicilio.",
       "foodCta": "Ver restaurantes",
       "directTitle": "OxSteed Direct",
-      "directDesc": "Reserva servicios de la empresa OxSteed con precios y horarios claros.",
-      "directCta": "Ver servicios Direct"
+      "directDesc": "¿Necesitas una cotización de un servicio gestionado por la empresa? OxSteed Direct se encarga de todo, de la solicitud al recibo.",
+      "directCta": "Pedir una cotización"
     },
     "how": {
       "title": "Cómo funciona",
+      "sub": "De la publicación a la finalización, en tres pasos.",
       "step1Title": "Publica tu trabajo",
-      "step1Desc": "Describe lo que necesitas y dónde. Publicar es gratis.",
-      "step2Title": "Compara ayudantes",
-      "step2Desc": "Ve ayudantes cercanos, sus habilidades y precios.",
+      "step1Desc": "Describe el trabajo, añade fotos y define el horario. Publicar es gratis.",
+      "step2Title": "Compara ofertas locales",
+      "step2Desc": "Ve calificaciones, reseñas, distancia y precio antes de elegir a alguien.",
       "step3Title": "Reserva y paga con seguridad",
-      "step3Desc": "Acuerda el precio en el chat y paga por OxSteed."
+      "step3Desc": "Tu dirección se mantiene privada hasta que reservas. Pagas cuando el trabajo está hecho."
     },
     "company": {
       "kicker": "OxSteed como empresa",
@@ -14765,8 +14784,8 @@
       "findHelper": "Encontrar un ayudante",
       "browseJobs": "Explorar trabajos",
       "discoverAll": "Descubrir todo",
-      "helperLabel": "Buscar un servicio o habilidad",
-      "helperPh": "Buscar un servicio o habilidad",
+      "helperLabel": "Servicio o habilidad",
+      "helperPh": "Servicio o habilidad",
       "jobsLabel": "Buscar un trabajo",
       "jobsPh": "Buscar trabajos por palabra clave",
       "discoverLabel": "Buscar en toda la red",
