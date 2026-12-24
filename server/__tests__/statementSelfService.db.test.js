@@ -238,13 +238,13 @@ describeDatabase('R09/R10/R12 real self-service API integration', () => {
     expect(replay.body.caseId).toBe(first.body.caseId); expect(replay.body.replayed).toBe(true);
     expect(first.body.statement).toMatchObject({documentId:document.id,revision:1,entryId:String(posted.entry.id),accountId:String(posted.account.id),restaurantId:String(restaurantId),contentHash:document.contentHash});
     await request(app).post(`${route}/cases`).set(headers(stranger)).send({reason:'unrecognized'}).expect(404);
-    await pool.query("UPDATE support_tickets SET status='in_progress' WHERE id=$1",[first.body.caseId]);
+    await pool.query("UPDATE support_conversations SET status='in_progress' WHERE id=$1",[first.body.caseId]);
     const cases = await request(app).get(`${route}/cases`).set(headers(customer)).expect(200);
     expect(cases.body.cases).toHaveLength(1); expect(cases.body.cases[0].status).toBe('in_progress');
     await request(app).get(first.body.detailUrl.replace('/support/','/api/support/')).set(headers(customer)).expect(200);
     await request(app).get(first.body.detailUrl.replace('/support/','/api/support/')).set(headers(stranger)).expect(404);
     const after = (await pool.query('SELECT balance_cents,ledger_version,last_entry_hash FROM food_customer_wallet_accounts WHERE id=$1',[posted.account.id])).rows[0];
     expect(after).toEqual(before);
-    expect((await pool.query('SELECT count(*)::int AS n FROM support_messages WHERE ticket_id=$1',[first.body.caseId])).rows[0].n).toBe(1);
+    expect((await pool.query('SELECT count(*)::int AS n FROM support_conversation_messages WHERE conversation_id=$1',[first.body.caseId])).rows[0].n).toBe(1);
   });
 });

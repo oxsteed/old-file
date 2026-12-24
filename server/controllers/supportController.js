@@ -726,7 +726,30 @@ exports.getMyTicket = async (req, res, next) => {
       [req.params.ticketId, req.user.id]
     );
     if (!rows.length) {
-      throw new AppError('Support ticket not found', 404, 'ticket_not_found');
+      // One Case bridge (Phase 1): records created through the case path
+      // live in support_conversations. Serve them in the same shape until
+      // Phase 2 replaces My Tickets with My Cases outright.
+      const { rows: caseRows } = await db.query(
+        `SELECT id, case_number AS ticket_number, subject,
+                COALESCE(area, category) AS category, priority, status,
+                created_at, updated_at,
+                FALSE AS information_requested,
+                NULL AS information_requested_at
+           FROM support_conversations
+          WHERE id = $1 AND customer_id = $2`,
+        [req.params.ticketId, req.user.id]
+      );
+      if (!caseRows.length) {
+        throw new AppError('Support ticket not found', 404, 'ticket_not_found');
+      }
+      const { rows: caseMsgs } = await db.query(
+        `SELECT id, sender_name, content, is_agent AS is_from_admin, created_at
+           FROM support_conversation_messages
+          WHERE conversation_id = $1 AND message_type = 'text'
+          ORDER BY created_at ASC`,
+        [req.params.ticketId]
+      );
+      return res.json({ ticket: caseRows[0], messages: caseMsgs });
     }
 
     const { rows: msgs } = await db.query(
