@@ -10,16 +10,16 @@
   ],
   "summary": {
    "tables": 1681,
-   "columns": 20777,
+   "columns": 20778,
    "jsonbColumns": 550,
    "byClass": {
-    "O1": 14845,
+    "O1": 14846,
     "S1": 331,
     "S3": 4504,
     "S2": 1097
    },
    "byProtection": {
-    "plaintext-justified": 14845,
+    "plaintext-justified": 14846,
     "encrypted": 47,
     "plaintext-debt": 5621,
     "hashed": 261,
@@ -107737,6 +107737,11 @@
     "S2",
     "plaintext-debt",
     "phase-messages/phase2-personal: user-authored content, field-encrypt"
+   ],
+   "support_ticket_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
    "updated_at": [
     "O1",
