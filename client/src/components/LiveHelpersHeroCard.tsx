@@ -28,6 +28,17 @@ function profilePath(row: Helper): string {
   return helperProfilePath({ id: row.id, profileSlug: slug });
 }
 
+function distanceMiles(from: { lat: number; lng: number } | null, row: Helper): number | null {
+  const lat = (row as any).location_lat;
+  const lng = (row as any).location_lng;
+  if (!from || lat == null || lng == null) return null;
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const dLat = rad(Number(lat) - from.lat);
+  const dLng = rad(Number(lng) - from.lng);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(from.lat)) * Math.cos(rad(Number(lat))) * Math.sin(dLng / 2) ** 2;
+  return 3958.8 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
 function mergeSkillServiceLabels(row: Helper): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
@@ -248,7 +259,7 @@ export default function LiveHelpersHeroCard() {
 
         {displayedHelpers.length > 0 ? (
           <div style={{ maxHeight: '210px', overflowY: 'auto' }}>
-            {displayedHelpers.map((helper, i) => {
+            {displayedHelpers.slice(0, 3).map((helper, i) => {
               const isBusiness = helper.type === 'business';
               const isRestaurant = helper.type === 'restaurant';
               const displayName = helper.businessName || helper.ownerName || '';
@@ -354,7 +365,7 @@ export default function LiveHelpersHeroCard() {
                     )}
                     <div style={{ fontSize: '.7rem', color: 'var(--hp-text-muted)' }}>
                       {t('liveHelpers.availableNow')}
-                      {(helper as any).distance_miles != null ? ` · ${Number((helper as any).distance_miles).toFixed(1)} mi` : ''}
+                      {(() => { const d = distanceMiles(userLocation, helper); return d != null ? ` · ${d.toFixed(1)} mi` : ''; })()}
                     </div>
                     {preview.length > 0 && (
                       <div
@@ -411,7 +422,7 @@ export default function LiveHelpersHeroCard() {
                         letterSpacing: '0.05em',
                       }}
                     >
-                      {helper.rating > 0 ? `★ ${Number(helper.rating).toFixed(1)}${(helper as any).reviewCount ? ` (${(helper as any).reviewCount})` : ''}` : ''}
+                      {helper.rating > 0 ? `★ ${Number(helper.rating).toFixed(1)} · ${t('liveHelpers.reviewsCount', { count: helper.reviewCount || 0 })}` : t('liveHelpers.noReviews')}
                     </div>
                   </div>
                 </Link>

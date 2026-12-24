@@ -21,7 +21,6 @@ const DirectCatalogPanels = lazy(() =>
 );
 
 const SHOW_DISCOVER_SEARCH_TAB = LAUNCH_VISIBILITY.discoverEverything;
-const SHOW_BUSINESS_ASCENSION_CONSULTING = LAUNCH_VISIBILITY.businessAscension;
 
 const SKILL_SLUGS = [
   { slug: 'electrical',   icon: '⚡' },
@@ -658,7 +657,7 @@ export default function HomePage() {
 
           {/* Preview: first 5 cards always visible */}
           <div className="hp-cat-grid">
-            {SKILL_TILES.slice(0, 10).map(tile => (
+            {SKILL_TILES.slice(0, 5).map(tile => (
               <Link key={tile.slug} to={`/helpers?skill=${tile.slug}`} className="hp-cat-card">
                 <span className="hp-cat-icon">{tile.icon}</span>
                 <div className="hp-cat-name">{tile.name}</div>
@@ -681,7 +680,7 @@ export default function HomePage() {
             aria-hidden={!skillsExpanded}
           >
             <div className="hp-cat-grid" style={{ paddingTop: '1rem' }}>
-              {SKILL_TILES.slice(10).map(tile => (
+              {SKILL_TILES.slice(5).map(tile => (
                 <Link key={tile.slug} to={`/helpers?skill=${tile.slug}`} className="hp-cat-card">
                   <span className="hp-cat-icon">{tile.icon}</span>
                   <div className="hp-cat-name">{tile.name}</div>
@@ -704,7 +703,7 @@ export default function HomePage() {
               aria-expanded={skillsExpanded}
               aria-controls="hp-skills-overflow" data-track="ui.5679b5a524.9"
             >
-              {skillsExpanded ? t('homePage.skills.showFewer') : t('homePage.skills.showMore', { count: SKILL_TILES.length - 10 })}
+              {skillsExpanded ? t('homePage.skills.showFewer') : t('homePage.skills.showMore', { count: SKILL_TILES.length - 5 })}
               <svg
                 className={`hp-skills-chevron${skillsExpanded ? ' hp-skills-chevron--up' : ''}`}
                 width="16"
@@ -724,50 +723,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* -- Business Ascension Consulting Section -- */}
-      {SHOW_BUSINESS_ASCENSION_CONSULTING && (
-      <section className="hp-section hp-consulting-section">
-        <div className="hp-container">
-          <div className="hp-consulting-intro">
-            <h2 className="hp-consulting-title">{t('homePage.consulting.heading')}</h2>
-            <p className="hp-consulting-subcopy">
-              {t('homePage.consulting.subcopy')}
-            </p>
-          </div>
-          <div className="hp-consulting-grid">
-            <div className="hp-consulting-block" style={{'--icon': '👥'}}>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: 'var(--hp-primary)', opacity: 0.7, marginBottom: '0.5rem' }} aria-hidden="true">
-                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-              </svg>
-              <h3 className="hp-consulting-subtitle">{t('homePage.consulting.subtitle1')}</h3>
-              <p className="hp-consulting-text">{t('homePage.consulting.desc1')}</p>
-            </div>
-            <div className="hp-consulting-block" style={{'--icon': '🚀'}}>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: 'var(--hp-primary)', opacity: 0.7, marginBottom: '0.5rem' }} aria-hidden="true">
-                <path d="M4.5 16.5c-1.5-1.26-2-5-2-8.5a9 9 0 0 1 18 0c0 3.5-.5 7.26-2 8.5M12 8v5M8 13h8"/>
-              </svg>
-              <h3 className="hp-consulting-subtitle">{t('homePage.consulting.subtitle2')}</h3>
-              <p className="hp-consulting-text">{t('homePage.consulting.desc2')}</p>
-            </div>
-          </div>
-          <div className="hp-consulting-cta">
-            <div>
-              <Link
-                to="/direct/request-quote"
-                className="hp-btn hp-btn-primary hp-btn-lg hp-consulting-btn"
-                style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
-              >
-                {t('homePage.consulting.ctaButton')}
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
-              </Link>
-              <p className="hp-consulting-price">{t('homePage.consulting.ctaPrice')}</p>
-            </div>
-            <p className="hp-consulting-subtext">{t('homePage.consulting.ctaSubtext')}</p>
-          </div>
-        </div>
-      </section>
-      )}
-
       {/* -- Food and Direct lanes: quiet doors, hero keeps the primary -- */}
       <section className="hp-section">
         <div className="hp-container">
@@ -782,7 +737,7 @@ export default function HomePage() {
             </Link>
             <Link to="/direct/services" className="hp-lane">
               <span className="hp-lane-title">{t('homePage.lanes.directTitle')}</span>
-              <span className="hp-lane-desc">{t('homePage.lanes.directDesc')}</span>
+              <span className="hp-lane-desc">{t('homePage.lanes.directDesc')} {t('homePage.consulting.ctaPrice')} · {t('homePage.consulting.ctaSubtext')}</span>
               <span className="hp-lane-cta">{t('homePage.lanes.directCta')}</span>
             </Link>
           </div>

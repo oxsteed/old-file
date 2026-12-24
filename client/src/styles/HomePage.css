@@ -376,7 +376,14 @@
 }
 .hp-search-field .hp-search-input {
   padding: .5rem 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
 }
+.hp-hero-food-line { margin: 0 0 1rem; font-size: .95rem; color: var(--hp-text-muted); }
+.hp-hero-food-line .hp-text-link { min-height: 44px; }
+@media (max-width: 900px) { .hp-cat-grid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 560px) { .hp-cat-grid { grid-template-columns: repeat(2, 1fr); } }
 .hp-search-field .hp-search-clear {
   margin-left: .25rem;
 }
@@ -679,7 +686,7 @@
 /* ── Categories ──────────────────────────────────────────── */
 .hp-cat-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  grid-template-columns: repeat(5, 1fr);
   gap: .75rem;
 }
 .hp-cat-card {

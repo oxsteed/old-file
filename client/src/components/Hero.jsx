@@ -31,10 +31,15 @@ export default function Hero({ search }) {
             <polyline points="9 18 15 12 9 6" />
           </svg>
         </PrefetchLink>
-        <PrefetchLink to="/restaurants" className="hp-btn hp-btn-outline hp-btn-lg">
-          {t('hero.orderFood')}
+        <PrefetchLink to="/helpers" className="hp-btn hp-btn-outline hp-btn-lg">
+          {t('hero.browseHelpers')}
         </PrefetchLink>
       </div>
+
+      <p className="hp-hero-food-line">
+        {t('hero.hungryInstead')}{' '}
+        <PrefetchLink to="/restaurants" className="hp-text-link">{t('hero.orderFood')}</PrefetchLink>
+      </p>
 
       <div className="hp-hero-trust">
         <span className="hp-trust-pill">
