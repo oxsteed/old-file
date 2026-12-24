@@ -113,7 +113,7 @@ describe('migration and registry (D-3100/D-3102)', () => {
     }
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
     expect(registry.header.summary.byProtection.encrypted).toBe(47);
-    expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5621);
+    expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5625); // One Case Phase 1 case columns moved it 5621 -> 5625
     const registered = ENCRYPTED_COLUMNS
       .filter((e) => e.table === 'public.users')
       .map((e) => e.column);

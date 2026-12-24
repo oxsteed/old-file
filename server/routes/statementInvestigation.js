@@ -688,8 +688,8 @@ function supportCaseView(row) {
 
 async function listSupportEntryCases(userId, clientRequestId) {
   const { rows } = await pool.query(
-    `SELECT id, status, created_at, updated_at, metadata FROM support_tickets
-     WHERE user_id = $1 AND client_request_id = $2 ORDER BY created_at DESC, id DESC`,
+    `SELECT id, status, created_at, updated_at, metadata FROM support_conversations
+     WHERE customer_id = $1 AND client_request_id = $2 ORDER BY created_at DESC, id DESC`,
     [userId, clientRequestId]);
   return rows.map(supportCaseView);
 }
@@ -723,7 +723,7 @@ async function openRestaurantEntryCase({ customerId, accountId, document, entry,
       clientRequestId: restaurantCaseRequestId(customerId, accountId, entry.id),
     });
     const { rows: [stored] } = await client.query(
-      'SELECT id, status, created_at, updated_at, metadata FROM support_tickets WHERE id = $1 AND user_id = $2', [ticket.id, customerId]);
+      'SELECT id, status, created_at, updated_at, metadata FROM support_conversations WHERE id = $1 AND customer_id = $2', [ticket.id, customerId]);
     if (!stored) throw new AppError('Support case not found', 404, 'statement_case_not_found');
     return { ...supportCaseView(stored), replayed: Boolean(ticket.replayed) };
   });
@@ -756,7 +756,7 @@ async function openSettlementEntryCase({ product, userId, scope, document, entry
       clientRequestId: settlementCaseRequestId(product, userId, document.id, entry.id),
     });
     const { rows: [stored] } = await client.query(
-      'SELECT id, status, created_at, updated_at, metadata FROM support_tickets WHERE id = $1 AND user_id = $2', [ticket.id, userId]);
+      'SELECT id, status, created_at, updated_at, metadata FROM support_conversations WHERE id = $1 AND customer_id = $2', [ticket.id, userId]);
     if (!stored) throw new AppError('Support case not found', 404, 'statement_case_not_found');
     return { ...supportCaseView(stored), replayed: Boolean(ticket.replayed) };
   });

@@ -148,9 +148,9 @@ exports.openDispute = async (req, res, next) => {
       // conflict rule. This is the response-loss path for a client retry.
       if (clientRequestId) {
         const { rows: replayRows } = await client.query(
-          `SELECT d.*, st.ticket_number AS support_ticket_number
+          `SELECT d.*, st.case_number AS support_ticket_number
              FROM disputes d
-             LEFT JOIN support_tickets st ON st.id = d.support_ticket_id
+             LEFT JOIN support_conversations st ON st.id = d.support_ticket_id
             WHERE d.job_id = $1 AND d.client_request_id = $2
             LIMIT 1`,
           [jobId, clientRequestId]
@@ -254,9 +254,9 @@ exports.openDispute = async (req, res, next) => {
 
       if (!disputeRows.length && clientRequestId) {
         const { rows: replayRows } = await client.query(
-          `SELECT d.*, st.ticket_number AS support_ticket_number
+          `SELECT d.*, st.case_number AS support_ticket_number
              FROM disputes d
-             LEFT JOIN support_tickets st ON st.id = d.support_ticket_id
+             LEFT JOIN support_conversations st ON st.id = d.support_ticket_id
             WHERE d.job_id = $1 AND d.client_request_id = $2
             LIMIT 1`,
           [jobId, clientRequestId]
