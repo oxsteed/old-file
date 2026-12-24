@@ -14782,6 +14782,7 @@
       "clearLocation": "Netwaye kote a",
       "availToday": "Jodi a",
       "availTodayTitle": "Montre sèlman asistan ki disponib jodi a",
+      "availTodayShort": "Jodi a",
       "search": "Chèche"
     },
     "skills": {
@@ -16764,6 +16765,7 @@
     "sectionSubtitle": "Pwofesyonèl lokal verifye ki pare ede ou jòdi a",
     "heroCardTitle": "Disponib toupre ou",
     "noReviews": "Pa gen revizyon ankò",
+    "viewEveryone": "Wè tout moun ki pre w",
     "reviewsCount": "{{count}} revizyon",
     "badgeHelper": "Asistan",
     "badgeBusiness": "Biznis",

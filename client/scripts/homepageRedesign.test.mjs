@@ -5,7 +5,7 @@ const read=(p)=>fs.readFileSync(new URL(p,import.meta.url),'utf8');
 // D-3211 homepage: consumer comfortable, wide, one primary, compact skills.
 test('homepage spacing, primary, lanes, deletions, five locales', () => {
   const css=read('../src/styles/HomePage.css');
-  assert.match(css,/\.hp-container \{ max-width: 1280px/);
+  assert.match(css,/\.hp-container \{ max-width: 1180px/);
   assert.match(css,/\.hp-section \{ padding: 3rem 0; \}/);
   assert.match(css,/\.hp-cat-grid \{[^}]*repeat\(5, 1fr\)/);
   assert.doesNotMatch(css,/hp-btn-food/);
