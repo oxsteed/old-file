@@ -10,19 +10,19 @@
   ],
   "summary": {
    "tables": 1681,
-   "columns": 20778,
+   "columns": 20788,
    "jsonbColumns": 550,
    "byClass": {
-    "O1": 14846,
-    "S1": 331,
-    "S3": 4504,
-    "S2": 1097
+    "O1": 14852,
+    "S1": 332,
+    "S3": 4506,
+    "S2": 1098
    },
    "byProtection": {
-    "plaintext-justified": 14846,
+    "plaintext-justified": 14852,
     "encrypted": 47,
-    "plaintext-debt": 5621,
-    "hashed": 261,
+    "plaintext-debt": 5624,
+    "hashed": 262,
     "never-stored": 3
    }
   }
@@ -5227,10 +5227,13 @@
   "public.support_conversation_messages.original_content",
   "public.support_conversation_messages.redacted_by",
   "public.support_conversation_messages.redaction_reason",
+  "public.support_conversation_messages.sender_email",
+  "public.support_conversation_messages.sender_name",
   "public.support_conversation_qa_review_history.notes",
   "public.support_conversation_qa_reviews.notes",
   "public.support_conversation_reviews.comment",
   "public.support_conversation_reviews.guest_email",
+  "public.support_conversations.area",
   "public.support_conversations.category",
   "public.support_conversations.channel",
   "public.support_conversations.channel_metadata",
@@ -107346,10 +107349,20 @@
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
    ],
+   "sender_email": [
+    "S2",
+    "plaintext-debt",
+    "phase2-contact: field-encrypt per spec section 6"
+   ],
    "sender_id": [
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "sender_name": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: field-encrypt, blind index for search"
    ],
    "status": [
     "O1",
@@ -107484,6 +107497,11 @@
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
+   "access_token_hash": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
    "agent_id": [
     "O1",
     "plaintext-justified",
@@ -107499,6 +107517,11 @@
     "plaintext-justified",
     "Boolean operational flag needed for workflow gating."
    ],
+   "area": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
    "assigned_at": [
     "O1",
     "plaintext-justified",
@@ -107508,6 +107531,11 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "case_number": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
    ],
    "category": [
     "S3",
@@ -107643,6 +107671,16 @@
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
+   "linked_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "linked_type": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
    "live_wait_ended_at": [
     "O1",
     "plaintext-justified",
@@ -107688,6 +107726,11 @@
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
    ],
+   "reopened_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
    "resolution_reason_code": [
     "S3",
     "plaintext-debt",
@@ -107704,6 +107747,16 @@
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
    ],
    "resolved_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "sla_due_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "sla_escalated_at": [
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
