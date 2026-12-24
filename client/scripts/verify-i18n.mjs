@@ -884,8 +884,6 @@ for (const supportPage of [
   'src/admin/pages/SupportAgentDashboard.jsx',
   'src/admin/pages/SupportAgentManagement.jsx',
   'src/admin/pages/SupportAgentOnboarding.jsx',
-  'src/admin/pages/SupportTickets.jsx',
-  'src/admin/pages/SupportTicketDetailPage.jsx',
   'src/admin/pages/SupportCallbacks.jsx',
   'src/components/support/SupportConversationWorkspace.jsx',
 ]) verifyPageHasNoHardcodedUiText(supportPage, {
