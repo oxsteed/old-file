@@ -2650,6 +2650,8 @@
     "helpTitle": "¿Necesitas ayuda?",
     "helpCopy": "¿Algo no cuadra o una transacción necesita una segunda revisión? Reporta el problema desde la propia transacción o contacta con soporte.",
     "accountNumber": "Número de cuenta",
+    "showNumber": "Mostrar",
+    "hideNumber": "Ocultar",
     "memberCode": "Código de miembro",
     "accountHolder": "Titular de la cuenta",
     "accountNumberNote": "Este es tu número de cuenta de OxSteed Credit. No es un número de ruta bancaria y no puede recibir transferencias bancarias.",

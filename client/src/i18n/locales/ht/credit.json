@@ -2650,6 +2650,8 @@
     "helpTitle": "Ou bezwen èd?",
     "helpCopy": "Gen yon bagay ki pa mache, oswa yon tranzaksyon bezwen yon dezyèm gade? Rapòte pwoblèm nan depi tranzaksyon an menm, oswa kontakte sipò.",
     "accountNumber": "Nimewo kont",
+    "showNumber": "Montre",
+    "hideNumber": "Kache",
     "memberCode": "Kòd manm",
     "accountHolder": "Moun ki gen kont lan",
     "accountNumberNote": "Sa a se nimewo kont OxSteed Credit ou a. Se pa yon nimewo wout bank, epi li pa ka resevwa transfè labank.",

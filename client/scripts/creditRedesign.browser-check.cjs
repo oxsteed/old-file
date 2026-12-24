@@ -201,6 +201,13 @@ test('redesign renders in five locales, themes, RTL, mobile and reduced motion',
       await page.getByRole('menuitem',{name:t.cardsAndAccount,exact:true}).click();
       const accountDialog=page.locator('dialog.ox-credit-drawer');
       await accountDialog.waitFor();
+      await accountDialog.getByText('••••89',{exact:true}).waitFor();
+      await accountDialog.getByText('••••78',{exact:true}).waitFor();
+      assert.equal(await accountDialog.getByText('8123456789',{exact:true}).count(),0);
+      assert.equal(await accountDialog.getByText('12345678',{exact:true}).count(),0);
+      const showButtons=accountDialog.getByRole('button',{name:t.showNumber,exact:true});
+      assert.equal(await showButtons.count(),2);
+      await showButtons.nth(0).click(); await showButtons.nth(0).click();
       await accountDialog.getByText('8123456789',{exact:true}).waitFor();
       await accountDialog.getByText('12345678',{exact:true}).waitFor();
       // The drawer docks to the inline end: right edge in LTR, left edge in RTL.
