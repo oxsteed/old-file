@@ -59,6 +59,7 @@ async function createSupportCase(client, {
   priority = 'normal',
   linkedType = null,
   linkedId = null,
+  metadata = {},
   clientRequestId = null,
   clientMessageId = null,
   channel = 'web_chat',
@@ -78,37 +79,39 @@ async function createSupportCase(client, {
     : (String(email || '').trim().toLowerCase().slice(0, 320) || null);
   const slaDueAt = new Date(now.getTime() + SLA_WINDOW_MS[safePriority]);
 
+  const safeMetadata = metadata && typeof metadata === 'object' ? metadata : {};
   const insert = await client.query(
     clientRequestId
       ? `INSERT INTO support_conversations
            (business_id, customer_id, guest_name, guest_email, subject,
             category, area, priority, status, sla_due_at, linked_type,
-            linked_id, client_request_id, channel, created_at, updated_at,
-            last_message_at)
+            linked_id, metadata, client_request_id, channel, created_at,
+            updated_at, last_message_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'open', $9, $10, $11, $12,
-                 $13, $14, $14, $14)
+                 $13, $14, $15, $15, $15)
          ON CONFLICT (client_request_id)
          WHERE client_request_id IS NOT NULL DO NOTHING
          RETURNING id, case_number, status, priority, created_at`
       : `INSERT INTO support_conversations
            (business_id, customer_id, guest_name, guest_email, subject,
             category, area, priority, status, sla_due_at, linked_type,
-            linked_id, channel, created_at, updated_at, last_message_at)
+            linked_id, metadata, channel, created_at, updated_at,
+            last_message_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'open', $9, $10, $11, $12,
-                 $13, $13, $13)
+                 $13, $14, $14, $14)
          RETURNING id, case_number, status, priority, created_at`,
     clientRequestId
       ? [
           businessId, userId, guestName, guestEmail, safeSubject,
           safeArea, safeArea, safePriority, slaDueAt,
           linkedType, linkedId == null ? null : String(linkedId),
-          clientRequestId, channel, now,
+          JSON.stringify(safeMetadata), clientRequestId, channel, now,
         ]
       : [
           businessId, userId, guestName, guestEmail, safeSubject,
           safeArea, safeArea, safePriority, slaDueAt,
           linkedType, linkedId == null ? null : String(linkedId),
-          channel, now,
+          JSON.stringify(safeMetadata), channel, now,
         ],
   );
 

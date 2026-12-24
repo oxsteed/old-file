@@ -361,7 +361,7 @@ ddescribe('statement investigation (disposable DB)', () => {
     expect(second.body.caseId).toBe(first.body.caseId);
     const cases=await request(app).get(path+'/cases').set(as(f.ownerId)).expect(200);
     expect(cases.body.cases).toHaveLength(1);
-    const ticket=(await pool.query('SELECT metadata FROM support_tickets WHERE id=$1',[first.body.caseId])).rows[0];
+    const ticket=(await pool.query('SELECT metadata FROM support_conversations WHERE id=$1',[first.body.caseId])).rows[0];
     expect(ticket.metadata.statement.documentId).toBe(docId);
     expect(ticket.metadata.statement.entryId).toBe(entryId);
     expect(ticket.metadata.statement.accountId).toBe(String(movement.account.id));

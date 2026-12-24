@@ -10,18 +10,18 @@
   ],
   "summary": {
    "tables": 1681,
-   "columns": 20788,
-   "jsonbColumns": 550,
+   "columns": 20789,
+   "jsonbColumns": 551,
    "byClass": {
     "O1": 14852,
     "S1": 332,
-    "S3": 4506,
+    "S3": 4507,
     "S2": 1098
    },
    "byProtection": {
     "plaintext-justified": 14852,
     "encrypted": 47,
-    "plaintext-debt": 5624,
+    "plaintext-debt": 5625,
     "hashed": 262,
     "never-stored": 3
    }
@@ -5245,6 +5245,7 @@
   "public.support_conversations.internal_notes",
   "public.support_conversations.merge_reason",
   "public.support_conversations.merged_by",
+  "public.support_conversations.metadata",
   "public.support_conversations.priority",
   "public.support_conversations.resolution_reason_code",
   "public.support_conversations.resolution_summary",
@@ -107720,6 +107721,15 @@
     "O1",
     "plaintext-justified",
     "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "metadata": [
+    "S3",
+    "plaintext-debt",
+    "phase-jsonb: key-path classification pending; per-value encrypt S2/S3 keys, strict write gate",
+    {
+     "jsonb": true,
+     "keyPathStatus": "unclassified-pending-jsonb-phase"
+    }
    ],
    "priority": [
     "S3",

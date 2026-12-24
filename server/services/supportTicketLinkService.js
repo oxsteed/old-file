@@ -34,6 +34,7 @@ async function createLinkedSupportTicket(client, {
     priority,
     linkedType,
     linkedId,
+    metadata,
     clientRequestId,
     clientMessageId: clientRequestId,
     channel: source === 'email' ? 'email' : 'web_chat',

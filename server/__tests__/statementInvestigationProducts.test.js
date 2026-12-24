@@ -539,7 +539,7 @@ ddescribe('statement investigation: all products (disposable DB)', () => {
     const cases = await request(app).get(`${path}/cases`).set(as(f.helperId, 'helper')).expect(200);
     expect(cases.body.caseSupport).toBe('support_tickets');
     expect(cases.body.cases).toHaveLength(1);
-    const { rows: [ticket] } = await pool.query('SELECT metadata FROM support_tickets WHERE id = $1', [first.body.caseId]);
+    const { rows: [ticket] } = await pool.query('SELECT metadata FROM support_conversations WHERE id = $1', [first.body.caseId]);
     expect(ticket.metadata.statement.documentId).toBe(f.helperDocId);
     expect(ticket.metadata.product).toBe('helper_earnings');
   });
