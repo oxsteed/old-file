@@ -29,7 +29,7 @@
 const db = require('../db');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
-const { transitionTicket } = require('./supportTicketLifecycleService');
+const { transitionTicket } = require('./supportCaseLifecycleService');
 const incidentStore = require('./incidentStore');
 const { transitionComplianceCase } = require('./complianceCaseService');
 const { sendNotification } = require('./notificationService');

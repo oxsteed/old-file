@@ -21,7 +21,7 @@ const CASE_AREAS = [
 ];
 
 // Claim windows, unchanged from the ticket SLA era (migration 828 and
-// supportTicketSlaJob): the case must be claimed before sla_due_at.
+// supportCaseSlaJob): the case must be claimed before sla_due_at.
 const SLA_WINDOW_MS = {
   urgent: 60 * 60 * 1000,
   high: 4 * 60 * 60 * 1000,

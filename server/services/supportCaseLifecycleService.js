@@ -7,8 +7,9 @@ const { logAdminAction } = require('./auditService');
 const { SLA_WINDOW_MS } = require('./supportCaseService');
 
 // One Door, One Case: the lifecycle runs on cases, in the case status
-// vocabulary. (The service keeps its module name until the Phase 4
-// rename pass; every caller already passes case ids.)
+// vocabulary. Phase 4 renamed the module from its ticket-era name;
+// the exported function keeps the transitionTicket name because its
+// callers pass case ids under the ticket-era parameter vocabulary.
 const TRANSITIONS = {
   open: new Set(['in_progress', 'waiting_for_customer', 'resolved']),
   in_progress: new Set(['waiting_for_customer', 'resolved', 'closed']),

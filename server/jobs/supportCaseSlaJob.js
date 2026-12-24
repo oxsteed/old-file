@@ -1,12 +1,11 @@
-// server/jobs/supportTicketSlaJob.js
+// server/jobs/supportCaseSlaJob.js
 // One Case (Phase 3): the claim-SLA sweeper runs on support cases
 // (support_conversations rows carrying a case_number and sla_due_at).
 // It used to sweep support_tickets; Phase 1 folded every ticket into
 // a case with its sla_due_at and escalation stamp carried over, and
 // Phase 3 repointed the remaining ticket writers to the case service,
-// so cases are the only queue left to sweep. The module and export
-// names keep their ticket-era spellings until Phase 4 removes the
-// ticket surface entirely.
+// so cases are the only queue left to sweep. Phase 4 renamed the
+// module, the export, and the job to their case names.
 //
 // The sweeper runs every 15 minutes and escalates open, unclaimed
 // cases whose SLA deadline (sla_due_at, set at creation from the case
@@ -26,7 +25,7 @@ const logger = require('../utils/logger');
 const { withFencedJobLock } = require('./jobLockingService');
 const { resolveSupportStaffIds, notifySupportStaff } = require('../services/supportNotificationService');
 
-const JOB_NAME = 'support-ticket-sla';
+const JOB_NAME = 'support-case-sla';
 const CRON_EXPRESSION = '*/15 * * * *'; // every 15 minutes
 const BATCH_SIZE = 200;
 // Item 21: an unclaimed breached case re-escalates (and re-notifies)
@@ -41,7 +40,7 @@ function bumpPriority(priority) {
   return PRIORITY_ORDER[idx + 1];
 }
 
-async function sweepSupportTicketSla(db) {
+async function sweepSupportCaseSla(db) {
   const escalated = [];
   const reescalated = [];
 
@@ -242,13 +241,13 @@ async function sweepSupportTicketSla(db) {
   return { escalated: escalated.length, reescalated: reescalated.length };
 }
 
-async function runSupportTicketSlaJob(dbClient) {
+async function runSupportCaseSlaJob(dbClient) {
   const db = dbClient || pool;
   // Item 29: the sweep runs under the fenced job lock (300s TTL for the
   // 15-minute cadence), like the outbox jobs, so two replicas never run
   // the same escalation pass concurrently. A tick that cannot acquire
   // the lock is skipped instead of double-escalating.
-  const result = await withFencedJobLock(JOB_NAME, async () => sweepSupportTicketSla(db), 300);
+  const result = await withFencedJobLock(JOB_NAME, async () => sweepSupportCaseSla(db), 300);
   if (result?.skipped) {
     logger.info('Support case SLA sweep skipped (another instance holds the lock)', { job: JOB_NAME });
     return { escalated: 0, reescalated: 0, skipped: true };
@@ -259,13 +258,13 @@ async function runSupportTicketSlaJob(dbClient) {
   return result;
 }
 
-function startSupportTicketSlaJob() {
+function startSupportCaseSlaJob() {
   const cron = require('node-cron');
   // Item 31: pin the timezone explicitly (America/New_York, the repo
   // convention for ET jobs) instead of running on host-local time.
   cron.schedule(CRON_EXPRESSION, async () => {
     try {
-      await runSupportTicketSlaJob();
+      await runSupportCaseSlaJob();
     } catch (err) {
       logger.error('Support case SLA cron error', { error: err.message });
     }
@@ -274,9 +273,9 @@ function startSupportTicketSlaJob() {
 }
 
 module.exports = {
-  startSupportTicketSlaJob,
-  runSupportTicketSlaJob,
-  sweepSupportTicketSla,
+  startSupportCaseSlaJob,
+  runSupportCaseSlaJob,
+  sweepSupportCaseSla,
   bumpPriority,
   cronExpression: CRON_EXPRESSION,
 };

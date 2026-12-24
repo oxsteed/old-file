@@ -26,7 +26,7 @@ jest.mock('../utils/scopeFilter', () => ({
   resolveScope: () => ({ type: 'global' }),
   userLocationScopeClause: () => ({ clause: '1=1', values: [], nextParam: 1 }),
 }));
-jest.mock('../services/supportTicketLifecycleService', () => ({}));
+jest.mock('../services/supportCaseLifecycleService', () => ({}));
 jest.mock('../services/supportNotificationService', () => ({}));
 jest.mock('../utils/supportTicketEmail', () => ({}));
 jest.mock('../middleware/regionAuth', () => ({ userMatchesAnyRegion: jest.fn(() => true) }));

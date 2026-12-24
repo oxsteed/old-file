@@ -27,7 +27,7 @@ jest.unmock('pg');
 jest.unmock('../db');
 jest.mock('../services/socketService', () => ({ broadcastToAdmins: jest.fn() }));
 const db = require('../db');
-const { sweepSupportTicketSla, bumpPriority } = require('../jobs/supportTicketSlaJob');
+const { sweepSupportCaseSla, bumpPriority } = require('../jobs/supportCaseSlaJob');
 const { broadcastToAdmins } = require('../services/socketService');
 
 const describeDb = url ? describe : describe.skip;
@@ -100,7 +100,7 @@ describeDb('support case SLA sweeper', () => {
 
   test('escalates a past-due open unclaimed case once, bumping priority', async () => {
     const t = await supportCase({ priority: 'normal' });
-    const result = await sweepSupportTicketSla(db);
+    const result = await sweepSupportCaseSla(db);
     expect(result.escalated).toBe(1);
     const after = await state(t.id);
     expect(after.priority).toBe('high');
@@ -111,7 +111,7 @@ describeDb('support case SLA sweeper', () => {
 
     // Second sweep must not re-escalate.
     broadcastToAdmins.mockClear();
-    const again = await sweepSupportTicketSla(db);
+    const again = await sweepSupportCaseSla(db);
     expect(again.escalated).toBe(0);
     expect(broadcastToAdmins).not.toHaveBeenCalled();
   });
@@ -124,7 +124,7 @@ describeDb('support case SLA sweeper', () => {
       [t.id, JSON.stringify({ sla_escalation_count: 1 })]
     );
 
-    const result = await sweepSupportTicketSla(db);
+    const result = await sweepSupportCaseSla(db);
     expect(result).toEqual(expect.objectContaining({ escalated: 0, reescalated: 1 }));
     const after = await state(t.id);
     expect(after.metadata.sla_last_reescalated_at).toBeTruthy();
@@ -133,7 +133,7 @@ describeDb('support case SLA sweeper', () => {
 
     // Immediate re-sweep: the cadence has not elapsed, so no second alert.
     broadcastToAdmins.mockClear();
-    const again = await sweepSupportTicketSla(db);
+    const again = await sweepSupportCaseSla(db);
     expect(again).toEqual(expect.objectContaining({ escalated: 0, reescalated: 0 }));
     expect(broadcastToAdmins).not.toHaveBeenCalled();
   });
@@ -146,7 +146,7 @@ describeDb('support case SLA sweeper', () => {
       [t.id, JSON.stringify({ sla_escalation_count: 1 })]
     );
 
-    const result = await sweepSupportTicketSla(db);
+    const result = await sweepSupportCaseSla(db);
     expect(result).toEqual(expect.objectContaining({ escalated: 0, reescalated: 0 }));
     expect((await state(t.id)).metadata.sla_last_reescalated_at).toBeUndefined();
     expect(broadcastToAdmins).not.toHaveBeenCalled();
@@ -154,7 +154,7 @@ describeDb('support case SLA sweeper', () => {
 
   test('urgent stays urgent (top of the ladder)', async () => {
     const t = await supportCase({ priority: 'urgent' });
-    await sweepSupportTicketSla(db);
+    await sweepSupportCaseSla(db);
     const after = await state(t.id);
     expect(after.priority).toBe('urgent');
     expect(after.sla_escalated_at).not.toBeNull();
@@ -165,7 +165,7 @@ describeDb('support case SLA sweeper', () => {
     const future = await supportCase({ sla_due_at: new Date(Date.now() + 3600000).toISOString() });
     const closed = await supportCase({ status: 'closed' });
     const plainConversation = await supportCase({ case_number: null });
-    const result = await sweepSupportTicketSla(db);
+    const result = await sweepSupportCaseSla(db);
     expect(result.escalated).toBe(0);
     for (const id of [claimed.id, future.id, closed.id, plainConversation.id]) {
       expect((await state(id)).sla_escalated_at).toBeNull();
