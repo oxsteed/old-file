@@ -42,7 +42,7 @@ describeDatabase('customer360 summaries', () => {
     return id;
   }
   async function ticket(customer, status = 'open') {
-    await pool.query(`INSERT INTO support_tickets (user_id, name, email, status) VALUES ($1, 'Sam', 'sam@example.invalid', $2)`, [customer, status]);
+    await pool.query(`INSERT INTO support_conversations (customer_id, guest_name, guest_email, subject, status) VALUES ($1, 'Sam', 'sam@example.invalid', 'Help', $2)`, [customer, status]);
   }
   async function catchUp() {
     for (let i = 0; i < 50; i += 1) if ((await events().drainInbox({ limit: 500 })).moved < 500) break;
