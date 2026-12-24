@@ -915,7 +915,7 @@ describe('Group 3 recipient and sponsor', () => {
     expect(intake.payload.data.ticketNumber).toBeTruthy();
     expect(notifiedTypes(booker)).toContain('booking_site_action');
     const { rows: ticketRows } = await pool.query(
-      "SELECT metadata FROM support_tickets WHERE id = $1", [intake.payload.data.ticketId]
+      "SELECT metadata FROM support_conversations WHERE id = $1", [intake.payload.data.ticketId]
     );
     expect(ticketRows[0].metadata.booking_id).toBe(booking.id);
     expect(ticketRows[0].metadata.kind).toBe('missed_provider');

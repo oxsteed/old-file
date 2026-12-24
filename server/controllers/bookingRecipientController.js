@@ -27,6 +27,7 @@ const { sendNotification } = require('../services/notificationService');
 const { broadcastToUser } = require('../services/socketService');
 const { uploadFile, getSignedDownloadUrl } = require('../utils/storage');
 const { scheduleSupportMessageNotifications } = require('../services/supportNotificationService');
+const { createSupportCase } = require('../services/supportCaseService');
 const { sendEmail } = require('../utils/email');
 const { recordException } = require('../services/reconciliationExceptions');
 const recipientSvc = require('../services/bookingRecipientService');
@@ -3391,38 +3392,27 @@ async function doSupportIntake(booking, party, body) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const { rows: ticketRows } = await client.query(
-      `INSERT INTO support_tickets
-         (user_id, name, email, subject, category, priority, status, source, metadata, sla_due_at)
-       VALUES ($1, $2, $3, $4, $5, $6, 'open', 'widget', $7::jsonb,
-               NOW() + (CASE $6::varchar
-                 WHEN 'urgent' THEN INTERVAL '1 hour'
-                 WHEN 'high' THEN INTERVAL '4 hours'
-                 WHEN 'low' THEN INTERVAL '72 hours'
-                 ELSE INTERVAL '24 hours' END))
-       RETURNING *`,
-      [
-        party.userId || null,
-        name,
-        email || '',
-        subject,
-        SUPPORT_CATEGORIES[kind],
-        priority,
-        JSON.stringify(metadata),
-      ]
-    );
-    const ticket = ticketRows[0];
-    const { rows: messageRows } = await client.query(
-      `INSERT INTO support_messages
-         (ticket_id, sender_id, sender_name, sender_email, content, sender_language, is_internal, is_from_admin)
-       VALUES ($1, $2, $3, $4, $5, 'en', false, false) RETURNING *`,
-      [ticket.id, party.userId || null, name, email || '', message]
-    );
+    // One Case: the visit support intake opens a support case through
+    // the single creation path (SLA window derives from priority the
+    // same way the ticket insert computed it). ticket_number in the
+    // result is the case number.
+    const ticket = await createSupportCase(client, {
+      userId: party.userId || null,
+      name,
+      email: email || null,
+      subject,
+      message,
+      category: SUPPORT_CATEGORIES[kind],
+      priority,
+      linkedType: 'booking',
+      linkedId: booking.id,
+      metadata: { ...metadata, source: 'widget' },
+    });
     await client.query('COMMIT');
     try {
       scheduleSupportMessageNotifications({
         ticketId: ticket.id,
-        messageId: messageRows[0].id,
+        messageId: ticket.messageId,
         senderId: party.userId || null,
         body: message,
         title: 'New visit support request',
@@ -3517,16 +3507,16 @@ async function listScopedTickets(booking, party) {
     userEmail = me[0]?.email || null;
   }
   const { rows } = await pool.query(
-    `SELECT t.id, t.ticket_number, t.subject, t.category, t.status, t.created_at,
+    `SELECT t.id, t.case_number AS ticket_number, t.subject, t.category, t.status, t.created_at,
             t.metadata
-       FROM support_tickets t
+       FROM support_conversations t
       WHERE (t.metadata ->> 'booking_id') = $1
         AND (t.metadata ->> 'reporter_role') = $2
         AND (
-          ($3::uuid IS NOT NULL AND t.user_id = $3)
+          ($3::uuid IS NOT NULL AND t.customer_id = $3)
           OR ($4::text IS NOT NULL AND (t.metadata ->> 'filing_token_hash') = $4)
           OR ($3::uuid IS NOT NULL AND (t.metadata ->> 'filing_token_hash') IS NOT NULL
-              AND t.user_id IS NULL AND lower(t.email) = $5)
+              AND t.customer_id IS NULL AND lower(t.guest_email) = $5)
         )
       ORDER BY t.created_at DESC LIMIT 50`,
     [
@@ -3540,9 +3530,9 @@ async function listScopedTickets(booking, party) {
   const tickets = [];
   for (const ticket of rows) {
     const { rows: messages } = await pool.query(
-      `SELECT id, sender_name, content, created_at, is_from_admin
-         FROM support_messages
-        WHERE ticket_id = $1 AND is_internal = false
+      `SELECT id, sender_name, content, created_at, is_agent AS is_from_admin
+         FROM support_conversation_messages
+        WHERE conversation_id = $1 AND message_type = 'text'
         ORDER BY created_at ASC LIMIT 100`,
       [ticket.id]
     );
