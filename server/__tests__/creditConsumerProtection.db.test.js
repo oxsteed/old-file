@@ -283,7 +283,8 @@ describeDatabase('consumer protection (licence readiness §7)', () => {
         await sla.sweepProvisionalReversals(new Date());
         expect(await walletBalance(c.walletId)).toBe(before + 30000);
         // Effective date reached.
-        await sla.sweepProvisionalReversals(new Date(Date.now() + 10 * 86400000));
+        // 20 days clears 5 business days even across Christmas/New Year holidays.
+        await sla.sweepProvisionalReversals(new Date(Date.now() + 20 * 86400000));
         expect(await walletBalance(c.walletId)).toBe(before);
         ({ rows } = await pool.query('SELECT provisional_reversed_at FROM oxsteed_credit_disputes WHERE id = $1', [d.id]));
         expect(rows[0].provisional_reversed_at).not.toBeNull();
