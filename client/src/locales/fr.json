@@ -14782,6 +14782,7 @@
       "clearLocation": "Effacer l'emplacement",
       "availToday": "Aujourd'hui",
       "availTodayTitle": "Afficher uniquement les prestataires disponibles aujourd'hui",
+      "availTodayShort": "Aujourd'hui",
       "search": "Rechercher"
     },
     "skills": {

@@ -549,7 +549,7 @@ function HomeSearch() {
             title={t('homePage.search.availTodayTitle')} data-track="ui.5679b5a524.7"
           >
             <span className={`hp-avail-dot${availToday ? ' hp-avail-dot--on' : ''}`} aria-hidden="true" />
-            {t('homePage.search.availTodayTitle')}
+            {t('homePage.search.availTodayShort')}
           </button>
         )}
 
