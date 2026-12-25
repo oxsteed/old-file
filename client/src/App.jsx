@@ -16,10 +16,6 @@ import api from './api/axios';
 import { CookieConsentProvider } from './context/CookieConsentContext';
 import './i18n'; // initialise i18next before any component renders
 import ProtectedRoute from './components/ProtectedRoute';
-import DeviceOrStaffRoute from './components/DeviceOrStaffRoute';
-import LogisticsOperatorGuard from './components/LogisticsOperatorGuard';
-import InternalWorkspaceGuard from './components/InternalWorkspaceGuard';
-import GrantGuard from './admin/lib/GrantGuard';
 import ErrorBoundary, { RouterAwareErrorBoundary } from './components/ErrorBoundary';
 import RouteErrorBoundary from './components/RouteErrorBoundary';
 import ScrollToTop from './components/ScrollToTop';
@@ -39,7 +35,12 @@ import { lazyWithRetry } from './utils/lazyWithRetry';
 import { settingsAccessRedirectTarget } from './utils/settingsAccessRedirect';
 import { subscribeSocketReconnect } from './hooks/useSocket';
 import { routeLoaders } from './utils/routePrefetch';
+import { scheduleNextPage } from './utils/adaptivePreload';
 import { RESERVED_ROUTE_ALIASES } from './shared/legalLinks.js';
+const LogisticsOperatorGuard = lazyWithRetry(() => import('./components/LogisticsOperatorGuard'));
+const InternalWorkspaceGuard = lazyWithRetry(() => import('./components/InternalWorkspaceGuard'));
+const GrantGuard = lazyWithRetry(() => import('./admin/lib/GrantGuard'));
+const DeviceOrStaffRoute = lazyWithRetry(() => import('./components/DeviceOrStaffRoute'));
 const ImpersonatePage = lazyWithRetry(() => import('./pages/ImpersonatePage'));
 // Page Visibility (D-1763): admin-only banner, lazy so its code stays out
 // of the PWA startup bundle; it renders null for everyone except admins
@@ -508,6 +509,7 @@ function RouteLoadingFallback() {
 function RouteMeta() {
   const { pathname } = useLocation();
   const { t, i18n } = useTranslation();
+  useEffect(() => scheduleNextPage(pathname), [pathname]);
   useEffect(() => {
     const resolved = resolveRouteMeta(pathname, { mediaLaunched: LAUNCH_VISIBILITY.oxsteedMedia });
     if (resolved.noIndex) {

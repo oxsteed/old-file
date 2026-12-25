@@ -8,6 +8,41 @@ import { execSync } from 'child_process';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
+// Resolve the actual hashed URLs at build time. A modulepreload prepares
+// code without evaluating the module, starting effects or calling an API.
+function pageAssets() {
+  const pages = {
+    SmartDashboard: 'dashboard', BusinessHubPage: 'businessWorkspace',
+    MessagesPage: 'messages', HelperInboxPage: 'helperMessages',
+    LogisticsHomePage: 'logistics', FoodHomePage: 'restaurants',
+    DirectCatalogLanding: 'direct', CareersPage: 'careers', JobListPage: 'jobs',
+    QRCodeGeneratorPage: 'qrGenerator', ClientManagementPage: 'clientManagement',
+  };
+  return {
+    name: 'oxsteed-page-assets',
+    apply: 'build',
+    transformIndexHtml(_html, { bundle, filename }) {
+      if (!filename.endsWith('index.html')) return [];
+      const tags = [];
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== 'chunk') continue;
+        const id = chunk.facadeModuleId?.replaceAll('\\', '/') || '';
+        const href = '/' + chunk.fileName;
+        // Every language uses English as fallback. Start these downloads
+        // while the entry script is still loading instead of after it runs.
+        if (/\/locales\/generated\/en-\d+\.json$/.test(id)) {
+          tags.push({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: '', href, fetchpriority: 'low' } });
+        }
+        const page = id.match(/\/src\/pages\/(?:food\/|logistics\/)?(\w+)\.[jt]sx?$/)?.[1];
+        if (page && Object.hasOwn(pages, page)) {
+          tags.push({ tag: 'meta', attrs: { name: 'oxs-route-' + pages[page], content: href } });
+        }
+      }
+      return tags;
+    },
+  };
+}
+
 function largeChunkAudit() {
   const warningLimitBytes = 500 * 1024;
 
@@ -68,6 +103,7 @@ export default defineConfig(({ mode }) => {
   },
   plugins: [
     react(),
+    pageAssets(),
     largeChunkAudit(),
     ...(sentryUpload
       ? [

@@ -49,10 +49,10 @@ function connectionAllowsPrefetch() {
   const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
   if (!connection) return true;
   if (connection.saveData) return false;
-  return !/^(2g|slow-2g)$/.test(connection.effectiveType || '');
+  return !/^(slow-2g|2g|3g)$/.test(connection.effectiveType || '');
 }
 
-function routeNameForPath(pathname) {
+export function routeNameForPath(pathname) {
   const match = routeByPath.find(([pattern]) => pattern.test(pathname));
   return match ? match[1] : null;
 }
@@ -79,8 +79,27 @@ export function prefetchRoute(name) {
   return promise;
 }
 
+// Let the browser share the module with a later dynamic import. In
+// particular, a failed hint must not fire Vite's page-reload handler.
+export function preloadPageFile(name) {
+  if (typeof document === 'undefined' || !connectionAllowsPrefetch()) return false;
+  const href = document.querySelector(`meta[name="oxs-route-${name}"]`)?.content;
+  if (!href) return false;
+  if (!document.querySelector(`link[rel="modulepreload"][href="${href}"]`)) {
+    const link = document.createElement('link');
+    link.rel = 'modulepreload';
+    link.crossOrigin = 'anonymous';
+    link.fetchPriority = 'low';
+    link.href = href;
+    link.onerror = () => link.remove();
+    document.head.append(link);
+  }
+  return true;
+}
+
 export function prefetchPath(pathname) {
   const path = typeof pathname === 'string' ? pathname.split(/[?#]/, 1)[0] : '';
   const name = routeNameForPath(path);
-  return name ? prefetchRoute(name) : null;
+  if (!name || preloadPageFile(name)) return null;
+  return prefetchRoute(name);
 }
