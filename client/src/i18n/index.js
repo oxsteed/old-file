@@ -117,6 +117,7 @@ const localeLoaders = {
     import('../locales/generated/ko-0.json'),
     import('../locales/generated/ko-1.json'),
     import('../locales/generated/ko-2.json'),
+    import('../locales/generated/ko-3.json'),
     optionalLocaleModule(import('./locales/ko/common.json')),
     optionalLocaleModule(import('./locales/ko/translator.json')),
     optionalLocaleModule(import('./locales/ko/credit.json')),
@@ -137,6 +138,7 @@ const localeLoaders = {
     import('../locales/generated/pt-0.json'),
     import('../locales/generated/pt-1.json'),
     import('../locales/generated/pt-2.json'),
+    import('../locales/generated/pt-3.json'),
     optionalLocaleModule(import('./locales/pt/common.json')),
     optionalLocaleModule(import('./locales/pt/translator.json')),
     optionalLocaleModule(import('./locales/pt/credit.json')),
@@ -149,6 +151,7 @@ const localeLoaders = {
     import('../locales/generated/hi-2.json'),
     import('../locales/generated/hi-3.json'),
     import('../locales/generated/hi-4.json'),
+    import('../locales/generated/hi-5.json'),
     optionalLocaleModule(import('./locales/hi/common.json')),
     optionalLocaleModule(import('./locales/hi/translator.json')),
     optionalLocaleModule(import('./locales/hi/credit.json')),
@@ -193,6 +196,7 @@ const localeLoaders = {
     import('../locales/generated/de-0.json'),
     import('../locales/generated/de-1.json'),
     import('../locales/generated/de-2.json'),
+    import('../locales/generated/de-3.json'),
     optionalLocaleModule(import('./locales/de/common.json')),
     optionalLocaleModule(import('./locales/de/translator.json')),
     optionalLocaleModule(import('./locales/de/credit.json')),
@@ -237,6 +241,7 @@ const localeLoaders = {
     import('../locales/generated/it-0.json'),
     import('../locales/generated/it-1.json'),
     import('../locales/generated/it-2.json'),
+    import('../locales/generated/it-3.json'),
     optionalLocaleModule(import('./locales/it/common.json')),
     optionalLocaleModule(import('./locales/it/translator.json')),
     optionalLocaleModule(import('./locales/it/credit.json')),
@@ -270,7 +275,7 @@ const localeLoaders = {
   ]),
 };
 
-const localeLegacyShardCounts = { en: 5, es: 5, fr: 5, ht: 5, ar: 6, hi: 5, vi: 4, ru: 5, ja: 4, ur: 4, bn: 6, th: 6 };
+const localeLegacyShardCounts = { en: 5, es: 5, fr: 5, ht: 5, ar: 6, hi: 6, vi: 4, ru: 5, ja: 4, ur: 4, bn: 6, th: 6, de: 4, it: 4, ko: 4, pt: 4 };
 
 // Only the separate admin entry needs these catalogs. Keep this mapping
 // out of the public startup graph, including on later language switches.
