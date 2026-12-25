@@ -62,8 +62,10 @@ test('shell: no hero, summary pills, More drawer, bottom bar, or back FAB', () =
     assert.ok(!workspace.includes(dead), `workspace must not render ${dead}`);
   }
   assert.ok(!thread.includes('msg-back-fab'), 'floating back pill deleted');
-  assert.match(workspace, /<PageShell>/);
-  assert.doesNotMatch(workspace, /<PageShell hideFooter/);
+  // The site footer under the workspace read as a second footer beside
+  // the workspace's own legal bar (Emile, 2026-12-25): the messages
+  // surface hides it and MessagesListFooter is the only footer.
+  assert.match(workspace, /<PageShell hideFooter>/);
   assert.match(workspace, /<InboxNavigation\s/);
   assert.match(workspace, /MessagesListFooter/);
 });
@@ -304,11 +306,69 @@ test('guest panel obeys the thread-pane height contract so the composer stays vi
   const card = pageCss.match(/\.messages-guest-panel > \.messages-guest-card\s*\{[^}]*\}/)?.[0] || '';
   assert.match(card, /display:\s*flex/, 'guest card must be a flex column');
   assert.match(card, /min-height:\s*0/, 'guest card must be allowed to shrink to the panel');
-  const threadRule = pageCss.match(/\.messages-guest-card > \.messages-guest-thread\s*\{[^}]*\}/)?.[0] || '';
+  const threadRule = pageCss.match(/\.messages-guest-card \.messages-guest-thread\s*\{[^}]*\}/)?.[0] || '';
   assert.match(threadRule, /flex:\s*1 1 auto/, 'guest message list must flex to the remaining card height');
   assert.match(threadRule, /min-height:\s*0/, 'guest message list must be allowed to shrink and scroll');
   const baseThread = pageCss.match(/\.messages-guest-thread\s*\{[^}]*\}/)?.[0] || '';
   assert.ok(!/max-height:/.test(baseThread), 'guest message list must not carry a fixed max-height cap');
+});
+
+test('workspace sizing is flex-driven, never a fixed calc against an assumed navbar height', () => {
+  // Live check 2026-12-25 (third pass on the guest composer): the
+  // card contract was right but the workspace itself was sized with
+  // height: calc(100dvh - 3.75rem), assuming a 60px navbar. Where the
+  // real chrome above the workspace was taller, the workspace ran
+  // past the fold and the composer with it. The page is exactly the
+  // viewport and the flex column leaves the workspace whatever space
+  // the shell actually gives it.
+  const shell = read('MsgShellV2.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const page = shell.match(/\.ox-page:has\(\> \.ox-main > \.messages-page\.workspace\)\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(page, /height:\s*100dvh/, 'messages page must be exactly the viewport height');
+  const main = shell.match(/\.ox-main:has\(\> \.messages-page\.workspace\)\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(main, /flex:\s*1 1 auto/, 'ox-main must flex to the leftover page height');
+  const workspaceRule = shell.match(/\.ox-main > \.messages-page\.workspace\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(workspaceRule, /flex:\s*1 1 auto/, 'workspace must flex to the leftover main height');
+  assert.ok(!/^\s*height:/m.test(workspaceRule), 'workspace must not carry a fixed height calc');
+});
+
+test('guest thread matches the reference picture: avatar header, slim info bar, themed actions', () => {
+  // Emile's reference picture, 2026-12-25: avatar + name + Guest ·
+  // Live in-app, an Email action, pin/star in the overflow menu, and
+  // one slim bar (email · job · Show guest info & actions) that
+  // collapses every piece of reference material and remembers it.
+  const panel = read('GuestInquiryPanel.jsx');
+  assert.match(panel, /messages-guest-thread-head/);
+  assert.match(panel, /messages-guest-avatar/);
+  assert.match(panel, /messages\.guestLiveInApp/);
+  assert.match(panel, /messages-guest-infobar/);
+  assert.match(panel, /messages\.guestShowInfo/);
+  assert.match(panel, /messages\.guestHideInfo/);
+  assert.match(panel, /messages\.guestActiveJob/);
+  assert.match(panel, /messages\.guestMoreActions/);
+  assert.match(panel, /oxs:msg-guest-header-collapsed/);
+  assert.match(panel, /messages-guest-scroll/);
+  const pageCss = readFileSync(join(here, '../../pages/MessagesPage.css'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '');
+  const actionBtn = pageCss.match(/\.messages-guest-action-btn\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(actionBtn, /color:\s*var\(--messenger-text\)/, 'guest header actions must use the theme text color, never the pale dark-first style');
+  const live = pageCss.match(/\.messages-guest-card--live\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(live, /background:\s*transparent/, 'live guest thread is the pane surface, not a card');
+  const scrollBase = pageCss.match(/\.messages-guest-card > \.messages-guest-scroll\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(scrollBase, /display:\s*contents/, 'desktop scroll wrapper must be transparent to the card flex layout');
+  const mobile = pageCss.slice(pageCss.indexOf('@media (max-width: 1023px)', pageCss.indexOf('.messages-guest-send-error')));
+  assert.match(mobile, /\.messages-guest-card > \.messages-guest-scroll\s*\{[^}]*display:\s*flex/, 'mobile scroll wrapper must become the scroll region');
+  assert.match(mobile, /overflow-y:\s*auto/, 'mobile scroll region must scroll');
+});
+
+test('no-job hero collapses to a slim bar and remembers it', () => {
+  // Emile, 2026-12-25: "Users should be able to collapse this text."
+  const hero = read('ThreadHero.jsx');
+  assert.match(hero, /msg-thread-hero__toggle/);
+  assert.match(hero, /oxs:msg-nojob-hero-collapsed/);
+  assert.match(hero, /msgMoney\.hero\.collapse/);
+  assert.match(hero, /msgMoney\.hero\.expand/);
+  const money = read('MsgMoney.css');
+  assert.match(money, /\.msg-thread-hero--no-job\.is-collapsed/);
 });
 
 test('collapsed rail is an icon strip: every entry has an icon, count rides as a badge', () => {

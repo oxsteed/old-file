@@ -1808,7 +1808,10 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       {embedded ? (
         <div className="messages-embedded-workspace">{workspaceContent}</div>
       ) : (
-        <PageShell>
+        // The workspace carries its own legal bar (MessagesListFooter);
+        // the marketing site footer under the workspace read as a second
+        // footer on the guest thread (Emile, 2026-12-25).
+        <PageShell hideFooter>
           <MessageCallProvider socket={socket} connected={connected} enabled={!businessId}>
             {workspaceContent}
           </MessageCallProvider>
