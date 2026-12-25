@@ -431,3 +431,29 @@ test('per-message actions live in one context menu, never a text row under the b
   assert.match(thread, /<Check size=\{13\}/);
   assert.match(thread, /<CheckCheck size=\{13\}/);
 });
+
+test('mobile thread: one-row sheet composer, no footer or persona bar under an open thread, focus settles at latest', () => {
+  const thread = read('ConversationThread.jsx');
+  const sheet = read('MobileComposerSheet.jsx');
+  const mobileCss = read('MsgMobile.css');
+  const pageCss = readFileSync(join(here, '../../pages/MessagesPage.css'), 'utf8');
+  const persona = readFileSync(join(here, '../PersonaActions.jsx'), 'utf8');
+
+  // The sheet's tools live inside the input row's form, before the textarea.
+  const formStart = sheet.indexOf('msg-mobile-sheet-row');
+  const barInForm = sheet.indexOf('msg-mobile-action-bar', formStart);
+  const textareaInForm = sheet.indexOf('<textarea', formStart);
+  assert.ok(barInForm > formStart && barInForm < textareaInForm, 'action bar must sit inside the sheet form before the textarea');
+  assert.match(mobileCss, /\.msg-mobile-sheet \.msg-mobile-action-bar \{[^}]*border-top: none/);
+
+  // The list footer (Help and legal home) never renders under an open
+  // thread on the single-pane layout, and the persona mobile bar yields
+  // the messages routes entirely.
+  assert.match(pageCss, /\.has-thread \.msg-list-legal-footer \{\s*display: none/);
+  assert.match(persona, /'\/messages', '\/helper\/messages'/);
+
+  // Composer focus and keyboard opening settle the thread at the latest
+  // message.
+  assert.match(thread, /addEventListener\('focusin', onFocusIn\)/);
+  assert.match(thread, /keyboardOpen && !wasKeyboardOpen/);
+});

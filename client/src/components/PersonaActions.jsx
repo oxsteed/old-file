@@ -19,7 +19,7 @@ import { MONEY_ROUTE_PREFIXES, useKeyboardOpen } from '../utils/keyboardOpen';
 // and bottom, never hides during a needs-attention takeover, and
 // yields entirely to a page sticky bar (Book bar, cart bar).
 
-const EXCLUDED_PREFIXES = ['/admin', '/login', '/join', '/register', '/media', '/display', '/kiosk', ...MONEY_ROUTE_PREFIXES];
+const EXCLUDED_PREFIXES = ['/admin', '/login', '/join', '/register', '/media', '/display', '/kiosk', '/messages', '/helper/messages', ...MONEY_ROUTE_PREFIXES];
 
 export function usePersonaActions({ user, projection, needsAttention, unreadMessages }) {
   const location = useLocation();

@@ -328,6 +328,35 @@ export default function ConversationThread({
     outboxPending, isOnline,
   } = chat;
 
+  // Reference behavior (Emile, 2026-12-25): tapping the composer, or the
+  // on-screen keyboard opening over it, settles the thread on the latest
+  // message instead of leaving the reader mid-history.
+  useEffect(() => {
+    const onFocusIn = (event) => {
+      if (event.target?.closest?.('.messages-composer, .msg-mobile-sheet')) {
+        scrollToLatest(reducedMotion ? 'auto' : 'smooth');
+      }
+    };
+    document.addEventListener('focusin', onFocusIn);
+    const viewport = window.visualViewport;
+    let wasKeyboardOpen = false;
+    let settleTimer = null;
+    const onViewportResize = () => {
+      const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      const keyboardOpen = inset > 150;
+      if (keyboardOpen && !wasKeyboardOpen && document.activeElement?.closest?.('.messages-composer, .msg-mobile-sheet')) {
+        settleTimer = window.setTimeout(() => scrollToLatest('auto'), 250);
+      }
+      wasKeyboardOpen = keyboardOpen;
+    };
+    viewport?.addEventListener('resize', onViewportResize);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      viewport?.removeEventListener('resize', onViewportResize);
+      if (settleTimer) window.clearTimeout(settleTimer);
+    };
+  }, [scrollToLatest, reducedMotion]);
+
   // Slice H (item 71): presence for the counterpart, refreshed on the
   // shared socket. Slice H (item 72): median first-reply latency for the
   // provider side, shown only to the customer side of the thread.
