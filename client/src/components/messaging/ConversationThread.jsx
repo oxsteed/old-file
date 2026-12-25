@@ -115,6 +115,7 @@ function formatTime(ts) {
 
 
 export default function ConversationThread({
+  sharedMoney = null,
   conversationId,
   role = 'customer',
   providerMode = role === 'helper',
@@ -392,7 +393,8 @@ export default function ConversationThread({
 
   // Slice E (items 41-43, 50): money-and-booking context for the timeline,
   // the Pay shortcut, and the context panel data.
-  const money = useMoneyContext(artifactConversationId);
+  const localMoney = useMoneyContext(sharedMoney ? null : artifactConversationId, user?.id);
+  const money = sharedMoney ?? localMoney;
   // D-1635: header Pay for an accepted quote with an unpaid balance. Null
   // whenever the unpaid-payment-request shortcut owns the Pay slot.
   const headerPay = pickPayableQuote({

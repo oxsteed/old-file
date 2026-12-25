@@ -63,10 +63,11 @@ function quoteStatusLabel(t, status) {
  * and the provider payout line. Replaces the provider-only contact
  * drawer for signed-in threads.
  */
-export default function MessageContextPanel({ conversationId, role = 'customer', onOpenQuoteHistory = null, collapsed = false, onToggleCollapsed = null, providerMode = false, isBusinessConversation = false, isArchived = false, exceptionCount = 0, showInboxSummary = false, checklistJobId = null, onJobAction }) {
+export default function MessageContextPanel({ conversationId, sharedMoney = null, role = 'customer', onOpenQuoteHistory = null, collapsed = false, onToggleCollapsed = null, providerMode = false, isBusinessConversation = false, isArchived = false, exceptionCount = 0, showInboxSummary = false, checklistJobId = null, onJobAction }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language || 'en';
-  const { data, loading, error, refresh } = useMoneyContext(conversationId);
+  const localMoney = useMoneyContext(sharedMoney ? null : conversationId);
+  const { data, loading, error, refresh } = sharedMoney ?? localMoney;
   const { isAvailable: capabilityAvailable } = useCapabilities();
   const aiAvailable = capabilityAvailable('aiSupport');
   const [tipAmount, setTipAmount] = useState('');

@@ -38,6 +38,7 @@ import ConversationList from './ConversationList';
 import ConversationAvatarRail from './ConversationAvatarRail';
 import useMessageShortcuts from '../../hooks/useMessageShortcuts';
 import MessageContextPanel from './MessageContextPanel';
+import useMoneyContext from './useMoneyContext';
 import './MsgMoney.css';
 import PresenceDot from './PresenceDot';
 import MessageToast, { playMessageAlertSound } from './MessageToast';
@@ -356,6 +357,9 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     onOpenListSearch: () => setSearchOpen(true),
   });
   const userId = user?.id || null;
+  const inboxMoney = useMoneyContext(
+    userId && !businessId && !selectedGuestId ? conversationId : null, userId,
+  );
   const showHelperInbox = hasHelperInboxWork(userId, conversations, hasHelperAccess || helperRoute);
   const dualRole = showHelperInbox && conversations.some((conv) => conversationSide(userId, conv) === 'customer');
   // v2 (D-1641): the inbox list groups by the workspace persona.
@@ -1634,6 +1638,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
               />
             ) : conversationId ? (
               <ConversationThread
+                sharedMoney={businessId ? null : inboxMoney}
                 inbox={!embedded}
                 jobActionRef={jobActionRef}
                 key={`thread-${conversationId}`}
@@ -1691,6 +1696,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 <X size={16} aria-hidden />
               </button>
             <MessageContextPanel
+              sharedMoney={businessId ? null : inboxMoney}
               key={`details-${conversationId}`}
               conversationId={conversationId}
               role={threadRole}
