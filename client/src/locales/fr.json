@@ -3313,7 +3313,29 @@
     "exportError": "Votre export n’a pas pu être terminé.",
     "cancelExport": "Annuler l’export",
     "retryExport": "Réessayer l’export",
-    "exportFiles": "Fichiers de l’export"
+    "exportFiles": "Fichiers de l’export",
+    "scheduledReportsHeading": "Autres rapports",
+    "scheduledReportsDescription": "Ouvrez les rapports hebdomadaires, d’entreprise, d’affiliation ou annuels.",
+    "weeklyDeliveryReport": "Rapports hebdomadaires de livraison",
+    "restaurantScheduledReports": "Rapports planifiés pour {{business}}",
+    "affiliateReports": "Rapports de revenus d’affiliation",
+    "annualTaxReports": "Résumé fiscal annuel"
+  },
+  "taxReports": {
+    "title": "Résumé fiscal annuel",
+    "description": "Consultez le résumé annuel des revenus et dépenses disponible pour votre compte.",
+    "backToStatements": "Retour aux relevés",
+    "year": "Année fiscale",
+    "summary": "Résumé annuel",
+    "helperEarnings": "Revenus d’aide",
+    "businessRevenue": "Revenus de l’entreprise",
+    "expenses": "Dépenses de l’entreprise",
+    "netIncome": "Revenu net",
+    "loading": "Chargement du résumé fiscal annuel…",
+    "error": "Le résumé fiscal annuel n’a pas pu être chargé.",
+    "formRequired": "Le résumé indique qu’un 1099-NEC pourrait être requis. Confirmez les obligations avec un fiscaliste.",
+    "formNotRequired": "Le résumé est inférieur au seuil du 1099-NEC. Confirmez les obligations avec un fiscaliste.",
+    "disclaimer": "À titre informatif seulement. Ceci ne constitue pas un conseil fiscal."
   },
   "pwa": {
     "installTitle": "Obtenez l’app OxSteed",

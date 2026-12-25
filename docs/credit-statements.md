@@ -63,13 +63,17 @@ local delivery payments. Charges count in their posting month; refunds reduce
 spending in the month the refund arrives. Business overviews omit the personal
 spending summary while preserving the same owner switcher and account rows.
 
+The Statements center now also exposes the existing separately scheduled report
+surfaces: weekly delivery reports, per-business restaurant reports, affiliate
+earnings reports, and the annual tax summary. Each report remains on its
+original page and keeps its original schedule.
+
 `GET /statements/center/overview.pdf` provides a monthly overview PDF for both
 personal and business owners only when every expected record for that owner and
 month is ready. The endpoint returns a conflict while coverage is incomplete,
 so the UI cannot present a partial overview as final. Individual account PDFs
 remain available through their existing download actions. Separate scheduled
-reports (weekly, payroll, affiliate and annual) remain linked from their
-original pages and are not folded into the monthly overview.
+reports are linked from Statements but are not folded into the monthly overview.
 
 Production delivery and historical completeness remain unverified.
 

@@ -3313,7 +3313,29 @@
     "exportError": "No se pudo completar la exportación.",
     "cancelExport": "Cancelar exportación",
     "retryExport": "Reintentar exportación",
-    "exportFiles": "Archivos de exportación"
+    "exportFiles": "Archivos de exportación",
+    "scheduledReportsHeading": "Otros informes",
+    "scheduledReportsDescription": "Abre informes con calendarios semanales, empresariales, de afiliados o anuales.",
+    "weeklyDeliveryReport": "Informes semanales de entregas",
+    "restaurantScheduledReports": "Informes programados para {{business}}",
+    "affiliateReports": "Informes de ganancias de afiliados",
+    "annualTaxReports": "Resumen fiscal anual"
+  },
+  "taxReports": {
+    "title": "Resumen fiscal anual",
+    "description": "Consulta el resumen anual de ingresos y gastos disponible para tu cuenta.",
+    "backToStatements": "Volver a Estados de cuenta",
+    "year": "Año fiscal",
+    "summary": "Resumen anual",
+    "helperEarnings": "Ingresos de ayudante",
+    "businessRevenue": "Ingresos del negocio",
+    "expenses": "Gastos del negocio",
+    "netIncome": "Ingresos netos",
+    "loading": "Cargando el resumen fiscal anual…",
+    "error": "No se pudo cargar el resumen fiscal anual.",
+    "formRequired": "El resumen indica que podría requerirse un 1099-NEC. Confirma los requisitos con un profesional fiscal.",
+    "formNotRequired": "El resumen está por debajo del umbral del 1099-NEC. Confirma los requisitos con un profesional fiscal.",
+    "disclaimer": "Solo informativo. No es asesoría fiscal."
   },
   "pwa": {
     "installTitle": "Obtén la app de OxSteed",

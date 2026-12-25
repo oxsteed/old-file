@@ -3313,7 +3313,29 @@
     "exportError": "تعذر إكمال التصدير.",
     "cancelExport": "إلغاء التصدير",
     "retryExport": "إعادة محاولة التصدير",
-    "exportFiles": "ملفات التصدير"
+    "exportFiles": "ملفات التصدير",
+    "scheduledReportsHeading": "تقارير أخرى",
+    "scheduledReportsDescription": "افتح التقارير الأسبوعية أو الخاصة بالأعمال أو الشركاء أو السنوية.",
+    "weeklyDeliveryReport": "تقارير التوصيل الأسبوعية",
+    "restaurantScheduledReports": "التقارير المجدولة لـ {{business}}",
+    "affiliateReports": "تقارير أرباح الشركاء",
+    "annualTaxReports": "الملخص الضريبي السنوي"
+  },
+  "taxReports": {
+    "title": "الملخص الضريبي السنوي",
+    "description": "راجع ملخص الأرباح والمصروفات السنوي المتاح لحسابك.",
+    "backToStatements": "العودة إلى الكشوفات",
+    "year": "السنة الضريبية",
+    "summary": "الملخص السنوي",
+    "helperEarnings": "أرباح المساعد",
+    "businessRevenue": "إيرادات الأعمال",
+    "expenses": "مصروفات الأعمال",
+    "netIncome": "صافي الدخل",
+    "loading": "جار تحميل الملخص الضريبي السنوي…",
+    "error": "تعذر تحميل الملخص الضريبي السنوي.",
+    "formRequired": "يشير الملخص إلى احتمال الحاجة إلى نموذج 1099-NEC. أكد المتطلبات مع مختص ضرائب.",
+    "formNotRequired": "الملخص أقل من حد 1099-NEC. أكد متطلبات التقديم مع مختص ضرائب.",
+    "disclaimer": "للمعلومات فقط. هذا ليس استشارة ضريبية."
   },
   "pwa": {
     "installTitle": "احصل على تطبيق OxSteed",

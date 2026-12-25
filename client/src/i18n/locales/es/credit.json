@@ -434,7 +434,13 @@
       "auditRequestsLink": "Solicitudes de auditoría",
       "auditRequestsDescription": "Solicita una auditoría de tus estados de cuenta y comparte la evidencia aprobada con tu auditor por tiempo limitado.",
       "definitionsDescription": "Qué contiene cada informe, de dónde vienen sus datos y qué columnas tiene.",
-      "definitionsHeading": "Definiciones de informes"
+      "definitionsHeading": "Definiciones de informes",
+      "scheduledReportsHeading": "Otros informes",
+      "scheduledReportsDescription": "Abre informes con calendarios semanales, empresariales, de afiliados o anuales.",
+      "weeklyDeliveryReport": "Informes semanales de entregas",
+      "restaurantScheduledReports": "Informes programados para {{business}}",
+      "affiliateReports": "Informes de ganancias de afiliados",
+      "annualTaxReports": "Resumen fiscal anual"
     },
     "definitions": {
       "containsLabel": "Contenido",

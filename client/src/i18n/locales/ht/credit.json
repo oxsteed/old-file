@@ -434,7 +434,13 @@
       "auditRequestsLink": "Demann odit",
       "auditRequestsDescription": "Mande yon odit pou releve ou yo epi pataje prèv yo apwouve ak oditè ou pou yon tan limite.",
       "definitionsDescription": "Sa chak rapò gen ladan l, ki kote done li yo soti, ak ki kolòn li genyen.",
-      "definitionsHeading": "Definisyon rapò yo"
+      "definitionsHeading": "Definisyon rapò yo",
+      "scheduledReportsHeading": "Lòt rapò",
+      "scheduledReportsDescription": "Louvri rapò ki swiv orè chak semèn, biznis, afilye oswa anyèl.",
+      "weeklyDeliveryReport": "Rapò livrezon chak semèn",
+      "restaurantScheduledReports": "Rapò pwograme pou {{business}}",
+      "affiliateReports": "Rapò revni afilye",
+      "annualTaxReports": "Rezime taks anyèl"
     },
     "definitions": {
       "containsLabel": "Kontni",

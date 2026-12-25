@@ -3313,7 +3313,29 @@
     "exportError": "Nou pa t kapab fini ekspòtasyon ou an.",
     "cancelExport": "Anile ekspòtasyon",
     "retryExport": "Reeseye ekspòtasyon",
-    "exportFiles": "Fichye ekspòtasyon"
+    "exportFiles": "Fichye ekspòtasyon",
+    "scheduledReportsHeading": "Lòt rapò",
+    "scheduledReportsDescription": "Louvri rapò ki swiv orè chak semèn, biznis, afilye oswa anyèl.",
+    "weeklyDeliveryReport": "Rapò livrezon chak semèn",
+    "restaurantScheduledReports": "Rapò pwograme pou {{business}}",
+    "affiliateReports": "Rapò revni afilye",
+    "annualTaxReports": "Rezime taks anyèl"
+  },
+  "taxReports": {
+    "title": "Rezime taks anyèl",
+    "description": "Revize rezime anyèl revni ak depans ki disponib pou kont ou.",
+    "backToStatements": "Retounen nan relevè yo",
+    "year": "Ane fiskal",
+    "summary": "Rezime anyèl",
+    "helperEarnings": "Revni asistan",
+    "businessRevenue": "Revni biznis",
+    "expenses": "Depans biznis",
+    "netIncome": "Revni nèt",
+    "loading": "Rezime taks anyèl la ap chaje…",
+    "error": "Nou pa t kapab chaje rezime taks anyèl la.",
+    "formRequired": "Rezime a montre yon 1099-NEC ka nesesè. Konfime egzijans yo ak yon pwofesyonèl taks.",
+    "formNotRequired": "Rezime a anba limit 1099-NEC la. Konfime egzijans yo ak yon pwofesyonèl taks.",
+    "disclaimer": "Pou enfòmasyon sèlman. Sa pa konsèy taks."
   },
   "pwa": {
     "installTitle": "Pran app OxSteed la",

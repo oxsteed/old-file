@@ -58,6 +58,18 @@
 .statement-center-account:hover { border-color: var(--sc-brand); }
 .statement-spending-summary { margin-block: 20px; padding: 18px; border: 1px solid var(--sc-line); border-radius: 16px; background: var(--sc-soft); }
 .statement-overview-download { margin-block: 12px 4px; }
+.statement-scheduled-reports { display: grid; gap: 8px; }
+.statement-tax-page { max-width: 1120px; margin-inline: auto; padding: 40px 16px 72px; color: var(--sc-ink); }
+.statement-tax-header { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-block-end: 32px; }
+.statement-tax-header h1 { margin: 8px 0; }
+.statement-tax-header p { max-width: 720px; color: var(--sc-muted); }
+.statement-tax-header label { display: grid; gap: 6px; min-width: 144px; }
+.statement-tax-header select { min-height: 40px; }
+.statement-tax-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; }
+.statement-tax-card { padding: 20px; border: 1px solid var(--sc-line); border-radius: 16px; background: var(--sc-panel); }
+.statement-tax-card span, .statement-tax-card strong { display: block; }
+.statement-tax-card strong { margin-block-start: 6px; font-size: 1.35rem; }
+.statement-tax-note, .statement-tax-disclaimer { margin-block-start: 24px; color: var(--sc-muted); }
 .statement-spending-summary-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .statement-spending-summary-heading h3 { margin: 0; font-size: 18px; }
 .statement-spending-summary-heading p { margin: 5px 0 0; font-size: 13px; }
@@ -272,6 +284,7 @@
   .statement-center-sidebar, .statement-center-grid { grid-template-columns: 1fr; }
   .statement-center-header-actions { width: 100%; }
   .statement-center-header-actions > * { flex: 1; }
+  .statement-tax-header { display: grid; align-items: start; }
 }
 
 .statement-overview, .statement-month {

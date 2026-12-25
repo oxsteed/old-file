@@ -434,7 +434,13 @@
       "auditRequestsLink": "طلبات التدقيق",
       "auditRequestsDescription": "اطلب تدقيقاً لكشوفات حسابك وشارك الأدلة المعتمدة مع مدققك لفترة محدودة.",
       "definitionsDescription": "ما يحتويه كل تقرير، ومن أين تأتي بياناته، وما هي أعمدته.",
-      "definitionsHeading": "تعريفات التقارير"
+      "definitionsHeading": "تعريفات التقارير",
+      "scheduledReportsHeading": "تقارير أخرى",
+      "scheduledReportsDescription": "افتح التقارير الأسبوعية أو الخاصة بالأعمال أو الشركاء أو السنوية.",
+      "weeklyDeliveryReport": "تقارير التوصيل الأسبوعية",
+      "restaurantScheduledReports": "التقارير المجدولة لـ {{business}}",
+      "affiliateReports": "تقارير أرباح الشركاء",
+      "annualTaxReports": "الملخص الضريبي السنوي"
     },
     "definitions": {
       "containsLabel": "المحتوى",

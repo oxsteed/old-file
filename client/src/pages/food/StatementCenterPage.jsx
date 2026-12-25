@@ -63,6 +63,10 @@ export default function StatementCenterPage() {
   const periods = statementMonths(choices.map(item => item.scope));
   const overview = periods.includes(params.get('overview')) ? params.get('overview') : periods[0];
   const overviewOwner = owner.startsWith('work:business:') ? `business:${owner.slice('work:business:'.length)}` : 'personal';
+  const businessReportLinks = useMemo(() => [...new Map((current.products?.business?.scopes || [])
+    .filter(item => item?.businessId)
+    .map(item => [String(item.businessId), { id: String(item.businessId), label: item.label || text('business') }])).values()], [current.products, text]);
+  const showWeeklyReport = Boolean(current.products?.helperEarnings?.hasAccount);
   const changeOwner = value => setParams(overview ? { owner: value, overview } : { owner: value });
   const label = (item, value) => [
     text(`record_${item.product}`),
@@ -237,6 +241,16 @@ export default function StatementCenterPage() {
               <div className="statement-center-side-card" id="statement-search" ref={searchPanel}>
                 <StatementSearch key={`${userId}/${owner}`} compact />
               </div>
+              <section className="statement-center-side-card">
+                <h2><FileText size={18} aria-hidden="true" />{text('scheduledReportsHeading')}</h2>
+                <p>{text('scheduledReportsDescription')}</p>
+                <div className="statement-scheduled-reports">
+                  {showWeeklyReport && <Link className="statement-center-secondary" to="/delivery/weekly-report">{text('weeklyDeliveryReport')} <ArrowRight size={16} aria-hidden="true" /></Link>}
+                  {businessReportLinks.map(item => <Link key={item.id} className="statement-center-secondary" to={`/food/merchant?business=${encodeURIComponent(item.id)}&tab=settings&ops=reports`}>{text('restaurantScheduledReports', { business: item.label })} <ArrowRight size={16} aria-hidden="true" /></Link>)}
+                  <Link className="statement-center-secondary" to="/affiliate">{text('affiliateReports')} <ArrowRight size={16} aria-hidden="true" /></Link>
+                  <Link className="statement-center-secondary" to="/tax-reports">{text('annualTaxReports')} <ArrowRight size={16} aria-hidden="true" /></Link>
+                </div>
+              </section>
               <section className="statement-center-side-card">
                 <h2><ShieldCheck size={18} aria-hidden="true" />{text('auditRequestsLink')}</h2>
                 <p>{text('auditRequestsDescription')}</p>

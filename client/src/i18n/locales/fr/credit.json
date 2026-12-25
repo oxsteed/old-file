@@ -434,7 +434,13 @@
       "auditRequestsLink": "Demandes d’audit",
       "auditRequestsDescription": "Demandez un audit de vos relevés et partagez les pièces approuvées avec votre auditeur pour une durée limitée.",
       "definitionsDescription": "Ce que chaque relevé contient, d'où viennent ses données et quelles colonnes il a.",
-      "definitionsHeading": "Définitions des relevés"
+      "definitionsHeading": "Définitions des relevés",
+      "scheduledReportsHeading": "Autres rapports",
+      "scheduledReportsDescription": "Ouvrez les rapports hebdomadaires, d’entreprise, d’affiliation ou annuels.",
+      "weeklyDeliveryReport": "Rapports hebdomadaires de livraison",
+      "restaurantScheduledReports": "Rapports planifiés pour {{business}}",
+      "affiliateReports": "Rapports de revenus d’affiliation",
+      "annualTaxReports": "Résumé fiscal annuel"
     },
     "definitions": {
       "containsLabel": "Contenu",
