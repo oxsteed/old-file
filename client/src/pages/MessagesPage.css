@@ -942,16 +942,30 @@
      .messages-thread-pane): without min-height: 0 the panel cannot
      shrink below its content height, so on the guest thread the
      whole pane overflowed and the composer sat below the fold
-     (live check 2026-12-25). The message list flexes and scrolls;
-     every other panel child keeps its natural height. */
+     (live check 2026-12-25). */
   min-height: 0;
 }
 
-.messages-guest-panel > * {
+/* The panel's only child is the live card, and the card holds
+   everything: head, hero, invite banner, message list, composer.
+   The first fix targeted the panel's children and missed, because
+   the message list is a child of the CARD, not of the panel (live
+   check 2026-12-25, second pass). The card is the flex column that
+   fills the panel; inside it the message list flexes and scrolls
+   and every other child keeps its natural height, so the composer
+   is always in view at the card's bottom edge. */
+.messages-guest-panel > .messages-guest-card {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.messages-guest-card > * {
   flex-shrink: 0;
 }
 
-.messages-guest-panel > .messages-guest-thread {
+.messages-guest-card > .messages-guest-thread {
   flex: 1 1 auto;
   flex-shrink: 1;
   min-height: 0;
