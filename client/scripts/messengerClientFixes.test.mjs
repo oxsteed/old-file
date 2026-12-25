@@ -97,6 +97,8 @@ test('customer, helper, and business workspaces render without state initializat
         ConversationAvatarRail: placeholder,
         Link: ({ to, children }) => React.createElement('a', { href: to }, children),
         PageShell: placeholder,
+        InboxNavigation: placeholder,
+        MessageCallProvider: placeholder,
         PageMeta: () => null,
         SuggestDropdown: () => React.createElement('input', { 'aria-label': 'conversation search' }),
         ConversationThread: () => React.createElement('div', { 'data-thread': 'conversation' }),

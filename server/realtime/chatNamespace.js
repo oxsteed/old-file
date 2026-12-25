@@ -7,6 +7,7 @@ const { validateBeforeHandler } = require('../utils/socketAuthValidator');
 const { logAdminAction } = require('../services/auditService');
 const { resolveSocketAccessToken } = require('../utils/accessCookie');
 const { isAccessTokenPayload } = require('../utils/accessToken');
+const { createMessageCalls } = require('./messageCalls');
 const { bindCareersInterviewRoom } = require('./careersInterviewRoom');
 const { jobRoom } = require('./socketEvents');
 // Dec 1 audit batch (B8, D-1138): the crew fallback searchMessages uses.
@@ -191,6 +192,7 @@ function createChatAuthenticator({ pool, jwtSecret, allowedOrigins } = {}) {
       if (rows[0].is_restricted) return next(new Error('Account restricted'));
 
       socket.userId = decoded.id;
+      socket.isImpersonating = Boolean(decoded.impersonation);
       socket.userRole = rows[0].role;
       socket.logisticsRole = rows[0].logistics_role;
       // Kept for validateBeforeHandler re-validation on sensitive events.
@@ -220,6 +222,7 @@ function createChatAuthenticator({ pool, jwtSecret, allowedOrigins } = {}) {
 }
 
 function bindChatNamespace(namespace, { pool, socketService, logger, auditLog = logAdminAction }) {
+  const bindMessageCalls = createMessageCalls(pool);
   namespace.on('connection', async (socket) => {
     if (socket.isGuest) {
       socket.join(`guest_session_${socket.guestSessionId}`);
@@ -236,6 +239,7 @@ function bindChatNamespace(namespace, { pool, socketService, logger, auditLog = 
 
     const userId = socket.userId;
     socket.join(`user_${userId}`);
+    if (!socket.isImpersonating) bindMessageCalls(socket);
 
     // Exact operational delivery-tracking events (see
     // server/services/deliveryTrackingEventBus.js) are emitted to the

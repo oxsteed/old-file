@@ -9,6 +9,8 @@ import AutoTranslatedMessage from '../AutoTranslatedMessage';
 import MessageReactions from '../MessageReactions';
 import FinancialAdvisorPanel from '../FinancialAdvisorPanel';
 import { useCapabilities } from '../../hooks/useCapabilities';
+import { InboxIdentity } from './InboxJobDetails';
+import { MessageCallActions } from './MessageCalls';
 import ConversationComposer from './ConversationComposer';
 import ConversationSearch from './ConversationSearch';
 import { parseMessageHash } from './msgSearchUtils';
@@ -128,6 +130,8 @@ export default function ConversationThread({
   onOpenDetails = null,
   detailsExceptionCount = 0,
   checklistInDetails = false,
+  inbox = false,
+  jobActionRef = null,
   isMuted = false,
   onToggleMute = null,
 }) {
@@ -511,6 +515,17 @@ export default function ConversationThread({
     else if (id === 'proposeTime') openSchedulePickerForHero();
     else if (id === 'onMyWay') insertComposerText(t('messages.quickReplies.onMyWay'));
   };
+
+  useEffect(() => {
+    if (!jobActionRef) return undefined;
+    jobActionRef.current = (action) => {
+      if (isArchived || !money.data?.isCustomer) return;
+      if (action === 'pay' && money.data.unpaidPaymentRequest) scrollToUnpaidPayment();
+      else if (action === 'pay' && headerPay) handleJobAction('pay');
+      else if (action === 'changeTime' && customerHero?.canReschedule) handleJobAction('changeTime');
+    };
+    return () => { jobActionRef.current = null; };
+  });
 
   const jobActionIds = resolveComposerJobActions({
     persona: threadPersona,
@@ -946,6 +961,49 @@ export default function ConversationThread({
 
   const composerDisabled = sendBlocked || counterpartInactive || conversationBlocked || paused;
 
+  const searchLabel = t('msgSearch.inThreadSearch');
+  const detailsLabel = detailsExceptionCount > 0
+    ? t('msgShell.detailsExceptions', { count: detailsExceptionCount })
+    : t('msgShell.details');
+  const threadTools = (
+    <>
+      <button
+        type="button"
+        role={inbox ? 'menuitem' : undefined}
+        className={inbox ? undefined : `messages-thread-action-icon${showThreadSearch ? ' on' : ''}`}
+        onClick={(event) => {
+          if (inbox) closeThreadMenu(event);
+          if (!showThreadSearch) setTimeout(() => threadSearchInputRef.current?.focus(), 0);
+          openThreadOverlay('search', !showThreadSearch);
+        }}
+        aria-label={searchLabel}
+        title={searchLabel}
+        aria-pressed={showThreadSearch}
+        data-track="ui.5e3226263f.17"
+      >
+        <Search size={16} aria-hidden />{inbox && searchLabel}
+      </button>
+      {onOpenDetails && (
+        <button
+          type="button"
+          role={inbox ? 'menuitem' : undefined}
+          className={inbox ? undefined : 'messages-thread-action-icon'}
+          onClick={(event) => {
+            if (inbox) closeThreadMenu(event);
+            onOpenDetails();
+          }}
+          aria-label={detailsLabel}
+          title={detailsLabel}
+          data-track-private
+        >
+          <Info size={16} aria-hidden />{inbox && detailsLabel}
+          {!inbox && detailsExceptionCount > 0 && (
+            <span className="msg-details-exception-badge" aria-hidden>{detailsExceptionCount}</span>
+          )}
+        </button>
+      )}
+    </>
+  );
   return (
     <section className="messages-thread" dir={threadDir} aria-label={t('messages.chatWith', { name: otherName || '...' })}>
       <MessageAnnouncer messages={messages} otherTyping={otherTyping} otherName={otherName} userId={user?.id} />
@@ -953,7 +1011,7 @@ export default function ConversationThread({
       <header className="messages-thread-head">
         <button type="button" className="messages-back mobile-only" onClick={onBack} data-track="ui.5e3226263f.4">
           <ArrowLeft size={16} aria-hidden />
-          {t('common.back')}
+          <span className={inbox ? 'msg-a11y-sr-only' : undefined}>{t('common.back')}</span>
         </button>
         <div className="messages-thread-person">
           <div className="msg-notify-avatar-wrap">
@@ -974,7 +1032,15 @@ export default function ConversationThread({
                 {otherName || (role === 'helper' ? t('messages.customer') : t('common.helper'))}
               </h1>
             )}
-            {verifiedCounterpart ? (
+            {inbox && threadPresence[String(otherUserId)]?.online && (
+              <span className="inbox-online">{t('msgNotify.online')}</span>
+            )}
+            {inbox && <InboxIdentity
+              helperId={role === 'customer' && !isBusinessConversation && !businessId ? otherUserId : null}
+              verified={verifiedCounterpart}
+              business={helperBusiness}
+            />}
+            {!inbox && verifiedCounterpart ? (
               <span className="msg-trust-verified-badge">{t('msgTrust.verifiedBadge')}</span>
             ) : null}
             {/* v2 slice 3 (D-1665): context badge from the picture ("Typically
@@ -983,7 +1049,7 @@ export default function ConversationThread({
                 the customer hiring, or the helper working a lead.
                 Business-workspace threads carry no badge: the counterpart is
                 a business customer, neither hiring nor a lead. */}
-            {!isBusinessConversation && (
+            {!isBusinessConversation && (!inbox || !helperBusiness) && (
               <span className="msg-thread-context-badge">
                 {role === 'helper' ? t('messages.youAreHelper') : t('messages.youAreCustomer')}
               </span>
@@ -991,19 +1057,19 @@ export default function ConversationThread({
             {otherUserId ? (
               <LastSeenText presence={threadPresence[String(otherUserId)]} />
             ) : null}
-            {replyDuration ? (
+            {!inbox && replyDuration ? (
               <p className="msg-notify-reply-time">
                 {replyDuration.unit === 'minutes' && t('msgNotify.typicallyRepliesMinutes', { count: replyDuration.value })}
                 {replyDuration.unit === 'hours' && t('msgNotify.typicallyRepliesHours', { count: replyDuration.value })}
                 {replyDuration.unit === 'days' && t('msgNotify.typicallyRepliesDays', { count: replyDuration.value })}
               </p>
             ) : null}
-            {helperBusiness && (
+            {!inbox && helperBusiness && (
               <p className="messages-business">
                 {role === 'helper' ? t('messages.via', { name: helperBusiness }) : helperBusiness}
               </p>
             )}
-            {jobTitle && jobId && (
+            {jobTitle && jobId && !(inbox && heroHasJob) && (
               <Link to={`/jobs/${jobId}`} className="messages-job">
                 {t('messages.re', { title: jobTitle })}
               </Link>
@@ -1014,6 +1080,9 @@ export default function ConversationThread({
           </div>
         </div>
         <div className="messages-thread-actions">
+          {inbox && !isBusinessConversation && !businessId && !composerDisabled && !isArchived && otherUserId && (
+            <MessageCallActions conversationId={conversationId} name={otherName} />
+          )}
           {/* D-1634: Call is a tel: link only when money-context returns a
               callable phone the viewer is already entitled to see unmasked
               (a publicly-listed business phone). Hidden otherwise: the
@@ -1066,46 +1135,13 @@ export default function ConversationThread({
               })}
             </button>
           ) : null}
-          {/* v2 slice 3 (D-1662): the picture header keeps only primary
-              actions: call, star, search, archive, overflow. The star opens
-              the existing starred view; there is no video-call capability
-              anywhere (the file imports Phone but no Video icon), so no dead
-              video button is rendered (D-1663). */}
-          <button
-            type="button"
-            className={`messages-thread-action-icon${showThreadSearch ? ' on' : ''}`}
-            onClick={() => {
-              if (!showThreadSearch) setTimeout(() => threadSearchInputRef.current?.focus(), 0);
-              openThreadOverlay('search', !showThreadSearch);
-            }}
-            aria-label={t('msgSearch.inThreadSearch')}
-            title={t('msgSearch.inThreadSearch')}
-            aria-pressed={showThreadSearch} data-track="ui.5e3226263f.17"
-          >
-            <Search size={16} aria-hidden />
-          </button>
-          {onOpenDetails && (
-            <button
-              type="button"
-              className="messages-thread-action-icon"
-              onClick={onOpenDetails}
-              aria-label={detailsExceptionCount > 0
-                ? t('msgShell.detailsExceptions', { count: detailsExceptionCount })
-                : t('msgShell.details')}
-              title={t('msgShell.details')}
-              data-track-private
-            >
-              <Info size={16} aria-hidden />
-              {detailsExceptionCount > 0 ? (
-                <span className="msg-details-exception-badge" aria-hidden>{detailsExceptionCount}</span>
-              ) : null}
-            </button>
-          )}
+          {!inbox && threadTools}
           <details className="messages-thread-overflow" onToggle={clampDetailsPopover}>
             <summary aria-label={t('messages.shell.moreActions')} title={t('messages.shell.moreActions')}>
               <MoreHorizontal size={16} aria-hidden />
             </summary>
             <div className="messages-thread-overflow-menu" role="menu">
+              {inbox && threadTools}
               {!isBusinessConversation && (
                 <button
                   type="button"
@@ -1300,6 +1336,7 @@ export default function ConversationThread({
           carries the timeline for customer/helper threads with a job, so
           the standalone strip below only renders where no hero shows it. */}
       <ThreadHero
+        inbox={inbox}
         persona={threadPersona}
         money={money.data}
         headerPay={headerPay}
@@ -1684,7 +1721,9 @@ export default function ConversationThread({
                         )}
                       </span>
                     )}
-                    {!msg._pending && !msg._failed && isLastInGroup && <span>{formatTime(msg.created_at)}</span>}
+                    {!msg._pending && !msg._failed && isLastInGroup && (
+                      <time dateTime={msg.created_at}>{formatTime(msg.created_at)}</time>
+                    )}
                     {isMe && !msg._pending && !msg._failed && receipt && (
                       <span className={`msg-receipt${receipt.status === 'seen' ? ' seen' : ''}`}>
                         {receipt.status === 'seen' && receipt.time
@@ -2094,6 +2133,8 @@ export default function ConversationThread({
           )}
           <div className="msg-desktop-composer">
         <ConversationComposer
+          inbox={inbox}
+          hasBooking={Boolean(customerHero?.booking)}
           ref={composerRef}
           conversationId={conversationId}
           value={newMessage}
@@ -2107,7 +2148,7 @@ export default function ConversationThread({
           jobActions={jobActions}
           onJobAction={handleJobAction}
           quickReplies={quickReplies}
-          placeholder={role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
+          placeholder={inbox && otherName ? t('msgShell.inbox.compose', { name: otherName }) : role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
           disabled={composerDisabled}
           dir={threadDir}
           reducedMotion={reducedMotion}
@@ -2131,7 +2172,7 @@ export default function ConversationThread({
             jobActions={jobActions}
             onJobAction={handleJobAction}
             quickReplies={quickReplies}
-            placeholder={role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
+            placeholder={inbox && otherName ? t('msgShell.inbox.compose', { name: otherName }) : role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
             disabled={composerDisabled}
             uploadAttachment={isBusinessConversation
               ? (id, file) => uploadBusinessMessageAttachment(workspaceBusinessId, id, file)
