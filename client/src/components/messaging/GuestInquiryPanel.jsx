@@ -19,6 +19,7 @@ import { parseAgreementMarker, stripAgreementMarkers } from '../helperProfile/ch
 import { parseBookingRequestMarker, stripBookingRequestMarkers } from '../helperProfile/chat/messengerBookingRequests.js';
 import BookingRequestCard from '../helperProfile/chat/BookingRequestCard.jsx';
 import {
+  appendGuestMessage,
   deriveGuestAsk,
   deriveLatestQuote,
   formatGuestQuoteAmount,
@@ -27,6 +28,7 @@ import {
   isDisplayableQuote,
   resolveGuestQuoteStatusLabel,
 } from './guestThreadHelpers.js';
+import { scrollContainerToBottom } from './threadScroll.js';
 import './MsgThread.css';
 import { parseClientIntakeMarker, parseClientIntakeResponseMarker, stripClientIntakeMarkers } from '../helperProfile/chat/messengerIntakes.js';
 import '../helperProfile/chat/MessengerDock.css';
@@ -144,7 +146,9 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
   }, [loadMessages]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView?.({ behavior: 'smooth' });
+    // Container-scoped: scrollIntoView here dragged the whole page down on
+    // every send and uncovered the site footer (live check 2026-12-24).
+    scrollContainerToBottom(bottomRef.current, 'smooth');
   }, [messages.length]);
 
   // Live updates when guest sends (provider socket)
@@ -176,11 +180,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
           incoming?.messageId ||
           `live-${Date.now()}`,
       );
-      setMessages((prev) => {
-        if (prev.some((m) => String(m.id) === id)) return prev;
-        return [
-          ...prev,
-          {
+      setMessages((prev) => appendGuestMessage(prev, {
             id,
             sender_type: senderType,
             sender_name: incoming?.senderName || incoming?.message?.sender_name || '',
@@ -199,9 +199,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
               || incoming?.quoteId
               || undefined,
             created_at: incoming?.message?.created_at || new Date().toISOString(),
-          },
-        ];
-      });
+      }));
       if (senderType === 'guest' && document.visibilityState === 'visible' && document.hasFocus()) {
         api.post(`/messages/guest-inquiries/${inquiryUuid}/mark-read`)
           .then(() => notifyMessagesRead(`guest-${inquiryUuid}`))
@@ -250,7 +248,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
         message: text,
         clientMessageId,
       });
-      setMessages((prev) => [...prev, data]);
+      setMessages((prev) => appendGuestMessage(prev, data));
       setDraft('');
       pendingMessageIdRef.current = null;
     } catch (err) {

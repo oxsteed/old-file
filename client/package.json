@@ -73,7 +73,7 @@
     "test:home-mode": "node --test scripts/homeModeRouting.test.mjs",
     "test:home-mode-browser": "node --test scripts/homeModeRouting.browser-check.cjs",
     "test:navbar-navigation-browser": "node --test scripts/navbarNavigation.browser-check.cjs",
-    "test:messenger-shell": "node --test scripts/messengerShell.test.mjs scripts/msgListTriage.test.mjs src/components/messaging/messengerShellFlags.test.mjs",
+    "test:messenger-shell": "node --test scripts/messengerShell.test.mjs scripts/msgListTriage.test.mjs src/components/messaging/messengerShellFlags.test.mjs src/components/messaging/guestThreadHelpers.test.mjs src/components/messaging/threadScroll.test.mjs",
     "test:msg-notify": "node --test src/utils/msgNotify.test.mjs",
     "test:messenger-client-fixes": "node --test scripts/messengerClientFixes.test.mjs",
     "test:theme-contrast": "node --test scripts/themeContrast.test.mjs",

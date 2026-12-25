@@ -35,6 +35,7 @@ import {
   pickPayableQuote,
   resolveVerifiedCounterpart,
 } from './msgThreadHelpers';
+import { scrollContainerToElement } from './threadScroll.js';
 import './MsgThread.css';import MessageAttachments from './MessageAttachments';
 import SharedFilesPanel from './SharedFilesPanel';
 
@@ -334,8 +335,7 @@ export default function ConversationThread({
   const scrollToThreadMessage = (messageId) => {
     const element = document.getElementById(`msg-${messageId}`);
     if (!element) return false;
-    element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    return true;
+    return scrollContainerToElement(element, 'smooth');
   };
 
   const jumpToThreadMessage = (messageId) => {
@@ -406,7 +406,8 @@ export default function ConversationThread({
   const scrollToUnpaidPayment = () => {
     const id = money.data?.unpaidPaymentRequest?.id;
     if (!id) return;
-    document.getElementById(`msg-payreq-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const el = document.getElementById(`msg-payreq-${id}`);
+    if (el) scrollContainerToElement(el, 'smooth');
   };
 
   // Slice C (msg 25): keep the viewer's own live location shares updating
@@ -684,7 +685,7 @@ export default function ConversationThread({
     if (!messageId || typeof document === 'undefined') return false;
     const el = document.getElementById(messageDomId(messageId));
     if (!el) return false;
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (!scrollContainerToElement(el, 'smooth')) return false;
     setHighlightId(messageId);
     if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
     highlightTimerRef.current = setTimeout(() => setHighlightId(null), 2600);
