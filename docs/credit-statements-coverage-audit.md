@@ -39,7 +39,9 @@ report link.
 - `npm run verify:statement-history -- --from YYYY-MM --to YYYY-MM` is the
   read-only operator audit for historical issuance. It checks every period and
   product for a completed issuance run, complete non-skipped jobs, and a
-  resolved immutable archive document. It never retries jobs or changes data.
+  resolved immutable archive document. The canonical command ships in
+  `server/scripts/` so it can run inside the deployed image. It never retries
+  jobs or changes data.
 
 ## Verification status
 
