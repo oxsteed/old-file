@@ -8,7 +8,6 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import {
   Archive,
-  Bell,
   CheckCheck,
   ChevronDown,
   FileText,
@@ -43,7 +42,6 @@ import useMoneyContext from './useMoneyContext';
 import './MsgMoney.css';
 import PresenceDot from './PresenceDot';
 import MessageToast, { playMessageAlertSound } from './MessageToast';
-import NotificationSettingsPanel from './NotificationSettingsPanel';
 import { usePresence } from './usePresence';
 import { SuggestDropdown } from '../SuggestDropdown';
 import QuoteHistoryPanel from './QuoteHistoryPanel';
@@ -178,7 +176,6 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const { prefs: displayPrefs, savePrefs: saveDisplayPrefs, loadError: displayPrefsError, retry: retryDisplayPrefs } = useMessageDisplayPrefs();
   const [showWorkspaceSettings, setShowWorkspaceSettings] = useState(false);  // Slice H (items 79, 80): mark-all-read + new-message toasts.
   const [messageToasts, setMessageToasts] = useState([]);
-  const [showInboxNotify, setShowInboxNotify] = useState(false);
   const [businessFilter, setBusinessFilter] = useState('all');
   const [managedBusinesses, setManagedBusinesses] = useState([]);
   const [starting, setStarting] = useState(false);
@@ -1224,6 +1221,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           <MessageSettingsPanel
             open={showWorkspaceSettings}
             onClose={() => setShowWorkspaceSettings(false)}
+            showInboxNotifications
             displayPrefs={displayPrefs}
             onDisplayPrefsChange={saveDisplayPrefs}
             displayPrefsError={displayPrefsError}
@@ -1231,9 +1229,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           />
         )}
 
-        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}${embedded && !showStandaloneEmpty && conversations.length > 0 ? ' has-avatar-rail' : ''}${embedded && focusMode && hasThread ? ' is-focus-mode' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen ? ' has-context-panel' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen && contextPanelCollapsed ? ' messages-workspace--panel-collapsed' : ''}`}>        {showInboxNotify && (
-          <NotificationSettingsPanel mode="inbox" onClose={() => setShowInboxNotify(false)} />
-        )}
+        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}${embedded && !showStandaloneEmpty && conversations.length > 0 ? ' has-avatar-rail' : ''}${embedded && focusMode && hasThread ? ' is-focus-mode' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen ? ' has-context-panel' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen && contextPanelCollapsed ? ' messages-workspace--panel-collapsed' : ''}`}>
 
           {showStandaloneEmpty ? (
             loadError ? (
@@ -1487,9 +1483,6 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                       </button>
                       {openSection === 'settings' && (
                         <div className="msg-list-settings-actions">
-                          <button type="button" aria-pressed={showInboxNotify} onClick={() => setShowInboxNotify((value) => !value)} data-track="ui.ff5a46a66a.8b">
-                            <Bell size={14} aria-hidden /> {t('msgNotify.notifications')}
-                          </button>
                           <button type="button" aria-pressed={showWorkspaceSettings} onClick={() => setShowWorkspaceSettings((value) => !value)} data-track="ui.ff5a46a66a.16">
                             <Settings size={14} aria-hidden /> {t('msgA11y.settingsButton')}
                           </button>

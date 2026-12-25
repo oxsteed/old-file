@@ -25,7 +25,7 @@ const TIMEZONES = [
 //   only / None) plus the 1-hour email digest toggle.
 // - mode="inbox": message-page sound toggle, do-not-disturb schedule with
 //   away auto-reply, and the provider away auto-reply.
-export default function NotificationSettingsPanel({ mode = 'conversation', conversationId = null, onClose }) {
+export default function NotificationSettingsPanel({ mode = 'conversation', conversationId = null, onClose, embedded = false }) {
   const { t } = useTranslation();
   const isConversation = mode === 'conversation';
 
@@ -124,18 +124,20 @@ export default function NotificationSettingsPanel({ mode = 'conversation', conve
   };
 
   return (
-    <section className="msg-notify-panel" aria-label={t('msgNotify.notifications')}>
-      <header className="msg-notify-panel-head">
-        <h2>
-          <Bell size={16} aria-hidden />
-          {isConversation ? t('msgNotify.conversationNotifications') : t('msgNotify.inboxSettings')}
-        </h2>
-        {onClose ? (
-          <button type="button" onClick={onClose} aria-label={t('msgNotify.dismiss')} data-track="ui.453a852546.1">
-            <X size={16} aria-hidden />
-          </button>
-        ) : null}
-      </header>
+    <section className={`msg-notify-panel${embedded ? ' msg-notify-panel--embedded' : ''}`} aria-label={t('msgNotify.notifications')}>
+      {!embedded && (
+        <header className="msg-notify-panel-head">
+          <h2>
+            <Bell size={16} aria-hidden />
+            {isConversation ? t('msgNotify.conversationNotifications') : t('msgNotify.inboxSettings')}
+          </h2>
+          {onClose ? (
+            <button type="button" onClick={onClose} aria-label={t('msgNotify.dismiss')} data-track="ui.453a852546.1">
+              <X size={16} aria-hidden />
+            </button>
+          ) : null}
+        </header>
+      )}
 
       {loadError ? <SectionLoadError compact onRetry={() => { setLoaded(false); setRetry((n) => n + 1); }} /> : null}
       {!loaded ? (
