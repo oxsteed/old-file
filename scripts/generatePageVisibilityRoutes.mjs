@@ -148,6 +148,7 @@ export const SECTION_NAMES = {
   settings: 'Settings',
   'shared-cart': 'Shared Cart',
   statements: 'Statements',
+  'tax-reports': 'Tax Reports',
   support: 'Support',
   templates: 'Templates',
   terms: 'Terms',

@@ -1590,6 +1590,11 @@
     "title": "Report an Issue"
   },
   {
+    "path": "/tax-reports",
+    "section": "tax-reports",
+    "title": "Tax Reports"
+  },
+  {
     "path": "/templates",
     "section": "templates",
     "title": "Templates"
