@@ -18,7 +18,7 @@
 // once a step executes, the next sweep computes the following step
 // from the new last row, so a step can never fire twice.
 //
-// Follows the supportTicketSlaJob shape: fenced job lock, batched
+// Follows the supportCaseSlaJob shape: fenced job lock, batched
 // sweep, exported runner for tests.
 'use strict';
 

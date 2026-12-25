@@ -363,6 +363,7 @@ function DirectQuoteRequestForm({ draftScope }) {
     : '';
   const [profile, setProfile] = useState(() => localizedDefaultProfile(t));
   const [loading, setLoading] = useState(false);
+  const submitting = useRef(false);
   const [uploading, setUploading] = useState(false);
   const [catalogServiceSearch, setCatalogServiceSearch] = useState('');
   const { draft, current: draftRef, update: updateDraft, clear: clearDraft } = useDirectQuoteDraft(draftScope, () => ({
@@ -525,6 +526,7 @@ function DirectQuoteRequestForm({ draftScope }) {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (submitting.current) return;
     if (!canSubmit) {
       toast.error(t('directPortal.request.errors.requiredFields'));
       return;
@@ -548,6 +550,7 @@ function DirectQuoteRequestForm({ draftScope }) {
       }
     }
 
+    submitting.current = true;
     setLoading(true);
     try {
       const payload = {
@@ -599,6 +602,7 @@ function DirectQuoteRequestForm({ draftScope }) {
     } catch (error) {
       toast.error(error?.response?.data?.error || t('directPortal.request.errors.submit'));
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   };

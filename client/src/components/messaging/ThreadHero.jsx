@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { ArrowRight, Wrench } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import BookingTimeline from './BookingTimeline';
 import {
@@ -7,6 +9,7 @@ import {
   deriveHelperHero,
   deriveNoJobHero,
   hasJobContext,
+  latestQuote,
   formatOrderTotal,
   isBookingToday,
   relativeDayKey,
@@ -43,6 +46,7 @@ function formatHeroDate(value, locale) {
  * conversation; nothing is invented.
  */
 export default function ThreadHero({
+  inbox = false,
   persona,
   money,
   headerPay,
@@ -283,6 +287,38 @@ export default function ThreadHero({
   const timePart = booking?.start
     ? `${formatTimeOfDay(booking.start)}${booking.end ? `–${formatTimeOfDay(booking.end)}` : ''}`
     : '';
+  if (inbox) {
+    const start = booking?.start && new Date(`2000-01-01T${booking.start}`);
+    const localTime = start && !Number.isNaN(+start) ? start.toLocaleTimeString(locale, { timeStyle: 'short' }) : timePart;
+    const quote = latestQuote(money);
+    const summary = [
+      [datePart, localTime].filter(Boolean).join(', '),
+      quote && t('msgShell.inbox.estimate', { amount: formatOrderTotal(quote.totalCents, quote.currency, locale) }),
+      hero.stage && t('msgShell.inbox.status', { status: t(`msgMoney.timeline.${hero.stage}`) }),
+    ].filter(Boolean);
+    return (
+      <details className="inbox-booking">
+        <summary>
+          <Wrench size={17} aria-hidden />
+          <span><strong>{money.job && (hero.title || jobTitle)
+            ? t('msgShell.inbox.job', { title: hero.title || jobTitle })
+            : hero.title || jobTitle || t('msgMoney.panel.booking')}</strong>
+            {summary.length > 0 && <small>{summary.join(' · ')}</small>}
+          </span>
+          <span>{t('msgShell.inbox.viewBooking')} <ArrowRight size={14} aria-hidden /></span>
+        </summary>
+        <div>
+          {booking?.serviceLocation && <p>{booking.serviceLocation}</p>}
+          {hero.stage && <BookingTimeline stage={hero.stage} />}
+          <div className="inbox-booking-actions">
+            {money.job?.id && <Link to={`/jobs/${money.job.id}`}>{t('jobsDir.viewJob')}</Link>}
+            {hero.canReschedule && <button type="button" onClick={() => onReschedule?.(hero.rescheduleBooking)} data-track-private>{t('msgShell.inbox.modify')}</button>}
+            {hero.canPay && <button type="button" className="inbox-pay" onClick={onPay} data-track-private>{t('msgShell.inbox.pay')}</button>}
+          </div>
+        </div>
+      </details>
+    );
+  }
   const arrivalParts = [datePart, timePart, booking?.serviceLocation || ''].filter(Boolean);
   return (
     <section className="msg-thread-hero" aria-label={t('msgMoney.hero.customerKicker')}>

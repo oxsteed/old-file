@@ -438,6 +438,11 @@ export function matchesListFilter(conv, filter, { userId, newInbound } = {}) {
   if (filter === 'unread') return rowHasUnread(conv, newInbound);
   if (filter === 'needs-reply') return isNeedsReply(conv, userId, newInbound);
   if (filter === 'bookings') return isBookingConversation(conv);
+  if (filter === 'active-jobs') {
+    return isBookingConversation(conv)
+      && !['completed', 'cancelled', 'canceled', 'closed'].includes(conv.booking_status)
+      && !['completed', 'cancelled', 'canceled', 'closed'].includes(conv.job_status);
+  }
   if (filter === 'guests') return isGuestLead(conv);
   return true;
 }

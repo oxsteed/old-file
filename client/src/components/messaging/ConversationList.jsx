@@ -10,7 +10,7 @@ import {
   Star,
   VolumeX,
 } from 'lucide-react';
-import { formatInboxTime } from '../../utils/inboxTimeFormat';
+import { formatInboxTime, formatRelativeInboxTime } from '../../utils/inboxTimeFormat';
 import { conversationSide, isGuestConversation } from '../../utils/inboxRole';
 import {
   conversationDisplayName,
@@ -51,6 +51,7 @@ import SkeletonRows from './SkeletonRows';
  */
 export default function ConversationList({
   items = [],
+  inbox = false,
   selectedId = null,
   onSelect,
   loading = false,
@@ -133,11 +134,13 @@ export default function ConversationList({
     : new Set(Array.isArray(selectedIds) ? selectedIds.map(String) : []);
   const selectedCount = selectedSet.size;
   const hasRowActions = Boolean(onTogglePin || onToggleMute || onToggleStar || onMarkRead || onArchive);
-  const sections = persona
-    ? groupPersonaConversations(visibleItems, persona, { userId, newInbound })
-    : showGroups && !renderItem
-      ? groupListConversations(visibleItems)
-      : [{ key: 'all', items: visibleItems }];
+  const sections = inbox && persona === 'customer'
+    ? [{ key: 'all', items: visibleItems }]
+    : persona
+      ? groupPersonaConversations(visibleItems, persona, { userId, newInbound })
+      : showGroups && !renderItem
+        ? groupListConversations(visibleItems)
+        : [{ key: 'all', items: visibleItems }];
 
   const handleRowClick = (conv) => {
     const id = String(conv.id);
@@ -306,7 +309,8 @@ export default function ConversationList({
     );
     const rowPreview = conversationRowPreview(conv, draftPreview);
     const preview = rowPreview.text || t('messages.noMessages');
-    const time = formatInboxTime(conv.last_message_at || conv.created_at);
+    const timestamp = conv.last_message_at || conv.created_at;
+    const time = inbox ? formatRelativeInboxTime(timestamp, i18n.language) : formatInboxTime(timestamp);
     const isGuestRow = isGuestConversation(conv);
     const bookingStatus = resolveBookingStatus(conv);
     const unreadCount = rowUnreadCount(conv, newInbound);
@@ -370,14 +374,17 @@ export default function ConversationList({
                   {t(`msgList.booking.${bookingStatus}`)}
                 </span>
               ) : null}
-              <span>{conv.job_title}</span>
+              <span className="msg-job-name">
+                {conv.job_title}
+                {inbox && conv.job_id && <span> · #{String(conv.job_id).split('-')[0]}</span>}
+              </span>
               {conv.quote_amount_cents != null && (
                 <span className="msg-list-job-amount">
                   {formatCents(conv.quote_amount_cents, i18n.language || 'en')}
                 </span>
               )}
             </p>
-          ) : persona === 'customer' ? (
+          ) : persona === 'customer' && !inbox ? (
             <p className="messages-job">
               <span className="msg-list-job-chip is-none">{t('msgList.noJobYet')}</span>
             </p>
@@ -499,7 +506,7 @@ export default function ConversationList({
           onJumpToMessage={handleJumpToMessage}
         />
       ) : null}
-      {onSelectModeChange && (
+      {onSelectModeChange && (selectMode || !hideSelectToggle) && (
         <div className="msg-list-toolbar">
           {selectMode ? (
             <>

@@ -205,14 +205,14 @@ const BACKFILL = {
   },
   support: {
     keyType: "uuid",
-    sql: `SELECT id::text AS k FROM support_tickets WHERE ($1::uuid IS NULL OR id > $1::uuid) ORDER BY id LIMIT $2`,
+    sql: `SELECT id::text AS k FROM support_conversations WHERE ($1::uuid IS NULL OR id > $1::uuid) ORDER BY id LIMIT $2`,
     insert: `INSERT INTO customer_event_inbox (customer_id, occurred_at, source, event_type, actor_type, actor_id, entity_type, entity_id, changes, dedupe_key)
-      SELECT t.user_id, COALESCE(t.updated_at, t.created_at, NOW()), 'support', 'support_ticket.' || COALESCE(t.status, 'unknown'), 'system', NULL,
+      SELECT t.customer_id, COALESCE(t.updated_at, t.created_at, NOW()), 'support', 'support_ticket.' || COALESCE(t.status, 'unknown'), 'system', NULL,
         'support_ticket', t.id::text, jsonb_build_object('status', jsonb_build_object('to', t.status), 'backfilled', true),
         'support_ticket:' || t.id || ':' || COALESCE(t.status, '')
-      FROM support_tickets t WHERE t.id = ANY($1::uuid[]) AND t.user_id IS NOT NULL
-        AND NOT EXISTS (SELECT 1 FROM customer_events e WHERE e.customer_id = t.user_id AND e.entity_type = 'support_ticket' AND e.entity_id = t.id::text)
-        AND NOT EXISTS (SELECT 1 FROM customer_event_inbox i WHERE i.customer_id = t.user_id AND i.entity_type = 'support_ticket' AND i.entity_id = t.id::text)`,
+      FROM support_conversations t WHERE t.id = ANY($1::uuid[]) AND t.customer_id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM customer_events e WHERE e.customer_id = t.customer_id AND e.entity_type = 'support_ticket' AND e.entity_id = t.id::text)
+        AND NOT EXISTS (SELECT 1 FROM customer_event_inbox i WHERE i.customer_id = t.customer_id AND i.entity_type = 'support_ticket' AND i.entity_id = t.id::text)`,
   },
   food_order: {
     keyType: "bigint",

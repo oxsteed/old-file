@@ -762,12 +762,21 @@ exports.getConversation = async (req, res) => {
       return sendError(res, 403, 'Access denied');
     }
 
-    // Get messages (excluding soft-deleted messages, only active within 180-day window)
+    // Get the case's messages (excluding redacted ones). One Case:
+    // the thread lives in support_conversation_messages; sender_type
+    // and sender_name are derived the way the case surfaces derive
+    // them (agent flag + the sender's user record).
     const messagesQuery = `
-      SELECT id, sender_type, sender_id, sender_name, content, message_type, created_at, expires_at
-      FROM support_messages
-      WHERE ticket_id = $1 AND deleted_at IS NULL
-      ORDER BY created_at ASC
+      SELECT m.id,
+             CASE WHEN m.is_agent THEN 'agent' ELSE 'customer' END AS sender_type,
+             m.sender_id,
+             COALESCE(NULLIF(trim(concat_ws(' ', u.first_name, u.last_name)), ''), sc.guest_name) AS sender_name,
+             m.content, m.message_type, m.created_at, NULL::timestamptz AS expires_at
+      FROM support_conversation_messages m
+      JOIN support_conversations sc ON sc.id = m.conversation_id
+      LEFT JOIN users u ON u.id = m.sender_id
+      WHERE m.conversation_id = $1 AND m.redacted_at IS NULL
+      ORDER BY m.created_at ASC
     `;
     const messagesResult = await pool.query(messagesQuery, [ticketId]);
 

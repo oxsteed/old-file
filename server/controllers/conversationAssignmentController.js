@@ -131,9 +131,6 @@ async function claimConversation(req, res) {
       return assignResult.rows[0];
     }, 'support_conversation_claim');
 
-    // Case seam: claiming the conversation also claims the linked
-    // support ticket so the SLA sweeper stops breaching a handled case.
-    await require('../services/supportCaseSyncService').mirrorConversationClaim(pool, conversationId, req.user.id);
     logger.info('Conversation claimed by agent', {
       conversationId,
       agentId: agent.id

@@ -223,14 +223,14 @@ exports.getDashboardStats = async (req, res) => {
 
     // Probe optional tables/columns in one batched query — never throws
     const schemaProbe = await probeSchema(
-      ['jobs', 'subscriptions', 'platform_ledger', 'helper_profiles', 'support_tickets', 'payouts', 'content_reports', 'disputes', 'payments', 'plans'],
+      ['jobs', 'subscriptions', 'platform_ledger', 'helper_profiles', 'support_conversations', 'payouts', 'content_reports', 'disputes', 'payments', 'plans'],
       [['users', 'is_suspended']]
     );
     const hasJobs = schemaProbe.tables.has('jobs');
     const hasSubs = schemaProbe.tables.has('subscriptions');
     const hasLedger = schemaProbe.tables.has('platform_ledger');
     const hasHP = schemaProbe.tables.has('helper_profiles');
-    const hasST = schemaProbe.tables.has('support_tickets');
+    const hasST = schemaProbe.tables.has('support_conversations');
     const hasPayouts = schemaProbe.tables.has('payouts');
     const hasMig154 = schemaProbe.columns.has('users.is_suspended');
     const hasContentReports = schemaProbe.tables.has('content_reports');
@@ -372,7 +372,7 @@ exports.getDashboardStats = async (req, res) => {
     if (hasST) {
       try {
         const { rows } = await db.query(
-          `SELECT COUNT(*) AS cnt FROM support_tickets WHERE status NOT IN ('resolved','closed')`
+          `SELECT COUNT(*) AS cnt FROM support_conversations WHERE status NOT IN ('resolved','closed')`
         );
         open_support_tickets = safeInt(rows[0]?.cnt);
       } catch (_) {}
@@ -521,7 +521,7 @@ exports.getDashboardActivity = async (req, res) => {
 
     const [hasJobs, hasST, hasHP, hasMig154] = await Promise.all([
       tableExists('jobs'),
-      tableExists('support_tickets'),
+      tableExists('support_conversations'),
       tableExists('helper_profiles'),
       columnExists('users', 'is_suspended'),
     ]);
@@ -560,7 +560,7 @@ exports.getDashboardActivity = async (req, res) => {
         const { rows } = await db.query(
           `SELECT 'support_ticket' AS type, t.id AS entity_id,
                   t.subject AS label, t.status, t.created_at AS occurred_at
-           FROM support_tickets t
+           FROM support_conversations t
            ORDER BY t.created_at DESC LIMIT $1`,
           [limit]
         );
@@ -3123,7 +3123,7 @@ exports.exportData = async (req, res) => {
       reviews: await tableExists('reviews') ? { sql: 'SELECT r.id, r.reviewer_id, r.reviewee_id, r.rating, r.comment, r.is_public, r.created_at FROM reviews r ORDER BY r.created_at DESC LIMIT 10000', params: [] } : null,
       businesses: await tableExists('businesses') ? { sql: `SELECT b.id, b.user_id, b.business_name, b.business_type, b.is_active, b.created_at FROM businesses b ORDER BY b.created_at DESC LIMIT ${exportLimit}`, params: [] } : null,
       disputes: await tableExists('disputes') ? { sql: `SELECT d.id, d.job_id, d.opened_by, d.status, d.reason, d.resolution, d.created_at FROM disputes d ORDER BY d.created_at DESC LIMIT ${exportLimit}`, params: [] } : null,
-      support_tickets: await tableExists('support_tickets') ? { sql: `SELECT t.id, t.user_id, t.subject, t.status, t.priority, t.created_at FROM support_tickets t ORDER BY t.created_at DESC LIMIT ${exportLimit}`, params: [] } : null,
+      support_tickets: await tableExists('support_conversations') ? { sql: `SELECT t.id, t.customer_id AS user_id, t.subject, t.status, t.priority, t.created_at FROM support_conversations t ORDER BY t.created_at DESC LIMIT ${exportLimit}`, params: [] } : null,
     };
     if (!queries[type]) return res.status(400).json({ error: 'Invalid or unavailable export type.' });
     const { rows } = await db.query(queries[type].sql, queries[type].params);
@@ -5318,14 +5318,14 @@ exports.updateUserProfile = async (req, res) => {
 exports.getUserSupportTickets = async (req, res) => {
   try {
     const { userId } = req.params;
-    const hasTable   = await tableExists('support_tickets');
+    const hasTable   = await tableExists('support_conversations');
     if (!hasTable) return res.json({ tickets: [] });
 
     const { rows } = await db.query(
-      `SELECT id, ticket_number, title, status, priority, category,
+      `SELECT id, case_number AS ticket_number, subject AS title, status, priority, category,
               created_at, updated_at, resolved_at
-       FROM support_tickets
-       WHERE user_id = $1
+       FROM support_conversations
+       WHERE customer_id = $1
        ORDER BY created_at DESC
        LIMIT 50`,
       [userId]

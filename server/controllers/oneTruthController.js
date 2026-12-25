@@ -697,10 +697,10 @@ async function attachOperationalCounts(client, users) {
 
   await addGroupedCount(
     'support_tickets',
-    `SELECT user_id, COUNT(*)::int AS count
-     FROM support_tickets
-     WHERE user_id = ANY($1)
-     GROUP BY user_id`,
+    `SELECT customer_id AS user_id, COUNT(*)::int AS count
+     FROM support_conversations
+     WHERE customer_id = ANY($1)
+     GROUP BY customer_id`,
     'supportTickets'
   );
 
@@ -1551,7 +1551,7 @@ exports.getStats = async (req, res) => {
       };
     }
 
-    if ((await client.query(tableExistsQuery('support_tickets'), ['support_tickets'])).rows[0]?.exists) {
+    if ((await client.query(tableExistsQuery('support_conversations'), ['support_conversations'])).rows[0]?.exists) {
       const supportScope = buildEntityScopeClause(scope, {
         country: 'u.country',
         state: 'u.state',
@@ -1562,13 +1562,13 @@ exports.getStats = async (req, res) => {
       const supportWhereParts = [`1 = 1`];
       const supportParams = [...supportScope.params];
       if (supportScope.clause) supportWhereParts.push(`(${supportScope.clause})`);
-      withAnalystScope(supportWhereParts, supportParams, 'st.user_id', analystIds);
+      withAnalystScope(supportWhereParts, supportParams, 'st.customer_id', analystIds);
       const { rows } = await client.query(
         `SELECT COUNT(*)::int AS total_tickets,
-                COUNT(*) FILTER (WHERE st.status IN ('open', 'assigned', 'in_progress', 'waiting_user'))::int AS open_tickets,
+                COUNT(*) FILTER (WHERE st.status IN ('open', 'in_progress', 'waiting_for_customer'))::int AS open_tickets,
                 COUNT(*) FILTER (WHERE st.priority IN ('high', 'urgent'))::int AS escalated_tickets
-         FROM support_tickets st
-         LEFT JOIN users u ON u.id = st.user_id
+         FROM support_conversations st
+         LEFT JOIN users u ON u.id = st.customer_id
          WHERE ${supportWhereParts.join(' AND ')}`,
         supportParams
       );

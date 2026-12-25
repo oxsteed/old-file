@@ -9,19 +9,19 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1681,
-   "columns": 20789,
-   "jsonbColumns": 551,
+   "tables": 1678,
+   "columns": 20744,
+   "jsonbColumns": 549,
    "byClass": {
-    "O1": 14852,
+    "O1": 14820,
     "S1": 332,
-    "S3": 4507,
-    "S2": 1098
+    "S3": 4499,
+    "S2": 1093
    },
    "byProtection": {
-    "plaintext-justified": 14852,
+    "plaintext-justified": 14820,
     "encrypted": 47,
-    "plaintext-debt": 5625,
+    "plaintext-debt": 5612,
     "hashed": 262,
     "never-stored": 3
    }
@@ -5262,11 +5262,6 @@
   "public.support_follow_up_reminders.created_by",
   "public.support_follow_up_reminders.note",
   "public.support_guest_verifications.email",
-  "public.support_messages.content",
-  "public.support_messages.message_type",
-  "public.support_messages.metadata",
-  "public.support_messages.sender_email",
-  "public.support_messages.sender_name",
   "public.support_queue.priority",
   "public.support_queue.reason_removed",
   "public.support_queue.required_skills",
@@ -5276,14 +5271,6 @@
   "public.support_sla_targets.priority",
   "public.support_teams.description",
   "public.support_teams.team_name",
-  "public.support_tickets.assigned_to",
-  "public.support_tickets.category",
-  "public.support_tickets.email",
-  "public.support_tickets.metadata",
-  "public.support_tickets.name",
-  "public.support_tickets.priority",
-  "public.support_tickets.source",
-  "public.support_tickets.subject",
   "public.team_job_roles.base_role",
   "public.team_job_roles.code",
   "public.team_job_roles.description",
@@ -107627,6 +107614,16 @@
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
+   "franchise_application_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "franchise_location_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
    "guest_access_token_hash": [
     "S1",
     "hashed",
@@ -107800,11 +107797,6 @@
     "S2",
     "plaintext-debt",
     "phase-messages/phase2-personal: user-authored content, field-encrypt"
-   ],
-   "support_ticket_id": [
-    "O1",
-    "plaintext-justified",
-    "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
    "updated_at": [
     "O1",
@@ -108034,92 +108026,6 @@
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
    "id": [
-    "O1",
-    "plaintext-justified",
-    "Row identifier or foreign key needed for joins and references; carries no user content."
-   ]
-  },
-  "public.support_messages": {
-   "client_message_id": [
-    "O1",
-    "plaintext-justified",
-    "Row identifier or foreign key needed for joins and references; carries no user content."
-   ],
-   "content": [
-    "S2",
-    "plaintext-debt",
-    "phase-messages/phase2-personal: user-authored content, field-encrypt"
-   ],
-   "created_at": [
-    "O1",
-    "plaintext-justified",
-    "Operational timestamp needed for ordering, expiry, and audit sequencing."
-   ],
-   "deleted_at": [
-    "O1",
-    "plaintext-justified",
-    "Operational timestamp needed for ordering, expiry, and audit sequencing."
-   ],
-   "expires_at": [
-    "O1",
-    "plaintext-justified",
-    "Operational timestamp needed for ordering, expiry, and audit sequencing."
-   ],
-   "id": [
-    "O1",
-    "plaintext-justified",
-    "Row identifier or foreign key needed for joins and references; carries no user content."
-   ],
-   "is_from_admin": [
-    "O1",
-    "plaintext-justified",
-    "Boolean operational flag needed for workflow gating."
-   ],
-   "is_internal": [
-    "O1",
-    "plaintext-justified",
-    "Boolean operational flag needed for workflow gating."
-   ],
-   "message_type": [
-    "S2",
-    "plaintext-debt",
-    "phase-messages/phase2-personal: user-authored content, field-encrypt"
-   ],
-   "metadata": [
-    "S3",
-    "plaintext-debt",
-    "phase-jsonb: key-path classification pending; per-value encrypt S2/S3 keys, strict write gate",
-    {
-     "jsonb": true,
-     "keyPathStatus": "unclassified-pending-jsonb-phase"
-    }
-   ],
-   "sender_email": [
-    "S2",
-    "plaintext-debt",
-    "phase2-contact: field-encrypt per spec section 6"
-   ],
-   "sender_id": [
-    "O1",
-    "plaintext-justified",
-    "Row identifier or foreign key needed for joins and references; carries no user content."
-   ],
-   "sender_language": [
-    "O1",
-    "plaintext-justified",
-    "Currency/locale/country code needed for formatting and jurisdiction rules."
-   ],
-   "sender_name": [
-    "S3",
-    "plaintext-debt",
-    "phase2-personal: field-encrypt, blind index for search"
-   ],
-   "sender_type": [
-    "O1",
-    "plaintext-justified",
-    "Workflow status/enum needed for state machines and filtering; not user content."
-   ],
-   "ticket_id": [
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
@@ -108356,164 +108262,6 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
-   ]
-  },
-  "public.support_ticket_events": {
-   "actor_id": [
-    "O1",
-    "plaintext-justified",
-    "Row identifier or foreign key needed for joins and references; carries no user content."
-   ],
-   "after_status": [
-    "O1",
-    "plaintext-justified",
-    "Workflow status/enum needed for state machines and filtering; not user content."
-   ],
-   "before_status": [
-    "O1",
-    "plaintext-justified",
-    "Workflow status/enum needed for state machines and filtering; not user content."
-   ],
-   "created_at": [
-    "O1",
-    "plaintext-justified",
-    "Operational timestamp needed for ordering, expiry, and audit sequencing."
-   ],
-   "event_type": [
-    "O1",
-    "plaintext-justified",
-    "Workflow status/enum needed for state machines and filtering; not user content."
-   ],
-   "id": [
-    "O1",
-    "plaintext-justified",
-    "Row identifier or foreign key needed for joins and references; carries no user content."
-   ],
-   "ticket_id": [
-    "O1",
-    "plaintext-justified",
-    "Row identifier or foreign key needed for joins and references; carries no user content."
-   ]
-  },
-  "public.support_tickets": {
-   "assigned_at": [
-    "O1",
-    "plaintext-justified",
-    "Operational timestamp needed for ordering, expiry, and audit sequencing."
-   ],
-   "assigned_to": [
-    "S3",
-    "plaintext-debt",
-    "phase2-personal: default-deny classification; encrypt or justify in overrides"
-   ],
-   "category": [
-    "S3",
-    "plaintext-debt",
-    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
-   ],
-   "client_request_id": [
-    "O1",
-    "plaintext-justified",
-    "Row identifier or foreign key needed for joins and references; carries no user content."
-   ],
-   "closed_at": [
-    "O1",
-    "plaintext-justified",
-    "Operational timestamp needed for ordering, expiry, and audit sequencing."
-   ],
-   "created_at": [
-    "O1",
-    "plaintext-justified",
-    "Operational timestamp needed for ordering, expiry, and audit sequencing."
-   ],
-   "email": [
-    "S2",
-    "plaintext-debt",
-    "phase2-contact: field-encrypt per spec section 6"
-   ],
-   "escalated_at": [
-    "O1",
-    "plaintext-justified",
-    "Operational timestamp needed for ordering, expiry, and audit sequencing."
-   ],
-   "first_response_at": [
-    "O1",
-    "plaintext-justified",
-    "Operational timestamp needed for ordering, expiry, and audit sequencing."
-   ],
-   "franchise_application_id": [
-    "O1",
-    "plaintext-justified",
-    "Row identifier or foreign key needed for joins and references; carries no user content."
-   ],
-   "franchise_location_id": [
-    "O1",
-    "plaintext-justified",
-    "Row identifier or foreign key needed for joins and references; carries no user content."
-   ],
-   "id": [
-    "O1",
-    "plaintext-justified",
-    "Row identifier or foreign key needed for joins and references; carries no user content."
-   ],
-   "metadata": [
-    "S3",
-    "plaintext-debt",
-    "phase-jsonb: key-path classification pending; per-value encrypt S2/S3 keys, strict write gate",
-    {
-     "jsonb": true,
-     "keyPathStatus": "unclassified-pending-jsonb-phase"
-    }
-   ],
-   "name": [
-    "S3",
-    "plaintext-debt",
-    "phase2-personal: field-encrypt unless proven public-by-design"
-   ],
-   "priority": [
-    "S3",
-    "plaintext-debt",
-    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
-   ],
-   "resolved_at": [
-    "O1",
-    "plaintext-justified",
-    "Operational timestamp needed for ordering, expiry, and audit sequencing."
-   ],
-   "sla_due_at": [
-    "O1",
-    "plaintext-justified",
-    "Operational timestamp needed for ordering, expiry, and audit sequencing."
-   ],
-   "source": [
-    "S3",
-    "plaintext-debt",
-    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
-   ],
-   "status": [
-    "O1",
-    "plaintext-justified",
-    "Workflow status/enum needed for state machines and filtering; not user content."
-   ],
-   "subject": [
-    "S2",
-    "plaintext-debt",
-    "phase-messages/phase2-personal: user-authored content, field-encrypt"
-   ],
-   "ticket_number": [
-    "O1",
-    "plaintext-justified",
-    "Aggregate counter needed for limits and reporting; not user content."
-   ],
-   "updated_at": [
-    "O1",
-    "plaintext-justified",
-    "Operational timestamp needed for ordering, expiry, and audit sequencing."
-   ],
-   "user_id": [
-    "O1",
-    "plaintext-justified",
-    "Row identifier or foreign key needed for joins and references; carries no user content."
    ]
   },
   "public.team_daily_performance": {

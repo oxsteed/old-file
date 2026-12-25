@@ -20,7 +20,7 @@ jest.mock('../jobs/jobLockingService', () => ({
 }));
 jest.mock('node-cron', () => ({ schedule: jest.fn() }));
 
-const { sweepSupportTicketSla, runSupportTicketSlaJob, startSupportTicketSlaJob, cronExpression } = require('../jobs/supportTicketSlaJob');
+const { sweepSupportCaseSla, runSupportCaseSlaJob, startSupportCaseSlaJob, cronExpression } = require('../jobs/supportCaseSlaJob');
 const cron = require('node-cron');
 const { broadcastToAdmins } = require('../services/socketService');
 const { notifySupportStaff, resolveSupportStaffIds } = require('../services/supportNotificationService');
@@ -57,7 +57,7 @@ const FIRST_CASE = {
 test('sends a persistent staff notification per first-escalation breach', async () => {
   const { db } = stubDb({ first: [FIRST_CASE] });
 
-  const result = await sweepSupportTicketSla(db);
+  const result = await sweepSupportCaseSla(db);
 
   expect(result).toEqual(expect.objectContaining({ escalated: 1, reescalated: 0 }));
   expect(notifySupportStaff).toHaveBeenCalledWith(expect.objectContaining({
@@ -83,7 +83,7 @@ test('re-escalates an unclaimed case after the cadence and notifies again', asyn
   };
   const { db, calls } = stubDb({ reescalation: [stale] });
 
-  const result = await sweepSupportTicketSla(db);
+  const result = await sweepSupportCaseSla(db);
 
   expect(result).toEqual(expect.objectContaining({ escalated: 0, reescalated: 1 }));
   expect(notifySupportStaff).toHaveBeenCalledWith(expect.objectContaining({
@@ -105,7 +105,7 @@ test('stamps the round when staff resolution succeeds with nobody to notify', as
   };
   const { db } = stubDb({ reescalation: [stale] });
 
-  const result = await sweepSupportTicketSla(db);
+  const result = await sweepSupportCaseSla(db);
 
   expect(result).toEqual(expect.objectContaining({ reescalated: 1 }));
   expect(notifySupportStaff).not.toHaveBeenCalled();
@@ -122,34 +122,34 @@ test('does not stamp the round when staff resolution itself fails', async () => 
   };
   const { db, calls } = stubDb({ reescalation: [stale] });
 
-  const result = await sweepSupportTicketSla(db);
+  const result = await sweepSupportCaseSla(db);
 
   expect(result).toEqual(expect.objectContaining({ reescalated: 0 }));
   expect(calls.some((sql) => /UPDATE/i.test(sql) && /sla_last_reescalated_at/.test(sql))).toBe(false);
 });
 
-test('runSupportTicketSlaJob runs the sweep under the fenced job lock (item 29)', async () => {
+test('runSupportCaseSlaJob runs the sweep under the fenced job lock (item 29)', async () => {
   withFencedJobLock.mockImplementation(async (_name, handler) => handler());
   const { db } = stubDb({ first: [FIRST_CASE] });
 
-  const result = await runSupportTicketSlaJob(db);
+  const result = await runSupportCaseSlaJob(db);
 
-  expect(withFencedJobLock).toHaveBeenCalledWith('support-ticket-sla', expect.any(Function), 300);
+  expect(withFencedJobLock).toHaveBeenCalledWith('support-case-sla', expect.any(Function), 300);
   expect(result).toEqual(expect.objectContaining({ escalated: 1, reescalated: 0 }));
 });
 
-test('runSupportTicketSlaJob skips the sweep when another instance holds the lock', async () => {
+test('runSupportCaseSlaJob skips the sweep when another instance holds the lock', async () => {
   withFencedJobLock.mockResolvedValue({ skipped: true, lockSkipped: true });
   const { db } = stubDb({ first: [FIRST_CASE] });
 
-  const result = await runSupportTicketSlaJob(db);
+  const result = await runSupportCaseSlaJob(db);
 
   expect(result).toEqual({ escalated: 0, reescalated: 0, skipped: true });
   expect(db.query).not.toHaveBeenCalled();
 });
 
-test('startSupportTicketSlaJob pins the timezone explicitly (item 31)', () => {
-  startSupportTicketSlaJob();
+test('startSupportCaseSlaJob pins the timezone explicitly (item 31)', () => {
+  startSupportCaseSlaJob();
 
   expect(cron.schedule).toHaveBeenCalledWith(
     cronExpression,
@@ -169,7 +169,7 @@ test('a failed breach notification does not stamp the re-escalation round', asyn
   };
   const { db, calls } = stubDb({ reescalation: [stale] });
 
-  const result = await sweepSupportTicketSla(db);
+  const result = await sweepSupportCaseSla(db);
 
   // Money rule: never mark a round notified on failed delivery. The
   // case stays eligible so the next sweep retries the same round.

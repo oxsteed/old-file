@@ -485,7 +485,7 @@ describe('live support connection lifecycle', () => {
     expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({
       userId: 'customer-1',
       type: 'new_message',
-      action_url: '/support/escalation',
+      action_url: '/support',
     }));
   });
 

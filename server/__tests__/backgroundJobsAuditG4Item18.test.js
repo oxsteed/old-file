@@ -14,13 +14,15 @@
 // so it must keep bypassing the fenced path. A test below pins that.
 //
 // NOTE: the audit counted 11 inline crons (8 original + 3 new). The
-// file actually holds 18 non-translation inline crons: the audit's 11
-// plus the support-message cleanup, guest-chat retention, and support
-// conversation retention crons, which are the same bare-cron class in
-// the same file, plus the business-membership access-expiry sweep added
-// with scoped access expiry, plus the hourly learner-reminder delivery
-// sweep (G16-A2), plus the monthly station volume-bonus cron
-// (credit cashback wiring). All 18 are fenced here.
+// file actually holds 17 non-translation inline crons: the audit's 11
+// plus the guest-chat retention and support conversation retention
+// crons, which are the same bare-cron class in the same file, plus
+// the business-membership access-expiry sweep added with scoped
+// access expiry, plus the hourly learner-reminder delivery sweep
+// (G16-A2), plus the monthly station volume-bonus cron (credit
+// cashback wiring). All 17 are fenced here. The support-message
+// cleanup cron was deleted in Support One Case Phase 4 with the
+// legacy support_messages table it retention-deleted from.
 
 jest.mock('node-cron', () => {
   const scheduled = [];
@@ -71,7 +73,7 @@ const { BackgroundWorkers } = require('../bootstrap/backgroundWorkers');
 // expression, lock name, TTL. TTLs are cadence-matched: 60s for the
 // sub-minute sweeps, 300s (default) for the 15-minute/daily sweeps,
 // 900s for the slow retention cleanups. The two cronExpression entries
-// resolve to '0 2 * * *' (support messages) and '25 2 * * *' (guest chat).
+// resolves to '25 2 * * *' (guest chat).
 const EXPECTED_CRONS = [
   { expression: '* * * * *', jobName: 'business-membership-access-expiry', ttlSeconds: 55 },
   { expression: '0 17 3 * * *', jobName: 'promotion-link-prune', ttlSeconds: 300, timezone: 'UTC' },
@@ -88,7 +90,6 @@ const EXPECTED_CRONS = [
   { expression: '50 * * * * *', jobName: 'restaurant-inventory-reservation-release', ttlSeconds: 60 },
   { expression: '15 * * * * *', jobName: 'restaurant-wallet-operation-cleanup', ttlSeconds: 60 },
   { expression: '*/15 * * * *', jobName: 'booking-maintenance-sweep', ttlSeconds: 300 },
-  { expression: '0 2 * * *', jobName: 'support-message-cleanup', ttlSeconds: 900 },
   { expression: '25 2 * * *', jobName: 'guest-chat-retention-cleanup', ttlSeconds: 900 },
   { expression: '15 2 * * *', jobName: 'support-conversation-retention-cleanup', ttlSeconds: 900 },
   { expression: '5 3 * * *', jobName: 'business-invoice-payment-reminders', ttlSeconds: 300 },
@@ -145,7 +146,7 @@ describe('Background-jobs audit, Oct 30 item 18: inline crons are fenced', () =>
     }
   });
 
-  test('all 18 inline crons register through the fenced path with distinct lock names', () => {
+  test('all 17 inline crons register through the fenced path with distinct lock names', () => {
     ({ workers } = startWorkers());
 
     expect(scheduleSpy).toHaveBeenCalledTimes(EXPECTED_CRONS.length);

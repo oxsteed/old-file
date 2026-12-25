@@ -1,3 +1,5 @@
+import InboxNavigation from './InboxNavigation';
+import { MessageCallProvider } from './MessageCalls';
 import useAppResume from '../../hooks/useAppResume';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -36,6 +38,7 @@ import ConversationList from './ConversationList';
 import ConversationAvatarRail from './ConversationAvatarRail';
 import useMessageShortcuts from '../../hooks/useMessageShortcuts';
 import MessageContextPanel from './MessageContextPanel';
+import useMoneyContext from './useMoneyContext';
 import './MsgMoney.css';
 import PresenceDot from './PresenceDot';
 import MessageToast, { playMessageAlertSound } from './MessageToast';
@@ -155,7 +158,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const [query, setQueryState] = useState(() => (embedded ? '' : searchParams.get('q') || ''));
   const [filter, setFilterState] = useState(() => {
     const value = embedded ? 'all' : searchParams.get('filter') || 'all';
-    return ['all', 'unread', 'needs-reply', 'bookings', 'guests'].includes(value) ? value : 'all';
+    return ['all', 'unread', 'needs-reply', 'bookings', 'active-jobs', 'guests'].includes(value) ? value : 'all';
   });
   const [sideFilter, setSideFilterState] = useState(() => {
     const value = embedded ? 'all' : searchParams.get('side') || 'all';
@@ -291,7 +294,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     const nextSide = searchParams.get('side') || 'all';
     setQueryState((value) => (value === nextQuery ? value : nextQuery));
     setFilterState((value) => {
-      const valid = ['all', 'unread', 'needs-reply', 'bookings', 'guests'].includes(nextFilter) ? nextFilter : 'all';
+      const valid = ['all', 'unread', 'needs-reply', 'bookings', 'active-jobs', 'guests'].includes(nextFilter) ? nextFilter : 'all';
       return value === valid ? value : valid;
     });
     setSideFilterState((value) => {
@@ -340,8 +343,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const selectedId = selectedGuestId ? `guest-${selectedGuestId}` : conversationId || null;
   const hasThread = Boolean(conversationId || selectedInquiryId);
   useEffect(() => {
-    setDetailsOpen(!embedded && Boolean(window.matchMedia?.('(min-width: 1280px)').matches));
-  }, [conversationId, selectedInquiryId, embedded]);
+    setDetailsOpen(!embedded && wideInbox && hasThread);
+  }, [conversationId, selectedInquiryId, embedded, wideInbox, hasThread]);
   // Slice G (item 70): Ctrl/Cmd+K focuses the list search, Ctrl/Cmd+F
   // opens in-thread search (dispatched as an event; the thread owns its
   // panel). v2 slice 3 (D-1666): the hook now takes the left-pane search
@@ -354,6 +357,9 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     onOpenListSearch: () => setSearchOpen(true),
   });
   const userId = user?.id || null;
+  const inboxMoney = useMoneyContext(
+    userId && !businessId && !selectedGuestId ? conversationId : null, userId,
+  );
   const showHelperInbox = hasHelperInboxWork(userId, conversations, hasHelperAccess || helperRoute);
   const dualRole = showHelperInbox && conversations.some((conv) => conversationSide(userId, conv) === 'customer');
   // v2 (D-1641): the inbox list groups by the workspace persona.
@@ -761,11 +767,18 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     [conversations, userId]
   );
 
-  const filteredConversations = useMemo(() => conversations.filter((conv) => (
-    matchesListFilter(conv, filter, { userId, newInbound })
-    && conversationMatchesSide(userId, conv, sideFilter)
-    && conversationMatchesQuery(conv, query)
-  )), [conversations, query, filter, sideFilter, newInbound, userId]);
+  const filteredConversations = useMemo(() => {
+    const visible = conversations.filter((conv) => (
+      matchesListFilter(conv, filter, { userId, newInbound })
+      && conversationMatchesSide(userId, conv, sideFilter)
+      && conversationMatchesQuery(conv, query)
+    ));
+    // Keep keyboard navigation in the same order as the flat customer inbox.
+    if (!embedded && inboxPersona === 'customer') {
+      visible.sort((a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)));
+    }
+    return visible;
+  }, [conversations, query, filter, sideFilter, newInbound, userId, embedded, inboxPersona]);
 
   const filteredArchivedConversations = useMemo(
     () => archivedConversations.filter((conv) => conversationMatchesQuery(conv, query)),
@@ -1129,8 +1142,9 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const workspaceDir = isRtlLanguage(i18n.language) ? 'rtl' : 'ltr';
   const selectedConversation = [...conversations, ...archivedConversations]
     .find((conv) => String(conv.id) === String(selectedId));
-  const sidebarChecklistJobId = !embedded && !businessId && wideInbox && detailsOpen && !contextPanelCollapsed
-    ? selectedConversation?.job_id || null : null;
+  const jobActionRef = useRef(null);
+  const checklistInDetails = !embedded && !businessId && (!wideInbox || (detailsOpen && !contextPanelCollapsed));
+  const sidebarChecklistJobId = checklistInDetails ? selectedConversation?.job_id : null;
   // v2 slice 3 (D-1670): the thread refuses the provider-only panels on
   // archived threads (canUseProviderTools needs !isArchived), so the panel
   // hides its create buttons there instead of rendering dead ones.
@@ -1150,6 +1164,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       className={`messages-page workspace${!embedded ? ' messages-page--inbox' : ''}${hasThread ? ' has-thread' : ''}${showStandaloneEmpty ? ' inbox-empty' : ''} ${displayPrefClasses(displayPrefs)}`.trim()}
       dir={workspaceDir}
     >
+        {!embedded && <InboxNavigation basePath={basePath} unreadCount={unreadCount} />}
         {showWorkspaceSettings && (
           <MessageSettingsPanel
             open={showWorkspaceSettings}
@@ -1161,7 +1176,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           />
         )}
 
-        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}${embedded && !showStandaloneEmpty && conversations.length > 0 ? ' has-avatar-rail' : ''}${focusMode && hasThread ? ' is-focus-mode' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen ? ' has-context-panel' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen && contextPanelCollapsed ? ' messages-workspace--panel-collapsed' : ''}`}>        {showInboxNotify && (
+        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}${embedded && !showStandaloneEmpty && conversations.length > 0 ? ' has-avatar-rail' : ''}${embedded && focusMode && hasThread ? ' is-focus-mode' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen ? ' has-context-panel' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen && contextPanelCollapsed ? ' messages-workspace--panel-collapsed' : ''}`}>        {showInboxNotify && (
           <NotificationSettingsPanel mode="inbox" onClose={() => setShowInboxNotify(false)} />
         )}
 
@@ -1233,12 +1248,14 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   <button
                     type="button"
                     className="msg-list-mark-read-btn"
+                    aria-label={t('msgNotify.markAllRead')}
+                    title={t('msgNotify.markAllRead')}
                     onClick={handleMarkAllRead}
                     disabled={loading}
                     data-track="ui.ff5a46a66a.8a"
                   >
                     <CheckCheck size={15} aria-hidden />
-                    {t('msgNotify.markAllRead')}
+                    {embedded && t('msgNotify.markAllRead')}
                   </button>
                 )}
                 {embedded && <button
@@ -1271,7 +1288,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                       onQueryChange={setQuery}
                       onSelect={(item) => setQuery(item?.title || '')}
                       recentsKey="oxsteed_messages_search_recents"
-                      placeholder={t('msgShell.searchAllMessages')}
+                      placeholder={t(embedded ? 'msgShell.searchAllMessages' : 'msgShell.inbox.search')}
                       ariaLabel={t('msgShell.searchAllMessages')}
                       className="messages-search-suggest"
                     />
@@ -1293,7 +1310,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 <div className="msg-inbox-filters" role="group" aria-label={t('messages.filterAriaLabel')}>
                   {[
                     ['all', t('messages.allFilter')],
-                    ['bookings', t('msgShell.jobsFilter')],
+                    ['active-jobs', t('msgShell.inbox.active')],
                     ['unread', t('messages.unreadFilter')],
                   ].map(([value, label]) => (
                     <button key={value} type="button" aria-pressed={!showArchived && filter === value}
@@ -1307,7 +1324,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                     </button>
                   ))}
                   <button type="button" aria-pressed={showArchived} aria-label={t('messages.viewArchived')} onClick={toggleArchived} data-track-private>
-                    {t('msgList.archive')}
+                    {t('msgShell.inbox.archived')}
                   </button>
                 </div>
               )}
@@ -1482,6 +1499,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 <>
                   <ConversationList
                     items={filteredArchivedConversations}
+                    inbox={!embedded}
                     selectedId={selectedId}
                     onSelect={handleOpen}
                     getDraftPreview={(conv) => loadConversationDraftPreview({
@@ -1533,14 +1551,14 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 <h2>
                   {filter === 'unread'
                     ? t('messages.filteredUnreadEmpty.title')
-                    : ['needs-reply', 'bookings', 'guests'].includes(filter)
+                    : ['needs-reply', 'bookings', 'active-jobs', 'guests'].includes(filter)
                       ? t('msgList.filteredEmpty.title')
                       : t(showHelperInbox ? 'messages.helperFilteredEmpty.title' : 'messages.filteredEmpty.title')}
                 </h2>
                 <p>
                   {filter === 'unread'
                     ? t('messages.filteredUnreadEmpty.text')
-                    : ['needs-reply', 'bookings', 'guests'].includes(filter)
+                    : ['needs-reply', 'bookings', 'active-jobs', 'guests'].includes(filter)
                       ? t('msgList.filteredEmpty.text')
                       : t(showHelperInbox ? 'messages.helperFilteredEmpty.text' : 'messages.filteredEmpty.text')}
                 </p>
@@ -1557,6 +1575,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   selectedId={selectedId}
                   onSelect={handleOpen}
                   persona={inboxPersona}
+                  inbox={!embedded}
                   focusedIndex={keyboardNav.focusedIndex}
                   className={compactListMode ? 'msg-compact' : ''}
                   onFocusIndexChange={keyboardNav.setFocusedIndex}
@@ -1619,6 +1638,9 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
               />
             ) : conversationId ? (
               <ConversationThread
+                sharedMoney={businessId ? null : inboxMoney}
+                inbox={!embedded}
+                jobActionRef={jobActionRef}
                 key={`thread-${conversationId}`}
                 conversationId={conversationId}
                 role={threadRole}
@@ -1633,7 +1655,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 onRetryDisplayPrefs={retryDisplayPrefs}
                 onOpenDetails={() => { setContextPanelCollapsed(false); setDetailsOpen(true); }}
                 detailsExceptionCount={detailsOpen ? 0 : detailsExceptionCount(selectedConversation, { userId, newInbound })}
-                checklistInDetails={Boolean(sidebarChecklistJobId)}
+                checklistInDetails={checklistInDetails}
                 isMuted={Boolean(selectedConversation?.is_muted)}
                 onToggleMute={businessId || !selectedConversation ? null : () => toggleMute(selectedConversation)}
               />
@@ -1674,6 +1696,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 <X size={16} aria-hidden />
               </button>
             <MessageContextPanel
+              sharedMoney={businessId ? null : inboxMoney}
               key={`details-${conversationId}`}
               conversationId={conversationId}
               role={threadRole}
@@ -1685,6 +1708,10 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
               isArchived={isSelectedArchived}
               showInboxSummary={!embedded && !businessId}
               checklistJobId={sidebarChecklistJobId}
+              onJobAction={(action) => {
+                if (!wideInbox) setDetailsOpen(false);
+                jobActionRef.current?.(action);
+              }}
               // D-1639: the panel's "View quote history" link opens the
               // existing quote-history view, same as the More-menu button
               // (which also closes the open thread).
@@ -1718,7 +1745,11 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       {embedded ? (
         <div className="messages-embedded-workspace">{workspaceContent}</div>
       ) : (
-        <PageShell hideFooter>{workspaceContent}</PageShell>
+        <PageShell>
+          <MessageCallProvider socket={socket} connected={connected} enabled={!businessId}>
+            {workspaceContent}
+          </MessageCallProvider>
+        </PageShell>
       )}
       <MessageToast toasts={messageToasts} onReply={replyToMessageToast} onDismiss={dismissMessageToast} />
     </>

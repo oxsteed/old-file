@@ -165,11 +165,11 @@ describeDb('Group 12 Slice 3f: Monitor locations (626-630)', () => {
     subject = 'Help needed',
   } = {}) {
     const { rows } = await db.query(
-      `INSERT INTO support_tickets
-         (user_id, name, email, subject, category, priority, status, source,
+      `INSERT INTO support_conversations
+         (customer_id, guest_name, guest_email, subject, category, priority, status,
           franchise_application_id, franchise_location_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'widget', $8, $9)
-       RETURNING id, ticket_number, status, priority, category`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING id, case_number AS ticket_number, status, priority, category`,
       [user.id, 'Franchise Fixture', user.email, subject, category, priority, status, applicationId, locationId],
     );
     return rows[0];
@@ -328,7 +328,7 @@ describeDb('Group 12 Slice 3f: Monitor locations (626-630)', () => {
         .expect(200);
       expect(unlinked.body.exception_summary.total).toBe(0);
 
-      const { rows } = await db.query('SELECT * FROM support_tickets WHERE id = $1', [ticket.id]);
+      const { rows } = await db.query('SELECT * FROM support_conversations WHERE id = $1', [ticket.id]);
       expect(rows).toHaveLength(1);
       expect(rows[0].franchise_application_id).toBeNull();
       expect(rows[0].status).toBe('open');

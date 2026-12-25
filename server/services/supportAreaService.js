@@ -45,11 +45,11 @@ async function queueAndWaits(query) {
   const categories = [...new Set(SUPPORT_AREAS.flatMap((area) => area.categories))];
   const { rows } = await query(
     `SELECT category,
-       COUNT(*) FILTER (WHERE status IN ('open','assigned','in_progress','waiting_user'))::int AS open_queue,
+       COUNT(*) FILTER (WHERE status IN ('open','in_progress','waiting_for_customer'))::int AS open_queue,
        COALESCE(ARRAY_AGG(EXTRACT(EPOCH FROM (first_response_at - created_at)) / 60.0)
          FILTER (WHERE first_response_at IS NOT NULL AND created_at > NOW() - INTERVAL '7 days'),
          '{}') AS wait_minutes
-     FROM support_tickets WHERE category = ANY($1::text[])
+     FROM support_conversations WHERE category = ANY($1::text[])
      GROUP BY category`,
     [categories]
   );

@@ -41,7 +41,7 @@ async function relationColumns(table) {
 // relationColumns stays as the per-table fallback for any cache miss.
 const OVERVIEW_TABLES = [
   'delivery_jobs', 'delivery_issues', 'delivery_event_deliveries',
-  'jobs', 'marketplace_orders', 'support_tickets', 'support_queue',
+  'jobs', 'marketplace_orders', 'support_conversations', 'support_queue',
   'payments', 'disputes', 'queue_events', 'business_integrations',
   'webhook_delivery_log', 'oxsteed_credit_reconciliation_runs',
   'oxsteed_credit_disputes', 'support_conversations', 'conversation_metrics',
@@ -167,9 +167,9 @@ exports.getOverview = async (req, res) => {
     // Fixed: was labeled food_orders but linked to marketplace /admin/orders.
     // Food orders have no admin detail API yet; link to the correct section.
     section('orders', 'marketplace_orders', '/admin/orders', () => statusSummary('marketplace_orders')),
-    section('support', 'support_tickets', '/admin/support', async () => {
+    section('support', 'support_conversations', '/admin/support', async () => {
       const [tickets, queue] = await Promise.all([
-        statusSummary('support_tickets'),
+        statusSummary('support_conversations'),
         statusSummary('support_queue'),
       ]);
       return { available: tickets.available || queue.available, tickets, queue };

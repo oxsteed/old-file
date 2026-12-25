@@ -272,88 +272,12 @@ const localeLoaders = {
 
 const localeLegacyShardCounts = { en: 5, es: 5, fr: 5, ht: 5, ar: 6, hi: 5, vi: 4, ru: 5, ja: 4, ur: 4, bn: 6, th: 5 };
 
-const legalLocaleLoaders = {
-  en: () => Promise.all([
-    import('../locales/terms/en.content.json'),
-    import('../locales/privacy/en.content.json'),
-  ]),
-  es: () => Promise.all([
-    import('../locales/terms/es.content.json'),
-    import('../locales/privacy/es.content.json'),
-  ]),
-  fr: () => Promise.all([
-    import('../locales/terms/fr.content.json'),
-    import('../locales/privacy/fr.content.json'),
-  ]),
-  ht: () => Promise.all([
-    import('../locales/terms/ht.content.json'),
-    import('../locales/privacy/ht.content.json'),
-  ]),
-  ar: () => Promise.all([
-    import('../locales/terms/ar.content.json'),
-    import('../locales/privacy/ar.content.json'),
-  ]),
-  ko: () => Promise.all([
-    import('../locales/terms/ko.content.json'),
-    import('../locales/privacy/ko.content.json'),
-  ]),
-  zh: () => Promise.all([
-    import('../locales/terms/zh.content.json'),
-    import('../locales/privacy/zh.content.json'),
-  ]),
-  sw: () => Promise.all([
-    import('../locales/terms/sw.content.json'),
-    import('../locales/privacy/sw.content.json'),
-  ]),
-  pt: () => Promise.all([
-    import('../locales/terms/pt.content.json'),
-    import('../locales/privacy/pt.content.json'),
-  ]),
-  hi: () => Promise.all([
-    import('../locales/terms/hi.content.json'),
-    import('../locales/privacy/hi.content.json'),
-  ]),
-  vi: () => Promise.all([
-    import('../locales/terms/vi.content.json'),
-    import('../locales/privacy/vi.content.json'),
-  ]),
-  ru: () => Promise.all([
-    import('../locales/terms/ru.content.json'),
-    import('../locales/privacy/ru.content.json'),
-  ]),
-  ja: () => Promise.all([
-    import('../locales/terms/ja.content.json'),
-    import('../locales/privacy/ja.content.json'),
-  ]),
-  de: () => Promise.all([
-    import('../locales/terms/de.content.json'),
-    import('../locales/privacy/de.content.json'),
-  ]),
-  id: () => Promise.all([
-    import('../locales/terms/id.content.json'),
-    import('../locales/privacy/id.content.json'),
-  ]),
-  ur: () => Promise.all([
-    import('../locales/terms/ur.content.json'),
-    import('../locales/privacy/ur.content.json'),
-  ]),
-  bn: () => Promise.all([
-    import('../locales/terms/bn.content.json'),
-    import('../locales/privacy/bn.content.json'),
-  ]),
-  it: () => Promise.all([
-    import('../locales/terms/it.content.json'),
-    import('../locales/privacy/it.content.json'),
-  ]),
-  tr: () => Promise.all([
-    import('../locales/terms/tr.content.json'),
-    import('../locales/privacy/tr.content.json'),
-  ]),
-  th: () => Promise.all([
-    import('../locales/terms/th.content.json'),
-    import('../locales/privacy/th.content.json'),
-  ]),
-};
+// Only the separate admin entry needs these catalogs. Keep this mapping
+// out of the public startup graph, including on later language switches.
+const adminShell = typeof document !== 'undefined' && document.documentElement.hasAttribute('data-admin-shell');
+function adminCatalog(code) {
+  return adminShell ? import(`../locales/generated/${code}-admin.json`) : null;
+}
 
 const localePromises = new Map();
 const legalLocalePromises = new Map();
@@ -392,7 +316,17 @@ function loadLanguageResources(code) {
   if (!localePromises.has(normalizedCode)) {
     const loader = localeLoaders[normalizedCode] || localeLoaders.en;
     const legacyShardCount = localeLegacyShardCounts[normalizedCode] || 3;
-    localePromises.set(normalizedCode, loader().then((modules) => getLocaleResources(modules, legacyShardCount)));
+    const pending = Promise.all([loader(), adminCatalog(normalizedCode)])
+      .then(([modules, admin]) => {
+        const resources = getLocaleResources(modules, legacyShardCount);
+        if (admin) Object.assign(resources.translation, admin.default);
+        return resources;
+      })
+      .catch((error) => {
+        localePromises.delete(normalizedCode);
+        throw error;
+      });
+    localePromises.set(normalizedCode, pending);
   }
   return localePromises.get(normalizedCode);
 }
@@ -400,8 +334,14 @@ function loadLanguageResources(code) {
 function loadLegalLanguageResources(code) {
   const normalizedCode = normalizeInitialLanguage(code);
   if (!legalLocalePromises.has(normalizedCode)) {
-    const loader = legalLocaleLoaders[normalizedCode] || legalLocaleLoaders.en;
-    legalLocalePromises.set(normalizedCode, loader().then(getLegalLocaleResources));
+    const pending = import('./legalLocaleLoaders.js')
+      .then(({ default: loaders }) => (loaders[normalizedCode] || loaders.en)())
+      .then(getLegalLocaleResources)
+      .catch((error) => {
+        legalLocalePromises.delete(normalizedCode);
+        throw error;
+      });
+    legalLocalePromises.set(normalizedCode, pending);
   }
   return legalLocalePromises.get(normalizedCode);
 }
@@ -504,8 +444,11 @@ export function initializeEnglishFallback() {
     optionalLocaleModule(import('./locales/en/credit.json')),
     optionalLocaleModule(import('./locales/en/attention.json')),
     optionalLocaleModule(import('./locales/en/statements.json')),
+    adminCatalog('en'),
   ]).then((modules) => {
+    const admin = modules.pop();
     const resources = getLocaleResources(modules, localeLegacyShardCounts.en || 3);
+    if (admin) Object.assign(resources.translation, admin.default);
     if (!resources.support.workspace || !resources.adminQuoteRequests.statusNew) {
       throw new Error('English fallback resources unavailable');
     }

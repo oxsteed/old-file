@@ -44,17 +44,14 @@ test('ticket and report detail routes exist in the manifest, AdminApp, and the S
   const app = read('src/admin/AdminApp.jsx');
   assert.match(app, /adminRoute\('supportTicketDetail'\)\.relative/);
   assert.match(app, /adminRoute\('reportDetail'\)\.relative/);
-  assert.match(app, /<SupportTicketDetailPage \/>/);
+  // One Case: the ticket detail route redirects into the workspace.
+  assert.match(app, /path=\{adminRoute\('supportTicketDetail'\)\.relative\}\s+element=\{<Navigate to=\{adminRoute\('supportChat'\)\.path\} replace \/>\}/);
   assert.match(app, /<ReportDetailPage \/>/);
   assert.match(app, /<Route path="\*" element=\{<AdminNotFound \/>} \/>/);
   assert.doesNotMatch(app, /<Route path="\*" element=\{<Navigate to="\/admin\/dashboard"/);
   const allowlist = read('../server/utils/adminSpaRoutes.js');
   assert.match(allowlist, /'\/admin\/support\/tickets\/:id'/);
   assert.match(allowlist, /'\/admin\/reviews\/reports\/:id'/);
-  const tickets = read('src/admin/pages/SupportTickets.jsx');
-  assert.match(tickets, /export function TicketDetail/);
-  const detail = read('src/admin/pages/SupportTicketDetailPage.jsx');
-  assert.match(detail, /TicketDetail/);
   const report = read('src/admin/pages/ReportDetailPage.jsx');
   assert.match(report, /\/admin\/reports\/\$\{id\}/);
   const notFound = read('src/admin/pages/AdminNotFound.jsx');

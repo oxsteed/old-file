@@ -84,7 +84,7 @@ export default function JobChecklistCard({ conversationId, jobId = null, compact
   return (
     <section className={`msg-money-checklist${compact ? ' msg-money-checklist--compact' : ''}`} aria-label={t('msgMoney.checklist.title')}>
       <header className="msg-money-checklist-head">
-        <h3>{t('msgMoney.checklist.title')}</h3>
+        <h3>{t(compact ? 'msgShell.inbox.checklist' : 'msgMoney.checklist.title')}</h3>
         <span className="msg-money-checklist-count">
           {loadError && !items.length ? '—' : t('msgMoney.checklist.progress', { done: doneCount, total: items.length })}
         </span>

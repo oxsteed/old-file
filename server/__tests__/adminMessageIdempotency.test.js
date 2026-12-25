@@ -194,33 +194,6 @@ describe('super-admin messaging idempotency', () => {
 });
 
 describe('support reply and report idempotency', () => {
-  test('replays an admin ticket reply without changing ticket state or notifying twice', async () => {
-    const body = { content: 'We are looking into this.', clientMessageId: REQUEST_ID };
-    const ticket = {
-      id: 'ticket-1', ticket_number: 1001, status: 'open', user_id: USER_ID,
-      name: 'User One', email: 'user@example.com', subject: 'Help',
-      assigned_to: null, first_response_at: null,
-    };
-    const message = { id: 'support-message-1', content: body.content };
-
-    mockQuery
-      .mockResolvedValueOnce({ rows: [ticket] })
-      .mockResolvedValueOnce({ rows: [message] })
-      .mockResolvedValueOnce({ rows: [] }) // ticket update
-      .mockResolvedValueOnce({ rows: [ticket] })
-      .mockResolvedValueOnce({ rows: [] }) // duplicate message insert
-      .mockResolvedValueOnce({ rows: [message] }); // existing message lookup
-
-    const firstRes = responseDouble();
-    await supportController.adminReply(supportRequestDouble(body), firstRes);
-    const retryRes = responseDouble();
-    await supportController.adminReply(supportRequestDouble(body), retryRes);
-
-    expect(firstRes.status).toHaveBeenCalledWith(201);
-    expect(retryRes.status).toHaveBeenCalledWith(200);
-    expect(retryRes.json).toHaveBeenCalledWith({ message, idempotent: true });
-    expect(mockQuery.mock.calls.filter(([sql]) => /UPDATE support_tickets SET/.test(sql))).toHaveLength(1);
-  });
 
   test('replays a main-app support report without creating a second case or message', async () => {
     const body = { details: 'The dashboard is not loading.', clientRequestId: REQUEST_ID };

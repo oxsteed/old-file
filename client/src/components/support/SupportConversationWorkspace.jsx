@@ -109,7 +109,13 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
   const copy = (key, options) => t(`support.workspace.${key}`, options);
   const { user } = useAuth();
   const [conversations, setConversations] = useState([]);
-  const [selectedId, setSelectedId] = useState(null);
+  // Deep links from search and user detail arrive as
+  // /admin/support?ticket=<case id>: open that case on mount. The
+  // embedded business workspace never preselects.
+  const [selectedId, setSelectedId] = useState(() => {
+    if (embedded || typeof window === 'undefined') return null;
+    return new URLSearchParams(window.location.search).get('ticket') || null;
+  });
   const [detail, setDetail] = useState(null);
   // G1-B7: the booking linked to the open conversation (channel_metadata),
   // loaded through the same redacted read admins use.
@@ -205,6 +211,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
   const replyInputRef = useRef(null);
   const stickToBottomRef = useRef(true);
   const pendingMessageIdRef = useRef(null);
+  const sendingRef = useRef(false);
   const renderedConversationRef = useRef({ id: null, messageCount: 0 });
   const conversationRequestRef = useRef(0);
   const detailRequestRef = useRef(0);
@@ -609,6 +616,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
   // Each conversation starts in public-reply mode so a prior private note
   // selection cannot silently carry over to the next customer.
   useEffect(() => {
+    pendingMessageIdRef.current = null;
     setReply('');
     setCustomer360(null);
     setQuickReply('');
@@ -1049,7 +1057,8 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
   const sendMessage = async (event) => {
     event?.preventDefault?.();
     const content = reply.trim();
-    if ((!content && !attachment) || !selected || !canReply || channelNotReady) return;
+    if (busy || sendingRef.current || (!content && !attachment) || !selected || !canReply || channelNotReady) return;
+    sendingRef.current = true;
     setBusy(true);
     setSendError('');
     stickToBottomRef.current = true;
@@ -1071,23 +1080,26 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
         body.append('clientMessageId', clientMessageId);
         await api.post(`/support/conversations/${selected.id}/message`, body);
       }
+      // The POST confirms the send. The independent readers handle their
+      // own errors and stale responses, so don't block the composer on them.
+      void loadConversations({ quiet: true });
+      if (pendingMessageIdRef.current !== clientMessageId) return;
       pendingMessageIdRef.current = null;
       setReply('');
       setAttachment(null);
-      await Promise.all([
-        loadConversations({ quiet: true }),
-        loadDetail(selected.id, { quiet: true }),
-        loadCustomer360(selected.id),
-      ]);
+      void loadDetail(selected.id, { quiet: true });
+      void loadCustomer360(selected.id);
       agentSocketRef.current?.emit('agent:typing', { ticketId: selected.id, isTyping: false });
       window.clearTimeout(typingTimerRef.current);
       toast.success(internalNote ? 'Internal note saved.' : 'Reply sent to the customer.');
     } catch (error) {
+      if (pendingMessageIdRef.current !== clientMessageId) return;
       if (isExternalChannel && !internalNote) pendingMessageIdRef.current = null;
       const message = t('common.sectionLoadFailed');
       setSendError(message);
       toast.error(message);
     } finally {
+      sendingRef.current = false;
       setBusy(false);
     }
   };

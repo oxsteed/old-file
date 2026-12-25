@@ -62,7 +62,9 @@ test('shell: no hero, summary pills, More drawer, bottom bar, or back FAB', () =
     assert.ok(!workspace.includes(dead), `workspace must not render ${dead}`);
   }
   assert.ok(!thread.includes('msg-back-fab'), 'floating back pill deleted');
-  assert.match(workspace, /<PageShell hideFooter>/);
+  assert.match(workspace, /<PageShell>/);
+  assert.doesNotMatch(workspace, /<PageShell hideFooter/);
+  assert.match(workspace, /<InboxNavigation /);
   assert.match(workspace, /MessagesListFooter/);
 });
 
@@ -137,8 +139,8 @@ test('live flaws D-2409..D-2412: chronological state, one home, support, attachm
   assert.match(hook, /sortMessagesChronologically\(\[\.\.\.prev, \.\.\.fresh\]\)/);
   assert.match(hook, /sortMessagesChronologically\(\[\.\.\.prev, incomingMessage\]\)/);
   assert.match(thread, /ChevronDown size=\{16\}[\s\S]*messages\.jumpToLatest/);
-  assert.equal((thread.match(/msgSearch\.inThreadSearch/g) || []).length, 2, 'thread search label plus aria only, no overflow duplicate');
-  assert.equal((thread.match(/onOpenDetails/g) || []).length, 3, 'details prop, guard, and one header button only');
+  assert.equal((thread.match(/msgSearch\.inThreadSearch/g) || []).length, 1, 'one shared thread search label');
+  assert.equal((thread.match(/onOpenDetails/g) || []).length, 3, 'details prop, guard, and one shared action only');
   assert.ok(!workspace.includes("oxs:msg-open-help"), 'settings support duplicate deleted; footer Help is the home');
   assert.match(workspace, /detailsOpen \? ' has-context-panel'/);
   assert.match(workspace, /selectedGuestId && detailsOpen/);

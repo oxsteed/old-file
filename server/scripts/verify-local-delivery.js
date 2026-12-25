@@ -175,8 +175,8 @@ async function startApi() {
     uploadFile: async (buffer, prefix) => `${prefix}/${crypto.randomUUID()}.png`,
     getSignedDownloadUrl: async (key) => `https://private.example.test/${key}?fixture=true`,
   });
-  inject('./services/supportTicketLinkService', {
-    createLinkedSupportTicket: async (client) => (await client.query('INSERT INTO support_tickets DEFAULT VALUES RETURNING id')).rows[0],
+  inject('./services/supportCaseService', {
+    createSupportCase: async (client) => (await client.query('INSERT INTO support_tickets DEFAULT VALUES RETURNING id')).rows[0],
   });
   const stripe = { checkout: { sessions: {
     create: async (data, options) => {
