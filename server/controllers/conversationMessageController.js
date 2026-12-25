@@ -255,7 +255,7 @@ async function addAttachment(req, res) {
           supportConversationId: String(conversationId),
           messageId: String(result.rows[0].id),
         },
-        action_url: '/support/escalation',
+        action_url: '/support',
         idempotencyKey: `support-attachment:${conversationId}:${result.rows[0].id}:${conversation.customer_id}`,
       }).catch((error) => {
         logger.warn('Support attachment notification failed', {

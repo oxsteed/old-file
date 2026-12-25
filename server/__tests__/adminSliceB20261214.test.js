@@ -26,7 +26,7 @@ jest.mock('../middleware/adminAuth', () => ({
 
 const { adjustPayout } = require('../services/deliveryPayoutAdjustmentService');
 const { attestExternalEvidence } = require('../services/deliveryDriverPayoutService');
-const { transitionTicket } = require('../services/supportTicketLifecycleService');
+const { transitionTicket } = require('../services/supportCaseLifecycleService');
 const { transitionComplianceCase } = require('../services/complianceCaseService');
 
 beforeEach(() => {
@@ -170,7 +170,7 @@ describe('ADMIN-NEW-2 support closure evidence replay', () => {
           }],
         };
       }
-      if (/INSERT INTO support_ticket_events/.test(sql)) return { rows: [{ id: 'evt-1' }] };
+      if (/INSERT INTO support_conversation_lifecycle_events/.test(sql)) return { rows: [{ id: 'evt-1' }] };
       return { rows: [] };
     });
     return calls;
@@ -218,7 +218,7 @@ describe('ADMIN-NEW-2 support closure evidence replay', () => {
     expect(result.replayed).toBe(true);
     expect(result.ticket.metadata.root_cause).toBe('stale cache');
     expect(result.ticket.metadata.money_reference).toBe('ref-1');
-    const eventInsert = calls.find(({ sql }) => sql.includes('INSERT INTO support_ticket_events'));
+    const eventInsert = calls.find(({ sql }) => sql.includes('INSERT INTO support_conversation_lifecycle_events'));
     expect(eventInsert.sql).toContain('closure_evidence_stamped');
     const auditInsert = calls.find(({ sql }) => sql.includes('INSERT INTO admin_audit_log'));
     expect(auditInsert).toBeTruthy();

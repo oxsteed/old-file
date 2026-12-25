@@ -164,7 +164,7 @@ describe('every emitted destination resolves (gate)', () => {
   });
 
   test('SLA breach opens the case in the staff workspace, not the inbox list', () => {
-    expect(codeOnly(read('server/jobs/supportTicketSlaJob.js')))
+    expect(codeOnly(read('server/jobs/supportCaseSlaJob.js')))
       .toContain("action_url: '/admin/support/chat'");
   });
 });
@@ -274,10 +274,13 @@ describe('mark-read and unread truth (D-2743)', () => {
 });
 
 describe('support class regressions (D-2746..D-2748)', () => {
-  test('inbox tickets survive a stats failure', () => {
-    const page = read('client/src/admin/pages/SupportTickets.jsx');
+  test('inbox cases survive a secondary read failure', () => {
+    // One Case (Phase 4): the ticket inbox page is deleted; the agent
+    // workspace is the queue. Its secondary reads settle independently
+    // (D-3152) so one failure never blanks the case list.
+    const page = read('client/src/components/support/SupportConversationWorkspace.jsx');
     expect(page).toContain('Promise.allSettled');
-    expect(page).not.toContain('setTickets([]);\n      setStats(null);');
+    expect(page).toContain('markSectionError');
   });
 
   test('stats are region-scoped like the list and report resolved_today', () => {
@@ -288,7 +291,7 @@ describe('support class regressions (D-2746..D-2748)', () => {
 
   test('ticket and conversation SLA alerts are distinct types and rounds', () => {
     expect(read('server/services/supportSlaMonitor.js')).toContain('support_conversation_sla_breach');
-    expect(read('server/jobs/supportTicketSlaJob.js')).toContain("reescalation ? 're' : 'first'");
+    expect(read('server/jobs/supportCaseSlaJob.js')).toContain("reescalation ? 're' : 'first'");
     expect(read('server/utils/notificationTypeCatalog.js')).toContain('support_conversation_sla_breach');
   });
 

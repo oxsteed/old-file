@@ -3,22 +3,30 @@
 /**
  * Reproduction tests for audit finding T10-F01.
  *
- * claimTicket read status/assigned_to, checked authorization, then issued an
- * UPDATE constrained only by ID. Two admins reading an unassigned ticket could
- * both pass the checks; the later write silently replaced the first owner.
+ * The ticket-era claimTicket read status/assigned_to, checked
+ * authorization, then issued an UPDATE constrained only by ID. Two
+ * admins reading an unassigned ticket could both pass the checks; the
+ * later write silently replaced the first owner.
  *
- * The fix uses an atomic conditional UPDATE (assigned_to IS NULL OR
- * assigned_to = claimant OR super) with RETURNING. A lost race returns zero
- * rows and the claimant gets a typed 409 instead of overwriting ownership.
+ * One Case (Phase 4): tickets are gone; the claim lives in
+ * conversationAssignmentController.claimConversation. The fix pattern
+ * is the same and is what these tests now pin: an atomic conditional
+ * UPDATE (agent_id IS NULL) with RETURNING. A lost race returns zero
+ * rows and the claimant gets a typed 409 instead of overwriting
+ * ownership. A closed case still refuses the claim before any write.
  */
 
 const { mockQuery, resetMocks } = require('./setup');
-const controller = require('../controllers/supportController');
+const controller = require('../controllers/conversationAssignmentController');
+const supportEmployerService = require('../services/supportEmployerService');
 
 beforeEach(() => {
   resetMocks();
   jest.clearAllMocks();
+  jest.spyOn(supportEmployerService, 'findAgentForConversationBusiness')
+    .mockResolvedValue({ id: 'agent-b' });
 });
+afterEach(() => jest.restoreAllMocks());
 
 function makeRes() {
   const res = {};
@@ -27,100 +35,65 @@ function makeRes() {
   return res;
 }
 
-function adminUser(id, isSuper = false) {
-  return { id, role: isSuper ? 'super_admin' : 'admin', first_name: 'A', last_name: 'B' };
+const req = () => ({
+  params: { conversationId: 'case-1' },
+  user: { id: 'user-b', role: 'admin' },
+});
+
+const openCase = { id: 'case-1', business_id: null, status: 'open', agent_id: null };
+const availableAgent = { id: 'agent-b', is_available: true, max_concurrent_chats: 5 };
+
+function queueThroughCapacityCheck() {
+  mockQuery
+    // Conversation read: still open and unassigned at read time.
+    .mockResolvedValueOnce({ rows: [openCase] })
+    // Agent row lock inside the claim transaction.
+    .mockResolvedValueOnce({ rows: [availableAgent] })
+    // Capacity check: no active chats.
+    .mockResolvedValueOnce({ rows: [{ chat_count: 0 }] });
 }
 
-// ADM-094: the claim route now runs loadAssignedRegions, so controller tests
-// must carry the scope the middleware would have loaded.
-const REGION_US = {
-  id: 7,
-  name: 'US South',
-  boundary_definition: { type: 'country_only', countries: ['US'] },
-};
-const regionalReq = (user) => ({
-  params: { ticketId: 't1' },
-  user,
-  isSuper: false,
-  assigned_regions: [REGION_US],
-});
-const usOwnerRow = { id: 'user-us', country: 'US' };
+describe('T10-F01: case claim race', () => {
+  test('winning a claim on an unassigned case succeeds', async () => {
+    queueThroughCapacityCheck();
+    mockQuery
+      // Atomic claim UPDATE matches (agent_id IS NULL): one row.
+      .mockResolvedValueOnce({ rows: [{ id: 'case-1' }] })
+      // Assignment insert.
+      .mockResolvedValueOnce({ rows: [{ id: 'assignment-1', conversation_id: 'case-1', agent_id: 'agent-b' }] })
+      // Queue + queue-event updates, audit log write.
+      .mockResolvedValue({ rows: [] });
 
-describe('T10-F01: ticket claim race', () => {
+    const res = makeRes();
+    await controller.claimConversation(req(), res);
+
+    expect(res.status).not.toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+    const claimCall = mockQuery.mock.calls.find(([sql]) => /UPDATE support_conversations/.test(sql));
+    expect(claimCall[0]).toContain('agent_id IS NULL');
+  });
+
   test('losing a claim race returns 409 instead of overwriting the owner', async () => {
-    // Admin B reads the ticket while it is still unassigned (stale read).
-    mockQuery
-      .mockResolvedValueOnce({
-        rows: [{ id: 't1', status: 'open', assigned_to: null, ticket_number: 'T-1', user_id: 'user-us' }],
-      })
-      // ADM-094 region check: owner is in the admin's region.
-      .mockResolvedValueOnce({ rows: [usOwnerRow] })
-      // Atomic UPDATE finds the ticket already claimed by admin A: zero rows.
-      .mockResolvedValueOnce({ rows: [] })
-      // Re-read for the conflict message sees the new owner.
-      .mockResolvedValueOnce({
-        rows: [{ id: 't1', status: 'assigned', assigned_to: 'admin-a', ticket_number: 'T-1' }],
-      });
+    queueThroughCapacityCheck();
+    // Atomic UPDATE finds the case already claimed by agent A: zero rows.
+    mockQuery.mockResolvedValueOnce({ rows: [] });
 
-    const req = regionalReq(adminUser('admin-b'));
     const res = makeRes();
-    await controller.claimTicket(req, res);
+    await controller.claimConversation(req(), res);
 
     expect(res.status).toHaveBeenCalledWith(409);
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({ error: expect.stringMatching(/claimed/i) })
-    );
+    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO conversation_assignments/.test(sql))).toBe(false);
   });
 
-  test('winning a claim on an unassigned ticket succeeds', async () => {
-    const ticket = { id: 't1', status: 'assigned', assigned_to: 'admin-b', ticket_number: 'T-1' };
-    mockQuery
-      .mockResolvedValueOnce({
-        rows: [{ id: 't1', status: 'open', assigned_to: null, ticket_number: 'T-1', user_id: 'user-us' }],
-      })
-      // ADM-094 region check.
-      .mockResolvedValueOnce({ rows: [usOwnerRow] })
-      .mockResolvedValueOnce({ rows: [{ id: 't1' }] })  // atomic UPDATE matched
-      .mockResolvedValueOnce({ rows: [ticket] });        // fetchTicketRow
+  test('claiming a closed case still returns 409 before any write', async () => {
+    mockQuery.mockResolvedValueOnce({
+      rows: [{ id: 'case-1', business_id: null, status: 'closed', agent_id: null }],
+    });
 
-    const req = regionalReq(adminUser('admin-b'));
     const res = makeRes();
-    await controller.claimTicket(req, res);
-
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ ticket }));
-    // The UPDATE must be conditional, not ID-only.
-    const updateSql = mockQuery.mock.calls[2][0];
-    expect(updateSql).toMatch(/assigned_to IS NULL/i);
-    expect(updateSql).toMatch(/RETURNING/i);
-  });
-
-  test('claiming a closed ticket still returns 409', async () => {
-    mockQuery
-      .mockResolvedValueOnce({
-        rows: [{ id: 't1', status: 'closed', assigned_to: null, ticket_number: 'T-1', user_id: 'user-us' }],
-      })
-      // ADM-094 region check.
-      .mockResolvedValueOnce({ rows: [usOwnerRow] });
-
-    const req = regionalReq(adminUser('admin-b'));
-    const res = makeRes();
-    await controller.claimTicket(req, res);
+    await controller.claimConversation(req(), res);
 
     expect(res.status).toHaveBeenCalledWith(409);
-  });
-
-  test('non-super admin cannot take over another admin ticket', async () => {
-    mockQuery
-      .mockResolvedValueOnce({
-        rows: [{ id: 't1', status: 'assigned', assigned_to: 'admin-a', ticket_number: 'T-1', user_id: 'user-us' }],
-      })
-      // ADM-094 region check.
-      .mockResolvedValueOnce({ rows: [usOwnerRow] });
-
-    const req = regionalReq(adminUser('admin-b'));
-    const res = makeRes();
-    await controller.claimTicket(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(403);
+    expect(mockQuery).toHaveBeenCalledTimes(1);
   });
 });

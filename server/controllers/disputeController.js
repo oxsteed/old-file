@@ -6,7 +6,7 @@ const { broadcastToUser }   = require('../services/socketService');
 const logger                = require('../utils/logger');
 const { withTransaction }   = require('../utils/transaction');
 const { AppError }          = require('../middleware/errorHandler');
-const { createLinkedSupportTicket } = require('../services/supportTicketLinkService');
+const { createSupportCase } = require('../services/supportCaseService');
 const { getClientRequestId } = require('../utils/idempotency');
 const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../utils/storage');
 const { hasGlobalGrant } = require('../middleware/adminAuth');
@@ -277,14 +277,14 @@ exports.openDispute = async (req, res, next) => {
         DISPUTE_REASONS.SAFETY_CONCERN,
         DISPUTE_REASONS.FRAUD,
       ]);
-      const supportTicket = await createLinkedSupportTicket(client, {
+      const supportTicket = await createSupportCase(client, {
         userId,
         name: userName,
         email: userEmail,
         subject: `Job dispute: ${jobLockRows[0].title || jobId}`,
+        message: `Job dispute: ${jobLockRows[0].title || jobId}`,
         category: 'job_dispute',
         priority: highPriorityReasons.has(reason) ? 'high' : 'normal',
-        source: 'direct',
         metadata: {
           source: 'job_dispute',
           disputeId: dispute.id,

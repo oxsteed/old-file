@@ -26,9 +26,9 @@ jest.mock('../utils/scopeFilter', () => ({
   resolveScope: () => ({ type: 'global' }),
   userLocationScopeClause: () => ({ clause: '1=1', values: [], nextParam: 1 }),
 }));
-jest.mock('../services/supportTicketLifecycleService', () => ({}));
+jest.mock('../services/supportCaseLifecycleService', () => ({}));
 jest.mock('../services/supportNotificationService', () => ({}));
-jest.mock('../utils/supportTicketEmail', () => ({}));
+
 jest.mock('../middleware/regionAuth', () => ({ userMatchesAnyRegion: jest.fn(() => true) }));
 
 const adminController = require('../controllers/adminController');
@@ -87,30 +87,6 @@ describe('T05-F01 report queue pagination', () => {
     expect(res.body.limit).toBe(25);
     expect(res.body.reports).toHaveLength(25);
     expect(res.body.reports[0].id).toBe(26);
-  });
-});
-
-describe('T10-F02 support inbox pagination', () => {
-  test('offset 50 reaches the second page and the total is the full filtered count', async () => {
-    mockQuery.mockImplementation(async (text, params) => {
-      const sql = String(text);
-      if (sql.includes('FROM support_tickets t') && sql.includes('LIMIT')) {
-        expect(params.slice(-2)).toEqual([50, 50]);
-        return { rows: Array.from({ length: 50 }, (_, i) => ({ id: 51 + i, ticket_number: `T-${51 + i}` })) };
-      }
-      if (sql.includes('SELECT COUNT(*) AS total')) return { rows: [{ total: '300' }] };
-      return { rows: [] };
-    });
-
-    const res = await request(createApp(supportController.listTickets, '/tickets'))
-      .get('/tickets?limit=50&offset=50');
-
-    expect(res.status).toBe(200);
-    expect(res.body.total).toBe(300);
-    expect(res.body.limit).toBe(50);
-    expect(res.body.offset).toBe(50);
-    expect(res.body.tickets).toHaveLength(50);
-    expect(res.body.tickets[0].id).toBe(51);
   });
 });
 

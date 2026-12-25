@@ -705,28 +705,15 @@ router.get('/support/stats',                          requireAdmin, requirePermi
 // AI support chat quality: deflection, handoff and thumbs-down rates by page
 // and locale (aggregates only; no user data).
 router.get('/support/ai-chat-metrics',                requireAdmin, requirePermission('manage_support'), require('../controllers/chatController').supportChatMetrics);
-// E05: ticket list/detail are region-scoped server-side (fail closed).
-router.get('/support/tickets',                        requireAdmin, requirePermission('manage_support'), loadAssignedRegions, supportCtrl.listTickets);
-router.get('/support/tickets/:ticketId',              requireAdmin, requirePermission('manage_support'), loadAssignedRegions, supportCtrl.getTicketAdmin);
 // G-36: read-only booking detail for support. GET /api/bookings/:id stays
 // customer/provider only; this is the support path, payment internals
 // redacted in the controller. ADMIN-B6: these two reads are the safe,
 // tested place to admit regional manage_support grants: the controller
 // region-checks the booking customer and audits fail-closed, so the
-// gate is requireRegionalPermission plus loadAssignedRegions. The
-// ticket routes above keep the global gate for now (their controllers
-// are region-scoped, but admitting regional grants there is a wider
-// change than this batch tests).
+// gate is requireRegionalPermission plus loadAssignedRegions.
 router.get('/support/bookings/:bookingId',             requireAdmin, requireRegionalPermission('manage_support'), loadAssignedRegions, supportCtrl.getSupportBooking);
 // G1-D14 / D-1900: read-only tool-rental booking detail for support.
 router.get('/support/tool-bookings/:toolBookingId',     requireAdmin, requireRegionalPermission('manage_support'), loadAssignedRegions, supportCtrl.getSupportToolBooking);
-// ADM-094: ticket mutation endpoints are region-scoped server-side (fail
-// closed), same as the list/detail endpoints above.
-router.post('/support/tickets/:ticketId/claim',       requireAdmin, rejectImpersonated, requirePermission('manage_support'), loadAssignedRegions, supportCtrl.claimTicket);
-router.post('/support/tickets/:ticketId/unclaim',     requireAdmin, rejectImpersonated, requirePermission('manage_support'), loadAssignedRegions, supportCtrl.unclaimTicket);
-router.put('/support/tickets/:ticketId/status',       requireAdmin, rejectImpersonated, requirePermission('manage_support'), loadAssignedRegions, supportCtrl.updateStatus);
-router.put('/support/tickets/:ticketId/priority',     requireAdmin, rejectImpersonated, requirePermission('manage_support'), loadAssignedRegions, supportCtrl.updatePriority);
-router.post('/support/tickets/:ticketId/reply',       requireAdmin, rejectImpersonated, requirePermission('message_users'), loadAssignedRegions, supportCtrl.adminReply);
 // Slice C item 29 (G18-A6): callback-request agent queue. Same grant as
 // the ticket queue; region scoping does not apply (requests carry no
 // region anchor), so the queue is global to manage_support admins.

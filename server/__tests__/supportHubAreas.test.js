@@ -78,9 +78,10 @@ describe('support hub areas', () => {
     // windows, not a ticket-era per-area hour count.
     expect(ctrl).toContain('createSupportCase(client, {');
     expect(read('server/services/supportCaseService.js')).toContain('SLA_WINDOW_MS');
-    expect(ctrl).toContain('t.category = ANY');
     expect(read('server/routes/support.js')).toContain("router.get('/areas'");
-    expect(read('client/src/admin/pages/SupportTickets.jsx')).toContain('params.area = area');
+    // One Case (Phase 4): the ticket list that filtered the admin
+    // queue by area is deleted; the agent workspace queue is the
+    // case queue and areas route intake only.
   });
 
   test('hub labels exist in five locales', () => {

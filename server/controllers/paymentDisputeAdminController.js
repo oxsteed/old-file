@@ -36,10 +36,10 @@ exports.listPaymentDisputes = async (req, res, next) => {
       ),
       pool.query(
         `SELECT d.*, u.first_name || ' ' || u.last_name AS user_name, u.email AS user_email,
-                t.ticket_number AS support_ticket_number, t.status AS support_ticket_status
+                t.case_number AS support_ticket_number, t.status AS support_ticket_status
            FROM main_app_payment_disputes d
            LEFT JOIN users u ON u.id = d.user_id
-           LEFT JOIN support_tickets t ON t.id = d.support_ticket_uuid
+           LEFT JOIN support_conversations t ON t.id = d.support_ticket_uuid OR t.support_ticket_id = d.support_ticket_uuid
           WHERE ($1::text IS NULL OR d.status = $1)
           ORDER BY d.opened_at DESC
           LIMIT $2 OFFSET $3`,
@@ -112,7 +112,7 @@ exports.decidePaymentDispute = async (req, res, next) => {
         userId: result.userId,
         type: 'payment_dispute_updated',
         data: { status: nextStatus },
-        action_url: '/support/escalation',
+        action_url: '/support',
         idempotencyKey: `payment_dispute:${id}:${nextStatus}`,
       }).catch((e) => logger.warn('Payment dispute notification failed', { id, error: e.message }));
     }

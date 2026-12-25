@@ -39,11 +39,14 @@ async function list(customerId, can, { before } = {}) {
   if (before && Number.isNaN(cursor.getTime())) throw new AppError("Invalid cursor", 400, "invalid_cursor");
   const parts = [];
   if (can.support) {
-    parts.push(`SELECT 'support'::text AS channel, m.id::text AS id, m.created_at AS at, m.is_from_admin AS outbound,
-        m.is_internal AS internal, m.sender_name AS author, NULL::text AS subject, m.content AS body,
-        t.id::text AS thread_id, t.ticket_number::text AS thread_label, t.status::text AS thread_status, NULL::text AS status
-      FROM support_messages m JOIN support_tickets t ON t.id = m.ticket_id
-     WHERE t.user_id = $1 AND ($3 OR NOT m.is_internal) AND ($2::timestamptz IS NULL OR m.created_at < $2)`);
+    parts.push(`SELECT 'support'::text AS channel, m.id::text AS id, m.created_at AS at, m.is_agent AS outbound,
+        (m.message_type = 'internal_note') AS internal,
+        COALESCE(NULLIF(trim(concat_ws(' ', s.first_name, s.last_name)), ''), t.guest_name, 'OxSteed') AS author,
+        NULL::text AS subject, m.content AS body,
+        t.id::text AS thread_id, t.case_number::text AS thread_label, t.status::text AS thread_status, NULL::text AS status
+      FROM support_conversation_messages m JOIN support_conversations t ON t.id = m.conversation_id
+      LEFT JOIN users s ON s.id = m.sender_id
+     WHERE t.customer_id = $1 AND ($3 OR m.message_type <> 'internal_note') AND ($2::timestamptz IS NULL OR m.created_at < $2)`);
   }
   if (can.messages) {
     parts.push(`SELECT 'message'::text AS channel, m.id::text AS id, m.created_at AS at, m.sender_id <> $1 AS outbound, false AS internal,
@@ -69,8 +72,8 @@ async function list(customerId, can, { before } = {}) {
 
 async function openTickets(customerId) {
   const { rows } = await db.query(
-    `SELECT id::text, ticket_number::text, subject, status, assigned_to FROM support_tickets
-      WHERE user_id = $1 AND status NOT IN ('resolved', 'closed') ORDER BY created_at DESC LIMIT 20`, [customerId]);
+    `SELECT id::text, case_number::text AS ticket_number, subject, status, agent_id AS assigned_to FROM support_conversations
+      WHERE customer_id = $1 AND status NOT IN ('resolved', 'closed') ORDER BY created_at DESC LIMIT 20`, [customerId]);
   return rows;
 }
 

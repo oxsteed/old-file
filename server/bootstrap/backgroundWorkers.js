@@ -11,7 +11,6 @@ const logger = require('../utils/logger');
 const bookingController = require('../controllers/bookingController');
 const bookingRecipientService = require('../services/bookingRecipientService');
 const householdDelegationService = require('../services/householdDelegationService');
-const cleanupOldMessagesJob = require('../jobs/cleanupOldMessages');
 const guestChatRetention = require('../jobs/guestChatRetentionCleanup');
 const { cleanupExpiredSupportMessages } = require('../jobs/supportConversationRetentionCleanup');
 const { pollTranslationJobs } = require('../modules/jobs/translationJobWorker');
@@ -55,7 +54,7 @@ const { startDeliveryOfferDigestJob } = require('../jobs/deliveryOfferDigest'); 
 const { startDeliveryWindowWarningsJob } = require('../jobs/deliveryWindowWarnings'); // Group 9 Slice C (463)
 const { startDeliveryDelayEscalationJob } = require('../jobs/deliveryDelayEscalation'); // Group 9 Slice E (485)
 const { startDeliveryWeeklyReportJob } = require('../jobs/deliveryWeeklyReport'); // Group 9 Slice F (495)
-const { startSupportTicketSlaJob } = require('../jobs/supportTicketSlaJob');
+const { startSupportCaseSlaJob } = require('../jobs/supportCaseSlaJob');
 const { startEscalationPolicySweeperJob } = require('../jobs/escalationPolicySweeper'); // Slice C item 30 (G18-A7)
 const { startPropertySlaBreachEscalationJob } = require('../jobs/propertySlaBreachEscalation'); // Batch J (341)
 const { startPropertyVendorBookingJob } = require('../jobs/propertyVendorBookingSweeper'); // Groups 5+6 slice C (G6-R30)
@@ -254,7 +253,7 @@ class BackgroundWorkers {
       startDeliveryWindowWarningsJob();
       startDeliveryDelayEscalationJob();
       startDeliveryWeeklyReportJob();
-      startSupportTicketSlaJob();
+      startSupportCaseSlaJob();
       startEscalationPolicySweeperJob(); // Slice C item 30 (G18-A7)
       startPropertySlaBreachEscalationJob(); // Batch J (341)
       startPropertyVendorBookingJob(); // Groups 5+6 slice C (G6-R30)
@@ -425,15 +424,6 @@ class BackgroundWorkers {
           this.log.warn('Abandoned pay_now order sweep failed', { error: err.message });
         }
       });
-
-      this.scheduleFencedCron(cleanupOldMessagesJob.cronExpression, 'support-message-cleanup', async () => {
-        try {
-          const result = await cleanupOldMessagesJob.handler();
-          this.log.info('Support message cleanup job completed', result);
-        } catch (err) {
-          this.log.error('Support message cleanup job failed', { error: err.message });
-        }
-      }, { ttlSeconds: 900 });
 
       this.scheduleFencedCron(guestChatRetention.cronExpression, 'guest-chat-retention-cleanup', async () => {
         try {

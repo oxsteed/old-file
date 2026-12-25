@@ -22,7 +22,7 @@ const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { maskEmail } = require('../utils/directQuote');
 const { sanitizeMessage } = require('../utils/messageSanitizer');
 const { ensureBusinessConversation, mirrorMessage } = require('../services/businessConversationSync');
-const { createLinkedSupportTicket } = require('../services/supportTicketLinkService');
+const { createSupportCase } = require('../services/supportCaseService');
 const { scheduleSupportMessageNotifications } = require('../services/supportNotificationService');
 const { getClientRequestId } = require('../utils/idempotency');
 const { enqueueKitchenPrinterJobs } = require('../services/restaurantKitchenPrinterService');
@@ -10938,14 +10938,13 @@ exports.createRestaurantReport = async (req, res, next) => {
     const reportPriority = ['food_safety', 'fraud', 'inappropriate'].includes(reason) ? 'high' : 'normal';
 
     const result = await withTransaction(pool, async (client) => {
-      const supportTicket = await createLinkedSupportTicket(client, {
+      const supportTicket = await createSupportCase(client, {
         userId: req.user.id,
         name: reporterName,
         email: reporterEmail,
         subject: `Restaurant report: ${restaurant.display_name}`,
         category: `restaurant_${reason}`,
         priority: reportPriority,
-        source: 'direct',
         metadata: {
           app: 'oxsteed-main-ios',
           source: 'restaurant_report',
@@ -10953,7 +10952,7 @@ exports.createRestaurantReport = async (req, res, next) => {
           businessId: restaurant.business_id ? String(restaurant.business_id) : null,
           reason,
         },
-        initialMessage: [
+        message: [
           `Restaurant: ${restaurant.display_name}`,
           `Reason: ${reason}`,
           '',

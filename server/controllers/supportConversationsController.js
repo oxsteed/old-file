@@ -1965,12 +1965,6 @@ async function updateConversationStatus(req, res) {
     }, 'update_support_conversation_status');
     if (!result) return sendError(res, 409, 'This conversation changed before its status could be updated');
 
-    // Case seam: mirror the outcome onto the linked support ticket so
-    // its SLA stops breaching once the case is handled here.
-    await require('../services/supportCaseSyncService').mirrorConversationStatus(
-      pool, conversationId, normalizedStatus,
-      { resolutionSummary: result.rows[0]?.resolution_summary || resolutionSummary || null },
-    );
     logger.info('Conversation status updated', { conversationId, status: normalizedStatus });
     await logAdminAction({
       adminId: req.user.id,
@@ -2295,7 +2289,7 @@ async function addMessage(req, res) {
           // Item 36: the link follows the recipient, not the sender. An
           // agent reply notifies the customer (customer page); a customer
           // reply notifies the assigned agent (agent workspace).
-          action_url: isAgent ? '/support/escalation' : '/support/agent',
+          action_url: isAgent ? '/support' : '/support/agent',
           idempotencyKey: `support-message:${conversationId}:${message.id}:${recipientId}`,
         }).catch((error) => {
           logger.warn('Support message notification failed', {

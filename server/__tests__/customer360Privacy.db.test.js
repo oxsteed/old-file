@@ -39,7 +39,7 @@ describeDatabase('customer360 your data', () => {
     await pool.query(`INSERT INTO users (id, email, password_hash, first_name, last_name, role) VALUES
       ($1, $2, 'x', 'Yara', 'Data', 'customer'), ($3, $4, 'x', 'Ad', 'Min', 'admin')`,
       [c, `c360-yd-${c}@example.invalid`, admin, `c360-yd-${admin}@example.invalid`]);
-    await pool.query(`INSERT INTO support_tickets (user_id, name, email, subject, status) VALUES ($1, 'Yara', 'y@example.invalid', 'Help', 'open')`, [c]);
+    await pool.query(`INSERT INTO support_conversations (customer_id, guest_name, guest_email, subject, status) VALUES ($1, 'Yara', 'y@example.invalid', 'Help', 'open')`, [c]);
     await pool.query(`INSERT INTO customer_outbound_messages (customer_id, admin_id, channel, language, subject, body, body_hash, body_preview, recipient_masked, status, client_message_id)
       VALUES ($1, $2, 'email', 'fr', 'Bonjour', 'Corps', 'h', 'Corps', 'y***@example.invalid', 'queued', $3)`, [c, admin, crypto.randomUUID()]);
     await pool.query(`INSERT INTO customer_identity_signals (user_id, kind, value_hash, source) VALUES ($1, 'address', $2, 'test')`, [c, HASH]);

@@ -295,20 +295,15 @@ source(
   `${base("r.reference")}, r.shipment_id, r.method, r.scheduled_date, r.delivered_at`,
   { superOnly: true, route: "/admin/logistics" },
 );
+// One Door, One Case: tickets and support conversations are the same
+// record now, so there is a single support source (the "tickets" key
+// is the summary/explorer vocabulary and stays).
 source(
   "tickets",
   "support",
-  "support_tickets",
-  own,
-  `${base("r.subject")}, r.ticket_number, r.priority, r.assigned_to, r.sla_due_at, r.resolved_at`,
-  { grant: "manage_support", route: "/admin/support" },
-);
-source(
-  "conversations",
-  "support",
   "support_conversations",
   customer,
-  `${base("r.subject")}, r.agent_id, r.channel, r.priority, r.resolution_status, r.sla_first_response_breached, r.sla_resolution_breached, r.resolved_at`,
+  `${base("r.subject")}, r.case_number AS ticket_number, r.priority, r.agent_id AS assigned_to, r.channel, r.resolution_status, r.sla_due_at, r.sla_first_response_breached, r.sla_resolution_breached, r.resolved_at`,
   { grant: "manage_support", route: "/admin/support" },
 );
 source(
