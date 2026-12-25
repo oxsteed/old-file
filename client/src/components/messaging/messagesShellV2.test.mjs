@@ -297,8 +297,15 @@ test('guest panel obeys the thread-pane height contract so the composer stays vi
   const panel = pageCss.match(/\.messages-guest-panel\s*\{[^}]*\}/)?.[0] || '';
   assert.match(panel, /min-height:\s*0/, 'guest panel must set min-height: 0');
   assert.match(panel, /flex:\s*1 1 auto/, 'guest panel must flex like .messages-thread');
-  const threadRule = pageCss.match(/\.messages-guest-panel > \.messages-guest-thread\s*\{[^}]*\}/)?.[0] || '';
-  assert.match(threadRule, /flex:\s*1 1 auto/, 'guest message list must flex to the remaining pane height');
+  // The message list is a child of the live CARD, not of the panel:
+  // the card is the flex column that fills the panel. The first
+  // version of this fix targeted panel children and the composer
+  // stayed below the fold (live check 2026-12-25, second pass).
+  const card = pageCss.match(/\.messages-guest-panel > \.messages-guest-card\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(card, /display:\s*flex/, 'guest card must be a flex column');
+  assert.match(card, /min-height:\s*0/, 'guest card must be allowed to shrink to the panel');
+  const threadRule = pageCss.match(/\.messages-guest-card > \.messages-guest-thread\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(threadRule, /flex:\s*1 1 auto/, 'guest message list must flex to the remaining card height');
   assert.match(threadRule, /min-height:\s*0/, 'guest message list must be allowed to shrink and scroll');
   const baseThread = pageCss.match(/\.messages-guest-thread\s*\{[^}]*\}/)?.[0] || '';
   assert.ok(!/max-height:/.test(baseThread), 'guest message list must not carry a fixed max-height cap');
