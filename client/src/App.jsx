@@ -170,6 +170,7 @@ const VerifyProductsPage = lazyWithRetry(() => import('./pages/VerifyProductsPag
 const OxsteedParcelsPage = lazyWithRetry(() => import('./pages/OxsteedParcelsPage'));
 const CreditStatementsPage = lazyWithRetry(() => import('./pages/food/CreditStatementsPage'));
 const StatementCenterPage = lazyWithRetry(() => import('./pages/food/StatementCenterPage'));
+const TaxReportsPage = lazyWithRetry(() => import('./pages/TaxReportsPage'));
 const StatementArchivePage = lazyWithRetry(() => import('./pages/food/StatementArchivePage'));
 const StatementExportPage = lazyWithRetry(() => import('./pages/food/StatementExportPage'));
 const AuditRequestsPage = lazyWithRetry(() => import('./pages/food/AuditRequestsPage'));
@@ -1017,6 +1018,7 @@ export default function App() {
                     <Route path="/restaurants/runner/:restaurantId"    element={<ProtectedRoute><RouteErrorBoundary><RestaurantRunnerPage /></RouteErrorBoundary></ProtectedRoute>} />
                     <Route path="/restaurant-credit" element={<Guarded><ProtectedRoute><RouteErrorBoundary><RestaurantCreditPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/statements" element={<Guarded><ProtectedRoute><RouteErrorBoundary><StatementCenterPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/tax-reports" element={<Guarded><ProtectedRoute><RouteErrorBoundary><TaxReportsPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/restaurant-credit/statements" element={<Guarded><ProtectedRoute><RouteErrorBoundary><CreditStatementsPage product="restaurant" /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/restaurant-credit/statements/archive" element={<Guarded><ProtectedRoute><RouteErrorBoundary><StatementArchivePage product="restaurant" /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/restaurant-settlement/statements" element={<Guarded><ProtectedRoute><RouteErrorBoundary><StatementArchivePage product="restaurant_settlement" /></RouteErrorBoundary></ProtectedRoute></Guarded>} />

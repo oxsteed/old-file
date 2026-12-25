@@ -419,6 +419,11 @@ describe('G-8 delegated statement archive read', () => {
       [restaurantId, location.id, accountantMembershipId]);
     try {
       const auth = { Authorization: bearer(accountant) };
+      const center = await require('../services/statementCenterService').getStatementCenter(accountant);
+      expect(center.products.business.loadError).toBeUndefined();
+      expect(center.products.business.scopes.some(scope => scope.businessId === String(businessId))).toBe(false);
+      expect(center.products.restaurantSettlement.scopes.find(scope => scope.restaurantId === String(restaurantId)))
+        .toMatchObject({ statementStatus: 'location_reports', latestDocumentId: null });
       await request(app).get(`/api/statement-archive/archive/${restaurantDocId}`).set(auth).expect(404);
       await request(app).get(`/api/statement-archive/archive/${restaurantDocId}/download`).set(auth).expect(404);
       const list = await request(app).get('/api/statement-archive/archive?product=restaurant').set(auth).expect(200);

@@ -29,7 +29,7 @@ const ITEM_LINKS = {
   'jobs-findWork': { to: '/jobs', labelKey: 'faqs.links.browseJobs' },
   'jobs-hireHelper': { to: '/post-job', labelKey: 'faqs.links.postJob' },
   'credit-whatIsCredit': { to: '/oxsteed-credit', labelKey: 'faqs.links.credit' },
-  'credit-creditBalance': { to: '/oxsteed-credit/statements', labelKey: 'faqs.links.statements' },
+  'credit-creditBalance': { to: '/statements?statementRecord=oxsteedCredit', labelKey: 'faqs.links.statements' },
   'credit-cashback': { to: '/oxsteed-credit/cashback-stations', labelKey: 'faqs.links.cashbackStations' },
   'credit-stations': { to: '/oxsteed-credit/cashback-stations', labelKey: 'faqs.links.cashbackStations' },
   'support-getHelp': { to: '/support/escalation', labelKey: 'faqs.links.support' },

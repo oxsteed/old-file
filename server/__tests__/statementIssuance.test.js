@@ -29,10 +29,22 @@ test('suite targets only the disposable credit_statement_test database', () => {
   expect(isDisposableDatabase(RAW_URL)).toBe(CAN_RUN_DB);
 });
 
-test('statement-ready action URLs match registered client routes', () => {
-  expect(issuance.PRODUCT_ACTION_URLS.restaurant_settlement).toBe('/restaurant-settlement/statements');
-  expect(issuance.PRODUCT_ACTION_URLS.helper_earnings).toBe('/helper-earnings/statements');
-  expect(issuance.PRODUCT_ACTION_URLS.business).toBe('/business/statements');
+test('statement notifications use scoped shortcuts and keep helper IDs out of URLs', () => {
+  for (const [product, record] of Object.entries({ restaurant_settlement: 'restaurantSettlement',
+    helper_earnings: 'helperEarnings', business: 'business', restaurant: 'restaurantCredit', oxsteed: 'oxsteedCredit' })) {
+    const { action_url: path } = issuance.composeStatementReadyPayload({
+      job: { customer_id: 'private' },
+      payload: { product, accountId: product === 'helper_earnings' ? 'private' : 37,
+        currencyCode: 'USD', periodFrom: '2026-09-01' },
+    });
+    const url = new URL(path, 'https://example.test');
+    expect(url.pathname).toBe('/statements');
+    expect(url.searchParams.get('statementRecord')).toBe(record);
+    expect(url.searchParams.get('accountId')).toBe(product === 'helper_earnings' ? null : '37');
+    expect(url.searchParams.get('period')).toBe('2026-09');
+    expect(url.searchParams.get('currency')).toBe('USD');
+    expect(path).not.toContain('private');
+  }
 });
 
 test('assertIssuanceGraceElapsed fails closed before the grace window elapses (P2-5-F04)', () => {
@@ -254,10 +266,46 @@ ddescribe('automatic monthly issuance', () => {
     await drainClaimableJobs();
   });
 
+  test('restaurant jobs resolve the restaurant for snapshots but archive the exact wallet', async () => {
+    const customer = await createUser();
+    const { rows: [business] } = await pool.query(
+      `INSERT INTO businesses (user_id, business_name, is_primary) VALUES ($1, 'Monthly Diner', TRUE) RETURNING id`, [customer]);
+    const { rows: [restaurant] } = await pool.query(
+      `INSERT INTO food_restaurants (business_id, owner_user_id, display_name) VALUES ($1, $2, 'Monthly Diner') RETURNING id`,
+      [business.id, customer]);
+    const { rows: [wallet] } = await pool.query(
+      `INSERT INTO food_customer_wallet_accounts (restaurant_id, customer_id, currency_code, created_at)
+       VALUES ($1, $2, 'USD', '2026-01-15') RETURNING id`, [restaurant.id, customer]);
+    // Advance only this synthetic fixture if two independent sequences coincide.
+    if (String(wallet.id) === String(restaurant.id)) {
+      const { rows: [other] } = await pool.query(
+        `INSERT INTO food_restaurants (business_id, owner_user_id, display_name) VALUES ($1, $2, 'Second Diner') RETURNING id`,
+        [business.id, customer]);
+      await pool.query('UPDATE food_customer_wallet_accounts SET restaurant_id = $1 WHERE id = $2', [other.id, wallet.id]);
+      restaurant.id = other.id;
+    }
+    const run = await jobs.createRun({ product: 'restaurant', periodFrom: P_RACE.from, periodTo: P_RACE.to });
+    await jobs.discoverAccountJobs(run.id, [jobSpec(customer, wallet.id, 'restaurant')]);
+    const job = await jobs.claimNextAccountJob('wallet-worker', 120, { product: 'restaurant' });
+    await issuance.issueAccountStatement({ job, workerId: 'wallet-worker', storage: makeFakeStorage() });
+    const { rows } = await pool.query(
+      `SELECT d.account_id, s.issuance_key FROM credit_statement_documents d
+       JOIN statement_artifacts a ON a.document_id = d.id JOIN statement_snapshots s ON s.id = a.snapshot_id
+       WHERE d.customer_id = $1 AND d.product = 'restaurant'`, [customer]);
+    expect(rows).toHaveLength(1);
+    expect(String(rows[0].account_id)).toBe(String(wallet.id));
+    expect(rows[0].issuance_key).toContain(`:restaurant:${restaurant.id}:USD:`);
+    const center = await require('../services/statementCenterService').getStatementCenter(customer);
+    expect(Object.values(center.products).filter(item => item.loadError)).toEqual([]);
+    expect(center.products.restaurantCredit.scopes[0]).toMatchObject({
+      accountId: String(wallet.id), restaurantId: String(restaurant.id), latestPeriod: P_RACE.from.slice(0, 7),
+    });
+  });
+
   test('(a) two workers racing never issue two originals for the same account-period', async () => {
     const run = await jobs.createRun({ product: 'oxsteed', periodFrom: P_RACE.from, periodTo: P_RACE.to });
     await jobs.discoverAccountJobs(run.id, [jobSpec(owner, activeWallet)]);
-    const job = await jobs.claimNextAccountJob('worker-a');
+    const job = await jobs.claimNextAccountJob('worker-a', 120, { product: 'oxsteed' });
     expect(job).not.toBeNull();
     const issuanceKey = job.issuance_key;
 
@@ -277,7 +325,7 @@ ddescribe('automatic monthly issuance', () => {
   test('(b) crash between snapshot and artifact stages resumes without resnapshotting', async () => {
     const run = await jobs.createRun({ product: 'oxsteed', periodFrom: P_CRASH.from, periodTo: P_CRASH.to });
     await jobs.discoverAccountJobs(run.id, [jobSpec(owner, activeWallet)]);
-    const job = await jobs.claimNextAccountJob('worker-a');
+    const job = await jobs.claimNextAccountJob('worker-a', 120, { product: 'oxsteed' });
     const issuanceKey = job.issuance_key;
 
     await expect(issuance.issueAccountStatement({
@@ -295,7 +343,7 @@ ddescribe('automatic monthly issuance', () => {
     await pool.query(
       `UPDATE statement_account_jobs SET next_retry_at = transaction_timestamp() - interval '1 second' WHERE id = $1`,
       [job.id]);
-    const reclaimed = await jobs.claimNextAccountJob('worker-b');
+    const reclaimed = await jobs.claimNextAccountJob('worker-b', 120, { product: 'oxsteed' });
     expect(reclaimed.id).toBe(job.id);
     await issuance.issueAccountStatement({ job: reclaimed, workerId: 'worker-b', storage: makeFakeStorage() });
 
@@ -315,7 +363,7 @@ ddescribe('automatic monthly issuance', () => {
   test('(c) zero-activity carryover account gets a statement', async () => {
     const run = await jobs.createRun({ product: 'oxsteed', periodFrom: P_ZERO.from, periodTo: P_ZERO.to });
     await jobs.discoverAccountJobs(run.id, [jobSpec(quietOwner, quietWallet)]);
-    const job = await jobs.claimNextAccountJob('worker-a');
+    const job = await jobs.claimNextAccountJob('worker-a', 120, { product: 'oxsteed' });
     await issuance.issueAccountStatement({ job, workerId: 'worker-a', storage: makeFakeStorage() });
 
     expect((await jobRow(job.id)).state).toBe('complete');
@@ -334,9 +382,9 @@ ddescribe('automatic monthly issuance', () => {
     const run = await jobs.createRun({ product: 'oxsteed', periodFrom: P_PAUSE.from, periodTo: P_PAUSE.to });
     await jobs.discoverAccountJobs(run.id, [jobSpec(owner, activeWallet)]);
     await jobs.pauseRun(run.id);
-    expect(await jobs.claimNextAccountJob('worker-a')).toBeNull();
+    expect(await jobs.claimNextAccountJob('worker-a', 120, { product: 'oxsteed' })).toBeNull();
     await jobs.resumeRun(run.id);
-    const job = await jobs.claimNextAccountJob('worker-a');
+    const job = await jobs.claimNextAccountJob('worker-a', 120, { product: 'oxsteed' });
     expect(job).not.toBeNull();
     expect(job.run_id).toBe(run.id);
     await jobs.failJob(job.id, 'worker-a', job.fencing_token, 'test cleanup', false);
@@ -345,7 +393,7 @@ ddescribe('automatic monthly issuance', () => {
   test('(e) statement.ready is never queued before the document row + artifact commit', async () => {
     const run = await jobs.createRun({ product: 'oxsteed', periodFrom: P_OUTBOX.from, periodTo: P_OUTBOX.to });
     await jobs.discoverAccountJobs(run.id, [jobSpec(owner, activeWallet)]);
-    const job = await jobs.claimNextAccountJob('worker-a');
+    const job = await jobs.claimNextAccountJob('worker-a', 120, { product: 'oxsteed' });
     const storage = makeFakeStorage();
 
     // Simulate a crash after the artifact publish but before the
@@ -371,7 +419,7 @@ ddescribe('automatic monthly issuance', () => {
     await pool.query(
       `UPDATE statement_account_jobs SET next_retry_at = transaction_timestamp() - interval '1 second' WHERE id = $1`,
       [job.id]);
-    const reclaimed = await jobs.claimNextAccountJob('worker-b');
+    const reclaimed = await jobs.claimNextAccountJob('worker-b', 120, { product: 'oxsteed' });
     await issuance.issueAccountStatement({ job: reclaimed, workerId: 'worker-b', storage });
     const { rows: events } = await pool.query(
       `SELECT * FROM statement_outbox WHERE event_type = 'statement.ready' AND aggregate_id = $1`,
@@ -400,7 +448,7 @@ ddescribe('automatic monthly issuance', () => {
     // reusing another test's period would collide on ON CONFLICT DO NOTHING.
     const run = await jobs.createRun({ product: 'oxsteed', periodFrom: P_REDRIVE.from, periodTo: P_REDRIVE.to });
     await jobs.discoverAccountJobs(run.id, [jobSpec(owner, activeWallet)]);
-    const job = await jobs.claimNextAccountJob('worker-a');
+    const job = await jobs.claimNextAccountJob('worker-a', 120, { product: 'oxsteed' });
     const storage = makeFakeStorage();
 
     // Simulate a crash after the document-row + outbox transaction committed
@@ -425,7 +473,7 @@ ddescribe('automatic monthly issuance', () => {
     await pool.query(
       `UPDATE statement_account_jobs SET next_retry_at = transaction_timestamp() - interval '1 second' WHERE id = $1`,
       [job.id]);
-    const reclaimed = await jobs.claimNextAccountJob('worker-b');
+    const reclaimed = await jobs.claimNextAccountJob('worker-b', 120, { product: 'oxsteed' });
     const result = await issuance.issueAccountStatement({
       job: reclaimed, workerId: 'worker-b', storage,
     });

@@ -41,11 +41,11 @@ test('G4R2-A2 profile hides unset radius and invented rate dollars', () => {
 
 test('G4-12/23/39 earnings and payouts entries', () => {
   const earn = read('src/components/HelperJobEarnings.jsx');
-  assert.match(earn, /\/helper-earnings\/statements/);
+  assert.match(earn, /\/statements\?statementRecord=helperEarnings/);
   assert.match(earn, /supportKind=payment_issue/);
   const payouts = read('src/pages/helper/HelperPayoutsPage.jsx');
   assert.match(payouts, /tab=earnings/);
-  assert.match(payouts, /\/helper-earnings\/statements/);
+  assert.match(payouts, /\/statements\?statementRecord=helperEarnings/);
   const breakdown = read('src/components/HelperJobBreakdown.jsx');
   assert.match(breakdown, /recordedAt/);
   assert.match(breakdown, /a\.reference/);

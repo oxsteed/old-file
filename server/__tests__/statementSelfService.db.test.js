@@ -202,7 +202,9 @@ describeDatabase('R09/R10/R12 real self-service API integration', () => {
     await pool.query(`INSERT INTO restaurant_location_memberships (restaurant_id, location_id, membership_id, status)
       SELECT restaurant_id, id, $2, 'active' FROM restaurant_locations WHERE restaurant_id = $1 AND is_primary`, [restaurantId, membership.id]);
     await request(app).get(`/api/statement-archive/archive/${documents[1].id}`).set(headers(accountant)).expect(404);
-    await request(app).get(`/api/statement-archive/archive/${documents[0].id}`).set(headers(accountant)).expect(200);
+    // A location-scoped member cannot read business-wide statements either:
+    // the business overview aggregates restaurant-wide figures.
+    await request(app).get(`/api/statement-archive/archive/${documents[0].id}`).set(headers(accountant)).expect(404);
 
     await pool.query("UPDATE membership_permission_overrides SET expires_at = NOW() - INTERVAL '1 minute' WHERE membership_id = $1", [membership.id]);
     await request(app).get(`/api/statement-archive/archive/${documents[0].id}/download`).set(headers(accountant)).expect(404);

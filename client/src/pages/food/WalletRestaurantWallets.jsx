@@ -99,6 +99,8 @@ export default function WalletRestaurantWallets({ onWalletsLoaded }) {
                   </span>
                 </div>
                 <div className="ox-credit-hold-end">
+                  {restaurantId && <Link to={`/statements?statementRecord=restaurantCredit&restaurantId=${encodeURIComponent(restaurantId)}&currency=${encodeURIComponent(currency)}`}
+                    className="ox-credit-detail-link">{t('statements.link')}</Link>}
                   {restaurantId ? (
                     <Link
                       to={`/restaurant-credit?restaurantId=${encodeURIComponent(restaurantId)}`}

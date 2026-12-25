@@ -49,7 +49,7 @@ function HelperEarningsWorkspace({ userId }) {
           <option key={account.currencyCode} value={account.currencyCode}>{account.currencyCode}</option>)}
       </select></label>
       <p>{copy('recordedOnly')}</p>
-      <p><Link to="/helper-earnings/statements">{copy('statementLink')}</Link></p>
+      <p><Link to="/statements?statementRecord=helperEarnings">{copy('statementLink')}</Link></p>
       {summary.unpricedJobs > 0 && <p role="status">{t('helperEarningsV2.unpriced', { count: summary.unpricedJobs })}</p>}
       <dl className="helper-earnings-totals">{totals.map(([label, field]) => <div key={field}>
         <dt>{oldCopy(label)}</dt><dd>{field === 'completedJobs' ? summary[field] : money(summary[field])}</dd>

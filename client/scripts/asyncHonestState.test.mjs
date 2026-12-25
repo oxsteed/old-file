@@ -651,10 +651,11 @@ test('credit and wallet secondary: sections fail named, never false-zero (D-3140
   }
   // Credit page: every secondary section settles and warns by name;
   // stale rows stay because failures only mark the section.
-  for (const section of ['home', 'partners', 'holds', 'rail', 'statement', 'disputes', 'eligibility', 'periods', 'consent', 'cards', 'pendingTopups', 'failedTopups', 'attentionTopups', 'issuedStatements', 'accountDetails']) {
+  for (const section of ['home', 'partners', 'holds', 'rail', 'statement', 'disputes', 'eligibility', 'consent', 'cards', 'pendingTopups', 'failedTopups', 'attentionTopups', 'accountDetails']) {
     assert.match(credit, new RegExp(`sectionErrors\\.${section}|markSectionError\\('${section}'\\)|'${section}'`), section);
   }
-  assert.doesNotMatch(credit, /setIssuedStatements\(\{\}\)\s*;\s*\} finally|Non-critical: the drawer shows the empty state/);
+  assert.match(credit, /statementRecord=oxsteedCredit&currency=/);
+  assert.doesNotMatch(credit, /openDrawer\('statements'\)/);
   assert.doesNotMatch(credit, /top-ups are non-critical|Held top-ups are non-critical/);
   for (const guard of ['!transactions.length && !sectionErrors.statement',
     'sectionErrors.consent && !consentHistory',

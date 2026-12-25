@@ -11,9 +11,11 @@ account-authority services are unchanged. Generating, correcting, or downloading
 a statement never initiates any balance, payment, fee, refund, payout, dispute
 decision, or eligibility change.
 
-- `/statements` is the authenticated Statement Center. It links users to the
-  statement areas available to their account while preserving the product-specific
-  statement and archive routes below.
+- `/statements` opens the authenticated monthly overview. Personal includes
+  helper earnings and personal wallets. Each authorized business has its own
+  view. Each account row selects a specific product, location and currency.
+  The original product and archive routes remain available for existing links,
+  investigation, export history and detailed evidence.
 - `/oxsteed-credit/statements` and `/restaurant-credit/statements` provide account
   selection, UTC period selection, posted activity, balances, and PDF/CSV downloads.
 - Opening balance plus posted credits minus posted debits must equal the closing
@@ -30,6 +32,75 @@ decision, or eligibility change.
   never reduce the posted closing balance.
 - The SHA-256 checksum verifies canonical statement data, **not** a cryptographic
   signature of the PDF or proof of authenticity for an outside bank.
+
+## Shared monthly flow (2026-12-25)
+
+The first implementation covers the five existing products. A shortcut with
+one matching authorized scope opens its latest issued month. A notification
+can also specify the exact month. Multiple matches open a chooser. Unknown
+scopes show an unavailable message. The server rechecks access on each
+archive, rendition, issue and download request. A store assignment restricts
+that membership's access to business totals as well as restaurant settlements.
+
+The center uses each scope's issued months and the highest published
+revision's figures. A missing figure stays unavailable. A correction awaiting
+its PDF keeps older files under version history. An on-demand original without
+a stored PDF can use the authenticated rendition endpoint for that document.
+Alternate export formats use the existing export workflow for uncorrected
+records. Current activity and custom dates are separate. For work accounts
+they use the dated export panel.
+
+Restaurant wallet jobs and archive entries use wallet IDs. Snapshot and
+artifact lookup use the corresponding restaurant ID, resolved by wallet,
+customer and currency before freezing. This change preserves existing job
+keys. It does not repair historical failed jobs or reissue records. Review
+existing failures before any separately authorized backfill.
+
+The overview displays available account figures and a personal customer
+spending summary. Spending is grouped by currency across OxSteed Credit,
+Restaurant Credit, job payments, food orders, marketplace transactions and
+local delivery payments. Charges count in their posting month; refunds reduce
+spending in the month the refund arrives. Business overviews omit the personal
+spending summary while preserving the same owner switcher and account rows.
+
+The Statements center now also exposes the existing separately scheduled report
+surfaces: weekly delivery reports, per-business restaurant reports, affiliate
+earnings reports, the annual tax summary, and eligible lender tax statements.
+Each report remains on its original page and keeps its original schedule. The
+full activity-to-statement decision matrix is in
+`docs/credit-statements-coverage-audit.md`.
+
+`GET /statements/center/overview.pdf` provides a monthly overview PDF for both
+personal and business owners only when every expected record for that owner and
+month is ready. The endpoint returns a conflict while coverage is incomplete,
+so the UI cannot present a partial overview as final. Individual account PDFs
+remain available through their existing download actions. Separate scheduled
+reports are linked from Statements but are not folded into the monthly overview.
+
+Production delivery and historical completeness remain unverified.
+
+### Local verification
+
+- In `client/`, ran `node --test scripts/{statementAccounts.test.mjs,statementFreshness.test.mjs,creditStatements.test.mjs,reportDefinitions.test.mjs,walletPage.test.mjs,statementCenter.browser-check.cjs}`.
+  All 43 checks passed. Chrome used synthetic fixtures across five languages,
+  both themes and widths from 320 to 1600 pixels. The cases include selecting
+  a business, a pending correction, a one-tap PDF and creating a missing month.
+- In `client/`, all 22 checks in `node --test scripts/asyncHonestState.test.mjs`
+  passed. The `npm run build:ci` command also passed, including locale and type
+  checks and verification of 1,489 emitted assets.
+- In `server/`, the focused overview suites passed: 2 suites and 4 tests for
+  refund-aware customer spending, owner validation and readiness gating.
+- In the disposable Colima credit environment, the real SQL adapters returned a
+  currency-separated spending summary and the monthly overview correctly
+  reported `expectedCount: 3`, `readyCount: 0`, and `pdfReady: false` for an
+  incomplete personal month. The seed command's unrelated synthetic MFA-format
+  assertion failed after the database fixture committed; no production data was
+  touched.
+- In `server/`, ran `node migrate.js` and
+  `npm test -- --runTestsByPath __tests__/{statementCenter,statementAmendment,progressiveAccessRestaurantStatements.db,statementFreshness,statementArchive,statementArchiveDelegatedRead,statementIssuance,statementSettlementIssuance,statementSnapshotArtifact,creditStatementService}.test.js`
+  against disposable loopback PostgreSQL with synthetic records and test storage.
+  All 193 tests in the 10 suites passed, including the expense-only business
+  and restaurant wallet ID cases.
 
 ## Automatic monthly issuance
 

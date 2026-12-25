@@ -56,6 +56,25 @@
 .statement-center-state p { margin: 0 0 12px; }
 .statement-center-account { display: flex; align-items: center; gap: 16px; min-height: 112px; padding: 20px; border: 1px solid var(--sc-line); border-radius: 16px; background: var(--sc-panel); color: var(--sc-ink); text-align: start; font: inherit; cursor: pointer; }
 .statement-center-account:hover { border-color: var(--sc-brand); }
+.statement-spending-summary { margin-block: 20px; padding: 18px; border: 1px solid var(--sc-line); border-radius: 16px; background: var(--sc-soft); }
+.statement-overview-download { margin-block: 12px 4px; }
+.statement-scheduled-reports { display: grid; gap: 8px; }
+.statement-tax-page { max-width: 1120px; margin-inline: auto; padding: 40px 16px 72px; color: var(--sc-ink); }
+.statement-tax-header { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-block-end: 32px; }
+.statement-tax-header h1 { margin: 8px 0; }
+.statement-tax-header p { max-width: 720px; color: var(--sc-muted); }
+.statement-tax-header label { display: grid; gap: 6px; min-width: 144px; }
+.statement-tax-header select { min-height: 40px; }
+.statement-tax-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; }
+.statement-tax-card { padding: 20px; border: 1px solid var(--sc-line); border-radius: 16px; background: var(--sc-panel); }
+.statement-tax-card span, .statement-tax-card strong { display: block; }
+.statement-tax-card strong { margin-block-start: 6px; font-size: 1.35rem; }
+.statement-tax-note, .statement-tax-disclaimer { margin-block-start: 24px; color: var(--sc-muted); }
+.statement-spending-summary-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.statement-spending-summary-heading h3 { margin: 0; font-size: 18px; }
+.statement-spending-summary-heading p { margin: 5px 0 0; font-size: 13px; }
+.statement-spending-row { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--sc-line); font-size: 14px; }
+.statement-spending-row span { color: var(--sc-muted); }
 .statement-center-account > svg { flex-shrink: 0; color: var(--sc-brand); }
 .statement-center-account > span { flex: 1; min-width: 0; display: grid; gap: 6px; overflow-wrap: anywhere; }
 .statement-center-account strong { font-size: 18px; }
@@ -265,4 +284,33 @@
   .statement-center-sidebar, .statement-center-grid { grid-template-columns: 1fr; }
   .statement-center-header-actions { width: 100%; }
   .statement-center-header-actions > * { flex: 1; }
+  .statement-tax-header { display: grid; align-items: start; }
 }
+
+.statement-overview, .statement-month {
+  min-width: 0;
+  padding: clamp(14px, 3vw, 24px);
+  margin-block: 0 24px;
+  border: 1px solid var(--sc-line);
+  border-radius: 14px;
+  background: var(--sc-panel);
+  overflow-wrap: anywhere;
+}
+.statement-month-filters { display: flex; gap: 12px; flex-wrap: wrap; margin-block-end: 18px; }
+.statement-month-filters label { flex: 1 1 190px; min-width: 0; margin: 0; }
+.statement-month-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border-block-start: 1px solid var(--sc-line); padding-block: 14px; }
+.statement-month-row strong { flex: 1 1 160px; font-size: .925rem; }
+.statement-month-row dl { display: flex; flex-wrap: wrap; gap: 12px 22px; margin: 0; }
+.statement-month-row dt, .statement-month-row > span { color: var(--sc-muted); font-size: .825rem; }
+.statement-month-row dd { margin: 4px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.statement-center-account-name { flex: 1; }
+.statement-month .statement-center-header-actions { margin-block: 14px; }
+.statement-month-link, .statement-month summary {
+  display: flex; align-items: center; min-height: 44px; border: none; background: none;
+  padding: 6px 0; text-align: start; font: inherit; font-weight: 600; color: var(--sc-brand); cursor: pointer;
+}
+.statement-month summary { display: list-item; padding-block: 12px; }
+.statement-month .statement-center-scope-picker { margin-block-start: 0; }
+.statement-month button:disabled { cursor: wait; opacity: .65; }
+.statement-month :is(button, select):focus-visible { outline: 3px solid var(--sc-focus); outline-offset: 3px; }
+.statement-month-preview { width: 100%; height: 65vh; border: 1px solid var(--sc-line); border-radius: 8px; background: white; }
