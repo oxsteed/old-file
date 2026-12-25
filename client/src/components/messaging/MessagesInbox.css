@@ -229,6 +229,16 @@ html:not(.dark) .messages-page.workspace.messages-page--inbox {
    CONVER", "ALL CONVER"). A divider keeps the groups readable. */
 .msg-filter-rail:not(.is-expanded):not(.is-mobile-open) h2 { display: none; }
 .msg-filter-rail:not(.is-expanded):not(.is-mobile-open) section + section { border-top: 1px solid var(--messenger-border); padding-top: 10px; }
+/* Collapsed strip layout: the icon centers and the count rides as a
+   small corner badge. As a flex sibling the count (margin-inline-start:
+   auto in a ~34px content box) crowded the 16px icon out entirely, so
+   the strip rendered as bare numbers with no icons (Emile, 2026-12-25).
+   A zero badge is noise on an icon strip and hides; the expanded rail
+   keeps the always-visible count pill. */
+.msg-filter-rail:not(.is-expanded):not(.is-mobile-open) section > button { justify-content: center; padding: 0; }
+.msg-filter-rail:not(.is-expanded):not(.is-mobile-open) .msg-filter-rail-footer button { justify-content: center; padding: 0; }
+.msg-filter-rail:not(.is-expanded):not(.is-mobile-open) .msg-filter-rail-count { position: absolute; top: 1px; inset-inline-end: 1px; margin: 0; min-width: 16px; padding: 0 4px; font-size: .6rem; line-height: 1.6; }
+.msg-filter-rail:not(.is-expanded):not(.is-mobile-open) .msg-filter-rail-count.is-zero { display: none; }
 .msg-filter-rail section > button { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 0 9px; border: 0; border-radius: 8px; background: transparent; color: var(--messenger-muted); font: inherit; font-size: .78rem; text-align: start; cursor: pointer; }
 .msg-filter-rail section > button:hover, .msg-filter-rail section > button.is-active { background: var(--inbox-tint); color: var(--messenger-text); }
 .msg-filter-rail section > button.is-active { box-shadow: inset 3px 0 var(--inbox-orange); }

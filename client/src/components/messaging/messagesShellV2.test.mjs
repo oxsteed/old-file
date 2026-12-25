@@ -303,3 +303,25 @@ test('guest panel obeys the thread-pane height contract so the composer stays vi
   const baseThread = pageCss.match(/\.messages-guest-thread\s*\{[^}]*\}/)?.[0] || '';
   assert.ok(!/max-height:/.test(baseThread), 'guest message list must not carry a fixed max-height cap');
 });
+
+test('collapsed rail is an icon strip: every entry has an icon, count rides as a badge', () => {
+  // Emile, 2026-12-25: the collapsed rail showed just numbers. Two
+  // causes: scope and more-filter entries carried no icon (all fell
+  // back to one generic Filter funnel), and the count pill, laid out
+  // as a flex sibling in the narrow strip, crowded the icon out.
+  const nav = readFileSync(join(here, 'InboxNavigation.jsx'), 'utf8');
+  for (const icon of ['Layers', 'User', 'Wrench', 'UserPlus', 'CalendarCheck', 'Pin', 'Star', 'VolumeX', 'Building2', 'Reply']) {
+    assert.match(nav, new RegExp(`icon: ${icon}\\b`), `a rail entry must use the ${icon} icon`);
+  }
+  const inboxCss = read('MessagesInbox.css');
+  assert.match(
+    inboxCss,
+    /\.msg-filter-rail:not\(\.is-expanded\):not\(\.is-mobile-open\) \.msg-filter-rail-count \{[^}]*position: absolute/,
+    'collapsed count must ride as a corner badge, not a flex sibling',
+  );
+  assert.match(
+    inboxCss,
+    /\.msg-filter-rail-count\.is-zero \{ display: none; \}/,
+    'zero counts hide on the collapsed strip',
+  );
+});
