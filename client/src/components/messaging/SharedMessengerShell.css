@@ -286,6 +286,13 @@ html:not(.dark) {
   border-color: rgba(59, 130, 246, 0.35);
 }
 
+/* Active toggles (pin/star) also take a filled background tint: color
+   alone read as a pale icon on the guest card's light header in the
+   2026-12-25 live check. */
+.messages-thread-action-icon.on {
+  background: rgba(59, 130, 246, 0.32);
+}
+
 .messages-thread-action-icon span.visually-hidden {
   position: absolute;
   width: 1px;

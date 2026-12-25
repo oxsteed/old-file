@@ -229,6 +229,16 @@ html:not(.dark) .messages-page.workspace.messages-page--inbox {
    CONVER", "ALL CONVER"). A divider keeps the groups readable. */
 .msg-filter-rail:not(.is-expanded):not(.is-mobile-open) h2 { display: none; }
 .msg-filter-rail:not(.is-expanded):not(.is-mobile-open) section + section { border-top: 1px solid var(--messenger-border); padding-top: 10px; }
+/* Collapsed strip layout: the icon centers and the count rides as a
+   small corner badge. As a flex sibling the count (margin-inline-start:
+   auto in a ~34px content box) crowded the 16px icon out entirely, so
+   the strip rendered as bare numbers with no icons (Emile, 2026-12-25).
+   A zero badge is noise on an icon strip and hides; the expanded rail
+   keeps the always-visible count pill. */
+.msg-filter-rail:not(.is-expanded):not(.is-mobile-open) section > button { justify-content: center; padding: 0; }
+.msg-filter-rail:not(.is-expanded):not(.is-mobile-open) .msg-filter-rail-footer button { justify-content: center; padding: 0; }
+.msg-filter-rail:not(.is-expanded):not(.is-mobile-open) .msg-filter-rail-count { position: absolute; top: 1px; inset-inline-end: 1px; margin: 0; min-width: 16px; padding: 0 4px; font-size: .6rem; line-height: 1.6; }
+.msg-filter-rail:not(.is-expanded):not(.is-mobile-open) .msg-filter-rail-count.is-zero { display: none; }
 .msg-filter-rail section > button { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 0 9px; border: 0; border-radius: 8px; background: transparent; color: var(--messenger-muted); font: inherit; font-size: .78rem; text-align: start; cursor: pointer; }
 .msg-filter-rail section > button:hover, .msg-filter-rail section > button.is-active { background: var(--inbox-tint); color: var(--messenger-text); }
 .msg-filter-rail section > button.is-active { box-shadow: inset 3px 0 var(--inbox-orange); }
@@ -244,7 +254,13 @@ html:not(.dark) .messages-page.workspace.messages-page--inbox {
 .msg-mobile-filter-btn { display: none; }
 .msg-new-message-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px solid var(--inbox-orange); border-radius: 7px; background: var(--inbox-orange); color: #fff; font-size: .76rem; font-weight: 700; cursor: pointer; }
 .msg-new-message-wrap { position: relative; display: inline-flex; }
-.msg-new-message-picker { position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 30; display: flex; flex-direction: column; width: min(320px, calc(100vw - 32px)); max-height: min(430px, 70dvh); overflow-y: auto; padding: 8px; border: 1px solid var(--messenger-border); border-radius: 12px; background: var(--messenger-surface); box-shadow: 0 10px 28px rgb(15 23 42 / 16%); }
+/* Rendered in a portal with fixed positioning measured from the New
+   message button (the inline top/right come from the component): the
+   in-flow absolute version opened clipped behind the list because
+   .msg-inbox-head is a scroll container. The messenger vars are
+   re-derived from the global color tokens here because the portal
+   lives outside .messages-page--inbox, where they are normally set. */
+.msg-new-message-picker { --messenger-surface: var(--color-surface); --messenger-border: var(--color-border-strong); --messenger-text: var(--color-text); --messenger-muted: var(--color-text-muted); --inbox-tint: color-mix(in srgb, #f97316 8%, var(--messenger-surface)); position: fixed; z-index: var(--z-modal, 90); display: flex; flex-direction: column; width: min(320px, calc(100vw - 32px)); max-height: min(430px, 70dvh); overflow-y: auto; padding: 8px; border: 1px solid var(--messenger-border); border-radius: 12px; background: var(--messenger-surface); color: var(--messenger-text); box-shadow: 0 10px 28px rgb(15 23 42 / 16%); }
 .msg-picker-search { display: flex; align-items: center; gap: 8px; padding: 0 10px; min-height: 38px; border: 1px solid var(--messenger-border); border-radius: 8px; color: var(--messenger-muted); }
 .msg-picker-search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--messenger-text); font: inherit; font-size: .82rem; outline: none; }
 .msg-picker-section { margin-top: 10px; }

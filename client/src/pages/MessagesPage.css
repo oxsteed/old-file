@@ -937,7 +937,24 @@
   flex-direction: column;
   gap: 14px;
   padding: 16px;
-  flex: 1;
+  flex: 1 1 auto;
+  /* Same thread-pane contract as .messages-thread (flex child of
+     .messages-thread-pane): without min-height: 0 the panel cannot
+     shrink below its content height, so on the guest thread the
+     whole pane overflowed and the composer sat below the fold
+     (live check 2026-12-25). The message list flexes and scrolls;
+     every other panel child keeps its natural height. */
+  min-height: 0;
+}
+
+.messages-guest-panel > * {
+  flex-shrink: 0;
+}
+
+.messages-guest-panel > .messages-guest-thread {
+  flex: 1 1 auto;
+  flex-shrink: 1;
+  min-height: 0;
 }
 
 .messages-guest-card {
@@ -1286,7 +1303,9 @@ html:not(.dark) .messages-page .messages-guest-quick-actions .messages-quote-sha
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
-  max-height: min(50vh, 28rem);
+  /* Height comes from the panel flex contract above (flex: 1 1 auto,
+     min-height: 0); the old fixed max-height cap plus a panel that
+     could not shrink is what pushed the composer off-screen. */
   overflow-y: auto;
   padding: 0.5rem;
   border: 1px solid rgb(55 65 81);

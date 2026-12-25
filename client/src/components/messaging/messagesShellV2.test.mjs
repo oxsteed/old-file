@@ -283,3 +283,45 @@ test('own-bubble colors: exactly one normal-path rule, in the shared shell style
   const shell = read('SharedMessengerShell.css');
   assert.match(shell, /\.messages-bubble\.mine\s*\{\s*background: #1c2638;\s*color: #fff;/);
 });
+
+test('guest panel obeys the thread-pane height contract so the composer stays visible', () => {
+  // Live check 2026-12-25: on the guest thread the composer sat below
+  // the fold while the regular thread showed it pinned. The guest
+  // panel lacked the min-height: 0 flex contract .messages-thread
+  // carries, so it could not shrink below its content height and the
+  // pane overflowed. The panel must carry the contract and the
+  // message list must be the flexible scroller, with no fixed
+  // max-height cap fighting the flex sizing.
+  const pageCss = readFileSync(join(here, '../../pages/MessagesPage.css'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '');
+  const panel = pageCss.match(/\.messages-guest-panel\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(panel, /min-height:\s*0/, 'guest panel must set min-height: 0');
+  assert.match(panel, /flex:\s*1 1 auto/, 'guest panel must flex like .messages-thread');
+  const threadRule = pageCss.match(/\.messages-guest-panel > \.messages-guest-thread\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(threadRule, /flex:\s*1 1 auto/, 'guest message list must flex to the remaining pane height');
+  assert.match(threadRule, /min-height:\s*0/, 'guest message list must be allowed to shrink and scroll');
+  const baseThread = pageCss.match(/\.messages-guest-thread\s*\{[^}]*\}/)?.[0] || '';
+  assert.ok(!/max-height:/.test(baseThread), 'guest message list must not carry a fixed max-height cap');
+});
+
+test('collapsed rail is an icon strip: every entry has an icon, count rides as a badge', () => {
+  // Emile, 2026-12-25: the collapsed rail showed just numbers. Two
+  // causes: scope and more-filter entries carried no icon (all fell
+  // back to one generic Filter funnel), and the count pill, laid out
+  // as a flex sibling in the narrow strip, crowded the icon out.
+  const nav = readFileSync(join(here, 'InboxNavigation.jsx'), 'utf8');
+  for (const icon of ['Layers', 'User', 'Wrench', 'UserPlus', 'CalendarCheck', 'Pin', 'Star', 'VolumeX', 'Building2', 'Reply']) {
+    assert.match(nav, new RegExp(`icon: ${icon}\\b`), `a rail entry must use the ${icon} icon`);
+  }
+  const inboxCss = read('MessagesInbox.css');
+  assert.match(
+    inboxCss,
+    /\.msg-filter-rail:not\(\.is-expanded\):not\(\.is-mobile-open\) \.msg-filter-rail-count \{[^}]*position: absolute/,
+    'collapsed count must ride as a corner badge, not a flex sibling',
+  );
+  assert.match(
+    inboxCss,
+    /\.msg-filter-rail-count\.is-zero \{ display: none; \}/,
+    'zero counts hide on the collapsed strip',
+  );
+});
