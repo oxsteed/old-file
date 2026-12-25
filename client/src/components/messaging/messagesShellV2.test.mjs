@@ -347,8 +347,10 @@ test('guest thread matches the reference picture: avatar header, slim info bar, 
   assert.match(panel, /messages\.guestMoreActions/);
   assert.match(panel, /oxs:msg-guest-header-collapsed/);
   assert.match(panel, /messages-guest-scroll/);
+  assert.match(panel, /month: 'long'/, 'guest date separators use the full month name, as in the picture');
   const pageCss = readFileSync(join(here, '../../pages/MessagesPage.css'), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(pageCss, /\.messages-guest-card \.messages-guest-live-hint\s*\{[^}]*color:\s*rgb\(52 211 153\)/, 'the live hint keeps its green against the card paragraph color');
   const actionBtn = pageCss.match(/\.messages-guest-action-btn\s*\{[^}]*\}/)?.[0] || '';
   assert.match(actionBtn, /color:\s*var\(--messenger-text\)/, 'guest header actions must use the theme text color, never the pale dark-first style');
   const live = pageCss.match(/\.messages-guest-card--live\s*\{[^}]*\}/)?.[0] || '';
