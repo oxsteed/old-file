@@ -129,6 +129,20 @@ router.get('/search/conversations', searchConversations);
 router.get('/saved-searches', listSavedSearches);
 router.post('/saved-searches', userChatLimiter, createSavedSearch);
 router.delete('/saved-searches/:id', userChatLimiter, deleteSavedSearch);
+// ── List triage flag REMOVALS ─────────────────────────────────────────────
+// These three DELETEs must register BEFORE the per-message DELETE
+// '/conversations/:conversationId/:messageId' below: Express matches in
+// registration order, so that pattern would otherwise swallow
+// '/conversations/<id>/pin' with messageId='pin' (likewise 'mute' and
+// 'star-conversation') and every unpin/unmute/unstar would fail inside
+// deleteMessage. That was the live bug where flags could be set but
+// never undone (found 2026-12-25); the controller tests mount handlers
+// directly and could not see it. The POST counterparts live in the
+// List triage section below; they collide with nothing.
+router.delete('/conversations/:conversationId/pin', messageTriageLimiter, unpinConversation);
+router.delete('/conversations/:conversationId/mute', messageTriageLimiter, unmuteConversation);
+router.delete('/conversations/:conversationId/star-conversation', messageTriageLimiter, unstarConversation);
+
 // ── Slice B thread reading (items 15, 16, 19, 20) ────────────────────────
 // Stars are per-user; edit history and the gallery are readable by any
 // participant of the conversation (same access check as getMessages).
@@ -171,15 +185,14 @@ router.post('/conversations/:conversationId/archive', messageTriageLimiter, arch
 router.post('/conversations/:conversationId/restore', messageTriageLimiter, restoreConversation);
 
 // ── List triage (slice A, items 3, 4, 9) ────────────────────────────────────
-// Per-user pin/mute state and a dedicated mark-read endpoint for bulk triage.
-// All five handlers validate list access (participant or active business rep,
-// guest inquiry helper or rep) before touching state.
+// Per-user pin/mute/star state and a dedicated mark-read endpoint for bulk
+// triage. All handlers validate list access (participant or active business
+// rep, guest inquiry helper or rep) before touching state. The DELETE
+// counterparts are registered earlier in this file, before the per-message
+// DELETE route that would otherwise swallow them (see the note there).
 router.post('/conversations/:conversationId/pin', messageTriageLimiter, pinConversation);
-router.delete('/conversations/:conversationId/pin', messageTriageLimiter, unpinConversation);
 router.post('/conversations/:conversationId/mute', messageTriageLimiter, muteConversation);
-router.delete('/conversations/:conversationId/mute', messageTriageLimiter, unmuteConversation);
 router.post('/conversations/:conversationId/star-conversation', messageTriageLimiter, starConversation);
-router.delete('/conversations/:conversationId/star-conversation', messageTriageLimiter, unstarConversation);
 router.post('/conversations/:conversationId/read', messageTriageLimiter, markConversationRead);
 
 // POST /api/messages/conversations/:conversationId/attachments - Upload a file/image attachment
