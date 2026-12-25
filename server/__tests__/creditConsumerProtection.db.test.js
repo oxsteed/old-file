@@ -179,11 +179,19 @@ describeDatabase('consumer protection (licence readiness §7)', () => {
     });
 
     test('a holiday is added by two administrators and moves the clock', async () => {
-      await oversight('credit_business_holiday_set', { countryCode: 'ZZ', date: '2026-11-23', name: 'Test holiday' });
-      const { rows } = await pool.query(`SELECT credit_add_business_days('2026-11-20T15:00:00Z', 10, 'ZZ') AS d`);
-      expect(new Date(rows[0].d).toISOString()).toBe('2026-12-07T15:00:00.000Z');
-      expect((await sla.listHolidays({ countryCode: 'ZZ' })).map((h) => h.date)).toEqual(['2026-11-23']);
-      await oversight('credit_business_holiday_set', { countryCode: 'ZZ', date: '2026-11-23', remove: true });
+      // listHolidays only looks back 31 days. Anchor the example to the
+      // database's next Monday, with a Friday start and a Monday deadline.
+      const { rows: [calendar] } = await pool.query(`
+        SELECT (monday - 3)::text AS start_date, monday::text AS holiday,
+               (monday + 14)::text AS deadline
+        FROM (SELECT date_trunc('week', CURRENT_DATE)::date + 7 AS monday) dates
+      `);
+      const { holiday, start_date: startDate, deadline } = calendar;
+      await oversight('credit_business_holiday_set', { countryCode: 'ZZ', date: holiday, name: 'Test holiday' });
+      const { rows } = await pool.query(`SELECT credit_add_business_days($1, 10, 'ZZ') AS d`, [`${startDate}T15:00:00Z`]);
+      expect(new Date(rows[0].d).toISOString()).toBe(`${deadline}T15:00:00.000Z`);
+      expect((await sla.listHolidays({ countryCode: 'ZZ' })).map((h) => h.date)).toEqual([holiday]);
+      await oversight('credit_business_holiday_set', { countryCode: 'ZZ', date: holiday, remove: true });
       expect(await sla.listHolidays({ countryCode: 'ZZ' })).toEqual([]);
     });
   });
