@@ -3319,7 +3319,8 @@
     "weeklyDeliveryReport": "Weekly delivery reports",
     "restaurantScheduledReports": "Scheduled reports for {{business}}",
     "affiliateReports": "Affiliate earnings reports",
-    "annualTaxReports": "Annual tax summary"
+    "annualTaxReports": "Annual tax summary",
+    "lenderTaxStatements": "Investment tax statements"
   },
   "taxReports": {
     "title": "Annual tax summary",

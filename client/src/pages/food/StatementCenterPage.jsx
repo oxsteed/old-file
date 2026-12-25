@@ -7,6 +7,8 @@ import Footer from '../../components/Footer';
 import PageMeta from '../../components/PageMeta';
 import StatementSearch from '../../components/statements/StatementSearch';
 import { useAuth } from '../../context/AuthContext';
+import useAccessProjection from '../../hooks/useAccessProjection';
+import { lenderAccessFromProjection } from '../../utils/lender';
 import api from '../../api/axios';
 import { downloadMonthlyStatementOverview, getMonthlyStatementOverview } from '../../api/creditStatements';
 import { buildStatementAccounts, statementAccountPath, statementChoices, statementMonths, statementOwner } from '../../lib/statementAccounts';
@@ -19,6 +21,8 @@ import './StatementCenterPage.css';
 export default function StatementCenterPage() {
   const { t, i18n } = useTranslation('credit');
   const { user } = useAuth();
+  const accessProjection = useAccessProjection(user);
+  const lenderAccess = lenderAccessFromProjection(accessProjection);
   const userId = user?.id ? String(user.id) : '';
   const language = (i18n.resolvedLanguage || i18n.language || 'en').split(/[-_]/)[0];
   const [params, setParams] = useSearchParams();
@@ -249,6 +253,7 @@ export default function StatementCenterPage() {
                   {businessReportLinks.map(item => <Link key={item.id} className="statement-center-secondary" to={`/food/merchant?business=${encodeURIComponent(item.id)}&tab=settings&ops=reports`}>{text('restaurantScheduledReports', { business: item.label })} <ArrowRight size={16} aria-hidden="true" /></Link>)}
                   <Link className="statement-center-secondary" to="/affiliate">{text('affiliateReports')} <ArrowRight size={16} aria-hidden="true" /></Link>
                   <Link className="statement-center-secondary" to="/tax-reports">{text('annualTaxReports')} <ArrowRight size={16} aria-hidden="true" /></Link>
+                  {lenderAccess.lenderEnabled && lenderAccess.canParticipate && <Link className="statement-center-secondary" to="/lender/dashboard">{text('lenderTaxStatements')} <ArrowRight size={16} aria-hidden="true" /></Link>}
                 </div>
               </section>
               <section className="statement-center-side-card">

@@ -3319,7 +3319,8 @@
     "weeklyDeliveryReport": "Rapports hebdomadaires de livraison",
     "restaurantScheduledReports": "Rapports planifiés pour {{business}}",
     "affiliateReports": "Rapports de revenus d’affiliation",
-    "annualTaxReports": "Résumé fiscal annuel"
+    "annualTaxReports": "Résumé fiscal annuel",
+    "lenderTaxStatements": "Relevés fiscaux des investissements"
   },
   "taxReports": {
     "title": "Résumé fiscal annuel",

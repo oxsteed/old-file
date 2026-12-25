@@ -3319,7 +3319,8 @@
     "weeklyDeliveryReport": "Rapò livrezon chak semèn",
     "restaurantScheduledReports": "Rapò pwograme pou {{business}}",
     "affiliateReports": "Rapò revni afilye",
-    "annualTaxReports": "Rezime taks anyèl"
+    "annualTaxReports": "Rezime taks anyèl",
+    "lenderTaxStatements": "Deklarasyon taks sou envestisman"
   },
   "taxReports": {
     "title": "Rezime taks anyèl",

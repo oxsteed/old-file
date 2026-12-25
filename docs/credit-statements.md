@@ -65,8 +65,10 @@ spending summary while preserving the same owner switcher and account rows.
 
 The Statements center now also exposes the existing separately scheduled report
 surfaces: weekly delivery reports, per-business restaurant reports, affiliate
-earnings reports, and the annual tax summary. Each report remains on its
-original page and keeps its original schedule.
+earnings reports, the annual tax summary, and eligible lender tax statements.
+Each report remains on its original page and keeps its original schedule. The
+full activity-to-statement decision matrix is in
+`docs/credit-statements-coverage-audit.md`.
 
 `GET /statements/center/overview.pdf` provides a monthly overview PDF for both
 personal and business owners only when every expected record for that owner and

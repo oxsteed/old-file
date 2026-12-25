@@ -3319,7 +3319,8 @@
     "weeklyDeliveryReport": "تقارير التوصيل الأسبوعية",
     "restaurantScheduledReports": "التقارير المجدولة لـ {{business}}",
     "affiliateReports": "تقارير أرباح الشركاء",
-    "annualTaxReports": "الملخص الضريبي السنوي"
+    "annualTaxReports": "الملخص الضريبي السنوي",
+    "lenderTaxStatements": "كشوفات ضرائب الاستثمارات"
   },
   "taxReports": {
     "title": "الملخص الضريبي السنوي",
