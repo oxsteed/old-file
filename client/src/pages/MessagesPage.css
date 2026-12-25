@@ -1228,6 +1228,13 @@ html:not(.dark) .messages-page .messages-guest-quick-actions .messages-quote-sha
     display: none;
   }
 
+  /* No footer under an open thread (Emile, 2026-12-25): the list footer
+     stays the Help and legal home on the list view, but it never renders
+     in the thread's space, where it peeked from behind the composer. */
+  .messages-page.workspace.has-thread .msg-list-legal-footer {
+    display: none;
+  }
+
   .messages-page.workspace:not(.has-thread) .messages-thread-pane {
     display: none;
   }

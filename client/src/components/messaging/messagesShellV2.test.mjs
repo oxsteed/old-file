@@ -396,3 +396,64 @@ test('collapsed rail is an icon strip: every entry has an icon, count rides as a
     'zero counts hide on the collapsed strip',
   );
 });
+
+test('per-message actions live in one context menu, never a text row under the bubble', () => {
+  const thread = read('ConversationThread.jsx');
+  const menu = read('MessageContextMenu.jsx');
+  const readAloud = read('ReadAloudButton.jsx');
+
+  // The old always-visible row and the standalone read-aloud row are gone
+  // from the signed-in thread (MessageBubbleActions survives only as the
+  // helper-profile dock's chrome).
+  assert.ok(!thread.includes('<MessageBubbleActions'), 'thread must not render the text action row');
+  assert.ok(!thread.includes('<ReadAloudButton'), 'thread must not render a standalone read-aloud row');
+  assert.match(thread, /<MessageContextMenu/);
+
+  // Three doors into the same menu: overflow button, right-click, long-press.
+  assert.match(thread, /messages-bubble-menu-btn/);
+  assert.match(thread, /onContextMenu=/);
+  assert.match(thread, /startLongPress\(msg\.id/);
+  assert.match(thread, /onTouchMove=/);
+
+  // The menu offers only model-approved actions and renders through a
+  // portal so the scroll container cannot clip it.
+  assert.match(menu, /buildMessageActionItems/);
+  assert.match(menu, /createPortal/);
+  assert.match(menu, /role="menu"/);
+  assert.match(menu, /role="menuitem"/);
+
+  // Read aloud runs through the shared controller so speech survives the
+  // menu closing, and the thread stops it on unmount.
+  assert.match(readAloud, /readAloudController/);
+  assert.match(thread, /stopReadAloud\(\)/);
+
+  // Compact meta: sent and delivered are check icons, not text.
+  assert.match(thread, /<Check size=\{13\}/);
+  assert.match(thread, /<CheckCheck size=\{13\}/);
+});
+
+test('mobile thread: one-row sheet composer, no footer or persona bar under an open thread, focus settles at latest', () => {
+  const thread = read('ConversationThread.jsx');
+  const sheet = read('MobileComposerSheet.jsx');
+  const mobileCss = read('MsgMobile.css');
+  const pageCss = readFileSync(join(here, '../../pages/MessagesPage.css'), 'utf8');
+  const persona = readFileSync(join(here, '../PersonaActions.jsx'), 'utf8');
+
+  // The sheet's tools live inside the input row's form, before the textarea.
+  const formStart = sheet.indexOf('msg-mobile-sheet-row');
+  const barInForm = sheet.indexOf('msg-mobile-action-bar', formStart);
+  const textareaInForm = sheet.indexOf('<textarea', formStart);
+  assert.ok(barInForm > formStart && barInForm < textareaInForm, 'action bar must sit inside the sheet form before the textarea');
+  assert.match(mobileCss, /\.msg-mobile-sheet \.msg-mobile-action-bar \{[^}]*border-top: none/);
+
+  // The list footer (Help and legal home) never renders under an open
+  // thread on the single-pane layout, and the persona mobile bar yields
+  // the messages routes entirely.
+  assert.match(pageCss, /\.has-thread \.msg-list-legal-footer \{\s*display: none/);
+  assert.match(persona, /'\/messages', '\/helper\/messages'/);
+
+  // Composer focus and keyboard opening settle the thread at the latest
+  // message.
+  assert.match(thread, /addEventListener\('focusin', onFocusIn\)/);
+  assert.match(thread, /keyboardOpen && !wasKeyboardOpen/);
+});

@@ -373,6 +373,53 @@ export default function MobileComposerSheet({
             submit();
           }}
         data-track="ui.4aa71a6c2b.4">
+        <div className="msg-mobile-action-bar" role="group" aria-label={t('msgMobile.composerSheet')}>
+          <button
+            type="button"
+            onClick={() => imageInputRef.current?.click()}
+            disabled={disabled || uploading || recording || !conversationId}
+            aria-label={t('msgMobile.attachPhoto')}
+            title={t('msgMobile.attachPhoto')}
+          data-track="ui.4aa71a6c2b.8">
+            {uploading ? <Loader2 size={20} className="animate-spin" /> : <Image size={20} />}
+          </button>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={disabled || uploading || recording || !conversationId}
+            aria-label={t('msgMobile.attachFile')}
+            title={t('msgMobile.attachFile')}
+          data-track="ui.4aa71a6c2b.9">
+            <Paperclip size={20} />
+          </button>
+          <button
+            type="button"
+            className={showEmoji ? 'on' : ''}
+            onClick={() => setShowEmoji((value) => !value)}
+            disabled={disabled || recording}
+            aria-label={t('msgMobile.emojiPicker')}
+            aria-pressed={showEmoji}
+            title={t('msgMobile.emojiPicker')}
+          data-track="ui.4aa71a6c2b.10">
+            <Smile size={20} />
+          </button>
+          <button
+            type="button"
+            onClick={startRecording}
+            disabled={disabled || uploading || recording || !conversationId}
+            aria-label={t('msgMobile.startRecording')}
+            title={t('msgMobile.startRecording')}
+           data-track="ui.4aa71a6c2b.11">
+            <Mic size={20} />
+          </button>
+          <span className="msg-mobile-action-hint">
+            {remaining < 500 && (
+              <span className={remaining < 0 ? 'over' : ''}>
+                {t('messages.characterCount', { count: remaining })}
+              </span>
+            )}
+          </span>
+        </div>
           <textarea
             ref={textareaRef}
             value={value}
@@ -392,53 +439,6 @@ export default function MobileComposerSheet({
         </form>
       )}
 
-      <div className="msg-mobile-action-bar" role="group" aria-label={t('msgMobile.composerSheet')}>
-        <button
-          type="button"
-          onClick={() => imageInputRef.current?.click()}
-          disabled={disabled || uploading || recording || !conversationId}
-          aria-label={t('msgMobile.attachPhoto')}
-          title={t('msgMobile.attachPhoto')}
-        data-track="ui.4aa71a6c2b.8">
-          {uploading ? <Loader2 size={20} className="animate-spin" /> : <Image size={20} />}
-        </button>
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={disabled || uploading || recording || !conversationId}
-          aria-label={t('msgMobile.attachFile')}
-          title={t('msgMobile.attachFile')}
-        data-track="ui.4aa71a6c2b.9">
-          <Paperclip size={20} />
-        </button>
-        <button
-          type="button"
-          className={showEmoji ? 'on' : ''}
-          onClick={() => setShowEmoji((value) => !value)}
-          disabled={disabled || recording}
-          aria-label={t('msgMobile.emojiPicker')}
-          aria-pressed={showEmoji}
-          title={t('msgMobile.emojiPicker')}
-        data-track="ui.4aa71a6c2b.10">
-          <Smile size={20} />
-        </button>
-        <button
-          type="button"
-          onClick={startRecording}
-          disabled={disabled || uploading || recording || !conversationId}
-          aria-label={t('msgMobile.startRecording')}
-          title={t('msgMobile.startRecording')}
-         data-track="ui.4aa71a6c2b.11">
-          <Mic size={20} />
-        </button>
-        <span className="msg-mobile-action-hint">
-          {remaining < 500 && (
-            <span className={remaining < 0 ? 'over' : ''}>
-              {t('messages.characterCount', { count: remaining })}
-            </span>
-          )}
-        </span>
-      </div>
     </div>
   );
 }
