@@ -1005,8 +1005,14 @@
   font-size: 1.25rem;
 }
 
-.messages-guest-time,
-.messages-guest-card p {
+/* Only the timestamp takes the card's muted paragraph color. A
+   card-wide paragraph rule here (and its light-mode twin below) kept
+   overriding the scoped colors of everything rendered as a <p> inside
+   the card: the bubble body (dark on navy in light mode), the green
+   live hint, the red send error, and the ask/quote lines. Removed
+   2026-12-25 after the third live catch; every paragraph in the card
+   now carries its own scoped color. */
+.messages-guest-time {
   color: #9da8bb;
 }
 
@@ -1047,8 +1053,7 @@ html:not(.dark) .messages-page :where(
   .messages-loading,
   .messages-thread-empty,
   .messages-thread-note,
-  .messages-guest-time,
-  .messages-guest-card p
+  .messages-guest-time
 ) {
   color: var(--color-text-muted);
 }
@@ -1486,6 +1491,7 @@ html:not(.dark) .messages-page .messages-guest-quick-actions .messages-quote-sha
 
 .messages-guest-info-invite p {
   font-size: 0.82rem;
+  color: var(--messenger-muted);
 }
 
 .messages-guest-info-invite button {
