@@ -127,12 +127,14 @@ export function messageDomId(messageId) {
 }
 
 /**
- * Slice H verification (D-1638/D-1639): the i18n label for a receipt,
- * mirroring the render branch in ConversationThread.jsx exactly (Seen with
- * time -> seenAt, Seen -> seen, Delivered -> deliveredAt, Sending ->
- * sending, anything else -> sent). Pure so the delivered state is
- * testable without a DOM harness: a delivered-not-yet-read message maps
- * to 'msgThread.deliveredAt' with its delivered_at time, and Seen wins
+ * Slice H verification (D-1638/D-1639): the i18n label for a receipt
+ * (Seen with time -> seenAt, Seen -> seen, Delivered -> deliveredAt,
+ * Sending -> sending, anything else -> sent). Since the 2026-12-25
+ * context-menu cleanup the thread renders these labels as visible text
+ * only for Seen; Sent and Delivered render as check icons with this
+ * label as their aria-label. Pure so the delivered state is testable
+ * without a DOM harness: a delivered-not-yet-read message maps to
+ * 'msgThread.deliveredAt' with its delivered_at time, and Seen wins
  * when the message was read.
  */
 export function receiptLabelKey(receipt) {

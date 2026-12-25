@@ -396,3 +396,38 @@ test('collapsed rail is an icon strip: every entry has an icon, count rides as a
     'zero counts hide on the collapsed strip',
   );
 });
+
+test('per-message actions live in one context menu, never a text row under the bubble', () => {
+  const thread = read('ConversationThread.jsx');
+  const menu = read('MessageContextMenu.jsx');
+  const readAloud = read('ReadAloudButton.jsx');
+
+  // The old always-visible row and the standalone read-aloud row are gone
+  // from the signed-in thread (MessageBubbleActions survives only as the
+  // helper-profile dock's chrome).
+  assert.ok(!thread.includes('<MessageBubbleActions'), 'thread must not render the text action row');
+  assert.ok(!thread.includes('<ReadAloudButton'), 'thread must not render a standalone read-aloud row');
+  assert.match(thread, /<MessageContextMenu/);
+
+  // Three doors into the same menu: overflow button, right-click, long-press.
+  assert.match(thread, /messages-bubble-menu-btn/);
+  assert.match(thread, /onContextMenu=/);
+  assert.match(thread, /startLongPress\(msg\.id/);
+  assert.match(thread, /onTouchMove=/);
+
+  // The menu offers only model-approved actions and renders through a
+  // portal so the scroll container cannot clip it.
+  assert.match(menu, /buildMessageActionItems/);
+  assert.match(menu, /createPortal/);
+  assert.match(menu, /role="menu"/);
+  assert.match(menu, /role="menuitem"/);
+
+  // Read aloud runs through the shared controller so speech survives the
+  // menu closing, and the thread stops it on unmount.
+  assert.match(readAloud, /readAloudController/);
+  assert.match(thread, /stopReadAloud\(\)/);
+
+  // Compact meta: sent and delivered are check icons, not text.
+  assert.match(thread, /<Check size=\{13\}/);
+  assert.match(thread, /<CheckCheck size=\{13\}/);
+});

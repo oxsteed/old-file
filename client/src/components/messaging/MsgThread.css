@@ -662,3 +662,44 @@ html:not(.dark) .msg-gallery-tabs button.on {
 .msg-reactions-picker { position: absolute; bottom: calc(100% + 0.5rem); inset-inline-start: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 0.25rem; max-width: min(16rem, calc(100vw - 24px)); padding: 0.5rem; border: 1px solid var(--messenger-border, var(--color-border)); border-radius: 0.5rem; background: var(--messenger-surface-raised, var(--color-surface)); color: var(--messenger-text, var(--color-text)); box-shadow: var(--shadow-md); }
 .msg-reactions-picker-btn { padding: 0.25rem; border: 0; border-radius: 0.375rem; background: transparent; font-size: 1.125rem; cursor: pointer; }
 .msg-reactions-picker-btn:hover { background: var(--messenger-surface, var(--color-surface-2)); }
+
+/* Per-message context menu (2026-12-25): bubbles carry text, a compact
+   timestamp and a status check only; every action lives in the menu opened
+   by long-press, right-click, or the bubble overflow button. */
+@media (hover: none) {
+  .messages-bubble-wrap { -webkit-touch-callout: none; }
+}
+.messages-bubble-meta .msg-receipt { display: inline-flex; align-items: center; gap: 3px; }
+.messages-bubble-menu-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; margin-inline-start: 2px; padding: 0;
+  border: none; border-radius: 999px; background: transparent;
+  color: var(--messenger-muted, var(--color-text-muted)); cursor: pointer;
+  opacity: 0; transition: opacity .15s ease, background .15s ease;
+}
+.messages-bubble-wrap:hover .messages-bubble-menu-btn,
+.messages-bubble-wrap:focus-within .messages-bubble-menu-btn,
+.messages-bubble-menu-btn[aria-expanded="true"] { opacity: 1; }
+.messages-bubble-menu-btn:hover { background: var(--messenger-surface, var(--color-surface-2)); }
+@media (hover: none) {
+  .messages-bubble-menu-btn { opacity: .55; }
+}
+.messages-context-menu-backdrop { position: fixed; inset: 0; z-index: 1190; background: transparent; }
+.messages-context-menu {
+  position: fixed; z-index: 1200; width: 232px; max-width: calc(100vw - 16px);
+  display: flex; flex-direction: column; padding: 6px;
+  background: var(--messenger-surface-raised, var(--color-surface));
+  color: var(--messenger-text, var(--color-text));
+  border: 1px solid var(--messenger-border, var(--color-border));
+  border-radius: 12px; box-shadow: var(--shadow-md);
+}
+.messages-context-menu-item {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  min-height: 40px; padding: 9px 10px; border: none; border-radius: 8px;
+  background: transparent; color: inherit; font: inherit; font-size: .9rem;
+  text-align: start; cursor: pointer;
+}
+.messages-context-menu-item:hover,
+.messages-context-menu-item:focus-visible { background: var(--messenger-surface, var(--color-surface-2)); }
+.messages-context-menu-item--danger { color: var(--color-danger, #dc2626); }
+.messages-context-menu-sep { height: 1px; margin: 4px 6px; background: var(--messenger-border, var(--color-border)); }
