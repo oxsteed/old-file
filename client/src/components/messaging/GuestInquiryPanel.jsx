@@ -359,7 +359,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
   const formatGuestDay = (dayKey) => {
     const date = new Date(`${dayKey}T12:00:00`);
     if (Number.isNaN(date.getTime())) return dayKey;
-    return date.toLocaleDateString(i18n.language, { year: 'numeric', month: 'short', day: 'numeric' });
+    return date.toLocaleDateString(i18n.language, { year: 'numeric', month: 'long', day: 'numeric' });
   };
 
   return (

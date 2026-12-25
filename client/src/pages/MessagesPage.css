@@ -1455,7 +1455,7 @@ html:not(.dark) .messages-page .messages-guest-quick-actions .messages-quote-sha
   margin: 0;
 }
 
-.messages-guest-live-hint {
+.messages-guest-card .messages-guest-live-hint {
   font-size: 0.8rem;
   color: rgb(52 211 153);
 }
