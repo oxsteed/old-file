@@ -43,11 +43,20 @@ export default function MessageContextMenu({
 
   useEffect(() => {
     menuRef.current?.querySelector('button:not([disabled])')?.focus();
+    // Escape must close only the menu. The workspace thread handler
+    // (useMessageKeyboardNav) also closes the thread on Escape, and the
+    // portalled menu's key events still reach it, so this listener runs
+    // in the capture phase on window and stops the event first. Caught
+    // live 2026-12-25: Escape closed the menu and exited the thread.
     const onKey = (event) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }
     };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [onClose]);
 
   const run = (fn) => () => {
