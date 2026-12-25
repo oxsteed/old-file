@@ -1,4 +1,5 @@
 import InboxNavigation from './InboxNavigation';
+import NewMessagePicker from './NewMessagePicker.jsx';
 import { MessageCallProvider } from './MessageCalls';
 import useAppResume from '../../hooks/useAppResume';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -1334,10 +1335,11 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                       <MessageSquare size={15} aria-hidden /> {t('messages.newMessage')}
                     </button>
                     {newMessageOpen && (
-                      <span className="msg-new-message-menu" role="menu">
-                        <Link to="/helpers" onClick={() => setNewMessageOpen(false)} data-track-private>{t('messages.empty.findHelper')}</Link>
-                        <Link to="/post-job" onClick={() => setNewMessageOpen(false)} data-track-private>{t('messages.postJob')}</Link>
-                      </span>
+                      <NewMessagePicker
+                        conversations={conversations}
+                        basePath={basePath}
+                        onClose={() => setNewMessageOpen(false)}
+                      />
                     )}
                   </span>
                 )}

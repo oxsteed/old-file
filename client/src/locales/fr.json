@@ -58371,6 +58371,10 @@
     "adminReplacing": "Remplace le modèle"
   },
   "msgShell": {
+    "pickerSearch": "Rechercher par nom",
+    "pickerRecent": "Conversations récentes",
+    "pickerHelpers": "Prestataires",
+    "pickerNoResults": "Aucun résultat pour cette recherche.",
     "inbox": {
       "verifiedHelper": "Prestataire vérifié",
       "job": "Mission : {{title}}",

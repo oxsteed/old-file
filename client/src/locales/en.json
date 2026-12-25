@@ -58371,6 +58371,10 @@
     "adminReplacing": "Replacing template"
   },
   "msgShell": {
+    "pickerSearch": "Search people by name",
+    "pickerRecent": "Recent conversations",
+    "pickerHelpers": "Helpers",
+    "pickerNoResults": "No matches for that search.",
     "inbox": {
       "verifiedHelper": "Verified Helper",
       "job": "Job: {{title}}",

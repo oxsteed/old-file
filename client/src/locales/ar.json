@@ -58529,6 +58529,10 @@
     "adminReplacing": "يستبدل القالب"
   },
   "msgShell": {
+    "pickerSearch": "ابحث عن الأشخاص بالاسم",
+    "pickerRecent": "المحادثات الأخيرة",
+    "pickerHelpers": "المساعدون",
+    "pickerNoResults": "لا نتائج لهذا البحث.",
     "inbox": {
       "verifiedHelper": "مساعد موثّق",
       "job": "العمل: {{title}}",

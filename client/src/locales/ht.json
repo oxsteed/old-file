@@ -58371,6 +58371,10 @@
     "adminReplacing": "Ranplase modèl la"
   },
   "msgShell": {
+    "pickerSearch": "Chèche moun pa non yo",
+    "pickerRecent": "Konvèsasyon resan yo",
+    "pickerHelpers": "Èd yo",
+    "pickerNoResults": "Pa gen rezilta pou rechèch sa a.",
     "inbox": {
       "verifiedHelper": "Èd verifye",
       "job": "Travay: {{title}}",
