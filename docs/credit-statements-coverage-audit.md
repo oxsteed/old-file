@@ -45,6 +45,9 @@ Local verification for this implementation ran on 2026-12-25:
   checks, TypeScript, Vite, and emitted-asset verification.
 - Focused Statements tests passed 30 checks covering account grouping,
   freshness, credit statements, and report definitions.
+- `node --test scripts/statementCenter.browser-check.cjs` passed all 4 browser
+  scenarios across five locales, both themes, responsive widths, account
+  selection, correction handling, and download behavior.
 - The disposable PostgreSQL statement suites previously passed 193 tests across
   10 focused suites, including monthly overview readiness and refund-aware
   spending.
