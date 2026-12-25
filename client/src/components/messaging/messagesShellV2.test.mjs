@@ -457,3 +457,11 @@ test('mobile thread: one-row sheet composer, no footer or persona bar under an o
   assert.match(thread, /addEventListener\('focusin', onFocusIn\)/);
   assert.match(thread, /keyboardOpen && !wasKeyboardOpen/);
 });
+
+test('context menu Escape closes only the menu, never the thread', () => {
+  const menu = read('MessageContextMenu.jsx');
+  // The workspace thread handler closes the thread on Escape; the menu
+  // must intercept in the capture phase and stop the event.
+  assert.match(menu, /window\.addEventListener\('keydown', onKey, true\)/);
+  assert.match(menu, /event\.stopPropagation\(\)/);
+});
