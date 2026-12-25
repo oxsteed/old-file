@@ -653,11 +653,7 @@
   word-break: break-word;
 }
 
-.messages-bubble.mine {
-  background: #2563eb;
-  color: #fff;
-  border-bottom-right-radius: 6px;
-}
+/* Own-bubble colors live in SharedMessengerShell.css (the one rule). */
 
 .messages-bubble.theirs {
   background: rgba(30, 41, 59, 0.9);

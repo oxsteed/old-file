@@ -468,11 +468,7 @@ html .messages-page.workspace.messages-page--inbox :is(.messages-thread, .messag
   line-height: 1.4;
   box-shadow: none;
 }
-.messages-page.workspace.messages-page--inbox .messages-bubble.mine {
-  border-end-end-radius: 4px;
-  background: #1c2638;
-  color: white;
-}
+/* Own-bubble colors live in SharedMessengerShell.css (the one rule). */
 html .messages-page.workspace.messages-page--inbox .messages-bubble.theirs {
   border-end-start-radius: 4px;
   background: color-mix(in srgb, var(--messenger-text) 8%, var(--messenger-surface)) !important;

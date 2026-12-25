@@ -618,10 +618,17 @@ html:not(.dark) {
   word-break: break-word;
 }
 
+/* The one own-bubble rule for every messenger surface (live check
+   2026-12-24). Five competing definitions (navy, orange, and three blues
+   across four stylesheets) made the rendered colors depend on import
+   order and cache state; Emile's client rendered dark text on the navy
+   bubble in light mode. Navy with white text is the inbox design
+   language and holds 13.9:1 contrast in both themes. The high-contrast
+   display preference keeps its own deliberate variant in MsgA11y.css. */
 .messages-bubble.mine {
-  background: #2563eb;
+  background: #1c2638;
   color: #fff;
-  border-bottom-right-radius: 6px;
+  border-end-end-radius: 6px;
 }
 
 .messages-bubble.theirs {

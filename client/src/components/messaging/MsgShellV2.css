@@ -771,11 +771,7 @@ body:has(.messages-page.workspace) .support-contact-fab {
   transform: rotate(45deg);
 }
 
-/* Orange own-bubbles everywhere (blue bubbles deleted). */
-.messages-page.workspace .messages-bubble.mine {
-  background: #ea580c;
-  color: #fff;
-}
+/* Own-bubble colors live in SharedMessengerShell.css (the one rule). */
 
 @media (max-width: 640px) {
   .msg-list-title-row h1 {

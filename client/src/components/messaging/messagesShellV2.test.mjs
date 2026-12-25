@@ -256,3 +256,30 @@ test('root classes D-2464..D-2467: row truth, fetch truth, send truth, one overl
   assert.match(reactions, /msg-reaction-chip/);
   assert.ok(!reactions.includes('bg-gray-'), 'reactions carry no hardcoded gray surface');
 });
+
+test('own-bubble colors: exactly one normal-path rule, in the shared shell stylesheet', () => {
+  // Live check 2026-12-24: five competing .messages-bubble.mine color
+  // rules across four stylesheets made the rendered bubble depend on
+  // import order and cache state (dark-on-dark in light mode). The one
+  // surviving rule lives in SharedMessengerShell.css; the high-contrast
+  // display variant in MsgA11y.css / the inbox a11y block is deliberate
+  // and stays.
+  const files = ['MessagesInbox.css', 'MsgShellV2.css', 'SharedMessengerShell.css', 'MsgThread.css'];
+  const pageCss = readFileSync(join(here, '../../pages/MessagesPage.css'), 'utf8');
+  const rulePattern = /\.messages-bubble\.mine\s*\{[^}]*background:/g;
+  let total = 0;
+  for (const name of files) {
+    const css = read(name).replace(/\/\*[\s\S]*?\*\//g, '');
+    const matches = [...css.matchAll(rulePattern)]
+      .filter((m) => !css.slice(Math.max(0, m.index - 120), m.index).includes('msg-a11y-high-contrast'));
+    total += matches.length;
+    if (name !== 'SharedMessengerShell.css') {
+      assert.equal(matches.length, 0, `${name} must not define own-bubble colors`);
+    }
+  }
+  const pageMatches = [...pageCss.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(rulePattern)];
+  assert.equal(pageMatches.length, 0, 'MessagesPage.css must not define own-bubble colors');
+  assert.equal(total, 1, 'exactly one normal-path own-bubble rule survives');
+  const shell = read('SharedMessengerShell.css');
+  assert.match(shell, /\.messages-bubble\.mine\s*\{\s*background: #1c2638;\s*color: #fff;/);
+});
