@@ -56,13 +56,22 @@ customer and currency before freezing. This change preserves existing job
 keys. It does not repair historical failed jobs or reissue records. Review
 existing failures before any separately authorized backfill.
 
-The overview displays available account figures. The combined overview PDF
-remains out of scope for this increment until a server-side check can prove
-all expected records are ready for the selected owner, month and revision.
-Further work includes customer spending after refunds, additional earnings,
-balances and amounts owed, and discovery of weekly, payroll, affiliate and
-annual documents. Production delivery and historical completeness remain
-unverified.
+The overview displays available account figures and a personal customer
+spending summary. Spending is grouped by currency across OxSteed Credit,
+Restaurant Credit, job payments, food orders, marketplace transactions and
+local delivery payments. Charges count in their posting month; refunds reduce
+spending in the month the refund arrives. Business overviews omit the personal
+spending summary while preserving the same owner switcher and account rows.
+
+`GET /statements/center/overview.pdf` provides a monthly overview PDF for both
+personal and business owners only when every expected record for that owner and
+month is ready. The endpoint returns a conflict while coverage is incomplete,
+so the UI cannot present a partial overview as final. Individual account PDFs
+remain available through their existing download actions. Separate scheduled
+reports (weekly, payroll, affiliate and annual) remain linked from their
+original pages and are not folded into the monthly overview.
+
+Production delivery and historical completeness remain unverified.
 
 ### Local verification
 
@@ -73,6 +82,14 @@ unverified.
 - In `client/`, all 22 checks in `node --test scripts/asyncHonestState.test.mjs`
   passed. The `npm run build:ci` command also passed, including locale and type
   checks and verification of 1,489 emitted assets.
+- In `server/`, the focused overview suites passed: 2 suites and 4 tests for
+  refund-aware customer spending, owner validation and readiness gating.
+- In the disposable Colima credit environment, the real SQL adapters returned a
+  currency-separated spending summary and the monthly overview correctly
+  reported `expectedCount: 3`, `readyCount: 0`, and `pdfReady: false` for an
+  incomplete personal month. The seed command's unrelated synthetic MFA-format
+  assertion failed after the database fixture committed; no production data was
+  touched.
 - In `server/`, ran `node migrate.js` and
   `npm test -- --runTestsByPath __tests__/{statementCenter,statementAmendment,progressiveAccessRestaurantStatements.db,statementFreshness,statementArchive,statementArchiveDelegatedRead,statementIssuance,statementSettlementIssuance,statementSnapshotArtifact,creditStatementService}.test.js`
   against disposable loopback PostgreSQL with synthetic records and test storage.

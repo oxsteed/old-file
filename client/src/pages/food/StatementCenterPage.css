@@ -56,6 +56,13 @@
 .statement-center-state p { margin: 0 0 12px; }
 .statement-center-account { display: flex; align-items: center; gap: 16px; min-height: 112px; padding: 20px; border: 1px solid var(--sc-line); border-radius: 16px; background: var(--sc-panel); color: var(--sc-ink); text-align: start; font: inherit; cursor: pointer; }
 .statement-center-account:hover { border-color: var(--sc-brand); }
+.statement-spending-summary { margin-block: 20px; padding: 18px; border: 1px solid var(--sc-line); border-radius: 16px; background: var(--sc-soft); }
+.statement-overview-download { margin-block: 12px 4px; }
+.statement-spending-summary-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.statement-spending-summary-heading h3 { margin: 0; font-size: 18px; }
+.statement-spending-summary-heading p { margin: 5px 0 0; font-size: 13px; }
+.statement-spending-row { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--sc-line); font-size: 14px; }
+.statement-spending-row span { color: var(--sc-muted); }
 .statement-center-account > svg { flex-shrink: 0; color: var(--sc-brand); }
 .statement-center-account > span { flex: 1; min-width: 0; display: grid; gap: 6px; overflow-wrap: anywhere; }
 .statement-center-account strong { font-size: 18px; }

@@ -8,6 +8,7 @@ import PageMeta from '../../components/PageMeta';
 import StatementSearch from '../../components/statements/StatementSearch';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../api/axios';
+import { downloadMonthlyStatementOverview, getMonthlyStatementOverview } from '../../api/creditStatements';
 import { buildStatementAccounts, statementAccountPath, statementChoices, statementMonths, statementOwner } from '../../lib/statementAccounts';
 import { formatPeriodMonth } from '../../lib/statementFreshness';
 import { REPORT_DEFINITIONS } from '../../lib/reportDefinitions';
@@ -24,6 +25,8 @@ export default function StatementCenterPage() {
   const text = (key, options = {}) => t(`statements.center.${key}`, options);
   const [center, setCenter] = useState({ owner: null, status: 'loading', products: null });
   const [retry, setRetry] = useState(0);
+  const [overviewData, setOverviewData] = useState({ status: 'idle', value: null });
+  const [overviewAction, setOverviewAction] = useState('');
   const heading = useRef(null);
   const accountButtons = useRef(new Map());
   const lastAccount = useRef(null);
@@ -59,12 +62,45 @@ export default function StatementCenterPage() {
   const choices = choosing ? matches : statementChoices(accounts, new URLSearchParams({ owner }), userId);
   const periods = statementMonths(choices.map(item => item.scope));
   const overview = periods.includes(params.get('overview')) ? params.get('overview') : periods[0];
+  const overviewOwner = owner.startsWith('work:business:') ? `business:${owner.slice('work:business:'.length)}` : 'personal';
   const changeOwner = value => setParams(overview ? { owner: value, overview } : { owner: value });
   const label = (item, value) => [
     text(`record_${item.product}`),
     item.product === 'restaurant_settlement' && value.label,
     ...(value.locationNames || []), value.currency,
   ].filter(Boolean).join(' · ');
+
+  useEffect(() => {
+    if (current.status !== 'ready' || !overview) {
+      setOverviewData({ status: 'idle', value: null });
+      return undefined;
+    }
+    const controller = new AbortController();
+    setOverviewData({ status: 'loading', value: null });
+    getMonthlyStatementOverview(overview, overviewOwner, { signal: controller.signal })
+      .then(value => {
+        if (!controller.signal.aborted) setOverviewData({ status: 'ready', value });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setOverviewData({ status: 'error', value: null });
+      });
+    return () => controller.abort();
+  }, [current.status, overview, overviewOwner, retry]);
+
+  async function downloadOverview() {
+    setOverviewAction('busy');
+    try {
+      const response = await downloadMonthlyStatementOverview(overview, overviewOwner);
+      const blob = response.data;
+      if (!(blob instanceof Blob) || !blob.size || !blob.type.startsWith('application/pdf')) throw new Error('Invalid PDF');
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `monthly-overview-${overview}.pdf`;
+      document.body.appendChild(link);
+      try { link.click(); } finally { link.remove(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); }
+      setOverviewAction('');
+    } catch { setOverviewAction('error'); }
+  }
 
   const freshnessText = (freshness) => {
     if (!freshness || freshness.state === 'none') return '';
@@ -137,6 +173,25 @@ export default function StatementCenterPage() {
                   {!!periods.length && <MonthPicker periods={periods} language={language} period={overview}
                     onChange={value => setParams({ owner, overview: value })} />}
                 </div>
+                {overviewData.status === 'ready' && overviewData.value?.pdfReady && <button type="button" className="statement-center-primary statement-overview-download" disabled={overviewAction === 'busy'} onClick={downloadOverview}>
+                  <FileText size={16} aria-hidden="true" />{text('downloadOverview')}
+                </button>}
+                {overviewData.status === 'loading' && <p role="status">{text('loading')}</p>}
+                {overviewData.status === 'error' && <p role="alert">{text('overviewError')}</p>}
+                {overviewData.status === 'ready' && overviewData.value?.spending && (
+                  <section className="statement-spending-summary" aria-labelledby="statement-spending-heading">
+                    <div className="statement-spending-summary-heading">
+                      <div><h3 id="statement-spending-heading">{text('spendingTitle')}</h3><p>{text('spendingDescription')}</p></div>
+                    </div>
+                    {overviewData.value.spending.currencies.length ? overviewData.value.spending.currencies.map(item => (
+                      <div className="statement-spending-row" key={item.currency}>
+                        <strong><bdi>{item.currency}</bdi></strong>
+                        <span>{text('spendingNet')} <bdi>{formatStatementMoney(item.netCents, item.currency, language)}</bdi></span>
+                        <span>{text('spendingRefunds')} <bdi>{formatStatementMoney(item.refundsCents, item.currency, language)}</bdi></span>
+                      </div>
+                    )) : <p>{text('spendingEmpty')}</p>}
+                  </section>
+                )}
                 {choices.map(({ account: item, record: value, scope: selected }) => {
                   if (!overview || selected.statementStatus === 'location_reports' || !selected.currency
                     || (selected.firstPeriod && selected.firstPeriod > overview)) return null;

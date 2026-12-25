@@ -101,6 +101,17 @@ export function getStatementHtml(documentId, language, { signal } = {}) {
     .then(response => response.data);
 }
 
+export function getMonthlyStatementOverview(period, owner = 'personal', { signal } = {}) {
+  return api.get('/statements/center/overview', { params: { period, owner }, signal })
+    .then(response => response.data || null);
+}
+
+export function downloadMonthlyStatementOverview(period, owner = 'personal', { signal } = {}) {
+  return api.get('/statements/center/overview.pdf', {
+    params: { period, owner }, responseType: 'blob', signal,
+  });
+}
+
 // Statement archive: issued monthly originals plus their private artifacts.
 // The server mounts the statementArchive router at ARCHIVE_MOUNT; keep this
 // in sync with the mount line reported by the archive workstream.
