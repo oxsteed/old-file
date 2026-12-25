@@ -64,7 +64,7 @@ test('shell: no hero, summary pills, More drawer, bottom bar, or back FAB', () =
   assert.ok(!thread.includes('msg-back-fab'), 'floating back pill deleted');
   assert.match(workspace, /<PageShell>/);
   assert.doesNotMatch(workspace, /<PageShell hideFooter/);
-  assert.match(workspace, /<InboxNavigation /);
+  assert.match(workspace, /<InboxNavigation\s/);
   assert.match(workspace, /MessagesListFooter/);
 });
 
