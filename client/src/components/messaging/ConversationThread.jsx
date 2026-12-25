@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, Fragment } from 'rea
 import SkeletonRows from './SkeletonRows';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Archive, ArrowLeft, Bell, Calculator, ChevronDown, Files, Globe, Image, Info, MoreHorizontal, Paperclip, Phone, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star, Volume2, VolumeX, WifiOff } from 'lucide-react';
+import { Archive, ArrowLeft, Bell, Calculator, ChevronDown, Files, Globe, Image, Info, MoreHorizontal, Paperclip, Phone, Pin, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star, Volume2, VolumeX, WifiOff } from 'lucide-react';
 
 import { useConversationChat } from '../../hooks/useConversationChat';
 import AutoTranslatedMessage from '../AutoTranslatedMessage';
@@ -136,6 +136,10 @@ export default function ConversationThread({
   jobActionRef = null,
   isMuted = false,
   onToggleMute = null,
+  isPinned = false,
+  onTogglePin = null,
+  isStarred = false,
+  onToggleStar = null,
 }) {
   const { t, i18n } = useTranslation();
   const isBusinessConversation = Boolean(workspaceBusinessId);
@@ -1138,6 +1142,36 @@ export default function ConversationThread({
               })}
             </button>
           ) : null}
+          {/* Conversation pin/star live in the header (live check
+              2026-12-24): pin previously existed only inside the list
+              row's menu and the conversation star toggle existed nowhere
+              in the thread, so both were effectively hidden. */}
+          {onTogglePin && (
+            <button
+              type="button"
+              className={`messages-thread-action-icon${isPinned ? ' on' : ''}`}
+              aria-pressed={isPinned}
+              aria-label={isPinned ? t('msgList.unpin') : t('msgList.pin')}
+              title={isPinned ? t('msgList.unpin') : t('msgList.pin')}
+              onClick={() => onTogglePin()}
+              data-track-private
+            >
+              <Pin size={16} aria-hidden fill={isPinned ? 'currentColor' : 'none'} />
+            </button>
+          )}
+          {onToggleStar && (
+            <button
+              type="button"
+              className={`messages-thread-action-icon${isStarred ? ' on' : ''}`}
+              aria-pressed={isStarred}
+              aria-label={isStarred ? t('msgShell.unstarConversation') : t('msgShell.starConversation')}
+              title={isStarred ? t('msgShell.unstarConversation') : t('msgShell.starConversation')}
+              onClick={() => onToggleStar()}
+              data-track-private
+            >
+              <Star size={16} aria-hidden fill={isStarred ? 'currentColor' : 'none'} />
+            </button>
+          )}
           {!inbox && threadTools}
           <details className="messages-thread-overflow" onToggle={clampDetailsPopover}>
             <summary aria-label={t('messages.shell.moreActions')} title={t('messages.shell.moreActions')}>

@@ -1688,6 +1688,10 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 inquiryId={selectedGuestId}
                 embedded
                 onBack={closeThread}
+                isPinned={Boolean(selectedConversation?.is_pinned)}
+                onTogglePin={businessId || !selectedConversation ? null : () => togglePin(selectedConversation)}
+                isStarred={Boolean(selectedConversation?.is_starred)}
+                onToggleStar={businessId || !selectedConversation ? null : () => toggleStar(selectedConversation)}
               />
             ) : conversationId ? (
               <ConversationThread
@@ -1711,6 +1715,10 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 checklistInDetails={checklistInDetails}
                 isMuted={Boolean(selectedConversation?.is_muted)}
                 onToggleMute={businessId || !selectedConversation ? null : () => toggleMute(selectedConversation)}
+                isPinned={Boolean(selectedConversation?.is_pinned)}
+                onTogglePin={businessId || !selectedConversation ? null : () => togglePin(selectedConversation)}
+                isStarred={Boolean(selectedConversation?.is_starred)}
+                onToggleStar={businessId || !selectedConversation ? null : () => toggleStar(selectedConversation)}
               />
             ) : showArchived ? (
               <div className="messages-thread-empty desktop-only">

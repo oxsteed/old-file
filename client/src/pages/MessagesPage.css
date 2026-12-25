@@ -959,6 +959,13 @@
   border-bottom: 1px solid rgba(148, 163, 184, 0.12);
 }
 
+.messages-guest-head-actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  flex: none;
+}
+
 .messages-guest-card h1 {
   margin: 4px 0 0;
   color: #fff;
