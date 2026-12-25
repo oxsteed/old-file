@@ -36,7 +36,7 @@ const WALLET_LINK = link('/wallet', 'nav.wallet', WalletCards);
 
 export const DASHBOARD_QUICK_LINKS = {
   helper: [
-    link('/helper-earnings/statements', 'statementCenter.helperEarnings', FileText),
+    link('/statements?statementRecord=helperEarnings', 'statementCenter.helperEarnings', FileText),
     link('/activity', 'helperDashboard.viewHistory', Activity, 'history'),
     link('/verify-identity', 'helperDashboard.verifyId', ShieldCheck, 'verify'),
     link('/jobs', 'helperDashboard.browseJobs', Briefcase),
@@ -83,8 +83,8 @@ export const DASHBOARD_QUICK_LINKS = {
     link('/settings', 'nav.settings', Settings),
   ],
   businessOwner: [
-    link('/business/statements', 'statementCenter.business', FileText),
-    link('/restaurant-settlement/statements', 'statementCenter.restaurantSettlement', FileText),
+    link('/statements?statementRecord=business', 'statementCenter.business', FileText),
+    link('/statements?statementRecord=restaurantSettlement', 'statementCenter.restaurantSettlement', FileText),
     link('/jobs', 'nav.browseJobs', Search),
     link('/restaurants', 'nav.localFoodDirectory', UtensilsCrossed),
     link('/post-job', 'nav.postJob', FileText),

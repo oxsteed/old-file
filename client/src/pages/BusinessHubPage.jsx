@@ -2054,7 +2054,9 @@ function BusinessHubInner() {
                 </Link>
               )}
               {bizId && ['owner', 'manager'].includes(currentRole) && <Link className="bh-view-profile-link"
-                to={isRestaurantBusiness ? `/restaurant-settlement/statements${currentBiz?.restaurant_id ? `?accountId=${encodeURIComponent(currentBiz.restaurant_id)}` : ''}` : `/business/statements?accountId=${encodeURIComponent(bizId)}`}>
+                to={isRestaurantBusiness
+                  ? `/statements?statementRecord=restaurantSettlement&businessId=${encodeURIComponent(bizId)}${currentBiz?.restaurant_id ? `&accountId=${encodeURIComponent(currentBiz.restaurant_id)}` : ''}`
+                  : `/statements?statementRecord=business&accountId=${encodeURIComponent(bizId)}`}>
                 {t(isRestaurantBusiness ? 'statementCenter.restaurantSettlement' : 'statementCenter.business')}
               </Link>}
               {bizId && canEditBizProfile && investAccess.investEnabled && <Link className="bh-view-profile-link"

@@ -266,3 +266,31 @@
   .statement-center-header-actions { width: 100%; }
   .statement-center-header-actions > * { flex: 1; }
 }
+
+.statement-overview, .statement-month {
+  min-width: 0;
+  padding: clamp(14px, 3vw, 24px);
+  margin-block: 0 24px;
+  border: 1px solid var(--sc-line);
+  border-radius: 14px;
+  background: var(--sc-panel);
+  overflow-wrap: anywhere;
+}
+.statement-month-filters { display: flex; gap: 12px; flex-wrap: wrap; margin-block-end: 18px; }
+.statement-month-filters label { flex: 1 1 190px; min-width: 0; margin: 0; }
+.statement-month-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border-block-start: 1px solid var(--sc-line); padding-block: 14px; }
+.statement-month-row strong { flex: 1 1 160px; font-size: .925rem; }
+.statement-month-row dl { display: flex; flex-wrap: wrap; gap: 12px 22px; margin: 0; }
+.statement-month-row dt, .statement-month-row > span { color: var(--sc-muted); font-size: .825rem; }
+.statement-month-row dd { margin: 4px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.statement-center-account-name { flex: 1; }
+.statement-month .statement-center-header-actions { margin-block: 14px; }
+.statement-month-link, .statement-month summary {
+  display: flex; align-items: center; min-height: 44px; border: none; background: none;
+  padding: 6px 0; text-align: start; font: inherit; font-weight: 600; color: var(--sc-brand); cursor: pointer;
+}
+.statement-month summary { display: list-item; padding-block: 12px; }
+.statement-month .statement-center-scope-picker { margin-block-start: 0; }
+.statement-month button:disabled { cursor: wait; opacity: .65; }
+.statement-month :is(button, select):focus-visible { outline: 3px solid var(--sc-focus); outline-offset: 3px; }
+.statement-month-preview { width: 100%; height: 65vh; border: 1px solid var(--sc-line); border-radius: 8px; background: white; }

@@ -11,9 +11,11 @@ account-authority services are unchanged. Generating, correcting, or downloading
 a statement never initiates any balance, payment, fee, refund, payout, dispute
 decision, or eligibility change.
 
-- `/statements` is the authenticated Statement Center. It links users to the
-  statement areas available to their account while preserving the product-specific
-  statement and archive routes below.
+- `/statements` opens the authenticated monthly overview. Personal includes
+  helper earnings and personal wallets. Each authorized business has its own
+  view. Each account row selects a specific product, location and currency.
+  The original product and archive routes remain available for existing links,
+  investigation, export history and detailed evidence.
 - `/oxsteed-credit/statements` and `/restaurant-credit/statements` provide account
   selection, UTC period selection, posted activity, balances, and PDF/CSV downloads.
 - Opening balance plus posted credits minus posted debits must equal the closing
@@ -30,6 +32,52 @@ decision, or eligibility change.
   never reduce the posted closing balance.
 - The SHA-256 checksum verifies canonical statement data, **not** a cryptographic
   signature of the PDF or proof of authenticity for an outside bank.
+
+## Shared monthly flow (2026-12-25)
+
+The first implementation covers the five existing products. A shortcut with
+one matching authorized scope opens its latest issued month. A notification
+can also specify the exact month. Multiple matches open a chooser. Unknown
+scopes show an unavailable message. The server rechecks access on each
+archive, rendition, issue and download request. A store assignment restricts
+that membership's access to business totals as well as restaurant settlements.
+
+The center uses each scope's issued months and the highest published
+revision's figures. A missing figure stays unavailable. A correction awaiting
+its PDF keeps older files under version history. An on-demand original without
+a stored PDF can use the authenticated rendition endpoint for that document.
+Alternate export formats use the existing export workflow for uncorrected
+records. Current activity and custom dates are separate. For work accounts
+they use the dated export panel.
+
+Restaurant wallet jobs and archive entries use wallet IDs. Snapshot and
+artifact lookup use the corresponding restaurant ID, resolved by wallet,
+customer and currency before freezing. This change preserves existing job
+keys. It does not repair historical failed jobs or reissue records. Review
+existing failures before any separately authorized backfill.
+
+The overview displays available account figures. The combined overview PDF
+remains out of scope for this increment until a server-side check can prove
+all expected records are ready for the selected owner, month and revision.
+Further work includes customer spending after refunds, additional earnings,
+balances and amounts owed, and discovery of weekly, payroll, affiliate and
+annual documents. Production delivery and historical completeness remain
+unverified.
+
+### Local verification
+
+- In `client/`, ran `node --test scripts/{statementAccounts.test.mjs,statementFreshness.test.mjs,creditStatements.test.mjs,reportDefinitions.test.mjs,walletPage.test.mjs,statementCenter.browser-check.cjs}`.
+  All 43 checks passed. Chrome used synthetic fixtures across five languages,
+  both themes and widths from 320 to 1600 pixels. The cases include selecting
+  a business, a pending correction, a one-tap PDF and creating a missing month.
+- In `client/`, all 22 checks in `node --test scripts/asyncHonestState.test.mjs`
+  passed. The `npm run build:ci` command also passed, including locale and type
+  checks and verification of 1,489 emitted assets.
+- In `server/`, ran `node migrate.js` and
+  `npm test -- --runTestsByPath __tests__/{statementCenter,statementAmendment,progressiveAccessRestaurantStatements.db,statementFreshness,statementArchive,statementArchiveDelegatedRead,statementIssuance,statementSettlementIssuance,statementSnapshotArtifact,creditStatementService}.test.js`
+  against disposable loopback PostgreSQL with synthetic records and test storage.
+  All 193 tests in the 10 suites passed, including the expense-only business
+  and restaurant wallet ID cases.
 
 ## Automatic monthly issuance
 

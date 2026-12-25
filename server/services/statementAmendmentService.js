@@ -58,6 +58,7 @@
 
 const crypto = require('crypto');
 const pool = require('../db');
+const { statementShortcut } = require('./statementShortcut');
 const AppError = require('../utils/appError');
 const logger = require('../utils/logger');
 const statements = require('./creditStatementService');
@@ -1462,12 +1463,7 @@ function composeStatementAmendedPayload({ customerId, payload }) {
       periodFrom: payload.periodFrom,
       periodTo: payload.periodTo,
     },
-    // Authenticated product pages; both require login. No tokens, no PII,
-    // no amounts in the link or the message. Settlement owners see their
-    // hub page; restaurant wallet owners keep the existing deep links.
-    action_url: ({ restaurant: '/restaurant-credit/statements/archive', oxsteed: '/oxsteed-credit/statements/archive',
-      restaurant_settlement: '/restaurant-settlement/statements', business: '/business/statements',
-      helper_earnings: '/helper-earnings/statements' })[payload.product] || '/oxsteed-credit/statements/archive',
+    action_url: statementShortcut(payload),
     idempotencyKey: `statement-amended:${payload.proposalId}`,
   };
 }

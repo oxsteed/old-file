@@ -1,20 +1,19 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, ArrowLeft, ArrowRight, Briefcase, FileText, Info, Search, ShieldCheck, WalletCards } from 'lucide-react';
+import { ArrowLeft, ArrowRight, FileText, Info, Search, ShieldCheck } from 'lucide-react';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import PageMeta from '../../components/PageMeta';
 import StatementSearch from '../../components/statements/StatementSearch';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../api/axios';
-import { buildStatementAccounts, statementAccountPath, statementScopeAccountId } from '../../lib/statementAccounts';
+import { buildStatementAccounts, statementAccountPath, statementChoices, statementMonths, statementOwner } from '../../lib/statementAccounts';
 import { formatPeriodMonth } from '../../lib/statementFreshness';
 import { REPORT_DEFINITIONS } from '../../lib/reportDefinitions';
+import MonthlyStatement, { MonthPicker } from './MonthlyStatement';
+import { formatStatementMoney } from '../../lib/creditStatementFormat';
 import './StatementCenterPage.css';
-
-const CreditStatementsPage = lazy(() => import('./CreditStatementsPage'));
-const StatementArchivePage = lazy(() => import('./StatementArchivePage'));
 
 export default function StatementCenterPage() {
   const { t, i18n } = useTranslation('credit');
@@ -47,26 +46,26 @@ export default function StatementCenterPage() {
 
   const current = center.owner === userId ? center : { status: 'loading', products: null };
   const accounts = useMemo(() => buildStatementAccounts(current.products), [current.products]);
-  const account = accounts.find(item => item.key === params.get('statementAccount'));
-  const record = account?.records.find(item => item.key === params.get('statementRecord')) || account?.records[0];
-  const scope = record?.scopes.find(item => item.scopeKey === params.get('statementScope')) || record?.scopes[0];
-  const archive = !record?.personal || params.get('statementView') === 'archive';
+  const shortcut = ['statementAccount', 'statementRecord', 'statementScope', 'restaurantId', 'accountId', 'businessId']
+    .some(key => params.has(key));
+  const matches = shortcut ? statementChoices(accounts, params, userId) : [];
+  const { account, record, scope } = matches.length === 1 ? matches[0] : {};
   const failures = Object.values(current.products || {}).some(item => item?.loadError);
   const accountLabel = item => item.labelKey ? text(item.labelKey) : item.label;
-  const attentionAccount = accounts.find(item => item.records.some(record =>
-    ['stale', 'pending'].includes(record.freshness?.state)));
-  const attentionRecord = attentionAccount?.records.find(record =>
-    ['stale', 'pending'].includes(record.freshness?.state));
-  const accountOverview = item => {
-    const scopes = item.records.flatMap(record => record.scopes);
-    const currencies = [...new Set(scopes.map(scope => scope.currency).filter(Boolean))];
-    const latestPeriod = scopes.map(scope => scope.latestPeriod).filter(Boolean).sort().at(-1);
-    return { currencies, latestPeriod };
-  };
-  // D-746/D-747: one freshness line per record whose dataset has issued
-  // documents. 'none' (no documents yet) shows nothing; the empty states
-  // already say that. The month shown is the latest issued document, and
-  // for pending/stale the expected month that has not arrived yet.
+  const owners = accounts.filter(item => statementOwner(item) !== 'personal');
+  const owner = account ? statementOwner(account)
+    : owners.find(item => item.key === params.get('owner'))?.key || 'personal';
+  const choosing = matches.length > 1;
+  const choices = choosing ? matches : statementChoices(accounts, new URLSearchParams({ owner }), userId);
+  const periods = statementMonths(choices.map(item => item.scope));
+  const overview = periods.includes(params.get('overview')) ? params.get('overview') : periods[0];
+  const changeOwner = value => setParams(overview ? { owner: value, overview } : { owner: value });
+  const label = (item, value) => [
+    text(`record_${item.product}`),
+    item.product === 'restaurant_settlement' && value.label,
+    ...(value.locationNames || []), value.currency,
+  ].filter(Boolean).join(' · ');
+
   const freshnessText = (freshness) => {
     if (!freshness || freshness.state === 'none') return '';
     const latest = formatPeriodMonth(freshness.latestPeriod, language);
@@ -78,30 +77,19 @@ export default function StatementCenterPage() {
   };
 
   useEffect(() => {
-    if (account) heading.current?.focus();
+    if (scope) heading.current?.focus();
     else if (lastAccount.current) accountButtons.current.get(lastAccount.current)?.focus();
-    lastAccount.current = account?.key;
-  }, [account?.key]);
+    lastAccount.current = scope?.scopeKey;
+  }, [scope?.scopeKey]);
 
-  const fullPage = record && scope ? new URL(statementAccountPath(record, scope, userId, archive), 'https://oxsteed.com') : null;
-  for (const key of ['from', 'to', 'year', 'month']) {
-    if (fullPage && params.has(key)) fullPage.searchParams.set(key, params.get(key));
-  }
-
-  function choose(nextAccount, nextRecord, nextScope, showArchive = false) {
-    const next = new URLSearchParams();
-    if (nextAccount) {
-      const selectedRecord = nextRecord || nextAccount.records[0];
-      const selectedScope = nextScope || selectedRecord.scopes[0];
-      next.set('statementAccount', nextAccount.key);
-      next.set('statementRecord', selectedRecord.key);
-      next.set('statementScope', selectedScope.scopeKey);
-      if (showArchive) next.set('statementView', 'archive');
-      if (nextAccount.key === account?.key) {
-        for (const key of ['from', 'to', 'year', 'month']) {
-          if (params.has(key)) next.set(key, params.get(key));
-        }
-      }
+  function choose(item, value, selected) {
+    const next = new URLSearchParams({ owner: item ? statementOwner(item) : owner });
+    if (params.has('overview')) next.set('overview', params.get('overview'));
+    if (item) {
+      next.set('statementAccount', item.key);
+      next.set('statementRecord', value.key);
+      next.set('statementScope', selected.scopeKey);
+      if (choosing && params.has('period')) next.set('period', params.get('period'));
     }
     setParams(next);
   }
@@ -123,11 +111,7 @@ export default function StatementCenterPage() {
             </button>
           </div>}
         </header>
-        <div className={`statement-center-scope${!account && attentionRecord ? ' statement-center-scope--attention' : ''}`} role="note">
-          {!account && attentionRecord && <div className="statement-center-attention">
-            <AlertTriangle size={17} aria-hidden="true" /><span>{freshnessText(attentionRecord.freshness)}</span>
-            <button type="button" onClick={() => choose(attentionAccount, attentionRecord)}>{text('open')} <ArrowRight size={15} aria-hidden="true" /></button>
-          </div>}
+        <div className="statement-center-scope" role="note">
           <div><Info size={16} aria-hidden="true" /><span>{text('separateAccountsNote')}</span></div>
         </div>
         {current.status === 'loading' && <div className="statement-center-state" role="status">{text('loading')}</div>}
@@ -138,62 +122,65 @@ export default function StatementCenterPage() {
         {current.status === 'ready' && !account && (
           <div className="statement-center-layout">
             <div className="statement-center-main">
+              {shortcut && !matches.length && <p role="status">{text('accountUnavailable')}</p>}
+              {choosing ? <button className="statement-center-preview-btn" onClick={() => choose(null)}>
+                <ArrowLeft size={16} aria-hidden="true" />{text('changeAccount')}
+              </button> : !!accounts.length && <section className="statement-overview">
+                <h2>{text('overview')}</h2>
+                <div className="statement-month-filters">
+                  <label className="statement-center-scope-picker">{text('owner')}
+                    <select aria-label={text('owner')} value={owner} onChange={event => changeOwner(event.target.value)}>
+                      <option value="personal">{text('personal')}</option>
+                      {owners.map(item => <option key={item.key} value={item.key}>{accountLabel(item)}</option>)}
+                    </select>
+                  </label>
+                  {!!periods.length && <MonthPicker periods={periods} language={language} period={overview}
+                    onChange={value => setParams({ owner, overview: value })} />}
+                </div>
+                {choices.map(({ account: item, record: value, scope: selected }) => {
+                  if (!overview || selected.statementStatus === 'location_reports' || !selected.currency
+                    || (selected.firstPeriod && selected.firstPeriod > overview)) return null;
+                  const month = selected.months?.find(row => row.period === overview);
+                  const figures = Object.entries(month?.figures || {}).filter(([, amount]) => Number.isSafeInteger(amount));
+                  return <div className="statement-month-row" key={selected.scopeKey}>
+                    <strong><bdi>{value.product === 'restaurant' ? [accountLabel(item), selected.currency].join(' · ') : label(value, selected)}</bdi></strong>
+                    {month?.corrected && <span>{t('archive.corrected')}</span>}
+                    {month?.preparing && <span>{text('statusPreparing')}</span>}
+                    {figures.length ? <dl>{figures.map(([key, amount]) =>
+                      <div key={key}><dt>{text(key)}</dt><dd><bdi>{formatStatementMoney(amount, selected.currency, language)}</bdi></dd></div>
+                    )}</dl> : <span>{text(month ? 'unavailable' : 'missing')}</span>}
+                  </div>;
+                })}
+              </section>}
               <h2 className="statement-center-section-title">{text('accountsTitle')}</h2>
-              {params.has('statementAccount') && <p role="status">{text('accountUnavailable')}</p>}
-              {!accounts.length && !failures && (
-                <div className="statement-center-state" role="status"><p>{text('noAccountsYet')}</p></div>
-              )}
+              {!choices.length && !failures && <div className="statement-center-state" role="status"><p>{text('noAccountsYet')}</p></div>}
               <div className="statement-center-groups">
-                {['personal', 'work'].map(group => {
-                  const visible = accounts.filter(item => item.group === group);
-                  if (!visible.length) return null;
-                  const Icon = group === 'personal' ? WalletCards : Briefcase;
-                  return (
-                    <section key={group} className="statement-center-group" aria-labelledby={`statement-${group}`}>
-                      <div className="statement-center-group-heading">
-                        <div>
-                          <h3 id={`statement-${group}`}>{text(`${group}Title`)}</h3>
-                          <p>{text(`${group}Description`)}</p>
-                        </div>
-                      </div>
-                      <div className="statement-center-grid">
-                        {visible.map(item => {
-                          const { currencies, latestPeriod } = accountOverview(item);
-                          return (
-                            <button key={item.key} type="button" className="statement-center-account"
-                              onClick={() => choose(item)}
-                              ref={node => {
-                                if (node) accountButtons.current.set(item.key, node);
-                                else accountButtons.current.delete(item.key);
-                              }}>
-                              <span className="statement-center-account-top">
-                                <span className="statement-center-card-icon"><Icon size={21} aria-hidden="true" /></span>
-                                <span className="statement-center-account-name">
-                                  <strong><bdi>{accountLabel(item)}</bdi></strong>
-                                  <span>{item.records.map(value => text(`record_${value.product}`)).join(' · ')}</span>
-                                  {item.records.filter(value => value.freshness && value.freshness.state !== 'none').map(value => (
-                                    <span key={value.key}>{freshnessText(value.freshness)}</span>
-                                  ))}
-                                </span>
-                              </span>
-                              <span className="statement-center-account-footer">
-                                <span><bdi>{currencies.join(' · ')}</bdi>
-                                  {latestPeriod && <>{currencies.length > 0 && ' · '}{text('latestPeriod')}{' '}{formatPeriodMonth(latestPeriod, language)}</>}
-                                </span>
-                                <span className="statement-center-card-link">{text('open')} <ArrowRight size={16} aria-hidden="true" /></span>
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </section>
-                  );
+                {accounts.map(item => {
+                  const entries = choices.filter(choice => choice.account === item);
+                  return entries.length ? <section key={item.key} className="statement-center-group">
+                    <h3><bdi>{accountLabel(item)}</bdi></h3>
+                    {entries.map(({ record: value, scope: selected }) => <button key={selected.scopeKey} type="button"
+                      className="statement-center-account" onClick={() => choose(item, value, selected)}
+                      ref={node => {
+                        if (node) accountButtons.current.set(selected.scopeKey, node);
+                        else accountButtons.current.delete(selected.scopeKey);
+                      }}>
+                      <span className="statement-center-account-top">
+                        <span className="statement-center-card-icon"><FileText size={18} aria-hidden="true" /></span>
+                        <span className="statement-center-account-name">
+                          <strong><bdi>{label(value, selected)}</bdi></strong>
+                          {!selected.readOnly && selected.freshness && selected.freshness.state !== 'none' && <span>{freshnessText(selected.freshness)}</span>}
+                        </span>
+                        <span className="statement-center-card-link"><ArrowRight size={18} aria-hidden="true" /></span>
+                      </span>
+                    </button>)}
+                  </section> : null;
                 })}
               </div>
             </div>
             <aside className="statement-center-sidebar">
               <div className="statement-center-side-card" id="statement-search" ref={searchPanel}>
-                <StatementSearch key={userId} compact />
+                <StatementSearch key={`${userId}/${owner}`} compact />
               </div>
               <section className="statement-center-side-card">
                 <h2><ShieldCheck size={18} aria-hidden="true" />{text('auditRequestsLink')}</h2>
@@ -235,33 +222,22 @@ export default function StatementCenterPage() {
         )}
         {current.status === 'ready' && account && record && scope && <section className="statement-center-selected" aria-labelledby="statement-account-heading">
           <button type="button" className="statement-center-preview-btn" onClick={() => choose(null)}><ArrowLeft size={16} aria-hidden="true" />{text('changeAccount')}</button>
-          <div className="statement-center-selected-heading"><h2 id="statement-account-heading" tabIndex={-1} ref={heading}><bdi>{accountLabel(account)}</bdi></h2>
-            {scope.statementStatus !== 'location_reports' && <Link className="statement-center-secondary" to={`${fullPage.pathname}${fullPage.search}`}>{text('openFullPage')}<ArrowRight size={16} aria-hidden="true" /></Link>}
+          <div className="statement-center-selected-heading">
+            <h2 id="statement-account-heading" tabIndex={-1} ref={heading}><bdi>{accountLabel(account)}</bdi></h2>
           </div>
-          <div className="statement-center-records" role="group" aria-label={text('recordType')}>
-            {account.records.map(item => <button key={item.key} type="button" className="statement-center-preview-btn"
-              aria-pressed={item.key === record.key} onClick={() => choose(account, item)}>{text(`record_${item.product}`)}</button>)}
-          </div>
-          {record.scopes.length > 1 && <div className="statement-center-scope-picker"><label htmlFor="statement-center-scope">{text('accountCurrency')}</label>
-            <select id="statement-center-scope" value={scope.scopeKey} onChange={event => choose(account, record, record.scopes.find(item => item.scopeKey === event.target.value), archive)}>
-              {record.scopes.map(item => <option key={item.scopeKey} value={item.scopeKey}>{[account.labelKey ? accountLabel(account) : item.label, item.currency].filter(Boolean).join(' · ')}</option>)}
-            </select></div>}
-          {record.scopes.length === 1 && scope.currency && <p className="statement-center-currency"><bdi>{scope.currency}</bdi></p>}
-          {record.personal && <div className="statement-center-records" role="group" aria-label={text('statementView')}>
-            <button type="button" className="statement-center-preview-btn" aria-pressed={!archive} onClick={() => choose(account, record, scope)}>{text('periodActivity')}</button>
-            <button type="button" className="statement-center-preview-btn" aria-pressed={archive} onClick={() => choose(account, record, scope, true)}>{text('archive')}</button>
-          </div>}
-          <Suspense fallback={<p role="status">{text('loading')}</p>}>
+          <p className="statement-center-currency"><bdi>{label(record, scope)}</bdi></p>
             {scope.statementStatus === 'location_reports' ? <div className="statement-center-location-reports" role="note">
               <h3>{text('locationReportsTitle')}</h3>
               <p>{text('locationReportsBody', { locations: (scope.locationNames || []).filter(Boolean).join(', ') })}</p>
               <p>{text('locationReportsSettlementNote')}</p>
               <Link className="statement-center-secondary" to={`/food/merchant?business=${scope.businessId}&tab=settings&ops=reports`}>{text('openLocationReports')}<ArrowRight size={16} aria-hidden="true" /></Link>
             </div>
-              : archive ? <StatementArchivePage key={`${userId}/${record.key}/${scope.scopeKey}/archive`} embedded product={record.product}
-              accountScope={{ accountId: statementScopeAccountId(record, scope, userId), restaurantId: scope.restaurantId, currency: scope.currency, name: scope.label }} />
-              : <CreditStatementsPage key={`${userId}/${record.key}/${scope.scopeKey}`} embedded product={record.product} accountScope={scope} />}
-          </Suspense>
+              : <>
+                <MonthlyStatement key={`${userId}/${scope.scopeKey}`} {...{ record, scope, userId, language }} refresh={() => setRetry(n => n + 1)} />
+                <Link className="statement-center-secondary" to={statementAccountPath(record, scope, userId, true)}>
+                  {text('archive')}<ArrowRight size={16} aria-hidden="true" />
+                </Link>
+              </>}
         </section>}
       </div>
     </main>

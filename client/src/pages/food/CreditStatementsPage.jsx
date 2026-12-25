@@ -206,7 +206,9 @@ export default function CreditStatementsPage({ product = 'oxsteed', embedded = f
   const [accounts, setAccounts] = useState({ product: null, entries: [], status: 'loading' });
   const [accountRetry, setAccountRetry] = useState(0);
   const [dates, setDates] = useState(() => validStatementPeriod(searchParams.get('from'), searchParams.get('to'))
-    ? { from: searchParams.get('from'), to: searchParams.get('to') } : previousStatementMonth());
+    ? { from: searchParams.get('from'), to: searchParams.get('to') } : embedded
+      ? { from: `${new Date().toISOString().slice(0, 7)}-01`, to: new Date().toISOString().slice(0, 10) }
+      : previousStatementMonth());
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);

@@ -22,7 +22,7 @@ export default function RestaurantFinanceWorkspace({ restaurant, canManagePayout
     <div className="fd-finance">
       <header className="fd-finance-heading">
         <div><p className="fd-finance-eyebrow">{t('merchantFinance.eyebrow')}</p><h2>{t('merchantFinance.title')}</h2><p>{t('merchantFinance.description')}</p></div>
-        <Link className="fd-btn fd-btn-secondary" to="/statements"><Receipt size={18} aria-hidden="true" />{t('merchantFinance.statements')}</Link>
+        <Link className="fd-btn fd-btn-secondary" to={`/statements?statementRecord=restaurantSettlement&accountId=${encodeURIComponent(restaurant.id)}`}><Receipt size={18} aria-hidden="true" />{t('merchantFinance.statements')}</Link>
       </header>
       <nav className="fd-finance-shortcuts" aria-label={t('merchantFinance.navigation')}>
         {sections.map(({ key, icon: Icon }) => <a key={key} href={`#${id}-${key}`} onClick={() => document.getElementById(`${id}-${key}`)?.focus()} data-track="ui.ac20c86b33.1">

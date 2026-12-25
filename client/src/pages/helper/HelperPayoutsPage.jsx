@@ -499,7 +499,7 @@ export default function HelperPayoutsPage() {
           <p className="mt-1 text-sm text-fg-gray-muted">{t('helperPayouts.paymentIssueBody')}</p>
           <p className="mt-3 flex flex-wrap gap-4 text-sm font-semibold">
             <Link to="/helper-dashboard?tab=earnings" className="text-fg-orange-muted">{t('helperPayouts.paymentIssueCta')}</Link>
-            <Link to="/helper-earnings/statements" className="text-fg-orange-muted">{t('helperEarningsV2.statementLink')}</Link>
+            <Link to="/statements?statementRecord=helperEarnings" className="text-fg-orange-muted">{t('helperEarningsV2.statementLink')}</Link>
           </p>
         </section>
         <PayoutMethodsSection />

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import useAppResume from '../../hooks/useAppResume';
 import { useSocket } from '../../hooks/useSocket';
@@ -33,7 +33,6 @@ import {
   listOxsteedCreditHolds,
   getOxsteedCreditEligiblePartnerPage,
   getOxsteedCreditStatement,
-  getOxsteedCreditStatementPeriods,
   downloadOxsteedCreditStatement,
   downloadOxsteedCreditAccountLetter,
   getOxsteedCreditTransactionPage,
@@ -61,7 +60,6 @@ import {
 } from '../../api/oxsteedCredit';
 import toast from 'react-hot-toast';
 import './OxsteedCreditPage.css';
-import { listArchive, downloadArchiveDocument } from '../../api/creditStatements';
 import { formatCreditMinorUnits, getCreditMinorUnits, parseCreditMajorAmount } from '../../lib/creditCurrency';
 import { formatCreditDateTime } from '../../lib/creditDateTime';
 import { safeCreditErrorMessage } from '../../lib/creditErrors';
@@ -239,7 +237,9 @@ export default function OxsteedCreditPage() {
   const [limitSummary, setLimitSummary] = useState(null);
   const [limitSummaryError, setLimitSummaryError] = useState(false);
   const [accounts, setAccounts] = useState([]);
+  const navigate = useNavigate();
   const [selectedCurrency, setSelectedCurrency] = useState(() => readCreditUiState(globalThis.localStorage).currency);
+  const openStatements = () => navigate(`/statements?statementRecord=oxsteedCredit&currency=${encodeURIComponent(selectedCurrency)}`);
   const [partners, setPartners] = useState([]);
   const [partnerSearch, setPartnerSearch] = useState('');
   const [partnerOrderType, setPartnerOrderType] = useState('');
@@ -249,14 +249,6 @@ export default function OxsteedCreditPage() {
   const [railStatus, setRailStatus] = useState(null);
   const [transactions, setTransactions] = useState([]);
   const [statement, setStatement] = useState(null);
-  const [statementPeriods, setStatementPeriods] = useState([]);
-  const [statementPeriodsOpen, setStatementPeriodsOpen] = useState(false);
-  // Issued monthly documents by "year-month": when a closed month has an
-  // issued original, View/Download serve the immutable document (with its
-  // amendment state) instead of re-rendering the live interim report.
-  const [issuedStatements, setIssuedStatements] = useState({});
-  const [issuedStatementsLoading, setIssuedStatementsLoading] = useState(false);
-  const [viewingPeriod, setViewingPeriod] = useState(null);
   const [disputes, setDisputes] = useState([]);
   const [disputePagination, setDisputePagination] = useState(null);
   // Group 13 Slice 4j (697): the customer's consent history, derived from
@@ -408,7 +400,7 @@ export default function OxsteedCreditPage() {
       const accountResult = preferredCurrency
         ? await getOxsteedCreditAccount({ currencyCode: preferredCurrency })
         : null;
-      const [partnerSettled, holdSettled, railSettled, statementSettled, disputeSettled, limitResult, eligibilitySettled, periodsSettled, consentSettled] = await Promise.all([
+      const [partnerSettled, holdSettled, railSettled, statementSettled, disputeSettled, limitResult, eligibilitySettled, consentSettled] = await Promise.all([
         preferredCurrency ? settle(getOxsteedCreditEligiblePartnerPage({ currencyCode: preferredCurrency, limit: 50, offset: 0 })) : Promise.resolve({ value: null, error: false }),
         settle(listOxsteedCreditHolds({ currencyCode: preferredCurrency, status: 'all', limit: 50, offset: 0 })),
         settle(getOxsteedCreditStatus()),
@@ -419,19 +411,17 @@ export default function OxsteedCreditPage() {
         // failure is named and blocks from-restaurant conversion
         // instead of leaving the dropdown silently unfiltered.
         settle(getRestaurantConversionEligibility()),
-        settle(getOxsteedCreditStatementPeriods({ currencyCode: preferredCurrency })),
         settle(getConsentHistory()),
       ]);
       if (!isCurrentRequest()) return;
       const settledSections = {
         partners: partnerSettled, holds: holdSettled, rail: railSettled,
         statement: statementSettled, disputes: disputeSettled,
-        eligibility: eligibilitySettled, periods: periodsSettled, consent: consentSettled,
+        eligibility: eligibilitySettled, consent: consentSettled,
       };
       for (const [section, settled] of Object.entries(settledSections)) {
         if (settled.error) markSectionError(section); else clearSectionError(section);
       }
-      if (!periodsSettled.error) setStatementPeriods(Array.isArray(periodsSettled.value) ? periodsSettled.value : []);
       const knownAccounts = Array.isArray(existingAccounts) ? existingAccounts : [];
       const hasSelectedAccount = knownAccounts.some((item) => item.currencyCode === accountResult?.currencyCode);
       setAccounts(hasSelectedAccount || !accountResult ? knownAccounts : [...knownAccounts, accountResult]);
@@ -530,12 +520,6 @@ export default function OxsteedCreditPage() {
     return () => { cancelled = true; };
   }, [activeDrawer, selectedCurrency, accountDetailsRetry]);
 
-  // The statements drawer opens onto the monthly archive directly; the
-  // toggle inside still collapses it.
-  useEffect(() => {
-    if (activeDrawer === 'statements') setStatementPeriodsOpen(true);
-  }, [activeDrawer]);
-
   // Live balance (D-445): re-fetch quietly on resume, the way WalletPage
   // does, and on the server's balance nudge. The payload carries no amounts,
   // so this always re-fetches authoritative state.
@@ -552,7 +536,6 @@ export default function OxsteedCreditPage() {
   const changeCurrency = (event) => {
     const currencyCode = event.target.value;
     setSelectedCurrency(currencyCode);
-    setIssuedStatements({});
     setAccountDetails(null);
     // D-3140: rows from the previous currency are wrong-context, not
     // stale; clear them before refetching so a failed read cannot
@@ -563,7 +546,6 @@ export default function OxsteedCreditPage() {
     setHoldPagination(null);
     setTransactions([]);
     setStatement(null);
-    setStatementPeriods([]);
     setDisputes([]);
     setDisputePagination(null);
     setConversionQuote(null);
@@ -662,60 +644,6 @@ export default function OxsteedCreditPage() {
     }
   };
 
-  // Issued-document index for the Monthly statements panel: one archive
-  // lookup per panel open (not per row), keyed by year-month so each row
-  // can show whether an immutable original exists and its amendment state.
-  const loadIssuedStatements = useCallback(async (currencyCode) => {
-    setIssuedStatementsLoading(true);
-    try {
-      const result = await listArchive({ product: 'oxsteed', currency: currencyCode, perPage: 100 });
-      const index = {};
-      for (const item of (result?.items || [])) {
-        const from = String(item?.period?.from || '');
-        const match = /^(\d{4})-(\d{2})-01$/.exec(from);
-        if (!match) continue;
-        index[`${Number(match[1])}-${Number(match[2])}`] = {
-          documentId: item.id,
-          corrected: Boolean(item.corrected),
-          superseded: Boolean(item.superseded),
-        };
-      }
-      setIssuedStatements(index);
-      clearSectionError('issuedStatements');
-    } catch {
-      // D-3140: unknown issued-document state is named; stale index
-      // stays and rows never silently lose their issued original.
-      markSectionError('issuedStatements');
-    } finally {
-      setIssuedStatementsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (statementPeriodsOpen) loadIssuedStatements(selectedCurrency);
-  }, [statementPeriodsOpen, selectedCurrency, loadIssuedStatements]);
-
-  const downloadIssuedStatement = async (issued, period) => {
-    setDownloading(true);
-    try {
-      const response = await downloadArchiveDocument(issued.documentId);
-      const blob = response.data instanceof Blob ? response.data : new Blob([response.data], { type: 'application/pdf' });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `oxsteed-credit-statement-${period.year}-${String(period.month).padStart(2, '0')}.pdf`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(url);
-      toast.success(t('statementDownloaded'));
-    } catch (error) {
-      toast.error(safeCreditErrorMessage(error, t('errorLoad')));
-    } finally {
-      setDownloading(false);
-    }
-  };
-
   const refreshPartnerDirectory = async ({ append = false, offset = 0, search = partnerSearch, orderType = partnerOrderType } = {}) => {
     if (append && (loadingMorePartners || !partnerPagination?.hasMore)) return;
     const requestId = ++partnerPageRequestRef.current;
@@ -797,47 +725,6 @@ export default function OxsteedCreditPage() {
     } finally {
       setDownloading(false);
     }
-  };
-
-  const downloadPeriodStatement = async (period) => {
-    setDownloading(true);
-    try {
-      const response = await downloadOxsteedCreditStatement({ from: period.from, to: period.to, currencyCode: selectedCurrency });
-      const blob = response.data instanceof Blob ? response.data : new Blob([response.data], { type: 'text/csv;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `oxsteed-credit-statement-${period.from}-${period.to}.csv`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(url);
-      toast.success(t('statementDownloaded'));
-    } catch (error) {
-      toast.error(safeCreditErrorMessage(error, t('errorLoad')));
-    } finally {
-      setDownloading(false);
-    }
-  };
-
-  const viewPeriodStatement = async (period) => {
-    setRefreshing(true);
-    try {
-      const periodStatement = await getOxsteedCreditStatement({ from: period.from, to: period.to, limit: 50, offset: 0, currencyCode: selectedCurrency });
-      setStatement(periodStatement);
-      setTransactions(Array.isArray(periodStatement?.transactions) ? periodStatement.transactions : []);
-      setViewingPeriod(period);
-      document.getElementById('credit-activity')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } catch (error) {
-      toast.error(safeCreditErrorMessage(error, t('errorLoad')));
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
-  const clearPeriodView = () => {
-    setViewingPeriod(null);
-    load({ quiet: true, currencyCode: selectedCurrency });
   };
 
   const loadOlderActivity = async () => {
@@ -1419,7 +1306,7 @@ export default function OxsteedCreditPage() {
                     <button type="button" className="ox-credit-menu-backdrop" aria-label={t('redesign.closeMenu')} onClick={() => setMenuOpen(false)} />
                     <div className="ox-credit-menu" role="menu">
                       <Link role="menuitem" to="/wallet" onClick={() => setMenuOpen(false)}><ArrowDownLeft size={16} aria-hidden="true" /> {t('backToWallet')}</Link>
-                      <button type="button" role="menuitem" onClick={() => openDrawer('statements')}><Receipt size={16} aria-hidden="true" /> {t('statements.link')}</button>
+                      <button type="button" role="menuitem" onClick={openStatements}><Receipt size={16} aria-hidden="true" /> {t('statements.link')}</button>
                       <button type="button" role="menuitem" onClick={() => openDrawer('account')}><WalletCards size={16} aria-hidden="true" /> {t('redesign.cardsAndAccount')}</button>
                       <Link role="menuitem" to="/credit/apply" onClick={() => setMenuOpen(false)}><ArrowUpRight size={16} aria-hidden="true" /> {t('creditApplyTitle')}</Link>
                     </div>
@@ -1433,14 +1320,13 @@ export default function OxsteedCreditPage() {
           <CreditDisclosuresPanel currency={selectedCurrency} />
 
           {railStatus && !railStatus.enabled && <section className="ox-credit-rail-note" role="status"><AlertCircle size={19} /><div><strong>{t('pausedTitle')}</strong><span>{t('pausedBody')}</span></div></section>}
-          {['home', 'partners', 'holds', 'rail', 'statement', 'disputes', 'eligibility', 'periods', 'consent'].map((section) => (
+          {['home', 'partners', 'holds', 'rail', 'statement', 'disputes', 'eligibility', 'consent'].map((section) => (
             sectionErrors[section] ? <SectionLoadError key={section} compact onRetry={() => load({ quiet: true, currencyCode: selectedCurrency })} /> : null
           ))}
           {sectionErrors.cards ? <SectionLoadError compact onRetry={loadCards} /> : null}
           {sectionErrors.pendingTopups ? <SectionLoadError compact onRetry={loadPendingTopups} /> : null}
           {sectionErrors.failedTopups ? <SectionLoadError compact onRetry={loadFailedTopups} /> : null}
           {sectionErrors.attentionTopups ? <SectionLoadError compact onRetry={loadAttentionTopups} /> : null}
-          {sectionErrors.issuedStatements ? <SectionLoadError compact onRetry={() => loadIssuedStatements(selectedCurrency)} /> : null}
 
           {/* ── Balances at a glance ────────────────────────────────────
             One card per product so the two credit systems are never
@@ -1533,9 +1419,7 @@ export default function OxsteedCreditPage() {
                 </div>
                 {activityTab === 'all' && (
                   <>
-{viewingPeriod
-                    ? <p className="ox-credit-panel-copy" role="status">{t('viewingPeriodStatement', { month: new Date(viewingPeriod.year, viewingPeriod.month - 1, 1).toLocaleDateString(t.lng || undefined, { month: 'long', year: 'numeric' }) })} <button type="button" className="ox-credit-detail-link" onClick={clearPeriodView}>{t('backToRecentActivity')}</button></p>
-                    : <p className="ox-credit-panel-copy">{t('statementCopy', { from: statement?.period?.from || 'recent', to: statement?.period?.to || 'today' })}</p>}
+                    <p className="ox-credit-panel-copy">{t('statementCopy', { from: statement?.period?.from || 'recent', to: statement?.period?.to || 'today' })}</p>
                   {statement && <div className="ox-credit-statement-summary"><div><span>{t('credits')}</span><strong className="positive">+{money(statement.totalCreditsCents, currency)}</strong></div><div><span>{t('debits')}</span><strong className="negative">-{money(statement.totalDebitsCents, currency)}</strong></div><div><span>{t('closingBalance')}</span><strong>{money(statement.closingBalanceCents, currency)}</strong></div></div>}
                   {!transactions.length && !sectionErrors.statement ? <div className="ox-credit-empty"><Clock3 size={27} /><strong>{t('noActivity')}</strong><span>{t('activityCopy')}</span></div> : !transactions.length ? null : <div className="ox-credit-transaction-list">{transactions.map((transaction) => { const positive = transaction.direction === 'credit' || ['load', 'refund'].includes(transaction.transactionType); const orderPath = transactionOrderPath(transaction); return <article key={transaction.id}><span className={`ox-credit-transaction-icon ${positive ? 'positive' : 'negative'}`}>{positive ? <ArrowDownLeft size={17} /> : <ArrowUpRight size={17} />}</span><div><strong>{transactionLabel(transaction, t)}</strong><span>{transaction.description || t('ledgerEntry')}</span><small>{dateTime(transaction.postedAt || transaction.createdAt, t)}{transaction.orderId ? ` · ${t('orderNumber', { id: transaction.orderId })}` : ''}</small><div className="ox-credit-transaction-actions"><Link to={transactionDetailPath(transaction, currency)} className="ox-credit-detail-link"><Receipt size={12} /> {t('viewDetails')}</Link>{orderPath && <Link to={orderPath} className="ox-credit-order-link">{t('viewOrder')}</Link>}<button type="button" className="ox-credit-dispute-button" onClick={() => { if (String(disputeTransactionId) !== String(transaction.id)) disputeRequestKeyRef.current = ''; setDisputeTransactionId(transaction.id); }}>{t('reportProblem')}</button></div></div><div className="ox-credit-transaction-amount"><b className={positive ? 'positive' : 'negative'}>{positive ? '+' : '-'}{money(transaction.amountCents, transaction.currencyCode || currency)}</b>{transaction.balanceAfterCents !== null && transaction.balanceAfterCents !== undefined && <small className="ox-credit-running-balance">{t('balanceAfterLabel', { balance: money(transaction.balanceAfterCents, transaction.currencyCode || currency) })}</small>}</div></article>; })}</div>}
                   {statement?.hasMore && <button type="button" className="ox-credit-load-more" onClick={loadOlderActivity} disabled={loadingMore || refreshing}><RefreshCw size={14} className={loadingMore ? 'ox-credit-spin' : ''} /> {loadingMore ? t('loadingOlderActivity') : t('loadOlderActivity')}</button>}
@@ -1606,9 +1490,9 @@ export default function OxsteedCreditPage() {
                 </section>
 
                 <section className="ox-credit-panel ox-credit-rail-card" aria-labelledby="credit-rail-statements-heading">
-                  <div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('statementArchiveEyebrow')}</p><h2 id="credit-rail-statements-heading">{t('monthlyStatements')}</h2></div><span className="ox-credit-count">{statementPeriods.length}</span></div>
+                  <div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('statementArchiveEyebrow')}</p><h2 id="credit-rail-statements-heading">{t('monthlyStatements')}</h2></div></div>
                   <p className="ox-credit-panel-copy">{t('monthlyStatementsCopy')}</p>
-                  <button type="button" className="ox-credit-load-more" onClick={() => openDrawer('statements')}>{t('redesign.viewStatements')}</button>
+                  <button type="button" className="ox-credit-load-more" onClick={openStatements}>{t('redesign.viewStatements')}</button>
                 </section>
 
                 <section className="ox-credit-panel ox-credit-rail-card" aria-labelledby="credit-rail-help-heading">
@@ -1771,75 +1655,11 @@ accountStatus === 'active' && <section className="ox-credit-panel ox-credit-rest
                 
           </CreditDrawer>
 
-          <CreditDrawer open={activeDrawer === 'statements'} onClose={closeDrawer} title={t('monthlyStatements')}>
-            {statementPeriods.length ? (
-!!statementPeriods.length && (
-                  <section className="ox-credit-panel ox-credit-statements-panel" aria-labelledby="credit-statements-heading">
-                    <div className="ox-credit-panel-heading">
-                      <div><p className="ox-credit-eyebrow">{t('statementArchiveEyebrow')}</p><h2 id="credit-statements-heading">{t('monthlyStatements')}</h2></div>
-                      <button type="button" className="ox-credit-load-more" onClick={() => setStatementPeriodsOpen((open) => !open)} aria-expanded={statementPeriodsOpen}>
-                        {statementPeriodsOpen ? t('hideStatements') : t('showStatements')}
-                      </button>
-                    </div>
-                    <p className="ox-credit-panel-copy">{t('monthlyStatementsCopy')}</p>
-                    {statementPeriodsOpen && (() => {
-                      const byYear = {};
-                      statementPeriods.forEach((period) => {
-                        (byYear[period.year] = byYear[period.year] || []).push(period);
-                      });
-                      return Object.keys(byYear).sort((a, b) => Number(b) - Number(a)).map((year) => (
-                        <div key={year} className="ox-credit-statement-year">
-                          <strong className="ox-credit-statement-year-label">{year}</strong>
-                          {byYear[year].map((period) => {
-                            // An issued original exists for this month: View
-                            // opens the immutable document (with amendment
-                            // state) and Download serves it, instead of
-                            // re-rendering the live interim report.
-                            const issued = issuedStatements[`${period.year}-${period.month}`];
-                            return (
-                              <div key={`${period.year}-${period.month}`} className="ox-credit-statement-row">
-                                <span>{new Date(period.year, period.month - 1, 1).toLocaleDateString(t.lng || undefined, { month: 'long' })} · {t('transactionsInMonth', { count: period.transactionCount })}</span>
-                                {issued && (
-                                  <span className={`ox-credit-statement-badge${issued.corrected || issued.superseded ? ' amended' : ''}`}>
-                                    {issued.corrected || issued.superseded ? t('statementAmended') : t('statementIssued')}
-                                  </span>
-                                )}
-                                <div className="ox-credit-statement-actions">
-                                  {issued ? (
-                                    <>
-                                      <Link
-                                        className="ox-credit-detail-link"
-                                        to={`/oxsteed-credit/statements/archive?currency=${encodeURIComponent(selectedCurrency)}&year=${period.year}&month=${period.month}`}
-                                      >{t('viewStatement')}</Link>
-                                      <button type="button" className="ox-credit-download" onClick={() => downloadIssuedStatement(issued, period)} disabled={downloading}><Download size={14} /> {t('downloadIssued')}</button>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <button type="button" className="ox-credit-detail-link" onClick={() => viewPeriodStatement(period)}>{t('viewStatement')}</button>
-                                      <button type="button" className="ox-credit-download" onClick={() => downloadPeriodStatement(period)} disabled={downloading}><Download size={14} /> {t('downloadCsv')}</button>
-                                    </>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      ));
-                    })()}
-                  </section>
-                )
-
-                
-            ) : sectionErrors.periods ? null : (
-              <div className="ox-credit-empty"><Receipt size={27} /><strong>{t('redesign.noStatements')}</strong><span>{t('redesign.noStatementsCopy')}</span></div>
-            )}
-          </CreditDrawer>
-
           <CreditDrawer open={activeDrawer === 'more'} onClose={closeDrawer} title={t('redesign.more')}>
             <div className="ox-credit-menu-list">
               <button type="button" disabled={Boolean(moneyOutReason)} onClick={() => openDrawer('convert')}>{t('convertCredit')}</button>
               <button type="button" disabled={Boolean(moneyOutReason)} onClick={() => openDrawer('restaurantConvert')}>{t('convertRestaurantCredit')}</button>
-              <button type="button" onClick={() => openDrawer('statements')}>{t('monthlyStatements')}</button>
+              <button type="button" onClick={openStatements}>{t('monthlyStatements')}</button>
               <button type="button" onClick={() => openDrawer('account')}>{t('redesign.cardsAndAccount')}</button>
             </div>
             {moneyOutReason && <p className="ox-credit-blocked-note" role="status">{t(moneyOutReason === 'railPaused' ? 'redesign.moneyOutBlockedRail' : 'redesign.moneyOutBlockedAccount')}</p>}

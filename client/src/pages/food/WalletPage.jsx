@@ -213,6 +213,7 @@ export default function WalletPage() {
                   <>
                     <div className="ox-credit-balance-top"><span className="ox-credit-wallet-icon"><WalletCards size={23} /></span><div><span>{t('balance')}</span><strong>{money(balanceCents, currency)}</strong></div><span className={`ox-credit-status ${accountStatus === 'active' ? 'active' : ''}`}>{creditStatusLabel(accountStatus, t)}</span></div>
                     <div className="ox-credit-balance-grid"><div><span>{t('availableToSpend')}</span><strong>{money(availableCents, currency)}</strong></div><div><span>{t('reserved')}</span><strong>{money(reservedCents, currency)}</strong></div><div><span>{t('currency')}</span><strong>{currency}</strong></div></div>
+                    {account && <Link to={`/statements?statementRecord=oxsteedCredit&currency=${encodeURIComponent(currency)}`} className="ox-credit-detail-link">{t('statements.link')} <ArrowUpRight size={14} /></Link>}
                     <Link to="/oxsteed-credit" className="ox-credit-detail-link">{t('manageOxsteedCredit')} <ArrowUpRight size={14} /></Link>
                   </>
                 )}

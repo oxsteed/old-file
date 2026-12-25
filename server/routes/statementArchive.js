@@ -87,8 +87,8 @@ async function requireOwnedDocument(documentId, userId, options = {}) {
     throw new AppError('Statement document not found', 404, 'statement_document_not_found');
   }
   if (document.product === 'restaurant') {
-    const { standing } = await assertRestaurantAccountStanding(userId, document.account_id, options);
-    return { document, standing };
+    const { standing, row } = await assertRestaurantAccountStanding(userId, document.account_id, options);
+    return { document: { ...document, restaurant_id: row.restaurant_id }, standing };
   }
   if (String(document.customer_id) !== String(userId)) {
     throw new AppError('Statement document not found', 404, 'statement_document_not_found');

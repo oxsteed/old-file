@@ -33,13 +33,13 @@ function saveBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function StatementExportPanel({ product, accounts = [] }) {
+export default function StatementExportPanel({ product, accounts = [], initialPeriod }) {
   const { t, i18n } = useTranslation('credit');
   const { jobId: routeJobId } = useParams();
   const [search, setSearch] = useSearchParams();
   const jobId = routeJobId || search.get('exportJob');
   const historyView = search.get('view') === 'history';
-  const [period, setPeriod] = useState(previousStatementMonth);
+  const [period, setPeriod] = useState(() => initialPeriod || previousStatementMonth());
   const [accountId, setAccountId] = useState('');
   const [currency, setCurrency] = useState('');
   const [format, setFormat] = useState('csv');
@@ -228,7 +228,7 @@ export default function StatementExportPanel({ product, accounts = [] }) {
 
   return <section className="sa-export sa-item" aria-labelledby="statement-export-heading">
     <h2 id="statement-export-heading">{text('export')}</h2>
-    <p><Link to="?view=history">{t('statements.exportHistory.viewHistory')}</Link></p>
+    <p><Link to={`?${new URLSearchParams([...search, ['view', 'history']])}`}>{t('statements.exportHistory.viewHistory')}</Link></p>
     {!routeJobId && <form className="sa-filters" onSubmit={submit}>
       <div className="sa-field"><label htmlFor="export-account">{t('archive.account')}</label>
         <select id="export-account" value={accountId || String(chosen?.accountId || '')} onChange={event => setAccountId(event.target.value)}>
@@ -236,7 +236,7 @@ export default function StatementExportPanel({ product, accounts = [] }) {
         </select></div>
       <div className="sa-field"><label htmlFor="export-from">{t('statements.from')}</label><input id="export-from" type="date" required value={period.from} onChange={event => setPeriod(value => ({ ...value, from: event.target.value }))} /></div>
       <div className="sa-field"><label htmlFor="export-to">{t('statements.to')}</label><input id="export-to" type="date" required value={period.to} onChange={event => setPeriod(value => ({ ...value, to: event.target.value }))} /></div>
-      <div className="sa-field"><label htmlFor="export-currency">{t('archive.currency')}</label><input id="export-currency" required maxLength={3} value={currencyCode} onChange={event => setCurrency(event.target.value.toUpperCase())} /></div>
+      <div className="sa-field"><label htmlFor="export-currency">{t('archive.currency')}</label><input id="export-currency" readOnly={Boolean(initialPeriod && chosen?.currencyCode)} required maxLength={3} value={currencyCode} onChange={event => setCurrency(event.target.value.toUpperCase())} /></div>
       <div className="sa-field"><label htmlFor="export-format">{t('archive.kind')}</label><select id="export-format" value={format} onChange={event => setFormat(event.target.value)}>
         <option value="csv">CSV</option>
         <option value="pdf">PDF</option>
