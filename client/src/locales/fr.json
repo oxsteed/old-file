@@ -6313,6 +6313,7 @@
     "toolsAriaLabel": "Outils de messagerie",
     "searchPlaceholder": "Rechercher des conversations",
     "findHelpers": "Trouver des prestataires",
+    "newMessage": "Nouveau message",
     "postJob": "Publier une mission",
     "filteredEmpty": {
       "title": "Aucune conversation ne correspond à cette recherche.",

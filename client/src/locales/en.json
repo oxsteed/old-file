@@ -6313,6 +6313,7 @@
     "toolsAriaLabel": "Message tools",
     "searchPlaceholder": "Search conversations",
     "findHelpers": "Find helpers",
+    "newMessage": "New message",
     "postJob": "Post a job",
     "filteredEmpty": {
       "title": "No conversations match that search.",
