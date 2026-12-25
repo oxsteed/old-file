@@ -4,18 +4,28 @@
  * One breakpoint scale: 640, 1024, 1280. Single pane under 1024 (list,
  * thread, details sheet), two panes 1024-1279, three panes from 1280.
  * The workspace fills the viewport below the navbar. Panes scroll
- * internally and the composer stays pinned. The standard footer follows
- * the workspace in the page flow.
+ * internally and the composer stays pinned. The site footer is hidden
+ * on this surface (PageShell hideFooter in MessagingWorkspace): the
+ * workspace's own legal bar is the only footer here.
  */
 
-/* Keep the workspace bounded while allowing the page to scroll to the footer. */
+/* The page is exactly the viewport and the flex column sizes the
+   workspace to whatever space the shell actually leaves. The earlier
+   fixed calc(100dvh - 3.75rem) assumed a 60px navbar: when the real
+   chrome above the workspace was taller, the workspace ran past the
+   fold and the guest composer sat below it (live check 2026-12-25,
+   still failing after the card-level fix). Flex sizing cannot drift
+   from the real navbar height, and with the site footer hidden on
+   this surface the page itself never scrolls. */
 .ox-page:has(> .ox-main > .messages-page.workspace) {
-  min-height: 100dvh;
-  overflow: visible;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .ox-main:has(> .messages-page.workspace) {
-  flex: 0 0 auto;
+  flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -23,8 +33,7 @@
 }
 
 .ox-main > .messages-page.workspace {
-  flex: 0 0 auto;
-  height: max(26rem, calc(100dvh - 3.75rem - 1px - env(safe-area-inset-top, 0px)));
+  flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -448,41 +457,6 @@ body:has(.messages-page.workspace) .support-contact-fab {
   background: rgba(249, 115, 22, 0.1);
 }
 
-/* ── Guest invite banner ── */
-.msg-guest-invite-banner {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 10px 0;
-  padding: 12px 14px;
-  border: 1px solid rgba(249, 115, 22, 0.35);
-  border-radius: 14px;
-  background: rgba(249, 115, 22, 0.08);
-}
-
-.msg-guest-invite-banner div {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.msg-guest-invite-banner p {
-  margin: 2px 0 0;
-  font-size: 0.85rem;
-  color: var(--messenger-muted, #94a3b8);
-}
-
-.msg-guest-invite-banner button {
-  flex: 0 0 auto;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 10px;
-  background: #ea580c;
-  color: #fff;
-  font-weight: 700;
-  cursor: pointer;
-}
-
 /* ── Details sections: collapsed, single-open ── */
 .msg-money-section.is-closed > *:not(h3) {
   display: none;
@@ -792,11 +766,6 @@ body:has(.messages-page.workspace) .support-contact-fab {
     max-height: 94dvh;
     border-radius: 18px 18px 0 0;
   }
-
-  .msg-guest-invite-banner {
-    flex-direction: column;
-    align-items: stretch;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -876,7 +845,6 @@ html.dark .messages-page.workspace .msg-list-row-action {
 }
 .messages-page.workspace .msg-trust-scam-banner,
 .messages-page.workspace .msg-trust-safety-banner,
-.messages-page.workspace .msg-guest-invite-banner,
 .messages-page.workspace .msg-offline-banner,
 .messages-page.workspace .msg-reply-banner,
 .messages-page.workspace .messages-inline-alert,

@@ -965,7 +965,16 @@
   flex-shrink: 0;
 }
 
-.messages-guest-card > .messages-guest-thread {
+/* On desktop the scroll wrapper is transparent (display: contents):
+   the thread stays a direct flex child of the card and is the
+   scroller. On mobile the wrapper becomes the one scroll region
+   between the fixed header and the fixed composer, so a long thread
+   can never push the composer off screen. */
+.messages-guest-card > .messages-guest-scroll {
+  display: contents;
+}
+
+.messages-guest-card .messages-guest-thread {
   flex: 1 1 auto;
   flex-shrink: 1;
   min-height: 0;
@@ -978,23 +987,16 @@
   overflow: hidden;
 }
 
-.messages-guest-card-head,
 .messages-guest-card-body {
   padding: 16px 18px;
 }
 
-.messages-guest-card-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
-}
-
-.messages-guest-head-actions {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  flex: none;
+/* The live guest thread is a full-bleed pane surface (Emile's
+   reference picture, 2026-12-25), not a padded card: the panel's
+   padding and gap belong to the standalone states only. */
+.messages-guest-panel:has(> .messages-guest-card--live) {
+  padding: 0;
+  gap: 0;
 }
 
 .messages-guest-card h1 {
@@ -1011,21 +1013,6 @@
 .messages-guest-message {
   color: #e2e8f0;
   white-space: pre-wrap;
-}
-
-.messages-guest-mail {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 12px;
-  border-radius: 10px;
-  background: #f97316;
-  color: #fff;
-  font-size: 0.86rem;
-  font-weight: 700;
-  text-decoration: none;
-  align-self: flex-start;
 }
 
 /* Keep the messenger readable when the app switches away from its dark-first
@@ -1143,7 +1130,7 @@ html:not(.dark) .messages-page :where(
   .messages-thread-actions button,
   .messages-composer,
   .messages-composer-row textarea,
-  .messages-guest-card-head
+  .messages-guest-thread-head
 ) {
   border-color: var(--color-border) !important;
 }
@@ -1195,26 +1182,7 @@ html:not(.dark) .messages-page .messages-guest-message {
 
 /* Guest inquiry timelines use their own dark-first palette. Keep every
    surface, loading state, and composer in sync with the page theme. */
-html:not(.dark) .messages-page .messages-guest-thread {
-  background: var(--color-surface-2) !important;
-  border-color: var(--color-border) !important;
-}
-
 html:not(.dark) .messages-page .messages-guest-thread-status {
-  color: var(--color-text-muted) !important;
-}
-
-html:not(.dark) .messages-page .messages-guest-hero {
-  background: var(--color-surface) !important;
-  border-color: var(--color-border) !important;
-}
-
-html:not(.dark) .messages-page .messages-guest-hero h2 {
-  color: var(--color-text) !important;
-}
-
-html:not(.dark) .messages-page .messages-guest-hero-ask,
-html:not(.dark) .messages-page .messages-guest-hero-quote {
   color: var(--color-text-muted) !important;
 }
 
@@ -1305,14 +1273,233 @@ html:not(.dark) .messages-page .messages-guest-quick-actions .messages-quote-sha
 .messages-guest-card--live {
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
-  min-height: 18rem;
+  gap: 0;
+  /* The live thread is the pane surface itself (Emile's reference
+     picture, 2026-12-25): no card border, background, or radius. */
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
 }
+
+/* Thread header: avatar with presence dot, name, Guest · Live in-app,
+   Email action, overflow menu. */
+.messages-guest-thread-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--messenger-border);
+}
+
+.messages-guest-thread-head .msg-guest-back {
+  flex: none;
+}
+
+.messages-guest-avatar {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #fde8d7;
+  color: #7c2d12;
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.messages-guest-presence {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #22c55e;
+  border: 2px solid var(--messenger-surface);
+}
+
+.messages-guest-head-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.messages-guest-head-main h1 {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 650;
+  color: var(--messenger-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.messages-guest-head-main p {
+  margin: 1px 0 0;
+  font-size: 0.82rem;
+  color: var(--messenger-muted);
+}
+
+.messages-guest-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.messages-guest-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border: 1px solid var(--messenger-border);
+  border-radius: 10px;
+  background: var(--messenger-surface);
+  color: var(--messenger-text);
+  font-size: 0.85rem;
+  font-weight: 550;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.messages-guest-action-btn:hover {
+  background: var(--inbox-card);
+}
+
+.messages-guest-action-btn--icon {
+  padding: 8px 10px;
+}
+
+.messages-guest-overflow {
+  position: relative;
+}
+
+.messages-guest-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  min-width: 180px;
+  padding: 6px;
+  border: 1px solid var(--messenger-border);
+  border-radius: 12px;
+  background: var(--messenger-surface);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+}
+
+.messages-guest-menu button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--messenger-text);
+  font-size: 0.88rem;
+  cursor: pointer;
+  text-align: left;
+}
+
+.messages-guest-menu button:hover {
+  background: var(--inbox-card);
+}
+
+/* Slim info bar: email · job · Show/Hide guest info & actions. */
+.messages-guest-infobar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--messenger-border);
+  background: var(--messenger-surface-raised);
+  color: var(--messenger-text);
+  font-size: 0.85rem;
+  cursor: pointer;
+  text-align: left;
+}
+
+.messages-guest-infobar strong {
+  font-weight: 600;
+}
+
+.messages-guest-infobar-job {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.messages-guest-infobar-label {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Expanded guest info: everything the collapse folds away. */
+.messages-guest-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--messenger-border);
+}
+
+.messages-guest-info p {
+  margin: 0;
+}
+
 .messages-guest-live-hint {
-  margin-top: 0.35rem;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: rgb(52 211 153);
 }
+
+.messages-guest-card .messages-guest-info-ask {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--messenger-text);
+}
+
+.messages-guest-card .messages-guest-info-quote {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--messenger-text);
+}
+
+.messages-guest-info-invite {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--messenger-border);
+  border-radius: 12px;
+}
+
+.messages-guest-info-invite p {
+  font-size: 0.82rem;
+}
+
+.messages-guest-info-invite button {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: #ea580c;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .messages-guest-thread {
   display: flex;
   flex-direction: column;
@@ -1321,34 +1508,30 @@ html:not(.dark) .messages-page .messages-guest-quick-actions .messages-quote-sha
      min-height: 0); the old fixed max-height cap plus a panel that
      could not shrink is what pushed the composer off-screen. */
   overflow-y: auto;
-  padding: 0.5rem;
-  border: 1px solid rgb(55 65 81);
-  border-radius: 0.75rem;
-  background: rgb(17 24 39 / 0.55);
+  padding: 14px 16px;
 }
-.messages-guest-hero {
-  padding: 0.75rem 0.9rem;
-  border: 1px solid rgb(55 65 81);
-  border-radius: 0.75rem;
-  background: rgb(17 24 39 / 0.55);
+
+/* Quote status events already render as bordered pills via
+   .msg-system-event (reference picture: "Quote accepted: kitchen
+   repair · $120.00"); no guest-specific override is needed. */
+
+/* Reference pictures (2026-12-25): in the guest thread the time
+   rides beside the bubble, bottom-aligned (right of the guest's
+   bubbles, left of the helper's), not on a line under it. Scoped to
+   the guest thread; the signed-in thread keeps its own layout. */
+.messages-guest-thread .messages-bubble-wrap {
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 6px;
 }
-.messages-guest-hero h2 {
-  margin: 0.15rem 0 0.35rem;
-  font-size: 1.05rem;
-  line-height: 1.35;
-  color: rgb(243 244 246);
+
+.messages-guest-thread .messages-bubble-wrap.mine .messages-bubble-meta {
+  order: -1;
 }
-.messages-guest-hero-ask {
-  margin: 0;
-  font-size: 0.88rem;
-  line-height: 1.5;
-  color: rgb(209 213 219);
-}
-.messages-guest-hero-quote {
-  margin: 0.45rem 0 0;
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: rgb(243 244 246);
+
+.messages-guest-thread .messages-bubble-meta {
+  flex: none;
+  padding-bottom: 2px;
 }
 .messages-guest-thread-status {
   display: flex;
@@ -1369,35 +1552,91 @@ html:not(.dark) .messages-page .messages-guest-quick-actions .messages-quote-sha
 .messages-guest-quick-actions {
   display: flex;
   gap: 0.5rem;
-  flex-wrap: wrap;
+  /* One horizontally scrolling chip row, as in the reference
+     pictures: the chips never wrap onto a second line. */
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+
+.messages-guest-quick-actions::-webkit-scrollbar {
+  display: none;
+}
+
+.messages-guest-quick-actions .messages-quote-share-btn {
+  flex: none;
+}
+.messages-guest-composer-tools {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0 16px 10px;
+}
+
 .messages-guest-composer {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.55rem;
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--messenger-border);
 }
+
+.messages-guest-composer-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.messages-guest-emoji {
+  position: relative;
+  flex: none;
+}
+
+.messages-guest-composer-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--messenger-muted);
+  cursor: pointer;
+}
+
+.messages-guest-composer-icon:hover {
+  background: var(--inbox-card);
+  color: var(--messenger-text);
+}
+
 .messages-guest-composer-input {
-  width: 100%;
-  border-radius: 0.65rem;
-  border: 1px solid rgb(75 85 99);
-  background: rgb(17 24 39);
-  color: rgb(243 244 246);
-  padding: 0.65rem 0.75rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  border-radius: 14px;
+  border: 1px solid var(--messenger-border);
+  background: var(--messenger-surface);
+  color: var(--messenger-text);
+  padding: 11px 14px;
   font: inherit;
-  resize: vertical;
-  min-height: 4.5rem;
+  resize: none;
+  min-height: 44px;
+  max-height: 120px;
+  overflow-y: auto;
 }
 .messages-guest-composer-send {
-  align-self: flex-end;
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
+  height: 44px;
   border: none;
   border-radius: 999px;
   background: rgb(249 115 22);
   color: white;
-  padding: 0.45rem 0.95rem;
-  font-size: 0.85rem;
+  padding: 0.45rem 1.05rem;
+  font-size: 0.88rem;
+  font-weight: 600;
   cursor: pointer;
 }
 .messages-guest-composer-send:disabled {
@@ -1408,4 +1647,26 @@ html:not(.dark) .messages-page .messages-guest-quick-actions .messages-quote-sha
   margin: 0;
   color: rgb(248 113 113);
   font-size: 0.8rem;
+}
+
+/* Mobile guest thread: the scroll wrapper (display: contents on
+   desktop) becomes the one scroll region between the fixed card head
+   and the fixed composer, so the header block, hero, and invite
+   scroll with the messages instead of stacking above a thread
+   squeezed to nothing and pushing the composer off screen. */
+@media (max-width: 1023px) {
+  .messages-guest-card > .messages-guest-scroll {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    flex-shrink: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .messages-guest-card .messages-guest-scroll > .messages-guest-thread {
+    flex: none;
+    min-height: auto;
+    overflow: visible;
+  }
 }
