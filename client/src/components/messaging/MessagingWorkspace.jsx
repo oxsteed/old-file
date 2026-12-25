@@ -1342,6 +1342,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   </span>
                 )}
               </div>
+              {(showArchived || filter !== 'all' || sideFilter !== 'all' || businessFilter !== 'all') && (
               <p className="msg-current-view-line">{showArchived ? t('messages.viewArchived') : ({
                 all: t('messages.allFilter'),
                 unread: t('messages.unreadFilter'),
@@ -1353,6 +1354,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 starred: t('msgThread.starred'),
                 muted: t('msgList.muted'),
               }[filter] || t('messages.allFilter'))}{sideFilter !== 'all' ? ` · ${t(sideFilter === 'helper' ? 'messages.sideHelper' : 'messages.sideCustomer')}` : ''}</p>
+              )}
               {(!embedded || searchOpen) && (
                 <div className="msg-inbox-search-row">
                   <label

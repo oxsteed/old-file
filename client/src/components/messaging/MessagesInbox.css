@@ -224,8 +224,13 @@ html:not(.dark) .messages-page.workspace.messages-page--inbox {
 .msg-filter-rail-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 8px; }
 .msg-filter-rail section { margin: 0 0 16px; }
 .msg-filter-rail h2 { margin: 0 7px 5px; color: var(--messenger-muted); font-size: .63rem; font-weight: 760; letter-spacing: .08em; text-transform: uppercase; }
-.msg-filter-rail section > button, .msg-filter-rail-archive { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 0 9px; border: 0; border-radius: 8px; background: transparent; color: var(--messenger-muted); font: inherit; font-size: .78rem; text-align: start; cursor: pointer; }
-.msg-filter-rail section > button:hover, .msg-filter-rail section > button.is-active, .msg-filter-rail-archive:hover, .msg-filter-rail-archive[aria-pressed='true'] { background: var(--inbox-tint); color: var(--messenger-text); }
+/* Collapsed rail is an icon strip: section headings hide like the labels
+   do instead of truncating mid-word (live check 2026-12-24: "FILTER
+   CONVER", "ALL CONVER"). A divider keeps the groups readable. */
+.msg-filter-rail:not(.is-expanded):not(.is-mobile-open) h2 { display: none; }
+.msg-filter-rail:not(.is-expanded):not(.is-mobile-open) section + section { border-top: 1px solid var(--messenger-border); padding-top: 10px; }
+.msg-filter-rail section > button { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 0 9px; border: 0; border-radius: 8px; background: transparent; color: var(--messenger-muted); font: inherit; font-size: .78rem; text-align: start; cursor: pointer; }
+.msg-filter-rail section > button:hover, .msg-filter-rail section > button.is-active { background: var(--inbox-tint); color: var(--messenger-text); }
 .msg-filter-rail section > button.is-active { box-shadow: inset 3px 0 var(--inbox-orange); }
 .msg-filter-rail-count { margin-inline-start: auto; min-width: 20px; padding: 1px 5px; border-radius: 999px; background: color-mix(in srgb, var(--messenger-muted) 15%, transparent); color: var(--messenger-text); font-size: .66rem; text-align: center; }
 .msg-filter-rail-label, .msg-filter-rail-title { display: none; }
