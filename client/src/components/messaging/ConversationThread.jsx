@@ -136,9 +136,9 @@ export default function ConversationThread({
   jobActionRef = null,
   isMuted = false,
   onToggleMute = null,
-  isPinned = false,
+  conversationPinned = false,
   onTogglePin = null,
-  isStarred = false,
+  conversationStarred = false,
   onToggleStar = null,
 }) {
   const { t, i18n } = useTranslation();
@@ -1149,27 +1149,27 @@ export default function ConversationThread({
           {onTogglePin && (
             <button
               type="button"
-              className={`messages-thread-action-icon${isPinned ? ' on' : ''}`}
-              aria-pressed={isPinned}
-              aria-label={isPinned ? t('msgList.unpin') : t('msgList.pin')}
-              title={isPinned ? t('msgList.unpin') : t('msgList.pin')}
+              className={`messages-thread-action-icon${conversationPinned ? ' on' : ''}`}
+              aria-pressed={conversationPinned}
+              aria-label={conversationPinned ? t('msgList.unpin') : t('msgList.pin')}
+              title={conversationPinned ? t('msgList.unpin') : t('msgList.pin')}
               onClick={() => onTogglePin()}
               data-track-private
             >
-              <Pin size={16} aria-hidden fill={isPinned ? 'currentColor' : 'none'} />
+              <Pin size={16} aria-hidden fill={conversationPinned ? 'currentColor' : 'none'} />
             </button>
           )}
           {onToggleStar && (
             <button
               type="button"
-              className={`messages-thread-action-icon${isStarred ? ' on' : ''}`}
-              aria-pressed={isStarred}
-              aria-label={isStarred ? t('msgShell.unstarConversation') : t('msgShell.starConversation')}
-              title={isStarred ? t('msgShell.unstarConversation') : t('msgShell.starConversation')}
+              className={`messages-thread-action-icon${conversationStarred ? ' on' : ''}`}
+              aria-pressed={conversationStarred}
+              aria-label={conversationStarred ? t('msgShell.unstarConversation') : t('msgShell.starConversation')}
+              title={conversationStarred ? t('msgShell.unstarConversation') : t('msgShell.starConversation')}
               onClick={() => onToggleStar()}
               data-track-private
             >
-              <Star size={16} aria-hidden fill={isStarred ? 'currentColor' : 'none'} />
+              <Star size={16} aria-hidden fill={conversationStarred ? 'currentColor' : 'none'} />
             </button>
           )}
           {!inbox && threadTools}

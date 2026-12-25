@@ -1715,9 +1715,9 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 checklistInDetails={checklistInDetails}
                 isMuted={Boolean(selectedConversation?.is_muted)}
                 onToggleMute={businessId || !selectedConversation ? null : () => toggleMute(selectedConversation)}
-                isPinned={Boolean(selectedConversation?.is_pinned)}
+                conversationPinned={Boolean(selectedConversation?.is_pinned)}
                 onTogglePin={businessId || !selectedConversation ? null : () => togglePin(selectedConversation)}
-                isStarred={Boolean(selectedConversation?.is_starred)}
+                conversationStarred={Boolean(selectedConversation?.is_starred)}
                 onToggleStar={businessId || !selectedConversation ? null : () => toggleStar(selectedConversation)}
               />
             ) : showArchived ? (
