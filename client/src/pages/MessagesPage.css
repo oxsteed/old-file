@@ -1542,8 +1542,13 @@ html:not(.dark) .messages-page .messages-guest-quick-actions .messages-quote-sha
 }
 /* D-1649: guest bubbles use the shared .messages-bubble classes now; only
    the plain-text body keeps a guest rule, and it inherits the bubble color
-   so it stays readable on the blue own-bubble and in light mode. */
-.messages-guest-bubble-body {
+   so it stays readable on the blue own-bubble and in light mode. The
+   selector is scoped through the card and the bubble on purpose: the
+   card-wide paragraph colors (.messages-guest-card p and its light-mode
+   :where twin) otherwise beat a lone-class inherit, which is exactly how
+   own-bubble text rendered dark on navy in light mode (live-caught
+   2026-12-25, after #1405). */
+.messages-guest-card .messages-bubble .messages-guest-bubble-body {
   margin: 0;
   white-space: pre-wrap;
   font-size: 0.88rem;
