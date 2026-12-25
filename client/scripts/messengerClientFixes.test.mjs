@@ -81,6 +81,7 @@ test('customer, helper, and business workspaces render without state initializat
         }),
         useMessageShortcuts: () => {},
         usePresence: () => ({}),
+        useMoneyContext: () => ({ data: null, loading: false, error: null, refresh: () => {} }),
         displayPrefClasses,
         isRtlLanguage,
         ...inboxRole,
