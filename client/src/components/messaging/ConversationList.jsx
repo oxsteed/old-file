@@ -344,12 +344,6 @@ export default function ConversationList({
         <div className="messages-row-main">
           <div className="messages-row-top">
             <strong>
-              {pinned && (
-                <Pin size={13} aria-hidden className="msg-list-pin-ico" />
-              )}
-              {conv.is_starred && (
-                <Star size={13} aria-hidden className="msg-list-pin-ico" fill="currentColor" />
-              )}
               {name}
               {isGuestRow && <em className="messages-guest-badge">{t('messages.guestInquiryBadge')}</em>}
               {dualRole && !isGuestRow && (
@@ -358,6 +352,12 @@ export default function ConversationList({
                 </em>
               )}
             </strong>
+            {(pinned || conv.is_starred) && (
+              <span className="msg-list-row-flags">
+                {pinned && <Pin size={14} aria-hidden className="msg-list-flag-pin" />}
+                {conv.is_starred && <Star size={14} aria-hidden className="msg-list-flag-star" fill="currentColor" />}
+              </span>
+            )}
             {time ? <span>{time}</span> : null}
           </div>
           {businessName && (

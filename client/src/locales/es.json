@@ -58371,6 +58371,10 @@
     "adminReplacing": "Reemplaza la plantilla"
   },
   "msgShell": {
+    "pickerSearch": "Buscar personas por nombre",
+    "pickerRecent": "Conversaciones recientes",
+    "pickerHelpers": "Ayudantes",
+    "pickerNoResults": "Sin resultados para esa búsqueda.",
     "inbox": {
       "verifiedHelper": "Ayudante verificado",
       "job": "Trabajo: {{title}}",

@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import { TRANSLATE_LANGUAGES } from './messageKeyboardNav';
+import NotificationSettingsPanel from './NotificationSettingsPanel';
 import './MsgA11y.css';
 import SectionLoadError from '../SectionLoadError';
 
@@ -17,6 +18,7 @@ export default function MessageSettingsPanel({
   open = false,
   onClose,
   conversationId = null,
+  showInboxNotifications = false,
   displayPrefs,
   onDisplayPrefsChange,
   displayPrefsError = false,
@@ -46,6 +48,16 @@ export default function MessageSettingsPanel({
   useEffect(() => {
     if (translatePrefs) setTranslate(translatePrefs);
   }, [translatePrefs]);
+
+  // The panel is a dialog: Escape closes it, like the backdrop click.
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') onClose?.();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -79,7 +91,13 @@ export default function MessageSettingsPanel({
   };
 
   return (
-    <section className="msg-a11y-settings" role="dialog" aria-label={t('msgA11y.settingsTitle')}>
+    <div
+      className="msg-a11y-settings-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose?.();
+      }}
+    >
+    <section className="msg-a11y-settings" role="dialog" aria-modal="true" aria-label={t('msgA11y.settingsTitle')}>
       <div className="msg-a11y-settings-head">
         <h2>{t('msgA11y.settingsTitle')}</h2>
         <button
@@ -92,6 +110,13 @@ export default function MessageSettingsPanel({
           <X size={16} aria-hidden />
         </button>
       </div>
+
+      {showInboxNotifications && (
+        <fieldset className="msg-a11y-settings-group">
+          <legend>{t('msgNotify.notifications')}</legend>
+          <NotificationSettingsPanel mode="inbox" embedded />
+        </fieldset>
+      )}
 
       <fieldset className="msg-a11y-settings-group">
         <legend>{t('msgA11y.displayTitle')}</legend>
@@ -158,5 +183,6 @@ export default function MessageSettingsPanel({
         </fieldset>
       )}
     </section>
+    </div>
   );
 }

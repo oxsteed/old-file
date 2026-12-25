@@ -156,10 +156,24 @@
   white-space: nowrap;
 }
 
-.msg-list-pin-ico {
-  margin-right: 5px;
-  color: #fbbf24;
-  vertical-align: -2px;
+/* Row pin/star markers sit in their own non-wrapping group beside the
+   time (live check 2026-12-24: inside the name they wrapped into a
+   tiny stacked column between the avatar and the name and were easy
+   to miss). Pin is brand orange, star is amber, one spot on every row. */
+.msg-list-row-flags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  margin-inline-start: 6px;
+}
+
+.msg-list-flag-pin {
+  color: #ea580c;
+}
+
+.msg-list-flag-star {
+  color: #f59e0b;
 }
 
 .msg-list-muted-tag {

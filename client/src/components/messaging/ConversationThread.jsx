@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, Fragment } from 'rea
 import SkeletonRows from './SkeletonRows';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Archive, ArrowLeft, Bell, Calculator, ChevronDown, Files, Globe, Image, Info, MoreHorizontal, Paperclip, Phone, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star, Volume2, VolumeX, WifiOff } from 'lucide-react';
+import { Archive, ArrowLeft, Bell, Calculator, ChevronDown, Files, Globe, Image, Info, MoreHorizontal, Paperclip, Phone, Pin, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star, Volume2, VolumeX, WifiOff } from 'lucide-react';
 
 import { useConversationChat } from '../../hooks/useConversationChat';
 import AutoTranslatedMessage from '../AutoTranslatedMessage';
@@ -35,6 +35,7 @@ import {
   pickPayableQuote,
   resolveVerifiedCounterpart,
 } from './msgThreadHelpers';
+import { scrollContainerToElement } from './threadScroll.js';
 import './MsgThread.css';import MessageAttachments from './MessageAttachments';
 import SharedFilesPanel from './SharedFilesPanel';
 
@@ -135,6 +136,10 @@ export default function ConversationThread({
   jobActionRef = null,
   isMuted = false,
   onToggleMute = null,
+  conversationPinned = false,
+  onTogglePin = null,
+  conversationStarred = false,
+  onToggleStar = null,
 }) {
   const { t, i18n } = useTranslation();
   const isBusinessConversation = Boolean(workspaceBusinessId);
@@ -334,8 +339,7 @@ export default function ConversationThread({
   const scrollToThreadMessage = (messageId) => {
     const element = document.getElementById(`msg-${messageId}`);
     if (!element) return false;
-    element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    return true;
+    return scrollContainerToElement(element, 'smooth');
   };
 
   const jumpToThreadMessage = (messageId) => {
@@ -406,7 +410,8 @@ export default function ConversationThread({
   const scrollToUnpaidPayment = () => {
     const id = money.data?.unpaidPaymentRequest?.id;
     if (!id) return;
-    document.getElementById(`msg-payreq-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const el = document.getElementById(`msg-payreq-${id}`);
+    if (el) scrollContainerToElement(el, 'smooth');
   };
 
   // Slice C (msg 25): keep the viewer's own live location shares updating
@@ -684,7 +689,7 @@ export default function ConversationThread({
     if (!messageId || typeof document === 'undefined') return false;
     const el = document.getElementById(messageDomId(messageId));
     if (!el) return false;
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (!scrollContainerToElement(el, 'smooth')) return false;
     setHighlightId(messageId);
     if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
     highlightTimerRef.current = setTimeout(() => setHighlightId(null), 2600);
@@ -1137,6 +1142,36 @@ export default function ConversationThread({
               })}
             </button>
           ) : null}
+          {/* Conversation pin/star live in the header (live check
+              2026-12-24): pin previously existed only inside the list
+              row's menu and the conversation star toggle existed nowhere
+              in the thread, so both were effectively hidden. */}
+          {onTogglePin && (
+            <button
+              type="button"
+              className={`messages-thread-action-icon${conversationPinned ? ' on' : ''}`}
+              aria-pressed={conversationPinned}
+              aria-label={conversationPinned ? t('msgList.unpin') : t('msgList.pin')}
+              title={conversationPinned ? t('msgList.unpin') : t('msgList.pin')}
+              onClick={() => onTogglePin()}
+              data-track-private
+            >
+              <Pin size={16} aria-hidden fill={conversationPinned ? 'currentColor' : 'none'} />
+            </button>
+          )}
+          {onToggleStar && (
+            <button
+              type="button"
+              className={`messages-thread-action-icon${conversationStarred ? ' on' : ''}`}
+              aria-pressed={conversationStarred}
+              aria-label={conversationStarred ? t('msgShell.unstarConversation') : t('msgShell.starConversation')}
+              title={conversationStarred ? t('msgShell.unstarConversation') : t('msgShell.starConversation')}
+              onClick={() => onToggleStar()}
+              data-track-private
+            >
+              <Star size={16} aria-hidden fill={conversationStarred ? 'currentColor' : 'none'} />
+            </button>
+          )}
           {!inbox && threadTools}
           <details className="messages-thread-overflow" onToggle={clampDetailsPopover}>
             <summary aria-label={t('messages.shell.moreActions')} title={t('messages.shell.moreActions')}>

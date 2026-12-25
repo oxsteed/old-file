@@ -653,11 +653,7 @@
   word-break: break-word;
 }
 
-.messages-bubble.mine {
-  background: #2563eb;
-  color: #fff;
-  border-bottom-right-radius: 6px;
-}
+/* Own-bubble colors live in SharedMessengerShell.css (the one rule). */
 
 .messages-bubble.theirs {
   background: rgba(30, 41, 59, 0.9);
@@ -961,6 +957,13 @@
   justify-content: space-between;
   gap: 16px;
   border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.messages-guest-head-actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  flex: none;
 }
 
 .messages-guest-card h1 {

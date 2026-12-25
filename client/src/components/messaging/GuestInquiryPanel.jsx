@@ -2,7 +2,7 @@ import { useMemo, useState, useEffect, useCallback, useRef, Fragment } from 'rea
 import SkeletonRows from './SkeletonRows';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Mail, ArrowLeft, Send, Loader2, FileText, Receipt, ScrollText, ClipboardList } from 'lucide-react';
+import { Mail, ArrowLeft, Send, Loader2, FileText, Pin, Receipt, ScrollText, ClipboardList, Star } from 'lucide-react';
 import QuoteCard from '../helperProfile/chat/QuoteCard';
 import QuoteSharePanel from '../helperProfile/chat/QuoteSharePanel';
 import PopSharePanel from '../helperProfile/chat/PopSharePanel';
@@ -19,6 +19,7 @@ import { parseAgreementMarker, stripAgreementMarkers } from '../helperProfile/ch
 import { parseBookingRequestMarker, stripBookingRequestMarkers } from '../helperProfile/chat/messengerBookingRequests.js';
 import BookingRequestCard from '../helperProfile/chat/BookingRequestCard.jsx';
 import {
+  appendGuestMessage,
   deriveGuestAsk,
   deriveLatestQuote,
   formatGuestQuoteAmount,
@@ -27,6 +28,7 @@ import {
   isDisplayableQuote,
   resolveGuestQuoteStatusLabel,
 } from './guestThreadHelpers.js';
+import { scrollContainerToBottom } from './threadScroll.js';
 import './MsgThread.css';
 import { parseClientIntakeMarker, parseClientIntakeResponseMarker, stripClientIntakeMarkers } from '../helperProfile/chat/messengerIntakes.js';
 import '../helperProfile/chat/MessengerDock.css';
@@ -43,7 +45,7 @@ function notifyMessagesRead(conversationId) {
   window.dispatchEvent(new CustomEvent('oxsteed:messages-read', { detail: { conversationId } }));
 }
 
-export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack }) {
+export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack, isPinned = false, onTogglePin = null, isStarred = false, onToggleStar = null }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const params = useParams();
@@ -144,7 +146,9 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
   }, [loadMessages]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView?.({ behavior: 'smooth' });
+    // Container-scoped: scrollIntoView here dragged the whole page down on
+    // every send and uncovered the site footer (live check 2026-12-24).
+    scrollContainerToBottom(bottomRef.current, 'smooth');
   }, [messages.length]);
 
   // Live updates when guest sends (provider socket)
@@ -176,11 +180,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
           incoming?.messageId ||
           `live-${Date.now()}`,
       );
-      setMessages((prev) => {
-        if (prev.some((m) => String(m.id) === id)) return prev;
-        return [
-          ...prev,
-          {
+      setMessages((prev) => appendGuestMessage(prev, {
             id,
             sender_type: senderType,
             sender_name: incoming?.senderName || incoming?.message?.sender_name || '',
@@ -199,9 +199,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
               || incoming?.quoteId
               || undefined,
             created_at: incoming?.message?.created_at || new Date().toISOString(),
-          },
-        ];
-      });
+      }));
       if (senderType === 'guest' && document.visibilityState === 'visible' && document.hasFocus()) {
         api.post(`/messages/guest-inquiries/${inquiryUuid}/mark-read`)
           .then(() => notifyMessagesRead(`guest-${inquiryUuid}`))
@@ -250,7 +248,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
         message: text,
         clientMessageId,
       });
-      setMessages((prev) => [...prev, data]);
+      setMessages((prev) => appendGuestMessage(prev, data));
       setDraft('');
       pendingMessageIdRef.current = null;
     } catch (err) {
@@ -370,12 +368,42 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
               )}
               <p className="messages-guest-live-hint">{t('messages.guestInquiryLiveHint')}</p>
             </div>
-            {mailto && (
-              <a href={mailto} className="messages-guest-mail" data-track="ui.ad1a37c5b3.3">
-                <Mail size={16} aria-hidden />
-                {t('messages.replyByEmail')}
-              </a>
-            )}
+            <div className="messages-guest-head-actions">
+              {/* Same header home as the regular thread (live check
+                  2026-12-24): guest threads had no pin/star at all. */}
+              {onTogglePin && (
+                <button
+                  type="button"
+                  className={`messages-thread-action-icon${isPinned ? ' on' : ''}`}
+                  aria-pressed={isPinned}
+                  aria-label={isPinned ? t('msgList.unpin') : t('msgList.pin')}
+                  title={isPinned ? t('msgList.unpin') : t('msgList.pin')}
+                  onClick={() => onTogglePin()}
+                  data-track-private
+                >
+                  <Pin size={16} aria-hidden fill={isPinned ? 'currentColor' : 'none'} />
+                </button>
+              )}
+              {onToggleStar && (
+                <button
+                  type="button"
+                  className={`messages-thread-action-icon${isStarred ? ' on' : ''}`}
+                  aria-pressed={isStarred}
+                  aria-label={isStarred ? t('msgShell.unstarConversation') : t('msgShell.starConversation')}
+                  title={isStarred ? t('msgShell.unstarConversation') : t('msgShell.starConversation')}
+                  onClick={() => onToggleStar()}
+                  data-track-private
+                >
+                  <Star size={16} aria-hidden fill={isStarred ? 'currentColor' : 'none'} />
+                </button>
+              )}
+              {mailto && (
+                <a href={mailto} className="messages-guest-mail" data-track="ui.ad1a37c5b3.3">
+                  <Mail size={16} aria-hidden />
+                  {t('messages.replyByEmail')}
+                </a>
+              )}
+            </div>
           </div>
 
           <section className="messages-guest-hero" aria-label={heroTitle}>

@@ -1,4 +1,5 @@
 import InboxNavigation from './InboxNavigation';
+import NewMessagePicker from './NewMessagePicker.jsx';
 import { MessageCallProvider } from './MessageCalls';
 import useAppResume from '../../hooks/useAppResume';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -7,7 +8,6 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import {
   Archive,
-  Bell,
   CheckCheck,
   ChevronDown,
   FileText,
@@ -42,7 +42,6 @@ import useMoneyContext from './useMoneyContext';
 import './MsgMoney.css';
 import PresenceDot from './PresenceDot';
 import MessageToast, { playMessageAlertSound } from './MessageToast';
-import NotificationSettingsPanel from './NotificationSettingsPanel';
 import { usePresence } from './usePresence';
 import { SuggestDropdown } from '../SuggestDropdown';
 import QuoteHistoryPanel from './QuoteHistoryPanel';
@@ -177,7 +176,6 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const { prefs: displayPrefs, savePrefs: saveDisplayPrefs, loadError: displayPrefsError, retry: retryDisplayPrefs } = useMessageDisplayPrefs();
   const [showWorkspaceSettings, setShowWorkspaceSettings] = useState(false);  // Slice H (items 79, 80): mark-all-read + new-message toasts.
   const [messageToasts, setMessageToasts] = useState([]);
-  const [showInboxNotify, setShowInboxNotify] = useState(false);
   const [businessFilter, setBusinessFilter] = useState('all');
   const [managedBusinesses, setManagedBusinesses] = useState([]);
   const [starting, setStarting] = useState(false);
@@ -1223,6 +1221,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           <MessageSettingsPanel
             open={showWorkspaceSettings}
             onClose={() => setShowWorkspaceSettings(false)}
+            showInboxNotifications
             displayPrefs={displayPrefs}
             onDisplayPrefsChange={saveDisplayPrefs}
             displayPrefsError={displayPrefsError}
@@ -1230,9 +1229,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           />
         )}
 
-        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}${embedded && !showStandaloneEmpty && conversations.length > 0 ? ' has-avatar-rail' : ''}${embedded && focusMode && hasThread ? ' is-focus-mode' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen ? ' has-context-panel' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen && contextPanelCollapsed ? ' messages-workspace--panel-collapsed' : ''}`}>        {showInboxNotify && (
-          <NotificationSettingsPanel mode="inbox" onClose={() => setShowInboxNotify(false)} />
-        )}
+        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}${embedded && !showStandaloneEmpty && conversations.length > 0 ? ' has-avatar-rail' : ''}${embedded && focusMode && hasThread ? ' is-focus-mode' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen ? ' has-context-panel' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen && contextPanelCollapsed ? ' messages-workspace--panel-collapsed' : ''}`}>
 
           {showStandaloneEmpty ? (
             loadError ? (
@@ -1334,14 +1331,16 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                       <MessageSquare size={15} aria-hidden /> {t('messages.newMessage')}
                     </button>
                     {newMessageOpen && (
-                      <span className="msg-new-message-menu" role="menu">
-                        <Link to="/helpers" onClick={() => setNewMessageOpen(false)} data-track-private>{t('messages.empty.findHelper')}</Link>
-                        <Link to="/post-job" onClick={() => setNewMessageOpen(false)} data-track-private>{t('messages.postJob')}</Link>
-                      </span>
+                      <NewMessagePicker
+                        conversations={conversations}
+                        basePath={basePath}
+                        onClose={() => setNewMessageOpen(false)}
+                      />
                     )}
                   </span>
                 )}
               </div>
+              {(showArchived || filter !== 'all' || sideFilter !== 'all' || businessFilter !== 'all') && (
               <p className="msg-current-view-line">{showArchived ? t('messages.viewArchived') : ({
                 all: t('messages.allFilter'),
                 unread: t('messages.unreadFilter'),
@@ -1353,6 +1352,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 starred: t('msgThread.starred'),
                 muted: t('msgList.muted'),
               }[filter] || t('messages.allFilter'))}{sideFilter !== 'all' ? ` · ${t(sideFilter === 'helper' ? 'messages.sideHelper' : 'messages.sideCustomer')}` : ''}</p>
+              )}
               {(!embedded || searchOpen) && (
                 <div className="msg-inbox-search-row">
                   <label
@@ -1483,9 +1483,6 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                       </button>
                       {openSection === 'settings' && (
                         <div className="msg-list-settings-actions">
-                          <button type="button" aria-pressed={showInboxNotify} onClick={() => setShowInboxNotify((value) => !value)} data-track="ui.ff5a46a66a.8b">
-                            <Bell size={14} aria-hidden /> {t('msgNotify.notifications')}
-                          </button>
                           <button type="button" aria-pressed={showWorkspaceSettings} onClick={() => setShowWorkspaceSettings((value) => !value)} data-track="ui.ff5a46a66a.16">
                             <Settings size={14} aria-hidden /> {t('msgA11y.settingsButton')}
                           </button>
@@ -1691,6 +1688,10 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 inquiryId={selectedGuestId}
                 embedded
                 onBack={closeThread}
+                isPinned={Boolean(selectedConversation?.is_pinned)}
+                onTogglePin={businessId || !selectedConversation ? null : () => togglePin(selectedConversation)}
+                isStarred={Boolean(selectedConversation?.is_starred)}
+                onToggleStar={businessId || !selectedConversation ? null : () => toggleStar(selectedConversation)}
               />
             ) : conversationId ? (
               <ConversationThread
@@ -1714,6 +1715,10 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 checklistInDetails={checklistInDetails}
                 isMuted={Boolean(selectedConversation?.is_muted)}
                 onToggleMute={businessId || !selectedConversation ? null : () => toggleMute(selectedConversation)}
+                conversationPinned={Boolean(selectedConversation?.is_pinned)}
+                onTogglePin={businessId || !selectedConversation ? null : () => togglePin(selectedConversation)}
+                conversationStarred={Boolean(selectedConversation?.is_starred)}
+                onToggleStar={businessId || !selectedConversation ? null : () => toggleStar(selectedConversation)}
               />
             ) : showArchived ? (
               <div className="messages-thread-empty desktop-only">

@@ -89,14 +89,44 @@
   }
 }
 
-/* Settings panel. */
+/* Settings dialog. The panel used to render as an in-flow banner at the
+   top of the workspace, shoving the inbox and thread down and opening
+   far from the rail button that triggered it (live check 2026-12-24).
+   It is now one dialog: dimmed backdrop, centered card on desktop,
+   bottom sheet on mobile, closed by the X, the backdrop, or Escape. */
+.msg-a11y-settings-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(15 23 42 / 45%);
+}
+
 .msg-a11y-settings {
-  border: 1px solid var(--hatch-widget-border, #d4d4d4);
-  border-radius: 12px;
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  border: 1px solid var(--messenger-border, #d4d4d4);
+  border-radius: 14px;
   padding: 1rem;
-  margin: 0.5rem 0.75rem;
-  background: var(--hatch-widget-surface, #ffffff);
-  color: var(--hatch-widget-text, #111827);
+  background: var(--messenger-surface, #ffffff);
+  color: var(--messenger-text, #111827);
+  box-shadow: 0 18px 48px rgb(15 23 42 / 28%);
+}
+
+@media (max-width: 640px) {
+  .msg-a11y-settings-backdrop {
+    place-items: end stretch;
+    padding: 0;
+  }
+
+  .msg-a11y-settings {
+    width: 100%;
+    max-height: 88dvh;
+    border-radius: 16px 16px 0 0;
+  }
 }
 
 .msg-a11y-settings-head {
