@@ -351,6 +351,7 @@ test('guest thread matches the reference picture: avatar header, slim info bar, 
   const pageCss = readFileSync(join(here, '../../pages/MessagesPage.css'), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '');
   assert.match(pageCss, /\.messages-guest-card \.messages-guest-live-hint\s*\{[^}]*color:\s*rgb\(52 211 153\)/, 'the live hint keeps its green against the card paragraph color');
+  assert.match(pageCss, /\.messages-guest-card \.messages-bubble \.messages-guest-bubble-body\s*\{[^}]*color:\s*inherit/, 'bubble body must outrank the card paragraph colors and inherit the bubble color in both themes');
   const actionBtn = pageCss.match(/\.messages-guest-action-btn\s*\{[^}]*\}/)?.[0] || '';
   assert.match(actionBtn, /color:\s*var\(--messenger-text\)/, 'guest header actions must use the theme text color, never the pale dark-first style');
   const live = pageCss.match(/\.messages-guest-card--live\s*\{[^}]*\}/)?.[0] || '';
