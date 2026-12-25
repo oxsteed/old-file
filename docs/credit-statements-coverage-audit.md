@@ -36,6 +36,10 @@ report link.
 - Account statements and the monthly overview remain the source of record for
   historical balances. Linked reports are not merged into the monthly overview
   because they use different schedules or authoritative ledgers.
+- `npm run verify:statement-history -- --from YYYY-MM --to YYYY-MM` is the
+  read-only operator audit for historical issuance. It checks every period and
+  product for a completed issuance run, complete non-skipped jobs, and a
+  resolved immutable archive document. It never retries jobs or changes data.
 
 ## Verification status
 
@@ -51,8 +55,16 @@ Local verification for this implementation ran on 2026-12-25:
 - The disposable PostgreSQL statement suites previously passed 193 tests across
   10 focused suites, including monthly overview readiness and refund-aware
   spending.
+- `node --test scripts/audit-statement-history.test.cjs` passed all 3 audit
+  contract tests. The same SQL ran against the disposable Colima PostgreSQL
+  environment after five synthetic complete runs were inserted and returned
+  PASS for all five products with zero expected jobs. This validates the audit
+  query and schema wiring, not production records.
 
 Production rollout, live report delivery, and historical completeness against
   production records still require an operator-authorized deployment and a
-  post-deploy sample of each account class. This audit does not claim those
-  checks have happened.
+post-deploy sample of each account class. Run the command above after that
+deployment, then sample personal, restaurant-wallet, settlement, helper, and
+business scopes in the authenticated Statements center. This audit does not
+claim those production checks have happened until that command and sample are
+recorded against the deployed release.
