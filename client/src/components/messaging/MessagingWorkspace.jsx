@@ -46,7 +46,6 @@ import { usePresence } from './usePresence';
 import { SuggestDropdown } from '../SuggestDropdown';
 import QuoteHistoryPanel from './QuoteHistoryPanel';
 import GuestInquiryPanel from './GuestInquiryPanel';
-import MessagesListFooter from './MessagesListFooter';
 import MessagesStarredList from './MessagesStarredList';
 import {
   applyIncomingConversationUpdate,
@@ -1794,7 +1793,6 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
             <h1 className="msg-sr-only">{dualRole ? t('messages.unifiedTitle') : showHelperInbox ? t('messages.helperTitle') : t('messages.title')}</h1>
           </>
         )}
-        {!embedded && <MessagesListFooter key={userId || 'anon'} userId={userId} />}
     </div>
   );
 
@@ -1808,10 +1806,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       {embedded ? (
         <div className="messages-embedded-workspace">{workspaceContent}</div>
       ) : (
-        // The workspace carries its own legal bar (MessagesListFooter);
-        // the marketing site footer under the workspace read as a second
-        // footer on the guest thread (Emile, 2026-12-25).
-        <PageShell hideFooter>
+        <PageShell>
           <MessageCallProvider socket={socket} connected={connected} enabled={!businessId}>
             {workspaceContent}
           </MessageCallProvider>

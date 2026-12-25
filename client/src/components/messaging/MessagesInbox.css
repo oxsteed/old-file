@@ -95,7 +95,7 @@ html:not(.dark) .messages-page.workspace.messages-page--inbox {
     border-top: 1px solid var(--messenger-border);
   }
   .inbox-nav a:first-child::after { top: calc(100% + 10px); }
-  .messages-page--inbox :is(.msg-gesture-hint, .msg-list-legal-footer) { display: none; }
+  .messages-page--inbox .msg-gesture-hint { display: none; }
   .messages-page.workspace.messages-page--inbox .messages-workspace:not(.messages-workspace--empty):not(.messages-workspace--quotes) {
     --inbox-width: clamp(304px, 25.15vw, 368px);
     grid-template-columns: var(--inbox-width) minmax(0, 1fr);
@@ -276,7 +276,6 @@ html:not(.dark) .messages-page.workspace.messages-page--inbox {
 .msg-picker-footer a:hover { background: var(--inbox-tint); }
 .msg-current-view-line { margin: 5px 0 0; color: var(--messenger-muted); font-size: .7rem; }
 .messages-page--inbox .messages-workspace { height: calc(100dvh - 176px); }
-.messages-page--inbox .msg-list-legal-footer { flex: none; }
 
 @media (min-width: 1024px) {
   .messages-page.workspace.messages-page--inbox { padding-inline-start: 84px; }

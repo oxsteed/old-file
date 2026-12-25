@@ -112,7 +112,6 @@ test('customer, helper, and business workspaces render without state initializat
         MobilePullToRefresh: placeholder,
         SkeletonRows: placeholder,
         MessageToast: placeholder,
-        MessagesListFooter: placeholder,
         MessagesStarredList: placeholder,
         PresenceDot: () => null,
         ...Object.fromEntries(['Archive', 'Bell', 'CheckCheck', 'ChevronDown', 'FileText', 'MessageSquare', 'RefreshCw', 'Search', 'Settings', 'Star', 'UserCheck', 'UserRoundCheck', 'X'].map(name => [name, () => null])),
