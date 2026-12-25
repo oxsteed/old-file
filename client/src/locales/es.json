@@ -6313,6 +6313,7 @@
     "toolsAriaLabel": "Herramientas de mensajes",
     "searchPlaceholder": "Buscar conversaciones",
     "findHelpers": "Buscar ayudantes",
+    "newMessage": "Nuevo mensaje",
     "postJob": "Publicar un trabajo",
     "filteredEmpty": {
       "title": "Ninguna conversación coincide con esa búsqueda.",

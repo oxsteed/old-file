@@ -444,7 +444,20 @@ export function matchesListFilter(conv, filter, { userId, newInbound } = {}) {
       && !['completed', 'cancelled', 'canceled', 'closed'].includes(conv.job_status);
   }
   if (filter === 'guests') return isGuestLead(conv);
+  if (filter === 'pinned') return Boolean(conv?.is_pinned);
+  if (filter === 'starred') return Boolean(conv?.is_starred);
+  if (filter === 'muted') return Boolean(conv?.is_muted);
   return true;
+}
+
+/** Apply a conversation flag update to every matching list row. */
+export function applyConversationFlagUpdate(conversations, conversationId, patch = {}) {
+  if (!Array.isArray(conversations)) return [];
+  return conversations.map((conversation) => (
+    String(conversation?.id) === String(conversationId)
+      ? { ...conversation, ...patch }
+      : conversation
+  ));
 }
 
 // ── Message page v2 slice 3 (D-1673): right-panel to thread wiring ────────
