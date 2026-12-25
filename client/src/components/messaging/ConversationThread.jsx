@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, Fragment } from 'rea
 import SkeletonRows from './SkeletonRows';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Archive, ArrowLeft, Bell, Calculator, ChevronDown, Files, Globe, Image, Info, MoreHorizontal, Paperclip, Phone, Pin, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star, Volume2, VolumeX, WifiOff } from 'lucide-react';
+import { Archive, ArrowLeft, Bell, Calculator, Check, CheckCheck, ChevronDown, Files, Globe, Image, Info, MoreHorizontal, Paperclip, Phone, Pin, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star, Volume2, VolumeX, WifiOff } from 'lucide-react';
 
 import { useConversationChat } from '../../hooks/useConversationChat';
 import AutoTranslatedMessage from '../AutoTranslatedMessage';
@@ -51,11 +51,11 @@ import BookingRequestCard from '../helperProfile/chat/BookingRequestCard';
 import PaymentRequestSharePanel from '../helperProfile/chat/PaymentRequestSharePanel';
 import PartsListPanel from './PartsListPanel';
 import ProviderMessengerToolbar from './ProviderMessengerToolbar';
-import MessageBubbleActions from './MessageBubbleActions';
+import MessageContextMenu from './MessageContextMenu';
+import { stopReadAloud } from './readAloudController';
 import MessageSettingsPanel from './MessageSettingsPanel';
 import MessageAnnouncer from './MessageAnnouncer';
 import SectionLoadError from '../SectionLoadError';
-import ReadAloudButton from './ReadAloudButton';
 import { altTextForAttachment, resolveThreadRtl, resolveTranslateTarget } from './messageKeyboardNav';
 import './MsgRtl.css';import PresenceDot, { LastSeenText } from './PresenceDot';
 import NotificationSettingsPanel from './NotificationSettingsPanel';
@@ -181,6 +181,32 @@ export default function ConversationThread({
   const clearSectionError = (section) => setSectionErrors((prev) => (prev[section] ? { ...prev, [section]: false } : prev));
   const [showTrustPanel, setShowTrustPanel] = useState(false);
   const [reportMessage, setReportMessage] = useState(null);
+  // Per-message actions live in one context menu (long-press, right-click,
+  // or the bubble overflow button); ctxMenu holds the open message + anchor.
+  const [ctxMenu, setCtxMenu] = useState(null);
+  const longPressRef = useRef(null);
+  useEffect(() => () => {
+    if (longPressRef.current) window.clearTimeout(longPressRef.current.timer);
+    stopReadAloud();
+  }, []);
+  const openMessageMenu = useCallback((id, x, y) => {
+    setCtxMenu({ id, x, y });
+  }, []);
+  const cancelLongPress = useCallback(() => {
+    if (longPressRef.current) {
+      window.clearTimeout(longPressRef.current.timer);
+      longPressRef.current = null;
+    }
+  }, []);
+  const startLongPress = useCallback((id, x, y) => {
+    cancelLongPress();
+    const timer = window.setTimeout(() => {
+      longPressRef.current = null;
+      try { navigator.vibrate?.(10); } catch { /* ignore */ }
+      openMessageMenu(id, x, y);
+    }, 500);
+    longPressRef.current = { timer, x, y };
+  }, [cancelLongPress, openMessageMenu]);
   const [scamDismissed, setScamDismissed] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
 
@@ -301,6 +327,35 @@ export default function ConversationThread({
     // Slice J, item 93: offline outbox state for the waiting banner.
     outboxPending, isOnline,
   } = chat;
+
+  // Reference behavior (Emile, 2026-12-25): tapping the composer, or the
+  // on-screen keyboard opening over it, settles the thread on the latest
+  // message instead of leaving the reader mid-history.
+  useEffect(() => {
+    const onFocusIn = (event) => {
+      if (event.target?.closest?.('.messages-composer, .msg-mobile-sheet')) {
+        scrollToLatest(reducedMotion ? 'auto' : 'smooth');
+      }
+    };
+    document.addEventListener('focusin', onFocusIn);
+    const viewport = window.visualViewport;
+    let wasKeyboardOpen = false;
+    let settleTimer = null;
+    const onViewportResize = () => {
+      const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      const keyboardOpen = inset > 150;
+      if (keyboardOpen && !wasKeyboardOpen && document.activeElement?.closest?.('.messages-composer, .msg-mobile-sheet')) {
+        settleTimer = window.setTimeout(() => scrollToLatest('auto'), 250);
+      }
+      wasKeyboardOpen = keyboardOpen;
+    };
+    viewport?.addEventListener('resize', onViewportResize);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      viewport?.removeEventListener('resize', onViewportResize);
+      if (settleTimer) window.clearTimeout(settleTimer);
+    };
+  }, [scrollToLatest, reducedMotion]);
 
   // Slice H (item 71): presence for the counterpart, refreshed on the
   // shared socket. Slice H (item 72): median first-reply latency for the
@@ -1568,6 +1623,24 @@ export default function ConversationThread({
                 key={msg.id}
                 id={messageDomId(msg.id)}
                 className={`messages-bubble-wrap ${isMe ? 'mine' : 'theirs'}${index === 0 ? ' msg-group-first' : ' msg-group-next'}${highlightId === msg.id ? ' msg-highlight' : ''}`}
+                onContextMenu={(event) => {
+                  if (msg._pending || msg._failed) return;
+                  event.preventDefault();
+                  openMessageMenu(msg.id, event.clientX, event.clientY);
+                }}
+                onTouchStart={(event) => {
+                  if (msg._pending || msg._failed) return;
+                  const touch = event.touches[0];
+                  if (touch) startLongPress(msg.id, touch.clientX, touch.clientY);
+                }}
+                onTouchMove={(event) => {
+                  const start = longPressRef.current;
+                  if (!start) return;
+                  const touch = event.touches[0];
+                  if (touch && (Math.abs(touch.clientX - start.x) > 10 || Math.abs(touch.clientY - start.y) > 10)) cancelLongPress();
+                }}
+                onTouchEnd={cancelLongPress}
+                onTouchCancel={cancelLongPress}
               >
                 {!isMe && index === 0 && msg.sender_name && (
                   <span className="msg-group-author">
@@ -1762,45 +1835,74 @@ export default function ConversationThread({
                       <time dateTime={msg.created_at}>{formatTime(msg.created_at)}</time>
                     )}
                     {isMe && !msg._pending && !msg._failed && receipt && (
-                      <span className={`msg-receipt${receipt.status === 'seen' ? ' seen' : ''}`}>
-                        {receipt.status === 'seen' && receipt.time
-                          ? t('msgThread.seenAt', { time: formatTime(receipt.time) })
-                          : receipt.status === 'seen'
-                            ? t('msgThread.seen')
-                            : receipt.status === 'delivered'
-                              ? t('msgThread.deliveredAt', { time: formatTime(receipt.time) })
-                              : receipt.status === 'sending'
-                                ? t('msgThread.sending')
-                                : t('msgThread.sent')}
-                      </span>
+                      receipt.status === 'seen' ? (
+                        <span className="msg-receipt seen">
+                          <CheckCheck size={13} aria-hidden />
+                          {receipt.time
+                            ? t('msgThread.seenAt', { time: formatTime(receipt.time) })
+                            : t('msgThread.seen')}
+                        </span>
+                      ) : receipt.status === 'delivered' ? (
+                        <span className="msg-receipt" role="img" aria-label={t('msgThread.deliveredAt', { time: formatTime(receipt.time) })}>
+                          <CheckCheck size={13} aria-hidden />
+                        </span>
+                      ) : receipt.status === 'sending' ? (
+                        <span className="msg-receipt">{t('msgThread.sending')}</span>
+                      ) : (
+                        <span className="msg-receipt" role="img" aria-label={t('msgThread.sent')}>
+                          <Check size={13} aria-hidden />
+                        </span>
+                      )
                     )}
-                    <MessageBubbleActions
-                      onCopy={async () => {
-                        try {
-                          await navigator.clipboard.writeText(statusCopyText || parsed.text || msg.content || '');
-                          toast.success(t('messages.copied'));
-                        } catch {
-                          toast.error(t('messages.copyFailed'));
-                        }
-                      }}
-                      onEdit={() => handleEditMessage(msg.id)}
-                      onDelete={() => handleDeleteMessage(msg.id)}
-                      onReport={() => { closeThreadOverlays(); setReportMessage({ id: msg.id, preview: statusCopyText || parsed.text || msg.content || '' }); }}
-                      onBlock={handleBlockUser}
-                      onUnblock={handleUnblockUser}
-                      onReply={() => handleReplyTo(msg)}
-                      onToggleStar={() => handleToggleStar(msg)}
-                      onViewHistory={() => handleViewHistory(msg.id)}
-                      isBlockedByMe={blockedByMe}
-                      isStarred={isStarred(msg)}
-                      canEdit={isMe && !isBusinessConversation}
-                      canDelete={isMe && !isBusinessConversation}
-                      canModerate={!isBusinessConversation && !isMe && Boolean(otherUserId)}
-                      canReply={!isBusinessConversation && !msg._pending && !msg._failed}
-                      canStar={!isBusinessConversation && !msg._pending && !msg._failed}
-                      showHistory={Boolean(msg.edited_at) && !isBusinessConversation}
-                    />
-                    <ReadAloudButton text={statusCopyText || parsed.text || msg.content || ''} lang={translateTarget} />
+                    {!msg._pending && !msg._failed && (
+                      <button
+                        type="button"
+                        className="messages-bubble-menu-btn"
+                        aria-label={t('messages.shell.messageActionsAria')}
+                        aria-haspopup="menu"
+                        aria-expanded={ctxMenu?.id === msg.id}
+                        onClick={(event) => {
+                          const rect = event.currentTarget.getBoundingClientRect();
+                          openMessageMenu(msg.id, rect.left, rect.bottom);
+                        }}
+                        data-track-private
+                      >
+                        <MoreHorizontal size={15} aria-hidden />
+                      </button>
+                    )}
+                    {ctxMenu?.id === msg.id && (
+                      <MessageContextMenu
+                        anchor={{ x: ctxMenu.x, y: ctxMenu.y }}
+                        onClose={() => setCtxMenu(null)}
+                        onCopy={async () => {
+                          try {
+                            await navigator.clipboard.writeText(statusCopyText || parsed.text || msg.content || '');
+                            toast.success(t('messages.copied'));
+                          } catch {
+                            toast.error(t('messages.copyFailed'));
+                          }
+                        }}
+                        onEdit={() => handleEditMessage(msg.id)}
+                        onDelete={() => handleDeleteMessage(msg.id)}
+                        onReport={() => { closeThreadOverlays(); setReportMessage({ id: msg.id, preview: statusCopyText || parsed.text || msg.content || '' }); }}
+                        onBlock={handleBlockUser}
+                        onUnblock={handleUnblockUser}
+                        onReply={() => handleReplyTo(msg)}
+                        onToggleStar={() => handleToggleStar(msg)}
+                        onViewHistory={() => handleViewHistory(msg.id)}
+                        isBlockedByMe={blockedByMe}
+                        isStarred={isStarred(msg)}
+                        canEdit={isMe && !isBusinessConversation}
+                        canDelete={isMe && !isBusinessConversation}
+                        canModerate={!isBusinessConversation && !isMe && Boolean(otherUserId)}
+                        canReply={!isBusinessConversation && !msg._pending && !msg._failed}
+                        canStar={!isBusinessConversation && !msg._pending && !msg._failed}
+                        showHistory={Boolean(msg.edited_at) && !isBusinessConversation}
+                        readAloudId={msg.id}
+                        readAloudText={statusCopyText || parsed.text || msg.content || ''}
+                        readAloudLang={translateTarget}
+                      />
+                    )}
                   </div>
                 </>
               )}

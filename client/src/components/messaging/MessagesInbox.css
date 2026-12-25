@@ -513,7 +513,6 @@ html .messages-page.workspace.messages-page--inbox.msg-a11y-high-contrast .messa
 }
 .messages-page--inbox .messages-bubble-wrap .messages-bubble-meta { margin-block: 2px 0; font-size: .65rem; color: var(--messenger-muted); }
 @media (hover: hover) and (pointer: fine) {
-  .messages-page--inbox .messages-bubble-meta :is(.messages-bubble-actions, .msg-a11y-read-aloud),
   .messages-page--inbox .messages-bubble-wrap > .msg-reactions-add,
   .messages-page--inbox .messages-bubble-wrap .msg-reactions-picker-wrap {
     position: absolute;
@@ -524,8 +523,6 @@ html .messages-page.workspace.messages-page--inbox.msg-a11y-high-contrast .messa
     border-radius: 6px;
   }
   .messages-page--inbox .messages-bubble-wrap .msg-reactions { position: static; margin-block-start: 0; }
-  .messages-page--inbox .messages-bubble-meta .messages-bubble-actions { inset-inline-end: 88px; }
-  .messages-page--inbox .messages-bubble-meta .msg-a11y-read-aloud { inset-inline-end: 44px; }
 }
 .messages-page.workspace.messages-page--inbox .messages-composer {
   padding: 12px 16px 12px;
