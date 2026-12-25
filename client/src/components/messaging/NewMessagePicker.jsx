@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -16,11 +17,30 @@ import { conversationDisplayName } from './messengerShellState';
  * through the same get-or-create endpoint the deep-link start flow uses.
  * Find a helper / Post a job stay as footer doors, demoted.
  */
-export default function NewMessagePicker({ conversations = [], basePath = '/messages', onClose }) {
+export default function NewMessagePicker({ conversations = [], basePath = '/messages', onClose, anchorRef = null }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const rootRef = useRef(null);
   const inputRef = useRef(null);
+  const [anchorPos, setAnchorPos] = useState(null);
+
+  // The picker renders in a portal with fixed positioning anchored to
+  // the New message button. As an in-flow absolute panel it sat inside
+  // .msg-inbox-head, which is itself a scroll container (overflow-y:
+  // auto), so the panel opened clipped behind the list (live check
+  // 2026-12-25). A portal escapes every ancestor stacking and overflow
+  // context; the position is measured from the button on open.
+  useLayoutEffect(() => {
+    const anchor = anchorRef?.current;
+    if (!anchor) return undefined;
+    const update = () => {
+      const rect = anchor.getBoundingClientRect();
+      setAnchorPos({ top: rect.bottom + 6, right: Math.max(8, window.innerWidth - rect.right) });
+    };
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, [anchorRef]);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -111,9 +131,38 @@ export default function NewMessagePicker({ conversations = [], basePath = '/mess
   const helperName = (helper) => helper.ownerName || helper.businessName || '';
   const initials = (name) => String(name || '?').trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
   const searchingTerm = query.trim().length >= 2;
+  // Searching must also match people already in the inbox (live check
+  // 2026-12-25: typing a recent counterpart's name returned "No
+  // matches" because only the helper directory was searched).
+  const matchingRecents = useMemo(() => {
+    if (!searchingTerm) return [];
+    const term = query.trim().toLowerCase();
+    return recents.filter((person) => person.name.toLowerCase().includes(term));
+  }, [recents, query, searchingTerm]);
 
-  return (
-    <div className="msg-new-message-picker" role="dialog" aria-label={t('messages.newMessage')} ref={rootRef}>
+  const renderRecentRow = (person) => (
+    <button
+      key={person.conversationId}
+      type="button"
+      className="msg-picker-row"
+      onClick={() => openConversation(person.conversationId)}
+      data-track-private
+    >
+      <span className="messages-avatar" aria-hidden>{initials(person.name)}</span>
+      <span className="msg-picker-row-name">{person.name}</span>
+    </button>
+  );
+
+  if (!anchorPos) return null;
+
+  return createPortal(
+    <div
+      className="msg-new-message-picker"
+      role="dialog"
+      aria-label={t('messages.newMessage')}
+      ref={rootRef}
+      style={{ top: anchorPos.top, right: anchorPos.right }}
+    >
       <label className="msg-picker-search">
         <Search size={16} aria-hidden />
         <input
@@ -131,25 +180,21 @@ export default function NewMessagePicker({ conversations = [], basePath = '/mess
       {!searchingTerm && recents.length > 0 && (
         <div className="msg-picker-section">
           <h3>{t('msgShell.pickerRecent')}</h3>
-          {recents.map((person) => (
-            <button
-              key={person.conversationId}
-              type="button"
-              className="msg-picker-row"
-              onClick={() => openConversation(person.conversationId)}
-              data-track-private
-            >
-              <span className="messages-avatar" aria-hidden>{initials(person.name)}</span>
-              <span className="msg-picker-row-name">{person.name}</span>
-            </button>
-          ))}
+          {recents.map(renderRecentRow)}
+        </div>
+      )}
+
+      {searchingTerm && matchingRecents.length > 0 && (
+        <div className="msg-picker-section">
+          <h3>{t('msgShell.pickerRecent')}</h3>
+          {matchingRecents.map(renderRecentRow)}
         </div>
       )}
 
       {searchingTerm && (
         <div className="msg-picker-section">
           <h3>{t('msgShell.pickerHelpers')}</h3>
-          {!searching && results.length === 0 && (
+          {!searching && results.length === 0 && matchingRecents.length === 0 && (
             <p className="msg-picker-empty">{t('msgShell.pickerNoResults')}</p>
           )}
           {results.map((helper) => (
@@ -175,6 +220,7 @@ export default function NewMessagePicker({ conversations = [], basePath = '/mess
         <Link to="/helpers" onClick={() => onClose?.()} data-track-private>{t('messages.empty.findHelper')}</Link>
         <Link to="/post-job" onClick={() => onClose?.()} data-track-private>{t('messages.postJob')}</Link>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

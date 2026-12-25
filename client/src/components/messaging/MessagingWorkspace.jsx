@@ -1176,6 +1176,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const selectedConversation = [...conversations, ...archivedConversations]
     .find((conv) => String(conv.id) === String(selectedId));
   const jobActionRef = useRef(null);
+  const newMessageBtnRef = useRef(null);
   const checklistInDetails = !embedded && !businessId && (!wideInbox || (detailsOpen && !contextPanelCollapsed));
   const sidebarChecklistJobId = checklistInDetails ? selectedConversation?.job_id : null;
   // v2 slice 3 (D-1670): the thread refuses the provider-only panels on
@@ -1327,11 +1328,12 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 </button>}
                 {!embedded && (
                   <span className="msg-new-message-wrap">
-                    <button type="button" className="msg-new-message-btn" aria-expanded={newMessageOpen} onClick={() => setNewMessageOpen((value) => !value)} data-track-private>
+                    <button ref={newMessageBtnRef} type="button" className="msg-new-message-btn" aria-expanded={newMessageOpen} onClick={() => setNewMessageOpen((value) => !value)} data-track-private>
                       <MessageSquare size={15} aria-hidden /> {t('messages.newMessage')}
                     </button>
                     {newMessageOpen && (
                       <NewMessagePicker
+                        anchorRef={newMessageBtnRef}
                         conversations={conversations}
                         basePath={basePath}
                         onClose={() => setNewMessageOpen(false)}
