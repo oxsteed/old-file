@@ -193,6 +193,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     try { return localStorage.getItem(`oxs:msg-rail-expanded:${shellUserKey}`) === 'on'; } catch { return false; }
   });
   const [railMobileOpen, setRailMobileOpen] = useState(false);
+  const [newMessageOpen, setNewMessageOpen] = useState(false);
   // v2 slice 3 (D-1667): right-panel collapse, persisted per browser; when
   // collapsed the center pane expands into the freed column.
   const [contextPanelCollapsed, setContextPanelCollapsed] = useState(() => {
@@ -281,6 +282,13 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     if (embedded) setEmbeddedArchived(value);
     else writeListParams({ archive: value ? '1' : null });
   };
+  // Picking a rail item closes the mobile drawer; the expanded desktop
+  // rail stays open until the user collapses it (it only overlays the
+  // inbox below the desktop breakpoint).
+  const closeRailAfterPick = () => {
+    setRailMobileOpen(false);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) setRailExpanded(false);
+  };
   const selectRailView = (value) => {
     if (value === 'archived') {
       setShowArchived(true);
@@ -288,19 +296,16 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       setShowArchived(false);
       setFilter(value);
     }
-    setRailMobileOpen(false);
-    setRailExpanded(false);
+    closeRailAfterPick();
   };
   const selectRailScope = (value) => {
     setSideFilter(value);
-    setRailMobileOpen(false);
-    setRailExpanded(false);
+    closeRailAfterPick();
   };
   const selectRailBusiness = (value) => {
     setBusinessFilter(value);
     setLoading(true);
-    setRailMobileOpen(false);
-    setRailExpanded(false);
+    closeRailAfterPick();
   };
   const listSearchString = (archive = showArchived) => {
     if (embedded) return '';
@@ -1276,7 +1281,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
               <div className="msg-list-title-row">
                 {!embedded && <button type="button" className="msg-mobile-filter-btn" onClick={() => setRailMobileOpen(true)} data-track-private>{t('messages.filterAriaLabel')}</button>}
                 <h1>{dualRole ? t('messages.unifiedTitle') : showHelperInbox ? t('messages.helperTitle') : t('messages.title')}</h1>
-                <button
+                {embedded && <button
                   type="button"
                   className="msg-list-expand-btn"
                   aria-expanded={filtersOpen}
@@ -1292,7 +1297,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                       {activeFilterCount}
                     </span>
                   )}
-                </button>
+                </button>}
                 <span className="msg-list-title-spacer" />
                 {unreadCount > 0 && (
                   <button
@@ -1323,11 +1328,31 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   <Search size={17} aria-hidden />
                   {query.trim() && <span className="msg-list-filter-badge" aria-hidden>1</span>}
                 </button>}
-                {!embedded && <button type="button" className="msg-new-message-btn" onClick={() => { setRailMobileOpen(false); document.querySelector('#messages-conversation-search input')?.focus(); }} data-track-private>
-                  <MessageSquare size={15} aria-hidden /> {t('messages.newMessage')}
-                </button>}
+                {!embedded && (
+                  <span className="msg-new-message-wrap">
+                    <button type="button" className="msg-new-message-btn" aria-expanded={newMessageOpen} onClick={() => setNewMessageOpen((value) => !value)} data-track-private>
+                      <MessageSquare size={15} aria-hidden /> {t('messages.newMessage')}
+                    </button>
+                    {newMessageOpen && (
+                      <span className="msg-new-message-menu" role="menu">
+                        <Link to="/helpers" onClick={() => setNewMessageOpen(false)} data-track-private>{t('messages.empty.findHelper')}</Link>
+                        <Link to="/post-job" onClick={() => setNewMessageOpen(false)} data-track-private>{t('messages.postJob')}</Link>
+                      </span>
+                    )}
+                  </span>
+                )}
               </div>
-              <p className="msg-current-view-line">{showArchived ? t('messages.viewArchived') : t(`messages.${filter === 'all' ? 'allFilter' : filter === 'unread' ? 'unreadFilter' : 'title'}`)}{sideFilter !== 'all' ? ` · ${t(sideFilter === 'helper' ? 'messages.sideHelper' : 'messages.sideCustomer')}` : ''}</p>
+              <p className="msg-current-view-line">{showArchived ? t('messages.viewArchived') : ({
+                all: t('messages.allFilter'),
+                unread: t('messages.unreadFilter'),
+                'needs-reply': t('msgList.filterNeedsReply'),
+                'active-jobs': t('msgShell.inbox.active'),
+                guests: t('msgList.filterGuestLeads'),
+                bookings: t('msgShell.jobsFilter'),
+                pinned: t('msgList.pin'),
+                starred: t('msgThread.starred'),
+                muted: t('msgList.muted'),
+              }[filter] || t('messages.allFilter'))}{sideFilter !== 'all' ? ` · ${t(sideFilter === 'helper' ? 'messages.sideHelper' : 'messages.sideCustomer')}` : ''}</p>
               {(!embedded || searchOpen) && (
                 <div className="msg-inbox-search-row">
                   <label
@@ -1360,29 +1385,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   )}
                 </div>
               )}
-              {!embedded && (
-                <div className="msg-inbox-filters" role="group" aria-label={t('messages.filterAriaLabel')}>
-                  {[
-                    ['all', t('messages.allFilter')],
-                    ['active-jobs', t('msgShell.inbox.active')],
-                    ['unread', t('messages.unreadFilter')],
-                  ].map(([value, label]) => (
-                    <button key={value} type="button" aria-pressed={!showArchived && filter === value}
-                      onClick={() => {
-                        if (showArchived) {
-                          setFilterState(value);
-                          writeListParams({ archive: null, filter: value });
-                        } else setFilter(value);
-                      }} data-track-private>
-                      {label}
-                    </button>
-                  ))}
-                  <button type="button" aria-pressed={showArchived} aria-label={t('messages.viewArchived')} onClick={toggleArchived} data-track-private>
-                    {t('msgShell.inbox.archived')}
-                  </button>
-                </div>
-              )}
-              {!hintSeen && (
+              {embedded && !hintSeen && (
                 <div className="msg-gesture-hint" role="note">
                   <p>{t('msgShell.gestureHint')}</p>
                   <button type="button" onClick={dismissHint} aria-label={t('msgShell.dismissHint')} data-track-private>
@@ -1390,7 +1393,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   </button>
                 </div>
               )}
-              {filtersOpen && (
+              {embedded && filtersOpen && (
                 <div className="msg-list-expand-area" id="msg-list-expand-area">
                   {(dualRole || (!businessId && managedBusinesses.length > 0)) && (
                     <div className="msg-list-scope" role="group" aria-label={t('msgShell.allWork')}>

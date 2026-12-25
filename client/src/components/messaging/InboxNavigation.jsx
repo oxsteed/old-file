@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Archive, Briefcase, ChevronLeft, ChevronRight, CircleUserRound, Filter, Inbox, MessageCircle, Settings, X } from 'lucide-react';
+import { Archive, Briefcase, ChevronLeft, ChevronRight, Filter, Inbox, MessageCircle, Settings, X } from 'lucide-react';
 import { conversationSide, isGuestConversation } from '../../utils/inboxRole';
 import { countNeedsReply, countVisibleUnread, matchesListFilter, scopeCounts } from './messengerShellState';
 
@@ -44,7 +44,7 @@ export default function InboxNavigation({ conversations = [], archivedConversati
     <>
       {mobileOpen && <button type="button" className="msg-filter-rail-backdrop" aria-label={t('common.close')} onClick={onClose} data-track="ui.8434f092e2.1" />}
       <aside className={`msg-filter-rail${expanded ? ' is-expanded' : ''}${mobileOpen ? ' is-mobile-open' : ''}`} aria-label={t('messages.filterAriaLabel')}>
-        <div className="msg-filter-rail-head"><span className="msg-filter-rail-title">{t('messages.title')}</span><button type="button" className="msg-filter-rail-toggle" onClick={onToggleExpanded} aria-label={expanded ? t('msgShell.collapseFilters') : t('msgShell.expandFilters')} title={expanded ? t('msgShell.collapseFilters') : t('msgShell.expandFilters')} data-track="ui.8434f092e2.2">{expanded ? <ChevronLeft size={17} aria-hidden /> : <ChevronRight size={17} aria-hidden />}</button><button type="button" className="msg-filter-rail-close" onClick={onClose} aria-label={t('common.close')} data-track="ui.8434f092e2.3"><X size={17} aria-hidden /></button></div>
+        <div className="msg-filter-rail-head"><button type="button" className="msg-filter-rail-toggle" onClick={onToggleExpanded} aria-label={expanded ? t('msgShell.collapseFilters') : t('msgShell.expandFilters')} title={expanded ? t('msgShell.collapseFilters') : t('msgShell.expandFilters')} data-track="ui.8434f092e2.2">{expanded ? <ChevronLeft size={17} aria-hidden /> : <ChevronRight size={17} aria-hidden />}</button><button type="button" className="msg-filter-rail-close" onClick={onClose} aria-label={t('common.close')} data-track="ui.8434f092e2.3"><X size={17} aria-hidden /></button></div>
         <div className="msg-filter-rail-scroll">
           <section><h2>{t('messages.filterAriaLabel')}</h2>{views.map((entry) => item(entry, showArchived ? entry.id === 'archived' : filter === entry.id, onSelectView, 'view'))}</section>
           <section><h2>{t('msgShell.allWork')}</h2>{scopes.map((entry) => item(entry, sideFilter === entry.id, onSelectScope, 'scope'))}</section>
@@ -52,7 +52,7 @@ export default function InboxNavigation({ conversations = [], archivedConversati
           <section><h2>{t('msgShell.moreFilters')}</h2>{moreFilters.map((entry) => item(entry, !showArchived && filter === entry.id, onSelectView, 'more'))}</section>
           <button type="button" className="msg-filter-rail-archive" aria-pressed={showArchived} onClick={() => onSelectView('archived')} data-track="ui.8434f092e2.4"><Archive size={16} aria-hidden /><span className="msg-filter-rail-label">{t('messages.viewArchived')}</span><Count value={archiveCount} /></button>
         </div>
-        <div className="msg-filter-rail-footer"><button type="button" onClick={onOpenSettings} title={t('msgA11y.settingsButton')} data-track="ui.8434f092e2.5"><Settings size={17} aria-hidden /><span className="msg-filter-rail-label">{t('msgA11y.settingsButton')}</span></button><span className="msg-filter-rail-user"><CircleUserRound size={17} aria-hidden /><span className="msg-filter-rail-label">{t('messages.title')}</span></span></div>
+        <div className="msg-filter-rail-footer"><button type="button" onClick={onOpenSettings} title={t('msgA11y.settingsButton')} data-track="ui.8434f092e2.5"><Settings size={17} aria-hidden /><span className="msg-filter-rail-label">{t('msgA11y.settingsButton')}</span></button></div>
       </aside>
     </>
   );
