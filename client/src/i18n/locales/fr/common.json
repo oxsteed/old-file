@@ -1,4 +1,10 @@
 {
+  "restaurantDiscountCurrency": {
+    "amount": "Montant ({{currency}})",
+    "minimumMinor": "Sous-total minimum (unités monétaires mineures entières, {{currency}})",
+    "invalid": "Saisissez des montants valides selon la précision de la devise du restaurant.",
+    "unavailable": "Impossible de vérifier la devise ou le montant. Actualisez avant toute modification."
+  },
     "trust": {
       "title": "Confiance et vérification",
       "yourStatusTitle": "Votre statut de vérification",

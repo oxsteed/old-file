@@ -1,4 +1,10 @@
 {
+  "restaurantDiscountCurrency": {
+    "amount": "Montan ({{currency}})",
+    "minimumMinor": "Sou-total minimòm (inite monetè ki pi piti yo, an antye, {{currency}})",
+    "invalid": "Antre montan ki valab dapre presizyon lajan restoran an.",
+    "unavailable": "Nou pa t kapab verifye lajan an oswa montan an. Rafrechi anvan ou fè chanjman."
+  },
     "trust": {
       "title": "Konfyans ak verifikasyon",
       "yourStatusTitle": "Estati verifikasyon ou",

@@ -1,4 +1,10 @@
 {
+  "restaurantDiscountCurrency": {
+    "amount": "Importe ({{currency}})",
+    "minimumMinor": "Subtotal mínimo (unidades monetarias menores enteras, {{currency}})",
+    "invalid": "Introduce importes válidos con la precisión de la moneda del restaurante.",
+    "unavailable": "No se pudo verificar la moneda o el importe. Actualiza antes de realizar cambios."
+  },
     "trust": {
       "title": "Confianza y verificación",
       "yourStatusTitle": "Tu estado de verificación",
