@@ -11474,7 +11474,8 @@
       "clearLocation": "Hapus lokasi",
       "availToday": "Hari ini",
       "availTodayTitle": "Tampilkan hanya helper yang tersedia hari ini",
-      "search": "Cari"
+      "search": "Cari",
+      "availTodayShort": "Hari ini"
     },
     "skills": {
       "sectionTitle": "Jelajahi berdasarkan Keahlian",
@@ -11583,7 +11584,45 @@
       "listSkills": "Daftarkan keahlian Anda",
       "postJob": "Posting pekerjaan",
       "postJobInstead": "Posting pekerjaan saja"
-    }
+    },
+    "how": {
+      "step1Desc": "Jelaskan pekerjaannya, tambahkan foto, dan atur waktu Anda. Posting gratis.",
+      "step1Title": "Posting pekerjaan Anda",
+      "step2Desc": "Lihat peringkat, jumlah ulasan, jarak, dan harga sebelum memilih siapa pun.",
+      "step2Title": "Bandingkan tawaran lokal",
+      "step3Desc": "Alamat Anda tetap pribadi sampai Anda memesan. Bayar saat pekerjaan selesai.",
+      "step3Title": "Pesan dan bayar dengan aman",
+      "sub": "Dari posting hingga selesai, dalam tiga langkah.",
+      "title": "Cara kerjanya"
+    },
+    "lanes": {
+      "directCheck1": "Intake yang mengutamakan layanan: ceritakan apa yang Anda butuhkan, tambahkan foto",
+      "directCheck2": "Paling cocok untuk panggilan terjadwal, pengiriman, pengangkutan, pembersihan",
+      "directCta": "Minta penawaran",
+      "directDesc": "Butuh penawaran layanan yang dijalankan perusahaan? OxSteed Direct menangani seluruh pekerjaan dari permintaan hingga kwitansi.",
+      "directEyebrow": "OXSTEED DIRECT",
+      "directHeadline": "Kami menjalankan seluruh pekerjaan",
+      "directPriceLine": "Minimum $100 · Tinjau penawaran sebelum memesan",
+      "directTitle": "OxSteed Direct",
+      "foodCheck1": "Lihat siapa yang buka sebelum Anda memesan",
+      "foodCheck2": "Harga dan biaya ditampilkan sebelum pembayaran",
+      "foodCta": "Jelajahi restoran",
+      "foodDesc": "Jelajahi restoran dan truk makanan di dekat Anda, lalu pesan untuk diambil atau diantar.",
+      "foodEyebrow": "PESAN MAKANAN",
+      "foodHeadline": "Restoran lokal, siap sekarang",
+      "foodNote": "Pengambilan atau pengantaran",
+      "foodTitle": "Pesan makanan",
+      "sub": "Makanan dari restoran lokal, atau penawaran layanan yang dijalankan perusahaan.",
+      "title": "Dua cara lain OxSteed membantu"
+    },
+    "popularChips": {
+      "handyman": "Tukang serba bisa",
+      "houseCleaning": "Pembersihan rumah",
+      "lawnCare": "Perawatan halaman",
+      "movingHelp": "Bantuan pindahan",
+      "plumbing": "Tukang ledeng"
+    },
+    "popularSearches": "Pencarian populer"
   },
   "preferredHelper": {
     "preferredTitle": "Anda adalah helper pilihan untuk pekerjaan ini.",
@@ -56530,5 +56569,43 @@
     "useQuick": "Gunakan postingan cepat",
     "whatDoYouNeed": "Apa yang perlu dikerjakan?",
     "when": "Kapan"
+  },
+  "adminServiceAccountCredentials": {
+    "actionFailed": "Tindakan itu gagal. Coba lagi.",
+    "actions": "Tindakan",
+    "allStatuses": "Semua status",
+    "allTypes": "Semua jenis",
+    "business": "Bisnis {{id}}",
+    "confirmRevokeMessage": "Cabut kredensial dengan sidik jari {{fingerprint}}? Kunci API bisnis langsung berhenti berfungsi.",
+    "confirmRevokeTitle": "Cabut kredensial ini?",
+    "empty": "Tidak ada kredensial yang cocok dengan filter ini.",
+    "expires": "Kedaluwarsa",
+    "expiryUnknown": "Tidak diketahui",
+    "fingerprint": "Sidik jari",
+    "issued": "Diterbitkan",
+    "lastUsed": "Terakhir digunakan",
+    "loading": "Memuat kredensial…",
+    "neverUsed": "Belum pernah",
+    "owner": "Pemilik",
+    "revoke": "Cabut",
+    "revokeDone": "Kredensial dicabut.",
+    "revokeReason": "Alasan pencabutan",
+    "revokeReasonPlaceholder": "Mengapa kredensial ini dicabut?",
+    "scope": "Cakupan",
+    "status": "Status",
+    "statusActive": "Aktif",
+    "statusFilter": "Filter menurut status",
+    "statusRevoked": "Dicabut",
+    "subtitle": "Setiap kredensial akun layanan yang diterbitkan dalam satu tempat. Cabut kredensial untuk menghentikan fungsinya seketika.",
+    "title": "Kredensial akun layanan",
+    "type": "Jenis",
+    "typeFilter": "Filter menurut jenis",
+    "types": {
+      "business_api_key": "Kunci API bisnis",
+      "device": "Perangkat",
+      "partner": "Mitra",
+      "service_account": "Akun layanan",
+      "staff_account": "Akun staf"
+    }
   }
 }

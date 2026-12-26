@@ -11474,7 +11474,8 @@
       "clearLocation": "Standort löschen",
       "availToday": "Heute",
       "availTodayTitle": "Nur heute verfügbare Helfer anzeigen",
-      "search": "Suchen"
+      "search": "Suchen",
+      "availTodayShort": "Heute"
     },
     "skills": {
       "sectionTitle": "Nach Fähigkeiten suchen",
@@ -11583,6 +11584,44 @@
       "listSkills": "Tragen Sie Ihre Fähigkeiten ein",
       "postJob": "Auftrag aufgeben",
       "postJobInstead": "Stattdessen einen Auftrag aufgeben"
+    },
+    "popularSearches": "Beliebte Suchanfragen",
+    "popularChips": {
+      "plumbing": "Sanitär",
+      "handyman": "Handwerker",
+      "lawnCare": "Rasenpflege",
+      "movingHelp": "Umzugshilfe",
+      "houseCleaning": "Hausreinigung"
+    },
+    "lanes": {
+      "title": "Zwei weitere Wege, wie OxSteed hilft",
+      "sub": "Essen aus lokalen Restaurants oder ein Angebot für einen unternehmenseigenen Service.",
+      "directPriceLine": "$100 Mindestbetrag · Prüfen Sie das Angebot vor der Buchung",
+      "directCheck2": "Ideal für geplante Einsätze, Lieferungen, Transporte und Reinigungsarbeiten",
+      "directCheck1": "Anfrage mit Servicefokus: Sagen Sie uns, was Sie brauchen, fügen Sie Fotos hinzu",
+      "directHeadline": "Wir übernehmen den kompletten Auftrag",
+      "directEyebrow": "OXSTEED DIRECT",
+      "foodNote": "Abholung oder Lieferung",
+      "foodCheck2": "Preise und Gebühren werden vor dem Checkout angezeigt",
+      "foodCheck1": "Sehen Sie, wer geöffnet hat, bevor Sie bestellen",
+      "foodHeadline": "Lokale Restaurants, jetzt bereit",
+      "foodEyebrow": "ESSEN BESTELLEN",
+      "foodTitle": "Essen bestellen",
+      "foodDesc": "Durchsuchen Sie Restaurants und Foodtrucks in Ihrer Nähe und bestellen Sie zur Abholung oder Lieferung.",
+      "foodCta": "Restaurants durchsuchen",
+      "directTitle": "OxSteed Direct",
+      "directDesc": "Benötigen Sie ein Angebot für einen unternehmenseigenen Service? OxSteed Direct übernimmt den kompletten Auftrag von der Anfrage bis zur Quittung.",
+      "directCta": "Angebot anfordern"
+    },
+    "how": {
+      "title": "So funktioniert es",
+      "sub": "Vom Aufgeben bis zur Fertigstellung, in drei Schritten.",
+      "step1Title": "Geben Sie Ihren Auftrag auf",
+      "step1Desc": "Beschreiben Sie die Arbeit, fügen Sie Fotos hinzu und legen Sie den Zeitpunkt fest. Das Aufgeben ist kostenlos.",
+      "step2Title": "Lokale Angebote vergleichen",
+      "step2Desc": "Sehen Sie Bewertungen, Anzahl der Bewertungen, Entfernung und Preis, bevor Sie sich für jemanden entscheiden.",
+      "step3Title": "Sicher buchen und bezahlen",
+      "step3Desc": "Ihre Adresse bleibt privat, bis Sie buchen. Bezahlen Sie, wenn die Arbeit erledigt ist."
     }
   },
   "preferredHelper": {
@@ -56529,5 +56568,43 @@
     "useQuick": "Schnellausschreibung verwenden",
     "whatDoYouNeed": "Was muss erledigt werden?",
     "when": "Wann"
+  },
+  "adminServiceAccountCredentials": {
+    "title": "Zugangsdaten für Dienstkonten",
+    "subtitle": "Alle ausgestellten Zugangsdaten von Dienstkonten an einem Ort. Widerrufen Sie Zugangsdaten, damit sie sofort nicht mehr funktionieren.",
+    "allStatuses": "Alle Status",
+    "statusActive": "Aktiv",
+    "statusRevoked": "Widerrufen",
+    "allTypes": "Alle Typen",
+    "typeFilter": "Nach Typ filtern",
+    "statusFilter": "Nach Status filtern",
+    "fingerprint": "Fingerabdruck",
+    "type": "Typ",
+    "scope": "Geltungsbereich",
+    "owner": "Inhaber",
+    "business": "Unternehmen {{id}}",
+    "status": "Status",
+    "expires": "Läuft ab",
+    "lastUsed": "Zuletzt verwendet",
+    "issued": "Ausgestellt",
+    "actions": "Aktionen",
+    "revoke": "Widerrufen",
+    "revokeDone": "Zugangsdaten widerrufen.",
+    "actionFailed": "Aktion fehlgeschlagen. Versuchen Sie es erneut.",
+    "loading": "Zugangsdaten werden geladen…",
+    "empty": "Keine Zugangsdaten entsprechen diesen Filtern.",
+    "expiryUnknown": "Unbekannt",
+    "neverUsed": "Nie",
+    "confirmRevokeTitle": "Diese Zugangsdaten widerrufen?",
+    "confirmRevokeMessage": "Die Zugangsdaten mit Fingerabdruck {{fingerprint}} widerrufen? Ein Business-API-Schlüssel funktioniert dann sofort nicht mehr.",
+    "revokeReason": "Grund für den Widerruf",
+    "revokeReasonPlaceholder": "Warum werden diese Zugangsdaten widerrufen?",
+    "types": {
+      "service_account": "Dienstkonto",
+      "device": "Gerät",
+      "partner": "Partner",
+      "staff_account": "Mitarbeiterkonto",
+      "business_api_key": "Business-API-Schlüssel"
+    }
   }
 }

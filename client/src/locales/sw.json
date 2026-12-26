@@ -11336,7 +11336,8 @@
       "clearLocation": "Futa eneo",
       "availToday": "Leo",
       "availTodayTitle": "Onyesha wasaidizi wanaopatikana leo pekee",
-      "search": "Tafuta"
+      "search": "Tafuta",
+      "availTodayShort": "Leo"
     },
     "skills": {
       "sectionTitle": "Vinjari kwa Ujuzi",
@@ -11445,6 +11446,44 @@
       "listSkills": "Orodhesha ujuzi wako",
       "postJob": "chapisha kazi",
       "postJobInstead": "chapisha kazi badala yake"
+    },
+    "popularSearches": "Utafutaji maarufu",
+    "popularChips": {
+      "plumbing": "Mabomba",
+      "handyman": "Fundi",
+      "lawnCare": "Utunzaji wa nyasi",
+      "movingHelp": "Msaada wa kuhama",
+      "houseCleaning": "Usafi wa nyumba"
+    },
+    "lanes": {
+      "title": "Njia mbili zaidi ambazo OxSteed husaidia",
+      "sub": "Chakula kutoka migahawa ya karibu, au nukuu ya huduma inayoendeshwa na kampuni.",
+      "directPriceLine": "Kiwango cha chini $100 · Kagua nukuu kabla ya kuweka nafasi",
+      "directCheck2": "Bora kwa simu zilizopangwa, uwasilishaji, kubeba mizigo, usafishaji",
+      "directCheck1": "Huduma kwanza: tuambie unachohitaji, ongeza picha",
+      "directHeadline": "Tunaendesha kazi nzima",
+      "directEyebrow": "OXSTEED DIRECT",
+      "foodNote": "Kujichukulia au kuwasilishiwa",
+      "foodCheck2": "Bei na ada huonyeshwa kabla ya kulipa",
+      "foodCheck1": "Angalia walio wazi kabla ya kuagiza",
+      "foodHeadline": "Migahawa ya karibu, iko tayari sasa",
+      "foodEyebrow": "AGIZA CHAKULA",
+      "foodTitle": "Agiza chakula",
+      "foodDesc": "Vinjari migahawa na malori ya chakula yaliyo karibu nawe, kisha agiza kwa kujichukulia au kuwasilishiwa.",
+      "foodCta": "Vinjari migahawa",
+      "directTitle": "OxSteed Direct",
+      "directDesc": "Unahitaji nukuu ya huduma inayoendeshwa na kampuni? OxSteed Direct hushughulikia kazi nzima kuanzia ombi hadi risiti.",
+      "directCta": "Omba nukuu"
+    },
+    "how": {
+      "title": "Jinsi inavyofanya kazi",
+      "sub": "Kuanzia kuchapisha hadi kukamilika, kwa hatua tatu.",
+      "step1Title": "Chapisha kazi yako",
+      "step1Desc": "Eleza kazi, ongeza picha, na weka muda wako. Kuchapisha ni bure.",
+      "step2Title": "Linganisha zabuni za karibu",
+      "step2Desc": "Angalia ukadiriaji, idadi ya maoni, umbali, na bei kabla ya kumchagua mtu yeyote.",
+      "step3Title": "Weka nafasi na ulipe kwa usalama",
+      "step3Desc": "Anwani yako hubaki kuwa ya faragha hadi uweke nafasi. Lipa kazi ikikamilika."
     }
   },
   "preferredHelper": {
@@ -56504,5 +56543,43 @@
     "useQuick": "Tumia chapisho la haraka",
     "whatDoYouNeed": "Unahitaji nini kifanyike?",
     "when": "Lini"
+  },
+  "adminServiceAccountCredentials": {
+    "title": "Vitambulisho vya akaunti ya huduma",
+    "subtitle": "Kila kitambulisho cha akaunti ya huduma kilichotolewa kiko mahali pamoja. Batilisha kitambulisho ili kiache kufanya kazi mara moja.",
+    "allStatuses": "Hali zote",
+    "statusActive": "Hai",
+    "statusRevoked": "Imebatilishwa",
+    "allTypes": "Aina zote",
+    "typeFilter": "Chuja kwa aina",
+    "statusFilter": "Chuja kwa hali",
+    "fingerprint": "Alama ya kidole",
+    "type": "Aina",
+    "scope": "Wigo",
+    "owner": "Mmiliki",
+    "business": "Biashara {{id}}",
+    "status": "Hali",
+    "expires": "Inaisha",
+    "lastUsed": "Ilitumika mwisho",
+    "issued": "Imetolewa",
+    "actions": "Vitendo",
+    "revoke": "Batilisha",
+    "revokeDone": "Kitambulisho kimebatilishwa.",
+    "actionFailed": "Kitendo hicho kimeshindwa. Jaribu tena.",
+    "loading": "Inapakia vitambulisho…",
+    "empty": "Hakuna vitambulisho vinavyolingana na vichujio hivi.",
+    "expiryUnknown": "Haijulikani",
+    "neverUsed": "Kamwe",
+    "confirmRevokeTitle": "Batilisha kitambulisho hiki?",
+    "confirmRevokeMessage": "Batilisha kitambulisho chenye alama ya kidole {{fingerprint}}? Ufunguo wa API wa biashara huacha kufanya kazi mara moja.",
+    "revokeReason": "Sababu ya kubatilisha",
+    "revokeReasonPlaceholder": "Kwa nini kitambulisho hiki kinabatilishwa?",
+    "types": {
+      "service_account": "Akaunti ya huduma",
+      "device": "Kifaa",
+      "partner": "Mshirika",
+      "staff_account": "Akaunti ya mfanyakazi",
+      "business_api_key": "Ufunguo wa API wa biashara"
+    }
   }
 }
