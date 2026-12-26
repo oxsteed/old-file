@@ -59156,5 +59156,31 @@
     "verified": "Verifiziert",
     "unverified": "Nicht verifiziert",
     "openCases": "{{count}} offene Fälle"
+  },
+  "pwaExperience": {
+    "updateAvailable": "Update verfügbar",
+    "serverUpdated": "Neuerer Entwurfstext wurde synchronisiert. Prüfen Sie die auf diesem Gerät gespeicherten Fotos.",
+    "searchUnavailable": "Die Suche konnte nicht geladen werden. Stellen Sie die Verbindung wieder her und versuchen Sie es erneut.",
+    "online": "Online",
+    "offline": "Offline",
+    "reconnecting": "Verbindung wird wiederhergestellt…",
+    "lastSynced": "Zuletzt synchronisiert {{time}}",
+    "retry": "Erneut versuchen",
+    "restored": "Ihr gespeicherter Entwurf und Ihre Fotos wurden wiederhergestellt.",
+    "photosUnavailable": "Ihr Text ist gespeichert. Fotos konnten auf diesem Gerät nicht gespeichert werden.",
+    "storageFailed": "Dieses Gerät konnte Ihren Entwurf nicht speichern. Lassen Sie diese Seite geöffnet."
+  },
+  "rootSlug": {
+    "ambiguousTitle": "Welches Profil suchen Sie?",
+    "ambiguousDescription": "Mehr als ein OxSteed-Profil verwendet /{{slug}}. Wählen Sie das gemeinte Profil:",
+    "helperProfile": "Helferprofil",
+    "businessProfile": "Unternehmensprofil",
+    "notFoundTitle": "Profil nicht gefunden",
+    "notFoundDescription": "Kein öffentliches OxSteed-Profil verwendet /{{slug}}. Der Link enthält möglicherweise einen Tippfehler, oder das Profil ist nicht mehr öffentlich.",
+    "errorTitle": "Dieses Profil konnte nicht geladen werden",
+    "errorDescription": "Beim Aufrufen dieses Links ist etwas schiefgelaufen. Versuchen Sie es gleich noch einmal.",
+    "retry": "Erneut versuchen",
+    "browseHelpers": "Helfer durchsuchen",
+    "goHome": "Zur Startseite"
   }
 }

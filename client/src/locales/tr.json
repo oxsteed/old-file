@@ -59157,5 +59157,31 @@
     "verified": "Doğrulandı",
     "unverified": "Doğrulanmadı",
     "openCases": "{{count}} açık vaka"
+  },
+  "pwaExperience": {
+    "updateAvailable": "Güncelleme hazır",
+    "serverUpdated": "Daha yeni taslak metni senkronize edildi. Bu cihazda saklanan fotoğrafları gözden geçirin.",
+    "searchUnavailable": "Arama yüklenemedi. Yeniden bağlanıp tekrar deneyin.",
+    "online": "Çevrimiçi",
+    "offline": "Çevrimdışı",
+    "reconnecting": "Yeniden bağlanılıyor…",
+    "lastSynced": "Son senkronizasyon: {{time}}",
+    "retry": "Tekrar dene",
+    "restored": "Kaydedilen taslağınız ve fotoğraflarınız geri yüklendi.",
+    "photosUnavailable": "Metniniz kaydedildi. Fotoğraflar bu cihazda kaydedilemedi.",
+    "storageFailed": "Bu cihaz taslağınızı kaydedemedi. Bu sayfayı açık tutun."
+  },
+  "rootSlug": {
+    "ambiguousTitle": "Hangi profili arıyorsunuz?",
+    "ambiguousDescription": "Birden fazla OxSteed profili /{{slug}} adresini kullanıyor. Kastettiğiniz profili seçin:",
+    "helperProfile": "Yardımcı profili",
+    "businessProfile": "İşletme profili",
+    "notFoundTitle": "Profil bulunamadı",
+    "notFoundDescription": "Hiçbir herkese açık OxSteed profili /{{slug}} adresini kullanmıyor. Bağlantı yanlış yazılmış olabilir veya profil artık herkese açık olmayabilir.",
+    "errorTitle": "Bu profil yüklenemedi",
+    "errorDescription": "Bu bağlantı aranırken bir sorun oluştu. Birazdan tekrar deneyin.",
+    "retry": "Tekrar deneyin",
+    "browseHelpers": "Yardımcılara göz atın",
+    "goHome": "Ana sayfaya gidin"
   }
 }

@@ -59132,5 +59132,31 @@
     "verified": "인증됨",
     "unverified": "인증되지 않음",
     "openCases": "열린 케이스 {{count}}개"
+  },
+  "pwaExperience": {
+    "updateAvailable": "업데이트 준비 완료",
+    "serverUpdated": "더 최신 초안 텍스트가 동기화되었습니다. 이 기기에 보관된 사진을 검토하세요.",
+    "searchUnavailable": "검색을 로드할 수 없습니다. 다시 연결하고 다시 시도하세요.",
+    "online": "온라인",
+    "offline": "오프라인",
+    "reconnecting": "다시 연결 중…",
+    "lastSynced": "마지막 동기화 {{time}}",
+    "retry": "재시도",
+    "restored": "저장된 초안과 사진이 복원되었습니다.",
+    "photosUnavailable": "텍스트는 저장되었습니다. 이 기기에 사진을 저장할 수 없습니다.",
+    "storageFailed": "이 기기에서 초안을 저장할 수 없습니다. 이 페이지를 열어 두세요."
+  },
+  "rootSlug": {
+    "ambiguousTitle": "어떤 프로필을 찾고 계신가요?",
+    "ambiguousDescription": "/{{slug}} 주소를 사용하는 OxSteed 프로필이 두 개 이상입니다. 찾으시는 프로필을 선택하세요:",
+    "helperProfile": "헬퍼 프로필",
+    "businessProfile": "비즈니스 프로필",
+    "notFoundTitle": "프로필을 찾을 수 없습니다",
+    "notFoundDescription": "/{{slug}} 주소를 사용하는 공개 OxSteed 프로필이 없습니다. 링크를 잘못 입력했거나 프로필이 더 이상 공개되지 않을 수 있습니다.",
+    "errorTitle": "이 프로필을 로드할 수 없습니다",
+    "errorDescription": "이 링크를 조회하는 중에 문제가 발생했습니다. 잠시 후 다시 시도하세요.",
+    "retry": "다시 시도",
+    "browseHelpers": "헬퍼 둘러보기",
+    "goHome": "홈으로 이동"
   }
 }

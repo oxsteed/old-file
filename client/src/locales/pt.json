@@ -59132,5 +59132,31 @@
     "verified": "Verificado",
     "unverified": "Não verificado",
     "openCases": "{{count}} casos abertos"
+  },
+  "pwaExperience": {
+    "updateAvailable": "Atualização pronta",
+    "serverUpdated": "Um texto de rascunho mais recente foi sincronizado. Revise as fotos guardadas neste dispositivo.",
+    "searchUnavailable": "Não foi possível carregar a busca. Reconecte-se e tente novamente.",
+    "online": "Online",
+    "offline": "Offline",
+    "reconnecting": "Reconectando…",
+    "lastSynced": "Última sincronização {{time}}",
+    "retry": "Tentar novamente",
+    "restored": "Seu rascunho e suas fotos salvos foram restaurados.",
+    "photosUnavailable": "Seu texto está salvo. Não foi possível salvar as fotos neste dispositivo.",
+    "storageFailed": "Não foi possível salvar seu rascunho neste dispositivo. Mantenha esta página aberta."
+  },
+  "rootSlug": {
+    "ambiguousTitle": "Qual perfil você está procurando?",
+    "ambiguousDescription": "Mais de um perfil da OxSteed usa /{{slug}}. Escolha o que você quis dizer:",
+    "helperProfile": "Perfil do prestador",
+    "businessProfile": "Perfil do negócio",
+    "notFoundTitle": "Perfil não encontrado",
+    "notFoundDescription": "Nenhum perfil público da OxSteed usa /{{slug}}. O link pode estar digitado incorretamente ou o perfil pode não ser mais público.",
+    "errorTitle": "Não foi possível carregar este perfil",
+    "errorDescription": "Algo deu errado ao consultar este link. Tente novamente em instantes.",
+    "retry": "Tentar novamente",
+    "browseHelpers": "Explorar prestadores",
+    "goHome": "Ir para a página inicial"
   }
 }

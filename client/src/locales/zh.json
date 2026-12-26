@@ -59132,5 +59132,31 @@
     "verified": "已验证",
     "unverified": "未验证",
     "openCases": "{{count}} 个未结案件"
+  },
+  "pwaExperience": {
+    "updateAvailable": "更新已就绪",
+    "serverUpdated": "较新的草稿文字已同步。请查看保留在此设备上的照片。",
+    "searchUnavailable": "搜索无法加载。请重新连接后重试。",
+    "online": "在线",
+    "offline": "离线",
+    "reconnecting": "重新连接中…",
+    "lastSynced": "上次同步：{{time}}",
+    "retry": "重试",
+    "restored": "您保存的草稿和照片已恢复。",
+    "photosUnavailable": "您的文字已保存。照片无法保存在此设备上。",
+    "storageFailed": "此设备无法保存您的草稿。请保持此页面打开。"
+  },
+  "rootSlug": {
+    "ambiguousTitle": "您要查找哪个个人资料？",
+    "ambiguousDescription": "多个 OxSteed 个人资料使用 /{{slug}}。请选择您要找的那个：",
+    "helperProfile": "帮手资料",
+    "businessProfile": "商家资料",
+    "notFoundTitle": "未找到个人资料",
+    "notFoundDescription": "没有公开的 OxSteed 个人资料使用 /{{slug}}。链接可能输入有误，或该个人资料可能已不再公开。",
+    "errorTitle": "无法加载此个人资料",
+    "errorDescription": "查找此链接时出错。请稍后重试。",
+    "retry": "重试",
+    "browseHelpers": "浏览帮手",
+    "goHome": "返回首页"
   }
 }

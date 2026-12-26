@@ -59132,5 +59132,31 @@
     "verified": "Đã xác minh",
     "unverified": "Chưa xác minh",
     "openCases": "{{count}} vụ việc đang mở"
+  },
+  "pwaExperience": {
+    "updateAvailable": "Đã có bản cập nhật",
+    "serverUpdated": "Văn bản bản nháp mới hơn đã được đồng bộ. Hãy xem lại các ảnh được lưu trên thiết bị này.",
+    "searchUnavailable": "Không thể tải tìm kiếm. Hãy kết nối lại và thử lại.",
+    "online": "Trực tuyến",
+    "offline": "Ngoại tuyến",
+    "reconnecting": "Đang kết nối lại…",
+    "lastSynced": "Đồng bộ lần cuối {{time}}",
+    "retry": "Thử lại",
+    "restored": "Bản nháp và ảnh đã lưu của bạn đã được khôi phục.",
+    "photosUnavailable": "Văn bản của bạn đã được lưu. Không thể lưu ảnh trên thiết bị này.",
+    "storageFailed": "Thiết bị này không thể lưu bản nháp của bạn. Hãy giữ trang này mở."
+  },
+  "rootSlug": {
+    "ambiguousTitle": "Bạn đang tìm hồ sơ nào?",
+    "ambiguousDescription": "Có nhiều hơn một hồ sơ OxSteed sử dụng /{{slug}}. Hãy chọn hồ sơ bạn muốn:",
+    "helperProfile": "Hồ sơ người hỗ trợ",
+    "businessProfile": "Hồ sơ doanh nghiệp",
+    "notFoundTitle": "Không tìm thấy hồ sơ",
+    "notFoundDescription": "Không có hồ sơ OxSteed công khai nào sử dụng /{{slug}}. Liên kết có thể bị nhập sai, hoặc hồ sơ có thể không còn công khai.",
+    "errorTitle": "Chúng tôi không thể tải hồ sơ này",
+    "errorDescription": "Đã xảy ra lỗi khi tra cứu liên kết này. Hãy thử lại sau một lát.",
+    "retry": "Thử lại",
+    "browseHelpers": "Duyệt người hỗ trợ",
+    "goHome": "Về trang chủ"
   }
 }

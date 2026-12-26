@@ -59131,5 +59131,31 @@
     "verified": "確認済み",
     "unverified": "未確認",
     "openCases": "未解決のケース{{count}}件"
+  },
+  "pwaExperience": {
+    "updateAvailable": "アップデートの準備ができました",
+    "serverUpdated": "新しい下書きのテキストが同期されました。このデバイスに保存されている写真をご確認ください。",
+    "searchUnavailable": "検索を読み込めませんでした。再接続して、もう一度お試しください。",
+    "online": "オンライン",
+    "offline": "オフライン",
+    "reconnecting": "再接続中…",
+    "lastSynced": "最終同期 {{time}}",
+    "retry": "再試行",
+    "restored": "保存された下書きと写真が復元されました。",
+    "photosUnavailable": "テキストは保存されています。写真はこのデバイスに保存できませんでした。",
+    "storageFailed": "このデバイスでは下書きを保存できませんでした。このページを開いたままにしてください。"
+  },
+  "rootSlug": {
+    "ambiguousTitle": "どのプロフィールをお探しですか？",
+    "ambiguousDescription": "/{{slug}} を使用している OxSteed プロフィールが複数あります。お探しのものを選択してください：",
+    "helperProfile": "ヘルパープロフィール",
+    "businessProfile": "ビジネスプロフィール",
+    "notFoundTitle": "プロフィールが見つかりません",
+    "notFoundDescription": "/{{slug}} を使用している公開中の OxSteed プロフィールはありません。リンクの入力ミスか、プロフィールが非公開になっている可能性があります。",
+    "errorTitle": "このプロフィールを読み込めませんでした",
+    "errorDescription": "このリンクを検索中に問題が発生しました。しばらくしてから、もう一度お試しください。",
+    "retry": "もう一度試す",
+    "browseHelpers": "ヘルパーを探す",
+    "goHome": "ホームに戻る"
   }
 }

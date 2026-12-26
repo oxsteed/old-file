@@ -59131,5 +59131,31 @@
     "verified": "Imethibitishwa",
     "unverified": "Haijathibitishwa",
     "openCases": "Kesi {{count}} zilizo wazi"
+  },
+  "pwaExperience": {
+    "updateAvailable": "Sasisho liko tayari",
+    "serverUpdated": "Maandishi mapya zaidi ya rasimu yamesawazishwa. Pitia picha zilizohifadhiwa kwenye kifaa hiki.",
+    "searchUnavailable": "Utafutaji haukuweza kupakia. Unganisha tena na ujaribu tena.",
+    "online": "Mtandaoni",
+    "offline": "Nje ya mtandao",
+    "reconnecting": "Inaunganisha tena…",
+    "lastSynced": "Imesawazishwa mara ya mwisho {{time}}",
+    "retry": "Jaribu tena",
+    "restored": "Rasimu yako iliyohifadhiwa na picha zimerejeshwa.",
+    "photosUnavailable": "Maandishi yako yamehifadhiwa. Picha hazikuweza kuhifadhiwa kwenye kifaa hiki.",
+    "storageFailed": "Kifaa hiki hakikuweza kuhifadhi rasimu yako. Weka ukurasa huu wazi."
+  },
+  "rootSlug": {
+    "ambiguousTitle": "Unatafuta wasifu upi?",
+    "ambiguousDescription": "Zaidi ya wasifu mmoja wa OxSteed unatumia /{{slug}}. Chagua ule uliokusudia:",
+    "helperProfile": "Wasifu wa msaidizi",
+    "businessProfile": "Wasifu wa biashara",
+    "notFoundTitle": "Wasifu haukupatikana",
+    "notFoundDescription": "Hakuna wasifu wa umma wa OxSteed unaotumia /{{slug}}. Kiungo kinaweza kuwa kimeandikwa vibaya, au wasifu unaweza kuwa si wa umma tena.",
+    "errorTitle": "Hatukuweza kupakia wasifu huu",
+    "errorDescription": "Hitilafu imetokea wakati wa kutafuta kiungo hiki. Jaribu tena baada ya muda mfupi.",
+    "retry": "Jaribu tena",
+    "browseHelpers": "Vinjari wasaidizi",
+    "goHome": "Nenda ukurasa mkuu"
   }
 }

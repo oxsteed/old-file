@@ -59157,5 +59157,31 @@
     "verified": "Terverifikasi",
     "unverified": "Belum terverifikasi",
     "openCases": "{{count}} kasus terbuka"
+  },
+  "pwaExperience": {
+    "updateAvailable": "Pembaruan siap",
+    "serverUpdated": "Teks draf yang lebih baru telah disinkronkan. Tinjau foto yang disimpan di perangkat ini.",
+    "searchUnavailable": "Pencarian tidak dapat dimuat. Sambungkan kembali dan coba lagi.",
+    "online": "Online",
+    "offline": "Offline",
+    "reconnecting": "Menyambungkan kembali…",
+    "lastSynced": "Terakhir disinkronkan {{time}}",
+    "retry": "Coba lagi",
+    "restored": "Draf dan foto tersimpan Anda telah dipulihkan.",
+    "photosUnavailable": "Teks Anda tersimpan. Foto tidak dapat disimpan di perangkat ini.",
+    "storageFailed": "Perangkat ini tidak dapat menyimpan draf Anda. Biarkan halaman ini tetap terbuka."
+  },
+  "rootSlug": {
+    "ambiguousTitle": "Profil mana yang Anda cari?",
+    "ambiguousDescription": "Lebih dari satu profil OxSteed menggunakan /{{slug}}. Pilih yang Anda maksud:",
+    "helperProfile": "Profil helper",
+    "businessProfile": "Profil bisnis",
+    "notFoundTitle": "Profil tidak ditemukan",
+    "notFoundDescription": "Tidak ada profil publik OxSteed yang menggunakan /{{slug}}. Tautan mungkin salah ketik, atau profil mungkin tidak lagi publik.",
+    "errorTitle": "Kami tidak dapat memuat profil ini",
+    "errorDescription": "Terjadi kesalahan saat mencari tautan ini. Coba lagi sebentar lagi.",
+    "retry": "Coba lagi",
+    "browseHelpers": "Jelajahi helper",
+    "goHome": "Ke beranda"
   }
 }
