@@ -81,7 +81,7 @@ ddescribe('Group 1 item 23: receipt vault', () => {
     return id;
   }
 
-  async function makeRentalBooking(customerId, ownerId, { status, totalPrice }) {
+  async function makeRentalBooking(customerId, ownerId, { status, totalPrice, currency = null }) {
     const { rows: toolRows } = await pool.query(
       `INSERT INTO tool_rentals (user_id, name, daily_rate)
        VALUES ($1, 'Test drill', 12.50) RETURNING id`,
@@ -91,10 +91,10 @@ ddescribe('Group 1 item 23: receipt vault', () => {
     const paidAt = status === 'payment_confirmed' ? new Date() : null;
     const { rows } = await pool.query(
       `INSERT INTO tool_rentals_bookings
-         (tool_id, customer_id, owner_id, start_date, end_date, status, total_price, payment_confirmed_at)
-       VALUES ($1, $2, $3, CURRENT_DATE, CURRENT_DATE + 2, $4, $5, $6)
+         (tool_id, customer_id, owner_id, start_date, end_date, status, total_price, payment_confirmed_at, currency)
+       VALUES ($1, $2, $3, CURRENT_DATE, CURRENT_DATE + 2, $4, $5, $6, $7)
        RETURNING id`,
-      [toolId, customerId, ownerId, status, totalPrice, paidAt],
+      [toolId, customerId, ownerId, status, totalPrice, paidAt, currency],
     );
     return rows[0].id;
   }
@@ -144,6 +144,7 @@ ddescribe('Group 1 item 23: receipt vault', () => {
 
   test('vault lists only the requesting customer paid receipts', async () => {
     const paidRental = await makeRentalBooking(customer, owner, { status: 'payment_confirmed', totalPrice: 25.00 });
+    const paidJpy = await makeRentalBooking(customer, owner, { status: 'payment_confirmed', totalPrice: 1200, currency: 'JPY' });
     await makeRentalBooking(customer, owner, { status: 'pending', totalPrice: 99.00 });
     await makeRentalBooking(customer, owner, { status: 'cancelled', totalPrice: 88.00 });
     const paidJob = await makeJob(customer, helper);
@@ -158,7 +159,10 @@ ddescribe('Group 1 item 23: receipt vault', () => {
     expect(res.statusCode).toBe(200);
     const receipts = res.payload.data;
     expect(receipts.find((r) => r.bookingId === String(paidRental))).toMatchObject({
-      kind: 'tool_rental', amount: 25, currency: 'usd', status: 'payment_confirmed',
+      kind: 'tool_rental', amount: 25, currency: null, status: 'payment_confirmed',
+    });
+    expect(receipts.find((r) => r.bookingId === String(paidJpy))).toMatchObject({
+      kind: 'tool_rental', amount: 1200, currency: 'JPY', status: 'payment_confirmed',
     });
     expect(receipts.find((r) => r.jobId === String(paidJob))).toMatchObject({
       kind: 'helper_job', amount: 120, currency: 'usd', status: 'captured',
