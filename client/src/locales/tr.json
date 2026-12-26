@@ -42494,7 +42494,19 @@
     "countryPlaceholder": "Ülkeye göre filtrele (ISO-2)",
     "loading": "Organizasyon şeması yükleniyor...",
     "emptyTitle": "Henüz kurumsal atama yok",
-    "emptyBody": "Kendinize veya başka bir yöneticiye kurumsal unvan atayarak başlayın."
+    "emptyBody": "Kendinize veya başka bir yöneticiye kurumsal unvan atayarak başlayın.",
+    "treeView": "Ağaç",
+    "departmentView": "Departman",
+    "viewLabel": "Organizasyon şeması görünümü",
+    "vacant": "Boş",
+    "expand": "Genişlet",
+    "collapse": "Daralt",
+    "searchPlaceholder": "Unvan ara...",
+    "expandAll": "Tümünü genişlet",
+    "collapseAll": "Tümünü daralt",
+    "filledStats": "{{total}} pozisyondan {{filled}} tanesi dolu",
+    "assign": "Ata",
+    "noSearchResults": "\"{{query}}\" ile eşleşen unvan yok."
   },
   "adminAllocations": {
     "title": "📊 Tahsisler ve Teslimat",
@@ -59103,5 +59115,19 @@
     "startedAt": "{{date}} tarihinde başladı",
     "enforcementRequired": "Doğrulama gerekli",
     "showing": "{{total}} kayıttan {{shown}} tanesi gösteriliyor"
+  },
+  "displayPairing": {
+    "pairThisDisplay": "Bu ekranı eşleştir",
+    "title": "Bu ekranı eşleştir",
+    "close": "Kapat",
+    "instructions": "Bu ekranı eşleştirmek için bu kodu restoran kontrol panelinizde Ekranlar bölümüne girin.",
+    "codeError": "Eşleştirme kodu alınamadı. Tekrar deneyin.",
+    "expiresIn": "Kodun dolmasına kalan süre",
+    "waitingForClaim": "Kodun kontrol paneline girilmesi bekleniyor…",
+    "codeExpired": "Bu kodun süresi doldu. Yeni bir kod alın.",
+    "getCodeHint": "Bu ekranı restoranınızla eşleştirmek için bir kod alın.",
+    "working": "İşleniyor…",
+    "newCode": "Yeni kod",
+    "pairedOk": "Bu ekran eşleştirildi ve kontrol panelinize rapor veriyor."
   }
 }

@@ -42474,7 +42474,19 @@
     "countryPlaceholder": "Lọc theo quốc gia (ISO-2)",
     "loading": "Đang tải sơ đồ tổ chức...",
     "emptyTitle": "Chưa có nhiệm vụ doanh nghiệp nào",
-    "emptyBody": "Bắt đầu bằng cách gán cho mình hoặc một quản trị viên khác một chức danh doanh nghiệp."
+    "emptyBody": "Bắt đầu bằng cách gán cho mình hoặc một quản trị viên khác một chức danh doanh nghiệp.",
+    "treeView": "Dạng cây",
+    "departmentView": "Phòng ban",
+    "viewLabel": "Chế độ xem sơ đồ tổ chức",
+    "vacant": "Còn trống",
+    "expand": "Mở rộng",
+    "collapse": "Thu gọn",
+    "searchPlaceholder": "Tìm chức danh...",
+    "expandAll": "Mở rộng tất cả",
+    "collapseAll": "Thu gọn tất cả",
+    "filledStats": "{{filled}} trên {{total}} vị trí đã có người",
+    "assign": "Gán",
+    "noSearchResults": "Không có chức danh nào khớp với \"{{query}}\"."
   },
   "adminAllocations": {
     "title": "📊 Phân bổ & Giao hàng",
@@ -59078,5 +59090,19 @@
     "startedAt": "Bắt đầu {{date}}",
     "enforcementRequired": "Yêu cầu xác minh",
     "showing": "Hiển thị {{shown}} trong {{total}}"
+  },
+  "displayPairing": {
+    "pairThisDisplay": "Ghép nối màn hình này",
+    "title": "Ghép nối màn hình này",
+    "close": "Đóng",
+    "instructions": "Nhập mã này trong bảng điều khiển nhà hàng của bạn, mục Màn hình, để ghép nối màn hình này.",
+    "codeError": "Không lấy được mã ghép nối. Hãy thử lại.",
+    "expiresIn": "Mã hết hạn sau",
+    "waitingForClaim": "Đang chờ mã được nhập trong bảng điều khiển…",
+    "codeExpired": "Mã này đã hết hạn. Lấy mã mới.",
+    "getCodeHint": "Lấy mã để ghép nối màn hình này với nhà hàng của bạn.",
+    "working": "Đang xử lý…",
+    "newCode": "Mã mới",
+    "pairedOk": "Màn hình này đã được ghép nối và đang báo cáo về bảng điều khiển của bạn."
   }
 }

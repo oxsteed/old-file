@@ -42474,7 +42474,19 @@
     "countryPlaceholder": "Filtrar por país (ISO-2)",
     "loading": "Carregando organograma...",
     "emptyTitle": "Ainda sem atribuições corporativas",
-    "emptyBody": "Comece atribuindo a si mesmo ou a outro admin um título corporativo."
+    "emptyBody": "Comece atribuindo a si mesmo ou a outro admin um título corporativo.",
+    "treeView": "Árvore",
+    "departmentView": "Departamento",
+    "viewLabel": "Visualização do organograma",
+    "vacant": "Vago",
+    "expand": "Expandir",
+    "collapse": "Recolher",
+    "searchPlaceholder": "Pesquisar títulos...",
+    "expandAll": "Expandir tudo",
+    "collapseAll": "Recolher tudo",
+    "filledStats": "{{filled}} de {{total}} cargos preenchidos",
+    "assign": "Atribuir",
+    "noSearchResults": "Nenhum título corresponde a \"{{query}}\"."
   },
   "adminAllocations": {
     "title": "📊 Alocações e entrega",
@@ -59078,5 +59090,19 @@
     "startedAt": "Iniciada em {{date}}",
     "enforcementRequired": "Verificação obrigatória",
     "showing": "Mostrando {{shown}} de {{total}}"
+  },
+  "displayPairing": {
+    "pairThisDisplay": "Parear esta tela",
+    "title": "Parear esta tela",
+    "close": "Fechar",
+    "instructions": "Digite este código no painel do seu restaurante, em Telas, para parear esta tela.",
+    "codeError": "Não foi possível obter um código de pareamento. Tente novamente.",
+    "expiresIn": "O código expira em",
+    "waitingForClaim": "Aguardando o código ser digitado no painel…",
+    "codeExpired": "Este código expirou. Obtenha um novo.",
+    "getCodeHint": "Obtenha um código para parear esta tela com seu restaurante.",
+    "working": "Processando…",
+    "newCode": "Novo código",
+    "pairedOk": "Esta tela está pareada e enviando dados ao seu painel."
   }
 }

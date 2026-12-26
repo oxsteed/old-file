@@ -42474,7 +42474,19 @@
     "countryPlaceholder": "Filtrare per paese (ISO-2)",
     "loading": "Caricamento organigramma...",
     "emptyTitle": "Ancora nessun incarico aziendale",
-    "emptyBody": "Iniziare assegnando a sé o a un altro amministratore un titolo aziendale."
+    "emptyBody": "Iniziare assegnando a sé o a un altro amministratore un titolo aziendale.",
+    "treeView": "Albero",
+    "departmentView": "Dipartimento",
+    "viewLabel": "Vista organigramma",
+    "vacant": "Vacante",
+    "expand": "Espandi",
+    "collapse": "Comprimi",
+    "searchPlaceholder": "Cerca titoli...",
+    "expandAll": "Espandi tutto",
+    "collapseAll": "Comprimi tutto",
+    "filledStats": "{{filled}} posizioni su {{total}} coperte",
+    "assign": "Assegna",
+    "noSearchResults": "Nessun titolo corrisponde a \"{{query}}\"."
   },
   "adminAllocations": {
     "title": "📊 Allocazioni e consegne",
@@ -59078,5 +59090,19 @@
     "startedAt": "Avviata il {{date}}",
     "enforcementRequired": "Verifica richiesta",
     "showing": "Visualizzazione di {{shown}} di {{total}}"
+  },
+  "displayPairing": {
+    "pairThisDisplay": "Associa questo display",
+    "title": "Associa questo display",
+    "close": "Chiudi",
+    "instructions": "Inserisci questo codice nella dashboard del tuo ristorante, nella sezione Display, per associare questo schermo.",
+    "codeError": "Impossibile ottenere un codice di associazione. Riprova.",
+    "expiresIn": "Il codice scade tra",
+    "waitingForClaim": "In attesa che il codice venga inserito nella dashboard…",
+    "codeExpired": "Questo codice è scaduto. Ottienine uno nuovo.",
+    "getCodeHint": "Ottieni un codice per associare questo display al tuo ristorante.",
+    "working": "Elaborazione in corso…",
+    "newCode": "Nuovo codice",
+    "pairedOk": "Questo display è associato e comunica con la tua dashboard."
   }
 }

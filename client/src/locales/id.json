@@ -42494,7 +42494,19 @@
     "countryPlaceholder": "Filter berdasarkan negara (ISO-2)",
     "loading": "Memuat bagan organisasi...",
     "emptyTitle": "Belum ada penugasan perusahaan",
-    "emptyBody": "Mulailah dengan menetapkan jabatan perusahaan untuk diri Anda atau admin lain."
+    "emptyBody": "Mulailah dengan menetapkan jabatan perusahaan untuk diri Anda atau admin lain.",
+    "treeView": "Pohon",
+    "departmentView": "Departemen",
+    "viewLabel": "Tampilan bagan organisasi",
+    "vacant": "Kosong",
+    "expand": "Perluas",
+    "collapse": "Ciutkan",
+    "searchPlaceholder": "Cari jabatan...",
+    "expandAll": "Perluas semua",
+    "collapseAll": "Ciutkan semua",
+    "filledStats": "{{filled}} dari {{total}} posisi terisi",
+    "assign": "Tetapkan",
+    "noSearchResults": "Tidak ada jabatan yang cocok dengan \"{{query}}\"."
   },
   "adminAllocations": {
     "title": "📊 Alokasi & Pengiriman",
@@ -59103,5 +59115,19 @@
     "startedAt": "Dimulai {{date}}",
     "enforcementRequired": "Verifikasi diperlukan",
     "showing": "Menampilkan {{shown}} dari {{total}}"
+  },
+  "displayPairing": {
+    "pairThisDisplay": "Pasangkan layar ini",
+    "title": "Pasangkan layar ini",
+    "close": "Tutup",
+    "instructions": "Masukkan kode ini di dasbor restoran Anda pada bagian Layar untuk memasangkan layar ini.",
+    "codeError": "Tidak dapat mendapatkan kode pemasangan. Coba lagi.",
+    "expiresIn": "Kode kedaluwarsa dalam",
+    "waitingForClaim": "Menunggu kode dimasukkan di dasbor…",
+    "codeExpired": "Kode ini telah kedaluwarsa. Dapatkan kode baru.",
+    "getCodeHint": "Dapatkan kode untuk memasangkan layar ini dengan restoran Anda.",
+    "working": "Memproses…",
+    "newCode": "Kode baru",
+    "pairedOk": "Layar ini telah terpasang dan melaporkan ke dasbor Anda."
   }
 }

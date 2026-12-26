@@ -42474,7 +42474,19 @@
     "countryPlaceholder": "국가별로 필터링(ISO-2)",
     "loading": "조직도 로드 중...",
     "emptyTitle": "아직 기업 과제가 없습니다.",
-    "emptyBody": "자신이나 다른 관리자에게 회사 직함을 할당하는 것부터 시작하세요."
+    "emptyBody": "자신이나 다른 관리자에게 회사 직함을 할당하는 것부터 시작하세요.",
+    "treeView": "트리",
+    "departmentView": "부서",
+    "viewLabel": "조직도 보기",
+    "vacant": "공석",
+    "expand": "펼치기",
+    "collapse": "접기",
+    "searchPlaceholder": "직함 검색...",
+    "expandAll": "모두 펼치기",
+    "collapseAll": "모두 접기",
+    "filledStats": "직위 {{total}}개 중 {{filled}}개 충원됨",
+    "assign": "할당",
+    "noSearchResults": "\"{{query}}\"와(과) 일치하는 직함이 없습니다."
   },
   "adminAllocations": {
     "title": "📊 할당 및 배송",
@@ -59078,5 +59090,19 @@
     "startedAt": "{{date}}에 시작됨",
     "enforcementRequired": "인증 필요",
     "showing": "{{total}}개 중 {{shown}}개 표시 중"
+  },
+  "displayPairing": {
+    "pairThisDisplay": "이 디스플레이 페어링",
+    "title": "이 디스플레이 페어링",
+    "close": "닫기",
+    "instructions": "이 화면을 페어링하려면 레스토랑 대시보드의 디스플레이 메뉴에서 이 코드를 입력하세요.",
+    "codeError": "페어링 코드를 가져오지 못했습니다. 다시 시도하세요.",
+    "expiresIn": "코드 만료까지",
+    "waitingForClaim": "대시보드에서 코드가 입력되기를 기다리는 중…",
+    "codeExpired": "이 코드가 만료되었습니다. 새 코드를 받으세요.",
+    "getCodeHint": "이 디스플레이를 레스토랑과 페어링할 코드를 받으세요.",
+    "working": "처리 중…",
+    "newCode": "새 코드",
+    "pairedOk": "이 디스플레이가 페어링되어 대시보드에 보고 중입니다."
   }
 }

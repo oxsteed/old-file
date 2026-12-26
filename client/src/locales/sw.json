@@ -42302,7 +42302,19 @@
     "countryPlaceholder": "Chuja kwa nchi (ISO-2)",
     "loading": "Inapakia chati ya shirika...",
     "emptyTitle": "Bado hakuna kazi za shirika",
-    "emptyBody": "Anza kwa kujipa wewe au msimamizi mwingine cheo cha shirika."
+    "emptyBody": "Anza kwa kujipa wewe au msimamizi mwingine cheo cha shirika.",
+    "treeView": "Mti",
+    "departmentView": "Idara",
+    "viewLabel": "Mtazamo wa chati ya shirika",
+    "vacant": "Wazi",
+    "expand": "Panua",
+    "collapse": "Kunja",
+    "searchPlaceholder": "Tafuta vyeo...",
+    "expandAll": "Panua yote",
+    "collapseAll": "Kunja yote",
+    "filledStats": "{{filled}} kati ya nafasi {{total}} zimejazwa",
+    "assign": "Kabidhi",
+    "noSearchResults": "Hakuna cheo kinacholingana na \"{{query}}\"."
   },
   "adminAllocations": {
     "title": "📊 Ugawaji na Uwasilishaji",
@@ -59077,5 +59089,19 @@
     "startedAt": "Ilianza {{date}}",
     "enforcementRequired": "Uthibitishaji unahitajika",
     "showing": "Inaonyesha {{shown}} kati ya {{total}}"
+  },
+  "displayPairing": {
+    "pairThisDisplay": "Unganisha skrini hii",
+    "title": "Unganisha skrini hii",
+    "close": "Funga",
+    "instructions": "Ingiza msimbo huu katika dashibodi ya mkahawa wako chini ya Skrini ili kuunganisha skrini hii.",
+    "codeError": "Imeshindwa kupata msimbo wa kuunganisha. Jaribu tena.",
+    "expiresIn": "Msimbo unaisha baada ya",
+    "waitingForClaim": "Inasubiri msimbo uingizwe katika dashibodi…",
+    "codeExpired": "Msimbo huu umeisha muda wake. Pata mpya.",
+    "getCodeHint": "Pata msimbo wa kuunganisha skrini hii na mkahawa wako.",
+    "working": "Inafanya kazi…",
+    "newCode": "Msimbo mpya",
+    "pairedOk": "Skrini hii imeunganishwa na inaripoti kwenye dashibodi yako."
   }
 }

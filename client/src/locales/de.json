@@ -42493,7 +42493,19 @@
     "countryPlaceholder": "Nach Land filtern (ISO-2)",
     "loading": "Organigramm wird geladen...",
     "emptyTitle": "Noch keine Unternehmenszuweisungen",
-    "emptyBody": "Beginnen Sie, indem Sie sich selbst oder einem anderen Admin einen Unternehmenstitel zuweisen."
+    "emptyBody": "Beginnen Sie, indem Sie sich selbst oder einem anderen Admin einen Unternehmenstitel zuweisen.",
+    "treeView": "Baumansicht",
+    "departmentView": "Abteilungsansicht",
+    "viewLabel": "Ansicht des Organigramms",
+    "vacant": "Unbesetzt",
+    "expand": "Ausklappen",
+    "collapse": "Einklappen",
+    "searchPlaceholder": "Titel suchen...",
+    "expandAll": "Alle ausklappen",
+    "collapseAll": "Alle einklappen",
+    "filledStats": "{{filled}} von {{total}} Stellen besetzt",
+    "assign": "Zuweisen",
+    "noSearchResults": "Keine Titel entsprechen „{{query}}“."
   },
   "adminAllocations": {
     "title": "📊 Zuteilungen und Lieferung",
@@ -59102,5 +59114,19 @@
     "startedAt": "Gestartet {{date}}",
     "enforcementRequired": "Identitätsprüfung erforderlich",
     "showing": "{{shown}} von {{total}} angezeigt"
+  },
+  "displayPairing": {
+    "pairThisDisplay": "Dieses Display koppeln",
+    "title": "Dieses Display koppeln",
+    "close": "Schließen",
+    "instructions": "Geben Sie diesen Code in Ihrem Restaurant-Dashboard unter Displays ein, um diesen Bildschirm zu koppeln.",
+    "codeError": "Kopplungscode konnte nicht abgerufen werden. Versuchen Sie es erneut.",
+    "expiresIn": "Code läuft ab in",
+    "waitingForClaim": "Warten, bis der Code im Dashboard eingegeben wird…",
+    "codeExpired": "Dieser Code ist abgelaufen. Fordern Sie einen neuen Code an.",
+    "getCodeHint": "Holen Sie sich einen Code, um dieses Display mit Ihrem Restaurant zu koppeln.",
+    "working": "Wird bearbeitet…",
+    "newCode": "Neuer Code",
+    "pairedOk": "Dieses Display ist gekoppelt und sendet Berichte an Ihr Dashboard."
   }
 }

@@ -42473,7 +42473,19 @@
     "countryPlaceholder": "国で絞り込む（ISO-2）",
     "loading": "組織図を読み込み中...",
     "emptyTitle": "企業の割り当てはまだありません",
-    "emptyBody": "まず自分または他の管理者に企業の役職を割り当てましょう。"
+    "emptyBody": "まず自分または他の管理者に企業の役職を割り当てましょう。",
+    "treeView": "ツリー",
+    "departmentView": "部門",
+    "viewLabel": "組織図の表示",
+    "vacant": "空席",
+    "expand": "展開",
+    "collapse": "折りたたむ",
+    "searchPlaceholder": "役職を検索...",
+    "expandAll": "すべて展開",
+    "collapseAll": "すべて折りたたむ",
+    "filledStats": "{{total}} 件中 {{filled}} 件の役職が充足",
+    "assign": "割り当て",
+    "noSearchResults": "「{{query}}」に一致する役職はありません。"
   },
   "adminAllocations": {
     "title": "📊 割り当てと配送",
@@ -59077,5 +59089,19 @@
     "startedAt": "{{date}}に開始",
     "enforcementRequired": "確認が必要",
     "showing": "{{total}}件中{{shown}}件を表示中"
+  },
+  "displayPairing": {
+    "pairThisDisplay": "このディスプレイをペアリング",
+    "title": "このディスプレイをペアリング",
+    "close": "閉じる",
+    "instructions": "レストランのダッシュボードの「ディスプレイ」でこのコードを入力して、この画面をペアリングしてください。",
+    "codeError": "ペアリングコードを取得できませんでした。もう一度お試しください。",
+    "expiresIn": "コードの有効期限まで",
+    "waitingForClaim": "ダッシュボードでコードが入力されるのを待っています…",
+    "codeExpired": "このコードは期限切れです。新しいコードを取得してください。",
+    "getCodeHint": "コードを取得して、このディスプレイをレストランとペアリングしましょう。",
+    "working": "処理中…",
+    "newCode": "新しいコード",
+    "pairedOk": "このディスプレイはペアリング済みで、ダッシュボードに報告しています。"
   }
 }

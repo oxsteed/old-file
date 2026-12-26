@@ -42474,7 +42474,19 @@
     "countryPlaceholder": "按国家/地区过滤 (ISO-2)",
     "loading": "正在加载组织结构图...",
     "emptyTitle": "还没有公司任务",
-    "emptyBody": "首先为您自己或其他管理员分配一个公司头衔。"
+    "emptyBody": "首先为您自己或其他管理员分配一个公司头衔。",
+    "treeView": "树形",
+    "departmentView": "部门",
+    "viewLabel": "组织结构图视图",
+    "vacant": "空缺",
+    "expand": "展开",
+    "collapse": "折叠",
+    "searchPlaceholder": "搜索头衔...",
+    "expandAll": "全部展开",
+    "collapseAll": "全部折叠",
+    "filledStats": "{{total}} 个职位中已填补 {{filled}} 个",
+    "assign": "分配",
+    "noSearchResults": "没有头衔与“{{query}}”匹配。"
   },
   "adminAllocations": {
     "title": "📊 分配和交付",
@@ -59078,5 +59090,19 @@
     "startedAt": "开始于 {{date}}",
     "enforcementRequired": "需要验证",
     "showing": "显示 {{shown}} / {{total}}"
+  },
+  "displayPairing": {
+    "pairThisDisplay": "配对这台显示设备",
+    "title": "配对这台显示设备",
+    "close": "关闭",
+    "instructions": "在您的餐厅仪表盘的“显示设备”下输入此代码，以配对这台屏幕。",
+    "codeError": "无法获取配对代码。请重试。",
+    "expiresIn": "代码将在以下时间后过期",
+    "waitingForClaim": "正在等待在仪表盘中输入代码…",
+    "codeExpired": "此代码已过期。请获取新代码。",
+    "getCodeHint": "获取代码，将这台显示设备与您的餐厅配对。",
+    "working": "处理中…",
+    "newCode": "新代码",
+    "pairedOk": "这台显示设备已配对，正在向您的仪表盘报告。"
   }
 }
