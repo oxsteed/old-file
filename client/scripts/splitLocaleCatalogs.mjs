@@ -84,8 +84,11 @@ for (const language of languages) {
 
     return {
       shards,
-      // Include JSON punctuation and the trailing newline in the safety check.
-      actualSizes: shards.map((shard) => Buffer.byteLength(`${JSON.stringify(Object.fromEntries(shard))}\n`)),
+      // Include JSON punctuation and the trailing newline in the safety
+      // check. Measure the shards as they are actually written: admin-only
+      // namespaces ship in the separate admin file, so counting them here
+      // would reject splits whose emitted files are all within the cap.
+      actualSizes: shards.map((shard) => Buffer.byteLength(`${JSON.stringify(Object.fromEntries(shard.filter(([key]) => !adminOnly.has(key))))}\n`)),
     };
   };
 
