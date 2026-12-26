@@ -31,7 +31,9 @@
 .cc-experience :is(.ox-credit-status,.credit-status,.ox-credit-receipt-status) { margin-inline-start: auto; margin-left: unset; color: var(--finance-pending-fg); background: var(--finance-pending-bg); border-color: transparent; font-size: .78rem; text-transform: none; }
 .cc-experience :is(.ox-credit-status.active,.credit-status-active,.ox-credit-receipt-status) { color: var(--finance-ok-fg); background: var(--finance-ok-bg); }
 .cc-platform .ox-credit-balance-strip { grid-template-columns: minmax(0,1fr); }
-.cc-wallet .ox-credit-balance-strip { grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr)); }
+.cc-wallet .ox-credit-balance-strip { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.cc-wallet .ox-credit-balance-strip > .ox-credit-balance-card--restaurant:nth-child(even):last-child { grid-column:1/-1; }
+@media(max-width:800px) { .cc-wallet .ox-credit-balance-strip { grid-template-columns:minmax(0,1fr); } }
 .cc-wallet .cc-platform-balance { grid-column: 1/-1; }
 .cc-wallet .cc-cashback-balance > div + div { border-block-start: 1px solid var(--food-border); padding-block-start: 12px; }
 .cc-experience .ox-credit-balance-card :is(.ox-credit-panel-copy,.ox-credit-detail-link) { color: var(--food-muted); }
@@ -103,3 +105,13 @@ html.dark .cc-restaurant-shell.credit-page-shell, html[data-theme=dark] .cc-rest
   .cc-restaurant .credit-hero-actions label { flex: 1 0 100%; min-width: 0; }
   .cc-restaurant .credit-hero-actions select { width: 100%; max-width: 100%; }
 }
+
+/* Receipt-only accessibility: readable text actions and non-reversing signs. */
+.cc-experience.cc-transaction .ox-credit-eyebrow,
+.cc-experience.cc-transaction .ox-credit-secondary-link,
+.cc-experience.cc-transaction .ox-credit-security-note a { color:var(--food-accent-text); }
+.cc-experience.cc-transaction .ox-credit-security-note { flex-wrap:wrap; margin-inline:0; }
+.cc-experience.cc-transaction .ox-credit-security-note a { display:inline-flex; align-items:center; min-height:44px; }
+.cc-experience.cc-transaction .ox-credit-secondary-link:hover,
+.cc-experience.cc-transaction .ox-credit-security-note a:hover { text-decoration:underline; color:var(--food-accent-text); }
+.cc-experience.cc-transaction :is(.ox-credit-receipt-grid > div > span,.ox-credit-detail-list > div > span,.ox-credit-help-content p,.ox-credit-security-note) { font-size:.875rem; line-height:1.5; }

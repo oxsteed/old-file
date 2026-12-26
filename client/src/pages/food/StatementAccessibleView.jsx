@@ -53,6 +53,13 @@ function triggerBlobDownload(blob, filename) {
 }
 
 export default function StatementAccessibleView() {
+  const { documentId } = useParams();
+  const [searchParams] = useSearchParams();
+  // Route reuse must never show or download a previous document's rendition.
+  return <StatementAccessibleContent key={JSON.stringify([documentId, searchParams.toString()])} />;
+}
+
+function StatementAccessibleContent() {
   const { t, i18n } = useTranslation('credit');
   const { documentId } = useParams();
   const [searchParams] = useSearchParams();
@@ -66,7 +73,8 @@ export default function StatementAccessibleView() {
   const [html, setHtml] = useState('');
   const [glyphNotice, setGlyphNotice] = useState(null);
   const noticeRef = useRef(null);
-  const requestRef = useRef(null);
+  const requests = useRef({ pdf: null, csv: null, html: null });
+  const abortRequests = () => Object.values(requests.current).forEach(controller => controller?.abort());
 
   const product = Object.hasOwn(STATEMENT_PRODUCTS, searchParams.get('product')) ? searchParams.get('product') : 'oxsteed';
   const settlement = STATEMENT_PRODUCTS[product].settlement;
@@ -87,34 +95,42 @@ export default function StatementAccessibleView() {
   }, [glyphNotice]);
 
   useEffect(() => () => {
-    requestRef.current?.abort();
+    Object.values(requests.current).forEach(controller => controller?.abort());
   }, []);
 
   const validDocument = typeof documentId === 'string' && documentId.length > 0;
 
-  useEffect(() => {
-    setHtml(''); setHtmlState('idle');
-  }, [documentId, statementLanguage]);
+  function changeLanguage(language) {
+    if (language === statementLanguage) return;
+    abortRequests();
+    setStatementLanguage(language);
+    setHtml(''); setHtmlState('idle'); setPdfState('idle'); setCsvState('idle'); setGlyphNotice(null);
+  }
 
   async function openHtml() {
     if (!validDocument || htmlState === 'busy') return;
+    requests.current.html?.abort();
+    const controller = new AbortController();
+    requests.current.html = controller;
     setHtmlState('busy');
     try {
-      const result = await getStatementHtml(documentId, statementLanguage);
+      const result = await getStatementHtml(documentId, statementLanguage, { signal: controller.signal });
+      if (controller.signal.aborted) return;
       if (typeof result !== 'string' || !result.includes('<html')) throw new Error('Invalid HTML');
       setHtml(result); setHtmlState('ready');
-    } catch { setHtmlState('error'); }
+    } catch { if (!controller.signal.aborted) setHtmlState('error'); }
   }
 
   async function downloadPdf() {
     if (!validDocument || pdfState === 'busy') return;
-    requestRef.current?.abort();
+    requests.current.pdf?.abort();
     const controller = new AbortController();
-    requestRef.current = controller;
+    requests.current.pdf = controller;
     setPdfState('busy');
     setGlyphNotice(null);
     try {
       const response = await downloadStatementRendition(documentId, statementLanguage, { signal: controller.signal });
+      if (controller.signal.aborted) return;
       const blob = response.data;
       const contentType = String(response.headers?.['content-type'] || blob?.type || '').split(';')[0].trim().toLowerCase();
       if (!(blob instanceof Blob) || !blob.size || contentType !== 'application/pdf') throw new Error('Invalid rendition download');
@@ -123,6 +139,7 @@ export default function StatementAccessibleView() {
     } catch (error) {
       if (controller.signal.aborted) return;
       const code = await readErrorCode(error);
+      if (controller.signal.aborted) return;
       if (code === 'statement_unsupported_glyph') {
         let serverNotice = null;
         try {
@@ -130,6 +147,7 @@ export default function StatementAccessibleView() {
           const payload = data instanceof Blob ? JSON.parse(await data.text()) : data;
           serverNotice = payload?.notice || null;
         } catch { serverNotice = null; }
+        if (controller.signal.aborted) return;
         setGlyphNotice({ title: text('glyphTitle'), body: serverNotice || text('glyphBody') });
         setPdfState('glyph');
       } else {
@@ -140,14 +158,15 @@ export default function StatementAccessibleView() {
 
   async function downloadCsv() {
     if (!csvReady || csvState === 'busy') return;
-    requestRef.current?.abort();
+    requests.current.csv?.abort();
     const controller = new AbortController();
-    requestRef.current = controller;
+    requests.current.csv = controller;
     setCsvState('busy');
     try {
       const response = settlement
         ? await api.get(`/settlement-statements/archive/${encodeURIComponent(documentId)}.csv`, { params: { language: statementLanguage }, responseType: 'blob', signal: controller.signal })
         : await downloadCreditStatement(product, restaurantId, 'csv', csvParams, { signal: controller.signal });
+      if (controller.signal.aborted) return;
       const blob = response.data;
       const contentType = String(response.headers?.['content-type'] || blob?.type || '').split(';')[0].trim().toLowerCase();
       if (!(blob instanceof Blob) || !blob.size || !['text/csv', 'application/csv'].includes(contentType)) {
@@ -186,11 +205,7 @@ export default function StatementAccessibleView() {
                   name="statement-language"
                   value={entry.code}
                   checked={statementLanguage === entry.code}
-                  onChange={() => {
-                    setStatementLanguage(entry.code);
-                    setGlyphNotice(null);
-                    setPdfState('idle');
-                  }}
+                  onChange={() => changeLanguage(entry.code)}
                 />
                 <span lang={entry.code}>{entry.native}</span>
               </label>

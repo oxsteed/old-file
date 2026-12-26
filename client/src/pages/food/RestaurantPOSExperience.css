@@ -110,10 +110,21 @@
 .food-experience .fd-pos-offline-review .fd-list { display:grid; gap:12px; padding:0; }
 .food-experience .fd-pos-offline-review .fd-card { display:grid; gap:12px; padding:14px; }
 .food-experience .fd-pos-offline-review .fd-card label { display:grid; gap:4px; }
+.food-experience .fd-pos-offline-review .fd-pos-offline-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.food-experience .fd-pos-offline-review .fd-card { overflow-wrap:anywhere; }
+.food-experience .fd-pos-offline-review .fd-card input { min-width:0; width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--food-border); border-radius:var(--food-control-radius); background:var(--food-surface); color:var(--food-ink); font:inherit; }
+.food-experience .fd-pos-offline-review .fd-card input:disabled { opacity:.65; }
+.food-experience .fd-pos-offline-review .fd-pos-offline-actions button { min-height:44px; max-width:100%; white-space:normal; }
 .food-experience .fd-pos-review-error { display:flex; gap:10px; align-items:center; flex-wrap:wrap; background:var(--food-accent-bg); color:var(--food-accent-text); padding:12px; border-radius:8px; margin:8px 0; }
 .food-experience .fd-pos-printer .fd-settings-card-body { display:grid; gap:14px; }
 .food-experience .fd-pos-printer .fd-settings-switch-row { padding:10px 0; border-bottom:1px solid var(--food-border); }
 .food-experience .fd-pos-printer .fd-switch { min-width:56px; min-height:44px; }
+.food-experience .fd-pos-printer .fd-settings-actions button { min-height:44px; max-width:100%; white-space:normal; }
+.food-experience .fd-pos-printer .fd-field { min-width:0; overflow-wrap:anywhere; }
+.food-experience .fd-pos-printer .fd-field input,.food-experience .fd-pos-printer .fd-field select { min-width:0; max-width:100%; min-height:44px; }
+.food-experience .fd-pos-printer .fd-pos-printer-result { margin-block:8px; padding:12px; border-radius:8px; line-height:1.5; overflow-wrap:anywhere; }
+.food-experience .fd-pos-printer-result--success { color:var(--tone-success-fg,#166534); background:var(--tone-success-bg,#dcfce7); border:1px solid var(--tone-success-border,#86efac); }
+.food-experience .fd-pos-printer-result--error { color:var(--tone-error-fg,#991b1b); background:var(--tone-error-bg,#fee2e2); border:1px solid var(--tone-error-border,#fca5a5); }
 @media(max-width:1100px) {
   .food-experience .fd-pos-menu { grid-template-columns:1fr; }
   .food-experience .fd-pos-cat-rail { flex-direction:row; overflow-x:auto; padding-block:3px; }
