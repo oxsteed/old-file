@@ -84,6 +84,7 @@ async function findReportingAgreement(client, locationId) {
 async function getFranchiseReport(client, {
   brandId,
   accessibleRestaurantIds,
+  restaurantScopes,
   from,
   to,
   franchiseeUserId = null,
@@ -92,7 +93,7 @@ async function getFranchiseReport(client, {
   const toDate = dateOnly(to, 'to date');
   const restaurants = await brandService.listBrandRestaurants(client, brandId);
   const allowed = new Set((accessibleRestaurantIds || []).map((id) => Number(id)));
-  const inScope = restaurants.filter((row) => allowed.has(Number(row.id)));
+  const inScope = brandService.visibleRestaurants(restaurants.filter((row) => allowed.has(Number(row.id))), restaurantScopes);
   if (!inScope.length) throw new AppError('Brand not found', 404, 'brand_not_found');
 
   const franchiseeAgreements = franchiseeUserId
@@ -100,8 +101,13 @@ async function getFranchiseReport(client, {
     : [];
   const franchiseeAgreementIds = new Set(franchiseeAgreements.map((row) => String(row.agreement_id)));
 
-  const policy = await fx.getFxPolicy(client, { brandId });
-  const rateDate = fx.resolveRateDate(policy, toDate);
+  // Agreement accrual records include territory-point events with no
+  // location as well as store events. A restricted HQ read cannot safely
+  // attribute the agreement-wide ledger/failure amounts to visible stores.
+  // Keep the existing full-brand/worker and own-franchisee evidence path.
+  const restrictedHq = restaurantScopes !== undefined && !franchiseeUserId
+    && (inScope.length !== restaurants.length
+      || inScope.some(row => brandService.assignedStoreIds(restaurantScopes, row.id) !== null));
 
   const stores = [];
   const unmappedStores = [];
@@ -124,15 +130,49 @@ async function getFranchiseReport(client, {
   const computedRoyaltyByAgreement = new Map();
 
   for (const restaurant of inScope) {
+    const assignedIds = brandService.assignedStoreIds(restaurantScopes, restaurant.id);
+    if (assignedIds && !assignedIds.length) continue;
+    if (franchiseeUserId && !franchiseeAgreementIds.size) continue;
+    // Apply the exact restaurant/location and franchisee boundaries before
+    // asking the rollup service to read any sales. Explicit mapped
+    // agreements are the only franchisee path; no territory text fallback.
+    const locationParams = [restaurant.id];
+    let locationPredicate = '';
+    if (assignedIds !== null) {
+      locationParams.push(assignedIds);
+      locationPredicate += ` AND l.id = ANY($${locationParams.length}::bigint[])`;
+    }
+    if (franchiseeUserId) {
+      locationParams.push(franchiseeUserId);
+      locationPredicate += ` AND EXISTS (
+          SELECT 1 FROM franchise_location_agreements fla
+          JOIN franchise_agreements fagr ON fagr.id = fla.agreement_id
+          JOIN franchise_applications fa ON fa.id = fagr.application_id
+          WHERE fla.location_id = l.id AND fa.owner_user_id = $${locationParams.length}
+            AND fa.status = 'launched'
+        )`;
+    }
     const { rows: locations } = await client.query(
-      `SELECT id, name, address_city, address_state, currency_code, timezone
-         FROM restaurant_locations
-        WHERE restaurant_id = $1 AND status <> 'archived'
-        ORDER BY is_primary DESC, id`,
-      [restaurant.id]
+      `SELECT l.id, l.name, l.address_city, l.address_state, l.currency_code, l.timezone
+         FROM restaurant_locations l
+        WHERE l.restaurant_id = $1 AND l.status <> 'archived'${locationPredicate}
+        ORDER BY l.is_primary DESC, l.id`,
+      locationParams
     );
-    if (!locations.length) continue;
-    const locationIds = locations.map((row) => Number(row.id));
+    const agreementsByLocation = new Map();
+    const visibleLocations = [];
+    for (const location of locations) {
+      const agreement = await findReportingAgreement(client, Number(location.id));
+      // Recheck explicit ownership before any money aggregation, including
+      // the initial fee (previously recorded before this filter).
+      if (franchiseeUserId && (!agreement
+        || String(agreement.ownerUserId) !== String(franchiseeUserId)
+        || !franchiseeAgreementIds.has(String(agreement.agreementId)))) continue;
+      agreementsByLocation.set(Number(location.id), agreement);
+      visibleLocations.push(location);
+    }
+    if (!visibleLocations.length) continue;
+    const locationIds = visibleLocations.map((row) => Number(row.id));
     const { salesRows } = await hq.rollupLocations(client, {
       restaurantId: Number(restaurant.id),
       locationIds,
@@ -146,7 +186,7 @@ async function getFranchiseReport(client, {
       if (!salesByLocation.has(key)) salesByLocation.set(key, []);
       salesByLocation.get(key).push(row);
     }
-    for (const location of locations) {
+    for (const location of visibleLocations) {
       const sales = (salesByLocation.get(Number(location.id)) || []).map((row) => ({
         currencyCode: row.currency_code,
         orderCount: Number(row.order_count || 0),
@@ -155,7 +195,7 @@ async function getFranchiseReport(client, {
       // Explicit mapping only: the store's agreement comes from
       // franchise_location_agreements, never from a city/region
       // string match. No mapping means no agreement, full stop.
-      const agreement = await findReportingAgreement(client, Number(location.id));
+      const agreement = agreementsByLocation.get(Number(location.id));
       let agreementOut = null;
       let royaltyLines = [];
       if (agreement) {
@@ -171,14 +211,8 @@ async function getFranchiseReport(client, {
           territoryRegion: agreement.territoryRegion,
         };
         if (!agreementsSeen.has(String(agreementOut.agreementId))) {
-          // G-38: the agreements list is part of the caller's view.
-          // A franchisee (or an outsider with no agreements) must not
-          // learn another franchisee's terms through it: only record
-          // agreements the caller is allowed to see. The store-level
-          // filter below drops the store itself; this drops the terms.
-          if (!franchiseeUserId || franchiseeAgreementIds.has(String(agreementOut.agreementId))) {
-            agreementsSeen.set(String(agreementOut.agreementId), agreementOut);
-          }
+          // Count the terms only once, after the store/owner boundary.
+          agreementsSeen.set(String(agreementOut.agreementId), agreementOut);
           const feeCurrency = agreementOut.currency;
           if (agreementOut.initialFeeCents != null) {
             perCurrencyInitialFees.set(
@@ -187,6 +221,7 @@ async function getFranchiseReport(client, {
             );
           }
         }
+        agreementOut = agreementsSeen.get(String(agreementOut.agreementId));
         // Royalty and marketing fee accrue on this store's sales in
         // the period, at the stored basis points, in the sale
         // currency. The agreement currency is the denomination of
@@ -215,12 +250,6 @@ async function getFranchiseReport(client, {
             (computedForAgreement.get(line.currencyCode) || 0) + line.royaltyCents
           );
         }
-      }
-      // Franchisee boundary: a franchisee sees only stores matching
-      // their own agreements. HQ callers (franchiseeUserId null) see
-      // every accessible store.
-      if (franchiseeUserId && (!agreementOut || !franchiseeAgreementIds.has(String(agreementOut.agreementId)))) {
-        continue;
       }
       for (const sale of sales) {
         perCurrencySales.set(sale.currencyCode, (perCurrencySales.get(sale.currencyCode) || 0) + sale.netCollectedCents);
@@ -296,7 +325,18 @@ async function getFranchiseReport(client, {
   // USD. A non-USD royalty may therefore read pending even when
   // accrued; the failed path is unaffected.
   const agreementIds = [...agreementsSeen.keys()];
-  if (agreementIds.length) {
+  if (agreementIds.length && restrictedHq) {
+    for (const [agreementId, agreement] of agreementsSeen) {
+      agreement.computedRoyaltyByCurrency = [...(computedRoyaltyByAgreement.get(agreementId) || new Map()).entries()]
+        .map(([currencyCode, amountCents]) => ({ currencyCode, amountCents }));
+      agreement.accrualScope = 'unavailable_for_store_scope';
+      agreement.accrualStatus = null;
+      agreement.accruedRoyaltyByCurrency = null;
+      agreement.failedAccrualCount = null;
+      agreement.lastFailedAt = null;
+      agreement.failedAmountCents = null;
+    }
+  } else if (agreementIds.length) {
     const { rows: failures } = await client.query(
       `SELECT agreement_id, COUNT(*)::int AS failed_count,
               MAX(created_at) AS last_failed_at,
@@ -345,6 +385,27 @@ async function getFranchiseReport(client, {
       }
     }
   }
+
+  // Empty explicitly scoped reports have no conversion. Do not read an
+  // FX policy for a brand with no visible stores or present a borrowed
+  // reporting currency/zero. The trusted scheduled worker retains its
+  // historical empty-report behavior.
+  if (stores.length === 0 && (restaurantScopes !== undefined || franchiseeUserId)) {
+    return {
+      brandId: Number(brandId), from: fromDate, to: toDate,
+      reportingCurrency: null, rateDate: null, rateSource: null, isDefaultPolicy: null,
+      missingCurrencies: [], stale: false, staleCurrencies: [], maxRateAgeDays: null, stalestRateDate: null,
+      stores: [], unmappedStores: [], ambiguousStores: [], agreements: [],
+      totals: {
+        salesByCurrency: [], salesConvertedCents: null,
+        royaltyByCurrency: [], royaltyConvertedCents: null,
+        marketingFeeByCurrency: [], marketingFeeConvertedCents: null,
+        initialFeesByCurrency: [], initialFeesConvertedCents: null,
+      },
+    };
+  }
+  const policy = await fx.getFxPolicy(client, { brandId });
+  const rateDate = fx.resolveRateDate(policy, toDate);
 
   // Converted totals: sales, royalties, and marketing fees each
   // convert from their own native currency. Any currency without a
