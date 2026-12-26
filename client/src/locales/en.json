@@ -56385,6 +56385,8 @@
       }
     },
     "raise": {
+      "fundingResumeUnavailable": "No further payment or proof action is available here. Check your dashboard for the current position.",
+      "commitmentStatus": "Commitment {{id}} · recorded status: {{status}}",
       "status": {
         "pending_open_approval": "Awaiting approval",
         "draft": "Draft",
