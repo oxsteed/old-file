@@ -26,6 +26,9 @@ import {
   cacheActiveTasks, markCachedTerminal,
 } from '../../lib/runnerOfflineQueue';
 import '../../styles/FoodPages.css';
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodDeviceExperience.css';
+import './DeviceServiceScreens.css';
 
 const STATUS_KEYS = [
   'queued', 'assigned', 'ready', 'picked_up',
@@ -1795,7 +1798,8 @@ export default function RestaurantRunnerPage() {
   }).length;
   const issueCount = tasks.filter((task) => statusKeyOf(task) === 'issue').length;
 
-  const presence = context?.presence || { online: true, gps_status: 'unknown' };
+  const presence = context?.presence || { online: false, gps_status: 'unknown' };
+  const presenceKnown = Boolean(context?.presence);
   const canManage = Boolean(context?.viewer?.can_manage || dashboard?.viewer?.can_manage);
   const contextCurrency = context?.currency_code || defaultCurrency;
   const contextMoney = (cents) => moneyMinor(cents ?? 0, contextCurrency, i18n.language);
@@ -1809,14 +1813,14 @@ export default function RestaurantRunnerPage() {
   if (loading) {
     return (
       <PageShell hideNav hideFooter>
-        <div className="fd-page fd-empty">{t('food.common.loading')}</div>
+        <div className="fd-page fd-empty food-experience food-experience--device fd-runner-experience">{t('food.common.loading')}</div>
       </PageShell>
     );
   }
 
   return (
     <PageShell hideNav hideFooter>
-      <div className={`fd-page fd-runner-mode${offlineState?.text_first ? ' fd-runner-text-first' : ''}`}>
+      <div className={`fd-page fd-runner-mode food-experience food-experience--device fd-runner-experience${offlineState?.text_first ? ' fd-runner-text-first' : ''}`}>
         <div className="fd-hero fd-runner-shell-head">
           <TenantIdentity
             name={restaurantName || restaurant?.display_name}
@@ -1826,16 +1830,16 @@ export default function RestaurantRunnerPage() {
           />
           <div className="fd-runner-presence">
             <span className={`fd-runner-presence-dot${presence.online ? ' fd-online' : ''}`} aria-hidden="true" />
-            <span>{presence.online ? t('food.runner.online') : t('food.runner.offline')}</span>
+            <span>{!presenceKnown ? t('workList.unknown') : presence.online ? t('food.runner.online') : t('food.runner.offline')}</span>
             <span className="fd-card-meta">
-              {presence.online ? t('food.runner.visibleToDispatch') : t('food.runner.notVisibleToDispatch')}
+              {!presenceKnown ? t('workList.unknown') : presence.online ? t('food.runner.visibleToDispatch') : t('food.runner.notVisibleToDispatch')}
               {' · '}{gpsLabel}
             </span>
             <button
               type="button"
               className="fd-btn-secondary fd-btn-sm fd-runner-touch"
               aria-pressed={presence.online}
-              disabled={presenceBusy}
+              disabled={presenceBusy || !presenceKnown}
               onClick={togglePresence} data-track="ui.42d5812ef7.28"
             >
               {presence.online ? t('food.runner.goOffline') : t('food.runner.goOnline')}
@@ -1876,17 +1880,17 @@ export default function RestaurantRunnerPage() {
             <strong>
               {nextTask
                 ? `#${nextTask.order_reference || nextTask.order_number || nextTask.id} · ${statusLabel(t, nextTask)}`
-                : t('food.runner.noNextStop')}
+                : context ? t('food.runner.noNextStop') : t('workList.unknown')}
             </strong>
             {nextTask?.store_name && <div className="fd-card-meta">{nextTask.store_name}</div>}
           </div>
           <div className="fd-runner-home-card">
             <div className="fd-card-meta">{t('food.runner.earningsToday')}</div>
-            <strong>{contextMoney(context?.earnings_today_cents)}</strong>
+            <strong>{context?.earnings_today_cents != null ? contextMoney(context.earnings_today_cents) : t('workList.unknown')}</strong>
           </div>
           <div className="fd-runner-home-card">
             <div className="fd-card-meta">{t('food.runner.cashOwed')}</div>
-            <strong>{contextMoney(context?.cash_owed_cents)}</strong>
+            <strong>{context?.cash_owed_cents != null ? contextMoney(context.cash_owed_cents) : t('workList.unknown')}</strong>
           </div>
         </div>
 
@@ -2272,7 +2276,7 @@ export default function RestaurantRunnerPage() {
           defaultCurrency={defaultCurrency}
         />
         <LedgerSection restaurantId={restaurantId} refreshSignal={settlementTick} />
-        <PoweredByOxSteed />
+        <PoweredByOxSteed className="fd-device-credit" />
       </div>
     </PageShell>
   );

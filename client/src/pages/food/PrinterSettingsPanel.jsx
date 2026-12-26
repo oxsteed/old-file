@@ -6,6 +6,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import api from '../../api/axios';
+import './RestaurantPOSExperience.css';
 import { Printer } from 'lucide-react';
 
 function Switch({ checked, onChange, disabled, label }) {
@@ -39,6 +40,7 @@ export default function PrinterSettingsPanel({ t, restaurant }) {
   const locations = Array.isArray(restaurant?.locations) ? restaurant.locations : [];
   const primaryLocation = locations.find((location) => location.is_primary) || locations[0];
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [printingLabels, setPrintingLabels] = useState(false);
@@ -63,12 +65,14 @@ export default function PrinterSettingsPanel({ t, restaurant }) {
         params: locationId ? { locationId } : undefined,
       });
       const s = res.data?.settings || {};
+      setLoadError(false);
       if (s.locationId != null) setLocationId(String(s.locationId));
       setEnabled(Boolean(s.enabled));
       setHost(s.host || '');
       setPort(String(s.port ?? 9100));
       setDrawerKick(s.drawerKickOnCash !== false);
     } catch (err) {
+      setLoadError(true);
       setTestResult({ ok: false, message: apiErr(err, t('printer.loadError')) });
     } finally {
       setLoading(false);
@@ -152,14 +156,14 @@ export default function PrinterSettingsPanel({ t, restaurant }) {
 
   if (loading) {
     return (
-      <section className="fd-settings-card fd-settings-card--wide" aria-label={t('printer.title')}>
-        <div className="fd-settings-card-body">{t('food.common.loading')}</div>
+      <section className="fd-settings-card fd-settings-card--wide fd-pos-printer" aria-label={t('printer.title')}>
+        <div className="fd-settings-card-body" role="status">{t('food.common.loading')}</div>
       </section>
     );
   }
 
   return (
-    <section className="fd-settings-card fd-settings-card--wide" aria-label={t('printer.title')}>
+    <section className="fd-settings-card fd-settings-card--wide fd-pos-printer" aria-label={t('printer.title')}>
       <header className="fd-settings-card-head">
         <span className="fd-settings-card-icon" aria-hidden="true"><Printer size={18} /></span>
         <div>
@@ -168,6 +172,7 @@ export default function PrinterSettingsPanel({ t, restaurant }) {
         </div>
       </header>
       <div className="fd-settings-card-body">
+      {loadError && <div className="fd-pos-review-error" role="alert">{t('printer.loadError')} <button type="button" onClick={load} className="fd-btn fd-btn-secondary" data-track="ui.e34bf5675e.5">{t('food.common.retry')}</button></div>}
       {locations.length > 0 && (
         <div className="fd-field">
           <label htmlFor={`printer-location-${restaurantId}`}>{t('printer.locationLabel')}</label>
@@ -253,13 +258,13 @@ export default function PrinterSettingsPanel({ t, restaurant }) {
         )}
 
         <div className="fd-settings-actions">
-          <button type="button" className="fd-btn" disabled={saving} onClick={save} data-track="ui.e34bf5675e.2">
+          <button type="button" className="fd-btn" disabled={saving || loadError} onClick={save} data-track="ui.e34bf5675e.2">
             {saving ? t('food.common.saving') : t('printer.save')}
           </button>
           <button
             type="button"
             className="fd-btn-secondary"
-            disabled={testing || !enabled}
+            disabled={testing || loadError || !enabled}
             onClick={printTest}
             title={!enabled ? t('printer.enableFirst') : undefined} data-track="ui.e34bf5675e.3"
           >
@@ -268,7 +273,7 @@ export default function PrinterSettingsPanel({ t, restaurant }) {
           <button
             type="button"
             className="fd-btn-secondary"
-            disabled={saving || testing || printingLabels || !enabled || !/^\d+$/.test(labelOrderId.trim())}
+            disabled={saving || testing || printingLabels || loadError || !enabled || !/^\d+$/.test(labelOrderId.trim())}
             onClick={printAllergenLabels}
             title={!enabled ? t('printer.enableFirst') : undefined}
             data-track="ui.e34bf5675e.4"

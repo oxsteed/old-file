@@ -32618,6 +32618,17 @@
     "changeCountry": "Chanje peyi"
   },
   "food": {
+    "posDevice": {
+      "customTable": "Non tab pèsonalize",
+      "moreQty": "Ogmante kantite {{name}}",
+      "lessQty": "Diminye kantite {{name}}",
+      "shiftSince": "Depi {{time}}",
+      "updated": "Meni mete ajou a {{time}}",
+      "degraded": "Bezwen atansyon",
+      "offline": "Dekonekte",
+      "connected": "Rezo disponib",
+      "activeTicket": "Kòmann aktif"
+    },
     "catalog": {
       "emptyTaxRules": "Poko gen règ taks ki konfigire.",
       "emptyPromotions": "Poko gen pwomosyon.",
@@ -34075,6 +34086,9 @@
       "pickupCodePrompt": "Antre kòd retrè kliyan an pou fini remiz la :"
     },
     "queue": {
+      "readyHint": "Kòmand sa yo pare nan kontwa a.",
+      "preparingHint": "N ap prepare kòmand sa yo.",
+      "title": "Estati kòmand",
       "preparing": "Ap prepare",
       "ready": "Pare kounye a",
       "none": "Poko genyen",
@@ -34083,6 +34097,7 @@
       "soundOn": "Son kòmand pare limen"
     },
     "kiosk": {
+      "orderHere": "Kòmande isit la",
       "touchToStart": "Manyen pou kòmanse kòmand ou",
       "whereEating": "Ki kote w ap manje?",
       "eatIn": "Manje isit",

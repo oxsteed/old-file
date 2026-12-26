@@ -36,6 +36,9 @@ import FoodOrderConfirmation from "./FoodOrderConfirmation";
 import { kioskIdleResetMs } from "../../utils/kioskIdle";
 import CashierPanel from "./CashierPanel";
 import "../../styles/FoodPages.css";
+import "../../styles/FoodExperience.css";
+import "../../styles/FoodDeviceExperience.css";
+import "./DeviceServiceScreens.css";
 
 const CREDIT_DECLINES = new Set([
   "credit_kiosk_disabled", "credit_kiosk_card_required", "credit_kiosk_quote_required",
@@ -59,7 +62,7 @@ function KioskOverlays({ rootRef, offline }) {
   );
 }
 
-export default function FoodKioskPage({ managed = null, preview = false }) {
+export default function FoodKioskPage({ managed = null, preview = false, managedShell = false, managedTenantVisible = false }) {
   const { restaurantId } = useParams();
   const { t } = useTranslation();
   const { t: screenT } = useTranslation("common");
@@ -439,9 +442,10 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
 
   if (creditAttempt || creditReceipt) {
     return (
-      <div className="fd-screen ox-density-kiosk" ref={rootRef}>
+      <div className="fd-screen ox-density-kiosk food-experience food-experience--device fd-kiosk-experience" ref={rootRef}>
         <KioskOverlays rootRef={rootRef} offline={offline} />
         <section className="fd-kiosk-start" aria-live="polite" data-track-private>
+          {!managedTenantVisible && data?.restaurant?.display_name && <TenantIdentity name={data.restaurant.display_name} logoUrl={data.restaurant.logo_url} size="lg" headingLevel={null} />}
           <h1>{f(creditReceipt ? "creditReceipt" : "creditChecking")}</h1>
           {creditReceipt ? (
             <>
@@ -463,6 +467,7 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
             </>
           )}
         </section>
+        {!managedShell && <PoweredByOxSteed className="fd-device-credit" />}
       </div>
     );
   }
@@ -474,6 +479,7 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
       <div ref={rootRef}>
         <KioskOverlays rootRef={rootRef} offline={offline} />
         <CashierPanel
+          restaurant={data?.restaurant}
           restaurantId={restaurantId}
           device={managed.device}
           pickedLocationId={pickedLocationId}
@@ -486,13 +492,13 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
 
   if (step === "offline") {
     return (
-      <div className="fd-kiosk-start" ref={rootRef}>
-        <TenantIdentity
+      <div className="fd-kiosk-start food-experience food-experience--device fd-kiosk-experience" ref={rootRef}>
+        {!managedTenantVisible && <TenantIdentity
           name={data?.restaurant?.display_name}
           logoUrl={data?.restaurant?.logo_url}
           accentHex={data?.restaurant?.brand_accent_hex}
           size="xl"
-        />
+        />}
         <p>{f("offlineSaved")}</p>
         {
           <p>
@@ -506,6 +512,7 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
         >
           {t("food.kiosk.startOver")}
         </button>
+        {!managedShell && <PoweredByOxSteed className="fd-device-credit" />}
         <KioskOverlays rootRef={rootRef} offline={offline} />
       </div>
     );
@@ -513,7 +520,7 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
 
   if (!data?.restaurant) {
     return (
-      <div className="fd-kiosk-start" ref={rootRef}>
+      <div className="fd-kiosk-start food-experience food-experience--device fd-kiosk-experience" ref={rootRef}>
         <p>{t("food.common.loading")}</p>
         <KioskOverlays rootRef={rootRef} offline={offline} />
       </div>
@@ -522,14 +529,15 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
 
   if (orderingPaused && step !== "done")
     return (
-      <div className="fd-kiosk-start" ref={rootRef}>
-        <TenantIdentity
+      <div className="fd-kiosk-start food-experience food-experience--device fd-kiosk-experience" ref={rootRef}>
+        {!managedTenantVisible && <TenantIdentity
           name={data?.restaurant?.display_name}
           logoUrl={data?.restaurant?.logo_url}
           accentHex={data?.restaurant?.brand_accent_hex}
           size="xl"
-        />
+        />}
         <p role="status">{t("food.ownerHome.paused")}</p>
+        {!managedShell && <PoweredByOxSteed className="fd-device-credit" />}
         <KioskOverlays rootRef={rootRef} offline={offline} />
       </div>
     );
@@ -537,26 +545,19 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
   if (step === "start") {
     return (
       <div
-        className="fd-kiosk-start"
+        className="fd-kiosk-start food-experience food-experience--device fd-kiosk-experience"
         ref={rootRef}
-        onClick={() => setStep("mode")}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (["Enter", " "].includes(e.key)) {
-            e.preventDefault();
-            setStep("mode");
-          }
-        }} data-track="ui.e23c624842.2"
       >
-        <TenantIdentity
+        {!managedTenantVisible && <TenantIdentity
           name={data.restaurant.display_name}
           logoUrl={data.restaurant.logo_url}
           accentHex={data.restaurant.brand_accent_hex}
           size="xl"
-        />
-        <p>{t("food.kiosk.touchToStart")}</p>
-        <PoweredByOxSteed />
+        />}
+        <button type="button" className="fd-btn fd-kiosk-start-button" onClick={() => setStep("mode")} data-track="ui.e23c624842.2">
+          {t("food.kiosk.touchToStart")}
+        </button>
+        {!managedShell && <PoweredByOxSteed className="fd-device-credit" />}
         {managed?.device && (
           <button
             type="button"
@@ -577,16 +578,16 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
 
   if (step === "mode") {
     return (
-      <div className="fd-screen ox-density-kiosk" ref={rootRef}>
+      <div className="fd-screen ox-density-kiosk food-experience food-experience--device fd-kiosk-experience" ref={rootRef}>
         <KioskOverlays rootRef={rootRef} offline={offline} />
-        <div className="fd-screen-header">
-          <TenantIdentity
+        <div className="fd-screen-header food-device-masthead">
+          {!managedTenantVisible && <TenantIdentity
             name={data?.restaurant?.display_name}
             logoUrl={data?.restaurant?.logo_url}
             accentHex={data?.restaurant?.brand_accent_hex}
             size="sm"
             headingLevel={null}
-          />
+          />}
           <h1 className="fd-screen-title">{t("food.kiosk.whereEating")}</h1>
           <button
             type="button"
@@ -596,7 +597,7 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
             {t("food.kiosk.startOver")}
           </button>
         </div>
-        <div className="fd-row" style={{ gap: "1rem", marginTop: "4rem" }}>
+        <div className="fd-kiosk-mode-options">
           <button
             type="button"
             className={`fd-kiosk-choice${fulfillment === "dine_in" ? " fd-selected" : ""}`}
@@ -618,6 +619,7 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
             🥡 {t("food.kiosk.takeOut")}
           </button>
         </div>
+        {!managedShell && <PoweredByOxSteed className="fd-device-credit" />}
       </div>
     );
   }
@@ -631,6 +633,8 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
           trackingToken={trackingToken}
           currency={currency}
           variant="kiosk"
+          managedShell={managedShell}
+          managedTenantVisible={managedTenantVisible}
           onDismiss={resetAll}
           dismissLabel={t("food.kiosk.startOver")}
         />
@@ -640,15 +644,17 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
   }
 
   return (
-    <div className="fd-screen ox-density-kiosk" ref={rootRef}>
+    <div className="fd-screen ox-density-kiosk food-experience food-experience--device fd-kiosk-experience" ref={rootRef}>
       <KioskOverlays rootRef={rootRef} offline={offline} />
-      <div className="fd-screen-header">
-        <TenantIdentity
+      <div className="fd-screen-header food-device-masthead">
+        {!managedTenantVisible && <TenantIdentity
           name={data.restaurant.display_name}
           logoUrl={data.restaurant.logo_url}
           accentHex={data.restaurant.brand_accent_hex}
-          size="sm"
-        />
+          size="lg"
+          workspaceLabel={t("food.kiosk.orderHere")}
+        />}
+        {managedTenantVisible && <h2 className="fd-screen-title">{t("food.kiosk.orderHere")}</h2>}
         <span className="fd-row">
           {managed?.device && (
             <button
@@ -674,41 +680,37 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
         {creditError && <p role="alert">{f(creditError.key, creditError.args)}</p>}
         {step === "menu" && (
           <>
-            {sections.map((section) => (
-              <section key={section.id}>
-                <h2
-                  className="fd-kds-col-title"
-                  style={{ marginTop: "1.2rem" }}
-                >
+            {sections.length > 1 && (
+              <nav className="fd-kiosk-categories" aria-label={t("food.restaurant.tabs.menu")}>
+                {sections.map((section, index) => <button type="button" key={section.id} onClick={() => document.getElementById(`kiosk-category-${index}`)?.scrollIntoView({ block: "start", behavior: "auto" })} data-track="food_kiosk_category_jump">{section.name}</button>)}
+              </nav>
+            )}
+            {sections.map((section, index) => (
+              <section key={section.id} className="fd-kiosk-category" id={`kiosk-category-${index}`}>
+                <h2 className="fd-kds-col-title">
                   {section.name}
                 </h2>
                 <div className="fd-kiosk-itemgrid">
                   {(section.items || [])
                     .filter((item) => item.is_available)
                     .map((item) => (
-                      <div
+                      <button
+                        type="button"
                         key={item.id}
                         className="fd-kiosk-item"
                         onClick={() => setActiveItem(item)}
-                        role="button"
-                        tabIndex={0}
-                        onKeyDown={(e) => {
-                          if (["Enter", " "].includes(e.key)) {
-                            e.preventDefault();
-                            setActiveItem(item);
-                          }
-                        }} data-track="ui.e23c624842.7"
+                        data-track="ui.e23c624842.7"
                       >
-                        <h4>{item.name}</h4>
-                        <strong style={{ color: "var(--primary-color)" }}>
-                          {formatFoodMoney(item.price_cents, currency)}
-                        </strong>
-                      </div>
+                        <span className="fd-kiosk-item-photo">
+                          {item.image_url ? <img src={item.image_url} alt="" loading="lazy" /> : <span aria-hidden="true">🍽</span>}
+                        </span>
+                        <span className="fd-kiosk-item-info"><strong>{item.name}</strong><bdi>{formatFoodMoney(item.price_cents, currency)}</bdi></span>
+                      </button>
                     ))}
                 </div>
               </section>
             ))}
-            {sections.length === 0 && (
+            {!sections.some((section) => (section.items || []).some((item) => item.is_available)) && (
               <p className="fd-kds-meta">{t("food.restaurant.noMenu")}</p>
             )}
           </>
@@ -857,10 +859,10 @@ export default function FoodKioskPage({ managed = null, preview = false }) {
         />
       )}
 
-      <PoweredByOxSteed />
+      {!managedShell && <PoweredByOxSteed className="fd-device-credit" />}
 
       {step === "menu" && cart.length > 0 && (
-        <div className="fd-cartbar">
+        <div className="fd-cartbar fd-kiosk-cart-dock">
           <span>
             {t("food.order.itemsInCart", {
               n: cart.reduce((s, l) => s + l.quantity, 0),

@@ -1,0 +1,154 @@
+/* Counter and cashier surfaces: tenant identity above the working ticket.
+   Keep financial actions, permission gates and device routes intact. */
+.food-experience.fd-pos-workspace {
+  min-width:0; min-height:100dvh; background:var(--food-bg); color:var(--food-ink);
+}
+.food-experience .fd-pos-shell { min-height:calc(100dvh - 40px); display:flex; flex-direction:column; }
+.food-experience .fd-pos-header { display:grid; gap:0; padding:0; background:var(--food-surface); color:var(--food-ink); border-color:var(--food-border); }
+.fd-pos-identity-row,.fd-pos-order-controls {
+  display:flex; align-items:center; flex-wrap:wrap; gap:16px; min-width:0; padding:16px clamp(12px,2vw,28px);
+}
+.fd-pos-identity-row { border-block-end:1px solid var(--food-border); }
+.fd-pos-identity-row .ti-identity { flex:0 1 auto; min-width:0; }
+.fd-pos-identity-row .ti-name { font-size:clamp(1.3rem,2vw,1.85rem); color:var(--food-ink); }
+.fd-pos-identity-row .ti-workspace { color:var(--food-muted); }
+.fd-pos-freshness { display:flex; align-items:center; flex-wrap:wrap; gap:12px; color:var(--food-muted); font-size:13px; }
+.fd-pos-network,.fd-pos-shift-state {
+  display:inline-flex; align-items:center; gap:8px; padding:8px 12px; border-radius:8px;
+  background:var(--device-ok-bg,#e6f6ed); color:var(--device-ok-fg,#166534); font-weight:650; font-size:13px;
+}
+.fd-pos-network>span { width:10px; height:10px; border-radius:50%; background:currentColor; flex:none; }
+.fd-pos-network--warn,.fd-pos-shift-state--unknown { background:var(--device-warn-bg,#fff2d4); color:var(--device-warn-fg,#854d0e); }
+.fd-pos-shift-state small { display:block; font-weight:500; font-size:12px; margin-top:2px; }
+.food-experience .fd-pos-header-meta.fd-pos-session-row { flex-wrap:wrap; gap:10px; margin-inline-start:auto; }
+.fd-pos-staff-session { display:flex; align-items:center; flex-wrap:wrap; gap:8px; font-size:13px; color:var(--food-ink); }
+.fd-pos-staff-session > span { font-weight:700; }
+.food-experience .fd-pos-identity-row .fd-btn-sm { font-size:14px!important; padding:10px 14px!important; }
+.fd-pos-order-controls h2,.fd-pos-menu-content h2,.fd-pos-ticket-head h2 {
+  font-family:var(--food-display); font-size:clamp(1.35rem,2.3vw,2rem); line-height:1.1; color:var(--food-ink); margin:0; font-weight:750;
+}
+.food-experience .fd-pos-fulfillment { gap:8px; }
+.food-experience .fd-pos-ftype,.food-experience .fd-pos-cat {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px; font:inherit; font-weight:680;
+  min-height:56px; min-width:56px; padding:10px 14px; border:1px solid var(--food-border); border-radius:8px;
+  color:var(--food-ink); background:var(--food-surface); touch-action:manipulation;
+}
+.food-experience .fd-pos-ftype.fd-active { background:var(--food-action); border-color:var(--food-action); color:var(--food-on-action); }
+.food-experience .fd-pos-cat.fd-active { background:var(--food-accent-bg); border-color:var(--food-brand); color:var(--food-accent-text); }
+.fd-pos-order-fields { display:flex; align-items:flex-end; flex-wrap:wrap; gap:10px; min-width:0; flex:1 1 310px; }
+.fd-pos-order-fields label { display:grid; gap:5px; flex:1 1 100px; min-width:0; color:var(--food-muted); font-size:13px; font-weight:600; }
+.food-experience .fd-pos-meta-input { width:100%; min-width:0; min-height:56px; padding:10px; font:inherit; font-size:16px;
+  border:1px solid var(--food-border); border-radius:8px; color:var(--food-ink); background:var(--food-surface); }
+.food-experience .fd-pos-body { display:grid; grid-template-columns:minmax(0,1fr) minmax(355px,38%); align-items:start; flex:1; overflow:visible; gap:16px; padding:16px; min-width:0; }
+.food-experience .fd-pos-menu { display:grid; grid-template-columns:minmax(100px,170px) minmax(0,1fr); align-items:start; gap:12px; overflow:visible; border:0; min-width:0; }
+.food-experience .fd-pos-cat-rail { display:flex; flex-direction:column; gap:8px; padding:0; border:0; background:transparent; overflow:visible; }
+.food-experience .fd-pos-cat { justify-content:flex-start; min-height:72px; white-space:normal; overflow-wrap:anywhere; text-align:start; }
+.fd-pos-menu-content { min-width:0; }
+.fd-pos-menu-content h2 { margin:8px 0 18px; }
+.food-experience .fd-pos-items { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr)); gap:12px; padding:0; overflow:visible; }
+.food-experience .fd-pos-items > .fd-empty { grid-column:1/-1; }
+.food-experience .fd-pos-item-wrap { min-width:0; gap:5px; }
+.food-experience .fd-pos-item {
+  width:100%; min-height:136px; flex:1 1 auto; background:var(--food-surface); color:var(--food-ink);
+  border-color:var(--food-border); border-radius:10px; overflow:hidden; padding:6px; text-align:start;
+}
+.food-experience .fd-pos-item:hover { transform:none; border-color:var(--food-brand); }
+.food-experience .fd-pos-item-img,.fd-pos-item-placeholder { display:grid; place-items:center; width:100%; aspect-ratio:1.14; object-fit:cover; border-radius:7px; background:var(--food-accent-bg); color:var(--food-accent-text); }
+.food-experience .fd-pos-item-name { font-size:clamp(.95rem,1.25vw,1.2rem); color:var(--food-ink); padding:8px 5px 3px; overflow-wrap:anywhere; }
+.food-experience .fd-pos-item .fd-price { color:var(--food-ink); font-weight:700; font-size:clamp(.95rem,1.2vw,1.1rem); padding:3px 5px 8px; }
+.food-experience .fd-pos-item.fd-unavailable { opacity:1; background:color-mix(in srgb,var(--food-surface) 85%,var(--food-muted)); }
+.food-experience .fd-pos-item.fd-unavailable .fd-pos-item-img { opacity:.55; }
+.food-experience .fd-pos-item-unavail { color:var(--food-muted); background:var(--food-surface); padding:5px 9px; border-radius:6px; font-weight:650; margin:0 4px 6px; }
+.food-experience .fd-pos-86 { min-height:56px; border:1px solid var(--food-border); color:var(--food-muted); font:inherit; font-size:13px; font-weight:650; border-radius:8px; background:var(--food-surface); }
+.food-experience .fd-pos-ticket { display:flex; flex-direction:column; min-width:0; border:1px solid var(--food-border); background:var(--food-surface); border-radius:12px; overflow:visible; }
+.food-experience .fd-pos-ticket-head { display:flex; align-items:flex-start; flex-wrap:wrap; gap:8px; padding:16px; border-color:var(--food-border); }
+.fd-pos-ticket-scope { display:block; color:var(--food-muted); font-size:13px; font-weight:500; margin-top:6px; overflow-wrap:anywhere; }
+.food-experience .fd-pos-clear { display:flex; gap:5px; align-items:center; justify-content:center; color:var(--device-danger-fg,#991b1b); font:inherit; padding:8px 10px; border-radius:8px; border:1px solid var(--food-border); background:var(--food-surface); min-height:56px; }
+.food-experience .fd-pos-ticket-empty { padding:32px 14px; min-height:180px; color:var(--food-muted); font-size:16px; text-align:center; }
+.food-experience .fd-pos-lines { padding:0 14px; overflow:visible; }
+.food-experience .fd-pos-line { display:grid; grid-template-columns:minmax(0,1fr) minmax(82px,auto); gap:10px; padding:14px 2px; border-color:var(--food-border); align-items:center; }
+.food-experience .fd-pos-line-name { font-size:17px; color:var(--food-ink); overflow-wrap:anywhere; grid-column:1; grid-row:1; }
+.food-experience .fd-pos-line > .fd-price { grid-column:2; grid-row:1; text-align:end; font-size:16px; color:var(--food-ink); font-weight:700; }
+.food-experience .fd-pos-line-qty { grid-column:1/-1; display:flex; gap:8px; align-items:center; font-size:18px; }
+.food-experience :is(.fd-pos-line-course,.fd-pos-line-seat) { display:block; min-width:0; }
+.food-experience :is(.fd-pos-line-course,.fd-pos-line-seat) select { width:100%; min-height:56px; font-size:16px; border:1px solid var(--food-border); border-radius:8px; background:var(--food-surface); color:var(--food-ink); padding:8px; }
+.food-experience :is(.fd-pos-line-qty,.fd-pos-modal) .fd-qty-btn,.food-experience .fd-pos-line-qty button { min-height:56px; min-width:56px; width:56px; border:1px solid var(--food-border); color:var(--food-ink); background:var(--food-surface); border-radius:8px; font-size:24px; }
+.food-experience .fd-pos-line-mods,.food-experience .fd-pos-line-note { color:var(--food-muted); font-size:13px; font-weight:500; margin-top:5px; }
+.food-experience .fd-pos-ticket-foot { padding:16px; border-color:var(--food-border); }
+.food-experience .fd-pos-ticket-foot .fd-total-row { font-size:20px; color:var(--food-ink); font-weight:700; margin-bottom:16px; }
+.food-experience .fd-pos-ticket-foot .fd-total-row span:last-child { font-size:clamp(21px,2.5vw,30px); }
+.food-experience .fd-pos-actions { flex-direction:row; flex-wrap:wrap; gap:10px; }
+.food-experience .fd-pos-actions button { flex:1 1 140px; min-height:64px; padding:12px; font-size:16px; }
+.fd-pos-mobile-ticket { display:none; }
+.fd-pos-workspace > .ti-powered-by { justify-content:flex-end; padding:10px 18px; margin:0; color:var(--food-muted); }
+.fd-pos-workspace .fd-modal-overlay,.fd-cashier-workspace .fd-modal-overlay { z-index:1100; }
+.fd-pos-workspace .fd-modal,.fd-cashier-workspace .fd-modal { max-height:calc(var(--pwa-viewport-height,100dvh) - 24px); overflow:auto; overscroll-behavior:contain; background:var(--food-surface); color:var(--food-ink); border:1px solid var(--food-border); border-radius:12px; }
+.fd-pos-workspace :is(.fd-pos-modal,.fd-pos-pay-modal) > div { background:var(--food-surface); color:var(--food-ink); }
+.fd-pos-workspace .fd-pos-pay-total { color:var(--food-ink); font-size:2rem; font-weight:750; }
+.fd-pos-workspace .fd-pos-pay-methods { display:flex; flex-wrap:wrap; }
+.fd-pos-workspace .fd-pos-pay-method { flex:1 1 100px; min-height:56px; color:var(--food-ink); background:var(--food-surface); border-color:var(--food-border); border-radius:8px; }
+.fd-pos-workspace .fd-pos-pay-method.fd-active { color:var(--food-accent-text); background:var(--food-accent-bg); border-color:var(--food-brand); }
+.fd-pos-workspace :is(.fd-modoption,.fd-modal-input,.fd-field input,.fd-field select),.fd-cashier-workspace :is(.fd-field input,.fd-field select) { min-height:56px; font-size:16px; }
+.fd-pos-workspace .fd-modoption { display:flex; align-items:center; gap:10px; padding:8px; }
+.fd-pos-workspace .fd-pos-pay-hint { color:var(--food-muted); }
+.fd-pos-workspace .fd-pos-modal-actions,.fd-cashier-workspace .fd-pos-modal-actions { position:sticky; bottom:0; background:var(--food-surface); gap:10px; padding-block:10px; flex-wrap:wrap; }
+.fd-pos-workspace .fd-pos-modal-actions button,.fd-cashier-workspace .fd-pos-modal-actions button { flex:1 1 110px; }
+.food-experience.fd-cashier-workspace { min-height:100dvh; background:var(--food-bg); color:var(--food-ink); padding:clamp(16px,3vw,32px); }
+.fd-cashier-workspace .fd-cashier-panel { max-width:1240px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.fd-cashier-workspace .fd-screen-header { grid-column:1/-1; justify-content:space-between; margin:0; }
+.fd-cashier-workspace .ti-name { color:var(--food-ink); }
+.fd-cashier-workspace .fd-cashier-section { min-width:0; margin:0; background:var(--food-surface); border:1px solid var(--food-border); border-radius:12px; padding:18px; }
+.fd-cashier-workspace .fd-cashier-section:has(#fd-cashier-reconciliation),.fd-cashier-workspace .fd-cashier-section:has(#fd-cashier-lookup) { grid-column:1/-1; }
+.fd-cashier-workspace .fd-cashier-section h3 { font-size:1.12rem; color:var(--food-ink); }
+.fd-cashier-workspace .fd-cashier-note { color:var(--food-muted); line-height:1.5; }
+.fd-cashier-workspace .fd-cashier-list li { border-color:var(--food-border); padding:12px 0; gap:12px; }
+.fd-cashier-workspace .fd-cashier-list strong { overflow-wrap:anywhere; }
+.fd-cashier-workspace .fd-cashier-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.fd-cashier-workspace .fd-cashier-metrics p { border:1px solid var(--food-border); border-radius:8px; padding:12px; margin:0; line-height:1.4; }
+.food-experience .fd-pos-offline-review,.food-experience .fd-pos-printer { min-width:0; background:var(--food-surface); border:1px solid var(--food-border); border-radius:12px; }
+.food-experience .fd-pos-offline-review { padding:16px; }
+.food-experience .fd-pos-offline-review .fd-list { display:grid; gap:12px; padding:0; }
+.food-experience .fd-pos-offline-review .fd-card { display:grid; gap:12px; padding:14px; }
+.food-experience .fd-pos-offline-review .fd-card label { display:grid; gap:4px; }
+.food-experience .fd-pos-review-error { display:flex; gap:10px; align-items:center; flex-wrap:wrap; background:var(--food-accent-bg); color:var(--food-accent-text); padding:12px; border-radius:8px; margin:8px 0; }
+.food-experience .fd-pos-printer .fd-settings-card-body { display:grid; gap:14px; }
+.food-experience .fd-pos-printer .fd-settings-switch-row { padding:10px 0; border-bottom:1px solid var(--food-border); }
+.food-experience .fd-pos-printer .fd-switch { min-width:56px; min-height:44px; }
+@media(max-width:1100px) {
+  .food-experience .fd-pos-menu { grid-template-columns:1fr; }
+  .food-experience .fd-pos-cat-rail { flex-direction:row; overflow-x:auto; padding-block:3px; }
+  .food-experience .fd-pos-cat { min-height:56px; white-space:nowrap; }
+  .food-experience .fd-pos-items { grid-template-columns:repeat(auto-fill,minmax(min(100%,135px),1fr)); }
+}
+@media(max-width:800px) {
+  .food-experience .fd-pos-body { grid-template-columns:1fr; padding:12px 12px 86px; }
+  .food-experience .fd-pos-ticket { display:flex; scroll-margin-block-start:12px; }
+  .fd-pos-mobile-ticket { display:flex; align-items:center; gap:10px; position:fixed; z-index:70; bottom:max(8px,env(safe-area-inset-bottom)); inset-inline:12px; min-height:56px; border:1px solid var(--food-border); background:var(--food-ink); color:var(--food-bg); padding:12px 16px; font:inherit; font-size:16px; font-weight:700; border-radius:8px; }
+  .fd-pos-mobile-ticket strong { margin-inline-start:auto; }
+  .food-experience .fd-pos-header-meta.fd-pos-session-row { margin-inline-start:0; }
+  .fd-pos-identity-row,.fd-pos-order-controls { gap:10px; padding:12px; }
+  .fd-pos-order-controls h2 { flex-basis:100%; }
+  .fd-pos-workspace > .ti-powered-by { padding-bottom:80px; }
+  .fd-cashier-workspace .fd-cashier-panel { grid-template-columns:1fr; }
+  .fd-cashier-workspace .fd-cashier-section { padding:14px; }
+}
+@media(max-width:390px) {
+  .food-experience .fd-pos-items { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .food-experience .fd-pos-ftype { padding-inline:10px; font-size:14px; }
+  .fd-pos-order-fields label { flex-basis:calc(50% - 10px); }
+  .fd-pos-workspace .fd-pos-modal-actions { margin-top:6px; }
+}
+html.dark .food-experience.fd-pos-workspace :is(.fd-pos-header,.fd-pos-cat-rail,.fd-pos-ticket,.fd-pos-item,.fd-pos-meta-input,.fd-pos-ftype:not(.fd-active),.fd-pos-cat:not(.fd-active)) {
+  background:var(--food-surface); color:var(--food-ink); border-color:var(--food-border);
+}
+html.dark .food-experience.fd-pos-workspace .fd-pos-cat-rail { background:transparent; }
+html.dark .food-experience.fd-pos-workspace .fd-pos-item.fd-unavailable { background:color-mix(in srgb,var(--food-surface) 90%,var(--food-muted)); }
+html.dark .food-experience.fd-pos-workspace :is(.fd-pos-item-name,.fd-pos-line-name,.fd-pos-ticket-head) { color:var(--food-ink); }
+html.dark .food-experience.fd-pos-workspace .fd-pos-cat.fd-active { background:var(--food-accent-bg); color:var(--food-accent-text); }
+html.dark .food-experience.fd-pos-workspace .fd-pos-86 { background:var(--food-surface); color:var(--food-muted); border-color:var(--food-border); }
+@media(max-width:800px){
+  .food-experience .fd-pos-header-meta.fd-pos-session-row { flex:1 1 100%; width:100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .fd-pos-session-row > :is(button,a,.fd-pos-shift-state) { min-width:0; min-height:56px; justify-content:center; text-align:center; overflow-wrap:anywhere; }
+  .fd-pos-session-row > :is(.fd-pos-staff-session,[role=alert]) { grid-column:1/-1; }
+  .fd-pos-session-row .fd-pos-shift-state { font-size:12px; padding-inline:8px; }
+}

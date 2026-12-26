@@ -32618,6 +32618,17 @@
     "changeCountry": "Changer de pays"
   },
   "food": {
+    "posDevice": {
+      "customTable": "Nom de table personnalisé",
+      "moreQty": "Augmenter la quantité de {{name}}",
+      "lessQty": "Diminuer la quantité de {{name}}",
+      "shiftSince": "Depuis {{time}}",
+      "updated": "Menu mis à jour à {{time}}",
+      "degraded": "Attention requise",
+      "offline": "Hors connexion",
+      "connected": "Réseau disponible",
+      "activeTicket": "Commande active"
+    },
     "catalog": {
       "emptyTaxRules": "Aucune règle fiscale n’a été configurée.",
       "emptyPromotions": "Aucune promotion pour le moment.",
@@ -34075,6 +34086,9 @@
       "pickupCodePrompt": "Entrez le code de retrait du client pour terminer la remise :"
     },
     "queue": {
+      "readyHint": "Ces commandes sont prêtes au comptoir.",
+      "preparingHint": "Nous préparons ces commandes.",
+      "title": "État de la commande",
       "preparing": "En préparation",
       "ready": "Prêtes",
       "none": "Aucune pour l'instant",
@@ -34083,6 +34097,7 @@
       "soundOn": "Son prêt activé"
     },
     "kiosk": {
+      "orderHere": "Commandez ici",
       "touchToStart": "Touchez pour commencer votre commande",
       "whereEating": "Où allez-vous manger ?",
       "eatIn": "Sur place",

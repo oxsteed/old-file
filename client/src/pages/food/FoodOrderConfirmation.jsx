@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { formatFoodMoney, submitFoodOrderReview } from '../../api/food';
 import '../../styles/FoodExperience.css';
+import '../../styles/FoodDeviceExperience.css';
 import '../FoodOrderJourney.css';
 import { FOOD_STATUS_KEYS } from './foodShared';
 import TenantIdentity, { PoweredByOxSteed } from '../../components/TenantIdentity';
@@ -15,6 +16,8 @@ export default function FoodOrderConfirmation({
   trackingToken,
   currency = 'USD',
   variant = 'page',
+  managedShell = false,
+  managedTenantVisible = false,
   onDismiss,
   dismissLabel,
   children,
@@ -62,7 +65,7 @@ export default function FoodOrderConfirmation({
 
   const content = (
     <>
-      {(order.restaurant_name || order.restaurant_logo_url) && (
+      {!managedTenantVisible && (order.restaurant_name || order.restaurant_logo_url) && (
         <TenantIdentity
           name={order.restaurant_name}
           logoUrl={order.restaurant_logo_url}
@@ -107,6 +110,7 @@ export default function FoodOrderConfirmation({
                 type="button"
                 className={`fd-star-btn${star <= rating ? ' fd-star-on' : ''}`}
                 onClick={() => setRating(star)}
+                aria-label={t('starRating.ariaLabel', { rating: star, max: 5 })}
                 aria-pressed={star <= rating} data-track="ui.bd869f102b.1"
               >
                 ★
@@ -117,6 +121,7 @@ export default function FoodOrderConfirmation({
             className="fd-review-text"
             value={body}
             onChange={(e) => setBody(e.target.value)}
+            aria-label={t('food.order.reviewOptional')}
             placeholder={t('food.order.reviewOptional')}
             maxLength={500}
             rows={3}
@@ -134,7 +139,7 @@ export default function FoodOrderConfirmation({
 
       {children}
 
-      <PoweredByOxSteed />
+      {!managedShell && <PoweredByOxSteed />}
 
       {onDismiss && (
         <p style={{ fontSize: '0.95rem', color: '#94a3b8', marginTop: '1rem' }}>
@@ -150,15 +155,8 @@ export default function FoodOrderConfirmation({
     return (
       <div
         className={wrapperClass}
-        onClick={showReview ? undefined : onDismiss}
-        role={showReview ? undefined : 'button'}
-        tabIndex={showReview ? undefined : 0}
-        onKeyDown={showReview ? undefined : (e) => e.key === 'Enter' && onDismiss?.()}
       >
         {content}
-        {!showReview && (
-          <p style={{ fontSize: '0.95rem', color: '#94a3b8' }}>{t('food.kiosk.tapForNext')}</p>
-        )}
       </div>
     );
   }

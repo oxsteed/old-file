@@ -136,6 +136,7 @@ The counts below are inventory assignments, not estimates of independent pages o
 
 **Reference design 10.** High-stakes: layout improvements only until each separately reviewed money logic change is approved.
 
+- Existing merchant promotion and POS-discount fixed-value inputs still assume two decimal places, and the legacy promotion display defaults to USD. Treat this as a separately reviewed money-formatting and minor-unit correctness issue, with USD, JPY and KWD synthetic fixtures before altering conversion or posting behavior. Phase 2 only changed presentation and read/error states.
 - Merchant finance: restaurant/currency scope; distinguish wallet available, reserve, holds, settlement and bank/payout state. Owner-only bank/topup setup and payout management remain role gated; manager read/draft as permitted; credit.manage gates specific operations.
 - Customer restaurant credit vs platform credit vs partner wallet: separate balances, eligibility, restricted funds, holds, terms, account and currency; no aggregation across currencies. Restaurant reconciliation scope and accounting exports differ from wallet audit.
 - Payroll: owner/manager permissions and brand/store scope; staff own pay/tips separately presented. Preserve exact pay-run statuses, disbursement, dual approval and idempotency where used.

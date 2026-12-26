@@ -6,6 +6,7 @@ import { useParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
+import { Inbox, ChefHat, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import {
   dropDisplayPairing,
   getRestaurantKitchenFeed,
@@ -33,6 +34,9 @@ import { useWakeLock } from '../../hooks/useWakeLock';
 import { detectDisplayStandalone } from '../../utils/displayInstall';
 import { useDisplayPoller } from '../../hooks/useDisplayPoller';
 import '../../styles/FoodPages.css';
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodDeviceExperience.css';
+import './DeviceServiceScreens.css';
 
 const POLL_MS = 5000;
 const FINISHED_ITEM_STATES = new Set(['ready', 'bumped', 'cancelled']);
@@ -66,11 +70,12 @@ function isNetworkError(error) {
 export default function FoodKitchenPage() {
   const { restaurantId } = useParams();
   const { user } = useAuth();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [orders, setOrders] = useState([]);
   const [tenant, setTenant] = useState(null);
   const [workflow, setWorkflow] = useState({ requireQualityCheck: true, handoffDisplaySeconds: 15 });
   const [error, setError] = useState(false);
+  const [lastFeedAt, setLastFeedAt] = useState(null);
   const [online, setOnline] = useState(navigator.onLine);
   const [busy, setBusy] = useState(new Set());
   const [pendingOffline, setPendingOffline] = useState(() => pendingKitchenActionCount(restaurantId));
@@ -119,6 +124,7 @@ export default function FoodKitchenPage() {
     return getRestaurantKitchenFeed(restaurantId)
       .then((data) => {
         setOrders(data?.orders || []);
+        setLastFeedAt(Date.now());
         if (data?.restaurant) setTenant(data.restaurant);
         setWorkflow(data?.workflow || { requireQualityCheck: true, handoffDisplaySeconds: 15 });
         setError(false);
@@ -308,10 +314,10 @@ export default function FoodKitchenPage() {
   };
 
   const columns = [
-    { key: 'new', title: t('food.kds.new'), match: (o) => ['received', 'accepted'].includes(o.status) },
-    { key: 'preparing', title: t('food.kds.preparing'), match: (o) => o.status === 'preparing' && o.kitchen_stage !== 'quality_check' },
-    { key: 'quality', title: t('food.kds.qualityCheck'), match: (o) => o.status === 'preparing' && o.kitchen_stage === 'quality_check' },
-    { key: 'ready', title: t('food.kds.ready'), match: (o) => o.status === 'ready' },
+    { key: 'new', icon: Inbox, title: t('food.kds.new'), match: (o) => ['received', 'accepted'].includes(o.status) },
+    { key: 'preparing', icon: ChefHat, title: t('food.kds.preparing'), match: (o) => o.status === 'preparing' && o.kitchen_stage !== 'quality_check' },
+    { key: 'quality', icon: ShieldCheck, title: t('food.kds.qualityCheck'), match: (o) => o.status === 'preparing' && o.kitchen_stage === 'quality_check' },
+    { key: 'ready', icon: CheckCircle2, title: t('food.kds.ready'), match: (o) => o.status === 'ready' },
   ];
 
   // Keyboard ticket controls (427): J/K move between visible tickets in
@@ -354,7 +360,7 @@ export default function FoodKitchenPage() {
     const onKeyDown = (event) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const tag = event.target?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || event.target?.isContentEditable) return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || event.target?.isContentEditable || event.target?.closest?.('button, a, summary')) return;
       const key = event.key;
       if (key !== 'j' && key !== 'J' && key !== 'k' && key !== 'K' && key !== 'Enter' && key !== 'r' && key !== 'R') return;
       const list = visibleOrdersRef.current;
@@ -379,17 +385,18 @@ export default function FoodKitchenPage() {
   }, []);
 
   return (
-    <div className={`fd-screen ox-density-kiosk${a11y.largeText ? ' fd-kds-large-text' : ''}${a11y.reducedMotion ? ' fd-kds-reduced-motion' : ''}`} ref={rootRef}>
+    <div className={`fd-screen ox-density-kiosk food-experience food-experience--device food-device-highcontrast fd-kds-experience${a11y.largeText ? ' fd-kds-large-text' : ''}${a11y.reducedMotion ? ' fd-kds-reduced-motion' : ''}`} ref={rootRef}>
       <DisplayOfflineBanner offline={feedOffline || error} />
-      <div className="fd-screen-header">
+      <div className="fd-screen-header food-device-masthead">
         <TenantIdentity
           name={tenant?.display_name}
           logoUrl={tenant?.logo_url}
           workspaceLabel={t('tenantIdentity.kitchen')}
-          size="sm"
+          size="lg"
         />
-        <span className="fd-row" style={{ gap: '0.6rem', alignItems: 'center' }}>
-          <FoodConnBadge ok={online && !error} />
+        <span className="fd-kds-live">
+          {lastFeedAt ? <FoodConnBadge ok={online && !error && !feedOffline} okLabel={t('food.merchantHome.shell.online')} badLabel={t('food.kds.reconnecting')} /> : <span role="status">{error ? t('food.kds.reconnecting') : t('food.common.loading')}</span>}
+          {lastFeedAt && <span className="fd-kds-meta">{t('food.merchantHome.asOf', { time: new Date(lastFeedAt).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' }) })}</span>}
           <span className="fd-kds-meta">{t('food.kds.explicitHint')}</span>
         </span>
         <div className="fd-kds-a11y" role="group" aria-label={t('food.kds.a11y.title')}>
@@ -409,8 +416,8 @@ export default function FoodKitchenPage() {
         {columns.map((column) => {
           const list = orders.filter(column.match);
           return (
-            <section key={column.key} className="fd-kds-col">
-              <h2 className="fd-kds-col-title">{column.title} ({list.length})</h2>
+            <section key={column.key} className="fd-kds-col" data-stage={column.key}>
+              <h2 className="fd-kds-col-title"><column.icon size={26} aria-hidden="true" /><span>{column.title}</span><span className="fd-kds-column-count">{lastFeedAt ? list.length : '—'}</span></h2>
               {list.map((order) => {
                 const urgency = order.status === 'ready'
                   ? { elapsedMin: null, color: null }
@@ -429,6 +436,7 @@ export default function FoodKitchenPage() {
                     aria-label={`#${order.queue_number} ${column.title}`}
                     onClick={() => setSelectedOrderId(order.id)}
                     onKeyDown={(event) => {
+                      if (event.target !== event.currentTarget) return;
                       if (event.key === ' ') {
                         event.preventDefault();
                         setSelectedOrderId(order.id);
@@ -442,20 +450,23 @@ export default function FoodKitchenPage() {
                         setSelectedOrderId(order.id);
                       }
                     }}
-                    style={urgency.color ? {
-                      borderLeft: `5px solid ${urgency.color}`,
-                      boxShadow: `inset 0 0 0 1px ${urgency.color}55`,
-                    } : undefined} data-track="ui.c0077c088e.16"
+                    data-urgency={urgency.tier || 'ontime'} data-track="ui.c0077c088e.16"
                   >
                     <div className="fd-kds-status-row">
                       <span className="fd-kds-order-status">{column.title}</span>
-                      {urgency.tier !== 'ontime' && (
+                      {urgency.tier && urgency.tier !== 'ontime' && (
                         <span className={`fd-kds-urgency fd-kds-urgency-${urgency.tier}`}>{t(`food.kds.a11y.urgency.${urgency.tier}`)}</span>
                       )}
                     </div>
                     <div className="fd-kds-num">
                       <span>#{order.queue_number}</span>
                       {urgency.elapsedMin != null && <span className="fd-kds-timer">{urgency.elapsedMin}m</span>}
+                    </div>
+                    <div className="fd-kds-meta fd-kds-order-context">
+                      {order.location_name ? `${order.location_name} · ` : ''}
+                      {t(`food.fulfillment.${order.fulfillment_type}`)}
+                      {order.table_label ? ` · ${order.table_label}` : ''}
+                      {' · '}{new Date(order.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </div>
                     <div className="fd-kds-items">
                       {groupItemsByCourse(items).map((group) => {
@@ -541,12 +552,6 @@ export default function FoodKitchenPage() {
                         );
                       })}
                     </div>
-                    <div className="fd-kds-meta">
-                      {order.location_name ? `${order.location_name} · ` : ''}
-                      {t(`food.fulfillment.${order.fulfillment_type}`)}
-                      {order.table_label ? ` · ${order.table_label}` : ''}
-                      {' · '}{new Date(order.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </div>
                     <div className="fd-kds-order-actions">
                       {order.status === 'received' && (
                         <button disabled={orderBusy} onClick={() => performOrderAction(order, 'acknowledge')} data-track="ui.c0077c088e.6">{t('food.kds.acknowledge')}</button>
@@ -583,12 +588,12 @@ export default function FoodKitchenPage() {
                   </article>
                 );
               })}
-              {list.length === 0 && <p className="fd-kds-meta">{t('food.kds.emptyColumn')}</p>}
+              {list.length === 0 && <p className="fd-kds-empty">{lastFeedAt ? t('food.kds.emptyColumn') : t(error ? 'food.kds.reconnecting' : 'food.common.loading')}</p>}
             </section>
           );
         })}
       </div>
-      <PoweredByOxSteed />
+      <PoweredByOxSteed className="fd-device-credit" />
       <DisplayFullscreenToggle targetRef={rootRef} />
       <DisplayInstallPrompt />
       <DisplayPairingCode />

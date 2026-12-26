@@ -5,9 +5,10 @@
 // selected restaurant with online/offline status, last seen, and Refresh /
 // Unpair actions. Talks to /api/restaurant/displays.
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import api from '../../api/axios';
+import './DeviceFleet.css';
 
 // D-3150: translated fallback only; raw server English never renders.
 function apiErr(_err, fallback) {
@@ -15,7 +16,7 @@ function apiErr(_err, fallback) {
 }
 
 function formatLastSeen(t, lastSeen) {
-  if (!lastSeen) return t('displayFleet.neverSeen');
+  if (!lastSeen || !Number.isFinite(new Date(lastSeen).getTime())) return t('displayFleet.neverSeen');
   const diffMs = Date.now() - new Date(lastSeen).getTime();
   if (diffMs < 60 * 1000) return t('displayFleet.justNow');
   const mins = Math.floor(diffMs / (60 * 1000));
@@ -25,6 +26,10 @@ function formatLastSeen(t, lastSeen) {
 export default function DisplayFleetPanel({ t, restaurant }) {
   const [displays, setDisplays] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const scopeRef = useRef(String(restaurant.id));
+  const loadAttempt = useRef(0);
+  scopeRef.current = String(restaurant.id);
   const [code, setCode] = useState('');
   const [label, setLabel] = useState('');
   // Default to the least-privilege role; the owner chooses deliberately at
@@ -35,15 +40,22 @@ export default function DisplayFleetPanel({ t, restaurant }) {
   const [busyId, setBusyId] = useState(null);
 
   const load = useCallback(async () => {
+    const attempt = ++loadAttempt.current;
+    const scope = String(restaurant.id);
     setLoading(true);
+    setLoadError(false);
     try {
       const { data } = await api.get('/restaurant/displays');
+      if (scopeRef.current !== scope || attempt !== loadAttempt.current) return;
       const all = Array.isArray(data?.displays) ? data.displays : [];
       setDisplays(all.filter((d) => Number(d.restaurant_id) === Number(restaurant.id)));
     } catch (err) {
-      toast.error(apiErr(err, t('displayFleet.loadError')));
+      if (scopeRef.current === scope && attempt === loadAttempt.current) {
+        setLoadError(true);
+        toast.error(apiErr(err, t('displayFleet.loadError')));
+      }
     } finally {
-      setLoading(false);
+      if (scopeRef.current === scope && attempt === loadAttempt.current) setLoading(false);
     }
   }, [restaurant.id, t]);
 
@@ -109,13 +121,15 @@ export default function DisplayFleetPanel({ t, restaurant }) {
     }
   };
 
+  const scopedDisplays = displays.filter((display) => String(display.restaurant_id) === String(restaurant.id));
+  const roleLabels = { kiosk: 'roleKiosk', kitchen: 'roleKitchen', queue_board: 'roleQueueBoard' };
   return (
-    <div className="fd-section">
-      <h2>{t('displayFleet.title')}</h2>
+    <div className="fd-section device-fleet">
+      <header className="device-fleet-heading"><h2>{t('displayFleet.title')}</h2><button type="button" className="fd-btn fd-btn-secondary" disabled={loading} onClick={load} data-track="ui.58589c1e2d.5">{t('displayFleet.refreshButton')}</button></header>
       <p className="fd-card-meta">{t('displayFleet.intro')}</p>
 
-      <form onSubmit={pair} style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-end', flexWrap: 'wrap', marginTop: '1rem' }} data-track="ui.58589c1e2d.1">
-        <div className="fd-field" style={{ marginBottom: 0, minWidth: '11rem' }}>
+      <form onSubmit={pair} className="device-fleet-pair" data-track-private data-track="ui.58589c1e2d.1">
+        <div className="fd-field">
           <label htmlFor="display-pair-code">{t('displayFleet.codeLabel')}</label>
           <input
             id="display-pair-code"
@@ -126,10 +140,10 @@ export default function DisplayFleetPanel({ t, restaurant }) {
             maxLength={8}
             autoComplete="off"
             spellCheck={false}
-            style={{ textTransform: 'uppercase', letterSpacing: '0.2em', fontWeight: 700 }}
+            className="device-fleet-code" dir="ltr"
           />
         </div>
-        <div className="fd-field" style={{ marginBottom: 0, minWidth: '11rem', flex: 1 }}>
+        <div className="fd-field">
           <label htmlFor="display-pair-label">{t('displayFleet.nameLabel')}</label>
           <input
             id="display-pair-label"
@@ -141,7 +155,7 @@ export default function DisplayFleetPanel({ t, restaurant }) {
             autoComplete="off"
           />
         </div>
-        <div className="fd-field" style={{ marginBottom: 0, minWidth: '12rem' }}>
+        <div className="fd-field">
           <label htmlFor="display-pair-role">{t('displayFleet.roleLabel')}</label>
           <select
             id="display-pair-role"
@@ -158,38 +172,35 @@ export default function DisplayFleetPanel({ t, restaurant }) {
         </button>
       </form>
 
-      <div style={{ marginTop: '1.5rem' }}>
-        {loading ? (
-          <div className="fd-empty">{t('food.common.loading')}</div>
-        ) : displays.length === 0 ? (
+      <div className="device-fleet-list">
+        {loadError && <div className="device-fleet-error" role="alert">{t('displayFleet.loadError')}</div>}
+        {loading && scopedDisplays.length === 0 ? (
+          <div className="fd-empty" role="status">{t('food.common.loading')}</div>
+        ) : !loadError && scopedDisplays.length === 0 ? (
           <div className="fd-empty">{t('displayFleet.noDisplays')}</div>
-        ) : (
-          <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-            {displays.map((d) => (
-              <li
-                key={d.id}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: '1rem',
-                  padding: '0.75rem 0', borderBottom: '1px solid var(--fd-border, #e5e7eb)',
-                }}
-              >
-                <span
-                  title={d.online ? t('displayFleet.online') : t('displayFleet.offline')}
-                  aria-label={d.online ? t('displayFleet.online') : t('displayFleet.offline')}
-                  role="img"
-                  style={{
-                    width: '0.75rem', height: '0.75rem', borderRadius: '50%',
-                    background: d.online ? '#16a34a' : '#9ca3af', flexShrink: 0,
-                  }}
-                />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 600 }}>{d.label || t('displayFleet.title')}</div>
-                  <div className="fd-card-meta">
+        ) : scopedDisplays.length > 0 && (
+          <ul className="device-fleet-grid">
+            {scopedDisplays.map((d) => (
+              <li key={d.id} className="device-fleet-card">
+                <div className="device-fleet-card-header">
+                  <strong>{d.label || t('displayFleet.title')}</strong>
+                  <span className="device-fleet-status" data-online={Boolean(d.online)}>
                     {d.online ? t('displayFleet.online') : t('displayFleet.offline')}
-                    {' · '}
-                    {t('displayFleet.lastSeen')}: {formatLastSeen(t, d.last_seen_at)}
-                  </div>
+                  </span>
                 </div>
+                <dl className="device-fleet-meta">
+                  {roleLabels[d.device_role] && <>
+                    <dt>{t('displayFleet.roleLabel')}</dt>
+                    <dd>{t(`displayFleet.${roleLabels[d.device_role]}`)}</dd>
+                  </>}
+                  {d.location_id != null && <>
+                    <dt>{t('screens.location')}</dt>
+                    <dd>{restaurant.locations?.find((location) => String(location.id) === String(d.location_id))?.name || `#${d.location_id}`}</dd>
+                  </>}
+                  <dt>{t('displayFleet.lastSeen')}</dt>
+                  <dd>{formatLastSeen(t, d.last_seen_at)}</dd>
+                </dl>
+                <div className="device-fleet-actions">
                 <button
                   type="button"
                   className="fd-btn fd-btn-secondary fd-btn-sm"
@@ -206,6 +217,7 @@ export default function DisplayFleetPanel({ t, restaurant }) {
                 >
                   {t('displayFleet.unpairButton')}
                 </button>
+                </div>
               </li>
             ))}
           </ul>

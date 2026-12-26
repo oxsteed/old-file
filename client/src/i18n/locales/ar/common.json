@@ -6089,6 +6089,25 @@
     }
   },
   "food": {
+    "posDevice": {
+      "customTable": "اسم طاولة مخصص",
+      "moreQty": "زيادة كمية {{name}}",
+      "lessQty": "تقليل كمية {{name}}",
+      "shiftSince": "منذ {{time}}",
+      "updated": "تم تحديث القائمة في {{time}}",
+      "degraded": "يتطلب الانتباه",
+      "offline": "غير متصل",
+      "connected": "الشبكة متاحة",
+      "activeTicket": "الطلب النشط"
+    },
+    "kiosk": {
+      "orderHere": "اطلب هنا"
+    },
+    "queue": {
+      "readyHint": "هذه الطلبات جاهزة عند المنضدة.",
+      "preparingHint": "نجهّز هذه الطلبات.",
+      "title": "حالة الطلب"
+    },
     "merchantHome": {
       "todayAt": "اليوم في {{name}}"
     },

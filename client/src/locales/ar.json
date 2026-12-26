@@ -32629,6 +32629,17 @@
     "changeCountry": "تغيير الدولة"
   },
   "food": {
+    "posDevice": {
+      "customTable": "اسم طاولة مخصص",
+      "moreQty": "زيادة كمية {{name}}",
+      "lessQty": "تقليل كمية {{name}}",
+      "shiftSince": "منذ {{time}}",
+      "updated": "تم تحديث القائمة في {{time}}",
+      "degraded": "يتطلب الانتباه",
+      "offline": "غير متصل",
+      "connected": "الشبكة متاحة",
+      "activeTicket": "الطلب النشط"
+    },
     "catalog": {
       "emptyTaxRules": "لم يتم إعداد قواعد ضريبية حتى الآن.",
       "emptyPromotions": "لا توجد عروض ترويجية حتى الآن.",
@@ -34086,6 +34097,9 @@
       "pickupCodePrompt": "أدخل رمز استلام العميل لإكمال التسليم:"
     },
     "queue": {
+      "readyHint": "هذه الطلبات جاهزة عند المنضدة.",
+      "preparingHint": "نجهّز هذه الطلبات.",
+      "title": "حالة الطلب",
       "preparing": "قيد التحضير",
       "ready": "جاهز الآن",
       "none": "لا شيء بعد",
@@ -34094,6 +34108,7 @@
       "soundOn": "صوت الجاهزية مفعّل"
     },
     "kiosk": {
+      "orderHere": "اطلب هنا",
       "touchToStart": "المس الشاشة لبدء طلبك",
       "whereEating": "أين ستتناول طعامك؟",
       "eatIn": "في المطعم",
