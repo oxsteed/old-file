@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageShell from '../../components/PageShell';
 import LogisticsLayout from '../../components/logistics/LogisticsLayout';
 import { listMyPaymentAttempts } from '../../api/logistics';
-import { formatCreditMinorUnits } from '../../lib/creditCurrency';
+import { formatUsdMinor, knownCount, positiveId } from './logisticsFinanceDisplay';
+import { displayDate } from './logisticsOrderDisplay';
 import '../../styles/logistics/LogisticsHomePage.css';
 import '../../styles/logistics/LogisticsWorkspaces.css';
 import '../../styles/logistics/LogisticsCheckout.css';
+import '../../styles/logistics/LogisticsFinanceExperience.css';
 
 /**
  * LogisticsPaymentsPage - buyer-facing list of all logistics payment
@@ -25,23 +27,29 @@ export default function LogisticsPaymentsPage() {
   const [attempts, setAttempts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [offset, setOffset] = useState(0);
+  const [total, setTotal] = useState(null);
+  const [loadedOffset, setLoadedOffset] = useState(null);
+  const sequence = useRef(0);
+  const limit = 50;
 
   const load = () => {
-    setLoading(true);
-    setError(null);
-    listMyPaymentAttempts({ limit: 50 })
-      .then((res) => setAttempts(res?.data?.attempts || res?.attempts || []))
-      .catch((err) => setError(
-        err.response?.data?.error
-        || err.response?.data?.message
-        || tx('logistics.checkout.loadError', 'We could not load this checkout. Please try again.')
-      ))
-      .finally(() => setLoading(false));
+    const request = ++sequence.current;
+    setLoading(true); setLoadedOffset(null); setError(null);
+    listMyPaymentAttempts({ limit, offset }).then(res => {
+      if (request !== sequence.current) return;
+      const data = res?.data ?? res;
+      if (!Array.isArray(data?.attempts)) throw new Error('Unavailable');
+      const resultOffset = knownCount(data.offset), resultTotal = knownCount(data.total);
+      if (resultOffset !== null && resultOffset !== offset) throw new Error('Wrong payment history scope');
+      setAttempts(data.attempts); setTotal(resultTotal !== null && resultTotal >= offset + data.attempts.length ? resultTotal : null); setLoadedOffset(offset);
+    }).catch(() => { if (request === sequence.current) setError(tx('logistics.workspace.dataError.body', 'Payment history unavailable. Please try again.')); })
+      .finally(() => { if (request === sequence.current) setLoading(false); });
   };
 
-  useEffect(() => { load(); }, []);
-
-  const money = (cents) => formatCreditMinorUnits(cents ?? 0, 'USD');
+  useEffect(() => { load(); return () => { sequence.current += 1; }; }, [offset]);
+  const ready = !loading && !error && loadedOffset === offset;
+  const money = attempt => attempt.currency === 'USD' ? formatUsdMinor(attempt.amount_cents, i18n.language) : '—';
   // Static key map (kept literal so the i18n static-key gate can verify it).
   // Server attempt statuses: pending | processing | succeeded | failed | canceled.
   const stateLabel = (status) => {
@@ -53,18 +61,18 @@ export default function LogisticsPaymentsPage() {
       case 'failed': return tx('logistics.checkout.payments.states.failed', 'Failed');
       case 'canceled': return tx('logistics.checkout.payments.states.canceled', 'Canceled');
       case 'refunded': return tx('logistics.checkout.payments.states.refunded', 'Refunded');
-      default: return status;
+      default: return status || t('common.unknown');
     }
   };
   const installmentLabel = (name) => (name === 'final'
     ? tx('logistics.checkout.schedule.final', 'Final balance')
-    : tx('logistics.checkout.schedule.deposit', 'Deposit'));
+    : name === 'deposit' ? tx('logistics.checkout.schedule.deposit', 'Deposit') : t('common.unknown'));
   const methodLabel = (m) => (m === 'credit'
     ? tx('logistics.checkout.method.credit', 'OxSteed Credit')
-    : tx('logistics.checkout.method.stripe', 'Card via Stripe'));
+    : m === 'stripe' ? tx('logistics.checkout.method.stripe', 'Card via Stripe') : t('common.unknown'));
 
   const renderBody = () => {
-    if (loading) {
+    if (loading || (!error && !ready)) {
       return (
         <div className="lx-loading" role="status" aria-live="polite">
           <span className="lx-spinner" aria-hidden="true" />
@@ -82,7 +90,7 @@ export default function LogisticsPaymentsPage() {
         </div>
       );
     }
-    if (attempts.length === 0) {
+    if (attempts.length === 0 && offset === 0) {
       return (
         <div className="lx-empty" role="status">
           <div className="lx-empty-icon" aria-hidden="true">💳</div>
@@ -94,10 +102,12 @@ export default function LogisticsPaymentsPage() {
       );
     }
     return (
-      <div className="lx-card">
-        <div className="lx-table-wrap">
-          <table className="lx-table lx-t-small">
-            <thead>
+      <div className="lx-card logistics-finance-history">
+        <p className="logistics-finance-scope" role="status">{t('logistics.checkout.payments.pageCount', { from: attempts.length ? offset + 1 : 0, to: offset + attempts.length, total: total ?? '—' })}</p>
+        {!attempts.length && <p>{t('logistics.checkout.payments.empty')}</p>}
+        <div className="lx-table-wrap logistics-table-wrap" role="region" tabIndex={0} aria-label={t('logistics.checkout.payments.title')}>
+          <table className="lx-table lx-t-small" role="table">
+            <thead role="rowgroup">
               <tr>
                 <th scope="col">{tx('logistics.checkout.payments.headers.date', 'Date')}</th>
                 <th scope="col">{tx('logistics.checkout.payments.headers.reference', 'Reference')}</th>
@@ -107,38 +117,41 @@ export default function LogisticsPaymentsPage() {
                 <th scope="col">{tx('logistics.checkout.payments.headers.status', 'Status')}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {attempts.map((a) => {
                 // 'succeeded' is set only with settled_at by the signed
                 // webhook / committed Credit settlement: it means settled.
-                const settled = a.status === 'succeeded';
-                const subjectId = a.purchase_order_id || a.participant_id;
-                const checkoutHref = a.subject_type === 'purchase_order' && a.purchase_order_id
+                const settled = a.status === 'succeeded' && a.settled_at && Number.isFinite(new Date(a.settled_at).getTime());
+                const awaiting = ['pending', 'processing'].includes(a.status);
+                const actionable = awaiting || ['failed', 'canceled'].includes(a.status);
+                const validInstallment = ['deposit', 'final'].includes(a.installment);
+                const isOrder = a.subject_type === 'purchase_order' && positiveId(a.purchase_order_id) && a.participant_id == null;
+                const isParticipant = a.subject_type === 'pooled_participant' && positiveId(a.participant_id) && a.purchase_order_id == null;
+                const subjectId = isOrder ? a.purchase_order_id : isParticipant ? a.participant_id : null;
+                const checkoutHref = validInstallment && actionable && ['credit','stripe'].includes(a.method) && a.currency === 'USD' && isOrder
                   ? `/logistics/checkout?purchase_order_id=${a.purchase_order_id}&installment=${a.installment}`
-                  : a.subject_type === 'pooled_participant' && a.participant_id
-                    ? `/logistics/checkout?participant_id=${a.participant_id}&installment=${a.installment}`
-                    : null;
+                  : validInstallment && actionable && ['credit','stripe'].includes(a.method) && a.currency === 'USD' && isParticipant
+                    ? `/logistics/checkout?participant_id=${a.participant_id}&installment=${a.installment}` : null;
+                const tone = settled ? 'ok' : awaiting ? 'pending' : a.status === 'failed' ? 'error' : a.status === 'superseded' ? 'pending' : 'info';
                 return (
-                  <tr key={a.id}>
-                    <td>{a.created_at ? new Date(a.created_at).toLocaleDateString(i18n.language) : '—'}</td>
-                    <td>
-                      {checkoutHref && !settled ? (
+                  <tr key={a.id} role="row">
+                    <td role="cell" data-label={t('logistics.checkout.payments.headers.date')}>{displayDate(a.created_at, i18n.language)}</td>
+                    <td role="cell" data-label={t('logistics.checkout.payments.headers.reference')}>
+                      {checkoutHref ? (
                         <Link to={checkoutHref} className="lx-link">{a.reference || (subjectId ? `#${subjectId}` : `#${a.id}`)}</Link>
                       ) : (
                         <span className="lx-code">{a.reference || (subjectId ? `#${subjectId}` : `#${a.id}`)}</span>
                       )}
                     </td>
-                    <td>{installmentLabel(a.installment)}</td>
-                    <td>{methodLabel(a.method)}</td>
-                    <td style={{ textAlign: 'end' }} className="lx-t-bold">{money(a.amount_cents)}</td>
-                    <td>
-                      <span className="lx-t-small">{stateLabel(a.status)}</span>
-                      <br />
-                      <span className={`lx-settle-badge ${settled ? 'lx-settle-badge--settled' : 'lx-settle-badge--awaiting'}`}>
-                        {settled
-                          ? tx('logistics.checkout.payments.settledBadge', 'Settled')
-                          : tx('logistics.checkout.payments.awaitingBadge', 'Awaiting settlement')}
-                      </span>
+                    <td role="cell" data-label={t('logistics.checkout.payments.headers.installment')}>{installmentLabel(a.installment)}</td>
+                    <td role="cell" data-label={t('logistics.checkout.payments.headers.method')}>{methodLabel(a.method)}</td>
+                    <td role="cell" data-label={t('logistics.checkout.payments.headers.amount')} style={{ textAlign: 'end' }} className="lx-t-bold">{money(a)}</td>
+                    <td role="cell" data-label={t('logistics.checkout.payments.headers.status')}>
+                      <span className="logistics-status" data-tone={tone}>{stateLabel(a.status)}</span>
+                      {(settled || awaiting) && <small className="logistics-finance-settlement-note">{settled
+                        ? tx('logistics.checkout.payments.settledBadge', 'Settled')
+                        : tx('logistics.checkout.payments.awaitingBadge', 'Awaiting settlement')}</small>}
+
                     </td>
                   </tr>
                 );
@@ -146,6 +159,11 @@ export default function LogisticsPaymentsPage() {
             </tbody>
           </table>
         </div>
+        {(offset > 0 || (total != null && offset + attempts.length < total)) && <nav className="lx-pagination" aria-label={t('logistics.checkout.payments.title')}>
+          <button type="button" className="lx-btn-secondary" disabled={offset === 0} onClick={() => setOffset(value => Math.max(0, value - limit))}>{t('logistics.hub.prevPage')}</button>
+          {total != null && <span className="lx-pagination-indicator" role="status">{t('logistics.hub.pageOf', { page: Math.floor(offset / limit) + 1, pages: Math.max(1, Math.ceil(total / limit)) })}</span>}
+          <button type="button" className="lx-btn-secondary" disabled={total == null || offset + attempts.length >= total || attempts.length === 0} onClick={() => setOffset(value => value + limit)}>{t('logistics.hub.nextPage')}</button>
+        </nav>}
       </div>
     );
   };
@@ -153,6 +171,7 @@ export default function LogisticsPaymentsPage() {
   return (
     <PageShell>
       <LogisticsLayout
+        className="logistics-experience logistics-finance-experience logistics-payments-experience"
         title={tx('logistics.checkout.payments.title', 'My logistics payments')}
         subtitle={tx('logistics.checkout.payments.subtitle', 'Every payment attempt, with settlement confirmed by OxSteed.')}
       >

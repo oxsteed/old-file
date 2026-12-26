@@ -1,4 +1,73 @@
 {
+  "logisticsFulfillment": {
+    "freight": {
+      "express": "Exprés",
+      "courier": "Mensajería",
+      "multimodal": "Transporte multimodal",
+      "rail": "Transporte ferroviario",
+      "road": "Transporte por carretera",
+      "sea_lcl": "Transporte marítimo (LCL)",
+      "sea_fcl": "Transporte marítimo (FCL)",
+      "air": "Transporte aéreo"
+    },
+    "noMatchingListings": "Ningún anuncio aprobado coincide con esta búsqueda.",
+    "volume": "Volumen (m³)",
+    "status": {
+      "refund_pending": "Reembolso pendiente",
+      "restocked": "Repuesto en stock",
+      "inspected": "Inspeccionado",
+      "in_custody": "En custodia",
+      "dropped_off": "Depositado",
+      "requested": "Solicitado",
+      "archived": "Archivado",
+      "paused": "Pausado",
+      "active": "Activo",
+      "distributed": "Distribuido",
+      "allocation_ready": "Listo para asignación",
+      "receiving": "En recepción",
+      "delivered_to_warehouse": "Entregado al almacén",
+      "transshipment": "Transbordo",
+      "consolidating": "En consolidación",
+      "origin_received": "Recibido en origen"
+    },
+    "cadenceValue": {
+      "monthly": "Mensual",
+      "biweekly": "Cada dos semanas",
+      "weekly": "Semanal",
+      "daily": "Diaria"
+    },
+    "dispositionValue": {
+      "return_to_seller": "Devolver al vendedor",
+      "dispose": "Desechar",
+      "resale": "Reventa",
+      "restock": "Reponer existencias"
+    },
+    "reason": {
+      "other": "Otro",
+      "changed_mind": "Cambio de opinión",
+      "quality": "Problema de calidad",
+      "wrong_item": "Artículo incorrecto",
+      "damaged": "Dañado"
+    },
+    "documentError": "No se pudo abrir este documento. Vuelve a intentarlo.",
+    "downloadDocument": "Descargar",
+    "documents": "Documentos",
+    "weekday": "Día de la semana",
+    "cadence": "Frecuencia",
+    "disposition": "Disposición",
+    "conditionNotes": "Notas sobre el estado (opcional)",
+    "productId": "ID de producto del proveedor (opcional)",
+    "orderId": "ID de orden de compra (opcional)",
+    "optionalReferences": "Las referencias de pedido y producto son opcionales.",
+    "quantity": "Cantidad",
+    "latest100": "Se muestran hasta los 100 registros más recientes.",
+    "invalidValues": "Revisa los campos obligatorios e introduce valores válidos.",
+    "saved": "Guardado correctamente.",
+    "category": "Categoría",
+    "searchTitle": "Buscar títulos de productos",
+    "listingCount": "{{count}} anuncios aprobados",
+    "shipmentCount": "{{count}} envíos"
+  },
   "logisticsCampaignRedesign": {
     "revisionUnavailable": "No se pudo cargar la nota de revisión.",
     "invalidFilter": "Un filtro de campaña no es válido. Borra o modifica los filtros.",
@@ -3363,6 +3432,24 @@
     }
   },
   "logistics": {
+    "fulfillment": {
+      "viewAllocation": "Ver asignación",
+      "activeReceipts": "Recepciones activas",
+      "location": "Ubicación",
+      "tracking": "Número de seguimiento",
+      "carrier": "Transportista",
+      "deliveryMethod": "Método de entrega",
+      "destination": "Destino",
+      "products": "Productos",
+      "quality": "Puntuación de calidad",
+      "previous": "Anterior",
+      "pagination": "Páginas de resultados",
+      "limitedRecords": "Solo se muestran los registros devueltos por esta vista.",
+      "loadedRecords": "{{count}} registros cargados.",
+      "listRange": "Mostrando {{from}}–{{to}} de {{total}} registros.",
+      "receiptAccess": "Las recepciones de inventario están disponibles para el personal de almacén.",
+      "accessUnavailable": "Esta sección no está disponible con tu acceso actual."
+    },
     "marketplace": {
       "inactiveRules": "Reglas inactivas o sin confirmar",
       "publishedRulesHint": "Las reglas publicadas pueden aplicarse junto con las comprobaciones de productos, categorías y cuentas. Esta lista no constituye una aprobación.",
@@ -4064,6 +4151,8 @@
       }
     },
     "finance": {
+      "loadedScopeUnknown": "Se muestran {{loaded}} pedidos. El total no está disponible; las cifras corresponden solo a estos pedidos.",
+      "loadedScope": "Se muestran {{loaded}} de {{total}} pedidos. Las cifras corresponden solo a estos pedidos.",
       "title": "Finanzas de logistica",
       "subtitle": "Resumen del valor comprometido, tarifas y economia de ordenes.",
       "totalCommitted": "Total comprometido",
@@ -4071,6 +4160,9 @@
       "orderCount": "Cantidad de ordenes",
       "inTransit": "Valor en transito",
       "simulator": {
+        "splitFulfillment": "Preparación y entrega divididas",
+        "estimateNote": "Solo una estimación; no es una cotización ni una solicitud de pago.",
+        "unavailable": "No hay una estimación completa del costo en destino. Inténtalo de nuevo.",
         "calculate": "Calcular costo de llegada",
         "calculating": "Calculando…",
         "freight": "Flete est. / unidad (USD)",
@@ -4106,6 +4198,7 @@
         "totalLanded": "Total de llegada"
       },
       "kpis": {
+        "landedValue": "Valor total en destino de los pedidos cargados",
         "depositsPaid": "Depósitos pagados",
         "inTransit": "En tránsito",
         "orders": "Pedidos",
@@ -4119,6 +4212,7 @@
         "title": "Solicitudes de reembolso"
       },
       "refundForm": {
+        "invalid": "Selecciona un pedido disponible, indica un motivo e introduce un importe positivo en USD con hasta dos decimales.",
         "amount": "Monto solicitado (USD)",
         "notes": "Notas",
         "poFallback": "OC",
@@ -5345,6 +5439,7 @@
       },
       "missingSubject": "No se seleccionó ningún pedido o campaña para el pago.",
       "payments": {
+        "pageCount": "Se muestran {{from}}–{{to}} de {{total}} intentos de pago.",
         "awaitingBadge": "En espera de liquidación",
         "empty": "Aún no hay intentos de pago.",
         "headers": {
