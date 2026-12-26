@@ -19,7 +19,7 @@ exports.listPayments = async (req, res) => {
     const wc = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
 
     const { rows } = await db.query(`
-      SELECT p.id, p.amount, p.platform_fee, p.helper_payout, p.status,
+      SELECT p.id, p.amount, p.platform_fee, p.helper_payout, p.status, p.currency,
              p.stripe_payment_intent_id, p.stripe_transfer_id,
              p.captured_at, p.released_at, p.refunded_at, p.created_at,
              j.id AS job_id, j.title AS job_title,

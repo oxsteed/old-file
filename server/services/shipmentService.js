@@ -77,17 +77,26 @@ async function getShipment(id, { userId = null, isAdmin = false } = {}) {
     )`);
     params.push(userId);
   }
+  // Aggregate each shipment's child rows independently. Joining both child
+  // tables multiplies milestones by documents, and DISTINCT on a composite
+  // row cannot order by an individual column in PostgreSQL. Correlation
+  // preserves existing shipment authorization and avoids expanding document scope.
   const result = await pool.query(
     `SELECT sr.*,
             ll.name AS lane_name,
-            COALESCE(json_agg(DISTINCT sm.* ORDER BY sm.occurred_at) FILTER (WHERE sm.id IS NOT NULL), '[]') AS milestones,
-            COALESCE(json_agg(DISTINCT sd.*) FILTER (WHERE sd.id IS NOT NULL), '[]') AS documents
+            COALESCE((
+              SELECT json_agg(sm ORDER BY sm.occurred_at, sm.id)
+              FROM shipment_milestones sm
+              WHERE sm.shipment_id = sr.id
+            ), '[]'::json) AS milestones,
+            COALESCE((
+              SELECT json_agg(sd ORDER BY sd.id)
+              FROM shipment_documents sd
+              WHERE sd.shipment_id = sr.id
+            ), '[]'::json) AS documents
      FROM shipment_records sr
      LEFT JOIN logistics_lanes ll ON ll.id = sr.lane_id
-     LEFT JOIN shipment_milestones sm ON sm.shipment_id = sr.id
-     LEFT JOIN shipment_documents sd ON sd.shipment_id = sr.id
-     WHERE ${conditions.join(' AND ')}
-     GROUP BY sr.id, ll.id`,
+     WHERE ${conditions.join(' AND ')}`,
     params
   );
   return result.rows[0] || null;

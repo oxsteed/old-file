@@ -1,6 +1,10 @@
 'use strict';
 
 const pool = require('../db');
+const crypto = require('crypto');
+const logger = require('../utils/logger');
+const { withTransaction } = require('../utils/transaction');
+const { decryptUserContact } = require('../security/contactFields');
 const { AppError } = require('../middleware/errorHandler');
 const { resolveBusinessInvoiceConnect } = require('./stripeConnectSoTService');
 const {
@@ -31,13 +35,31 @@ function usablePaymentIntent(intent) {
   return { id, clientSecret };
 }
 
-async function cancelPaymentIntentQuietly(intentId) {
-  if (!intentId || typeof stripe?.paymentIntents?.cancel !== 'function') return;
-  try {
-    await stripe.paymentIntents.cancel(intentId);
-  } catch {
-    // The intent may already be canceled, captured, or otherwise uncancelable.
+// Keep the invoice lock bounded while waiting for the provider. A failed
+// lookup/cancellation is never evidence that money did not move.
+const STRIPE_REQUEST_OPTIONS = Object.freeze({ timeout: 10000, maxNetworkRetries: 0 });
+const REUSABLE_INTENT_STATUSES = new Set(['requires_payment_method', 'requires_confirmation', 'requires_action']);
+
+function reconciliationRequired() {
+  return new AppError(
+    'An earlier invoice card payment needs confirmation or review. Do not pay again until it is resolved.',
+    409,
+    'invoice_payment_reconciliation_required',
+  );
+}
+
+async function cancelVerifiedPendingIntent(intent) {
+  if (!REUSABLE_INTENT_STATUSES.has(intent?.status) || intent.amount_received !== 0) {
+    throw reconciliationRequired();
   }
+  let canceled;
+  try {
+    canceled = await stripe.paymentIntents.cancel(intent.id, {}, STRIPE_REQUEST_OPTIONS);
+  } catch {
+    throw reconciliationRequired();
+  }
+  if (canceled?.id !== intent.id || canceled.status !== 'canceled' || canceled.amount_received !== 0) throw reconciliationRequired();
+  return canceled;
 }
 
 function connectReady({ accountId, chargesEnabled, accountStatus }) {
@@ -184,42 +206,37 @@ function paymentIntentDestinationId(paymentIntent) {
   return normalizeAccountId(paymentIntent?.transfer_data?.destination);
 }
 
-function assertPaymentIntentMatchesInvoice({
-  paymentIntent,
-  invoice,
-  payerUserId,
-  connect,
-  expectedAmountCents,
-}) {
-  const currency = stripeInvoiceCurrency(invoice);
-  const actualAmountCents = Number(paymentIntent.amount_received || paymentIntent.amount || 0);
-  const destination = paymentIntentDestinationId(paymentIntent);
-
-  if (String(paymentIntent.metadata?.invoice_id || '') !== String(invoice.id)) {
-    throw new AppError('Payment does not belong to this invoice', 403, 'payment_invoice_mismatch');
+function assertIntentIdentity({ paymentIntent, invoice, payerUserId, connect, linkedIntentId }) {
+  if (!paymentIntent || !payerUserId || !paymentIntent.id ||
+      (linkedIntentId && String(paymentIntent.id) !== String(linkedIntentId)) ||
+      String(paymentIntent.metadata?.invoice_id || '') !== String(invoice.id) ||
+      String(paymentIntent.metadata?.payer_id || '') !== String(payerUserId) ||
+      paymentIntent.metadata?.business_invoice_payment !== 'true') {
+    throw new AppError('Payment does not belong to this invoice and payer', 403, 'payment_invoice_mismatch');
   }
-  if (String(paymentIntent.metadata?.payer_id || '') !== String(payerUserId)) {
-    throw new AppError('Payment does not belong to this invoice', 403, 'payment_invoice_mismatch');
+  if (paymentIntentDestinationId(paymentIntent) !== connect.accountId ||
+      (invoice.stripe_connect_account_id && invoice.stripe_connect_account_id !== connect.accountId) ||
+      (paymentIntent.metadata?.connect_account_id && paymentIntent.metadata.connect_account_id !== connect.accountId)) {
+    throw new AppError('Payment was not directed to the issuer Connect account', 403, 'payment_connect_destination_mismatch');
   }
-  if (paymentIntent.metadata?.business_invoice_payment !== 'true') {
-    throw new AppError('Payment is not an invoice Connect charge', 403, 'payment_invoice_mismatch');
-  }
-  if (destination !== connect.accountId) {
-    throw new AppError(
-      'Payment was not directed to the issuer Connect account',
-      403,
-      'payment_connect_destination_mismatch',
-    );
-  }
-  if (actualAmountCents !== expectedAmountCents) {
-    throw new AppError('Payment amount does not match the invoice balance', 403, 'payment_invoice_mismatch');
-  }
-  if (String(paymentIntent.currency || '').toLowerCase() !== currency) {
+  if (String(paymentIntent.currency || '').toLowerCase() !== stripeInvoiceCurrency(invoice)) {
     throw new AppError('Payment currency does not match the invoice', 403, 'payment_invoice_mismatch');
   }
-  if (paymentIntent.status !== 'succeeded') {
-    return { ok: false, status: paymentIntent.status };
+}
+
+function assertPaymentIntentMatchesInvoice({ paymentIntent, invoice, payerUserId, connect, expectedAmountCents }) {
+  // Scope must be established before interpreting payment status. A succeeded
+  // intent must have the actual received amount, not a fallback to its quote.
+  assertIntentIdentity({
+    paymentIntent,
+    invoice, payerUserId, connect, linkedIntentId: invoice.stripe_payment_intent_id,
+  });
+  if (!Number.isSafeInteger(paymentIntent.amount) || paymentIntent.amount !== expectedAmountCents ||
+      (paymentIntent.status === 'succeeded' &&
+        (!Number.isSafeInteger(paymentIntent.amount_received) || paymentIntent.amount_received !== expectedAmountCents))) {
+    throw new AppError('Payment amount does not match the invoice balance', 403, 'payment_invoice_mismatch');
   }
+  if (paymentIntent.status !== 'succeeded') return { ok: false, status: paymentIntent.status };
   return { ok: true };
 }
 
@@ -256,46 +273,95 @@ async function applyInvoiceCardPayment(client, { invoiceId, amountDollars }) {
   return updated;
 }
 
+async function lockInvoice(client, invoiceId) {
+  await client.query("SET LOCAL lock_timeout = '5s'");
+  const { rows: [invoice] } = await client.query(
+    'SELECT * FROM business_invoices WHERE id = $1 FOR UPDATE', [invoiceId],
+  );
+  return invoice || null;
+}
+
+function assertPayableInvoice(invoice, user) {
+  if (!invoice || !isInvoicePayer(invoice, user)) {
+    throw new AppError('Invoice not found', 404, 'invoice_not_found');
+  }
+  if (invoiceBalanceCents(invoice) <= 0 || invoice.status === 'paid') {
+    throw new AppError('Invoice is already paid', 409, 'invoice_already_paid');
+  }
+  if (!PAYABLE_INVOICE_STATUSES.has(invoice.status)) {
+    throw new AppError('Invoice is not payable', 409, 'invoice_not_payable');
+  }
+  if (stripeInvoiceCurrency(invoice) !== 'usd') {
+    throw new AppError('Only USD invoices can be paid online', 422, 'invoice_currency_not_supported');
+  }
+}
+
+async function confirmLinkedInvoiceCardPayment({ invoiceId, payerUser, paymentIntentId }) {
+  return withTransaction(pool, async (client) => {
+    const invoice = await lockInvoice(client, invoiceId);
+    assertPayableInvoice(invoice, payerUser);
+    if (!invoice.stripe_payment_intent_id || String(invoice.stripe_payment_intent_id) !== String(paymentIntentId)) {
+      throw new AppError('Payment does not match the current invoice payment', 403, 'payment_invoice_mismatch');
+    }
+    const connect = assertConnectDestinationReady(await resolveInvoiceStripeConnectDestination(invoice, client));
+    const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId, {}, STRIPE_REQUEST_OPTIONS);
+    const balanceCents = invoiceBalanceCents(invoice);
+    const check = assertPaymentIntentMatchesInvoice({
+      paymentIntent, invoice, payerUserId: payerUser.id, connect, expectedAmountCents: balanceCents,
+    });
+    if (!check.ok) return { ok: false, status: check.status };
+    // Exact current balance was checked while holding the invoice lock.
+    const updated = await applyInvoiceCardPayment(client, { invoiceId: invoice.id, amountDollars: balanceCents / 100 });
+    return { ok: true, invoice: updated };
+  }, 'confirm_linked_invoice_card_payment');
+}
+
 async function applyBusinessInvoicePaymentFromWebhook(client, paymentIntent) {
   if (paymentIntent?.metadata?.business_invoice_payment !== 'true') return false;
   const invoiceId = paymentIntent.metadata?.invoice_id;
   if (!invoiceId) return false;
 
-  const { rows: [invoice] } = await client.query(
-    `SELECT * FROM business_invoices WHERE id = $1 FOR UPDATE`,
-    [invoiceId],
-  );
+  const invoice = await lockInvoice(client, invoiceId);
   if (!invoice) return true;
-
-  const balanceCents = invoiceBalanceCents(invoice);
-  if (balanceCents <= 0) {
-    return true;
-  }
-
-  const connect = await resolveInvoiceStripeConnectDestination(invoice, client);
   try {
-    assertConnectDestinationReady(connect);
+    if (!invoice.stripe_payment_intent_id || String(invoice.stripe_payment_intent_id) !== String(paymentIntent.id)) {
+      throw reconciliationRequired();
+    }
+    const payerUserId = paymentIntent.metadata?.payer_id;
+    if (!payerUserId) throw reconciliationRequired();
+    const { rows: [payer] } = await client.query(
+      'SELECT id, email, email_encrypted FROM users WHERE id = $1 AND deleted_at IS NULL',
+      [payerUserId],
+    );
+    if (!payer || !isInvoicePayer(invoice, { id: payer.id, email: decryptUserContact(payer).email })) {
+      throw reconciliationRequired();
+    }
+    const connect = assertConnectDestinationReady(await resolveInvoiceStripeConnectDestination(invoice, client));
+    assertIntentIdentity({ paymentIntent, invoice, payerUserId: payer.id, connect,
+      linkedIntentId: invoice.stripe_payment_intent_id });
+    const balanceCents = invoiceBalanceCents(invoice);
+    // A paid/zero-balance row is never incremented and does not prove that
+    // this provider charge paid it. Durable attribution is not persisted
+    // in this schema, so this is only a webhook no-op, not a payment claim.
+    if (balanceCents <= 0) {
+      logger.warn('[Stripe] Invoice balance is closed; linked card event was not attributed to the balance', { invoiceId: invoice.id, paymentIntentId: paymentIntent.id });
+      return true;
+    }
+    if (!PAYABLE_INVOICE_STATUSES.has(invoice.status) || stripeInvoiceCurrency(invoice) !== 'usd') {
+      throw reconciliationRequired();
+    }
     const check = assertPaymentIntentMatchesInvoice({
-      paymentIntent,
-      invoice,
-      payerUserId: paymentIntent.metadata?.payer_id,
-      connect,
-      expectedAmountCents: balanceCents,
+      paymentIntent, invoice, payerUserId: payer.id, connect, expectedAmountCents: balanceCents,
     });
     if (!check.ok) return true;
+    await applyInvoiceCardPayment(client, { invoiceId: invoice.id, amountDollars: balanceCents / 100 });
+    return true;
   } catch (err) {
     logger.error('[Stripe] Business invoice card webhook could not apply payment', {
-      paymentIntentId: paymentIntent.id,
-      invoiceId: invoice.id,
-      error: err.message,
-      code: err.code,
+      paymentIntentId: paymentIntent.id, invoiceId: invoice.id, code: err.code,
     });
     throw err;
   }
-
-  const amountPaid = balanceCents / 100;
-  await applyInvoiceCardPayment(client, { invoiceId: invoice.id, amountDollars: amountPaid });
-  return true;
 }
 
 async function evaluateInvoiceCardEligibility(invoice, user) {
@@ -340,92 +406,112 @@ async function evaluateInvoiceCardEligibility(invoice, user) {
   };
 }
 
-async function createOrReuseInvoicePaymentIntent({
-  invoice,
-  payerUserId,
-  idempotencyKey,
-}) {
-  if (!stripe) {
-    throw new AppError('Stripe payments are not configured', 503, 'stripe_not_configured');
-  }
+async function createOrReuseInvoicePaymentIntent({ invoice, payerUser }) {
+  if (!stripe) throw new AppError('Stripe payments are not configured', 503, 'stripe_not_configured');
 
-  const connect = assertConnectDestinationReady(
-    await resolveInvoiceStripeConnectDestination(invoice),
-  );
+  // Serialize creation/reuse on the same invoice. A fresh row (not the
+  // controller's pre-lock snapshot) owns both the outstanding amount and
+  // linked payment intent. Do not expose another payer's client secret.
+  return withTransaction(pool, async (client) => {
+    const locked = await lockInvoice(client, invoice.id);
+    assertPayableInvoice(locked, payerUser);
+    const payerUserId = payerUser.id;
+    const connect = assertConnectDestinationReady(await resolveInvoiceStripeConnectDestination(locked, client));
+    const balanceCents = invoiceBalanceCents(locked);
+    const currency = stripeInvoiceCurrency(locked);
 
-  const balanceCents = invoiceBalanceCents(invoice);
-  if (balanceCents <= 0 || invoice.status === 'paid') {
-    throw new AppError('Invoice is already paid', 409, 'invoice_already_paid');
-  }
-
-  const currency = stripeInvoiceCurrency(invoice);
-  if (currency !== 'usd') {
-    throw new AppError('Only USD invoices can be paid online', 422, 'invoice_currency_not_supported');
-  }
-
-  const key = String(idempotencyKey || `invoice-card:${invoice.id}:${payerUserId}:${balanceCents}`).slice(0, 160);
-
-  if (invoice.stripe_payment_intent_id) {
-    try {
-      const existing = await stripe.paymentIntents.retrieve(invoice.stripe_payment_intent_id);
-      const dest = paymentIntentDestinationId(existing);
-      const sameDestination = dest === connect.accountId;
-      const sameAmount = Number(existing.amount) === balanceCents;
-      const reusable = !['succeeded', 'canceled'].includes(existing.status);
-      const hasClientSecret = typeof existing.client_secret === 'string' && existing.client_secret.trim();
-      if (reusable && sameDestination && sameAmount && existing.id && hasClientSecret) {
-        return {
-          paymentIntent: existing,
-          connect,
-          balanceCents,
-          reused: true,
-        };
+    const linkedId = locked.stripe_payment_intent_id;
+    if (linkedId) {
+      let existing;
+      try {
+        existing = await stripe.paymentIntents.retrieve(linkedId, {}, STRIPE_REQUEST_OPTIONS);
+      } catch {
+        throw reconciliationRequired();
       }
-      if (reusable) {
-        try {
-          await stripe.paymentIntents.cancel(invoice.stripe_payment_intent_id);
-        } catch {
-          /* intent may already be canceled or uncancelable */
+      // This is required even for a canceled prior intent: do not replace a
+      // link whose invoice/payer/currency/destination ownership is uncertain.
+      assertIntentIdentity({ paymentIntent: existing, invoice: locked, payerUserId, connect, linkedIntentId: linkedId });
+      if (existing.amount_received !== 0) throw reconciliationRequired();
+      if (existing.status !== 'canceled') {
+        if (!REUSABLE_INTENT_STATUSES.has(existing.status)) {
+          throw reconciliationRequired();
         }
+        const sameAmount = Number.isSafeInteger(existing.amount) && existing.amount === balanceCents;
+        const hasClientSecret = typeof existing.client_secret === 'string' && existing.client_secret.trim();
+        if (sameAmount && hasClientSecret) {
+          return { paymentIntent: existing, connect, balanceCents, reused: true };
+        }
+        // A partial payment or other valid balance change may require a new
+        // intent, but only after the existing provider intent is confirmed
+        // canceled. A rejected cancellation never falls through to create.
+        await cancelVerifiedPendingIntent(existing);
       }
-    } catch {
-      /* create fresh intent below */
     }
-  }
 
-  const params = buildDestinationChargeParams({
-    invoice,
-    connect,
-    payerUserId,
-    amountCents: balanceCents,
-    currency,
-    idempotencyKey: key,
-  });
-
-  let paymentIntent = null;
-  try {
-    paymentIntent = await stripe.paymentIntents.create(params, {
-      idempotencyKey: `business-invoice-pi:${invoice.id}:${key}`,
+    // The invoice's confirmed canceled predecessor is the only generation
+    // boundary. Caller request keys (including rotated keys from another device)
+    // cannot create a new provider attempt. Keep the exact locked monetary
+    // scope in the parameters so a changed scope without a confirmed linked
+    // predecessor causes Stripe's idempotency parameter check to fail closed.
+    // This is bounded by provider idempotency retention, not durable attribution.
+    const generation = crypto.createHash('sha256')
+      .update(JSON.stringify([String(locked.id), linkedId ? String(linkedId) : null]))
+      .digest('hex');
+    const scope = crypto.createHash('sha256').update(JSON.stringify([
+      generation, String(payerUserId), currency, balanceCents, connect.accountId,
+    ])).digest('hex');
+    const params = buildDestinationChargeParams({
+      invoice: locked, connect, payerUserId, amountCents: balanceCents, currency,
+      idempotencyKey: scope,
     });
-    const usable = usablePaymentIntent(paymentIntent);
-    const { rows } = await pool.query(
-      `UPDATE business_invoices
-          SET stripe_payment_intent_id = $2,
-              stripe_connect_account_id = $3,
-              updated_at = NOW()
-        WHERE id = $1
-        RETURNING id`,
-      [invoice.id, usable.id, connect.accountId],
-    );
-    if (!rows[0]) throw new Error('Invoice was not linked to its payment intent');
-    paymentIntent = { ...paymentIntent, id: usable.id, client_secret: usable.clientSecret };
-    return { paymentIntent, connect, balanceCents, reused: false };
-  } catch (err) {
-    if (paymentIntent?.id) {
-      await cancelPaymentIntentQuietly(paymentIntent.id);
+    let paymentIntent = null;
+    let cleanupUnusablePending = false;
+    try {
+      let returned;
+      try {
+        returned = await stripe.paymentIntents.create(params, {
+          ...STRIPE_REQUEST_OPTIONS, idempotencyKey: `business-invoice-pi:v2:${generation}`,
+        });
+        if (!returned?.id) throw reconciliationRequired();
+        // Stripe may replay the original create response, which does not
+        // establish the intent's current status. Never expose a stale secret
+        // or cancel a payment based on that cached response.
+        paymentIntent = await stripe.paymentIntents.retrieve(returned.id, {}, STRIPE_REQUEST_OPTIONS);
+      } catch {
+        throw reconciliationRequired();
+      }
+      assertIntentIdentity({ paymentIntent, invoice: locked, payerUserId, connect, linkedIntentId: returned.id });
+      if (paymentIntent.metadata?.idempotency_key !== scope) throw reconciliationRequired();
+      if (!REUSABLE_INTENT_STATUSES.has(paymentIntent.status) || paymentIntent.amount_received !== 0 ||
+          !Number.isSafeInteger(paymentIntent.amount) || paymentIntent.amount !== balanceCents) {
+        throw reconciliationRequired();
+      }
+      cleanupUnusablePending = true;
+      const usable = usablePaymentIntent(paymentIntent);
+      cleanupUnusablePending = false;
+      // If the SQL link or commit fails, no client secret has been returned.
+      // Preserve the same verified intent so a deterministic same-generation
+      // retry can recover the link rather than replay an intent we canceled.
+      const { rows } = await client.query(
+        `UPDATE business_invoices
+            SET stripe_payment_intent_id = $2,
+                stripe_connect_account_id = $3,
+                updated_at = NOW()
+          WHERE id = $1
+          RETURNING id`,
+        [locked.id, usable.id, connect.accountId],
+      );
+      if (!rows[0]) throw new Error('Invoice was not linked to its payment intent');
+      paymentIntent = { ...paymentIntent, id: usable.id, client_secret: usable.clientSecret };
+      return { paymentIntent, connect, balanceCents, reused: false };
+    } catch (err) {
+      // Do not try to cancel an intent with unknown ownership or a provider
+      // state that may have moved money. Only an unusable verified pending
+      // intent needs cleanup, and cancellation must be confirmed.
+      if (cleanupUnusablePending) await cancelVerifiedPendingIntent(paymentIntent);
+      throw err;
     }
-    throw err;
-  }
+  }, 'prepare_linked_invoice_card_payment');
 }
 
 module.exports = {
@@ -434,6 +520,7 @@ module.exports = {
   buildDestinationChargeParams,
   assertPaymentIntentMatchesInvoice,
   applyInvoiceCardPayment,
+  confirmLinkedInvoiceCardPayment,
   applyBusinessInvoicePaymentFromWebhook,
   createOrReuseInvoicePaymentIntent,
   evaluateInvoiceCardEligibility,

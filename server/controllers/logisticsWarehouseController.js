@@ -1,6 +1,7 @@
 'use strict';
 const AppError = require('../utils/appError');
 const warehouseService = require('../services/warehouseService');
+const { normalizeReceiptQuantities } = require('../utils/logisticsReceiptQuantities');
 const { buildActionContext } = require('../middleware/requireLogisticsAccess');
 const { getAvailableActions } = require('../services/logisticsStateMachine');
 const {
@@ -61,14 +62,14 @@ exports.createReceipt = async (req, res, next) => {
 
 exports.receiveInventory = async (req, res, next) => {
   try {
-    const { received_qty, shortage_qty, damaged_qty, storage_location, notes } = req.body;
-    if (received_qty === undefined) {
-      return next(new AppError('received_qty required', 400, 'validation_failed'));
-    }
-    const receipt = await warehouseService.receiveInventory(req.params.id, {
+    const { received_qty, shortage_qty, damaged_qty, storage_location, notes } = req.body || {};
+    const quantities = normalizeReceiptQuantities({
       receivedQty: received_qty,
-      shortageQty: shortage_qty||0,
-      damagedQty:  damaged_qty||0,
+      shortageQty: shortage_qty,
+      damagedQty: damaged_qty,
+    });
+    const receipt = await warehouseService.receiveInventory(req.params.id, {
+      ...quantities,
       storageLocation: storage_location,
       notes,
       actorUserId: req.user.id,
