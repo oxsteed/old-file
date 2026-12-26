@@ -6089,6 +6089,24 @@
     }
   },
   "food": {
+    "employeePortal": {
+      "myTips": {
+        "declareReviewHint": "Une déclaration est prise en compte dans votre paie uniquement après confirmation par un responsable."
+      },
+      "scheduleRedesign": {
+        "noSwapTargets": "Aucun collègue admissible n’est disponible pour un échange.",
+        "disputesLoadError": "Impossible de charger vos contestations. Réessayez avant d’en ouvrir une nouvelle.",
+        "weekView": "Vue hebdomadaire",
+        "noPublishedShift": "Aucun service publié",
+        "today": "Aujourd’hui",
+        "nextWeek": "Semaine suivante",
+        "previousWeek": "Semaine précédente",
+        "week": "Semaine",
+        "thisWeek": "Cette semaine",
+        "allPublished": "Tous les services publiés",
+        "upcoming": "Prochain service"
+      }
+    },
     "posDevice": {
       "customTable": "Nom de table personnalisé",
       "moreQty": "Augmenter la quantité de {{name}}",

@@ -7,10 +7,12 @@ import { Plus, Trash2, Clock, Users, LogIn, LogOut, Send, CalendarOff, Scale } f
 import ConfirmDialog from '../../admin/lib/ConfirmDialog';
 import StaffLaborRulesPanel from './StaffLaborRulesPanel';
 import './StaffScheduler.css';
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodWorkforceExperience.css';
 
 const TABS = ['shifts', 'time', 'timeOff'];
 
-export function StaffScheduler({ businessId, isManager = false }) {
+export function StaffScheduler({ businessId, isManager = false, restaurantExperience = false }) {
   const { t, i18n } = useTranslation();
   const [tab, setTab] = useState('shifts');
   const [shifts, setShifts] = useState([]);
@@ -614,21 +616,21 @@ export function StaffScheduler({ businessId, isManager = false }) {
   const fmtDate = (v) => { try { return new Date(v).toLocaleDateString(i18n.language); } catch { return String(v).slice(0, 10); } };
 
   return (
-    <div style={{ padding: '1.5rem' }}>
+    <div className={restaurantExperience ? 'food-experience food-experience--workforce food-restaurant-scheduler' : undefined} style={{ padding: '1.5rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
         <div>
           <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 600 }}>{t('businessHub.staffScheduler.title')}</h3>
           <p style={{ margin: '0.25rem 0 0', color: 'var(--muted-text)', fontSize: '0.875rem' }}>{t('businessHub.staffScheduler.subtitle')}</p>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem' }}>
-          <button onClick={clockIn} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#10b981', color: '#fff', border: 'none', borderRadius: '0.5rem', padding: '0.6rem 1rem', cursor: 'pointer', fontWeight: 600, fontSize: '0.875rem' }} data-track="ui.34ed3b0a4c.1">
+          <button className={restaurantExperience ? 'food-button food-button--secondary staff-sched-restaurant-secondary' : undefined} onClick={clockIn} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#10b981', color: '#fff', border: 'none', borderRadius: '0.5rem', padding: '0.6rem 1rem', cursor: 'pointer', fontWeight: 600, fontSize: '0.875rem' }} data-track="ui.34ed3b0a4c.1">
             <LogIn size={14} /> {t('businessHub.staffScheduler.clockIn')}
           </button>
-          {tab === 'shifts' && <button onClick={() => setShowForm(true)} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#f97316', color: '#fff', border: 'none', borderRadius: '0.5rem', padding: '0.6rem 1rem', cursor: 'pointer', fontWeight: 600, fontSize: '0.875rem' }} data-track="ui.34ed3b0a4c.2">
+          {tab === 'shifts' && <button className={restaurantExperience ? (draftCount > 0 ? 'food-button food-button--secondary staff-sched-restaurant-secondary' : 'food-button food-button--primary staff-sched-restaurant-primary') : undefined} onClick={() => setShowForm(true)} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#f97316', color: '#fff', border: 'none', borderRadius: '0.5rem', padding: '0.6rem 1rem', cursor: 'pointer', fontWeight: 600, fontSize: '0.875rem' }} data-track="ui.34ed3b0a4c.2">
             <Plus size={14} /> {t('businessHub.staffScheduler.addShift')}
           </button>}
           {tab === 'shifts' && isManager && draftCount > 0 && (
-            <button onClick={publishDrafts} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#0ea5e9', color: '#fff', border: 'none', borderRadius: '0.5rem', padding: '0.6rem 1rem', cursor: 'pointer', fontWeight: 600, fontSize: '0.875rem' }} data-track="ui.34ed3b0a4c.8">
+            <button className={restaurantExperience ? 'food-button food-button--primary staff-sched-restaurant-primary' : undefined} onClick={publishDrafts} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#0ea5e9', color: '#fff', border: 'none', borderRadius: '0.5rem', padding: '0.6rem 1rem', cursor: 'pointer', fontWeight: 600, fontSize: '0.875rem' }} data-track="ui.34ed3b0a4c.8">
               <Send size={14} /> {t('businessHub.staffScheduler.publishDrafts', { count: draftCount })}
             </button>
           )}

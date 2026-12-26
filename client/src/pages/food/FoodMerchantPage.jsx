@@ -2528,7 +2528,7 @@ export default function FoodMerchantPage() {
           )}
           {tab === 'schedule' && canManageRestaurant && selected.business_id && (
             <div className="fd-section">
-              <StaffScheduler businessId={selected.business_id} isManager={canManageRestaurant} />
+              <StaffScheduler businessId={selected.business_id} isManager={canManageRestaurant} restaurantExperience />
             </div>
           )}
           {tab === 'operations' && (

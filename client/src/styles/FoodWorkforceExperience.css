@@ -1,0 +1,224 @@
+/* Restaurant workforce: personal workflows, not the merchant console.
+ * An existing authorized employee or shift adapter must opt in. No effect
+ * on marketplace pages, other business roles, or global chrome. */
+.food-experience--workforce {
+  --food-display: var(--food-body);
+  --food-heading-size: clamp(1.7rem, 3.1vw, 2.4rem);
+  --food-section-size: clamp(1.1rem, 2vw, 1.45rem);
+  --food-control-height: 44px;
+  --food-control-radius: 8px;
+  --food-panel-radius: 12px;
+  --food-workforce-gap: clamp(.75rem, 2vw, 1rem);
+  --food-workforce-pad: clamp(.85rem, 2.2vw, 1.25rem);
+  --workforce-ok-bg: #e7f5eb;
+  --workforce-ok-ink: #166534;
+  --workforce-warn-bg: #fff1d8;
+  --workforce-warn-ink: #854d0e;
+  --workforce-error-bg: #fce8e7;
+  --workforce-error-ink: #991b1b;
+  --workforce-info-bg: #e6edf8;
+  --workforce-info-ink: #1e40af;
+  color: var(--food-ink);
+  min-width: 0;
+}
+html.dark .food-experience--workforce,
+html[data-theme=dark] .food-experience--workforce {
+  --workforce-ok-bg: #153d2e;
+  --workforce-ok-ink: #bbf7d0;
+  --workforce-warn-bg: #533915;
+  --workforce-warn-ink: #fde68a;
+  --workforce-error-bg: #552128;
+  --workforce-error-ink: #fecaca;
+  --workforce-info-bg: #1e375e;
+  --workforce-info-ink: #bfdbfe;
+}
+.food-experience--workforce .food-workforce-panel {
+  background: var(--food-surface);
+  border: 1px solid var(--food-border);
+  border-radius: var(--food-panel-radius);
+  box-shadow: var(--food-panel-shadow);
+  color: var(--food-ink);
+  min-width: 0;
+  padding: var(--food-workforce-pad);
+}
+.food-experience--workforce .food-workforce-heading {
+  color: var(--food-ink);
+  font: 700 var(--food-heading-size)/1.15 var(--food-body);
+  margin-block: 0 .65rem;
+  overflow-wrap: anywhere;
+}
+.food-experience--workforce .food-workforce-section-title {
+  color: var(--food-ink);
+  font-size: var(--food-section-size);
+  font-weight: 700;
+  line-height: 1.25;
+  margin-block: 0 .55rem;
+  overflow-wrap: anywhere;
+}
+.food-experience--workforce .food-workforce-muted {
+  color: var(--food-muted);
+  font-size: .9rem;
+  line-height: 1.45;
+}
+.food-experience--workforce .food-workforce-stack {
+  display: grid;
+  gap: var(--food-workforce-gap);
+  min-width: 0;
+}
+.food-experience--workforce .food-workforce-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem;
+  min-width: 0;
+}
+.food-experience--workforce .food-workforce-primary {
+  min-block-size: 52px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.food-experience--workforce .food-workforce-status {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .3rem;
+  border: 1px solid var(--food-border);
+  background: var(--food-bg);
+  color: var(--food-ink);
+  padding: .3rem .65rem;
+  border-radius: 999px;
+  font-size: .8rem;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.food-experience--workforce .food-workforce-status[data-tone=ok] { background: var(--workforce-ok-bg); color: var(--workforce-ok-ink); }
+.food-experience--workforce .food-workforce-status[data-tone=warn] { background: var(--workforce-warn-bg); color: var(--workforce-warn-ink); }
+.food-experience--workforce .food-workforce-status[data-tone=error] { background: var(--workforce-error-bg); color: var(--workforce-error-ink); }
+.food-experience--workforce .food-workforce-status[data-tone=info] { background: var(--workforce-info-bg); color: var(--workforce-info-ink); }
+.food-experience--workforce .food-workforce-row-list {
+  display: grid;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.food-experience--workforce .food-workforce-row-list > * {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .5rem;
+  min-width: 0;
+  min-height: 44px;
+  padding-block: .65rem;
+  border-block-end: 1px solid var(--food-border);
+}
+.food-experience--workforce .food-workforce-row-list > :last-child { border-block-end: 0; }
+.food-experience--workforce .food-workforce-table-wrap {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+.food-experience--workforce .food-workforce-table-wrap table { width: 100%; border-collapse: collapse; }
+.food-experience--workforce .food-workforce-table-wrap :is(th,td) {
+  padding-block: .65rem;
+  padding-inline: .5rem;
+  border-block-end: 1px solid var(--food-border);
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+}
+/* Native controls keep existing data semantics and avoid mobile input zoom. */
+.food-experience--workforce .food-workforce-field {
+  min-block-size: 44px;
+  max-width: 100%;
+  min-width: 0;
+  font-size: max(16px,.9rem);
+}
+.food-experience--workforce .food-workforce-control {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: var(--food-control-radius);
+}
+.food-experience--workforce :is(.food-workforce-control,.food-workforce-field):focus-visible {
+  outline: 2px solid var(--food-accent-text);
+  outline-offset: 3px;
+}
+@media (max-width:600px) {
+  .food-experience--workforce .food-workforce-primary { width: 100%; }
+  .food-experience--workforce .food-workforce-toolbar > * { max-width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .food-experience--workforce :is(.food-workforce-status,.food-workforce-panel,.food-workforce-control) { animation: none; transition: none; }
+}
+
+/* Merchant scheduling uses the existing business scheduler. Only restaurant
+ * callers opt in; scheduling and punch correction permissions stay in the
+ * existing component and service. */
+.food-restaurant-scheduler {
+  background: var(--food-bg);
+  border-radius: var(--food-panel-radius);
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.food-restaurant-scheduler > div:first-child,
+.food-restaurant-scheduler > div:first-child > div:last-child,
+.food-restaurant-scheduler [role=tablist] { flex-wrap: wrap; gap: .65rem !important; }
+.food-restaurant-scheduler :is(button, [role=tab]) {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: var(--food-control-radius) !important;
+  white-space: normal;
+}
+.food-restaurant-scheduler :is(input:not([type=checkbox]):not([type=radio]),select,textarea) {
+  min-height: 44px;
+  max-width: 100%;
+  min-width: 0;
+  font-size: max(16px,.9rem) !important;
+  border-radius: var(--food-control-radius) !important;
+}
+.food-restaurant-scheduler :is(button,input,select,textarea):focus-visible {
+  outline: 2px solid var(--food-accent-text);
+  outline-offset: 3px;
+}
+.food-restaurant-scheduler :is(.staff-sched-card,.staff-sched-corrections) {
+  min-width: 0;
+  background: var(--food-surface);
+  color: var(--food-ink);
+  border: 1px solid var(--food-border);
+  border-radius: var(--food-panel-radius);
+}
+.food-restaurant-scheduler :is(.staff-sched-correction-row,.staff-sched-swap-row,.staff-sched-actions-row,.staff-sched-form-row) {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.food-restaurant-scheduler div:has(> table) {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+.food-restaurant-scheduler h3 { font-size: var(--food-section-size) !important; }
+@media (max-width:600px) {
+  .food-restaurant-scheduler { padding: .75rem !important; }
+  .food-restaurant-scheduler > div:first-child { align-items: start !important; }
+}
+.food-restaurant-scheduler .staff-sched-restaurant-primary {
+  color: var(--food-on-action) !important;
+  background: var(--food-action) !important;
+  border: 1px solid var(--food-action) !important;
+}
+.food-restaurant-scheduler .staff-sched-restaurant-primary:hover:not(:disabled) {
+  background: var(--food-action-hover) !important;
+}
+.food-restaurant-scheduler .staff-sched-restaurant-secondary {
+  color: var(--food-ink) !important;
+  background: var(--food-surface) !important;
+  border: 1px solid var(--food-border) !important;
+}
+.food-restaurant-scheduler .staff-sched-restaurant-secondary:hover:not(:disabled),
+.food-restaurant-scheduler [role=tab][aria-selected=true] {
+  color: var(--food-accent-text) !important;
+  background: var(--food-accent-bg) !important;
+  border-color: var(--food-accent-text) !important;
+}
