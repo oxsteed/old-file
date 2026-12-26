@@ -193,7 +193,7 @@ function FranchiseApplicantContent() {
   const retry=()=>setReload(value=>value+1);
   const handoffPanel = <>
     {!handoffLoaded && <p role="status" className="fr-loading">{copy('sharedLoading')}</p>}
-    {handoffReadError && <div role="alert" className="fr-detail-error">{copy('sharedLoadFailed')} <button type="button" className="fr-secondary" onClick={retry}>{copy('sharedRetry')}</button></div>}
+    {handoffReadError && <div role="alert" className="fr-detail-error">{copy('sharedLoadFailed')} <button type="button" className="fr-secondary" onClick={retry} data-track="ui.6f6d4e68c6.3">{copy('sharedRetry')}</button></div>}
     {handoffError && <div role="alert" className="fr-detail-error">{handoffError==='identity'?<>{t('franchiseIntakePage.messages.identityBlocked')} <Link to="/verify-identity" className="fr-secondary">{t('franchiseIntakePage.messages.verifyIdentity')}</Link></>:handoffError}</div>}
     {myHandoffs.length > 0 && (
           <section className="rounded-xl border overflow-hidden border-[var(--color-border)] bg-[var(--color-card-bg)]">
@@ -231,7 +231,7 @@ function FranchiseApplicantContent() {
                             setMyHandoffs(prev=>prev.map(row=>String(row.id)===String(handoff.id)?{...row,...next}:row));
                           }catch(err){if(api.active())setHandoffError(err?.response?.data?.code==='identity_not_verified'?'identity':err?.response?.data?.error||copy('handoffAcceptFailed'));}
                           finally{if(api.active())setHandoffBusy(false);}
-                        }} data-track="ui.6f6d4e68c6.2"
+                        }} data-track="ui.6f6d4e68c6.2" data-track-private
                       >
                         {copy('handoffAccept')}
                       </button>
@@ -255,7 +255,7 @@ function FranchiseApplicantContent() {
     );
   }
 
-  if (loadError) return <div className="franchise-experience min-h-screen"><main className="max-w-5xl mx-auto px-4 py-8 space-y-4"><div className="fr-detail-error" role="alert">{copy('sharedLoadFailed')} <button type="button" className="fr-secondary" onClick={retry}>{copy('sharedRetry')}</button></div>{handoffPanel}</main><PoweredByOxSteed/></div>;
+  if (loadError) return <div className="franchise-experience min-h-screen"><main className="max-w-5xl mx-auto px-4 py-8 space-y-4"><div className="fr-detail-error" role="alert">{copy('sharedLoadFailed')} <button type="button" className="fr-secondary" onClick={retry} data-track="ui.6f6d4e68c6.4">{copy('sharedRetry')}</button></div>{handoffPanel}</main><PoweredByOxSteed/></div>;
 
   if (!primary) {
     return (
@@ -434,7 +434,7 @@ function FranchiseApplicantContent() {
                 </button>
               ))}
             </div>
-            {applicationPage?.has_more===true&&<div className="fr-actions p-4"><button className="fr-secondary" type="button" disabled={loadingMore} onClick={loadMoreApplications}>{loadingMore?copy('sharedLoading'):t('common.loadMore')}</button>{loadMoreError&&<p role="alert" className="fr-detail-error">{copy('sharedLoadFailed')}</p>}</div>}
+            {applicationPage?.has_more===true&&<div className="fr-actions p-4"><button className="fr-secondary" type="button" disabled={loadingMore} onClick={loadMoreApplications} data-track="ui.6f6d4e68c6.5">{loadingMore?copy('sharedLoading'):t('common.loadMore')}</button>{loadMoreError&&<p role="alert" className="fr-detail-error">{copy('sharedLoadFailed')}</p>}</div>}
           </section>
         )}
 

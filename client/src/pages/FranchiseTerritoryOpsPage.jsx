@@ -1007,7 +1007,7 @@ function TerritoryWorkspace({selectedApplicationId,setSelectedApplicationId}) {
               </p>
             </TenantIdentity>
             <div className="flex gap-3 justify-center flex-wrap">
-              {selectedApplicationId&&<button className="fr-btn-ghost" onClick={()=>setSelectedApplicationId("")}>{t("franchiseTerritoryPage.territory.newest")}</button>}
+              {selectedApplicationId&&<button className="fr-btn-ghost" onClick={()=>setSelectedApplicationId("")} data-track="ui.35001a967e.3">{t("franchiseTerritoryPage.territory.newest")}</button>}
               <Link to="/franchise/status" className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold transition">
                 {offerPending
                   ? t('franchiseTerritoryPage.noTerritory.reviewOffer')
@@ -1025,7 +1025,7 @@ function TerritoryWorkspace({selectedApplicationId,setSelectedApplicationId}) {
     );
   }
 
-  if(error&&!stats&&!loading)return <PageShell hideNav hideFooter><main className="franchise-experience min-h-screen p-6"><section className="fr-detail-card"><div role="alert">{error}</div>{operableApplications.length>1&&<label className="fr-field">{t("franchiseTerritoryPage.territory.label")}<select className="fr-input" value={selectedApplicationId} onChange={e=>setSelectedApplicationId(e.target.value)}>{operableApplications.map(row=><option key={row.id} value={row.id}>{row.desired_brand_name||[row.desired_city,row.desired_region,row.desired_country].filter(Boolean).join(", ")||row.id}</option>)}</select></label>}<button className="fr-btn-primary" onClick={load}>{t("dashboards.franchise.sharedRetry")}</button><Link className="fr-btn-ghost" to="/franchise/status">{t("franchiseTerritoryPage.noTerritory.viewApplication")}</Link></section></main></PageShell>;
+  if(error&&!stats&&!loading)return <PageShell hideNav hideFooter><main className="franchise-experience min-h-screen p-6"><section className="fr-detail-card"><div role="alert">{error}</div>{operableApplications.length>1&&<label className="fr-field">{t("franchiseTerritoryPage.territory.label")}<select className="fr-input" value={selectedApplicationId} onChange={e=>setSelectedApplicationId(e.target.value)}>{operableApplications.map(row=><option key={row.id} value={row.id}>{row.desired_brand_name||[row.desired_city,row.desired_region,row.desired_country].filter(Boolean).join(", ")||row.id}</option>)}</select></label>}<button className="fr-btn-primary" onClick={load} data-track="ui.35001a967e.4">{t("dashboards.franchise.sharedRetry")}</button><Link className="fr-btn-ghost" to="/franchise/status">{t("franchiseTerritoryPage.noTerritory.viewApplication")}</Link></section></main></PageShell>;
   return (
     <PageShell hideNav hideFooter>
       <div className="franchise-experience fr-territory-workspace min-h-screen px-4 py-8 md:px-8">
@@ -1288,7 +1288,7 @@ function TerritoryWorkspace({selectedApplicationId,setSelectedApplicationId}) {
           </div>
 
           {boundaryDetail&&<FranchiseSectionNavigation sections={[["BoundarySummary","boundaryTitle"],["LaunchPlan","launchPlanTitle"],["OpenLocations","openLocationsTitle"],["TerritoryInvitations","territoryInvitesTitle"],["Standards","standardsTitle"],["SupportHistory","supportHistoryTitle"]]}/>}
-          {resolvedApplicationId&&boundaryRead!=="ready"&&<section className="fr-detail-card">{boundaryRead==="loading"?<p role="status">{t("dashboards.franchise.sharedLoading")}</p>:<div role="alert">{t("dashboards.franchise.sharedLoadFailed")} <button className="fr-btn-ghost" onClick={()=>setBoundaryRetry(n=>n+1)}>{t("dashboards.franchise.sharedRetry")}</button></div>}</section>}
+          {resolvedApplicationId&&boundaryRead!=="ready"&&<section className="fr-detail-card">{boundaryRead==="loading"?<p role="status">{t("dashboards.franchise.sharedLoading")}</p>:<div role="alert">{t("dashboards.franchise.sharedLoadFailed")} <button className="fr-btn-ghost" onClick={()=>setBoundaryRetry(n=>n+1)} data-track="ui.35001a967e.5">{t("dashboards.franchise.sharedRetry")}</button></div>}</section>}
           {/* ── Helper roster ───────────────────────────────────────── */}
           {/* Group 12 Slice 3b (607): the structured boundary summary for
               the resolved territory (operator read-only). */}

@@ -103,5 +103,5 @@ export function FranchiseSectionNavigation({sections}) {
     heading.setAttribute('tabindex','-1');heading.focus({preventScroll:true});
     target.scrollIntoView({block:'start',behavior:'auto'});
   };
-  return <nav ref={nav} className="fr-section-nav" aria-label={t('adminFranchiseWorkspaceNavigation')}>{sections.map(([name,label])=><button className="fr-btn-ghost" type="button" key={name} onClick={()=>visit(name)}>{t('dashboards.franchise.'+label)}</button>)}</nav>;
+  return <nav ref={nav} className="fr-section-nav" aria-label={t('adminFranchiseWorkspaceNavigation')}>{sections.map(([name,label])=><button className="fr-btn-ghost" type="button" key={name} onClick={()=>visit(name)} data-track="ui.c514e79cb3.1">{t('dashboards.franchise.'+label)}</button>)}</nav>;
 }
