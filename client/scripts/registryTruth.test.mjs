@@ -62,7 +62,7 @@ test('D-2472 legal registry is the single visibility-filtered source', () => {
   assert.ok(legalLocalizedPaths().includes('/legal/credit-terms'));
   assert.deepEqual(legalLinksForSurface('footer', { isHidden: (p) => p === '/terms' }).map((l) => l.key),
     ['creditTerms', 'privacy', 'security', 'cookiePolicy', 'doNotSell', 'accessibility']);
-  for (const file of ['client/src/components/Footer.jsx', 'client/src/components/messaging/MessagesListFooter.jsx',
+  for (const file of ['client/src/components/Footer.jsx',
     'client/src/pages/media/MediaFooter.jsx', 'client/src/utils/legalModal.js',
     'client/src/utils/seoMeta.js', 'client/src/components/PageMeta.jsx', 'server/routes/sitemap.js']) {
     assert.match(read(file), /legalLinks/, file);

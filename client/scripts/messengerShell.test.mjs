@@ -398,7 +398,7 @@ test('live acceptance: sheet grid, escape, footer, filters, POP, stage primary',
   assert.match(ws, /if \(detailsOpen\) setContextPanelCollapsed\(false\)/);
   assert.match(ws, /aria-pressed=\{filter === 'needs-reply'\}/);
   assert.doesNotMatch(ws, /needsReplyCount > 0 &&/);
-  const footer = fs.readFileSync(new URL('../src/components/messaging/MessagesListFooter.jsx', import.meta.url), 'utf8');
+  const footer = fs.readFileSync(new URL('../src/components/Footer.jsx', import.meta.url), 'utf8');
   assert.equal((footer.match(/copyrightSuffix/g) || []).length, 1);
   const panel = fs.readFileSync(new URL('../src/components/messaging/MessageContextPanel.jsx', import.meta.url), 'utf8');
   assert.match(panel, /popShare\.title/);

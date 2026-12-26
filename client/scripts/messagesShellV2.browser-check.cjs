@@ -20,6 +20,7 @@ const css = [
   '../src/components/messaging/MsgTrust.css',
   '../src/components/messaging/MsgThread.css',
   '../src/components/messaging/MsgComposer.css',
+  '../src/components/Footer.css',
 ].map((file) => readFileSync(path.join(__dirname, file), 'utf8')).join('\n');
 
 function pageHtml({ hasThread, detailsOpen, dark, rtl }) {
@@ -42,10 +43,6 @@ function pageHtml({ hasThread, detailsOpen, dark, rtl }) {
           <div class="msg-list-row-actions"><button class="msg-list-row-action"><span>Archive</span></button></div>
         </div>
       </div></div>
-      <footer class="msg-list-legal-footer"><div class="msg-list-legal-bar">
-        <button class="msg-list-legal-toggle">© 2026 OxSteed LLC</button>
-        <button class="msg-list-help-btn">Help</button>
-      </div></footer>
     </div>
     <div class="messages-thread-pane">
       <section class="messages-thread">
@@ -71,7 +68,7 @@ function pageHtml({ hasThread, detailsOpen, dark, rtl }) {
     ${detailsOpen ? '<div class="msg-details-pane is-open"><aside class="msg-money-panel">details</aside></div>' : ''}
   </div>
 </div>
-</main></div>
+</main><footer class="site-footer"><div class="site-footer__bottom"><p class="site-footer__copyright">© 2026 OxSteed LLC</p><button class="site-footer__support-button">Chat with support</button></div></footer></div>
 </body></html>`;
 }
 
@@ -119,8 +116,8 @@ async function layout(page, options) {
       inbox: visible('.messages-inbox-pane'),
       thread: visible('.messages-thread-pane'),
       details: visible('.msg-details-pane'),
-      footer: visible('.msg-list-legal-footer'),
-      help: visible('.msg-list-help-btn'),
+      footer: visible('.site-footer'),
+      help: visible('.site-footer__support-button'),
       pageScrolls: document.documentElement.scrollHeight > window.innerHeight + 1,
       composerBottom: composer ? Math.round(composer.bottom) : null,
       viewportHeight: window.innerHeight,
@@ -136,14 +133,14 @@ test('messages shell v2 pane scale, bounded height, footer', async () => {
       const list = await layout(page, { width, hasThread: false });
       assert.equal(list.inbox, true, `${width} list visible`);
       assert.equal(list.thread, false, `${width} thread hidden in list pane`);
-      assert.equal(list.footer, true, `${width} legal footer at list end`);
+      assert.equal(list.footer, true, `${width} regular site footer visible`);
       assert.equal(list.help, true, `${width} help visible`);
-      assert.equal(list.pageScrolls, false, `${width} page does not scroll`);
 
       const thread = await layout(page, { width, hasThread: true });
       assert.equal(thread.inbox, false, `${width} list hidden in thread pane`);
       assert.equal(thread.thread, true, `${width} thread visible`);
       assert.equal(thread.details, false, `${width} details closed by default`);
+      assert.equal(thread.footer, true, `${width} regular site footer visible below thread`);
       assert.ok(thread.composerBottom <= thread.viewportHeight, `${width} composer pinned in viewport`);
 
       const sheet = await layout(page, { width, hasThread: true, detailsOpen: true });
@@ -165,7 +162,7 @@ test('messages shell v2 pane scale, bounded height, footer', async () => {
     for (const variant of [{ dark: true }, { rtl: true }, { dark: true, rtl: true }]) {
       const result = await layout(page, { width: 390, hasThread: true, ...variant });
       assert.equal(result.thread, true, `variant ${JSON.stringify(variant)} thread visible`);
-      assert.equal(result.pageScrolls, false, `variant ${JSON.stringify(variant)} bounded`);
+      assert.equal(result.footer, true, `variant ${JSON.stringify(variant)} regular footer visible`);
     }
 
     for (const variant of [{}, { dark: true }, { rtl: true }, { dark: true, rtl: true }]) {

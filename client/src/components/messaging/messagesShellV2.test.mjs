@@ -62,12 +62,11 @@ test('shell: no hero, summary pills, More drawer, bottom bar, or back FAB', () =
     assert.ok(!workspace.includes(dead), `workspace must not render ${dead}`);
   }
   assert.ok(!thread.includes('msg-back-fab'), 'floating back pill deleted');
-  // The site footer under the workspace read as a second footer beside
-  // the workspace's own legal bar (Emile, 2026-12-25): the messages
-  // surface hides it and MessagesListFooter is the only footer.
-  assert.match(workspace, /<PageShell hideFooter>/);
+  // Messages uses the shared site footer supplied by PageShell.
+  assert.match(workspace, /<PageShell>/);
+  assert.ok(!workspace.includes('hideFooter'), 'messages must not suppress the site footer');
+  assert.ok(!workspace.includes('MessagesListFooter'), 'messages must not render a custom footer');
   assert.match(workspace, /<InboxNavigation\s/);
-  assert.match(workspace, /MessagesListFooter/);
 });
 
 test('list head: expand arrow persisted, mark-all-read beside search, separate doors', () => {
@@ -100,19 +99,12 @@ test('visible doors: row overflow, thread More safety, details sheet', () => {
   assert.match(workspace, /msg-details-pane/);
 });
 
-test('footer and help: collapsed legal bar, legal links, simple support modal', () => {
-  const footer = read('MessagesListFooter.jsx');
-  // D-2472: legal links come from the single LEGAL_LINKS registry.
-  assert.match(footer, /legalLinksForSurface\('messages'/);
-  const registry = readFileSync(join(here, '../../shared/legalLinks.js'), 'utf8');
-  for (const path of ['/terms', '/legal/credit-terms', '/privacy', '/security', '/cookie-policy', '/do-not-sell', '/accessibility']) {
-    assert.ok(registry.includes(`path: '${path}'`), `legal link ${path}`);
-  }
-  assert.match(footer, /openSettings/);
-  assert.match(footer, /chat-escalation/);
-  assert.match(footer, /my-cases/);
-  assert.match(footer, /to="\/support"/);
-  assert.ok(!/subject.*input|category/i.test(footer), 'no ticket subject or category field in the modal');
+test('site footer: messages uses the shared regular footer', () => {
+  const footer = read('../Footer.jsx');
+  assert.match(footer, /<footer className="site-footer">/);
+  assert.match(footer, /legalLinksForSurface\('footer'/);
+  assert.match(footer, /footer\.manageCookies/);
+  assert.match(footer, /footer\.chatWithSupport/);
 });
 
 test('composer: deal tools behind the plus door only', () => {
@@ -130,7 +122,6 @@ test('live flaws D-2409..D-2412: chronological state, one home, support, attachm
   const hook = readFileSync(join(here, '../../hooks/useConversationChat.js'), 'utf8');
   const thread = read('ConversationThread.jsx');
   const workspace = read('MessagingWorkspace.jsx');
-  const footer = read('MessagesListFooter.jsx');
   const attachments = read('MessageAttachments.jsx');
   const bubbleActions = read('MessageBubbleActions.jsx');
   const contextPanel = read('MessageContextPanel.jsx');
@@ -153,8 +144,6 @@ test('live flaws D-2409..D-2412: chronological state, one home, support, attachm
   assert.match(contextPanel, /aiAvailable \? \([\s\S]*Calculator/);
   assert.ok(!support.includes('PROACTIVE_PATHS'), 'support proactive auto-open deleted');
   assert.ok(!support.includes('proactivePostJob'), 'support proactive message deleted');
-  assert.match(footer, /help-draft/);
-  assert.match(footer, /common\.close/);
   assert.match(thread, /clampDetailsPopover/);
   assert.match(bubbleActions, /clampDetailsPopover/);
   assert.match(css, /messages-jump-latest[\s\S]*inset-inline-end: 16px/);
@@ -208,7 +197,7 @@ test('root classes D-2464..D-2467: row truth, fetch truth, send truth, one overl
   const thread = read('ConversationThread.jsx');
   const composer = read('ConversationComposer.jsx');
   const gif = read('GifPicker.jsx');
-  const footer = read('MessagesListFooter.jsx');
+  const footer = read('../Footer.jsx');
   const settings = read('MessageSettingsPanel.jsx');
   const hook = readFileSync(join(here, '../../hooks/useConversationChat.js'), 'utf8');
   const outbox = read('OutboxQueue.js');
@@ -251,9 +240,7 @@ test('root classes D-2464..D-2467: row truth, fetch truth, send truth, one overl
   assert.match(app, /isSupportWidgetSuppressedPath\(pathname\)/);
   const gate = readFileSync(join(here, '../supportWidgetState.js'), 'utf8');
   assert.match(gate, /messages\|helper\\\/messages/);
-  assert.match(workspace, /<MessagesListFooter key=\{userId \|\| 'anon'\}/);
-  assert.match(footer, /supportAttachFirstOnly/);
-  assert.ok(!footer.includes('Springfield'), 'no Springfield literal in the messages footer');
+  assert.match(footer, /className="site-footer"/);
   assert.match(settings, /setTranslate\(previous\)/);
   assert.match(reactions, /msg-reaction-chip/);
   assert.ok(!reactions.includes('bg-gray-'), 'reactions carry no hardcoded gray surface');
@@ -436,7 +423,6 @@ test('mobile thread: one-row sheet composer, no footer or persona bar under an o
   const thread = read('ConversationThread.jsx');
   const sheet = read('MobileComposerSheet.jsx');
   const mobileCss = read('MsgMobile.css');
-  const pageCss = readFileSync(join(here, '../../pages/MessagesPage.css'), 'utf8');
   const persona = readFileSync(join(here, '../PersonaActions.jsx'), 'utf8');
 
   // The sheet's tools live inside the input row's form, before the textarea.
@@ -446,10 +432,7 @@ test('mobile thread: one-row sheet composer, no footer or persona bar under an o
   assert.ok(barInForm > formStart && barInForm < textareaInForm, 'action bar must sit inside the sheet form before the textarea');
   assert.match(mobileCss, /\.msg-mobile-sheet \.msg-mobile-action-bar \{[^}]*border-top: none/);
 
-  // The list footer (Help and legal home) never renders under an open
-  // thread on the single-pane layout, and the persona mobile bar yields
-  // the messages routes entirely.
-  assert.match(pageCss, /\.has-thread \.msg-list-legal-footer \{\s*display: none/);
+  // The persona mobile bar yields the messages routes entirely.
   assert.match(persona, /'\/messages', '\/helper\/messages'/);
 
   // Composer focus and keyboard opening settle the thread at the latest
