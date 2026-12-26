@@ -44197,6 +44197,11 @@
     "unknownActions": "Desconocidas: {{actions}}"
   },
   "superMoney": {
+    "currencyNotReported": "Moneda no disponible; importe en unidad mínima informado",
+    "reportingCurrency": "Moneda de los totales principales: USD. No se combinan registros de distintas monedas.",
+    "reportedMinorUnits": "importe en unidad mínima informado",
+    "perCurrency": "Datos por moneda",
+    "metricUnknown": "Estado no disponible",
     "operationalEstimateNote": "Las tarjetas siguientes son estimaciones operativas entre fuentes y monedas. No son métricas gobernadas; usa las tarjetas gobernadas de arriba para cifras oficiales.",
     "channelsNotGoverned": "Los mosaicos por canal son estimaciones operativas, no métricas gobernadas.",
     "badge": "Dinero de superadmin",
@@ -44266,6 +44271,7 @@
     "trackedCount": "{{count}} rastreados"
   },
   "superPayouts": {
+    "chargeStatus": "Estado del cobro",
     "close": "Cerrar",
     "colAmount": "MONTO",
     "colHelper": "AYUDANTE",
@@ -46230,6 +46236,9 @@
     "requiresBusinessOnly": "Solo compradores comerciales"
   },
   "adminConsultingPayments": {
+    "latestRecords": "Se muestran los últimos {{count}} registros.",
+    "currencyBreakdown": "Totales de otras monedas",
+    "statCompletedPurchases": "Compras completadas",
     "markPaid": "Marcar como pagada",
     "markPaidMethod": "Método",
     "markPaidReference": "Referencia",
@@ -50282,6 +50291,7 @@
     }
   },
   "affiliatePayouts": {
+    "submittedNotice": "Solicitud de pago enviada; consulte el estado más reciente.",
     "title": "Pagos de afiliados",
     "subtitle": "Procesa los pagos de afiliados. El procesamiento mueve los fondos de inmediato, salvo que el pago supere el umbral de doble aprobación, en cuyo caso queda en espera de un segundo administrador.",
     "empty": "No hay pagos en este estado.",
@@ -53267,6 +53277,7 @@
     "confirmReview": "¿Marcar esta señal como revisada con la nota anterior?"
   },
   "adminWebhookReceipts": {
+    "invalidRestaurant": "Introduzca un ID positivo de restaurante válido.",
     "title": "Recibos de webhook",
     "subtitle": "Recibos de webhook en cola, fallidos, en letra muerta o atascados, recuperados por repetición o resolución manual.",
     "resolveWarning": "Resolver cierra un recibo sin repetirlo. El evento no se procesa al resolver; use repetir cuando el evento aún deba ejecutarse.",
