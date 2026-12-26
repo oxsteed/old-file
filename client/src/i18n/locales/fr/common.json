@@ -5791,6 +5791,9 @@
     }
   },
   "helperDashboard": {
+    "trialAccessNote": "Tous les nouveaux comptes bénéficient d’un accès Pro gratuit, y compris aux outils de vérification de compte.",
+    "accountRecordsNote": "Votre statut de prestataire, vos vérifications et vos relevés de règlement restent visibles dans l’application sans configuration préalable d’un compte de paiement.",
+    "backgroundCheckAccessNote": "Disponible pour tous les comptes, avec ou sans Pro.",
     "jobEarnings": {
       "title": "Gains des missions",
       "lifetime": "Gains totaux",
@@ -8804,6 +8807,10 @@
       "sharedLoadFailed": "Impossible de charger ces informations.",
       "sharedRetry": "Réessayer",
       "territoryInvitePageUnavailable": "Cette invitation n’est plus disponible."
+    },
+    "toolOwner": {
+      "partialHistory": "Certains dossiers ne sont pas encore chargés. Les nombres se limitent aux dossiers affichés ; les totaux complets ne sont pas disponibles.",
+      "currencyUnavailable": "Le total est indisponible car au moins une réservation n’a pas de prix ou de devise enregistrés."
     }
   },
   "franchiseIntakePage": {
@@ -9044,5 +9051,9 @@
     "changeCart": "Changer de panier",
     "subtitle": "Trouvez des outils, matériaux et fournitures. Comparez les prix dans une devise et préparez un panier brouillon.",
     "defaultBrowseOrder": "Par défaut (populaires)"
+  },
+  "businessRoleDashboard": {
+    "pendingWorkspaces": "Espaces de travail en attente",
+    "pendingWorkspacesHint": "Ces adhésions sont en attente. Consultez leur statut dans le Centre d’affaires ; elles ne donnent pas encore accès aux espaces de travail."
   }
 }

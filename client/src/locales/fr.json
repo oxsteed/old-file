@@ -7056,7 +7056,7 @@
     },
     "summary": {
       "netThisMonth": "Net ce mois",
-      "inOut": "${{in}} entré · ${{out}} sorti",
+      "inOut": "{{in}} entré · {{out}} sorti",
       "unreadMessages_one": "{{count}} message non lu",
       "unreadMessages_other": "{{count}} messages non lus",
       "allCaughtUp": "Tout à jour",
@@ -7746,6 +7746,9 @@
     "openConversation": "Ouvrir la conversation"
   },
   "helperDashboard": {
+    "trialAccessNote": "Tous les nouveaux comptes bénéficient d’un accès Pro gratuit, y compris aux outils de vérification de compte.",
+    "accountRecordsNote": "Votre statut de prestataire, vos vérifications et vos relevés de règlement restent visibles dans l’application sans configuration préalable d’un compte de paiement.",
+    "backgroundCheckAccessNote": "Disponible pour tous les comptes, avec ou sans Pro.",
     "jobEarnings": {
       "title": "Gains des missions",
       "lifetime": "Gains totaux",
@@ -22499,7 +22502,9 @@
       "pickup": "Retrait",
       "yourListings": "Vos annonces",
       "noListings": "Vous n'avez pas encore publié d'outils.",
-      "listFirst": "Publiez votre premier outil"
+      "listFirst": "Publiez votre premier outil",
+      "partialHistory": "Certains dossiers ne sont pas encore chargés. Les nombres se limitent aux dossiers affichés ; les totaux complets ne sont pas disponibles.",
+      "currencyUnavailable": "Le total est indisponible car au moins une réservation n’a pas de prix ou de devise enregistrés."
     },
     "franchise": {
       "heroTitle": "Lancez votre candidature de franchise OxSteed",
@@ -28206,7 +28211,9 @@
         "Vérifiez messages ou mises à jour de l’équipe avant de commencer.",
         "Utilisez l’espace partagé pour rester aligné sur les horaires et prochaines étapes."
       ]
-    }
+    },
+    "pendingWorkspaces": "Espaces de travail en attente",
+    "pendingWorkspacesHint": "Ces adhésions sont en attente. Consultez leur statut dans le Centre d’affaires ; elles ne donnent pas encore accès aux espaces de travail."
   },
   "jobMaterialsPanel": {
     "title": "Sources de fournitures",

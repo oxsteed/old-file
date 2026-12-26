@@ -5791,6 +5791,9 @@
     }
   },
   "helperDashboard": {
+    "trialAccessNote": "Tout nouvo kont kòmanse ak aksè Pro gratis, ansanm ak zouti verifikasyon kont yo.",
+    "accountRecordsNote": "Estati kont èd ou, verifikasyon ak dosye règleman yo rete vizib nan aplikasyon an san ou pa bezwen konfigire yon kont peman.",
+    "backgroundCheckAccessNote": "Disponib pou tout kont, avèk oswa san Pro.",
     "jobEarnings": {
       "title": "Kòb travay yo",
       "lifetime": "Tout kòb ou fè",
@@ -8804,6 +8807,10 @@
       "sharedLoadFailed": "Nou pa t ka chaje enfòmasyon sa yo.",
       "sharedRetry": "Eseye ankò",
       "territoryInvitePageUnavailable": "Envitasyon sa a pa disponib ankò."
+    },
+    "toolOwner": {
+      "partialHistory": "Gen kèk dosye ki poko chaje. Kantite yo limite ak dosye ki parèt yo; total konplè yo pa disponib.",
+      "currencyUnavailable": "Total la pa disponib paske omwen yon rezèvasyon pa gen pri oswa lajan ki anrejistre."
     }
   },
   "franchiseIntakePage": {
@@ -9044,5 +9051,9 @@
     "changeCart": "Chanje panye",
     "subtitle": "Jwenn zouti, materyèl ak founiti. Konpare pri nan yon sèl lajan epi prepare yon panye bouyon.",
     "defaultBrowseOrder": "Pa defo (popilè)"
+  },
+  "businessRoleDashboard": {
+    "pendingWorkspaces": "Espas travay annatant",
+    "pendingWorkspacesHint": "Afilyasyon sa yo annatant. Louvri Sant Biznis la pou tcheke estati yo; yo poko bay aksè nan espas travay la."
   }
 }

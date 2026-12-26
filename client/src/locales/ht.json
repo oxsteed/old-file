@@ -7357,7 +7357,7 @@
     },
     "summary": {
       "netThisMonth": "Nèt mwa sa a",
-      "inOut": "${{in}} antre · ${{out}} soti",
+      "inOut": "{{in}} antre · {{out}} soti",
       "unreadMessages_one": "{{count}} mesaj ki pa li",
       "unreadMessages_other": "{{count}} mesaj ki pa li",
       "allCaughtUp": "Tout bagay ajou",
@@ -8047,6 +8047,9 @@
     "openConversation": "Louvri konvèsasyon"
   },
   "helperDashboard": {
+    "trialAccessNote": "Tout nouvo kont kòmanse ak aksè Pro gratis, ansanm ak zouti verifikasyon kont yo.",
+    "accountRecordsNote": "Estati kont èd ou, verifikasyon ak dosye règleman yo rete vizib nan aplikasyon an san ou pa bezwen konfigire yon kont peman.",
+    "backgroundCheckAccessNote": "Disponib pou tout kont, avèk oswa san Pro.",
     "jobEarnings": {
       "title": "Kòb travay yo",
       "lifetime": "Tout kòb ou fè",
@@ -22499,7 +22502,9 @@
       "pickup": "Koleksyon",
       "yourListings": "Lis ou yo",
       "noListings": "Ou poko liste okenn zouti.",
-      "listFirst": "Liste premye zouti ou"
+      "listFirst": "Liste premye zouti ou",
+      "partialHistory": "Gen kèk dosye ki poko chaje. Kantite yo limite ak dosye ki parèt yo; total konplè yo pa disponib.",
+      "currencyUnavailable": "Total la pa disponib paske omwen yon rezèvasyon pa gen pri oswa lajan ki anrejistre."
     },
     "franchise": {
       "heroTitle": "Kòmanse aplikasyon franchiz OxSteed ou",
@@ -28206,7 +28211,9 @@
         "Revize mesaj oswa mizajou ekip la avan ou kòmanse travay.",
         "Sèvi ak espas pataje a pou rete aligne sou orè ak pwochen etape yo."
       ]
-    }
+    },
+    "pendingWorkspaces": "Espas travay annatant",
+    "pendingWorkspacesHint": "Afilyasyon sa yo annatant. Louvri Sant Biznis la pou tcheke estati yo; yo poko bay aksè nan espas travay la."
   },
   "jobMaterialsPanel": {
     "title": "Sous materyel",

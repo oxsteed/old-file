@@ -1,3 +1,4 @@
+import { AccountDashboardIntro } from '../components/AccountDashboardIntro';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -1619,6 +1620,7 @@ function ContractorWorkspace({user}) {
 
       <div className="consulting-experience co-contractor min-h-screen">
         <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+          <AccountDashboardIntro />
           {dashboard && !payingReferralAccess && (
             <div className="mb-4">
               <PlatformApprovalBanner mode="consultant" />

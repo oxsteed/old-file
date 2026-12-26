@@ -1,3 +1,8 @@
+import { AccountDashboardIntro } from '../components/AccountDashboardIntro';
+import PageLoadingState from '../components/PageLoadingState';
+import { currentAuthEpoch, isCurrentAuthEpoch } from '../api/authSessionEpoch';
+import { actualTotal, formatMinorExact, formatMajorExact, formatDateExact } from '../lib/creditCustomerRead';
+import { appLocale,lifeCurrencyForUser } from '../lib/lifeMoney';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { useTranslation } from 'react-i18next';
@@ -87,9 +92,11 @@ const notificationActivityKey = (notification) => {
   return null;
 };
 
-const unreadConversationCount = (conversations) => Array.isArray(conversations)
-  ? conversations.reduce((total, conversation) => total + (parseInt(conversation.unread_count, 10) || 0), 0)
-  : 0;
+const unreadConversationCount = (value,key) => {
+  const conversations=Array.isArray(value?.[key])?value[key]:Array.isArray(value)?value:null;
+  if(!conversations||conversations.some(row=>actualTotal(row.unread_count)==null))return null;
+  return conversations.reduce((total,row)=>total+Number(row.unread_count),0);
+};
 
 // Format a Date as YYYY-MM-DD in local time (avoids UTC-shift from toISOString())
 const localDateStr = (d = new Date()) =>
@@ -99,8 +106,12 @@ const signedMoney = (value, type) => `${type === 'income' ? '+' : '-'}${formatMo
 
 // ═══════════════════════════════════════════════════════════════════════════
 export default function HelperDashboard() {
-  const { t } = useTranslation();
+  const { t,i18n } = useTranslation();
+  const epoch=currentAuthEpoch(),alive=useRef(false),primarySeq=useRef(0),messageSeq=useRef(0);
+  useEffect(()=>{alive.current=true;return()=>{alive.current=false;primarySeq.current++;messageSeq.current++;};},[]);
+  const current=()=>alive.current&&isCurrentAuthEpoch(epoch);
   const { user, initialized, isOnboardingComplete, refreshUser } = useAuth();
+  const locale=appLocale(i18n.language),lifeAmount=value=>formatMajorExact(value,lifeCurrencyForUser(user),locale);
   const { capabilities } = useCapabilities();
   const backgroundChecksAvailable = SHOW_HELPER_BACKGROUND_CHECKS && capabilities.backgroundChecks?.available === true;
   // Item 13: AI knowledge tab exists only while AI is verified available.
@@ -121,15 +132,17 @@ export default function HelperDashboard() {
   const navigate = useNavigate();
   const location = useLocation();
   const initialDashboardLoadForUserRef = useRef(null);
-  const [verification, setVerification] = useState({backgroundCheck:null,identity:null,identityVerified:false,identityLoaded:false});
+  const [verification, setVerification] = useState({backgroundCheck:null,identity:null,identityVerified:false,identityLoaded:false,backgroundCheckLoaded:false});
   const [notifications, setNotifications] = useState([]);
   // Maintenance requests assigned to this helper (their discoverable work queue).
   const [assignedMaintenance, setAssignedMaintenance] = useState([]);
   const [assignedMaintenanceLoaded, setAssignedMaintenanceLoaded] = useState(false);
+  const [maintenanceError,setMaintenanceError]=useState(false),[maintenanceAttempt,setMaintenanceAttempt]=useState(0);
   // G6-8 (slice E): the assigned queue pages, 100 at a time.
   const [assignedMaintenancePage, setAssignedMaintenancePage] = useState(0);
   const [assignedMaintenanceTotal, setAssignedMaintenanceTotal] = useState(0);
   const [myBids, setMyBids] = useState([]);
+  const [bidsReady,setBidsReady]=useState(false),[bidsPartial,setBidsPartial]=useState(false),[notificationsReady,setNotificationsReady]=useState(false);
   const { jobs: nearbyJobs, status: nearbyStatus, locationSource: nearbyLocationSource, retry: retryNearbyJobs } = useNearbyJobs({
     enabled: initialized && !!user && isOnboardingComplete,
     city: user?.city,
@@ -189,11 +202,15 @@ export default function HelperDashboard() {
   useEffect(() => {
     if (!initialized || !user) return;
     let cancelled = false;
+    setMaintenanceError(false);setAssignedMaintenanceLoaded(false);
     listAssignedMaintenanceRequests({ offset: assignedMaintenancePage * 100, limit: 100 })
-      .then((data) => { if (!cancelled) { setAssignedMaintenance(data?.requests || []); setAssignedMaintenanceTotal(data?.total || 0); setAssignedMaintenanceLoaded(true); } })
-      .catch(() => { if (!cancelled) setAssignedMaintenanceLoaded(true); });
+      .then((data) => { if (!cancelled && isCurrentAuthEpoch(epoch)) {
+        if(!Array.isArray(data?.requests)||actualTotal(data?.total)==null)throw new Error('Invalid maintenance queue');
+        setAssignedMaintenance(data.requests);setAssignedMaintenanceTotal(actualTotal(data.total));setAssignedMaintenanceLoaded(true);
+      } })
+      .catch(() => { if (!cancelled && isCurrentAuthEpoch(epoch)) setMaintenanceError(true); });
     return () => { cancelled = true; };
-  }, [initialized, user, assignedMaintenancePage]);
+  }, [initialized, user?.id, assignedMaintenancePage,maintenanceAttempt,epoch]);
 
   // Detect "selected Pro during registration but hasn't paid yet"
   const selectedProNoPay = !subscription?.status && user?.effective_tier==='pro' && !!user?.tier_selected;
@@ -1094,13 +1111,16 @@ export default function HelperDashboard() {
   const [moneyPlannedNeeds, setMoneyPlannedNeeds] = useState([]);
 
   // ── Unread messages / socket ───────────────────────────────────────────
-  const [unreadMessages, setUnreadMessages] = useState(0);
-  const [unreadGuestMessages, setUnreadGuestMessages] = useState(0);
+  const [unreadMessages, setUnreadMessages] = useState(null);
+  const [unreadGuestMessages, setUnreadGuestMessages] = useState(null);
   const { socket } = useSocket();
 
   const retryLoad = useCallback(async()=>{
-    setLoading(true);
-    setError(false);
+    if(!current() || !user?.id)return;
+    const token=++primarySeq.current,valid=()=>current()&&token===primarySeq.current;
+    setLoading(true);setError(false);setBidsReady(false);setNotificationsReady(false);
+    setUnreadMessages(null);setUnreadGuestMessages(null);
+    setVerification({backgroundCheck:null,identity:null,identityVerified:false,identityLoaded:false,backgroundCheckLoaded:false});
     try{
       const p = [
         backgroundChecksAvailable ? api.get('/verification/background-check/status') : Promise.resolve({ data: {} }),
@@ -1108,54 +1128,59 @@ export default function HelperDashboard() {
         api.get('/notifications', { params: { unread_only: true, limit: 100 } }),
       ];
       if(isOnboardingComplete){
-        p.push(api.get('/bids/me'));
+        p.push(api.get('/bids/me',{params:{limit:100}}));
         p.push(api.get('/messages/conversations'));
         p.push(api.get('/messages/guest-inquiries'));
       }
       const r = await Promise.allSettled(p);
-      const anyFailed = r.some(res=>res.status==='rejected');
-      if(anyFailed) setError(true);
-      // Item 153: /verification/identity/status now derives `verified` from
-      // the same facts activation uses (Didit counts), so the card reflects
-      // the real gate instead of the Stripe-only row.
+      if(!valid())return;
+      let anyFailed=r.some(res=>res.status==='rejected');
       const identityData = r[1].status==='fulfilled' ? (r[1].value.data || {}) : {};
-      setVerification({backgroundCheck:r[0].status==='fulfilled'?r[0].value.data?.backgroundCheck||null:null,identity:identityData.identity ?? null,identityVerified:identityData.verified === true,identityLoaded:r[1].status==='fulfilled'});
-      if(r[2].status==='fulfilled'){const n=r[2].value.data?.notifications||r[2].value.data||[];setNotifications(Array.isArray(n)?n:[]);}
-      if(isOnboardingComplete){
-        if(r[3]?.status==='fulfilled'){const b=r[3].value.data?.bids||r[3].value.data||[];setMyBids(Array.isArray(b)?b:[]);}
-        if(r[4]?.status==='fulfilled') setUnreadMessages(unreadConversationCount(r[4].value.data));
-        if(r[5]?.status==='fulfilled') setUnreadGuestMessages(unreadConversationCount(r[5].value.data));
+      if(typeof identityData.verified!=='boolean'||backgroundChecksAvailable&&!Object.hasOwn(r[0].status==='fulfilled'?r[0].value.data||{}:{},'backgroundCheck'))anyFailed=true;
+      setVerification({backgroundCheck:r[0].status==='fulfilled'?r[0].value.data?.backgroundCheck||null:null,identity:identityData.identity ?? null,identityVerified:identityData.verified === true,identityLoaded:r[1].status==='fulfilled'&&typeof identityData.verified==='boolean',backgroundCheckLoaded:r[0].status==='fulfilled'&&(!backgroundChecksAvailable||Object.hasOwn(r[0].value.data||{},'backgroundCheck'))});
+      if(r[2].status==='fulfilled'){
+        const n=r[2].value.data?.notifications??r[2].value.data;
+        if(Array.isArray(n)){setNotifications(n);setNotificationsReady(true);}else anyFailed=true;
       }
-    }catch(e){console.error(e);setError(true);}finally{setLoading(false);}
-  },[isOnboardingComplete, backgroundChecksAvailable]);
+      if(isOnboardingComplete){
+        if(r[3]?.status==='fulfilled'){
+          const b=r[3].value.data?.bids??r[3].value.data;
+          if(Array.isArray(b)){setMyBids(b);setBidsReady(true);const total=actualTotal(r[3].value.headers?.['x-total-count']);setBidsPartial(total!=null?total>b.length:b.length>=100);}else anyFailed=true;
+        }
+        if(r[4]?.status==='fulfilled'){const count=unreadConversationCount(r[4].value.data,'conversations');setUnreadMessages(count);if(count==null)anyFailed=true;}
+        if(r[5]?.status==='fulfilled'){const count=unreadConversationCount(r[5].value.data,'inquiries');setUnreadGuestMessages(count);if(count==null)anyFailed=true;}
+      }
+      setError(anyFailed);
+    }catch{if(valid())setError(true);}finally{if(valid())setLoading(false);}
+  },[isOnboardingComplete, backgroundChecksAvailable,user?.id,epoch]);
 
   // Keep activity indicators current while the dashboard is open.
   useEffect(()=>{
-    if(!socket) return;
+    if(!socket||!isOnboardingComplete||!user?.id) return;
     let refreshTimer;
     const refreshMessages = () => {
       clearTimeout(refreshTimer);
       refreshTimer = setTimeout(() => {
         // Background refresh only: failure keeps the last known counts
         // (never a false zero) and the next socket event retries.
+        const token=++messageSeq.current,valid=()=>current()&&token===messageSeq.current;
         api.get('/messages/conversations')
-          .then(({ data }) => setUnreadMessages(unreadConversationCount(data))).catch(() => {});
+          .then(({ data }) => {if(valid())setUnreadMessages(unreadConversationCount(data,'conversations'));}).catch(() => {if(valid())setUnreadMessages(null);});
         api.get('/messages/guest-inquiries')
-          .then(({ data }) => setUnreadGuestMessages(unreadConversationCount(data))).catch(() => {});
+          .then(({ data }) => {if(valid())setUnreadGuestMessages(unreadConversationCount(data,'inquiries'));}).catch(() => {if(valid())setUnreadGuestMessages(null);});
       }, 150);
     };
-    const onNotification = (notification) => setNotifications((current) =>
-      current.some((item) => String(item.id) === String(notification.id)) ? current : [notification, ...current]);
+    const onNotification = (notification) => {if(current())setNotifications((previous) => previous.some((item) => String(item.id) === String(notification.id)) ? previous : [notification, ...previous]);};
     socket.on('profile_chat:new_message', refreshMessages);
     socket.on('message:new', refreshMessages);
     socket.on('notification:new', onNotification);
     return ()=>{
-      clearTimeout(refreshTimer);
+      clearTimeout(refreshTimer);messageSeq.current++;
       socket.off('profile_chat:new_message', refreshMessages);
       socket.off('message:new', refreshMessages);
       socket.off('notification:new', onNotification);
     };
-  },[socket]);
+  },[socket,isOnboardingComplete,user?.id,epoch]);
 
   const onActivityOpen = useCallback((activityKey) => {
     if (activityKey === 'messages') return;
@@ -1171,7 +1196,7 @@ export default function HelperDashboard() {
   useEffect(() => {
     if (!initialized || !user) return;
     retryLoad();
-  }, [initialized, user, retryLoad]);
+  }, [initialized, user?.id, retryLoad]);
 
   useEffect(() => {
     if (!initialized || !user || !isOnboardingComplete) return;
@@ -1438,15 +1463,16 @@ export default function HelperDashboard() {
   const trialDaysLeft = user?.trial_days_left ?? 0;
   const hasProAccess = isTrialActive || user?.effective_tier === 'pro' || subscription?.status === 'active' || subscription?.status === 'trialing';
   const isProActive = subscription?.status === 'active';
-  const activityCounts = notifications.reduce((counts, notification) => {
+  const activityCounts = (notificationsReady?notifications:[]).reduce((counts, notification) => {
     if (notification.is_read || notification.read_at) return counts;
     const key = notificationActivityKey(notification);
     if (key) counts[key] += 1;
     return counts;
-  }, { bids: 0, calendar: 0, messages: unreadMessages + unreadGuestMessages, disputes: 0 });
+  }, { bids: 0, calendar: 0, messages: unreadMessages==null||unreadGuestMessages==null?null:unreadMessages+unreadGuestMessages, disputes: 0 });
   const activeBids = myBids.filter(b => b.status === 'pending' || b.status === 'accepted');
   const wonBids = myBids.filter(b => b.status === 'accepted');
-  const s = life.summary;
+  const s = life.sectionErrors?.summary ? null : life.summary;
+  const bidCount=count=>!bidsReady?'—':bidsPartial?(count>0?`≥${count}`:'—'):count;
   const fp = life.financialPulse;
 
   const tabs = [
@@ -1477,7 +1503,7 @@ export default function HelperDashboard() {
     <PageShell>
       <div className="helper-dashboard-shell min-h-screen text-[var(--color-text)]">
         <div className="flex flex-col items-center justify-center py-24 text-[var(--color-text-faint)]">
-          <div className="w-8 h-8 border-2 border-line-orange-500/55 border-t-orange-500 rounded-full animate-spin mb-4" />
+          <PageLoadingState />
           <span className="text-sm">{t('helperDashboard.loadingDashboard')}</span>
         </div>
       </div>
@@ -1488,7 +1514,7 @@ export default function HelperDashboard() {
     <PageShell>
       <div className="helper-dashboard-shell min-h-screen text-[var(--color-text)]">
         <PageMeta title={t('helperDashboard.title')} description={t('helperDashboard.metaDesc')} noIndex={true} />
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <main className="ox-account-container ox-dashboard-body ox-helper-dashboard py-6">
           <section className="helper-dashboard-hero" aria-labelledby="helper-workspace-heading">
             <div className="helper-dashboard-hero__main">
               <div className="helper-dashboard-hero__eyebrow">
@@ -1543,13 +1569,14 @@ export default function HelperDashboard() {
           {/* Dashboard tabs sit directly below the welcome and customer panels. */}
           {tabs.length>1&&(
             <div className="helper-dashboard-overview-area__tabs grid grid-cols-2 sm:flex gap-1.5 my-6 bg-[var(--color-surface)] rounded-xl p-1.5 overflow-x-auto scrollbar-thin scrollbar-thumb-[var(--color-border-strong)] scrollbar-track-[var(--color-surface)]">
-              {tabs.map(tb=>(<button key={tb.id} onClick={()=>{setTab(tb.id); if(tb.id==='bids') onActivityOpen('bids');}} className={`w-full sm:flex-1 sm:min-w-0 px-3 sm:px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all sm:whitespace-nowrap text-center flex-shrink-0 ${tab===tb.id?'bg-solid-orange text-on-solid':'text-[var(--color-text-faint)] hover:text-[var(--color-text-muted)]'}`} data-track="ui.2144c8cfa1.2">{tb.label}</button>))}
+              {tabs.map(tb=>(<button key={tb.id} type="button" aria-current={tab===tb.id?'page':undefined} onClick={()=>{setTab(tb.id); if(tb.id==='bids') onActivityOpen('bids');}} className={`w-full sm:flex-1 sm:min-w-0 px-3 sm:px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all sm:whitespace-nowrap text-center flex-shrink-0 ${tab===tb.id?'bg-solid-orange text-on-solid':'text-[var(--color-text-faint)] hover:text-[var(--color-text-muted)]'}`} data-track="ui.2144c8cfa1.2">{tb.label}</button>))}
             </div>
           )}
 
           {tab === 'work' && <><HelperWorkPanel /><HelperReputationPanel /><HelperRepeatCustomers /><HelperBusinessTransition /></>}
           <HelperOffersCard />
 
+          <AccountDashboardIntro />
           {SHOW_LEGACY_HELPER_RECOMMENDATIONS && <RecommendationFeed title={t('helperDashboard.nextAction')} />}
 
           {welcomeMsg&&<div className="mb-5 flex items-center gap-3 p-4 bg-emerald-500/10 border border-line-emerald-500/65 rounded-xl text-fg-emerald-muted text-sm font-medium"><span>🎉</span><span>{welcomeMsg}</span></div>}
@@ -1577,6 +1604,7 @@ export default function HelperDashboard() {
             )}
 
           {/* Assigned maintenance queue (review P2-9-F06) */}
+          {maintenanceError && <SectionLoadError compact onRetry={()=>setMaintenanceAttempt(n=>n+1)} />}
           {assignedMaintenanceLoaded && (
             <Card className="mb-6">
               <CardHeader
@@ -1684,11 +1712,11 @@ export default function HelperDashboard() {
           })()}
 
           {/* Summary stat cards */}
-          <div className={`helper-overview-summary-stats grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6 ${showOnboarding?'opacity-50 pointer-events-none':''}`}>
-            <Card><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-2">{t('helperDashboard.jobsCompleted')}</p><p className="text-2xl font-bold text-fg-orange-muted">{user?.completed_jobs||0}</p><p className="text-xs text-[var(--color-text-faint)] mt-1">{user?.avg_rating?`${user.avg_rating}★ avg`:t('helperDashboard.noReviewsYet')}</p></Card>
-            {SHOW_HELPER_EARNINGS && <Card><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-2">{t('dashboard.summary.netThisMonth')}</p><p className={`text-2xl font-bold ${(s?.finances?.net||0)>=0?'text-fg-emerald-muted':'text-fg-red-muted'}`}>{formatMoney(s?.finances?.net || 0)}</p><p className="text-xs text-[var(--color-text-faint)] mt-1">{t('dashboard.money.inOutSummary', { income: formatMoney(s?.finances?.total_income || 0, { maximumFractionDigits: 0 }), expenses: formatMoney(s?.finances?.total_expenses || 0, { maximumFractionDigits: 0 }) })}</p></Card>}
-            <Card><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-2">{t('helperDashboard.activeBids')}</p><p className="text-2xl font-bold text-fg-blue-muted">{activeBids.length}</p><p className="text-xs text-[var(--color-text-faint)] mt-1">{wonBids.length} {t('helperDashboard.accepted')}</p></Card>
-            {SHOW_LEGACY_HELPER_LIFE_TABS && <Card><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-2">{t('helperDashboard.goalsLabel')}</p><p className="text-2xl font-bold text-fg-purple-muted">{s?.goals?.avg_progress||0}%</p><p className="text-xs text-[var(--color-text-faint)] mt-1">{s?.goals?.active||0} {t('helperDashboard.inProgress')}</p></Card>}
+          <div className={`helper-overview-summary-stats grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6 ${showOnboarding?'opacity-50':''}`} inert={showOnboarding||undefined}>
+            <Card><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-2">{t('helperDashboard.jobsCompleted')}</p><p className="text-2xl font-bold text-fg-orange-muted">{user?.completed_jobs ?? '—'}</p><p className="text-xs text-[var(--color-text-faint)] mt-1">{user?.avg_rating!=null?(Number(user.avg_rating)>0?`${user.avg_rating}★`:t('helperDashboard.noReviewsYet')):'—'}</p></Card>
+            {SHOW_HELPER_EARNINGS && <Card><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-2">{t('dashboard.summary.netThisMonth')}</p><p className={`text-2xl font-bold ${(s?.finances?.net||0)>=0?'text-fg-emerald-muted':'text-fg-red-muted'}`}>{lifeAmount(s?.finances?.net)}</p><p className="text-xs text-[var(--color-text-faint)] mt-1">{t('dashboard.money.inOutSummary', { income: lifeAmount(s?.finances?.total_income), expenses: lifeAmount(s?.finances?.total_expenses) })}</p></Card>}
+            <Card><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-2">{t('helperDashboard.activeBids')}</p><p className="text-2xl font-bold text-fg-blue-muted">{bidCount(activeBids.length)}</p><p className="text-xs text-[var(--color-text-faint)] mt-1">{bidCount(wonBids.length)} {t('helperDashboard.accepted')}</p></Card>
+            {SHOW_LEGACY_HELPER_LIFE_TABS && <Card><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-2">{t('helperDashboard.goalsLabel')}</p><p className="text-2xl font-bold text-fg-purple-muted">{s?.goals?.avg_progress!=null?`${s.goals.avg_progress}%`:'—'}</p><p className="text-xs text-[var(--color-text-faint)] mt-1">{s?.goals?.active??'—'} {t('helperDashboard.inProgress')}</p></Card>}
           </div>
 
           {!showOnboarding&&(<>
@@ -1712,7 +1740,7 @@ export default function HelperDashboard() {
                       color="purple"
                     />
                     <p className="text-xs text-[var(--color-text-faint)] my-2">
-                      All new accounts start with free Pro access, including account verification tools.
+                      {t('helperDashboard.trialAccessNote')}
                     </p>
                   </>
                 ) : selectedProNoPay ? (
@@ -1727,7 +1755,7 @@ export default function HelperDashboard() {
                   <>
                     <p className="text-lg font-bold text-[var(--color-text-faint)] mb-1">{t('helperDashboard.free')}</p>
                     <p className="text-xs text-[var(--color-text-faint)]">
-                      Your helper status, verification, and settlement records stay visible in the app without requiring a payment-account setup flow.
+                      {t('helperDashboard.accountRecordsNote')}
                     </p>
                   </>
                 )}
@@ -1742,8 +1770,8 @@ export default function HelperDashboard() {
               </Card>}
               {backgroundChecksAvailable && <Card>
                 <div className="flex items-center gap-2 mb-3"><IcoShield size={16} cls="text-fg-orange-muted"/><span className="text-sm font-semibold">{t('helperDashboard.backgroundCheck')}</span></div>
-                {verification.backgroundCheck?<Tag text={verification.backgroundCheck.status} color={verification.backgroundCheck.status==='passed'?'green':'orange'}/>
-                :(<><p className="text-xs text-[var(--color-text-faint)] mb-3">{t('helperDashboard.bgCheckHint')} Available on every account, with or without Pro.</p><button onClick={startBackgroundCheck} className="bg-action hover:bg-action-hover text-on-action text-xs font-semibold px-4 py-2 rounded-lg transition" data-track="ui.2144c8cfa1.4">{t('helperDashboard.startCheck')}</button></>)}
+                {!verification.backgroundCheckLoaded?<SectionLoadError compact onRetry={retryLoad}/>:verification.backgroundCheck?<Tag text={verification.backgroundCheck.status} color={verification.backgroundCheck.status==='passed'?'green':'orange'}/>
+                :(<><p className="text-xs text-[var(--color-text-faint)] mb-3">{t('helperDashboard.bgCheckHint')} {t('helperDashboard.backgroundCheckAccessNote')}</p><button onClick={startBackgroundCheck} className="bg-action hover:bg-action-hover text-on-action text-xs font-semibold px-4 py-2 rounded-lg transition" data-track="ui.2144c8cfa1.4">{t('helperDashboard.startCheck')}</button></>)}
               </Card>}
               {/* Item 153: identity status, from the same derived source the
                   activation gate uses. Previously the dashboard fetched this
@@ -1751,7 +1779,7 @@ export default function HelperDashboard() {
               <Card>
                 <div className="flex items-center gap-2 mb-3"><IcoShield size={16} cls="text-fg-orange-muted"/><span className="text-sm font-semibold">{t('helperDashboard.identity')}</span></div>
                 {!verification.identityLoaded ? (
-                  <p className="text-xs text-[var(--color-text-faint)]">{t('helperDashboard.identityLoading')}</p>
+                  <SectionLoadError compact onRetry={retryLoad}/>
                 ) : verification.identityVerified ? (
                   <Tag text={t('helperDashboard.identityVerified')} color="green" />
                 ) : (
@@ -2579,11 +2607,11 @@ export default function HelperDashboard() {
         {/* ═══════ MY BIDS ═══════ */}
         {tab==='bids'&&(
           <div>
-            <div className="flex items-center justify-between mb-5"><h3 className="font-semibold text-[var(--color-text)] text-lg">{t('helperDashboard.myBids')}</h3><div className="flex gap-2"><Tag text={t('helperDashboard.activeBidsCount',{count:activeBids.length})} color="orange"/><Tag text={t('helperDashboard.wonBidsCount',{count:wonBids.length})} color="green"/></div></div>
-            {myBids.length===0?<Card className="p-16 text-center"><IcoTarget size={36} cls="text-[var(--color-text-faint)] mx-auto mb-4"/><p className="text-[var(--color-text-faint)] mb-4">{t('helperDashboard.noBidsYet')}</p><Link to="/jobs" className="bg-action hover:bg-action-hover text-on-action font-semibold px-5 py-2.5 rounded-xl transition text-sm inline-block">{t('helperDashboard.browseJobs')}</Link></Card>
+            <div className="flex items-center justify-between mb-5"><h3 className="font-semibold text-[var(--color-text)] text-lg">{t('helperDashboard.myBids')}</h3><div className="flex gap-2"><Tag text={bidsReady&&!bidsPartial?t('helperDashboard.activeBidsCount',{count:activeBids.length}):`${t('helperDashboard.activeBids')}: ${bidCount(activeBids.length)}`} color="orange"/><Tag text={bidsReady&&!bidsPartial?t('helperDashboard.wonBidsCount',{count:wonBids.length}):`${t('helperDashboard.accepted')}: ${bidCount(wonBids.length)}`} color="green"/></div></div>
+            {!bidsReady?<SectionLoadError onRetry={retryLoad}/>:myBids.length===0?<Card className="p-16 text-center"><IcoTarget size={36} cls="text-[var(--color-text-faint)] mx-auto mb-4"/><p className="text-[var(--color-text-faint)] mb-4">{t('helperDashboard.noBidsYet')}</p><Link to="/jobs" className="bg-action hover:bg-action-hover text-on-action font-semibold px-5 py-2.5 rounded-xl transition text-sm inline-block">{t('helperDashboard.browseJobs')}</Link></Card>
             :<div className="space-y-2">{myBids.map(bid=>(
               <Link key={bid.id} to={`/jobs/${bid.job_id}`} className="flex items-center justify-between p-5 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl hover:border-[var(--color-border)] transition group">
-        <div className="min-w-0 flex-1 mr-4"><p className="text-[var(--color-text)] font-medium group-hover:text-fg-orange-muted transition truncate">{bid.job_title || t('helperDashboard.jobNumber', { id: bid.job_id })}</p><p className="text-xs text-[var(--color-text-faint)] mt-1">{t('helperDashboard.bidLabel')} <span className="text-[var(--color-text)] font-semibold">${bid.amount}</span>{bid.created_at?` · ${new Date(bid.created_at).toLocaleDateString()}`:''}</p></div>
+        <div className="min-w-0 flex-1 mr-4"><p className="text-[var(--color-text)] font-medium group-hover:text-fg-orange-muted transition truncate">{bid.job_title || t('helperDashboard.jobNumber', { id: bid.job_id })}</p><p className="text-xs text-[var(--color-text-faint)] mt-1">{t('helperDashboard.bidLabel')} <span className="text-[var(--color-text)] font-semibold">{bid.amount_cents!=null?formatMinorExact(bid.amount_cents,bid.currency_code,locale):formatMajorExact(bid.amount,bid.currency_code,locale)}</span>{bid.created_at?` · ${formatDateExact(bid.created_at,locale)}`:''}</p></div>
                 <Tag text={bid.status.replace(/_/g,' ')} color={bid.status==='accepted'?'green':bid.status==='pending'?'orange':bid.status==='rejected'?'red':'gray'}/>
               </Link>
             ))}</div>}

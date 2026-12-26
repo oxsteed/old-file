@@ -5791,6 +5791,9 @@
     }
   },
   "helperDashboard": {
+    "trialAccessNote": "All new accounts start with free Pro access, including account verification tools.",
+    "accountRecordsNote": "Your helper status, verification, and settlement records stay visible in the app without requiring a payment-account setup flow.",
+    "backgroundCheckAccessNote": "Available on every account, with or without Pro.",
     "jobEarnings": {
       "title": "Job earnings",
       "lifetime": "Lifetime earnings",
@@ -8804,6 +8807,10 @@
       "sharedLoadFailed": "Could not load this information.",
       "sharedRetry": "Try again",
       "territoryInvitePageUnavailable": "This invitation is no longer available."
+    },
+    "toolOwner": {
+      "partialHistory": "Some records are not loaded yet. Counts are limited to the listed records; complete totals are unavailable.",
+      "currencyUnavailable": "A total is unavailable because at least one booking has no recorded price or currency."
     }
   },
   "franchiseIntakePage": {
@@ -9044,5 +9051,9 @@
     "changeCart": "Change cart",
     "subtitle": "Find tools, materials and supplies. Compare prices in one currency and build a draft shopping cart.",
     "defaultBrowseOrder": "Default (popular)"
+  },
+  "businessRoleDashboard": {
+    "pendingWorkspaces": "Pending workspaces",
+    "pendingWorkspacesHint": "These memberships are pending. Open Business Hub to check their status; they do not grant workspace access yet."
   }
 }

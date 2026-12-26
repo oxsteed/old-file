@@ -22,6 +22,9 @@ const launchContext = vm.createContext({
   LAUNCH_VISIBILITY: { personalLifeDashboard: false },
   QuickPostHomeEntry: () => React.createElement('div', { 'data-quick-post-entry': '' }),
   formatCreditMinorUnits,
+  exactWhole: v=>v==null?null:BigInt(v),
+  formatMinorExact: formatCreditMinorUnits,
+  SectionLoadError: ()=>React.createElement('div',{role:'alert'}),
   formatFoodMoney: (amount, currency = 'USD') => formatCreditMinorUnits(amount, currency),
 });
 vm.runInContext(ts.transpileModule(`${launchSource}\nglobalThis.launchDashboard = LaunchCustomerDashboard;`, {
@@ -35,6 +38,7 @@ const launchProps = {
   activeJobs: [],
   foodOrders: [],
   wallets: [],
+  activityCounts:{jobs:0,orders:0},
   unreadMsgs: 0,
   unreadNotifs: 0,
   error: false,

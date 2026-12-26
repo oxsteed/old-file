@@ -5791,6 +5791,9 @@
     }
   },
   "helperDashboard": {
+    "trialAccessNote": "Todas las cuentas nuevas comienzan con acceso Pro gratuito, incluidas las herramientas de verificación de cuenta.",
+    "accountRecordsNote": "El estado de tu cuenta de ayudante, la verificación y los registros de liquidación siguen visibles en la aplicación sin necesidad de configurar una cuenta de pago.",
+    "backgroundCheckAccessNote": "Disponible en todas las cuentas, con o sin Pro.",
     "jobEarnings": {
       "title": "Ganancias de trabajos",
       "lifetime": "Ganancias totales",
@@ -8804,6 +8807,10 @@
       "sharedLoadFailed": "No se pudo cargar esta información.",
       "sharedRetry": "Intentar de nuevo",
       "territoryInvitePageUnavailable": "Esta invitación ya no está disponible."
+    },
+    "toolOwner": {
+      "partialHistory": "Todavía faltan registros por cargar. Los recuentos se limitan a los registros mostrados; los totales completos no están disponibles.",
+      "currencyUnavailable": "No se puede mostrar un total porque al menos una reserva no tiene precio o moneda registrados."
     }
   },
   "franchiseIntakePage": {
@@ -9044,5 +9051,9 @@
     "changeCart": "Cambiar carrito",
     "subtitle": "Encuentra herramientas, materiales y suministros. Compara precios en una moneda y prepara un carrito en borrador.",
     "defaultBrowseOrder": "Por defecto (populares)"
+  },
+  "businessRoleDashboard": {
+    "pendingWorkspaces": "Espacios de trabajo pendientes",
+    "pendingWorkspacesHint": "Estas membresías están pendientes. Abre el Centro de negocios para consultar su estado; aún no conceden acceso al espacio de trabajo."
   }
 }
