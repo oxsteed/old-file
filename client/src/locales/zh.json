@@ -19624,7 +19624,8 @@
         "warehouse": "仓库",
         "releaseMethod": "放货方式",
         "quantity": "数量"
-      }
+      },
+      "share": "分享"
     },
     "adminControl": {
       "error": "目前无法加载控制指标。请重试。",
@@ -19993,6 +19994,73 @@
       "title": "运营工作区",
       "routes": {
         "finance": "物流运营"
+      },
+      "driverPayouts": {
+        "title": "司机付款",
+        "copy": "批准已累计的付款、使用付款参考号将已批准的付款标记为已付，或作废不应支付的付款。已付和已作废的付款无法更改。",
+        "refresh": "刷新",
+        "filterLabel": "按状态筛选付款",
+        "filterAll": "全部",
+        "filterAccrued": "已累计",
+        "filterApproved": "已批准",
+        "filterPaid": "已支付",
+        "filterVoided": "已作废",
+        "loading": "正在加载司机付款…",
+        "loadFailed": "无法加载司机付款。",
+        "empty": "此状态下暂无司机付款。",
+        "amount": "{{amount}}",
+        "job": "任务 {{reference}}",
+        "reference": "参考号 {{reference}}",
+        "unknownDriver": "未知司机",
+        "statusAccrued": "已累计",
+        "statusApproved": "已批准",
+        "statusPaid": "已支付",
+        "statusVoided": "已作废",
+        "paymentReferenceLabel": "付款参考号",
+        "paymentReferencePlaceholder": "Stripe 转账 ID（tr_...）",
+        "noteLabel": "备注（可选）",
+        "notePlaceholder": "此操作的备注",
+        "approve": "批准",
+        "markPaid": "标记为已付",
+        "void": "作废",
+        "confirmVoid": "作废此笔付款？作废后将不会支付。",
+        "confirmApprove": "批准向 {{driver}} 支付 {{amount}}？",
+        "confirmMarkPaid": "将向 {{driver}} 支付的 {{amount}} 标记为已付？",
+        "approveDone": "付款已批准。",
+        "markPaidDone": "付款已标记为已付。",
+        "voidDone": "付款已作废。",
+        "referenceRequired": "将付款标记为已付前，请输入付款参考号。",
+        "actionFailed": "该付款操作失败。请重试。",
+        "showing": "显示第 {{from}}–{{to}} 项，共 {{total}} 项",
+        "previous": "上一页",
+        "next": "下一页",
+        "externalCopy": "通过 Stripe 以外的方式支付（银行、Venmo 或其他）？请记录收款方和参考号。在付款最终标记为已付之前，必须由第二位操作员确认。记录不会转移任何资金。",
+        "methodLabel": "付款方式",
+        "methodBank": "银行转账",
+        "methodVenmo": "Venmo",
+        "methodOther": "其他",
+        "destinationLabel": "收款方",
+        "destinationPlaceholder": "Venmo 账号，或银行名称加末 4 位数字",
+        "externalReferenceLabel": "外部付款参考号",
+        "externalReferencePlaceholder": "银行或 Venmo 确认参考号",
+        "recordEvidence": "记录付款凭证",
+        "recordEvidenceDone": "付款凭证已记录。必须由第二位操作员确认后才能完成此笔付款。",
+        "evidencePending": "凭证等待确认",
+        "evidenceSummary": "{{method}} 至 {{destination}}，参考号 {{reference}}，金额 {{amount}}",
+        "evidenceAmountLabel": "已付金额",
+        "evidenceAmountPlaceholder": "必须与 {{amount}} 一致",
+        "evidenceAmountMismatch": "已付金额必须与付款金额 {{amount}} 一致。",
+        "evidenceAmountMissing": "未记录金额",
+        "recordedBy": "由 {{name}} 记录",
+        "waitingAttestation": "此凭证由您记录，因此必须由另一位操作员确认。",
+        "attestEvidence": "确认并标记为已付",
+        "attestDone": "凭证已确认。付款已标记为已付。",
+        "withdrawEvidence": "撤回凭证",
+        "withdrawDone": "付款凭证已撤回。",
+        "evidenceRequired": "请输入收款方、外部付款参考号和已付金额。",
+        "confirmAttest": "确认此笔外部付款已完成，并将付款标记为已付？",
+        "confirmWithdraw": "撤回此付款凭证？之后可以提交更正后的记录。",
+        "pagerLabel": "司机付款分页"
       }
     },
     "orderDetail": {
@@ -20173,7 +20241,10 @@
         "targetQty": "目标数量",
         "title": "周期性采购计划器",
         "titleRequired": "计划标题为必填项",
-        "unit": "单位"
+        "unit": "单位",
+        "business": "企业信息",
+        "chooseBusiness": "选择企业",
+        "businessRequired": "请选择企业并填写计划标题"
       },
       "guidance": {
         "authority": {
@@ -20495,6 +20566,15 @@
       "noQuote": {
         "body": "运营团队尚未发布此订单的可付款报价。准备就绪后我们会通知您。目前无需付款。",
         "title": "暂无可用报价"
+      },
+      "countryRequired": {
+        "title": "添加您的国家/地区以继续",
+        "body": "贸易线路和产品规则取决于您的购买地，因此物流结账需要您账户中的国家/地区。该信息会保存到您的个人资料中，您之后可以在账户设置中更改。",
+        "label": "国家/地区",
+        "save": "保存国家/地区并继续",
+        "saving": "正在保存…",
+        "error": "无法保存您的国家/地区。请选择国家/地区后重试。",
+        "required": "请选择国家/地区以继续。"
       }
     },
     "quotes": {
@@ -20658,6 +20738,29 @@
       "reconciled": "重复扣款需要审核",
       "empty": "没有待处理项目",
       "reviewHint": "记录审核不会转移资金或放行货物。"
+    },
+    "marketplace": {
+      "createRoute": "创建线路",
+      "destination": "目的地",
+      "error": "出错了。请重试。",
+      "listings": "供应商批量商品",
+      "listingsEmpty": "暂无已批准的批量商品。",
+      "moq": "最低起订量",
+      "origin": "出发地",
+      "pause": "暂停",
+      "resume": "恢复",
+      "returnReason": "原因",
+      "returns": "退货",
+      "returnsEmpty": "暂无退货。",
+      "returnsHint": "在站点交回商品。只有在检查后才会重新入库；退款遵循现有的退款案例流程。",
+      "routeTitle": "线路名称",
+      "routes": "定期线路",
+      "routesEmpty": "暂无定期线路。",
+      "routesHint": "仅为排期模板。此处不会发起调度或付款。",
+      "startReturn": "发起退货",
+      "subtitle": "已批准的供应商商品、检查后重新入库的站点退货，以及定期线路模板。",
+      "title": "批量市场、退货与定期线路",
+      "weekday": "星期（0-6）"
     }
   },
   "investorLogin": {

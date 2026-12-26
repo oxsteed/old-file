@@ -19486,7 +19486,8 @@
         "warehouse": "Ghala",
         "releaseMethod": "Njia ya kutoa",
         "quantity": "Kiasi"
-      }
+      },
+      "share": "Shiriki"
     },
     "adminControl": {
       "error": "Hatukuweza kupakia vipimo vya udhibiti hivi sasa. Tafadhali jaribu tena.",
@@ -19855,6 +19856,73 @@
       "title": "Sehemu ya uendeshaji",
       "routes": {
         "finance": "Shughuli za usafirishaji"
+      },
+      "driverPayouts": {
+        "title": "Malipo ya madereva",
+        "copy": "Idhinisha malipo yaliyokusanywa, tia alama malipo yaliyoidhinishwa kuwa yamelipwa kwa kumbukumbu ya malipo, au batilisha malipo ambayo hayapaswi kulipwa. Malipo yaliyolipwa na yaliyobatilishwa hayawezi kubadilishwa.",
+        "refresh": "Onyesha upya",
+        "filterLabel": "Chuja malipo kulingana na hali",
+        "filterAll": "Yote",
+        "filterAccrued": "Yaliyokusanywa",
+        "filterApproved": "Yaliyoidhinishwa",
+        "filterPaid": "Yaliyolipwa",
+        "filterVoided": "Yaliyobatilishwa",
+        "loading": "Inapakia malipo ya madereva…",
+        "loadFailed": "Hatukuweza kupakia malipo ya madereva.",
+        "empty": "Hakuna malipo ya madereva yenye hali hii.",
+        "amount": "{{amount}}",
+        "job": "Kazi {{reference}}",
+        "reference": "Kumbukumbu {{reference}}",
+        "unknownDriver": "Dereva asiyejulikana",
+        "statusAccrued": "Imekusanywa",
+        "statusApproved": "Imeidhinishwa",
+        "statusPaid": "Imelipwa",
+        "statusVoided": "Imebatilishwa",
+        "paymentReferenceLabel": "Kumbukumbu ya malipo",
+        "paymentReferencePlaceholder": "Stripe transfer ID (tr_...)",
+        "noteLabel": "Dokezo (hiari)",
+        "notePlaceholder": "Dokezo la kitendo hiki",
+        "approve": "Idhinisha",
+        "markPaid": "Tia alama kuwa imelipwa",
+        "void": "Batilisha",
+        "confirmVoid": "Batilisha malipo haya? Hayatalipwa.",
+        "confirmApprove": "Idhinisha malipo ya {{amount}} kwa {{driver}}?",
+        "confirmMarkPaid": "Tia alama malipo ya {{amount}} kwa {{driver}} kuwa yamelipwa?",
+        "approveDone": "Malipo yameidhinishwa.",
+        "markPaidDone": "Malipo yametiwa alama kuwa yamelipwa.",
+        "voidDone": "Malipo yamebatilishwa.",
+        "referenceRequired": "Weka kumbukumbu ya malipo kabla ya kutia alama malipo kuwa yamelipwa.",
+        "actionFailed": "Kitendo hicho cha malipo kimeshindwa. Tafadhali jaribu tena.",
+        "showing": "Inaonyesha {{from}}–{{to}} kati ya {{total}}",
+        "previous": "Iliyotangulia",
+        "next": "Inayofuata",
+        "externalCopy": "Imelipwa nje ya Stripe (benki, Venmo, au nyingine)? Rekodi mahali ilipopelekwa na kumbukumbu. Mwendeshaji wa pili lazima athibitishe kabla ya malipo kufungwa kama yamelipwa. Kurekodi hakuhamishi pesa yoyote.",
+        "methodLabel": "Njia ya malipo",
+        "methodBank": "Uhamishaji wa benki",
+        "methodVenmo": "Venmo",
+        "methodOther": "Nyingine",
+        "destinationLabel": "Unakoenda",
+        "destinationPlaceholder": "Jina la Venmo, au jina la benki na tarakimu 4 za mwisho",
+        "externalReferenceLabel": "Kumbukumbu ya malipo ya nje",
+        "externalReferencePlaceholder": "Kumbukumbu ya uthibitisho ya benki au Venmo",
+        "recordEvidence": "Rekodi ushahidi wa malipo",
+        "recordEvidenceDone": "Ushahidi wa malipo umerekodiwa. Mwendeshaji wa pili lazima athibitishe ili kufunga malipo haya.",
+        "evidencePending": "Ushahidi unaosubiri uthibitisho",
+        "evidenceSummary": "{{method}} kwenda {{destination}}, kumbukumbu {{reference}}, kiasi {{amount}}",
+        "evidenceAmountLabel": "Kiasi kilicholipwa",
+        "evidenceAmountPlaceholder": "Lazima ilingane na {{amount}}",
+        "evidenceAmountMismatch": "Kiasi kilicholipwa lazima kilingane na kiasi cha malipo cha {{amount}}.",
+        "evidenceAmountMissing": "kiasi hakikurekodiwa",
+        "recordedBy": "Imerekodiwa na {{name}}",
+        "waitingAttestation": "Wewe umerekodi ushahidi huu, kwa hiyo mwendeshaji mwingine lazima auithibitishe.",
+        "attestEvidence": "Thibitisha na utie alama kuwa imelipwa",
+        "attestDone": "Ushahidi umethibitishwa. Malipo yametiwa alama kuwa yamelipwa.",
+        "withdrawEvidence": "Ondoa ushahidi",
+        "withdrawDone": "Ushahidi wa malipo umeondolewa.",
+        "evidenceRequired": "Weka mahali ilipopelekwa, kumbukumbu ya malipo ya nje, na kiasi kilicholipwa.",
+        "confirmAttest": "Thibitisha kuwa malipo haya ya nje yalifanyika na utie alama malipo kuwa yamelipwa?",
+        "confirmWithdraw": "Ondoa ushahidi huu wa malipo? Rekodi iliyosahihishwa inaweza kuwasilishwa baadaye.",
+        "pagerLabel": "Kurasa za malipo ya madereva"
       }
     },
     "orderDetail": {
@@ -20035,7 +20103,10 @@
         "targetQty": "Kiasi lengwa",
         "title": "Kipangaji cha ununuzi wa mara kwa mara",
         "titleRequired": "Kichwa cha programu kinahitajika",
-        "unit": "Kipimo"
+        "unit": "Kipimo",
+        "business": "Muktadha wa biashara",
+        "chooseBusiness": "Chagua biashara",
+        "businessRequired": "Chagua biashara na uongeze jina la programu"
       },
       "guidance": {
         "authority": {
@@ -20357,6 +20428,15 @@
       "noQuote": {
         "body": "Uendeshaji bado haujachapisha nukuu inayolipika kwa oda hii. Tutakuarifu itakapokuwa tayari. Hakuna malipo yanayodaiwa kwa sasa.",
         "title": "Hakuna nukuu tayari bado"
+      },
+      "countryRequired": {
+        "title": "Ongeza nchi yako ili kuendelea",
+        "body": "Njia za biashara na kanuni za bidhaa hutegemea unakonunua, kwa hiyo malipo ya usafirishaji yanahitaji nchi iliyo kwenye akaunti yako. Inahifadhiwa kwenye wasifu wako na unaweza kuibadilisha baadaye katika mipangilio ya akaunti.",
+        "label": "Nchi",
+        "save": "Hifadhi nchi na uendelee",
+        "saving": "Inahifadhi…",
+        "error": "Nchi yako haikuweza kuhifadhiwa. Chagua nchi na ujaribu tena.",
+        "required": "Chagua nchi ili kuendelea."
       }
     },
     "quotes": {
@@ -20520,6 +20600,29 @@
       "reconciled": "Malipo yaliyorudiwa yanahitaji ukaguzi",
       "empty": "Hakuna vipengee wazi",
       "reviewHint": "Kurekodi ukaguzi hakuhamishi fedha wala kuachilia bidhaa."
+    },
+    "marketplace": {
+      "createRoute": "Unda njia",
+      "destination": "Unakoenda",
+      "error": "Kuna hitilafu imetokea. Tafadhali jaribu tena.",
+      "listings": "Orodha za jumla za wasambazaji",
+      "listingsEmpty": "Hakuna orodha za jumla zilizoidhinishwa bado.",
+      "moq": "Kiwango cha chini cha agizo",
+      "origin": "Unakotoka",
+      "pause": "Sitisha",
+      "resume": "Endelea",
+      "returnReason": "Sababu",
+      "returns": "Marejesho",
+      "returnsEmpty": "Hakuna marejesho bado.",
+      "returnsHint": "Weka bidhaa kituoni. Kujaza hisa hufanyika tu baada ya ukaguzi; marejesho ya pesa hufuata utaratibu uliopo wa kesi za marejesho.",
+      "routeTitle": "Jina la njia",
+      "routes": "Njia zinazojirudia",
+      "routesEmpty": "Hakuna njia zinazojirudia bado.",
+      "routesHint": "Violezo vya ratiba tu. Hakuna utumaji au malipo yanayofanyika kutoka hapa.",
+      "startReturn": "Anzisha marejesho",
+      "subtitle": "Orodha za wasambazaji zilizoidhinishwa, marejesho ya kituoni yenye kujaza hisa baada ya ukaguzi, na violezo vya njia zinazojirudia.",
+      "title": "Soko la jumla, marejesho na njia zinazojirudia",
+      "weekday": "Siku ya juma (0-6)"
     }
   },
   "investorLogin": {

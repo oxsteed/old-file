@@ -19624,7 +19624,8 @@
         "warehouse": "창고",
         "releaseMethod": "출고 방식",
         "quantity": "수량"
-      }
+      },
+      "share": "공유"
     },
     "adminControl": {
       "error": "현재 제어 지표를 로드할 수 없습니다. 다시 시도해 주세요.",
@@ -19993,6 +19994,73 @@
       "title": "운영 워크스페이스",
       "routes": {
         "finance": "물류 운영"
+      },
+      "driverPayouts": {
+        "title": "기사 지급금",
+        "copy": "누적된 지급금을 승인하고, 승인된 지급금에 결제 참조를 입력해 지급 완료로 표시하거나, 지급하면 안 되는 지급금을 무효화하세요. 지급 완료되거나 무효화된 지급금은 변경할 수 없습니다.",
+        "refresh": "새로고침",
+        "filterLabel": "상태별 지급금 필터",
+        "filterAll": "전체",
+        "filterAccrued": "누적됨",
+        "filterApproved": "승인됨",
+        "filterPaid": "지급됨",
+        "filterVoided": "무효화됨",
+        "loading": "기사 지급금을 불러오는 중…",
+        "loadFailed": "기사 지급금을 불러오지 못했습니다.",
+        "empty": "이 상태의 기사 지급금이 없습니다.",
+        "amount": "{{amount}}",
+        "job": "작업 {{reference}}",
+        "reference": "참조 {{reference}}",
+        "unknownDriver": "알 수 없는 기사",
+        "statusAccrued": "누적됨",
+        "statusApproved": "승인됨",
+        "statusPaid": "지급됨",
+        "statusVoided": "무효화됨",
+        "paymentReferenceLabel": "결제 참조",
+        "paymentReferencePlaceholder": "Stripe 송금 ID (tr_...)",
+        "noteLabel": "메모 (선택 사항)",
+        "notePlaceholder": "이 작업에 대한 메모",
+        "approve": "승인",
+        "markPaid": "지급 완료로 표시",
+        "void": "무효화",
+        "confirmVoid": "이 지급금을 무효화하시겠습니까? 지급되지 않습니다.",
+        "confirmApprove": "{{driver}}님에 대한 {{amount}} 지급금을 승인하시겠습니까?",
+        "confirmMarkPaid": "{{driver}}님에 대한 {{amount}} 지급금을 지급 완료로 표시하시겠습니까?",
+        "approveDone": "지급금이 승인되었습니다.",
+        "markPaidDone": "지급금이 지급 완료로 표시되었습니다.",
+        "voidDone": "지급금이 무효화되었습니다.",
+        "referenceRequired": "지급금을 지급 완료로 표시하기 전에 결제 참조를 입력하세요.",
+        "actionFailed": "지급금 작업에 실패했습니다. 다시 시도해 주세요.",
+        "showing": "전체 {{total}}개 중 {{from}}–{{to}} 표시",
+        "previous": "이전",
+        "next": "다음",
+        "externalCopy": "Stripe 외부(은행, Venmo 등)로 지급하셨나요? 지급 대상과 참조를 기록하세요. 지급금이 지급 완료로 마감되려면 두 번째 운영자가 확인해야 합니다. 기록만으로는 자금이 이동하지 않습니다.",
+        "methodLabel": "결제 수단",
+        "methodBank": "은행 송금",
+        "methodVenmo": "Venmo",
+        "methodOther": "기타",
+        "destinationLabel": "지급 대상",
+        "destinationPlaceholder": "Venmo 핸들 또는 은행 이름과 끝 4자리",
+        "externalReferenceLabel": "외부 결제 참조",
+        "externalReferencePlaceholder": "은행 또는 Venmo 확인 참조",
+        "recordEvidence": "결제 증빙 기록",
+        "recordEvidenceDone": "결제 증빙이 기록되었습니다. 이 지급금을 마감하려면 두 번째 운영자가 확인해야 합니다.",
+        "evidencePending": "확인 대기 중인 증빙",
+        "evidenceSummary": "{{method}}(으)로 {{destination}}에 지급, 참조 {{reference}}, 금액 {{amount}}",
+        "evidenceAmountLabel": "지급 금액",
+        "evidenceAmountPlaceholder": "{{amount}}와 일치해야 합니다",
+        "evidenceAmountMismatch": "지급 금액은 지급금 금액인 {{amount}}와 일치해야 합니다.",
+        "evidenceAmountMissing": "금액이 기록되지 않음",
+        "recordedBy": "{{name}}님이 기록함",
+        "waitingAttestation": "이 증빙은 본인이 기록했으므로 다른 운영자가 확인해야 합니다.",
+        "attestEvidence": "확인하고 지급 완료로 표시",
+        "attestDone": "증빙이 확인되었습니다. 지급금이 지급 완료로 표시되었습니다.",
+        "withdrawEvidence": "증빙 철회",
+        "withdrawDone": "결제 증빙이 철회되었습니다.",
+        "evidenceRequired": "지급 대상, 외부 결제 참조, 지급 금액을 입력하세요.",
+        "confirmAttest": "이 외부 결제가 이루어졌음을 확인하고 지급금을 지급 완료로 표시하시겠습니까?",
+        "confirmWithdraw": "이 결제 증빙을 철회하시겠습니까? 이후 수정된 기록을 제출할 수 있습니다.",
+        "pagerLabel": "기사 지급금 페이지"
       }
     },
     "orderDetail": {
@@ -20173,7 +20241,10 @@
         "targetQty": "목표 수량",
         "title": "정기 조달 플래너",
         "titleRequired": "프로그램 제목이 필요합니다",
-        "unit": "단위"
+        "unit": "단위",
+        "business": "비즈니스 컨텍스트",
+        "chooseBusiness": "비즈니스 선택",
+        "businessRequired": "비즈니스를 선택하고 프로그램 제목을 입력하세요"
       },
       "guidance": {
         "authority": {
@@ -20495,6 +20566,15 @@
       "noQuote": {
         "body": "운영팀이 이 주문에 대한 결제 가능한 견적을 아직 게시하지 않았습니다. 준비되면 알려드리겠습니다. 현재 납부할 금액이 없습니다.",
         "title": "아직 준비된 견적이 없습니다"
+      },
+      "countryRequired": {
+        "title": "계속하려면 국가를 추가하세요",
+        "body": "무역 노선과 상품 규칙은 구매 국가에 따라 달라지므로, 물류 결제에는 계정에 등록된 국가가 필요합니다. 국가는 프로필에 저장되며 나중에 계정 설정에서 변경할 수 있습니다.",
+        "label": "국가",
+        "save": "국가 저장하고 계속하기",
+        "saving": "저장 중…",
+        "error": "국가를 저장하지 못했습니다. 국가를 선택하고 다시 시도하세요.",
+        "required": "계속하려면 국가를 선택하세요."
       }
     },
     "quotes": {
@@ -20658,6 +20738,29 @@
       "reconciled": "중복 청구 검토 필요",
       "empty": "진행 중 항목 없음",
       "reviewHint": "검토 기록은 자금을 이동하거나 상품을 출고하지 않습니다."
+    },
+    "marketplace": {
+      "createRoute": "노선 만들기",
+      "destination": "목적지",
+      "error": "문제가 발생했습니다. 다시 시도해 주세요.",
+      "listings": "공급업체 대량 등록 목록",
+      "listingsEmpty": "아직 승인된 대량 등록 목록이 없습니다.",
+      "moq": "최소 주문 수량",
+      "origin": "출발지",
+      "pause": "일시중지",
+      "resume": "재개",
+      "returnReason": "사유",
+      "returns": "반품",
+      "returnsEmpty": "아직 반품이 없습니다.",
+      "returnsHint": "스테이션에 반납하세요. 재입고는 검수 후에만 이루어지며, 환불은 기존 환불 케이스 절차를 따릅니다.",
+      "routeTitle": "노선 제목",
+      "routes": "반복 노선",
+      "routesEmpty": "아직 반복 노선이 없습니다.",
+      "routesHint": "일정 템플릿 전용입니다. 여기에서는 배차나 결제가 이루어지지 않습니다.",
+      "startReturn": "반품 시작",
+      "subtitle": "승인된 공급업체 등록 목록, 검수 후 재입고되는 스테이션 반품, 반복 노선 템플릿.",
+      "title": "대량 마켓플레이스, 반품 및 반복 노선",
+      "weekday": "요일 (0-6)"
     }
   },
   "investorLogin": {
