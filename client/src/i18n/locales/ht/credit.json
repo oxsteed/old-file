@@ -3680,7 +3680,7 @@
   "cashback": {
     "noStationsFound": "Pa gen estasyon nan lis la kounye a.",
     "stationSubtitle": "Gade Bonus Credit, jwenn yon estasyon oswa verifye yon tranzaksyon. Bonus Credit depanse sèlman sou OxSteed.",
-    "invalidExactAmount": "Antre yon montan ki valid pou lajan ou chwazi a.",
+    "invalidExactAmount": "Antre yon montan pozitif ak kantite chif desimal lajan ou chwazi a pèmèt.",
     "title": "Cashback ak Estasyon",
     "subtitle": "Resevwa 5% tounen sou tout bagay sou OxSteed. Kredi Bonus depanse anndan OxSteed sèlman.",
     "bonusBalance": "Kredi Bonus",
@@ -3930,7 +3930,8 @@
     "adminYes": "Wi",
     "reviewOutcome": "Chwazi rezilta a",
     "bondLeaveUnchanged": "Kite montan ak lajan depo garanti a vid pou kenbe depo garanti aktyèl la san chanjman.",
-    "adminStationScope": "Jere apwobasyon, finansman ak dosye revizyon estasyon yo."
+    "adminStationScope": "Jere apwobasyon, finansman ak dosye revizyon estasyon yo.",
+    "invalidAdminExactAmount": "Antre yon montan ki valid pou lajan ou chwazi a."
   },
   "adminReservePolicyConfirm": "Mete {{scope}} nan lis datant pou {{currency}}: {{ratio}} pwen baz ak minimòm {{floor}}. Yon lòt administratè dwe apwouve l anvan li aplike.",
   "adminReservePolicyFloorMinorUnits": "Minimòm rezèv (inite minè {{currency}})",

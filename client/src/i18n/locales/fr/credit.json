@@ -3680,7 +3680,7 @@
   "cashback": {
     "noStationsFound": "Aucune station n’est répertoriée pour le moment.",
     "stationSubtitle": "Consultez Bonus Credit, trouvez une station ou vérifiez une transaction. Bonus Credit est utilisable uniquement sur OxSteed.",
-    "invalidExactAmount": "Saisissez un montant valide pour la devise sélectionnée.",
+    "invalidExactAmount": "Saisissez un montant positif avec la précision décimale de la devise sélectionnée.",
     "title": "Cashback et Stations",
     "subtitle": "Recevez 5% sur tout sur OxSteed. Le Crédit Bonus se dépense uniquement sur OxSteed.",
     "bonusBalance": "Crédit Bonus",
@@ -3930,7 +3930,8 @@
     "adminYes": "Oui",
     "reviewOutcome": "Choisir le résultat",
     "bondLeaveUnchanged": "Laissez le montant et la devise de la caution vides pour conserver la caution actuelle.",
-    "adminStationScope": "Gérez les approbations, le financement et les dossiers de contrôle des stations."
+    "adminStationScope": "Gérez les approbations, le financement et les dossiers de contrôle des stations.",
+    "invalidAdminExactAmount": "Saisissez un montant valide pour la devise sélectionnée."
   },
   "adminReservePolicyConfirm": "Mettre en attente {{scope}} pour {{currency}} : {{ratio}} points de base et seuil de {{floor}}. Un autre administrateur doit approuver avant application.",
   "adminReservePolicyFloorMinorUnits": "Seuil de réserve (unités mineures de {{currency}})",
