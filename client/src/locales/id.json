@@ -2604,7 +2604,10 @@
       "managePasskeys": "Kelola kunci sandi",
       "sessions": "Sesi aktif",
       "sessionsDesc": "Lihat perangkat yang masuk ke akun Anda dan keluarkan",
-      "manageSessions": "Kelola sesi"
+      "manageSessions": "Kelola sesi",
+      "country": "Negara",
+      "countryDesc": "Pilih negara tempat akun Anda beroperasi. Ini memengaruhi jalur perdagangan dan aturan produk.",
+      "manageCountry": "Kelola negara"
     },
     "subscription": {
       "title": "Langganan",
@@ -2641,7 +2644,9 @@
         "street": "Alamat Jalan",
         "city": "Kota",
         "state": "Negara Bagian",
-        "zip": "Kode Pos"
+        "zip": "Kode Pos",
+        "einOnFile": "ID pajak tersimpan yang berakhiran {{last4}}",
+        "einKeepHint": "Biarkan kosong untuk mempertahankan ID pajak yang tersimpan. Nilai baru akan menggantikannya dan disimpan terenkripsi."
       },
       "update": "Perbarui Bisnis"
     },
@@ -2722,7 +2727,57 @@
     "preferencesTab": "Preferensi",
     "tabPaymentPolicies": "Kebijakan Pembayaran",
     "accountDeleteHasBalance": "Anda masih memiliki saldo, tahan, atau pembayaran yang menunggu. Tarik atau gunakan sisa saldo Anda dan biarkan pembayaran yang menunggu selesai sebelum menghapus akun Anda, atau hubungi support@oxsteed.com.",
-    "accountDeleteSubscriptionRetry": "Kami tidak dapat membatalkan langganan Anda saat ini, jadi akun Anda tidak dihapus. Silakan coba lagi dalam beberapa menit."
+    "accountDeleteSubscriptionRetry": "Kami tidak dapat membatalkan langganan Anda saat ini, jadi akun Anda tidak dihapus. Silakan coba lagi dalam beberapa menit.",
+    "savedLocations": {
+      "required": "Label dan alamat wajib diisi.",
+      "saveFailed": "Tidak dapat menyimpan lokasi ini. Silakan coba lagi.",
+      "deleteFailed": "Tidak dapat menghapus lokasi ini. Silakan coba lagi.",
+      "backToSettings": "Kembali ke pengaturan",
+      "householdLink": "Delegasi rumah tangga",
+      "title": "Lokasi tersimpan",
+      "subtitle": "Alamat tempat pekerjaan berlangsung, beserta petunjuk masuk. Pilih salah satu saat memesan, tanpa perlu mengetik alamat lagi.",
+      "empty": "Belum ada lokasi tersimpan. Tambahkan alamat tempat pekerjaan biasanya berlangsung.",
+      "defaultBadge": "Default",
+      "editTitle": "Edit lokasi",
+      "addTitle": "Tambah lokasi",
+      "labelLabel": "Label",
+      "labelPlaceholder": "cth. Rumah",
+      "addressLabel": "Alamat",
+      "addressPlaceholder": "Jalan, kota, provinsi, kode pos",
+      "entryLabel": "Petunjuk masuk (opsional)",
+      "entryPlaceholder": "cth. Kode gerbang 1234, gunakan pintu samping.",
+      "defaultLabel": "Jadikan lokasi default saya",
+      "addButton": "Tambah lokasi",
+      "presetLabel": "Preset masuk",
+      "privateNotesLabel": "Catatan pribadi",
+      "privateNotesPlaceholder": "Catatan yang hanya dapat Anda lihat",
+      "shareLabel": "Bagikan dengan rumah tangga saya",
+      "sharedBadge": "Dibagikan",
+      "archivedBadge": "Diarsipkan",
+      "archiveButton": "Arsipkan",
+      "unarchiveButton": "Batalkan arsip",
+      "showArchivedLabel": "Tampilkan lokasi yang diarsipkan"
+    },
+    "intent": {
+      "title": "Tujuan Anda",
+      "subtitle": "Berubah pikiran tentang apa yang ingin Anda lakukan di sini? Pilih tujuan Anda lagi.",
+      "currentGoal": "Tujuan saat ini: {{goal}}",
+      "goalChanged": "Tujuan diperbarui",
+      "goalNeedsApplication": "Tujuan itu memerlukan pengajuan terlebih dahulu. Membuka Pengajuan.",
+      "goalChangeFailed": "Tidak dapat mengubah tujuan Anda. Coba lagi.",
+      "apply": "Ajukan",
+      "otherRolesHint": "Peran tim, staf, dan mitra diberikan, bukan dipilih:",
+      "options": {
+        "customer": "Cari bantuan",
+        "helper": "Tawarkan layanan",
+        "businessOwner": "Jalankan bisnis",
+        "restaurantOwner": "Jalankan restoran",
+        "logistics": "Kirim barang",
+        "consultant": "Konsultasi",
+        "toolOwner": "Sewakan peralatan",
+        "franchiseApplicant": "Waralaba"
+      }
+    }
   },
   "partsList": {
     "toolbarLabel": "Daftar suku cadang",
@@ -54863,5 +54918,67 @@
     "refundStatusSucceeded": "Berhasil",
     "refundStatusFailed": "Gagal",
     "refundStatusCanceled": "Dibatalkan"
+  },
+  "adminOpsIntegrations": {
+    "eyebrow": "Operasi",
+    "title": "Integrasi bisnis",
+    "subtitle": "Semua integrasi bisnis, dengan lingkungan, pemilik produksi, status aktif, dan riwayat pengujian.",
+    "refresh": "Segarkan",
+    "loadError": "Tidak dapat memuat integrasi.",
+    "loading": "Memuat…",
+    "empty": "Tidak ada integrasi yang cocok dengan filter ini.",
+    "retryButton": "Coba lagi",
+    "total": "Total: {{count}}",
+    "prevPage": "Sebelumnya",
+    "nextPage": "Berikutnya",
+    "pageLabel": "Halaman {{page}}",
+    "filters": {
+      "status": "Status",
+      "type": "Jenis",
+      "environment": "Lingkungan",
+      "businessId": "ID Bisnis",
+      "businessIdPlaceholder": "ID Bisnis",
+      "all": "Semua"
+    },
+    "status": {
+      "connected": "Terhubung",
+      "pending": "Tertunda",
+      "disabled": "Dinonaktifkan"
+    },
+    "environment": {
+      "test": "Tes",
+      "production": "Produksi"
+    },
+    "columns": {
+      "business": "Bisnis",
+      "integration": "Integrasi",
+      "environment": "Lingkungan",
+      "status": "Status",
+      "productionOwner": "Pemilik produksi",
+      "failed24h": "Gagal (24 jam)",
+      "lastTest": "Pengujian terakhir",
+      "actions": "Tindakan"
+    },
+    "ownerNotSet": "Belum diatur",
+    "ownerRole": "Peran: {{role}}",
+    "testNever": "Belum pernah diuji",
+    "testStatus": {
+      "passed": "Lulus",
+      "failed": "Gagal",
+      "untestable": "Tidak dapat diuji"
+    },
+    "testButton": "Uji",
+    "testing": "Menguji…",
+    "testPassed": "Tes konektivitas lulus.",
+    "testFailed": "Tes konektivitas gagal.",
+    "testUntestable": "Tidak ada pemeriksaan otomatis untuk integrasi ini.",
+    "showTests": "Tampilkan pengujian",
+    "hideTests": "Sembunyikan pengujian",
+    "testsTitle": "Riwayat pengujian",
+    "testsEmpty": "Belum ada pengujian yang tercatat.",
+    "reconnectButton": "Hubungkan ulang",
+    "reconnecting": "Menghubungkan ulang…",
+    "confirmReconnect": "Klik lagi untuk mengonfirmasi",
+    "reconnectFailed": "Gagal menghubungkan ulang."
   }
 }

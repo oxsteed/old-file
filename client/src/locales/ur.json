@@ -2604,7 +2604,10 @@
       "managePasskeys": "پاس کیز منظم کریں",
       "sessions": "فعال سیشنز",
       "sessionsDesc": "اپنے اکاؤنٹ میں سائن ان ڈیوائسز دیکھیں اور انہیں سائن آؤٹ کریں",
-      "manageSessions": "سیشنز منظم کریں"
+      "manageSessions": "سیشنز منظم کریں",
+      "country": "ملک",
+      "countryDesc": "وہ ملک منتخب کریں جہاں آپ کا اکاؤنٹ کام کرتا ہے۔ یہ تجارتی راستوں اور پروڈکٹ کے قواعد پر اثر انداز ہوتا ہے۔",
+      "manageCountry": "ملک کا انتظام کریں"
     },
     "subscription": {
       "title": "سبسکرپشن",
@@ -2641,7 +2644,9 @@
         "street": "گلی کا پتہ",
         "city": "شہر",
         "state": "ریاست",
-        "zip": "زپ کوڈ"
+        "zip": "زپ کوڈ",
+        "einOnFile": "فائل پر موجود ٹیکس ID جو {{last4}} پر ختم ہوتی ہے",
+        "einKeepHint": "فائل پر موجود ٹیکس ID برقرار رکھنے کے لیے خالی چھوڑیں۔ نئی قدر اس کی جگہ لے لیتی ہے اور خفیہ کر کے محفوظ کی جاتی ہے۔"
       },
       "update": "کاروبار اپ ڈیٹ کریں"
     },
@@ -2722,7 +2727,57 @@
     "preferencesTab": "ترجیحات",
     "tabPaymentPolicies": "ادائیگی کی پالیسیاں",
     "accountDeleteHasBalance": "آپ کے پاس ابھی بیلنس، ہولڈ یا زیر التواء پے آؤٹ ہے۔ اپنا اکاؤنٹ ڈیلیٹ کرنے سے پہلے باقی بیلنس نکالیں یا استعمال کریں اور زیر التواء پے آؤٹس مکمل ہونے دیں، یا support@oxsteed.com سے رابطہ کریں۔",
-    "accountDeleteSubscriptionRetry": "ہم فی الحال آپ کی سبسکرپشن منسوخ نہیں کر سکے، اس لیے آپ کا اکاؤنٹ ڈیلیٹ نہیں ہوا۔ براہ کرم چند منٹ بعد دوبارہ کوشش کریں۔"
+    "accountDeleteSubscriptionRetry": "ہم فی الحال آپ کی سبسکرپشن منسوخ نہیں کر سکے، اس لیے آپ کا اکاؤنٹ ڈیلیٹ نہیں ہوا۔ براہ کرم چند منٹ بعد دوبارہ کوشش کریں۔",
+    "savedLocations": {
+      "required": "ایک لیبل اور ایک پتہ درکار ہے۔",
+      "saveFailed": "یہ مقام محفوظ نہیں ہو سکا۔ براہ کرم دوبارہ کوشش کریں۔",
+      "deleteFailed": "یہ مقام ہٹایا نہیں جا سکا۔ براہ کرم دوبارہ کوشش کریں۔",
+      "backToSettings": "ترتیبات پر واپس جائیں",
+      "householdLink": "گھریلو نمائندے",
+      "title": "محفوظ کردہ مقامات",
+      "subtitle": "وہ پتے جہاں کام ہوتا ہے، داخلے کی ہدایات کے ساتھ۔ بکنگ کرتے وقت پتہ دوبارہ لکھنے کے بجائے ایک منتخب کریں۔",
+      "empty": "ابھی تک کوئی مقام محفوظ نہیں۔ وہ پتے شامل کریں جہاں عام طور پر کام ہوتا ہے۔",
+      "defaultBadge": "پہلے سے طے شدہ",
+      "editTitle": "مقام میں ترمیم کریں",
+      "addTitle": "ایک مقام شامل کریں",
+      "labelLabel": "لیبل",
+      "labelPlaceholder": "مثلاً گھر",
+      "addressLabel": "پتہ",
+      "addressPlaceholder": "گلی، شہر، ریاست، ZIP",
+      "entryLabel": "داخلے کی ہدایات (اختیاری)",
+      "entryPlaceholder": "مثلاً گیٹ کوڈ 1234، سائیڈ دروازہ استعمال کریں۔",
+      "defaultLabel": "میرے پہلے سے طے شدہ مقام کے طور پر استعمال کریں",
+      "addButton": "مقام شامل کریں",
+      "presetLabel": "داخلے کا پیش سیٹ",
+      "privateNotesLabel": "نجی نوٹس",
+      "privateNotesPlaceholder": "وہ نوٹس جو صرف آپ دیکھ سکتے ہیں",
+      "shareLabel": "میرے گھرانے کے ساتھ شیئر کریں",
+      "sharedBadge": "شیئر شدہ",
+      "archivedBadge": "محفوظ شدہ",
+      "archiveButton": "آرکائیو کریں",
+      "unarchiveButton": "آرکائیو ختم کریں",
+      "showArchivedLabel": "آرکائیو شدہ مقامات دکھائیں"
+    },
+    "intent": {
+      "title": "آپ کا ہدف",
+      "subtitle": "یہاں آپ کیا کرنا چاہتے ہیں اس بارے میں رائے بدل گئی؟ اپنا ہدف دوبارہ منتخب کریں۔",
+      "currentGoal": "موجودہ ہدف: {{goal}}",
+      "goalChanged": "ہدف اپ ڈیٹ ہو گیا",
+      "goalNeedsApplication": "اس ہدف کے لیے پہلے درخواست درکار ہے۔ درخواستیں کھولی جا رہی ہیں۔",
+      "goalChangeFailed": "آپ کا ہدف تبدیل نہیں ہو سکا۔ دوبارہ کوشش کریں۔",
+      "apply": "درخواست دیں",
+      "otherRolesHint": "ٹیم، عملہ، اور پارٹنر کردار دیے جاتے ہیں، منتخب نہیں کیے جاتے:",
+      "options": {
+        "customer": "مدد تلاش کریں",
+        "helper": "خدمات پیش کریں",
+        "businessOwner": "کاروبار چلائیں",
+        "restaurantOwner": "ریستوراں چلائیں",
+        "logistics": "سامان بھیجیں",
+        "consultant": "مشاورت کریں",
+        "toolOwner": "آلات درج کریں",
+        "franchiseApplicant": "فرنچائز"
+      }
+    }
   },
   "partsList": {
     "toolbarLabel": "پرزوں کی فہرست",
@@ -54837,5 +54892,67 @@
     "refundStatusSucceeded": "کامیاب",
     "refundStatusFailed": "ناکام",
     "refundStatusCanceled": "منسوخ"
+  },
+  "adminOpsIntegrations": {
+    "eyebrow": "آپریشنز",
+    "title": "کاروباری انٹیگریشنز",
+    "subtitle": "تمام کاروباری انٹیگریشنز، ماحول، پروڈکشن مالک، لائیو حیثیت، اور ٹیسٹ کی تاریخ کے ساتھ۔",
+    "refresh": "ریفریش کریں",
+    "loadError": "انٹیگریشنز لوڈ نہیں ہو سکیں۔",
+    "loading": "لوڈ ہو رہا ہے…",
+    "empty": "کوئی انٹیگریشن ان فلٹرز سے مطابقت نہیں رکھتی۔",
+    "retryButton": "دوبارہ کوشش کریں",
+    "total": "کل: {{count}}",
+    "prevPage": "پچھلا",
+    "nextPage": "اگلا",
+    "pageLabel": "صفحہ {{page}}",
+    "filters": {
+      "status": "حیثیت",
+      "type": "قسم",
+      "environment": "ماحول",
+      "businessId": "کاروباری ID",
+      "businessIdPlaceholder": "کاروباری ID",
+      "all": "تمام"
+    },
+    "status": {
+      "connected": "منسلک",
+      "pending": "زیر التواء",
+      "disabled": "غیر فعال"
+    },
+    "environment": {
+      "test": "ٹیسٹ",
+      "production": "پروڈکشن"
+    },
+    "columns": {
+      "business": "کاروبار",
+      "integration": "انٹیگریشن",
+      "environment": "ماحول",
+      "status": "حیثیت",
+      "productionOwner": "پروڈکشن مالک",
+      "failed24h": "ناکام (24 گھنٹے)",
+      "lastTest": "آخری ٹیسٹ",
+      "actions": "اقدامات"
+    },
+    "ownerNotSet": "طے نہیں",
+    "ownerRole": "کردار: {{role}}",
+    "testNever": "کبھی ٹیسٹ نہیں ہوا",
+    "testStatus": {
+      "passed": "کامیاب",
+      "failed": "ناکام",
+      "untestable": "قابلِ ٹیسٹ نہیں"
+    },
+    "testButton": "ٹیسٹ کریں",
+    "testing": "ٹیسٹ ہو رہا ہے…",
+    "testPassed": "کنیکٹیویٹی ٹیسٹ کامیاب رہا۔",
+    "testFailed": "کنیکٹیویٹی ٹیسٹ ناکام رہا۔",
+    "testUntestable": "اس انٹیگریشن کے لیے کوئی خودکار جانچ موجود نہیں۔",
+    "showTests": "ٹیسٹ دکھائیں",
+    "hideTests": "ٹیسٹ چھپائیں",
+    "testsTitle": "ٹیسٹ کی تاریخ",
+    "testsEmpty": "ابھی تک کوئی ٹیسٹ ریکارڈ نہیں ہوا۔",
+    "reconnectButton": "دوبارہ منسلک کریں",
+    "reconnecting": "دوبارہ منسلک ہو رہا ہے…",
+    "confirmReconnect": "تصدیق کے لیے دوبارہ کلک کریں",
+    "reconnectFailed": "دوبارہ کنکشن ناکام رہا۔"
   }
 }

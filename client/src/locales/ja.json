@@ -2604,7 +2604,10 @@
       "managePasskeys": "パスキーを管理",
       "sessions": "アクティブなセッション",
       "sessionsDesc": "アカウントにサインインしているデバイスを確認してサインアウトする",
-      "manageSessions": "セッションを管理"
+      "manageSessions": "セッションを管理",
+      "country": "国",
+      "countryDesc": "アカウントが事業を行う国を選択してください。取引レーンと商品ルールに影響します。",
+      "manageCountry": "国を管理"
     },
     "subscription": {
       "title": "サブスクリプション",
@@ -2641,7 +2644,9 @@
         "street": "住所",
         "city": "市区町村",
         "state": "州",
-        "zip": "郵便番号"
+        "zip": "郵便番号",
+        "einOnFile": "登録済みの納税者番号（末尾 {{last4}}）",
+        "einKeepHint": "登録済みの納税者番号を保持する場合は空欄のままにしてください。新しい値を入力すると置き換えられ、暗号化して保存されます。"
       },
       "update": "事業者を更新"
     },
@@ -2722,7 +2727,57 @@
     "preferencesTab": "設定",
     "tabPaymentPolicies": "支払いポリシー",
     "accountDeleteHasBalance": "残高、保留、または処理中の支払いがまだあります。アカウントを削除する前に残高を引き出すか使用し、保留中の支払いが完了するのをお待ちいただくか、support@oxsteed.comまでお問い合わせください。",
-    "accountDeleteSubscriptionRetry": "現在サブスクリプションをキャンセルできなかったため、アカウントは削除されませんでした。数分後にもう一度お試しください。"
+    "accountDeleteSubscriptionRetry": "現在サブスクリプションをキャンセルできなかったため、アカウントは削除されませんでした。数分後にもう一度お試しください。",
+    "savedLocations": {
+      "required": "ラベルと住所は必須です。",
+      "saveFailed": "この場所を保存できませんでした。もう一度お試しください。",
+      "deleteFailed": "この場所を削除できませんでした。もう一度お試しください。",
+      "backToSettings": "設定に戻る",
+      "householdLink": "世帯の代理人",
+      "title": "保存済みの場所",
+      "subtitle": "作業が行われる住所と入場方法を保存できます。予約時に住所を再入力する代わりに、ここから選択できます。",
+      "empty": "保存済みの場所はまだありません。作業がよく行われる住所を追加してください。",
+      "defaultBadge": "デフォルト",
+      "editTitle": "場所を編集",
+      "addTitle": "場所を追加",
+      "labelLabel": "ラベル",
+      "labelPlaceholder": "例：自宅",
+      "addressLabel": "住所",
+      "addressPlaceholder": "番地、市区町村、都道府県、郵便番号",
+      "entryLabel": "入場方法（任意）",
+      "entryPlaceholder": "例：ゲートコード 1234、横のドアを使用",
+      "defaultLabel": "デフォルトの場所として使用",
+      "addButton": "場所を追加",
+      "presetLabel": "入場プリセット",
+      "privateNotesLabel": "非公開メモ",
+      "privateNotesPlaceholder": "自分だけが見られるメモ",
+      "shareLabel": "世帯と共有",
+      "sharedBadge": "共有中",
+      "archivedBadge": "アーカイブ済み",
+      "archiveButton": "アーカイブ",
+      "unarchiveButton": "アーカイブ解除",
+      "showArchivedLabel": "アーカイブ済みの場所を表示"
+    },
+    "intent": {
+      "title": "あなたの目標",
+      "subtitle": "ここでやりたいことが変わりましたか？目標を選び直してください。",
+      "currentGoal": "現在の目標: {{goal}}",
+      "goalChanged": "目標を更新しました",
+      "goalNeedsApplication": "その目標にはまず申請が必要です。申請画面を開いています。",
+      "goalChangeFailed": "目標を変更できませんでした。もう一度お試しください。",
+      "apply": "申請",
+      "otherRolesHint": "チーム、スタッフ、パートナーのロールは自分で選ぶものではなく、付与されるものです：",
+      "options": {
+        "customer": "手助けを探す",
+        "helper": "サービスを提供する",
+        "businessOwner": "ビジネスを運営する",
+        "restaurantOwner": "レストランを運営する",
+        "logistics": "荷物を送る",
+        "consultant": "コンサルティング",
+        "toolOwner": "機材を出品する",
+        "franchiseApplicant": "フランチャイズ"
+      }
+    }
   },
   "partsList": {
     "toolbarLabel": "部品リスト",
@@ -54837,5 +54892,67 @@
     "viewJob": "仕事を表示",
     "viewReceipt": "領収書を表示",
     "viewReceipts": "領収書を表示"
+  },
+  "adminOpsIntegrations": {
+    "eyebrow": "運用",
+    "title": "ビジネス連携",
+    "subtitle": "すべてのビジネス連携を、環境、本番オーナー、現在のステータス、テスト履歴とともに表示します。",
+    "refresh": "更新",
+    "loadError": "連携を読み込めませんでした。",
+    "loading": "読み込み中…",
+    "empty": "これらのフィルターに一致する連携はありません。",
+    "retryButton": "再試行",
+    "total": "合計: {{count}}",
+    "prevPage": "前へ",
+    "nextPage": "次へ",
+    "pageLabel": "{{page}}ページ",
+    "filters": {
+      "status": "ステータス",
+      "type": "タイプ",
+      "environment": "環境",
+      "businessId": "ビジネスID",
+      "businessIdPlaceholder": "ビジネスID",
+      "all": "すべて"
+    },
+    "status": {
+      "connected": "接続済み",
+      "pending": "保留中",
+      "disabled": "無効"
+    },
+    "environment": {
+      "test": "テスト",
+      "production": "本番"
+    },
+    "columns": {
+      "business": "ビジネス",
+      "integration": "連携",
+      "environment": "環境",
+      "status": "ステータス",
+      "productionOwner": "本番オーナー",
+      "failed24h": "失敗 (24時間)",
+      "lastTest": "最終テスト",
+      "actions": "アクション"
+    },
+    "ownerNotSet": "未設定",
+    "ownerRole": "ロール: {{role}}",
+    "testNever": "テスト未実施",
+    "testStatus": {
+      "passed": "成功",
+      "failed": "失敗",
+      "untestable": "テスト不可"
+    },
+    "testButton": "テスト",
+    "testing": "テスト中…",
+    "testPassed": "接続テストに成功しました。",
+    "testFailed": "接続テストに失敗しました。",
+    "testUntestable": "この連携には自動チェックがありません。",
+    "showTests": "テストを表示",
+    "hideTests": "テストを非表示",
+    "testsTitle": "テスト履歴",
+    "testsEmpty": "テストはまだ記録されていません。",
+    "reconnectButton": "再接続",
+    "reconnecting": "再接続中…",
+    "confirmReconnect": "もう一度クリックして確認",
+    "reconnectFailed": "再接続に失敗しました。"
   }
 }

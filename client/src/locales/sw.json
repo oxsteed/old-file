@@ -2492,7 +2492,10 @@
       "managePasskeys": "Simamia vifunguo vya kupita",
       "sessions": "Vipindi vinavyotumika",
       "sessionsDesc": "Ona vifaa vilivyoingia kwenye akaunti yako na uvitoe",
-      "manageSessions": "Simamia vipindi"
+      "manageSessions": "Simamia vipindi",
+      "country": "Nchi",
+      "countryDesc": "Chagua nchi ambayo akaunti yako inafanya kazi. Inaathiri njia za biashara na sheria za bidhaa.",
+      "manageCountry": "Simamia nchi"
     },
     "subscription": {
       "title": "Usajili",
@@ -2529,7 +2532,9 @@
         "street": "Anwani ya Mtaa",
         "city": "Jiji",
         "state": "Jimbo",
-        "zip": "Msimbo wa Posta"
+        "zip": "Msimbo wa Posta",
+        "einOnFile": "Kitambulisho cha kodi kilichopo kwenye faili kinachoishia na {{last4}}",
+        "einKeepHint": "Acha wazi ili kubaki na kitambulisho cha kodi kilichopo kwenye faili. Thamani mpya hukibadilisha na huhifadhiwa kwa usimbaji fiche."
       },
       "update": "Sasisha Biashara"
     },
@@ -2611,7 +2616,57 @@
     "tabPaymentPolicies": "Sera za Malipo",
     "tabTax": "Hati za kodi",
     "accountDeleteHasBalance": "Bado una salio, zuio, au malipo yanayosubiri. Toa au tumia salio lako lililobaki na uruhusu malipo yanayosubiri yakamilike kabla ya kufuta akaunti yako, au wasiliana na support@oxsteed.com.",
-    "accountDeleteSubscriptionRetry": "Hatukuweza kughairi usajili wako kwa sasa, kwa hivyo akaunti yako haikufutwa. Tafadhali jaribu tena baada ya dakika chache."
+    "accountDeleteSubscriptionRetry": "Hatukuweza kughairi usajili wako kwa sasa, kwa hivyo akaunti yako haikufutwa. Tafadhali jaribu tena baada ya dakika chache.",
+    "savedLocations": {
+      "required": "Lebo na anwani zinahitajika.",
+      "saveFailed": "Mahali hapa hapakuweza kuhifadhiwa. Tafadhali jaribu tena.",
+      "deleteFailed": "Mahali hapa hapakuweza kuondolewa. Tafadhali jaribu tena.",
+      "backToSettings": "Rudi kwenye mipangilio",
+      "householdLink": "Wawakilishi wa kaya",
+      "title": "Maeneo yaliyohifadhiwa",
+      "subtitle": "Anwani ambapo kazi hufanyika, zikiwa na maelekezo ya kuingia. Chagua moja unapoweka nafasi badala ya kuandika anwani tena.",
+      "empty": "Hakuna maeneo yaliyohifadhiwa bado. Ongeza anwani ambapo kazi hufanyika kwa kawaida.",
+      "defaultBadge": "Chaguo-msingi",
+      "editTitle": "Hariri mahali",
+      "addTitle": "Ongeza mahali",
+      "labelLabel": "Lebo",
+      "labelPlaceholder": "k.m. Nyumbani",
+      "addressLabel": "Anwani",
+      "addressPlaceholder": "Mtaa, jiji, jimbo, msimbo wa posta",
+      "entryLabel": "Maelekezo ya kuingia (si lazima)",
+      "entryPlaceholder": "k.m. Msimbo wa lango 1234, tumia mlango wa pembeni.",
+      "defaultLabel": "Tumia kama mahali pangu chaguo-msingi",
+      "addButton": "Ongeza mahali",
+      "presetLabel": "Mpangilio wa awali wa kuingia",
+      "privateNotesLabel": "Maelezo ya faragha",
+      "privateNotesPlaceholder": "Maelezo unayoyaona wewe tu",
+      "shareLabel": "Shiriki na kaya yangu",
+      "sharedBadge": "Imeshirikiwa",
+      "archivedBadge": "Kwenye kumbukumbu",
+      "archiveButton": "Weka kwenye kumbukumbu",
+      "unarchiveButton": "Ondoa kwenye kumbukumbu",
+      "showArchivedLabel": "Onyesha maeneo yaliyowekwa kwenye kumbukumbu"
+    },
+    "intent": {
+      "title": "Lengo lako",
+      "subtitle": "Umebadili mawazo kuhusu unachotaka kufanya hapa? Chagua lengo lako tena.",
+      "currentGoal": "Lengo la sasa: {{goal}}",
+      "goalChanged": "Lengo limesasishwa",
+      "goalNeedsApplication": "Lengo hilo linahitaji maombi kwanza. Inafungua Maombi.",
+      "goalChangeFailed": "Lengo lako halikuweza kubadilishwa. Jaribu tena.",
+      "apply": "Omba",
+      "otherRolesHint": "Majukumu ya timu, wafanyakazi, na washirika hutolewa, hayachaguliwi:",
+      "options": {
+        "customer": "Tafuta msaada",
+        "helper": "Toa huduma",
+        "businessOwner": "Endesha biashara",
+        "restaurantOwner": "Endesha mgahawa",
+        "logistics": "Tuma mizigo",
+        "consultant": "Toa ushauri",
+        "toolOwner": "Orodhesha vifaa",
+        "franchiseApplicant": "Frankisi"
+      }
+    }
   },
   "partsList": {
     "toolbarLabel": "Orodha ya sehemu",
@@ -54837,5 +54892,67 @@
     "refundStatusSucceeded": "Imefaulu",
     "refundStatusFailed": "Imeshindwa",
     "refundStatusCanceled": "Imeghairiwa"
+  },
+  "adminOpsIntegrations": {
+    "eyebrow": "Operesheni",
+    "title": "Miunganisho ya biashara",
+    "subtitle": "Miunganisho yote ya biashara, ikiwa na mazingira, mmiliki wa uzalishaji, hali ya moja kwa moja, na historia ya majaribio.",
+    "refresh": "Onyesha upya",
+    "loadError": "Miunganisho haikuweza kupakiwa.",
+    "loading": "Inapakia…",
+    "empty": "Hakuna miunganisho inayolingana na vichujio hivi.",
+    "retryButton": "Jaribu tena",
+    "total": "Jumla: {{count}}",
+    "prevPage": "Iliyotangulia",
+    "nextPage": "Inayofuata",
+    "pageLabel": "Ukurasa {{page}}",
+    "filters": {
+      "status": "Hali",
+      "type": "Aina",
+      "environment": "Mazingira",
+      "businessId": "Kitambulisho cha Biashara",
+      "businessIdPlaceholder": "Kitambulisho cha Biashara",
+      "all": "Yote"
+    },
+    "status": {
+      "connected": "Imeunganishwa",
+      "pending": "Inasubiri",
+      "disabled": "Imezimwa"
+    },
+    "environment": {
+      "test": "Jaribio",
+      "production": "Uzalishaji"
+    },
+    "columns": {
+      "business": "Biashara",
+      "integration": "Muunganisho",
+      "environment": "Mazingira",
+      "status": "Hali",
+      "productionOwner": "Mmiliki wa uzalishaji",
+      "failed24h": "Imeshindwa (saa 24)",
+      "lastTest": "Jaribio la mwisho",
+      "actions": "Vitendo"
+    },
+    "ownerNotSet": "Haijawekwa",
+    "ownerRole": "Jukumu: {{role}}",
+    "testNever": "Haijajaribiwa kamwe",
+    "testStatus": {
+      "passed": "Imefaulu",
+      "failed": "Imeshindwa",
+      "untestable": "Haiwezi kujaribiwa"
+    },
+    "testButton": "Jaribu",
+    "testing": "Inajaribu…",
+    "testPassed": "Jaribio la muunganisho limefaulu.",
+    "testFailed": "Jaribio la muunganisho limeshindwa.",
+    "testUntestable": "Hakuna ukaguzi wa kiotomatiki wa muunganisho huu.",
+    "showTests": "Onyesha majaribio",
+    "hideTests": "Ficha majaribio",
+    "testsTitle": "Historia ya majaribio",
+    "testsEmpty": "Hakuna majaribio yaliyorekodiwa bado.",
+    "reconnectButton": "Unganisha tena",
+    "reconnecting": "Inaunganisha tena…",
+    "confirmReconnect": "Bofya tena ili kuthibitisha",
+    "reconnectFailed": "Kuunganisha tena kumeshindwa."
   }
 }

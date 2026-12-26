@@ -2604,7 +2604,10 @@
       "managePasskeys": "管理通行密钥",
       "sessions": "活跃会话",
       "sessionsDesc": "查看登录您账户的设备并将其退出",
-      "manageSessions": "管理会话"
+      "manageSessions": "管理会话",
+      "country": "国家",
+      "countryDesc": "选择你的账户运营所在的国家。这会影响贸易通道和产品规则。",
+      "manageCountry": "管理国家"
     },
     "subscription": {
       "title": "订阅",
@@ -2641,7 +2644,9 @@
         "street": "街道地址",
         "city": "城市",
         "state": "州",
-        "zip": "邮编"
+        "zip": "邮编",
+        "einOnFile": "已存档的税号，尾号为 {{last4}}",
+        "einKeepHint": "留空即可保留已存档的税号。新值将替换它，并以加密形式存储。"
       },
       "update": "更新商家"
     },
@@ -2722,7 +2727,57 @@
     "preferencesTab": "偏好",
     "tabPaymentPolicies": "付款政策",
     "accountDeleteHasBalance": "您的账户仍有余额、冻结款或待结算的付款。请先提取或使用剩余余额，待付款完成后删除账户，或联系 support@oxsteed.com。",
-    "accountDeleteSubscriptionRetry": "目前无法取消您的订阅，因此未删除您的账户。请稍后再试。"
+    "accountDeleteSubscriptionRetry": "目前无法取消您的订阅，因此未删除您的账户。请稍后再试。",
+    "savedLocations": {
+      "required": "标签和地址为必填项。",
+      "saveFailed": "无法保存此位置。请重试。",
+      "deleteFailed": "无法删除此位置。请重试。",
+      "backToSettings": "返回设置",
+      "householdLink": "家庭代理人",
+      "title": "已保存的位置",
+      "subtitle": "工作进行的地址，附带进入说明。预订时选择一个，无需再次输入地址。",
+      "empty": "尚无已保存的位置。添加通常进行工作的地址。",
+      "defaultBadge": "默认",
+      "editTitle": "编辑位置",
+      "addTitle": "添加位置",
+      "labelLabel": "标签",
+      "labelPlaceholder": "例如：家",
+      "addressLabel": "地址",
+      "addressPlaceholder": "街道、城市、州、邮编",
+      "entryLabel": "进入说明（选填）",
+      "entryPlaceholder": "例如：大门密码 1234，从侧门进入。",
+      "defaultLabel": "设为我的默认位置",
+      "addButton": "添加位置",
+      "presetLabel": "进入预设",
+      "privateNotesLabel": "私人备注",
+      "privateNotesPlaceholder": "仅你可见的备注",
+      "shareLabel": "与我的家庭共享",
+      "sharedBadge": "已共享",
+      "archivedBadge": "已归档",
+      "archiveButton": "归档",
+      "unarchiveButton": "取消归档",
+      "showArchivedLabel": "显示已归档的位置"
+    },
+    "intent": {
+      "title": "你的目标",
+      "subtitle": "改变主意了？重新选择你的目标。",
+      "currentGoal": "当前目标：{{goal}}",
+      "goalChanged": "目标已更新",
+      "goalNeedsApplication": "该目标需要先提交申请。正在打开申请。",
+      "goalChangeFailed": "无法更改你的目标。请重试。",
+      "apply": "申请",
+      "otherRolesHint": "团队、员工和合作伙伴角色由授予，而非自行选择：",
+      "options": {
+        "customer": "寻找帮助",
+        "helper": "提供服务",
+        "businessOwner": "经营商家",
+        "restaurantOwner": "经营餐厅",
+        "logistics": "运输货物",
+        "consultant": "提供咨询",
+        "toolOwner": "发布设备",
+        "franchiseApplicant": "加盟"
+      }
+    }
   },
   "partsList": {
     "toolbarLabel": "零件清单",
@@ -54838,5 +54893,67 @@
     "refundStatusSucceeded": "成功",
     "refundStatusFailed": "失败",
     "refundStatusCanceled": "已取消"
+  },
+  "adminOpsIntegrations": {
+    "eyebrow": "运营",
+    "title": "商家集成",
+    "subtitle": "所有商家集成，包含环境、生产负责人、实时状态和测试历史。",
+    "refresh": "刷新",
+    "loadError": "无法加载集成。",
+    "loading": "加载中…",
+    "empty": "没有符合这些筛选条件的集成。",
+    "retryButton": "重试",
+    "total": "总计：{{count}}",
+    "prevPage": "上一页",
+    "nextPage": "下一页",
+    "pageLabel": "第 {{page}} 页",
+    "filters": {
+      "status": "状态",
+      "type": "类型",
+      "environment": "环境",
+      "businessId": "商家 ID",
+      "businessIdPlaceholder": "商家 ID",
+      "all": "全部"
+    },
+    "status": {
+      "connected": "已连接",
+      "pending": "待处理",
+      "disabled": "已禁用"
+    },
+    "environment": {
+      "test": "测试",
+      "production": "生产"
+    },
+    "columns": {
+      "business": "商家",
+      "integration": "集成",
+      "environment": "环境",
+      "status": "状态",
+      "productionOwner": "生产负责人",
+      "failed24h": "失败（24小时）",
+      "lastTest": "上次测试",
+      "actions": "操作"
+    },
+    "ownerNotSet": "未设置",
+    "ownerRole": "角色：{{role}}",
+    "testNever": "从未测试",
+    "testStatus": {
+      "passed": "已通过",
+      "failed": "失败",
+      "untestable": "无法测试"
+    },
+    "testButton": "测试",
+    "testing": "测试中…",
+    "testPassed": "连接测试已通过。",
+    "testFailed": "连接测试失败。",
+    "testUntestable": "此集成没有自动检查。",
+    "showTests": "显示测试",
+    "hideTests": "隐藏测试",
+    "testsTitle": "测试历史",
+    "testsEmpty": "暂无测试记录。",
+    "reconnectButton": "重新连接",
+    "reconnecting": "重新连接中…",
+    "confirmReconnect": "再次点击确认",
+    "reconnectFailed": "重新连接失败。"
   }
 }
