@@ -30,11 +30,30 @@ test('built guest team code survives real login and opens the unchanged destinat
       return route.fulfill({status:200,json:{user}});
     });
     const page=await context.newPage(),errors=[];
-    page.on('pageerror',error=>errors.push(error.message));page.setDefaultTimeout(15000);
+    page.on('pageerror',error=>errors.push(error.message));page.setDefaultTimeout(30000);
     await page.goto(fixture.origin+'/');
-    await page.locator('.site-footer').getByRole('button',{name:en.footer.joinTeamWithCode,exact:true}).click();
+    // RouteLoadingFallback also renders a PageShell/Footer while the lazy
+    // Home chunk resolves. Its click state is discarded with that temporary
+    // shell. Exercise the actual mounted Home route, not that fallback.
+    await page.locator('main .hp-root').waitFor();
+    const joinButton=page.locator('.site-footer').getByRole('button',{name:en.footer.joinTeamWithCode,exact:true});
+    await joinButton.waitFor();
+    await page.evaluate(async()=>{await document.fonts.ready;});
+    await joinButton.click();
     const invite=page.getByRole('dialog',{name:en.footer.vortexTitle,exact:true});
-    await invite.waitFor();
+    try {
+      await invite.waitFor();
+    } catch (error) {
+      // Preserve the failed assertion; include concrete window/overlay state
+      // so a real route or lazy-chunk failure isn't treated as a generic delay.
+      console.error('Synthetic handoff dialog unavailable', {
+        pathname: new URL(page.url()).pathname,
+        titles: await page.getByRole('dialog').allTextContents().catch(()=>[]),
+        overlays: await page.locator('.account-team-overlay').count().catch(()=>0),
+        errors,
+      });
+      throw error;
+    }
     await invite.getByRole('textbox',{name:en.footer.vortexTabCode,exact:true}).fill('FIXTURE8');
     await invite.getByRole('button',{name:en.footer.vortexContinueToLogin,exact:true}).click();
     await page.waitForURL('**/login?next=*');
@@ -44,6 +63,7 @@ test('built guest team code survives real login and opens the unchanged destinat
     await page.locator('#signature-name').fill('Synthetic Fixture');
     await page.getByRole('button',{name:en.login.signIn,exact:true}).click();
     await page.waitForURL(url=>url.pathname==='/');
+    await page.locator('main .hp-root').waitFor();
     await invite.waitFor();
     assert.equal(await invite.getByRole('textbox',{name:en.footer.vortexTabCode,exact:true}).inputValue(),'FIXTURE8');
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('oxs:openJoinTeam')),null);

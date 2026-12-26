@@ -109,7 +109,20 @@ test('actual dashboard dispatcher and body journeys render from scoped synthetic
  const ownerTab=page.getByRole('button',{name:/My Tools Rented/i});
  await ownerTab.waitFor();assert.match(await ownerTab.getAttribute('class'),/\bactive\b/);
  await page.reload();await ownerTab.waitFor();assert.match(await ownerTab.getAttribute('class'),/\bactive\b/);
- await page.getByRole('button',{name:/Service Bookings/i}).click();await page.goBack();await page.locator('button.my-bookings-tab.active').filter({hasText:/My Tools Rented/}).waitFor();assert.match(await ownerTab.getAttribute('class'),/\bactive\b/);
+ await page.getByRole('button',{name:/Service Bookings/i}).click();
+ // Wait for the actual tab navigation to create its history entry before
+ // testing Back; a fast fixture can otherwise pop the preceding document.
+ await page.waitForURL(url=>url.pathname==='/my-bookings'&&!url.searchParams.has('tab'));
+ await page.locator('button.my-bookings-tab.active').filter({hasText:/Service Bookings/}).waitFor();
+ await page.goBack();
+ await page.waitForURL(url=>url.pathname==='/my-bookings'&&url.searchParams.get('tab')==='my-tools');
+ await page.locator('button.my-bookings-tab.active').filter({hasText:/My Tools Rented/}).waitFor();assert.match(await ownerTab.getAttribute('class'),/\bactive\b/);
+ await page.goForward();
+ await page.waitForURL(url=>url.pathname==='/my-bookings'&&!url.searchParams.has('tab'));
+ await page.locator('button.my-bookings-tab.active').filter({hasText:/Service Bookings/}).waitFor();
+ await page.goBack();
+ await page.waitForURL(url=>url.pathname==='/my-bookings'&&url.searchParams.get('tab')==='my-tools');
+ await page.locator('button.my-bookings-tab.active').filter({hasText:/My Tools Rented/}).waitFor();
  await page.goto(origin+'/my-bookings?mode=customer&tab=my-tools');await ownerTab.waitFor();assert.match(await ownerTab.innerText(),/0/);
  await page.goto(origin+'/my-bookings?mode=customer&tab=my-tools&bookingId=200');await page.locator('button.my-bookings-tab.active').filter({hasText:/Tools I Rented/}).waitFor();assert.match(await page.getByRole('button',{name:/Tools I Rented/i}).getAttribute('class'),/\bactive\b/);
  await page.setViewportSize({width:320,height:850});await goto('life_only',false,'ar');await page.locator('.ox-life-dashboard').waitFor();await page.addStyleTag({content:'html{font-size:20px!important}'});await noOverflow();await page.screenshot({path:'/tmp/account-dashboard-life-ar-320.png',fullPage:true});
