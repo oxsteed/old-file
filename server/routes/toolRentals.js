@@ -13,7 +13,7 @@ const { authenticate } = require('../middleware/auth');
 const { toolOwnerCapabilityGate } = require('../middleware/requireAccess');
 const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
-const { stripPublicToolLocation, deriveActivation, expireStalePendingBookings, notifyExpiredBookings, maintenanceOverlapSql, unresolvedDamageHoldSql, validTimezone, clampPaging } = require('../utils/toolRentalRules');
+const { stripPublicToolLocation, deriveActivation, expireStalePendingBookings, notifyExpiredBookings, maintenanceOverlapSql, overdueUnreturnedSql, unresolvedDamageHoldSql, validTimezone, clampPaging } = require('../utils/toolRentalRules');
 const { parseExplicitCurrency, resolveListingCurrency } = require('../utils/toolRentalCurrency');
 const { ownerGrantFilterSql, ownerGrantFilterApplies, ownerPaymentFilterSql, damageHoldFilterSql } = require('../utils/toolRentalVisibility');
 const upload = require('../middleware/upload');
@@ -184,18 +184,6 @@ function attachPublicOwnerNames(rows) {
 // browse, alternatives or public detail, and booking creation refuses
 // it. The owner sees the missing step in readiness/activation (GET /me)
 // with a prompt to Settings payment methods.
-// G11-B4 (D-611): a previous rental that is paid, past its return date,
-// and not yet marked returned. The tool is physically out, so no new
-// booking for it can proceed until the return is recorded.
-function overdueUnreturnedSql() {
-  return `EXISTS (
-    SELECT 1 FROM tool_rentals_bookings b
-     WHERE b.tool_id = t.id
-       AND b.status = 'payment_confirmed'
-       AND b.end_date < CURRENT_DATE
-  )`;
-}
-
 // G11R-B12: auto-hold. A tool with an open damage claim or unresolved
 // missing accessories is not bookable and not shown as bookable, even
 // if the owner never toggled it off (the 595 checklist only gates the
@@ -939,7 +927,7 @@ async function browseTools(req, res) {
       // even non-overlapping future dates must exclude a paid, overdue
       // unreturned tool (booking creation rejects all such requests).
       await notifyExpiredBookings(await expireStalePendingBookings(pool).catch(() => []));
-      where += ` AND NOT ${overdueUnreturnedSql()}`;
+      where += ` AND NOT ${overdueUnreturnedSql('t.id')}`;
     }
     if (todayAvailable) {
       where += ` AND NOT EXISTS (
@@ -1061,7 +1049,7 @@ async function getToolAlternatives(req, res) {
     // overdue-held tool (its next booking hard-blocks), no scheduled
     // maintenance inside the range ($4 start, $3 end), no open damage
     // claim or unresolved missing accessories.
-    const grantFilter = `${ownerGrantFilterApplies() ? `\n            AND ${ownerGrantFilterSql()}` : ''}\n            AND ${ownerPaymentFilterSql()}\n            AND NOT ${overdueUnreturnedSql()}\n            AND NOT ${maintenanceOverlapSql('t.id', '$4', '$3')}\n            AND ${damageHoldFilterSql()}`;
+    const grantFilter = `${ownerGrantFilterApplies() ? `\n            AND ${ownerGrantFilterSql()}` : ''}\n            AND ${ownerPaymentFilterSql()}\n            AND NOT ${overdueUnreturnedSql('t.id')}\n            AND NOT ${maintenanceOverlapSql('t.id', '$4', '$3')}\n            AND ${damageHoldFilterSql()}`;
 
     // 564: optional distance filter/ordering. lat+lng+radius arrive
     // together; a partial set is a 400, like browse.
@@ -1178,7 +1166,7 @@ router.get('/public/:id', async (req, res) => {
               ${buildUserFields(hasAvatarUrl, hasResponseTime)},
               t.user_id AS owner_id,
               ${ownerRatingExpr} AS owner_rating,
-              ${overdueUnreturnedSql()} AS overdue_unreturned
+              ${overdueUnreturnedSql('t.id')} AS overdue_unreturned
          FROM tool_rentals t
          JOIN users u ON u.id = t.user_id
          LEFT JOIN businesses pb ON pb.user_id = u.id AND pb.is_primary = TRUE AND pb.is_active = TRUE

@@ -25,3 +25,12 @@ NODE_OPTIONS=--experimental-vm-modules TOOL_RENTAL_TEST_PGLITE_PATH=/tmp/oxsteed
 ```
 
 No production DB, booking, payment, account, send, deploy, or migration was used. The frontend wire is coordinated with the Services Tool Rental page work; this independent commit changes backend browse and tests only.
+
+## Calendar endpoint follow-up
+The existing calendar query selected PostgreSQL DATE columns as driver-created JavaScript Date objects, which serialized to timezone-dependent ISO timestamps (for example node-postgres parsed `2026-12-26` in Pacific/Auckland as `2026-12-25T11:00:00.000Z`). It also caught a failed maintenance read and returned an apparently empty schedule. Both facts conflict with the actual date-only booking rules.
+
+The public `GET /api/tool-rentals/:toolId/availability` now formats DATE values directly in SQL as `YYYY-MM-DD`, for booked and maintenance dates. Existing `booked_dates` and `maintenance_dates` keys/statuses and all visibility predicates remain; the additive `overdue_unreturned` boolean comes from the same shared exact predicate as public detail and browse. Failed maintenance lookup reaches the normal error handler (not a fabricated success). The booking controller's actual mutation/locking logic is untouched.
+
+The extended focused test verifies actual dates under non-ISO PostgreSQL DateStyle and Pacific/Auckland timezone, overdue true and release false, hidden tool denial, exact bindings, maintenance error propagation and a real SQL failed relation inside the disposable RAM database. No real database writes or notifications.
+
+Final focused regression (same disposable PGlite path and VM flags above, plus 7 surrounding suites): 8/8 suites, 61/61 tests passed, including actual date-only PostgreSQL query and expected failure on a temporarily renamed in-memory maintenance relation.

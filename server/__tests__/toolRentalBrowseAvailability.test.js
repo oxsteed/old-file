@@ -23,7 +23,9 @@ jest.mock('../utils/toolRentalNotifications', () => ({
 const routes = require('../routes/toolRentals');
 const app = express();
 app.use('/api/tool-rentals', routes);
+app.use(require('../middleware/errorHandler').errorHandler);
 const browse = query => request(app).get('/api/tool-rentals/browse').query(query);
+const calendar = id => request(app).get(`/api/tool-rentals/${id}/availability`);
 const day = offset => {
   const date = new Date();
   date.setUTCHours(0, 0, 0, 0);
@@ -136,6 +138,57 @@ describe('browse availability SQL and wire contract', () => {
   });
 });
 
+describe('public calendar contract', () => {
+  function configureCalendar({ failMaintenance = false, visible = true, overdue = false } = {}) {
+    mockQuery.mockImplementation(async sql => {
+      if (/SELECT t.id, EXISTS/.test(sql)) return { rows: visible ? [{ id: 9, overdue_unreturned: overdue }] : [] };
+      if (/FROM tool_rentals_bookings\s+WHERE tool_id/.test(sql)) return { rows: [{ start_date: '2099-01-02', end_date: '2099-01-04', status: 'payment_confirmed' }] };
+      if (/FROM tool_rental_maintenance_events/.test(sql)) {
+        if (failMaintenance) throw Error('Synthetic maintenance read failure');
+        return { rows: [{ start_date: '2099-01-05', end_date: '2099-01-05', status: 'maintenance' }] };
+      }
+      return { rows: [] };
+    });
+  }
+  test('date-only fields, additive actual overdue flag, existing public gates and exact tool bindings', async () => {
+    configureCalendar({ overdue: true });
+    const res = await calendar(9).expect(200);
+    expect(res.body).toEqual({
+      booked_dates: [
+        { start_date: '2099-01-02', end_date: '2099-01-04', status: 'payment_confirmed' },
+        { start_date: '2099-01-05', end_date: '2099-01-05', status: 'maintenance' },
+      ],
+      maintenance_dates: [{ start_date: '2099-01-05', end_date: '2099-01-05', status: 'maintenance' }],
+      overdue_unreturned: true,
+    });
+    const visible = mockQuery.mock.calls.find(([sql]) => /SELECT t.id, EXISTS/.test(sql));
+    expect(visible[0]).toContain("b.status = 'payment_confirmed'");
+    expect(visible[0]).toContain('b.end_date < CURRENT_DATE');
+    expect(visible[0]).toContain('tool_owner.list_equipment');
+    expect(visible[0]).toContain('owner_payment_methods');
+    expect(visible[0]).toContain('tool_rental_damage_claims');
+    const booked = mockQuery.mock.calls.find(([sql]) => /FROM tool_rentals_bookings\s+WHERE tool_id/.test(sql));
+    expect(booked[0]).toContain("to_char(start_date, 'YYYY-MM-DD') AS start_date");
+    expect(booked[0]).toContain("to_char(end_date, 'YYYY-MM-DD') AS end_date");
+    const maintenance = mockQuery.mock.calls.find(([sql]) => /FROM tool_rental_maintenance_events/.test(sql));
+    expect(maintenance[0]).toContain("to_char(scheduled_date, 'YYYY-MM-DD') AS start_date");
+    expect(maintenance[0]).toContain("to_char(scheduled_date, 'YYYY-MM-DD') AS end_date");
+    for (const [, params] of [visible, booked, maintenance]) expect(params).toEqual(['9']);
+  });
+  test('maintenance read error returns an error, never a misleading calendar', async () => {
+    configureCalendar({ failMaintenance: true });
+    const res = await calendar(9).expect(500);
+    expect(res.body).not.toHaveProperty('booked_dates');
+    expect(res.body).not.toHaveProperty('maintenance_dates');
+  });
+  test('hidden tool cannot expose its calendar', async () => {
+    configureCalendar({ visible: false });
+    const res = await calendar(9).expect(404);
+    expect(res.body).not.toHaveProperty('booked_dates');
+    expect(mockQuery.mock.calls.some(([sql]) => /FROM tool_rental_maintenance_events/.test(sql))).toBe(false);
+  });
+});
+
 // Actual Postgres engine is deliberately optional to avoid introducing a
 // production/runtime dependency. Set this to a local PGlite module path;
 // the suite uses no external connection settings and creates a fresh RAM DB.
@@ -232,11 +285,26 @@ sqlDescribe('actual isolated PostgreSQL browse fixture', () => {
     // requested end day and maintenance on the end day both block.
     expect(ids(await browse({ ...catalog, ...dateRange }).expect(200))).toEqual([1,3,4,5,6,9,10,11,12]);
     expect(ids(await browse({ ...catalog, ...dateRange, availableNow: true }).expect(200))).toEqual([1,9,10,11,12]);
+    // PostgreSQL date strings remain the same even with a non-ISO DB
+    // date style and positive-offset timezone; no JS Date serialization.
+    await pg.exec("SET DateStyle TO 'SQL, DMY'; SET TIME ZONE 'Pacific/Auckland';");
+    const overdue = await calendar(2).expect(200);
+    expect(overdue.body.overdue_unreturned).toBe(true);
+    expect(overdue.body.booked_dates[0].start_date).toBe(day(-3));
+    expect(overdue.body.booked_dates[0].end_date).toBe(day(-1));
+    // Use a future maintenance day to avoid any timezone-boundary ambiguity.
+    const maintenance = await calendar(8).expect(200);
+    expect(maintenance.body.overdue_unreturned).toBe(false);
+    expect(maintenance.body.maintenance_dates).toEqual([{ start_date: day(5), end_date: day(5), status: 'maintenance' }]);
+    expect(maintenance.body.booked_dates).toEqual(maintenance.body.maintenance_dates);
+    await calendar(17).expect(404); // moderation-held tool
+    await pg.exec("SET DateStyle TO 'ISO, MDY'; SET TIME ZONE 'UTC';");
     // Completing a return releases overdue exclusion, without toggling
     // the listing. Exact coordinates remain private in all public rows.
     await pg.query("UPDATE tool_rentals_bookings SET status='returned' WHERE tool_id=2");
     const released = await browse({ ...catalog, ...dateRange, availableNow: true }).expect(200);
     expect(ids(released)).toContain(2);
+    expect((await calendar(2).expect(200)).body.overdue_unreturned).toBe(false);
     expect(released.body.tools.every(t => !('location_lat' in t) && !('location_lng' in t))).toBe(true);
     // Only the synthetic stale pending row should be lazily expired.
     const status = await pg.query('SELECT status FROM tool_rentals_bookings WHERE tool_id=10');
@@ -250,4 +318,16 @@ sqlDescribe('actual isolated PostgreSQL browse fixture', () => {
     expect(ids(await browse({ ...filter, sort: 'highest-rated' }).expect(200))).toEqual([34,33]);
     expect(ids(await browse({ ...filter, sort: 'highest-rated', offset: 2 }).expect(200))).toEqual([32,31]);
   });
+  test('actual maintenance SQL failure fails closed', async () => {
+    // Only the isolated in-memory fixture relation is temporarily renamed.
+    await pg.exec('ALTER TABLE tool_rental_maintenance_events RENAME TO maintenance_unavailable');
+    try {
+      const failed = await calendar(1).expect(500);
+      expect(failed.body).not.toHaveProperty('booked_dates');
+      expect(failed.body).not.toHaveProperty('maintenance_dates');
+    } finally {
+      await pg.exec('ALTER TABLE maintenance_unavailable RENAME TO tool_rental_maintenance_events');
+    }
+  });
+
 });

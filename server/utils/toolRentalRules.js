@@ -208,6 +208,18 @@ function deriveActivation({ tool = {}, grantAllowed = true, emailVerified = true
 }
 
 
+// G11-B4 (D-611): a paid rental ending before database today is
+// physically out until the return is recorded. End date equal to today
+// is not overdue. Shared by public browse, alternatives and calendar.
+function overdueUnreturnedSql(toolExpr) {
+  return `EXISTS (
+    SELECT 1 FROM tool_rentals_bookings b
+     WHERE b.tool_id = ${toolExpr}
+       AND b.status = 'payment_confirmed'
+       AND b.end_date < CURRENT_DATE
+  )`;
+}
+
 // G11R-B6: a scheduled (not completed/cancelled) maintenance day inside
 // the requested range blocks it. `toolExpr` is the SQL expression for the
 // tool id; start/end are parameter placeholders or expressions.
@@ -319,6 +331,7 @@ module.exports = {
   TERMS_ACCEPT_BOOKING_STATUSES,
   EVIDENCE_BOOKING_STATUSES,
   maintenanceOverlapSql,
+  overdueUnreturnedSql,
   unresolvedDamageHoldSql,
   validateRescheduleDate,
   validTimezone,
