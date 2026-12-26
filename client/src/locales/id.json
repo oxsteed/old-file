@@ -51630,5 +51630,163 @@
     "tools": {
       "manage": "Kelola peralatan"
     }
+  },
+  "access": {
+    "title": "Akses",
+    "kicker": "OxSteed",
+    "lead": "Buka area yang sudah siap, selesaikan yang sudah Anda mulai, atau ajukan akses ke area yang memerlukan beberapa detail lagi.",
+    "leadGuest": "Masuk untuk melihat area yang dapat Anda gunakan dan undangan apa pun yang terkait dengan email Anda.",
+    "settings": {
+      "identityNotVerified": "Identitas belum terverifikasi.",
+      "verifyIdentity": "Verifikasi identitas Anda",
+      "badgeNote_one": "Angka {{count}} di sini sama dengan {{count}} pada lencana di menu akun Anda. Draf dan aplikasi yang sedang ditinjau tercantum di bawah, tetapi hanya permintaan peninjau atau undangan yang dihitung dalam angka tersebut.",
+      "badgeNote_other": "Angka {{count}} di sini sama dengan {{count}} pada lencana di menu akun Anda. Draf dan aplikasi yang sedang ditinjau tercantum di bawah, tetapi hanya permintaan peninjau atau undangan yang dihitung dalam angka tersebut.",
+      "attentionEmpty": "Tidak ada yang memerlukan perhatian Anda saat ini.",
+      "almostReadyTitle": "Hampir siap",
+      "partialLoadError": "Beberapa detail akses Anda tidak dapat dimuat, jadi beberapa bagian mungkin hilang. Silakan coba lagi.",
+      "almostReadyLead": "Disetujui, tetapi ada langkah penyiapan yang menghalangi Anda untuk menggunakannya.",
+      "almostReadyBadge": "Hampir siap",
+      "whatNeeded": "Yang dibutuhkan: {{step}}.",
+      "ownershipHolds_one": "Anda memiliki {{count}} bisnis. Kepemilikan memberikan akses ini, tidak perlu aplikasi.",
+      "ownershipHolds_other": "Anda memiliki {{count}} bisnis. Kepemilikan memberikan akses ini, tidak perlu aplikasi.",
+      "approvedOn": "Disetujui {{date}}. Penyiapan selesai, tidak ada yang tertunda.",
+      "viewInvitation": "Lihat undangan",
+      "nextStepOn": "{{step}} Dimulai {{date}}.",
+      "nextStepDue": "{{step}} Jatuh tempo {{date}}.",
+      "nextStep": {
+        "draft": "Lanjutkan aplikasi Anda.",
+        "needsInfo": "Kirimkan apa yang diminta peninjau.",
+        "invited": "Terima atau tolak undangan ini.",
+        "inReview": "Sedang ditinjau. Kami akan mengirim email kepada Anda saat ada keputusan."
+      }
+    },
+    "signIn": "Masuk",
+    "createAccount": "Buat akun",
+    "invitedKicker": "Anda diundang",
+    "invitedLead": "Undangan ini terkait dengan {{email}}. Anda dapat langsung mulai menggunakan area ini.",
+    "invitedLeadPlain": "Anda dapat langsung mulai menggunakan area ini.",
+    "readyTitle": "Siap digunakan",
+    "applyTitle": "Ajukan akses",
+    "badge": {
+      "ready": "Siap digunakan",
+      "approved": "Siap",
+      "inReview": "Sedang ditinjau",
+      "draft": "Belum selesai",
+      "needsInfo": "Perlu detail"
+    },
+    "reviewNote": "Kami akan mengirim email kepada Anda saat sudah siap.",
+    "action": {
+      "open": "Buka",
+      "apply": "Ajukan",
+      "continue": "Lanjutkan",
+      "view": "Lihat",
+      "upgrade": "Tingkatkan",
+      "signIn": "Masuk"
+    },
+    "emptyApply": "Tidak ada lagi yang dapat diajukan saat ini.",
+    "emptyReady": "Tidak ada apa pun di sini saat ini.",
+    "unavailable": "Kami tidak dapat memuat akses Anda saat ini. Silakan coba lagi sebentar lagi.",
+    "retry": "Coba lagi",
+    "loading": "Memuat akses Anda…",
+    "welcome": {
+      "kicker": "Anda diundang",
+      "title": "{{name}} siap untuk Anda",
+      "lead": "Selamat datang, {{firstName}}. Anda dapat langsung masuk ke area ini — tidak perlu aplikasi.",
+      "leadPlain": "Selamat datang. Anda dapat langsung masuk ke area ini — tidak perlu aplikasi.",
+      "enter": "Masuk ke {{name}}",
+      "back": "Akses"
+    },
+    "areas": {
+      "helper": {
+        "title": "Helper",
+        "body": "Tawarkan keahlian Anda, ambil pekerjaan di sekitar Anda, dan dibayar untuk pekerjaan yang sudah Anda kuasai.",
+        "short": "Helper"
+      },
+      "product_marketplace": {
+        "title": "Marketplace produk",
+        "body": "Suku cadang, kit, dan perlengkapan untuk pekerjaan yang Anda rekrut atau kerjakan.",
+        "short": "Marketplace"
+      },
+      "media": {
+        "title": "Media dan kreator",
+        "body": "Bagikan dan temukan cerita serta kreator lokal.",
+        "short": "Media"
+      },
+      "learn": {
+        "title": "Belajar",
+        "body": "Kursus, mentor, dan program tenaga kerja.",
+        "short": "Belajar"
+      },
+      "careers": {
+        "title": "Karier",
+        "body": "Temukan shift atau peran penuh waktu di dekat Anda.",
+        "short": "Karier"
+      },
+      "business_owner": {
+        "title": "Pemilik bisnis",
+        "body": "Daftarkan bisnis Anda, kelola pelanggan, dan jalankan operasional sehari-hari.",
+        "short": "Bisnis"
+      },
+      "restaurant_owner": {
+        "title": "Pemilik restoran",
+        "body": "Menu, jam operasional, lokasi, staf, dan laporan untuk restoran Anda.",
+        "short": "Restoran"
+      },
+      "local_delivery": {
+        "title": "Pengiriman lokal",
+        "body": "Kirim pesanan di area Anda dan dibayar untuk setiap pengantaran yang selesai.",
+        "short": "Pengiriman"
+      },
+      "consultant": {
+        "title": "Konsultan",
+        "body": "Bagikan keahlian Anda kepada bisnis lokal dan klien yang diterima.",
+        "short": "Konsultasi"
+      },
+      "tool_rental": {
+        "title": "Sewakan peralatan",
+        "body": "Daftarkan peralatan dan perlengkapan Anda untuk disewa orang-orang di sekitar Anda.",
+        "short": "Peralatan"
+      },
+      "logistics": {
+        "title": "Logistik",
+        "body": "Rencanakan pengiriman, beli bersama, dan lacak kargo.",
+        "short": "Logistik"
+      },
+      "franchise": {
+        "title": "Waralaba",
+        "body": "Jelajahi dan jalankan waralaba.",
+        "short": "Waralaba"
+      },
+      "oxsteed_credit": {
+        "title": "OxSteed Credit",
+        "body": "Tawarkan OxSteed Credit kepada pelanggan Anda.",
+        "short": "Credit"
+      },
+      "partner_affiliate": {
+        "title": "Mitra",
+        "body": "Ajak orang lain, dapatkan hadiah, dan pasok jaringan.",
+        "short": "Mitra"
+      },
+      "investor": {
+        "title": "Investor",
+        "body": "Dukung bisnis lokal dan lacak komitmen Anda.",
+        "short": "Investor"
+      },
+      "vortex_network": {
+        "title": "Jaringan tim",
+        "body": "Bekerja di seluruh bisnis tempat Anda tergabung.",
+        "short": "Jaringan"
+      },
+      "local_economy": {
+        "title": "Layanan lokal",
+        "body": "Utilitas, kesehatan, farmasi, dan pendidikan dari operator lokal terverifikasi.",
+        "short": "Lokal"
+      },
+      "restaurant_team": {
+        "title": "Tim restoran",
+        "body": "Kasir, dapur, absensi, dan slip gaji.",
+        "short": "Tim restoran"
+      }
+    }
   }
 }

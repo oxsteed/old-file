@@ -51601,5 +51601,163 @@
     "tools": {
       "manage": "管理工具"
     }
+  },
+  "access": {
+    "title": "访问权限",
+    "kicker": "OxSteed",
+    "lead": "打开一个已准备好的区域，完成您已开始的事项，或申请一个需要补充少量信息的区域。",
+    "leadGuest": "登录后即可查看您可以使用的区域，以及与您的邮箱关联的邀请。",
+    "settings": {
+      "identityNotVerified": "身份尚未验证。",
+      "verifyIdentity": "验证您的身份",
+      "badgeNote_one": "这里的 {{count}} 与您账户菜单中徽章上的 {{count}} 相同。草稿和审核中的申请列在下方，但只有审核员的请求或邀请才会计入该数字。",
+      "badgeNote_other": "这里的 {{count}} 与您账户菜单中徽章上的 {{count}} 相同。草稿和审核中的申请列在下方，但只有审核员的请求或邀请才会计入该数字。",
+      "attentionEmpty": "目前没有需要您处理的事情。",
+      "almostReadyTitle": "即将就绪",
+      "partialLoadError": "您的部分访问详情无法加载，因此某些部分可能缺失。请重试。",
+      "almostReadyLead": "已获批准，但还有一个设置步骤未完成，完成后即可使用。",
+      "almostReadyBadge": "即将就绪",
+      "whatNeeded": "需要完成：{{step}}。",
+      "ownershipHolds_one": "您拥有 {{count}} 家企业。所有权即代表此访问权限，无需申请。",
+      "ownershipHolds_other": "您拥有 {{count}} 家企业。所有权即代表此访问权限，无需申请。",
+      "approvedOn": "已于 {{date}} 批准。设置已完成，没有未决事项。",
+      "viewInvitation": "查看邀请",
+      "nextStepOn": "{{step}} 已于 {{date}} 开始。",
+      "nextStepDue": "{{step}} 截止日期为 {{date}}。",
+      "nextStep": {
+        "draft": "继续您的申请。",
+        "needsInfo": "发送审核员要求的信息。",
+        "invited": "接受或拒绝此邀请。",
+        "inReview": "审核中。有结果后我们会通过电子邮件通知您。"
+      }
+    },
+    "signIn": "登录",
+    "createAccount": "创建账户",
+    "invitedKicker": "您收到邀请",
+    "invitedLead": "此邀请与 {{email}} 关联。您可以立即开始使用此区域。",
+    "invitedLeadPlain": "您可以立即开始使用此区域。",
+    "readyTitle": "可立即使用",
+    "applyTitle": "申请访问权限",
+    "badge": {
+      "ready": "可立即使用",
+      "approved": "已就绪",
+      "inReview": "审核中",
+      "draft": "未完成",
+      "needsInfo": "需要补充信息"
+    },
+    "reviewNote": "准备就绪后我们会通过电子邮件通知您。",
+    "action": {
+      "open": "打开",
+      "apply": "申请",
+      "continue": "继续",
+      "view": "查看",
+      "upgrade": "升级",
+      "signIn": "登录"
+    },
+    "emptyApply": "目前没有其他可申请的区域。",
+    "emptyReady": "目前这里什么都没有。",
+    "unavailable": "目前无法加载您的访问权限。请稍后重试。",
+    "retry": "重试",
+    "loading": "正在加载您的访问权限…",
+    "welcome": {
+      "kicker": "您收到邀请",
+      "title": "{{name}} 已为您准备就绪",
+      "lead": "欢迎，{{firstName}}。您可以直接进入此区域，无需申请。",
+      "leadPlain": "欢迎。您可以直接进入此区域，无需申请。",
+      "enter": "进入 {{name}}",
+      "back": "访问权限"
+    },
+    "areas": {
+      "helper": {
+        "title": "帮手",
+        "body": "提供您的技能，接取附近的工作，并为您熟悉的工作获得报酬。",
+        "short": "帮手"
+      },
+      "product_marketplace": {
+        "title": "产品市场",
+        "body": "为您要雇人或正在进行的工作提供零件、套件和用品。",
+        "short": "市场"
+      },
+      "media": {
+        "title": "媒体与创作者",
+        "body": "分享和发现本地故事与创作者。",
+        "short": "媒体"
+      },
+      "learn": {
+        "title": "学习",
+        "body": "课程、导师和劳动力培训项目。",
+        "short": "学习"
+      },
+      "careers": {
+        "title": "职业",
+        "body": "在您附近寻找轮班工作或全职职位。",
+        "short": "职业"
+      },
+      "business_owner": {
+        "title": "企业主",
+        "body": "列出您的企业，管理客户，并处理日常运营。",
+        "short": "企业"
+      },
+      "restaurant_owner": {
+        "title": "餐厅老板",
+        "body": "您餐厅的菜单、营业时间、门店、员工和报告。",
+        "short": "餐厅"
+      },
+      "local_delivery": {
+        "title": "本地配送",
+        "body": "在您所在区域配送订单，并为完成的配送获得报酬。",
+        "short": "配送"
+      },
+      "consultant": {
+        "title": "顾问",
+        "body": "与本地企业和已接受的客户分享您的专业知识。",
+        "short": "咨询"
+      },
+      "tool_rental": {
+        "title": "出租设备",
+        "body": "列出您的工具和设备，供附近的人租用。",
+        "short": "设备"
+      },
+      "logistics": {
+        "title": "物流",
+        "body": "规划货运、团购，并跟踪货物。",
+        "short": "物流"
+      },
+      "franchise": {
+        "title": "特许经营",
+        "body": "探索并经营一家特许经营店。",
+        "short": "特许经营"
+      },
+      "oxsteed_credit": {
+        "title": "OxSteed Credit",
+        "body": "向您的客户提供 OxSteed Credit。",
+        "short": "信贷"
+      },
+      "partner_affiliate": {
+        "title": "合作伙伴",
+        "body": "推荐他人，赚取奖励，并为网络供货。",
+        "short": "合作伙伴"
+      },
+      "investor": {
+        "title": "投资者",
+        "body": "支持本地企业并跟踪您的投资承诺。",
+        "short": "投资者"
+      },
+      "vortex_network": {
+        "title": "团队网络",
+        "body": "跨您所属的企业开展工作。",
+        "short": "网络"
+      },
+      "local_economy": {
+        "title": "本地服务",
+        "body": "来自经过验证的本地运营商的公用事业、健康、药房和教育服务。",
+        "short": "本地"
+      },
+      "restaurant_team": {
+        "title": "餐厅团队",
+        "body": "销售点、厨房、考勤钟和工资单。",
+        "short": "餐厅团队"
+      }
+    }
   }
 }

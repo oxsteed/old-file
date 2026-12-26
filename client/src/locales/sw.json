@@ -51600,5 +51600,163 @@
     "tools": {
       "manage": "Dhibiti zana"
     }
+  },
+  "access": {
+    "title": "Ufikiaji",
+    "kicker": "OxSteed",
+    "lead": "Fungua eneo lililo tayari, malizia ulichoanza, au omba eneo linalohitaji maelezo machache zaidi.",
+    "leadGuest": "Ingia ili kuona maeneo unayoweza kutumia na mialiko yoyote iliyounganishwa na barua pepe yako.",
+    "settings": {
+      "identityNotVerified": "Utambulisho bado haujathibitishwa.",
+      "verifyIdentity": "Thibitisha utambulisho wako",
+      "badgeNote_one": "{{count}} hapa ni {{count}} ile ile iliyo kwenye beji katika menyu ya akaunti yako. Rasimu na maombi yanayokaguliwa yameorodheshwa hapa chini, lakini ni ombi la mkaguzi au mwaliko pekee unaohesabika katika namba hiyo.",
+      "badgeNote_other": "{{count}} hapa ni {{count}} ile ile iliyo kwenye beji katika menyu ya akaunti yako. Rasimu na maombi yanayokaguliwa yameorodheshwa hapa chini, lakini ni ombi la mkaguzi au mwaliko pekee unaohesabika katika namba hiyo.",
+      "attentionEmpty": "Hakuna kinachohitaji umakini wako kwa sasa.",
+      "almostReadyTitle": "Karibu tayari",
+      "partialLoadError": "Baadhi ya maelezo yako ya ufikiaji hayakuweza kupakiwa, kwa hivyo sehemu chache zinaweza kukosekana. Tafadhali jaribu tena.",
+      "almostReadyLead": "Imeidhinishwa, lakini hatua ya usanidi inasimama kati yako na kuitumia.",
+      "almostReadyBadge": "Karibu tayari",
+      "whatNeeded": "Kinachohitajika: {{step}}.",
+      "ownershipHolds_one": "Unamiliki biashara {{count}}. Umiliki unashikilia ufikiaji huu, hakuna ombi linalohitajika.",
+      "ownershipHolds_other": "Unamiliki biashara {{count}}. Umiliki unashikilia ufikiaji huu, hakuna ombi linalohitajika.",
+      "approvedOn": "Imeidhinishwa {{date}}. Usanidi umekamilika, hakuna kilichobaki.",
+      "viewInvitation": "Tazama mwaliko",
+      "nextStepOn": "{{step}} Imeanza {{date}}.",
+      "nextStepDue": "{{step}} Inatakiwa {{date}}.",
+      "nextStep": {
+        "draft": "Endelea na ombi lako.",
+        "needsInfo": "Tuma kile mkaguzi alichoomba.",
+        "invited": "Kubali au kataa mwaliko huu.",
+        "inReview": "Inakaguliwa. Tutakutumia barua pepe uamuzi utakapofanywa."
+      }
+    },
+    "signIn": "Ingia",
+    "createAccount": "Fungua akaunti",
+    "invitedKicker": "Umealikwa",
+    "invitedLead": "Mwaliko huu umeunganishwa na {{email}}. Unaweza kuanza kutumia eneo hili mara moja.",
+    "invitedLeadPlain": "Unaweza kuanza kutumia eneo hili mara moja.",
+    "readyTitle": "Tayari kutumika",
+    "applyTitle": "Omba ufikiaji",
+    "badge": {
+      "ready": "Tayari kutumika",
+      "approved": "Tayari",
+      "inReview": "Inakaguliwa",
+      "draft": "Haijakamilika",
+      "needsInfo": "Inahitaji maelezo"
+    },
+    "reviewNote": "Tutakutumia barua pepe itakapokuwa tayari.",
+    "action": {
+      "open": "Fungua",
+      "apply": "Omba",
+      "continue": "Endelea",
+      "view": "Tazama",
+      "upgrade": "Boresha",
+      "signIn": "Ingia"
+    },
+    "emptyApply": "Hakuna kingine cha kuomba kwa sasa.",
+    "emptyReady": "Hakuna chochote hapa kwa sasa.",
+    "unavailable": "Hatukuweza kupakia ufikiaji wako kwa sasa. Tafadhali jaribu tena baada ya muda mfupi.",
+    "retry": "Jaribu tena",
+    "loading": "Inapakia ufikiaji wako…",
+    "welcome": {
+      "kicker": "Umealikwa",
+      "title": "{{name}} iko tayari kwa ajili yako",
+      "lead": "Karibu ndani, {{firstName}}. Unaweza kwenda moja kwa moja kwenye eneo hili — hakuna ombi linalohitajika.",
+      "leadPlain": "Karibu ndani. Unaweza kwenda moja kwa moja kwenye eneo hili — hakuna ombi linalohitajika.",
+      "enter": "Ingia {{name}}",
+      "back": "Ufikiaji"
+    },
+    "areas": {
+      "helper": {
+        "title": "Msaidizi",
+        "body": "Toa ujuzi wako, chukua kazi zilizo karibu, na lipwa kwa kazi unayoijua tayari kuifanya.",
+        "short": "Msaidizi"
+      },
+      "product_marketplace": {
+        "title": "Soko la bidhaa",
+        "body": "Vipuri, vifaa, na mahitaji kwa kazi unazoajiri au unazofanya.",
+        "short": "Soko"
+      },
+      "media": {
+        "title": "Vyombo vya habari na waumbaji",
+        "body": "Shiriki na gundua hadithi na waumbaji wa karibu.",
+        "short": "Vyombo vya habari"
+      },
+      "learn": {
+        "title": "Jifunze",
+        "body": "Kozi, washauri, na programu za wafanyakazi.",
+        "short": "Jifunze"
+      },
+      "careers": {
+        "title": "Kazi",
+        "body": "Tafuta zamu au kazi ya kudumu karibu nawe.",
+        "short": "Kazi"
+      },
+      "business_owner": {
+        "title": "Mmiliki wa biashara",
+        "body": "Orodhesha biashara yako, simamia wateja, na endesha shughuli za kila siku.",
+        "short": "Biashara"
+      },
+      "restaurant_owner": {
+        "title": "Mmiliki wa mgahawa",
+        "body": "Menyu, saa, maeneo, wafanyakazi, na ripoti za mgahawa wako.",
+        "short": "Mgahawa"
+      },
+      "local_delivery": {
+        "title": "Usafirishaji wa karibu",
+        "body": "Safirisha oda katika eneo lako na lipwa kwa usafirishaji uliokamilika.",
+        "short": "Usafirishaji"
+      },
+      "consultant": {
+        "title": "Mshauri",
+        "body": "Shiriki utaalamu wako na biashara za karibu na wateja waliokubaliwa.",
+        "short": "Ushauri"
+      },
+      "tool_rental": {
+        "title": "Kodisha vifaa",
+        "body": "Orodhesha zana na vifaa vyako kwa watu walio karibu kuvikodisha.",
+        "short": "Vifaa"
+      },
+      "logistics": {
+        "title": "Usafirishaji wa mizigo",
+        "body": "Panga usafirishaji, nunua pamoja, na fuatilia mizigo.",
+        "short": "Usafirishaji wa mizigo"
+      },
+      "franchise": {
+        "title": "Franchise",
+        "body": "Gundua na endesha franchise.",
+        "short": "Franchise"
+      },
+      "oxsteed_credit": {
+        "title": "OxSteed Credit",
+        "body": "Toa OxSteed Credit kwa wateja wako.",
+        "short": "Credit"
+      },
+      "partner_affiliate": {
+        "title": "Mshirika",
+        "body": "Waalike watu, pata zawadi, na usambaze mtandao.",
+        "short": "Mshirika"
+      },
+      "investor": {
+        "title": "Mwekezaji",
+        "body": "Saidia biashara za karibu na fuatilia ahadi zako.",
+        "short": "Mwekezaji"
+      },
+      "vortex_network": {
+        "title": "Mtandao wa timu",
+        "body": "Fanya kazi katika biashara zote unazoshiriki.",
+        "short": "Mtandao"
+      },
+      "local_economy": {
+        "title": "Huduma za karibu",
+        "body": "Huduma za umma, afya, famasia na elimu kutoka kwa waendeshaji wa karibu waliothibitishwa.",
+        "short": "Karibu"
+      },
+      "restaurant_team": {
+        "title": "Timu ya mgahawa",
+        "body": "Sehemu ya mauzo, jikoni, saa ya kazi, na stakabadhi za malipo.",
+        "short": "Timu ya mgahawa"
+      }
+    }
   }
 }

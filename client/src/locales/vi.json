@@ -51601,5 +51601,163 @@
     "tools": {
       "manage": "Quản lý công cụ"
     }
+  },
+  "access": {
+    "title": "Quyền truy cập",
+    "kicker": "OxSteed",
+    "lead": "Mở một khu vực đã sẵn sàng, hoàn tất những gì bạn đã bắt đầu, hoặc đăng ký một khu vực cần thêm vài thông tin.",
+    "leadGuest": "Đăng nhập để xem các khu vực bạn có thể sử dụng và mọi lời mời gắn với email của bạn.",
+    "settings": {
+      "identityNotVerified": "Danh tính chưa được xác minh.",
+      "verifyIdentity": "Xác minh danh tính của bạn",
+      "badgeNote_one": "Số {{count}} ở đây cũng chính là số {{count}} trên huy hiệu trong menu tài khoản của bạn. Các bản nháp và đơn đang được xem xét được liệt kê bên dưới, nhưng chỉ yêu cầu từ người xét duyệt hoặc một lời mời mới được tính vào con số đó.",
+      "badgeNote_other": "Số {{count}} ở đây cũng chính là số {{count}} trên huy hiệu trong menu tài khoản của bạn. Các bản nháp và đơn đang được xem xét được liệt kê bên dưới, nhưng chỉ yêu cầu từ người xét duyệt hoặc một lời mời mới được tính vào con số đó.",
+      "attentionEmpty": "Hiện không có gì cần bạn chú ý.",
+      "almostReadyTitle": "Gần sẵn sàng",
+      "partialLoadError": "Không thể tải một số thông tin truy cập của bạn, nên vài phần có thể bị thiếu. Vui lòng thử lại.",
+      "almostReadyLead": "Đã được phê duyệt, nhưng còn một bước thiết lập nữa trước khi bạn có thể sử dụng.",
+      "almostReadyBadge": "Gần sẵn sàng",
+      "whatNeeded": "Cần thực hiện: {{step}}.",
+      "ownershipHolds_one": "Bạn sở hữu {{count}} doanh nghiệp. Quyền sở hữu nắm giữ quyền truy cập này, không cần đăng ký.",
+      "ownershipHolds_other": "Bạn sở hữu {{count}} doanh nghiệp. Quyền sở hữu nắm giữ quyền truy cập này, không cần đăng ký.",
+      "approvedOn": "Đã phê duyệt {{date}}. Thiết lập đã hoàn tất, không còn gì tồn đọng.",
+      "viewInvitation": "Xem lời mời",
+      "nextStepOn": "{{step}} Đã bắt đầu {{date}}.",
+      "nextStepDue": "{{step}} Đến hạn {{date}}.",
+      "nextStep": {
+        "draft": "Tiếp tục đơn đăng ký của bạn.",
+        "needsInfo": "Gửi những gì người xét duyệt đã yêu cầu.",
+        "invited": "Chấp nhận hoặc từ chối lời mời này.",
+        "inReview": "Đang xem xét. Chúng tôi sẽ gửi email cho bạn khi có quyết định."
+      }
+    },
+    "signIn": "Đăng nhập",
+    "createAccount": "Tạo tài khoản",
+    "invitedKicker": "Bạn được mời",
+    "invitedLead": "Lời mời này gắn với {{email}}. Bạn có thể bắt đầu sử dụng khu vực này ngay.",
+    "invitedLeadPlain": "Bạn có thể bắt đầu sử dụng khu vực này ngay.",
+    "readyTitle": "Sẵn sàng sử dụng",
+    "applyTitle": "Đăng ký quyền truy cập",
+    "badge": {
+      "ready": "Sẵn sàng sử dụng",
+      "approved": "Sẵn sàng",
+      "inReview": "Đang xem xét",
+      "draft": "Chưa hoàn tất",
+      "needsInfo": "Cần thêm thông tin"
+    },
+    "reviewNote": "Chúng tôi sẽ gửi email cho bạn khi đã sẵn sàng.",
+    "action": {
+      "open": "Mở",
+      "apply": "Đăng ký",
+      "continue": "Tiếp tục",
+      "view": "Xem",
+      "upgrade": "Nâng cấp",
+      "signIn": "Đăng nhập"
+    },
+    "emptyApply": "Hiện không còn gì khác để đăng ký.",
+    "emptyReady": "Hiện chưa có gì ở đây.",
+    "unavailable": "Hiện chúng tôi không thể tải quyền truy cập của bạn. Vui lòng thử lại sau ít phút.",
+    "retry": "Thử lại",
+    "loading": "Đang tải quyền truy cập của bạn…",
+    "welcome": {
+      "kicker": "Bạn được mời",
+      "title": "{{name}} đã sẵn sàng cho bạn",
+      "lead": "Chào mừng bạn, {{firstName}}. Bạn có thể vào thẳng khu vực này — không cần đăng ký.",
+      "leadPlain": "Chào mừng bạn. Bạn có thể vào thẳng khu vực này — không cần đăng ký.",
+      "enter": "Vào {{name}}",
+      "back": "Quyền truy cập"
+    },
+    "areas": {
+      "helper": {
+        "title": "Người hỗ trợ",
+        "body": "Cung cấp kỹ năng của bạn, nhận các công việc gần đây và được trả công cho những việc bạn đã biết làm.",
+        "short": "Người hỗ trợ"
+      },
+      "product_marketplace": {
+        "title": "Chợ sản phẩm",
+        "body": "Linh kiện, bộ dụng cụ và vật tư cho các công việc bạn đang thuê người làm hoặc tự làm.",
+        "short": "Chợ"
+      },
+      "media": {
+        "title": "Truyền thông và nhà sáng tạo",
+        "body": "Chia sẻ và khám phá các câu chuyện và nhà sáng tạo địa phương.",
+        "short": "Truyền thông"
+      },
+      "learn": {
+        "title": "Học tập",
+        "body": "Khóa học, người hướng dẫn và các chương trình đào tạo nghề.",
+        "short": "Học tập"
+      },
+      "careers": {
+        "title": "Việc làm",
+        "body": "Tìm một ca làm hoặc một vị trí toàn thời gian gần bạn.",
+        "short": "Việc làm"
+      },
+      "business_owner": {
+        "title": "Chủ doanh nghiệp",
+        "body": "Đăng doanh nghiệp của bạn, quản lý khách hàng và điều hành hoạt động hằng ngày.",
+        "short": "Doanh nghiệp"
+      },
+      "restaurant_owner": {
+        "title": "Chủ nhà hàng",
+        "body": "Thực đơn, giờ mở cửa, địa điểm, nhân viên và báo cáo cho nhà hàng của bạn.",
+        "short": "Nhà hàng"
+      },
+      "local_delivery": {
+        "title": "Giao hàng địa phương",
+        "body": "Giao các đơn hàng trong khu vực của bạn và được trả công cho mỗi chuyến giao hoàn tất.",
+        "short": "Giao hàng"
+      },
+      "consultant": {
+        "title": "Tư vấn viên",
+        "body": "Chia sẻ chuyên môn của bạn với các doanh nghiệp địa phương và khách hàng đã được chấp nhận.",
+        "short": "Tư vấn"
+      },
+      "tool_rental": {
+        "title": "Cho thuê thiết bị",
+        "body": "Đăng dụng cụ và thiết bị của bạn để người ở gần thuê.",
+        "short": "Thiết bị"
+      },
+      "logistics": {
+        "title": "Hậu cần",
+        "body": "Lên kế hoạch vận chuyển, mua chung và theo dõi hàng hóa.",
+        "short": "Hậu cần"
+      },
+      "franchise": {
+        "title": "Nhượng quyền",
+        "body": "Tìm hiểu và vận hành một cơ sở nhượng quyền.",
+        "short": "Nhượng quyền"
+      },
+      "oxsteed_credit": {
+        "title": "OxSteed Credit",
+        "body": "Cung cấp OxSteed Credit cho khách hàng của bạn.",
+        "short": "Tín dụng"
+      },
+      "partner_affiliate": {
+        "title": "Đối tác",
+        "body": "Giới thiệu mọi người, nhận phần thưởng và cung ứng cho mạng lưới.",
+        "short": "Đối tác"
+      },
+      "investor": {
+        "title": "Nhà đầu tư",
+        "body": "Hỗ trợ các doanh nghiệp địa phương và theo dõi các cam kết của bạn.",
+        "short": "Nhà đầu tư"
+      },
+      "vortex_network": {
+        "title": "Mạng lưới đội ngũ",
+        "body": "Làm việc xuyên suốt các doanh nghiệp mà bạn thuộc về.",
+        "short": "Mạng lưới"
+      },
+      "local_economy": {
+        "title": "Dịch vụ địa phương",
+        "body": "Tiện ích, y tế, nhà thuốc và giáo dục từ các đơn vị địa phương đã được xác minh.",
+        "short": "Địa phương"
+      },
+      "restaurant_team": {
+        "title": "Đội ngũ nhà hàng",
+        "body": "Điểm bán hàng, bếp, chấm công và phiếu lương.",
+        "short": "Đội ngũ nhà hàng"
+      }
+    }
   }
 }
