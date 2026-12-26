@@ -1488,7 +1488,15 @@
     "goBack": "Quay lại",
     "skipToast": "Tiếp tục mà không xác minh",
     "errorSkip": "Không thể bỏ qua xác minh",
-    "errorStart": "Không thể bắt đầu xác minh"
+    "errorStart": "Không thể bắt đầu xác minh",
+    "waitingSubtitle": "Vẫn đang chờ Didit xác nhận. Việc này có thể mất vài phút nếu quá trình xác minh vẫn đang diễn ra.",
+    "checkAgain": "Kiểm tra lại",
+    "expiredTitle": "Phiên xác minh đã hết hạn",
+    "expiredSubtitle": "Phiên xác minh của bạn đã kết thúc trước khi hoàn tất. Hãy bắt đầu xác minh mới để tiếp tục.",
+    "startFreshButton": "Bắt đầu xác minh mới",
+    "pricingFirstRequiredFree": "Lần xác minh bắt buộc đầu tiên của bạn là miễn phí.",
+    "pricingOptional": "Xác minh tùy chọn: ${{amount}}, hoặc ${{creditAmount}} bằng OxSteed Credit.",
+    "moneyTierNote": "Việc kiểm tra này bao gồm sàng lọc bổ sung bắt buộc đối với các vai trò liên quan đến tiền."
   },
   "footer": {
     "explore": "Khám phá",
@@ -59323,5 +59331,15 @@
     "price": "Giá",
     "product": "Thêm nhanh sản phẩm",
     "service": "Thêm nhanh dịch vụ"
+  },
+  "workList": {
+    "empty": "Chưa có gì ở đây.",
+    "each": "mỗi cái",
+    "increase": "Tăng số lượng",
+    "decrease": "Giảm số lượng",
+    "remove": "Xóa",
+    "undo": "Hoàn tác",
+    "summary": "Tóm tắt",
+    "unknown": "Chưa biết"
   }
 }

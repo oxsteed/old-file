@@ -1488,7 +1488,15 @@
     "goBack": "Kembali",
     "skipToast": "Melanjutkan tanpa verifikasi",
     "errorSkip": "Tidak dapat melewati verifikasi",
-    "errorStart": "Tidak dapat memulai verifikasi"
+    "errorStart": "Tidak dapat memulai verifikasi",
+    "waitingSubtitle": "Masih menunggu Didit mengonfirmasi. Ini bisa memakan waktu beberapa menit jika verifikasi masih berlangsung.",
+    "checkAgain": "Periksa Lagi",
+    "expiredTitle": "Sesi Verifikasi Kedaluwarsa",
+    "expiredSubtitle": "Sesi verifikasi Anda berakhir sebelum selesai. Mulai verifikasi baru untuk melanjutkan.",
+    "startFreshButton": "Mulai Verifikasi Baru",
+    "pricingFirstRequiredFree": "Verifikasi wajib pertama Anda gratis.",
+    "pricingOptional": "Verifikasi opsional: ${{amount}}, atau ${{creditAmount}} dalam OxSteed Credit.",
+    "moneyTierNote": "Pemeriksaan ini mencakup penyaringan tambahan yang diperlukan untuk peran keuangan."
   },
   "footer": {
     "explore": "Jelajahi",
@@ -59348,5 +59356,15 @@
     "price": "Harga",
     "product": "Tambah cepat produk",
     "service": "Tambah cepat layanan"
+  },
+  "workList": {
+    "empty": "Belum ada apa pun di sini.",
+    "each": "per item",
+    "increase": "Tambah jumlah",
+    "decrease": "Kurangi jumlah",
+    "remove": "Hapus",
+    "undo": "Urungkan",
+    "summary": "Ringkasan",
+    "unknown": "Belum diketahui"
   }
 }

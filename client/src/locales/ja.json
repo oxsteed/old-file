@@ -1488,7 +1488,15 @@
     "goBack": "戻る",
     "skipToast": "本人確認をせずに続行します",
     "errorSkip": "本人確認をスキップできませんでした",
-    "errorStart": "本人確認を開始できませんでした"
+    "errorStart": "本人確認を開始できませんでした",
+    "waitingSubtitle": "Diditの確認をまだ待っています。本人確認が進行中の場合は、数分かかることがあります。",
+    "checkAgain": "もう一度確認する",
+    "expiredTitle": "本人確認セッションの有効期限が切れました",
+    "expiredSubtitle": "本人確認が完了する前にセッションが終了しました。続行するには、新しく本人確認を開始してください。",
+    "startFreshButton": "新しく本人確認を開始する",
+    "pricingFirstRequiredFree": "必須の本人確認は、初回は無料です。",
+    "pricingOptional": "任意の本人確認：${{amount}}、またはOxSteed Creditで${{creditAmount}}。",
+    "moneyTierNote": "この確認には、金銭を扱う役割に必要な追加の審査が含まれます。"
   },
   "footer": {
     "explore": "探索",
@@ -59322,5 +59330,15 @@
     "price": "価格",
     "product": "商品をクイック追加",
     "service": "サービスをクイック追加"
+  },
+  "workList": {
+    "empty": "まだ何もありません。",
+    "each": "各",
+    "increase": "数量を増やす",
+    "decrease": "数量を減らす",
+    "remove": "削除",
+    "undo": "元に戻す",
+    "summary": "概要",
+    "unknown": "まだ不明です"
   }
 }

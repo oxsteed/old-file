@@ -1488,7 +1488,15 @@
     "goBack": "Geh zurück",
     "skipToast": "Ohne Verifizierung fortfahren",
     "errorSkip": "Verifizierung konnte nicht übersprungen werden.",
-    "errorStart": "Verifizierung konnte nicht gestartet werden"
+    "errorStart": "Verifizierung konnte nicht gestartet werden",
+    "waitingSubtitle": "Wir warten noch auf die Bestätigung durch Didit. Das kann ein paar Minuten dauern, wenn die Verifizierung noch läuft.",
+    "checkAgain": "Erneut prüfen",
+    "expiredTitle": "Verifizierungssitzung abgelaufen",
+    "expiredSubtitle": "Ihre Verifizierungssitzung ist beendet, bevor sie abgeschlossen wurde. Starten Sie eine neue Verifizierung, um fortzufahren.",
+    "startFreshButton": "Neue Verifizierung starten",
+    "pricingFirstRequiredFree": "Ihre erste erforderliche Verifizierung ist kostenlos.",
+    "pricingOptional": "Optionale Verifizierung: ${{amount}} oder ${{creditAmount}} in OxSteed Credit.",
+    "moneyTierNote": "Diese Prüfung umfasst die zusätzliche Überprüfung, die für Rollen mit Geldbezug erforderlich ist."
   },
   "footer": {
     "explore": "Entdecken",
@@ -59347,5 +59355,15 @@
     "price": "Preis",
     "product": "Produkt schnell hinzufügen",
     "service": "Dienstleistung schnell hinzufügen"
+  },
+  "workList": {
+    "empty": "Noch nichts hier.",
+    "each": "je",
+    "increase": "Menge erhöhen",
+    "decrease": "Menge verringern",
+    "remove": "Entfernen",
+    "undo": "Rückgängig",
+    "summary": "Zusammenfassung",
+    "unknown": "Noch nicht bekannt"
   }
 }

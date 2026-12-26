@@ -1488,7 +1488,15 @@
     "goBack": "Geri dön",
     "skipToast": "Doğrulamadan devam et",
     "errorSkip": "Doğrulama atlanamadı",
-    "errorStart": "Doğrulama başlatılamadı"
+    "errorStart": "Doğrulama başlatılamadı",
+    "waitingSubtitle": "Didit'in onaylaması hâlâ bekleniyor. Doğrulama hâlâ devam ediyorsa bu birkaç dakika sürebilir.",
+    "checkAgain": "Tekrar kontrol et",
+    "expiredTitle": "Doğrulama oturumunun süresi doldu",
+    "expiredSubtitle": "Doğrulama oturumunuz tamamlanmadan sona erdi. Devam etmek için yeni bir doğrulama başlatın.",
+    "startFreshButton": "Yeni doğrulama başlat",
+    "pricingFirstRequiredFree": "İlk zorunlu doğrulamanız ücretsizdir.",
+    "pricingOptional": "İsteğe bağlı doğrulama: ${{amount}} veya OxSteed Credit ile ${{creditAmount}}.",
+    "moneyTierNote": "Bu kontrol, para rollerine ilişkin ek taramayı içerir."
   },
   "footer": {
     "explore": "Keşfet",
@@ -59348,5 +59356,15 @@
     "price": "Fiyat",
     "product": "Hızlı ürün ekle",
     "service": "Hızlı hizmet ekle"
+  },
+  "workList": {
+    "empty": "Henüz burada bir şey yok.",
+    "each": "her biri",
+    "increase": "Miktarı artır",
+    "decrease": "Miktarı azalt",
+    "remove": "Kaldır",
+    "undo": "Geri al",
+    "summary": "Özet",
+    "unknown": "Henüz bilinmiyor"
   }
 }

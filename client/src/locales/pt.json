@@ -1488,7 +1488,15 @@
     "goBack": "Voltar",
     "skipToast": "Continuando sem verificação",
     "errorSkip": "Não foi possível pular a verificação",
-    "errorStart": "Não foi possível iniciar a verificação"
+    "errorStart": "Não foi possível iniciar a verificação",
+    "waitingSubtitle": "Ainda aguardando a Didit confirmar. Isso pode levar alguns minutos se a verificação ainda estiver em andamento.",
+    "checkAgain": "Verificar novamente",
+    "expiredTitle": "Sessão de verificação expirada",
+    "expiredSubtitle": "Sua sessão de verificação terminou antes de ser concluída. Inicie uma nova verificação para continuar.",
+    "startFreshButton": "Iniciar nova verificação",
+    "pricingFirstRequiredFree": "Sua primeira verificação obrigatória é gratuita.",
+    "pricingOptional": "Verificação opcional: ${{amount}}, ou ${{creditAmount}} em OxSteed Credit.",
+    "moneyTierNote": "Esta verificação inclui a análise adicional exigida para funções financeiras."
   },
   "footer": {
     "explore": "Explorar",
@@ -59323,5 +59331,15 @@
     "price": "Preço",
     "product": "Adicionar produto rapidamente",
     "service": "Adicionar serviço rapidamente"
+  },
+  "workList": {
+    "empty": "Ainda não há nada aqui.",
+    "each": "cada",
+    "increase": "Aumentar quantidade",
+    "decrease": "Diminuir quantidade",
+    "remove": "Remover",
+    "undo": "Desfazer",
+    "summary": "Resumo",
+    "unknown": "Ainda não se sabe"
   }
 }

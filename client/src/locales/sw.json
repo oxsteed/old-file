@@ -1377,7 +1377,15 @@
     "duplicateGateMessage": "Utambulisho huu tayari umeunganishwa na akaunti ya OxSteed iliyopo. Tafadhali ingia na akaunti hiyo badala yake.",
     "duplicateRecoverySignIn": "Ingia na akaunti yako iliyopo kwenye ukurasa wa kuingia.",
     "duplicateRecoveryReset": "Ikiwa huwezi kufikia akaunti hiyo, tumia kiungo cha kuweka upya nenosiri kwenye ukurasa wa kuingia.",
-    "duplicateRecoverySupport": "Ikiwa unaamini hii ni makosa, wasiliana na usaidizi wa OxSteed."
+    "duplicateRecoverySupport": "Ikiwa unaamini hii ni makosa, wasiliana na usaidizi wa OxSteed.",
+    "waitingSubtitle": "Bado tunasubiri Didit kuthibitisha. Hii inaweza kuchukua dakika chache ikiwa uthibitishaji bado unaendelea.",
+    "checkAgain": "Angalia tena",
+    "expiredTitle": "Kipindi cha uthibitishaji kimeisha",
+    "expiredSubtitle": "Kipindi chako cha uthibitishaji kimeisha kabla hakijakamilika. Anza uthibitishaji mpya ili kuendelea.",
+    "startFreshButton": "Anza uthibitishaji mpya",
+    "pricingFirstRequiredFree": "Uthibitishaji wako wa kwanza unaohitajika ni bure.",
+    "pricingOptional": "Uthibitishaji wa hiari: ${{amount}}, au ${{creditAmount}} katika OxSteed Credit.",
+    "moneyTierNote": "Ukaguzi huu unajumuisha uchunguzi wa ziada unaohitajika kwa majukumu ya fedha."
   },
   "footer": {
     "networkTagline": "Mtandao wa OxSteed",
@@ -59322,5 +59330,15 @@
     "price": "Bei",
     "product": "Ongeza bidhaa haraka",
     "service": "Ongeza huduma haraka"
+  },
+  "workList": {
+    "empty": "Hakuna kitu hapa bado.",
+    "each": "kila moja",
+    "increase": "Ongeza idadi",
+    "decrease": "Punguza idadi",
+    "remove": "Ondoa",
+    "undo": "Tendua",
+    "summary": "Muhtasari",
+    "unknown": "Haijulikani bado"
   }
 }

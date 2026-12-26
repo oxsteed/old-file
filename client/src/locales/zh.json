@@ -1488,7 +1488,15 @@
     "goBack": "返回",
     "skipToast": "未经验证继续",
     "errorSkip": "无法跳过验证",
-    "errorStart": "无法开始验证"
+    "errorStart": "无法开始验证",
+    "waitingSubtitle": "仍在等待 Didit 确认。如果验证仍在进行中，这可能需要几分钟。",
+    "checkAgain": "再次检查",
+    "expiredTitle": "验证会话已过期",
+    "expiredSubtitle": "您的验证会话在完成前已结束。请开始新的验证以继续。",
+    "startFreshButton": "开始新的验证",
+    "pricingFirstRequiredFree": "您的首次必需验证免费。",
+    "pricingOptional": "可选验证：${{amount}}，或 ${{creditAmount}} OxSteed Credit。",
+    "moneyTierNote": "此检查包括资金相关角色所需的额外筛查。"
   },
   "footer": {
     "explore": "探索",
@@ -59323,5 +59331,15 @@
     "price": "价格",
     "product": "快速添加产品",
     "service": "快速添加服务"
+  },
+  "workList": {
+    "empty": "这里暂无内容。",
+    "each": "每个",
+    "increase": "增加数量",
+    "decrease": "减少数量",
+    "remove": "移除",
+    "undo": "撤销",
+    "summary": "汇总",
+    "unknown": "尚不清楚"
   }
 }

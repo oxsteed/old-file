@@ -1488,7 +1488,15 @@
     "goBack": "Torna indietro",
     "skipToast": "Continuazione senza verifica",
     "errorSkip": "Impossibile saltare la verifica",
-    "errorStart": "Impossibile avviare la verifica"
+    "errorStart": "Impossibile avviare la verifica",
+    "waitingSubtitle": "In attesa che Didit confermi. Potrebbero volerci alcuni minuti se la verifica è ancora in corso.",
+    "checkAgain": "Controlla di nuovo",
+    "expiredTitle": "Sessione di verifica scaduta",
+    "expiredSubtitle": "La sua sessione di verifica si è conclusa prima di essere completata. Avvii una nuova verifica per continuare.",
+    "startFreshButton": "Avvii una nuova verifica",
+    "pricingFirstRequiredFree": "La sua prima verifica obbligatoria è gratuita.",
+    "pricingOptional": "Verifica facoltativa: ${{amount}}, oppure ${{creditAmount}} in OxSteed Credit.",
+    "moneyTierNote": "Questo controllo include lo screening aggiuntivo richiesto per i ruoli che gestiscono denaro."
   },
   "footer": {
     "explore": "Esplora",
@@ -59323,5 +59331,15 @@
     "price": "Prezzo",
     "product": "Aggiungi rapidamente un prodotto",
     "service": "Aggiungi rapidamente un servizio"
+  },
+  "workList": {
+    "empty": "Ancora niente qui.",
+    "each": "ciascuno",
+    "increase": "Aumenta la quantità",
+    "decrease": "Riduci la quantità",
+    "remove": "Rimuovi",
+    "undo": "Annulla",
+    "summary": "Riepilogo",
+    "unknown": "Non ancora noto"
   }
 }
