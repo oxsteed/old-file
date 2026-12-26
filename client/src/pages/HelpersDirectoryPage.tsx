@@ -183,7 +183,7 @@ const SkillTileGrid: React.FC<{
       <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-widest mb-4">
         {t('helpersDir.browseBySkill')}
       </p>
-      <button type="button" className="ox-directory-category-toggle ox-explore-action ox-explore-action--secondary" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>{t('helpersDir.browseBySkill')} <ChevronDown aria-hidden="true" size={16} /></button>
+      <button type="button" className="ox-directory-category-toggle ox-explore-action ox-explore-action--secondary" aria-expanded={expanded} onClick={() => setExpanded(v => !v)} data-track="ui.184cdf1d7c.14">{t('helpersDir.browseBySkill')} <ChevronDown aria-hidden="true" size={16} /></button>
         <div className={"ox-directory-tiles grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2 "+(expanded ? "ox-directory-tiles-expanded" : "")}>
         {tiles.map((tile) => {
           const active = selectedId === tile.id;

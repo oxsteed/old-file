@@ -164,7 +164,7 @@ const SkillTileGrid = ({ tiles, selectedId, onSelect }) => {
         <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-widest mb-4">
           {t('jobsDir.browseByCategory')}
         </p>
-        <button type="button" className="ox-directory-category-toggle ox-explore-action ox-explore-action--secondary" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>{t('jobsDir.browseByCategory')} <ChevronDown aria-hidden="true" size={16} /></button>
+        <button type="button" className="ox-directory-category-toggle ox-explore-action ox-explore-action--secondary" aria-expanded={expanded} onClick={() => setExpanded(v => !v)} data-track="ui.0302836077.11">{t('jobsDir.browseByCategory')} <ChevronDown aria-hidden="true" size={16} /></button>
         <div className={"ox-directory-tiles grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2 "+(expanded ? "ox-directory-tiles-expanded" : "")}>
           {tiles.map((tile) => {
             const active = selectedId === tile.id;

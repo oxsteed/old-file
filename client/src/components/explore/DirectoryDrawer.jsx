@@ -39,10 +39,10 @@ export default function DirectoryDrawer({ open, onClose, children, activeCount, 
         onTouchEnd={e => { if (gestureStart.current != null && e.changedTouches[0].clientY - gestureStart.current > 80) onClose(); gestureStart.current = null; }}
         onTouchCancel={() => { gestureStart.current = null; }}>
         <h2 className="ox-explore-section-title">{t(namespace+'.filters')}{activeCount > 0 && <span className="ox-directory-count-badge">{activeCount}</span>}</h2>
-        <button type="button" className="ox-explore-action ox-explore-action--secondary" aria-label={t('common.close')} onClick={onClose}><X size={20} aria-hidden="true"/></button>
+        <button type="button" className="ox-explore-action ox-explore-action--secondary" aria-label={t('common.close')} onClick={onClose} data-track="ui.619ea21eb0.1"><X size={20} aria-hidden="true"/></button>
       </header>
       <div className="ox-directory-drawer-body">{children}</div>
-      <footer className="ox-directory-drawer-footer"><button type="button" onClick={onClose} className="ox-explore-action ox-explore-action--primary">{t(namespace+'.showResults')}</button></footer>
+      <footer className="ox-directory-drawer-footer"><button type="button" onClick={onClose} className="ox-explore-action ox-explore-action--primary" data-track="ui.619ea21eb0.2">{t(namespace+'.showResults')}</button></footer>
     </section>
   </div>;
 }

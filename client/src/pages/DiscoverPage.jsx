@@ -107,17 +107,17 @@ function SearchWorkspace({ scope, onApply }) {
     <div className="discover-kicker"><Search size={18} aria-hidden="true" />{t('discover.kicker')}</div>
     <h1 className="ox-explore-title">{t('discover.title')}</h1>
     <p className="ox-explore-subtitle">{t('discover.subtitle')}</p>
-    <form onSubmit={event=>{event.preventDefault();apply();}} className="discover-search-form">
+    <form onSubmit={event=>{event.preventDefault();apply();}} className="discover-search-form" data-track="ui.1fbc0342b4.9">
       <label className="discover-field"><span>{t('discover.searchLabel')}</span>
         <div className="discover-input-wrap"><Search size={19} aria-hidden="true"/><input type="search" className="ox-explore-control" aria-label={t('discover.searchLabel')} value={query} maxLength={200} onChange={event=>setQuery(event.target.value)} placeholder={t('discover.searchPlaceholder')}/></div>
       </label>
       <label className="discover-field"><span>{t('discover.locationLabel')}</span>
         <div className="discover-input-wrap"><MapPin size={19} aria-hidden="true"/><input type="text" className="ox-explore-control" aria-label={t('discover.locationLabel')} value={location} maxLength={120} onChange={event=>locationChanged(event.target.value)} placeholder={t(coordinates?'discover.selectedLocation':'discover.locationPlaceholder')}/></div>
       </label>
-      <button className={PRIMARY} type="submit" disabled={!locationCorrected}><Search size={18} aria-hidden="true"/>{t('discover.searchButton')}</button>
+      <button className={PRIMARY} type="submit" disabled={!locationCorrected} data-track="ui.1fbc0342b4.10"><Search size={18} aria-hidden="true"/>{t('discover.searchButton')}</button>
       <div className="discover-location-actions">
-        <button type="button" className={SECONDARY} disabled={locating} onClick={locate}><LocateFixed size={18} aria-hidden="true"/>{t(locating?'discover.locating':'discover.useLocation')}</button>
-        {(coordinates||scope.invalid&&!locationCorrected||location)&&<button type="button" className={SECONDARY} onClick={()=>locationChanged('')}>{t('discover.clearLocation')}</button>}
+        <button type="button" className={SECONDARY} disabled={locating} onClick={locate} data-track="ui.1fbc0342b4.11"><LocateFixed size={18} aria-hidden="true"/>{t(locating?'discover.locating':'discover.useLocation')}</button>
+        {(coordinates||scope.invalid&&!locationCorrected||location)&&<button type="button" className={SECONDARY} onClick={()=>locationChanged('')} data-track="ui.1fbc0342b4.12">{t('discover.clearLocation')}</button>}
         {coordinates&&<label className="discover-field discover-radius"><span>{t('discover.searchRadius')}</span>
             <select aria-label={t('discover.searchRadius')} className="ox-explore-control" value={radius} onChange={event=>setRadius(Number(event.target.value))}>
               {radiusChoices(radius).map(value=><option key={value} value={value}>{t('discover.miles',{miles:value})}</option>)}
@@ -130,7 +130,7 @@ function SearchWorkspace({ scope, onApply }) {
     <div className="discover-filter-list" role="group" aria-label={t('discover.listingTypes')}>
       {[null,...DISCOVER_TYPES].map(type=>{
         const Icon=TYPE_ICONS[type]||Search;
-        return <button type="button" className="ox-explore-filter" aria-pressed={type===scope.type} key={type||'all'} onClick={()=>apply(type)} disabled={!locationCorrected}>
+        return <button type="button" className="ox-explore-filter" aria-pressed={type===scope.type} key={type||'all'} onClick={()=>apply(type)} disabled={!locationCorrected} data-track="ui.1fbc0342b4.13">
           <Icon size={17} aria-hidden="true"/>{type?t(TYPE_KEYS[type]):t('discover.allListings')}
         </button>;
       })}
@@ -268,7 +268,7 @@ function AlertPanel({user,scope,searchParams}){
       {notice&&<p className={notice.kind==='error'?'discover-error-text':'discover-success-text'} role={notice.kind==='error'?'alert':'status'}>{notice.text}</p>}
       <h3>{t('discover.savedAlerts')}</h3>
       {state.status==='loading'&&<p role="status" className="discover-muted">{t('common.loading')}</p>}
-      {state.status==='error'&&<div role="alert" className="discover-inline-error"><p>{t('discover.alertsLoadFailed')}</p><button type="button" onClick={loadAlerts} className={SECONDARY}>{t('common.retry')}</button></div>}
+      {state.status==='error'&&<div role="alert" className="discover-inline-error"><p>{t('discover.alertsLoadFailed')}</p><button type="button" onClick={loadAlerts} className={SECONDARY} data-track="ui.1fbc0342b4.14">{t('common.retry')}</button></div>}
       {state.status==='ready'&&!state.rows.length&&<p className="discover-muted">{t('discover.noAlerts')}</p>}
       {state.status==='ready'&&state.rows.length>0&&<ul className="discover-alert-list">
         {state.rows.map(alert=>{
@@ -364,7 +364,7 @@ function SearchResults({scope,user,featureAccess,projection,isAdmin,hiddenRevisi
   </div>;
   return <>
     {!scope.q&&!scope.invalid&&recent.length>0&&<section className="ox-explore-panel discover-recent">
-      <div className="discover-section-heading"><Clock3 size={18} aria-hidden="true"/><h2 className="ox-explore-section-title">{t('discover.recentSearches')}</h2><button type="button" onClick={clearRecent} className={SECONDARY}>{t('discover.clearRecent')}</button></div>
+      <div className="discover-section-heading"><Clock3 size={18} aria-hidden="true"/><h2 className="ox-explore-section-title">{t('discover.recentSearches')}</h2><button type="button" onClick={clearRecent} className={SECONDARY} data-track="ui.1fbc0342b4.15">{t('discover.clearRecent')}</button></div>
       <div className="discover-chip-row">{recent.map(term=><Link key={term} to={discoverHref({...scope,q:term})} className="ox-explore-filter">{term}</Link>)}</div>
     </section>}
     {!scope.q&&allowedRecent.length>0&&<section className="ox-explore-panel discover-recent">
@@ -384,7 +384,7 @@ function SearchResults({scope,user,featureAccess,projection,isAdmin,hiddenRevisi
           </div>
           <div className="discover-result-actions">
             {scope.q&&status==='ready'&&total!=null&&<p className="discover-result-count" role="status">{t('discover.resultCount',{shown:visibleRows.length,total})}</p>}
-            {(user||scope.q)&&<a href="#discover-alerts" className={SECONDARY}><Bell size={17} aria-hidden="true"/>{t('discover.alertHeading')}</a>}
+            {(user||scope.q)&&<a href="#discover-alerts" className={SECONDARY} data-track="ui.1fbc0342b4.16"><Bell size={17} aria-hidden="true"/>{t('discover.alertHeading')}</a>}
           </div>
         </div>
         {scope.coordinates&&<p className="discover-muted">{t('discover.radiusNote')}</p>}
