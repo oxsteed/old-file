@@ -18,6 +18,14 @@ test('reservation card layouts and request lifecycle preserve all fields and pen
       const mocks={
         '../../api/food':`export const requestRestaurantReservation=async(id,body,key)=>{window.calls.push({id,body,key});await new Promise(r=>setTimeout(r,80));if(window.failRequest)throw new Error('synthetic unavailable');return {reservation:{id:'request-1',status:'pending'}};};`,
         './foodShared':`export const apiErrorMessage=(_,fallback)=>fallback;`,
+        // Stub AuthContext: the real one pulls in LanguageContext and the full
+        // i18n catalog (every generated locale shard, ~58MB of JSON), which
+        // inflates this fixture's single-file bundle past 100MB and gets the
+        // headless browser killed on loaded CI runners (page.goto:
+        // "Target page, context or browser has been closed"). The component
+        // only reads useContext(AuthContext)?.user and tolerates no provider,
+        // so a null context preserves the guest path this fixture exercises.
+        '../../context/AuthContext':`import {createContext} from 'react';export const AuthContext=createContext(null);`,
       };
       p.onResolve({filter:/.*/},a=>mocks[a.path]?{path:a.path,namespace:'fixture'}:undefined);
       p.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:mocks[a.path],loader:'jsx',resolveDir:root}));
