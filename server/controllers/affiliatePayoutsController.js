@@ -3096,6 +3096,31 @@ async function getPayoutsSchedule(req, res) {
   }
 }
 
+function payoutReplayConflict() {
+  return new AppError('Payout calculation could not be replayed with this request key', 409, 'affiliate_payout_idempotency_conflict');
+}
+
+// The idempotency index is global, but payout data is program-scoped. A
+// matching key in another program produces one all-null row (a collision),
+// not the other program's payout columns. Keep the original row shape and
+// bigint strings for a valid same-program replay.
+async function findScopedPayoutReplay(client, idempotencyKey, ownedProgramId) {
+  const prior = await client.query(
+    `SELECT scoped.*
+       FROM affiliate_payouts keyed
+       LEFT JOIN affiliate_payouts scoped
+         ON scoped.id = keyed.id AND scoped.affiliate_program_id = $2
+      WHERE keyed.idempotency_key = $1`,
+    [idempotencyKey, ownedProgramId]
+  );
+  if (!prior.rows.length) return null;
+  const row = prior.rows[0];
+  if (!row || row.id == null || String(row.affiliate_program_id) !== String(ownedProgramId)) {
+    throw payoutReplayConflict();
+  }
+  return row;
+}
+
 async function calculateAndCreatePayout(req, res, next) {
   try {
     const userId = req.user?.id;
@@ -3132,19 +3157,20 @@ async function calculateAndCreatePayout(req, res, next) {
     const { payout, replayed, fraudScreen } = await withTransaction(pool, async (client) => {
       // Row-level claim: serialize concurrent calculate calls for this program
       // so two requests cannot read the same pending commission set.
-      await client.query(
-        'SELECT id FROM affiliate_programs WHERE id = $1 FOR UPDATE',
-        [programId]
+      const lockedProgram = await client.query(
+        'SELECT id FROM affiliate_programs WHERE id = $1 AND helper_id = $2 FOR UPDATE',
+        [programId, userId]
       );
+      if (!lockedProgram.rows.length) {
+        throw new AppError('Affiliate program not found', 404, 'program_not_found');
+      }
+      const ownedProgramId = lockedProgram.rows[0].id;
 
-      // Replay guard: an identical request that already produced a payout
-      // returns the original row.
-      const prior = await client.query(
-        'SELECT * FROM affiliate_payouts WHERE idempotency_key = $1',
-        [idempotencyKey]
-      );
-      if (prior.rows.length) {
-        return { payout: prior.rows[0], replayed: true };
+      // Replay guard: only a payout for this currently owned program can
+      // be replayed. A foreign key collision stops before fraud/claim work.
+      const prior = await findScopedPayoutReplay(client, idempotencyKey, ownedProgramId);
+      if (prior) {
+        return { payout: prior, replayed: true };
       }
 
       // Calculate commissions for the period inside the claim, so a concurrent
@@ -3378,12 +3404,12 @@ async function calculateAndCreatePayout(req, res, next) {
 
       let row = payoutResult.rows[0];
       if (!row) {
-        // Another holder inserted the same key without the claim; replay it.
-        const raced = await client.query(
-          'SELECT * FROM affiliate_payouts WHERE idempotency_key = $1',
-          [idempotencyKey]
-        );
-        return { payout: raced.rows[0], replayed: true };
+        // Another transaction inserted the same global key. Re-check the
+        // scope exactly as on the early replay path; any mismatch (or a
+        // vanished row) rolls back rather than exposing another payout.
+        const raced = await findScopedPayoutReplay(client, idempotencyKey, ownedProgramId);
+        if (!raced) throw payoutReplayConflict();
+        return { payout: raced, replayed: true };
       }
 
       const payoutId = row.id;

@@ -62,7 +62,7 @@ describe('affiliate dashboard backend wiring', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ id: 7, helper_id: 'user-123' }] })
       .mockResolvedValueOnce({ rows: [{ id: 7 }] })
-      .mockResolvedValueOnce({ rows: [{ id: 11, total_commission_cents: 2500, commission_count: 2 }] });
+      .mockResolvedValueOnce({ rows: [{ id: 11, affiliate_program_id: '7', total_commission_cents: 2500, commission_count: 2 }] });
 
     const res = await request(buildApp())
       .post('/api/affiliate/calculate')
