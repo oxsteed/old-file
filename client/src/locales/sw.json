@@ -963,7 +963,8 @@
     "stat3": "Ukadiriaji wa Wastani",
     "trustFree": "Bure kuchapisha",
     "trustPrivate": "Anwani inabaki binafsi",
-    "trustNoObligation": "Hakuna wajibu"
+    "trustNoObligation": "Hakuna wajibu",
+    "hungryInstead": "Una njaa badala yake?"
   },
   "suggestDropdown": {
     "recents": "Hivi karibuni"
@@ -1167,7 +1168,8 @@
     "otpRequestFailed": "Hatukuweza kutuma nambari yako ya uthibitishaji. Tafadhali jaribu tena baada ya muda mfupi.",
     "emailNotFound": "Hatukuweza kupata barua pepe kwenye akaunti yako. Jaribu kutoka na kurudi ndani.",
     "enterOtp": "Tafadhali weka msimbo wa uthibitishaji.",
-    "invalidOtp": "Nambari hiyo ni batili au muda wake umeisha. Tafadhali jaribu tena."
+    "invalidOtp": "Nambari hiyo ni batili au muda wake umeisha. Tafadhali jaribu tena.",
+    "location_launch_required": "Zindua eneo hili kutoka kwenye orodha ya ukaguzi wa utayari kabla ya kuliawasha."
   },
   "login": {
     "title": "Karibu tena",
@@ -1520,7 +1522,8 @@
     "signInRegister": "Ingia / Jisajili",
     "helpCenter": "Kituo cha Msaada",
     "systemStatus": "Hali ya mfumo",
-    "contactSupport": "Wasiliana na Msaada"
+    "contactSupport": "Wasiliana na Msaada",
+    "vortexRoleUnavailable": "Haipatikani"
   },
   "accountTermination": {
     "pageTitle": "Sera ya Kusitisha Akaunti",
@@ -16148,7 +16151,8 @@
     "sendOtp": "Tuma msimbo wa uthibitisho",
     "didntReceive": "Hukuipata?",
     "verify": "Thibitisha barua pepe",
-    "help": "Unahitaji msaada?"
+    "help": "Unahitaji msaada?",
+    "resendIn": "Tuma msimbo tena baada ya {{seconds}}s"
   },
   "helpers": {
     "viewProfileAria": "Tazama wasifu"

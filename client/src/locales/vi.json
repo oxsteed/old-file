@@ -1074,7 +1074,8 @@
     "stat3": "Đánh giá trung bình",
     "trustFree": "Đăng miễn phí",
     "trustPrivate": "Địa chỉ được giữ riêng tư",
-    "trustNoObligation": "Không ràng buộc"
+    "trustNoObligation": "Không ràng buộc",
+    "hungryInstead": "Đói bụng thì sao?"
   },
   "suggestDropdown": {
     "recents": "Gần đây"
@@ -1278,7 +1279,8 @@
     "otpRequestFailed": "Chúng tôi không thể gửi mã xác minh của bạn. Vui lòng thử lại sau một lát.",
     "emailNotFound": "Chúng tôi không thể tìm thấy email trên tài khoản của bạn. Thử đăng xuất và đăng nhập lại.",
     "enterOtp": "Vui lòng nhập mã xác minh.",
-    "invalidOtp": "Mã đó không hợp lệ hoặc đã hết hạn. Vui lòng thử lại."
+    "invalidOtp": "Mã đó không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.",
+    "location_launch_required": "Khởi chạy địa điểm này từ danh sách kiểm tra sẵn sàng trước khi kích hoạt."
   },
   "login": {
     "title": "Chào mừng trở lại",
@@ -1631,7 +1633,8 @@
     "signInRegister": "Đăng nhập / Đăng ký",
     "helpCenter": "Trung tâm trợ giúp",
     "systemStatus": "Trạng thái hệ thống",
-    "contactSupport": "Liên hệ hỗ trợ"
+    "contactSupport": "Liên hệ hỗ trợ",
+    "vortexRoleUnavailable": "Không khả dụng"
   },
   "accountTermination": {
     "pageTitle": "Chính sách chấm dứt tài khoản",
@@ -16286,7 +16289,8 @@
     "sendOtp": "Gửi mã xác minh",
     "didntReceive": "Không nhận được nó?",
     "verify": "Xác minh email",
-    "help": "Cần giúp đỡ?"
+    "help": "Cần giúp đỡ?",
+    "resendIn": "Gửi lại mã sau {{seconds}}s"
   },
   "helpers": {
     "viewProfileAria": "Xem hồ sơ"

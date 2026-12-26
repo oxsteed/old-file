@@ -1074,7 +1074,8 @@
     "stat3": "Ortalama Puan",
     "trustFree": "İlan vermek ücretsiz",
     "trustPrivate": "Adres gizli kalır",
-    "trustNoObligation": "Yükümlülük yok"
+    "trustNoObligation": "Yükümlülük yok",
+    "hungryInstead": "Onun yerine acıktınız mı?"
   },
   "suggestDropdown": {
     "recents": "Son"
@@ -1278,7 +1279,8 @@
     "otpRequestFailed": "Doğrulama kodunuzu gönderemedik. Lütfen bir süre sonra tekrar deneyin.",
     "emailNotFound": "Hesabınızda bir e-posta bulamadık. Çıkış yapıp tekrar giriş yapmayı deneyin.",
     "enterOtp": "Lütfen doğrulama kodunu girin.",
-    "invalidOtp": "Bu kod geçersiz veya süresi dolmuş. Lütfen tekrar deneyin."
+    "invalidOtp": "Bu kod geçersiz veya süresi dolmuş. Lütfen tekrar deneyin.",
+    "location_launch_required": "Bu konumu etkinleştirmeden önce hazırlık kontrol listesinden başlatın."
   },
   "login": {
     "title": "Tekrar hoş geldiniz",
@@ -1631,7 +1633,8 @@
     "signInRegister": "Giriş Yap / Kayıt Ol",
     "helpCenter": "Yardım Merkezi",
     "systemStatus": "Sistem durumu",
-    "contactSupport": "Destek ile İletişime Geçin"
+    "contactSupport": "Destek ile İletişime Geçin",
+    "vortexRoleUnavailable": "Kullanılamıyor"
   },
   "accountTermination": {
     "pageTitle": "Hesap Sonlandırma Politikası",
@@ -16286,7 +16289,8 @@
     "sendOtp": "Doğrulama kodunu gönder",
     "didntReceive": "Alamadınız mı?",
     "verify": "E-postayı doğrula",
-    "help": "Yardıma mı ihtiyacınız var?"
+    "help": "Yardıma mı ihtiyacınız var?",
+    "resendIn": "Kodu {{seconds}}s sonra yeniden gönder"
   },
   "helpers": {
     "viewProfileAria": "Profili görüntüle"

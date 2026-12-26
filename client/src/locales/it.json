@@ -1074,7 +1074,8 @@
     "stat3": "Valutazione media",
     "trustFree": "Pubblicazione gratuita",
     "trustPrivate": "L'indirizzo resta privato",
-    "trustNoObligation": "Nessun obbligo"
+    "trustNoObligation": "Nessun obbligo",
+    "hungryInstead": "Hai fame invece?"
   },
   "suggestDropdown": {
     "recents": "Recenti"
@@ -1278,7 +1279,8 @@
     "otpRequestFailed": "Non siamo riusciti a inviare il suo codice di verifica. Riprova tra un momento.",
     "emailNotFound": "Non siamo riusciti a trovare un'email sul suo account. Prova a uscire e ad accedere di nuovo.",
     "enterOtp": "Inserisci il codice di verifica.",
-    "invalidOtp": "Quel codice non è valido o è scaduto. Riprova."
+    "invalidOtp": "Quel codice non è valido o è scaduto. Riprova.",
+    "location_launch_required": "Avvia questa sede dalla checklist di preparazione prima di attivarla."
   },
   "login": {
     "title": "Felice di rivederLa",
@@ -1631,7 +1633,8 @@
     "trustVerification": "Fiducia e verifica",
     "verification": "Verifica",
     "verifiedSafeLocal": "Verificato, sicuro e locale",
-    "yourAccess": "Il tuo OxSteed"
+    "yourAccess": "Il tuo OxSteed",
+    "vortexRoleUnavailable": "Non disponibile"
   },
   "accountTermination": {
     "pageTitle": "Normativa sulla terminazione dell'account",
@@ -16286,7 +16289,8 @@
     "sendOtp": "Invia il codice di verifica",
     "didntReceive": "Non l'ha ricevuto?",
     "verify": "Verifica l'e-mail",
-    "help": "Hai bisogno di aiuto?"
+    "help": "Hai bisogno di aiuto?",
+    "resendIn": "Reinvia il codice tra {{seconds}}s"
   },
   "helpers": {
     "viewProfileAria": "Visualizza il profilo"

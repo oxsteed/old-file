@@ -1074,7 +1074,8 @@
     "stat3": "औसत रेटिंग",
     "trustFree": "पोस्ट करना मुफ़्त",
     "trustPrivate": "पता निजी रहता है",
-    "trustNoObligation": "कोई बाध्यता नहीं"
+    "trustNoObligation": "कोई बाध्यता नहीं",
+    "hungryInstead": "इसके बजाय भूख लगी है?"
   },
   "suggestDropdown": {
     "recents": "हाल के"
@@ -1278,7 +1279,8 @@
     "otpRequestFailed": "हम आपका सत्यापन कोड नहीं भेज सके। कृपया कुछ देर में पुनः प्रयास करें।",
     "emailNotFound": "हमें आपके खाते में कोई ईमेल नहीं मिला। कृपया लॉग आउट करके फिर से लॉग इन करें।",
     "enterOtp": "कृपया सत्यापन कोड दर्ज करें।",
-    "invalidOtp": "वह कोड अमान्य या समाप्त हो गया है। कृपया पुनः प्रयास करें।"
+    "invalidOtp": "वह कोड अमान्य या समाप्त हो गया है। कृपया पुनः प्रयास करें।",
+    "location_launch_required": "इसे सक्रिय करने से पहले इस स्थान को तत्परता चेकलिस्ट से लॉन्च करें।"
   },
   "login": {
     "title": "वापसी पर स्वागत है",
@@ -1631,7 +1633,8 @@
     "trustVerification": "विश्वास और सत्यापन",
     "verification": "सत्यापन",
     "verifiedSafeLocal": "सत्यापित, सुरक्षित और स्थानीय",
-    "yourAccess": "आपका OxSteed"
+    "yourAccess": "आपका OxSteed",
+    "vortexRoleUnavailable": "उपलब्ध नहीं"
   },
   "accountTermination": {
     "pageTitle": "खाता समाप्ति नीति",
@@ -16286,7 +16289,8 @@
     "sendOtp": "सत्यापन कोड भेजें",
     "didntReceive": "कोड नहीं मिला?",
     "verify": "ईमेल सत्यापित करें",
-    "help": "सहायता चाहिए?"
+    "help": "सहायता चाहिए?",
+    "resendIn": "{{seconds}}s में कोड फिर से भेजें"
   },
   "helpers": {
     "viewProfileAria": "प्रोफ़ाइल देखें"

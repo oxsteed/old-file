@@ -1074,7 +1074,8 @@
     "stat3": "平均評価",
     "trustFree": "投稿は無料",
     "trustPrivate": "住所は非公開のまま",
-    "trustNoObligation": "義務なし"
+    "trustNoObligation": "義務なし",
+    "hungryInstead": "お腹が空いていませんか？"
   },
   "suggestDropdown": {
     "recents": "最近"
@@ -1278,7 +1279,8 @@
     "otpRequestFailed": "確認コードを送信できませんでした。しばらくしてからもう一度お試しください。",
     "emailNotFound": "アカウントにメールアドレスが見つかりませんでした。一度ログアウトして、再度ログインしてください。",
     "enterOtp": "確認コードを入力してください。",
-    "invalidOtp": "そのコードは無効か、有効期限が切れています。もう一度お試しください。"
+    "invalidOtp": "そのコードは無効か、有効期限が切れています。もう一度お試しください。",
+    "location_launch_required": "有効化する前に、準備チェックリストからこの拠点を公開してください。"
   },
   "login": {
     "title": "おかえりなさい",
@@ -1631,7 +1633,8 @@
     "signInRegister": "ログイン / 登録",
     "helpCenter": "ヘルプセンター",
     "systemStatus": "システムステータス",
-    "contactSupport": "サポートに問い合わせ"
+    "contactSupport": "サポートに問い合わせ",
+    "vortexRoleUnavailable": "利用不可"
   },
   "accountTermination": {
     "pageTitle": "アカウント停止ポリシー",
@@ -16286,7 +16289,8 @@
     "sendOtp": "確認コードを送信",
     "didntReceive": "届きませんでしたか?",
     "verify": "メールを確認",
-    "help": "ヘルプが必要ですか?"
+    "help": "ヘルプが必要ですか?",
+    "resendIn": "{{seconds}}秒後にコードを再送"
   },
   "helpers": {
     "viewProfileAria": "プロフィールを見る"

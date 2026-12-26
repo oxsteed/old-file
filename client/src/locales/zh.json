@@ -1074,7 +1074,8 @@
     "stat3": "平均评分",
     "trustFree": "免费发布",
     "trustPrivate": "地址保持私密",
-    "trustNoObligation": "无义务"
+    "trustNoObligation": "无义务",
+    "hungryInstead": "饿了想点餐？"
   },
   "suggestDropdown": {
     "recents": "最近"
@@ -1278,7 +1279,8 @@
     "otpRequestFailed": "我们无法发送您的验证码。请稍后重试。",
     "emailNotFound": "我们在您的帐户中找不到电子邮件。尝试注销并重新登录。",
     "enterOtp": "请输入验证码。",
-    "invalidOtp": "该代码无效或已过期。请再试一次。"
+    "invalidOtp": "该代码无效或已过期。请再试一次。",
+    "location_launch_required": "请先从就绪清单中上线此地点，然后再激活它。"
   },
   "login": {
     "title": "欢迎回来",
@@ -1631,7 +1633,8 @@
     "signInRegister": "登录 / 注册",
     "helpCenter": "帮助中心",
     "systemStatus": "系统状态",
-    "contactSupport": "联系客服"
+    "contactSupport": "联系客服",
+    "vortexRoleUnavailable": "不可用"
   },
   "accountTermination": {
     "pageTitle": "账户终止政策",
@@ -16286,7 +16289,8 @@
     "sendOtp": "发送验证码",
     "didntReceive": "没收到？",
     "verify": "验证邮箱",
-    "help": "需要帮助？"
+    "help": "需要帮助？",
+    "resendIn": "{{seconds}}秒后重新发送验证码"
   },
   "helpers": {
     "viewProfileAria": "查看个人资料"

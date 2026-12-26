@@ -1074,7 +1074,8 @@
     "stat3": "Rating Rata-rata",
     "trustFree": "Gratis untuk memposting",
     "trustPrivate": "Alamat tetap privat",
-    "trustNoObligation": "Tanpa kewajiban"
+    "trustNoObligation": "Tanpa kewajiban",
+    "hungryInstead": "Lapar juga?"
   },
   "suggestDropdown": {
     "recents": "Terbaru"
@@ -1278,7 +1279,8 @@
     "otpRequestFailed": "Kami tidak dapat mengirimkan kode verifikasi Anda. Silakan coba lagi sebentar.",
     "emailNotFound": "Kami tidak dapat menemukan email di akun Anda. Coba keluar lalu masuk lagi.",
     "enterOtp": "Harap masukkan kode verifikasi.",
-    "invalidOtp": "Kode itu tidak valid atau kedaluwarsa. Silakan coba lagi."
+    "invalidOtp": "Kode itu tidak valid atau kedaluwarsa. Silakan coba lagi.",
+    "location_launch_required": "Luncurkan lokasi ini dari daftar periksa kesiapan sebelum mengaktifkannya."
   },
   "login": {
     "title": "Selamat datang kembali",
@@ -1631,7 +1633,8 @@
     "signInRegister": "Masuk / Daftar",
     "helpCenter": "Pusat Bantuan",
     "systemStatus": "Status sistem",
-    "contactSupport": "Hubungi Dukungan"
+    "contactSupport": "Hubungi Dukungan",
+    "vortexRoleUnavailable": "Tidak tersedia"
   },
   "accountTermination": {
     "pageTitle": "Kebijakan Pengakhiran Akun",
@@ -16286,7 +16289,8 @@
     "sendOtp": "Kirim kode verifikasi",
     "didntReceive": "Tidak menerimanya?",
     "verify": "Verifikasi email",
-    "help": "Butuh bantuan?"
+    "help": "Butuh bantuan?",
+    "resendIn": "Kirim ulang kode dalam {{seconds}}s"
   },
   "helpers": {
     "viewProfileAria": "Lihat profil"

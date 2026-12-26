@@ -1074,7 +1074,8 @@
     "stat3": "평균 평점",
     "trustFree": "게시 무료",
     "trustPrivate": "주소는 비공개 유지",
-    "trustNoObligation": "의무 없음"
+    "trustNoObligation": "의무 없음",
+    "hungryInstead": "배고프신가요?"
   },
   "suggestDropdown": {
     "recents": "최근"
@@ -1278,7 +1279,8 @@
     "otpRequestFailed": "인증 코드를 보낼 수 없습니다. 잠시 후 다시 시도해 주세요.",
     "emailNotFound": "귀하의 계정에서 이메일을 찾을 수 없습니다. 로그아웃했다가 다시 로그인해 보세요.",
     "enterOtp": "인증번호를 입력해주세요.",
-    "invalidOtp": "해당 코드는 유효하지 않거나 만료되었습니다. 다시 시도해 주세요."
+    "invalidOtp": "해당 코드는 유효하지 않거나 만료되었습니다. 다시 시도해 주세요.",
+    "location_launch_required": "이 위치를 활성화하기 전에 준비 체크리스트에서 먼저 출시해 주세요."
   },
   "login": {
     "title": "다시 오신 것을 환영합니다",
@@ -1631,7 +1633,8 @@
     "signInRegister": "로그인 / 회원가입",
     "helpCenter": "도움말 센터",
     "systemStatus": "시스템 상태",
-    "contactSupport": "지원팀에 문의"
+    "contactSupport": "지원팀에 문의",
+    "vortexRoleUnavailable": "이용 불가"
   },
   "accountTermination": {
     "pageTitle": "계정 해지 정책",
@@ -16286,7 +16289,8 @@
     "sendOtp": "인증 코드 전송",
     "didntReceive": "받지 못하셨나요?",
     "verify": "이메일 인증",
-    "help": "도움이 필요하신가요?"
+    "help": "도움이 필요하신가요?",
+    "resendIn": "{{seconds}}초 후 코드 재전송"
   },
   "helpers": {
     "viewProfileAria": "프로필 보기"

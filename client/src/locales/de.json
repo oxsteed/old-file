@@ -1074,7 +1074,8 @@
     "stat3": "Durchschnittsbewertung",
     "trustFree": "Kostenlos einzustellen",
     "trustPrivate": "Adresse bleibt privat",
-    "trustNoObligation": "Unverbindlich"
+    "trustNoObligation": "Unverbindlich",
+    "hungryInstead": "Lieber etwas essen?"
   },
   "suggestDropdown": {
     "recents": "Kürzlich"
@@ -1278,7 +1279,8 @@
     "otpRequestFailed": "Ihr Bestätigungscode konnte nicht gesendet werden. Bitte versuchen Sie es in einem Moment erneut.",
     "emailNotFound": "Wir konnten keine E-Mail-Adresse in Ihrem Konto finden. Versuchen Sie, sich ab- und wieder anzumelden.",
     "enterOtp": "Bitte geben Sie den Bestätigungscode ein.",
-    "invalidOtp": "Dieser Code ist ungültig oder abgelaufen. Bitte versuchen Sie es erneut."
+    "invalidOtp": "Dieser Code ist ungültig oder abgelaufen. Bitte versuchen Sie es erneut.",
+    "location_launch_required": "Starten Sie diesen Standort über die Checkliste zur Startbereitschaft, bevor Sie ihn aktivieren."
   },
   "login": {
     "title": "Willkommen zurück",
@@ -1631,7 +1633,8 @@
     "signInRegister": "Anmelden / Registrieren",
     "helpCenter": "Hilfebereich",
     "systemStatus": "Systemstatus",
-    "contactSupport": "Support kontaktieren"
+    "contactSupport": "Support kontaktieren",
+    "vortexRoleUnavailable": "Nicht verfügbar"
   },
   "accountTermination": {
     "pageTitle": "Richtlinie zur Kontosperrung",
@@ -16286,7 +16289,8 @@
     "sendOtp": "Bestätigungscode senden",
     "didntReceive": "Nicht erhalten?",
     "verify": "E-Mail bestätigen",
-    "help": "Brauchen Sie Hilfe?"
+    "help": "Brauchen Sie Hilfe?",
+    "resendIn": "Code in {{seconds}}s erneut senden"
   },
   "helpers": {
     "viewProfileAria": "Profil ansehen"

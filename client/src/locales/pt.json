@@ -1074,7 +1074,8 @@
     "stat3": "Avaliação média",
     "trustFree": "Grátis para publicar",
     "trustPrivate": "Endereço permanece privado",
-    "trustNoObligation": "Sem compromisso"
+    "trustNoObligation": "Sem compromisso",
+    "hungryInstead": "Está com fome?"
   },
   "suggestDropdown": {
     "recents": "Recentes"
@@ -1278,7 +1279,8 @@
     "otpRequestFailed": "Não conseguimos enviar seu código de verificação. Tente novamente em instantes.",
     "emailNotFound": "Não encontramos um e-mail na sua conta. Saia e entre novamente.",
     "enterOtp": "Insira o código de verificação.",
-    "invalidOtp": "Esse código é inválido ou expirou. Tente novamente."
+    "invalidOtp": "Esse código é inválido ou expirou. Tente novamente.",
+    "location_launch_required": "Inicie este local a partir da lista de verificação de prontidão antes de ativá-lo."
   },
   "login": {
     "title": "Boas-vindas de volta",
@@ -1631,7 +1633,8 @@
     "signInRegister": "Entrar / Cadastrar-se",
     "helpCenter": "Central de Ajuda",
     "systemStatus": "Status do Sistema",
-    "contactSupport": "Falar com o Suporte"
+    "contactSupport": "Falar com o Suporte",
+    "vortexRoleUnavailable": "Indisponível"
   },
   "accountTermination": {
     "pageTitle": "Política de encerramento de conta",
@@ -16286,7 +16289,8 @@
     "sendOtp": "Enviar código de verificação",
     "didntReceive": "Não recebeu?",
     "verify": "Verificar e-mail",
-    "help": "Precisa de ajuda?"
+    "help": "Precisa de ajuda?",
+    "resendIn": "Reenviar código em {{seconds}}s"
   },
   "helpers": {
     "viewProfileAria": "Ver perfil"

@@ -1074,7 +1074,8 @@
     "stat3": "اوسط درجہ بندی",
     "trustFree": "پوسٹ کرنا مفت ہے",
     "trustPrivate": "پتہ خفیہ رہتا ہے",
-    "trustNoObligation": "کوئی پابندی نہیں"
+    "trustNoObligation": "کوئی پابندی نہیں",
+    "hungryInstead": "اس کے بجائے بھوک لگی ہے؟"
   },
   "suggestDropdown": {
     "recents": "حالیہ"
@@ -1278,7 +1279,8 @@
     "otpRequestFailed": "ہم آپ کا تصدیقی کوڈ نہیں بھیج سکے۔ براہ کرم کچھ دیر میں دوبارہ کوشش کریں۔",
     "emailNotFound": "ہمیں آپ کے اکاؤنٹ پر کوئی ای میل نہیں ملا۔ لاگ آؤٹ کر کے دوبارہ لاگ اِن کرنے کی کوشش کریں۔",
     "enterOtp": "براہ کرم تصدیقی کوڈ درج کریں۔",
-    "invalidOtp": "وہ کوڈ غلط یا ختم شدہ ہے۔ براہ کرم دوبارہ کوشش کریں۔"
+    "invalidOtp": "وہ کوڈ غلط یا ختم شدہ ہے۔ براہ کرم دوبارہ کوشش کریں۔",
+    "location_launch_required": "اسے فعال کرنے سے پہلے اس مقام کو تیاری کی چیک لسٹ سے لانچ کریں۔"
   },
   "login": {
     "title": "خوش آمدید",
@@ -1631,7 +1633,8 @@
     "trustVerification": "اعتماد اور تصدیق",
     "verification": "تصدیق",
     "verifiedSafeLocal": "تصدیق شدہ، محفوظ اور مقامی",
-    "yourAccess": "آپ کا OxSteed"
+    "yourAccess": "آپ کا OxSteed",
+    "vortexRoleUnavailable": "دستیاب نہیں"
   },
   "accountTermination": {
     "pageTitle": "اکاؤنٹ ٹرمینیشن پالیسی",
@@ -16286,7 +16289,8 @@
     "sendOtp": "تصدیقی کوڈ بھیجیں",
     "didntReceive": "نہیں ملا؟",
     "verify": "ای میل کی تصدیق کریں",
-    "help": "مدد چاہیے؟"
+    "help": "مدد چاہیے؟",
+    "resendIn": "کوڈ {{seconds}}s میں دوبارہ بھیجیں"
   },
   "helpers": {
     "viewProfileAria": "پروفائل دیکھیں"
