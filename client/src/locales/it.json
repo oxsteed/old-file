@@ -16417,7 +16417,25 @@
     "blocking": "Blocco in corso…",
     "blockDay": "Blocchi questo giorno",
     "noOverrides": "Nessuna data ancora bloccata.",
-    "unavailable": "Non disponibile"
+    "unavailable": "Non disponibile",
+    "addSplit": "Aggiungi turno spezzato",
+    "allDay": "Tutto il giorno",
+    "blockKind": "Tipo di blocco",
+    "blockTravel": "Blocca il tempo di viaggio",
+    "closed": "Chiuso",
+    "copiedToSaturday": "Il sabato ora corrisponde al lunedì.",
+    "copyWeekdays": "Copia lun-ven sul sabato",
+    "endTime": "Ora di fine (facoltativo)",
+    "kindTimeOff": "Tempo libero",
+    "kindTravel": "Tempo di viaggio",
+    "loadError": "Impossibile caricare il tuo programma. Non è stato modificato nulla.",
+    "removeBlockFor": "Rimuovi il blocco per {{date}}",
+    "removeSplit": "Rimuovi turno spezzato",
+    "startTime": "Ora di inizio (facoltativo)",
+    "timezoneLabel": "Orari in {{tz}}",
+    "timezoneUnset": "Imposta il tuo fuso orario nelle Impostazioni in modo che questi orari vengano letti nella tua ora locale.",
+    "travelAdded": "Tempo di viaggio bloccato.",
+    "travelBlock": "Viaggio"
   },
   "cancellationSettings": {
     "pageTitle": "Politiche di pagamento e cancellazione",
@@ -58203,5 +58221,26 @@
       "description": "Come organizzare team, orari e lavoro di qualità su larga scala.",
       "title": "Gestione della forza lavoro"
     }
+  },
+  "helperSuitability": {
+    "budgetFrom": "Budget: da {{min}}.",
+    "budgetRange": "Budget: da {{min}} a {{max}}.",
+    "budgetUnknown": "Nessun intervallo di budget indicato per questo lavoro.",
+    "budgetUpTo": "Budget: fino a {{max}}.",
+    "distance": "A circa {{miles}} miglia di distanza.",
+    "distanceKm": "A circa {{km}} km di distanza.",
+    "distanceUnknown": "Distanza sconosciuta: il lavoro o la tua zona di servizio non hanno una posizione salvata.",
+    "eligible": "Il tuo accesso effettivo da aiutante ti consente di fare un'offerta per questo lavoro aperto. Altri requisiti si applicano comunque al momento dell'invio.",
+    "help": "Questa anteprima usa le informazioni attuali di accesso e calendario. Non verifica le tue competenze né riserva il lavoro. Controlla i requisiti e conferma l'idoneità con il cliente.",
+    "loadError": "Impossibile verificare l'idoneità.",
+    "loading": "Verifica dell'idoneità in corso…",
+    "none": "Non sono stati specificati requisiti. Conferma l'ambito del lavoro con il cliente.",
+    "notOpen": "Questo lavoro non è disponibile per le tue offerte.",
+    "reload": "Aggiorna anteprima",
+    "review": "Requisiti e competenze da confermare",
+    "schedule_available": "L'orario indicato è attualmente compatibile con il tuo calendario e i tuoi limiti di capacità.",
+    "schedule_conflict": "L'orario indicato è in conflitto con il tuo calendario, il limite giornaliero o l'intervallo di viaggio. Concordate un altro orario prima di accettare.",
+    "schedule_unknown": "Per controllare il tuo calendario servono un orario di inizio futuro e una durata.",
+    "title": "Prima di inviare un preventivo"
   }
 }

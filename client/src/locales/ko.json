@@ -16417,7 +16417,25 @@
     "blocking": "차단 중…",
     "blockDay": "이 날짜 차단",
     "noOverrides": "아직 차단된 날짜가 없습니다.",
-    "unavailable": "이용 불가"
+    "unavailable": "이용 불가",
+    "addSplit": "분할 근무 추가",
+    "allDay": "종일",
+    "blockKind": "차단 유형",
+    "blockTravel": "이동 시간 차단",
+    "closed": "휴무",
+    "copiedToSaturday": "토요일이 월요일과 동일하게 설정되었습니다.",
+    "copyWeekdays": "월-금을 토요일에 복사",
+    "endTime": "종료 시간(선택 사항)",
+    "kindTimeOff": "휴가",
+    "kindTravel": "이동 시간",
+    "loadError": "일정을 불러오지 못했습니다. 변경된 사항은 없습니다.",
+    "removeBlockFor": "{{date}} 차단 제거",
+    "removeSplit": "분할 제거",
+    "startTime": "시작 시간(선택 사항)",
+    "timezoneLabel": "{{tz}} 기준 시간",
+    "timezoneUnset": "이 시간이 현지 시간으로 표시되도록 설정에서 시간대를 설정하세요.",
+    "travelAdded": "이동 시간이 차단되었습니다.",
+    "travelBlock": "이동"
   },
   "cancellationSettings": {
     "pageTitle": "결제 및 취소 정책",
@@ -58203,5 +58221,26 @@
       "description": "팀, 일정, 고품질 작업을 대규모로 조직하는 방법입니다.",
       "title": "인력 관리"
     }
+  },
+  "helperSuitability": {
+    "budgetFrom": "예산: {{min}}부터.",
+    "budgetRange": "예산: {{min}}에서 {{max}}까지.",
+    "budgetUnknown": "이 작업에 표시된 예산 범위가 없습니다.",
+    "budgetUpTo": "예산: 최대 {{max}}.",
+    "distance": "약 {{miles}}마일 거리입니다.",
+    "distanceKm": "약 {{km}}km 거리입니다.",
+    "distanceUnknown": "거리를 알 수 없음: 작업 또는 서비스 지역에 저장된 위치가 없습니다.",
+    "eligible": "현재 유효한 헬퍼 액세스 권한으로 이 공개 작업에 입찰할 수 있습니다. 제출 시 다른 요구 사항이 계속 적용됩니다.",
+    "help": "이 미리보기는 현재 액세스 권한과 일정 정보를 사용합니다. 기술이나 능력을 검증하거나 작업을 예약하지는 않습니다. 요구 사항을 검토하고 고객과 적합성을 확인하세요.",
+    "loadError": "적합성을 확인하지 못했습니다.",
+    "loading": "적합성을 확인하는 중…",
+    "none": "지정된 요구 사항이 없습니다. 고객과 작업 범위를 확인하세요.",
+    "notOpen": "이 작업은 입찰할 수 없습니다.",
+    "reload": "미리보기 새로고침",
+    "review": "확인할 요구 사항 및 기술",
+    "schedule_available": "명시된 시간은 현재 일정 및 수용량 한도에 맞습니다.",
+    "schedule_conflict": "명시된 시간이 일정, 일일 한도 또는 이동 간격과 충돌합니다. 수락하기 전에 다른 시간에 합의하세요.",
+    "schedule_unknown": "일정을 확인하려면 향후 시작 시간과 소요 시간이 필요합니다.",
+    "title": "견적 제출 전 확인"
   }
 }

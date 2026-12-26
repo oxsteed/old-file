@@ -16417,7 +16417,25 @@
     "blocking": "Engelleniyor…",
     "blockDay": "Bu günü engelle",
     "noOverrides": "Henüz engellenen tarih yok.",
-    "unavailable": "Müsait Değil"
+    "unavailable": "Müsait Değil",
+    "addSplit": "Bölünmüş vardiya ekle",
+    "allDay": "Tüm gün",
+    "blockKind": "Engel türü",
+    "blockTravel": "Seyahat süresini engelle",
+    "closed": "Kapalı",
+    "copiedToSaturday": "Cumartesi artık Pazartesi ile aynı.",
+    "copyWeekdays": "Pzt-Cum günlerini Cumartesi'ye kopyala",
+    "endTime": "Bitiş saati (isteğe bağlı)",
+    "kindTimeOff": "İzin",
+    "kindTravel": "Seyahat süresi",
+    "loadError": "Programınız yüklenemedi. Hiçbir şey değiştirilmedi.",
+    "removeBlockFor": "{{date}} için engeli kaldır",
+    "removeSplit": "Bölünmeyi kaldır",
+    "startTime": "Başlangıç saati (isteğe bağlı)",
+    "timezoneLabel": "Saatler {{tz}} diliminde",
+    "timezoneUnset": "Bu saatlerin yerel saatinizde okunması için Ayarlar'da saat diliminizi ayarlayın.",
+    "travelAdded": "Seyahat süresi engellendi.",
+    "travelBlock": "Seyahat"
   },
   "cancellationSettings": {
     "pageTitle": "Ödeme ve İptal Politikaları",
@@ -58228,5 +58246,26 @@
       "description": "Ekipleri, programları ve kaliteli işi büyük ölçekte organize etmenin yolları.",
       "title": "İş gücü yönetimi"
     }
+  },
+  "helperSuitability": {
+    "budgetFrom": "Bütçe: {{min}} tutarından itibaren.",
+    "budgetRange": "Bütçe: {{min}} ile {{max}} arası.",
+    "budgetUnknown": "Bu iş için bir bütçe aralığı belirtilmemiş.",
+    "budgetUpTo": "Bütçe: en fazla {{max}}.",
+    "distance": "Yaklaşık {{miles}} mil uzakta.",
+    "distanceKm": "Yaklaşık {{km}} km uzakta.",
+    "distanceUnknown": "Mesafe bilinmiyor: işin veya hizmet bölgenizin kayıtlı bir konumu yok.",
+    "eligible": "Geçerli yardımcı erişiminiz bu açık işe teklif vermenize izin veriyor. Teklifinizi gönderirken diğer gereksinimler de geçerlidir.",
+    "help": "Bu önizleme güncel erişim ve takvim bilgilerini kullanır. Becerilerinizi doğrulamaz veya işi sizin için ayırmaz. Gereksinimleri inceleyin ve uygunluğu müşteriyle teyit edin.",
+    "loadError": "Uygunluk kontrol edilemedi.",
+    "loading": "Uygunluk kontrol ediliyor…",
+    "none": "Herhangi bir gereksinim belirtilmedi. Kapsamı müşteriyle teyit edin.",
+    "notOpen": "Bu iş, teklif vermeniz için uygun değil.",
+    "reload": "Önizlemeyi yenile",
+    "review": "Teyit edilecek gereksinimler ve beceriler",
+    "schedule_available": "Belirtilen saat şu anda takviminize ve kapasite limitlerinize uyuyor.",
+    "schedule_conflict": "Belirtilen saat takviminiz, günlük limitiniz veya seyahat aralığınızla çakışıyor. Kabul etmeden önce başka bir saat üzerinde anlaşın.",
+    "schedule_unknown": "Takviminizi kontrol etmek için gelecekte bir başlangıç saati ve süre gereklidir.",
+    "title": "Teklif vermeden önce"
   }
 }
