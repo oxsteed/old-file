@@ -40078,7 +40078,35 @@
     "disableButton": "Nonaktifkan",
     "enableButton": "Aktifkan",
     "forceLogoutButton": "Paksa Keluar",
-    "forceLogoutReason": "Paksa keluar oleh super admin"
+    "forceLogoutReason": "Paksa keluar oleh super admin",
+    "allowlistButton": "Daftar Izin",
+    "allowlistTitle": "Daftar izin sesi untuk {{name}}",
+    "requestPendingTitle": "Permintaan diajukan",
+    "requestPendingBody": "Super admin kedua harus menyetujui permintaan ini sebelum akun dibuat. Anda dapat melacaknya di daftar permintaan tertunda di bawah ini.",
+    "stepUpTitle": "Konfirmasi dengan kode autentikator Anda",
+    "stepUpBody": "Perubahan akun admin memerlukan dua super admin. Masukkan kode autentikator Anda saat ini untuk mengajukan permintaan ini.",
+    "stepUpCodeLabel": "Kode autentikator",
+    "stepUpVerifyButton": "Verifikasi",
+    "stepUpFailed": "Kode tersebut tidak terverifikasi. Permintaan tidak diajukan.",
+    "enableRequestFiled": "Permintaan pengaktifan diajukan. Super admin kedua harus menyetujuinya.",
+    "disableRequestFiled": "Permintaan penonaktifan diajukan. Super admin kedua harus menyetujuinya.",
+    "pendingRequestsTitle": "Permintaan akun admin tertunda",
+    "pendingRequestsEmpty": "Tidak ada permintaan tertunda.",
+    "loneSuperAdminHint": "Anda adalah satu-satunya super admin aktif, jadi Anda dapat menyetujui permintaan Anda sendiri. Setiap persetujuan ditandai sebagai disetujui sendiri di log audit.",
+    "requestedByLabel": "Diminta oleh {{email}}",
+    "expiresLabel": "Berakhir {{date}}",
+    "approveButton": "Setujui",
+    "rejectButton": "Tolak",
+    "rejectReasonPrompt": "Alasan menolak permintaan ini:",
+    "rejectReasonRequired": "Alasan penolakan wajib diisi.",
+    "requestApprovedToast": "Permintaan disetujui dan dijalankan.",
+    "requestRejectedToast": "Permintaan ditolak.",
+    "requestCancelledToast": "Permintaan dibatalkan.",
+    "requestActionFailed": "Tindakan tersebut gagal. Coba lagi.",
+    "requestAction_create_admin_account": "Buat akun admin",
+    "requestAction_enable_admin_account": "Aktifkan akun admin",
+    "requestAction_restore_admin_account": "Pulihkan akun admin",
+    "requestAction_promote_to_admin": "Promosikan menjadi admin"
   },
   "adminSupportAuditLog": {
     "systemFallback": "Sistem",
@@ -40652,12 +40680,15 @@
       "date": "Tanggal",
       "empty": "Tidak ada peristiwa audit yang ditemukan.",
       "system": "Sistem",
-      "title": "Jejak audit"
+      "title": "Jejak audit",
+      "firstHundred": "Menampilkan 100 peristiwa pertama. Peristiwa yang lebih lama tidak ditampilkan."
     },
     "backToBusiness": "Kembali ke bisnis",
     "common": {
       "records": "{{count}} catatan",
-      "unknown": "Tidak diketahui"
+      "unknown": "Tidak diketahui",
+      "previous": "Sebelumnya",
+      "next": "Berikutnya"
     },
     "disputes": {
       "empty": "Tidak ditemukan perselisihan.",
@@ -40755,7 +40786,8 @@
       "orders": "Pesanan",
       "overview": "Ikhtisar",
       "payouts": "Pembayaran",
-      "tickets": "Tiket dukungan"
+      "tickets": "Tiket dukungan",
+      "restaurants": "Restoran"
     },
     "tickets": {
       "created": "Dibuat",
@@ -40769,7 +40801,33 @@
       "title": "Tiket dukungan",
       "updated": "Diperbarui"
     },
-    "title": "Bisnis 360"
+    "title": "Bisnis 360",
+    "restaurants": {
+      "title": "Restoran",
+      "subtitle": "Pesanan makanan, kasus dukungan, dompet pelanggan, dan pay-run untuk restoran bisnis ini.",
+      "empty": "Bisnis ini tidak memiliki restoran.",
+      "unnamed": "Restoran tanpa nama",
+      "orderingOn": "Pemesanan online aktif",
+      "orderingOff": "Pemesanan online nonaktif",
+      "inStoreOn": "Pemesanan di tempat aktif",
+      "inStoreOff": "Pemesanan di tempat nonaktif",
+      "verified": "Terverifikasi",
+      "notVerified": "Belum terverifikasi",
+      "ordersHeading": "Pesanan makanan",
+      "ordersTotal": "Total {{count}} pesanan",
+      "supportHeading": "Kasus dukungan (30 hari)",
+      "supportCounts": "{{cases}} kasus, {{open}} terbuka, {{escalated}} dieskalasi",
+      "supportNone": "Tidak ada kasus dukungan dalam 30 hari terakhir.",
+      "walletsHeading": "Dompet pelanggan",
+      "walletsEmpty": "Tidak ada dompet pelanggan.",
+      "walletCount": "{{count}} dompet",
+      "payRunsHeading": "Pay-run",
+      "payRunsNote": "Pay-run tercantum di bawah ini untuk seluruh bisnis. Run yang difinalisasi adalah total hasil perhitungan; bukan berarti staf telah dibayar.",
+      "payRunsTitle": "Pay-run",
+      "payRunsEmpty": "Tidak ada pay-run untuk restoran bisnis ini.",
+      "payRunLines": "{{count}} baris",
+      "payRunsShowing": "Menampilkan {{from}}–{{to}} dari {{total}}"
+    }
   },
   "adminCustomer360": {
     "audit": {

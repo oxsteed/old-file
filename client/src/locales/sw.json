@@ -39919,7 +39919,35 @@
     "disableButton": "Zima",
     "enableButton": "Washa",
     "forceLogoutButton": "Lazimisha Kuondoka",
-    "forceLogoutReason": "Kulazimishwa kuondoka na msimamizi mkuu"
+    "forceLogoutReason": "Kulazimishwa kuondoka na msimamizi mkuu",
+    "allowlistButton": "Orodha ya ruhusa",
+    "allowlistTitle": "Orodha ya ruhusa ya kipindi kwa {{name}}",
+    "requestPendingTitle": "Ombi limewasilishwa",
+    "requestPendingBody": "Super-admin wa pili lazima aidhinishe ombi hili kabla akaunti haijaundwa. Unaweza kulifuatilia katika orodha ya maombi yanayosubiri hapa chini.",
+    "stepUpTitle": "Thibitisha kwa msimbo wako wa uthibitishaji",
+    "stepUpBody": "Mabadiliko ya akaunti za wasimamizi yanahitaji super-admin wawili. Weka msimbo wako wa sasa wa uthibitishaji ili kuwasilisha ombi hili.",
+    "stepUpCodeLabel": "Msimbo wa uthibitishaji",
+    "stepUpVerifyButton": "Thibitisha",
+    "stepUpFailed": "Msimbo huo haukuthibitishwa. Ombi halikuwasilishwa.",
+    "enableRequestFiled": "Ombi la kuwasha limewasilishwa. Super-admin wa pili lazima aliidhinishe.",
+    "disableRequestFiled": "Ombi la kuzima limewasilishwa. Super-admin wa pili lazima aliidhinishe.",
+    "pendingRequestsTitle": "Maombi ya akaunti za wasimamizi yanayosubiri",
+    "pendingRequestsEmpty": "Hakuna maombi yanayosubiri.",
+    "loneSuperAdminHint": "Wewe ndiye super-admin pekee anayefanya kazi, kwa hivyo unaweza kuidhinisha maombi yako mwenyewe. Kila idhini inawekwa alama kuwa imeidhinishwa na mwenyewe katika kumbukumbu ya ukaguzi.",
+    "requestedByLabel": "Imeombwa na {{email}}",
+    "expiresLabel": "Inaisha {{date}}",
+    "approveButton": "Idhinisha",
+    "rejectButton": "Kataa",
+    "rejectReasonPrompt": "Sababu ya kukataa ombi hili:",
+    "rejectReasonRequired": "Sababu ya kukataa inahitajika.",
+    "requestApprovedToast": "Ombi limeidhinishwa na kutekelezwa.",
+    "requestRejectedToast": "Ombi limekataliwa.",
+    "requestCancelledToast": "Ombi limeghairiwa.",
+    "requestActionFailed": "Kitendo hicho kimeshindwa. Jaribu tena.",
+    "requestAction_create_admin_account": "Unda akaunti ya msimamizi",
+    "requestAction_enable_admin_account": "Washa akaunti ya msimamizi",
+    "requestAction_restore_admin_account": "Rejesha akaunti ya msimamizi",
+    "requestAction_promote_to_admin": "Pandisha kuwa msimamizi"
   },
   "adminSupportAuditLog": {
     "systemFallback": "Mfumo",
@@ -40493,12 +40521,15 @@
       "date": "Tarehe",
       "empty": "Hakuna matukio ya ukaguzi yaliyopatikana.",
       "system": "Mfumo",
-      "title": "Rekodi ya ukaguzi"
+      "title": "Rekodi ya ukaguzi",
+      "firstHundred": "Inaonyesha matukio 100 ya kwanza. Matukio ya zamani hayaonyeshwi."
     },
     "backToBusiness": "Rudi kwenye biashara",
     "common": {
       "records": "Rekodi {{count}}",
-      "unknown": "Usiojulikana"
+      "unknown": "Usiojulikana",
+      "previous": "Iliyotangulia",
+      "next": "Inayofuata"
     },
     "disputes": {
       "empty": "Hakuna migogoro iliyopatikana.",
@@ -40596,7 +40627,8 @@
       "orders": "Maagizo",
       "overview": "Muhtasari",
       "payouts": "Malipo",
-      "tickets": "Tiketi za usaidizi"
+      "tickets": "Tiketi za usaidizi",
+      "restaurants": "Migahawa"
     },
     "tickets": {
       "created": "Iliundwa",
@@ -40610,7 +40642,33 @@
       "title": "Tiketi za usaidizi",
       "updated": "Ilisasishwa"
     },
-    "title": "Biashara 360"
+    "title": "Biashara 360",
+    "restaurants": {
+      "title": "Migahawa",
+      "subtitle": "Maagizo ya chakula, kesi za usaidizi, pochi za wateja, na uendeshaji wa malipo kwa migahawa ya biashara hii.",
+      "empty": "Biashara hii haina migahawa.",
+      "unnamed": "Mgahawa usio na jina",
+      "orderingOn": "Kuagiza mtandaoni kimewashwa",
+      "orderingOff": "Kuagiza mtandaoni kimezimwa",
+      "inStoreOn": "Kuagiza dukani kimewashwa",
+      "inStoreOff": "Kuagiza dukani kimezimwa",
+      "verified": "Imethibitishwa",
+      "notVerified": "Haijathibitishwa",
+      "ordersHeading": "Maagizo ya chakula",
+      "ordersTotal": "Jumla ya maagizo {{count}}",
+      "supportHeading": "Kesi za usaidizi (siku 30)",
+      "supportCounts": "Kesi {{cases}}, {{open}} wazi, {{escalated}} zilizopandishwa",
+      "supportNone": "Hakuna kesi za usaidizi katika siku 30 zilizopita.",
+      "walletsHeading": "Pochi za wateja",
+      "walletsEmpty": "Hakuna pochi za wateja.",
+      "walletCount": "Pochi {{count}}",
+      "payRunsHeading": "Uendeshaji wa malipo",
+      "payRunsNote": "Uendeshaji wa malipo umeorodheshwa hapa chini kwa biashara nzima. Uendeshaji uliokamilishwa ni jumla iliyokokotwa; haimaanishi wafanyakazi walilipwa.",
+      "payRunsTitle": "Uendeshaji wa malipo",
+      "payRunsEmpty": "Hakuna uendeshaji wa malipo kwa migahawa ya biashara hii.",
+      "payRunLines": "Mistari {{count}}",
+      "payRunsShowing": "Inaonyesha {{from}}–{{to}} kati ya {{total}}"
+    }
   },
   "adminCustomer360": {
     "audit": {

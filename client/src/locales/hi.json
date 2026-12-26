@@ -40058,7 +40058,35 @@
     "disableButton": "अक्षम करें",
     "enableButton": "सक्षम करें",
     "forceLogoutButton": "जबरन लॉगआउट",
-    "forceLogoutReason": "सुपर एडमिन द्वारा जबरन लॉगआउट"
+    "forceLogoutReason": "सुपर एडमिन द्वारा जबरन लॉगआउट",
+    "allowlistButton": "अनुमति-सूची",
+    "allowlistTitle": "{{name}} के लिए सत्र अनुमति-सूची",
+    "approveButton": "स्वीकृत करें",
+    "disableRequestFiled": "अक्षम करने का अनुरोध दर्ज किया गया। किसी दूसरे सुपर एडमिन को इसे स्वीकृत करना होगा।",
+    "enableRequestFiled": "सक्षम करने का अनुरोध दर्ज किया गया। किसी दूसरे सुपर एडमिन को इसे स्वीकृत करना होगा।",
+    "expiresLabel": "समाप्ति {{date}}",
+    "loneSuperAdminHint": "आप एकमात्र सक्रिय सुपर एडमिन हैं, इसलिए आप अपने स्वयं के अनुरोध स्वीकृत कर सकते हैं। प्रत्येक स्वीकृति ऑडिट लॉग में स्व-स्वीकृत के रूप में चिह्नित होती है।",
+    "pendingRequestsEmpty": "कोई लंबित अनुरोध नहीं।",
+    "pendingRequestsTitle": "लंबित एडमिन खाता अनुरोध",
+    "rejectButton": "अस्वीकार करें",
+    "rejectReasonPrompt": "इस अनुरोध को अस्वीकार करने का कारण:",
+    "rejectReasonRequired": "अस्वीकृति का कारण आवश्यक है।",
+    "requestActionFailed": "वह क्रिया विफल रही। पुनः प्रयास करें।",
+    "requestAction_create_admin_account": "एडमिन खाता बनाएं",
+    "requestAction_enable_admin_account": "एडमिन खाता सक्षम करें",
+    "requestAction_promote_to_admin": "एडमिन में पदोन्नत करें",
+    "requestAction_restore_admin_account": "एडमिन खाता पुनर्स्थापित करें",
+    "requestApprovedToast": "अनुरोध स्वीकृत और निष्पादित किया गया।",
+    "requestCancelledToast": "अनुरोध रद्द किया गया।",
+    "requestPendingBody": "खाता बनाए जाने से पहले किसी दूसरे सुपर एडमिन को इस अनुरोध को स्वीकृत करना होगा। आप इसे नीचे लंबित अनुरोधों की सूची में ट्रैक कर सकते हैं।",
+    "requestPendingTitle": "अनुरोध दर्ज किया गया",
+    "requestRejectedToast": "अनुरोध अस्वीकार किया गया।",
+    "requestedByLabel": "{{email}} द्वारा अनुरोधित",
+    "stepUpBody": "एडमिन खाता परिवर्तनों के लिए दो सुपर एडमिन आवश्यक हैं। यह अनुरोध दर्ज करने के लिए अपना वर्तमान ऑथेंटिकेटर कोड दर्ज करें।",
+    "stepUpCodeLabel": "ऑथेंटिकेटर कोड",
+    "stepUpFailed": "वह कोड सत्यापित नहीं हुआ। अनुरोध दर्ज नहीं किया गया।",
+    "stepUpTitle": "अपने ऑथेंटिकेटर कोड से पुष्टि करें",
+    "stepUpVerifyButton": "सत्यापित करें"
   },
   "adminSupportAuditLog": {
     "systemFallback": "सिस्टम",
@@ -40632,12 +40660,15 @@
       "date": "तिथि",
       "empty": "कोई ऑडिट घटना नहीं मिली।",
       "system": "सिस्टम",
-      "title": "ऑडिट ट्रेल"
+      "title": "ऑडिट ट्रेल",
+      "firstHundred": "पहले 100 इवेंट दिखाए जा रहे हैं। पुराने इवेंट नहीं दिखाए जाते।"
     },
     "backToBusiness": "व्यवसाय पर वापस",
     "common": {
       "records": "{{count}} रिकॉर्ड",
-      "unknown": "अज्ञात"
+      "unknown": "अज्ञात",
+      "next": "अगला",
+      "previous": "पिछला"
     },
     "disputes": {
       "empty": "कोई विवाद नहीं मिला।",
@@ -40735,7 +40766,8 @@
       "orders": "ऑर्डर",
       "overview": "अवलोकन",
       "payouts": "पेआउट",
-      "tickets": "सहायता टिकट"
+      "tickets": "सहायता टिकट",
+      "restaurants": "रेस्टोरेंट"
     },
     "tickets": {
       "created": "बनाया गया",
@@ -40749,7 +40781,33 @@
       "title": "सहायता टिकट",
       "updated": "अपडेट किया गया"
     },
-    "title": "Business 360"
+    "title": "Business 360",
+    "restaurants": {
+      "empty": "इस व्यवसाय के कोई रेस्टोरेंट नहीं हैं।",
+      "inStoreOff": "इन-स्टोर ऑर्डरिंग बंद",
+      "inStoreOn": "इन-स्टोर ऑर्डरिंग चालू",
+      "notVerified": "सत्यापित नहीं",
+      "orderingOff": "ऑनलाइन ऑर्डरिंग बंद",
+      "orderingOn": "ऑनलाइन ऑर्डरिंग चालू",
+      "ordersHeading": "फ़ूड ऑर्डर",
+      "ordersTotal": "कुल {{count}} ऑर्डर",
+      "payRunLines": "{{count}} लाइनें",
+      "payRunsEmpty": "इस व्यवसाय के रेस्टोरेंट के लिए कोई पे-रन नहीं।",
+      "payRunsHeading": "पे-रन",
+      "payRunsNote": "पे-रन नीचे पूरे व्यवसाय के लिए सूचीबद्ध हैं। अंतिम रूप दिया गया रन एक परिकलित कुल होता है; इसका अर्थ यह नहीं है कि कर्मचारियों को भुगतान किया गया।",
+      "payRunsShowing": "{{total}} में से {{from}}–{{to}} दिखाए जा रहे हैं",
+      "payRunsTitle": "पे-रन",
+      "subtitle": "इस व्यवसाय के रेस्टोरेंट के लिए फ़ूड ऑर्डर, समर्थन मामले, ग्राहक वॉलेट और पे-रन।",
+      "supportCounts": "{{cases}} मामले, {{open}} खुले, {{escalated}} एस्केलेट किए गए",
+      "supportHeading": "समर्थन मामले (30 दिन)",
+      "supportNone": "पिछले 30 दिनों में कोई समर्थन मामला नहीं।",
+      "title": "रेस्टोरेंट",
+      "unnamed": "अनाम रेस्टोरेंट",
+      "verified": "सत्यापित",
+      "walletCount": "{{count}} वॉलेट",
+      "walletsEmpty": "कोई ग्राहक वॉलेट नहीं।",
+      "walletsHeading": "ग्राहक वॉलेट"
+    }
   },
   "adminCustomer360": {
     "audit": {

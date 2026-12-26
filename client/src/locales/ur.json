@@ -40057,7 +40057,35 @@
     "disableButton": "غیر فعال کریں",
     "enableButton": "فعال کریں",
     "forceLogoutButton": "زبردستی لاگ آؤٹ",
-    "forceLogoutReason": "سپر ایڈمن کی طرف سے زبردستی لاگ آؤٹ"
+    "forceLogoutReason": "سپر ایڈمن کی طرف سے زبردستی لاگ آؤٹ",
+    "allowlistButton": "اجازت کی فہرست",
+    "allowlistTitle": "{{name}} کے لیے سیشن اجازت کی فہرست",
+    "approveButton": "منظور کریں",
+    "disableRequestFiled": "غیر فعال کرنے کی درخواست دائر ہو گئی۔ دوسرے سپر ایڈمن کو اس کی منظوری دینا ہوگی۔",
+    "enableRequestFiled": "فعال کرنے کی درخواست دائر ہو گئی۔ دوسرے سپر ایڈمن کو اس کی منظوری دینا ہوگی۔",
+    "expiresLabel": "میعاد ختم {{date}}",
+    "loneSuperAdminHint": "آپ واحد فعال سپر ایڈمن ہیں، اس لیے آپ اپنی درخواستوں کی منظوری خود دے سکتے ہیں۔ ہر منظوری آڈٹ لاگ میں خود منظور شدہ کے طور پر نشان زد ہوتی ہے۔",
+    "pendingRequestsEmpty": "کوئی زیر التوا درخواست نہیں۔",
+    "pendingRequestsTitle": "زیر التوا ایڈمن اکاؤنٹ درخواستیں",
+    "rejectButton": "مسترد کریں",
+    "rejectReasonPrompt": "اس درخواست کو مسترد کرنے کی وجہ:",
+    "rejectReasonRequired": "مسترد کرنے کی وجہ ضروری ہے۔",
+    "requestActionFailed": "یہ عمل ناکام ہو گیا۔ دوبارہ کوشش کریں۔",
+    "requestAction_create_admin_account": "ایڈمن اکاؤنٹ بنائیں",
+    "requestAction_enable_admin_account": "ایڈمن اکاؤنٹ فعال کریں",
+    "requestAction_promote_to_admin": "ایڈمن میں ترقی دیں",
+    "requestAction_restore_admin_account": "ایڈمن اکاؤنٹ بحال کریں",
+    "requestApprovedToast": "درخواست منظور اور نافذ ہو گئی۔",
+    "requestCancelledToast": "درخواست منسوخ ہو گئی۔",
+    "requestPendingBody": "اکاؤنٹ بنانے سے پہلے دوسرے سپر ایڈمن کو اس درخواست کی منظوری دینا ہوگی۔ آپ اسے نیچے زیر التوا درخواستوں کی فہرست میں دیکھ سکتے ہیں۔",
+    "requestPendingTitle": "درخواست دائر ہو گئی",
+    "requestRejectedToast": "درخواست مسترد ہو گئی۔",
+    "requestedByLabel": "{{email}} کی درخواست کردہ",
+    "stepUpBody": "ایڈمن اکاؤنٹ میں تبدیلیوں کے لیے دو سپر ایڈمنز درکار ہیں۔ یہ درخواست دائر کرنے کے لیے اپنا موجودہ تصدیقی کوڈ درج کریں۔",
+    "stepUpCodeLabel": "تصدیقی کوڈ",
+    "stepUpFailed": "اس کوڈ کی تصدیق نہیں ہوئی۔ درخواست دائر نہیں کی گئی۔",
+    "stepUpTitle": "اپنے تصدیقی کوڈ سے تصدیق کریں",
+    "stepUpVerifyButton": "تصدیق کریں"
   },
   "adminSupportAuditLog": {
     "systemFallback": "سسٹم",
@@ -40631,12 +40659,15 @@
       "date": "تاریخ",
       "empty": "کوئی آڈٹ واقعات نہیں ملے۔",
       "system": "سسٹم",
-      "title": "آڈٹ ٹریل"
+      "title": "آڈٹ ٹریل",
+      "firstHundred": "پہلے 100 واقعات دکھائے جا رہے ہیں۔ پرانے واقعات نہیں دکھائے جاتے۔"
     },
     "backToBusiness": "کاروبار پر واپس",
     "common": {
       "records": "{{count}} ریکارڈز",
-      "unknown": "نامعلوم"
+      "unknown": "نامعلوم",
+      "next": "اگلا",
+      "previous": "پچھلا"
     },
     "disputes": {
       "empty": "کوئی تنازعہ نہیں ملا۔",
@@ -40734,7 +40765,8 @@
       "orders": "آرڈرز",
       "overview": "جائزہ",
       "payouts": "ادائیگیاں",
-      "tickets": "سپورٹ ٹکٹ"
+      "tickets": "سپورٹ ٹکٹ",
+      "restaurants": "ریستوران"
     },
     "tickets": {
       "created": "تخلیق کردہ",
@@ -40748,7 +40780,33 @@
       "title": "سپورٹ ٹکٹ",
       "updated": "اپ ڈیٹ شدہ"
     },
-    "title": "کاروبار 360"
+    "title": "کاروبار 360",
+    "restaurants": {
+      "empty": "اس کاروبار کے کوئی ریستوران نہیں ہیں۔",
+      "inStoreOff": "اسٹور میں آرڈرنگ آف ہے",
+      "inStoreOn": "اسٹور میں آرڈرنگ آن ہے",
+      "notVerified": "تصدیق شدہ نہیں",
+      "orderingOff": "آن لائن آرڈرنگ آف ہے",
+      "orderingOn": "آن لائن آرڈرنگ آن ہے",
+      "ordersHeading": "کھانے کے آرڈرز",
+      "ordersTotal": "کل {{count}} آرڈرز",
+      "payRunLines": "{{count}} لائنیں",
+      "payRunsEmpty": "اس کاروبار کے ریستورانوں کے لیے کوئی پے رن نہیں۔",
+      "payRunsHeading": "پے رنز",
+      "payRunsNote": "پے رنز پورے کاروبار کے لیے نیچے درج ہیں۔ حتمی پے رن ایک حسابی کل رقم ہے؛ اس کا مطلب یہ نہیں کہ عملے کو ادائیگی ہو گئی ہے۔",
+      "payRunsShowing": "{{total}} میں سے {{from}}–{{to}} دکھائے جا رہے ہیں",
+      "payRunsTitle": "پے رنز",
+      "subtitle": "اس کاروبار کے ریستورانوں کے لیے کھانے کے آرڈرز، سپورٹ کیسز، کسٹمر والیٹس اور پے رنز۔",
+      "supportCounts": "{{cases}} کیسز، {{open}} کھلے، {{escalated}} آگے بڑھائے گئے",
+      "supportHeading": "سپورٹ کیسز (30 دن)",
+      "supportNone": "پچھلے 30 دنوں میں کوئی سپورٹ کیس نہیں۔",
+      "title": "ریستوران",
+      "unnamed": "بے نام ریستوران",
+      "verified": "تصدیق شدہ",
+      "walletCount": "{{count}} والیٹس",
+      "walletsEmpty": "کوئی کسٹمر والیٹ نہیں۔",
+      "walletsHeading": "کسٹمر والیٹس"
+    }
   },
   "adminCustomer360": {
     "audit": {
