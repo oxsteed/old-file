@@ -1,4 +1,53 @@
 {
+  "logisticsAdminFulfillment": {
+    "nextPage": "Apre",
+    "previousPage": "Anvan",
+    "noEligibleAllocation": "Pa gen alokasyon ki pare oswa lage nan lis ki chaje a.",
+    "currentStatus": "Estati aktyèl:",
+    "releaseMessage": "Anrejistre alokasyon sa a kòm lage pou moun li fèt pou li a? Sèvè a verifye balans final ak kondisyon livrezon yo anvan li lage li.",
+    "scheduledDate": "Dat pwograme",
+    "receiptRef": "Referans resepsyon",
+    "receiptsNotClosed": "Resepsyon ki poko fèmen",
+    "areaSqft": "Sifas atè (ft²)",
+    "warehouseCode": "Kòd depo *",
+    "actionUnavailable": "Aksyon sa a pa disponib pou dosye oswa pèmisyon aktyèl yo.",
+    "actionFailed": "Aksyon an pa t kapab fini. Tcheke dosye aktyèl la epi eseye ankò.",
+    "actionSaved": "Mizajou an anrejistre.",
+    "noApprovalRule": "Règ sa a pa mande apwobasyon",
+    "purchaseBlocked": "Règ la pa pèmèt acha",
+    "rulesNotice": "Règ peyi yo se endikasyon politik, se pa konfimasyon ke chajman an pase ladwàn.",
+    "readOnly": "Wòl ou genyen an pa pèmèt aksyon sa yo. Dosye yo ka limite ak sa ou otorize wè.",
+    "showing": "Ap montre {{shown}} sou {{total}}",
+    "loaded": "{{count}} dosye chaje"
+  },
+  "adminSuppliers": {
+    "confirmApproveActivateMessage": "Apwouve epi aktive {{name}} pou apwovizyònman?",
+    "viewSupplier": "Gade founisè a"
+  },
+  "adminPricing": {
+    "fixedUsdCents": "Montan fiks (santim USD)",
+    "maxUsd": "Maksimòm (USD)",
+    "fixedUsd": "Fiks (USD)",
+    "invalidAmounts": "Antre yon pousantaj desimal ki pa negatif (jiska kat chif apre vigil) oswa yon kantite santim USD antye ki nan limit la."
+  },
+  "adminLogisticsLanes": {
+    "invalidPricingFields": "Antre yon maj desimal ki pa negatif ak yon nivo konpleksite ladwàn ant 1 ak 5.",
+    "noActiveLanes": "Pa gen wout aktif ki retounen.",
+    "activeOnly": "Vi sa a montre sèlman wout aktif yo. Wout inaktif yo pa nan lis sa a."
+  },
+  "adminLogisticsRestrictions": {
+    "noCountryRules": "Pa gen règ aksè peyi ki retounen.",
+    "allBuyerTypes": "Si ou pa chwazi okenn kalite, tout kalite achtè otorize.",
+    "buyerTypes": "Kalite achtè ki otorize",
+    "approvalRequired": "Apwobasyon obligatwa",
+    "purchasable": "Ka achte",
+    "visible": "Vizib",
+    "categoryRequired": "Antre yon kategori.",
+    "category": "Kategori",
+    "editExisting": "Modifye règ aksè peyi a",
+    "policyExplanation": "Règ sa yo aplike pou yon peyi ak yon kategori espesifik. Vizibilite, acha ak apwobasyon se twa paramèt diferan; lòt verifikasyon sou wout, pwodwi ak achtè ka aplike.",
+    "policySubtitle": "Jere règ vizibilite, acha ak apwobasyon pou chak kategori ak peyi."
+  },
   "logisticsOperatorExperience": {
     "useAuthenticator": "Sèvi ak yon kòd otantifikatè",
     "useBackup": "Sèvi ak yon kòd sekou",
@@ -97,6 +146,18 @@
     }
   },
   "oxsteedParcels": {
+    "adminDisable": "Dezaktive",
+    "adminEnable": "Aktive",
+    "adminSwitches": "Kontwòl sèvis",
+    "adminBondEvidence": "Prèv gad: {{custodian}}; garanti rezève {{reserved}}; rediksyon prevwa {{slash}}",
+    "adminPoolLine": "Prim {{premiums}}, peman {{payouts}}, garanti konfiske {{forfeitures}}, balans {{balance}}, plafon {{cap}}, ranbousman dwe patnè {{partnerRefunds}}",
+    "adminSwitchLabel": {
+      "merchant_enabled": "Sèvis pou komèsan",
+      "diaspora_enabled": "Chajman dyaspora",
+      "last_mile_enabled": "Livrezon dènye kilomèt",
+      "station_parcels_enabled": "Pakè nan estasyon",
+      "enabled": "Lojistik aktive"
+    },
     "updateDriverBond": "Mete garanti chofè a ajou",
     "offersEmpty": "Pa gen wout pakè ki disponib kounye a.",
     "driverNotRegistered": "Enskri kòm chofè pou wè wout ki disponib yo.",
@@ -4247,6 +4308,7 @@
       }
     },
     "admin": {
+      "claimInvalidAmount": "Antre yon montan USD ki pa negatif ak jiska de chif desimal.",
       "title": "Operasyon lojistik",
       "subtitle": "Kontwòl total sou vwa, founisè, kòmand, ekspedisyon, depo, pri ak konfòmite.",
       "loading": "Ap chaje estatistik…",
@@ -4280,6 +4342,7 @@
         "claims": "Reklamasyon"
       },
       "warehouseTable": {
+        "totalReceipts": "Total resepsyon",
         "title": "Depo",
         "warehouse": "Depo",
         "activeReceipts": "Resepsyon aktif",
@@ -4407,6 +4470,21 @@
       }
     },
     "status": {
+      "active": "Aktif",
+      "private_label": "Mak prive",
+      "procurement": "Apwovizyònman",
+      "pooled": "Gwoupe",
+      "direct_order": "Kòmand dirèk",
+      "converting": "An konvèsyon",
+      "quoting": "Devis an kou",
+      "distributing": "Distribisyon",
+      "receiving": "Resepsyon",
+      "refunding": "Ranbousman an kou",
+      "allocated": "Atribye",
+      "ready_for_pickup": "Pare pou ranmase",
+      "production_complete": "Pwodiksyon fini",
+      "deposit_collected": "Depo resevwa",
+      "awaiting_deposit": "Ap tann depo",
       "pending_review": "Anba revizyon",
       "revisions_requested": "Yo mande revizyon",
       "draft": "Bwouyon",
@@ -5704,6 +5782,9 @@
       "raised_note": "Dat limit finansman rate; voye bay estaf pou rezolisyon. Kanpay la pa avanse."
     },
     "staff": {
+      "poStepup": "Antre yon nouvo kòd otantifikasyon pou otorize chanjman etap kòmand acha sa a.",
+      "selfReviewBlocked": "Òganizatè a pa ka revize pwòp kanpay li.",
+      "totalRecords": "{{count}} dosye an total",
       "actionRecorded": "Aksyon an anrejistre.",
       "loadedRecords": "{{count}} dosye chaje",
       "exceptions": "Eksepsyon pou revize",

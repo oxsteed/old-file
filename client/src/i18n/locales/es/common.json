@@ -1,4 +1,53 @@
 {
+  "logisticsAdminFulfillment": {
+    "nextPage": "Siguiente",
+    "previousPage": "Anterior",
+    "noEligibleAllocation": "No hay una asignación lista o liberada en esta lista cargada.",
+    "currentStatus": "Estado actual:",
+    "releaseMessage": "¿Registrar esta asignación como liberada al destinatario designado? El servidor comprueba el saldo final y los requisitos de cumplimiento antes de liberarla.",
+    "scheduledDate": "Fecha programada",
+    "receiptRef": "Referencia de recepción",
+    "receiptsNotClosed": "Recepciones no cerradas",
+    "areaSqft": "Superficie (ft²)",
+    "warehouseCode": "Código de almacén *",
+    "actionUnavailable": "Esta acción no está disponible para el registro o los permisos actuales.",
+    "actionFailed": "No se pudo completar la acción. Revisa el registro actual e inténtalo de nuevo.",
+    "actionSaved": "Actualización guardada.",
+    "noApprovalRule": "Esta regla no requiere aprobación",
+    "purchaseBlocked": "Compra no permitida por la regla",
+    "rulesNotice": "Las reglas del país indican políticas; no confirman el despacho del envío.",
+    "readOnly": "Tu rol actual no permite estas acciones. Los registros pueden limitarse a tu ámbito autorizado.",
+    "showing": "Mostrando {{shown}} de {{total}}",
+    "loaded": "{{count}} registros cargados"
+  },
+  "adminSuppliers": {
+    "confirmApproveActivateMessage": "¿Aprobar y activar a {{name}} para el abastecimiento?",
+    "viewSupplier": "Ver proveedor"
+  },
+  "adminPricing": {
+    "fixedUsdCents": "Importe fijo (centavos de USD)",
+    "maxUsd": "Máximo (USD)",
+    "fixedUsd": "Fijo (USD)",
+    "invalidAmounts": "Introduce una tasa decimal no negativa (hasta cuatro decimales) o centavos de USD enteros dentro del rango."
+  },
+  "adminLogisticsLanes": {
+    "invalidPricingFields": "Introduce un margen decimal no negativo y una complejidad aduanera del 1 al 5.",
+    "noActiveLanes": "No se devolvieron rutas activas.",
+    "activeOnly": "Esta vista solo muestra rutas activas. Las rutas inactivas no aparecen aquí."
+  },
+  "adminLogisticsRestrictions": {
+    "noCountryRules": "No se devolvieron reglas de acceso por país.",
+    "allBuyerTypes": "Si no seleccionas ningún tipo, se permiten todos.",
+    "buyerTypes": "Tipos de compradores permitidos",
+    "approvalRequired": "Requiere aprobación",
+    "purchasable": "Comprable",
+    "visible": "Visible",
+    "categoryRequired": "Introduce una categoría.",
+    "category": "Categoría",
+    "editExisting": "Editar regla de acceso por país",
+    "policyExplanation": "Estas reglas se aplican a un país y una categoría concretos. La visibilidad, la compra y la aprobación son ajustes distintos; pueden aplicarse otras comprobaciones de ruta, producto y comprador.",
+    "policySubtitle": "Gestiona las reglas de visibilidad, compra y aprobación por categoría y país."
+  },
   "logisticsOperatorExperience": {
     "useAuthenticator": "Usar un código de autenticación",
     "useBackup": "Usar un código de respaldo",
@@ -97,6 +146,18 @@
     }
   },
   "oxsteedParcels": {
+    "adminDisable": "Desactivar",
+    "adminEnable": "Activar",
+    "adminSwitches": "Controles de servicio",
+    "adminBondEvidence": "Prueba de custodia: {{custodian}}; garantía reservada {{reserved}}; reducción prevista {{slash}}",
+    "adminPoolLine": "Primas {{premiums}}, pagos {{payouts}}, garantías confiscadas {{forfeitures}}, saldo {{balance}}, límite {{cap}}, reembolsos pendientes a socios {{partnerRefunds}}",
+    "adminSwitchLabel": {
+      "merchant_enabled": "Servicios para comercios",
+      "diaspora_enabled": "Envíos de la diáspora",
+      "last_mile_enabled": "Entrega de última milla",
+      "station_parcels_enabled": "Paquetes en estaciones",
+      "enabled": "Logística activa"
+    },
     "updateDriverBond": "Actualizar la fianza del conductor",
     "offersEmpty": "No hay recorridos de paquetes disponibles ahora.",
     "driverNotRegistered": "Regístrate como conductor para ver los recorridos disponibles.",
@@ -4247,6 +4308,7 @@
       }
     },
     "admin": {
+      "claimInvalidAmount": "Introduce un importe no negativo en USD con hasta dos decimales.",
       "title": "Operaciones de logistica",
       "subtitle": "Control total sobre carriles, proveedores, ordenes, envios, almacenes, precios y cumplimiento.",
       "loading": "Cargando estadisticas…",
@@ -4280,6 +4342,7 @@
         "claims": "Reclamaciones"
       },
       "warehouseTable": {
+        "totalReceipts": "Total de recepciones",
         "title": "Almacenes",
         "warehouse": "Almacen",
         "activeReceipts": "Recepciones activas",
@@ -4407,6 +4470,21 @@
       }
     },
     "status": {
+      "active": "Activo",
+      "private_label": "Marca privada",
+      "procurement": "Compras",
+      "pooled": "Agrupado",
+      "direct_order": "Pedido directo",
+      "converting": "En conversión",
+      "quoting": "Cotizando",
+      "distributing": "Distribución",
+      "receiving": "Recepción",
+      "refunding": "En reembolso",
+      "allocated": "Asignado",
+      "ready_for_pickup": "Listo para recoger",
+      "production_complete": "Producción finalizada",
+      "deposit_collected": "Depósito recibido",
+      "awaiting_deposit": "Pendiente de depósito",
       "pending_review": "En revisión",
       "revisions_requested": "Cambios solicitados",
       "draft": "Borrador",
@@ -5704,6 +5782,9 @@
       "raised_note": "Vencimiento de fondos incumplido; elevado para resolución del personal. La campaña no avanzó."
     },
     "staff": {
+      "poStepup": "Introduce un código de autenticación nuevo para autorizar esta transición del pedido de compra.",
+      "selfReviewBlocked": "El organizador no puede revisar su propia campaña.",
+      "totalRecords": "{{count}} registros en total",
       "actionRecorded": "Acción registrada.",
       "loadedRecords": "{{count}} registros cargados",
       "exceptions": "Excepciones de revisión",

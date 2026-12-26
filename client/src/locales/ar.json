@@ -1,4 +1,25 @@
 {
+  "logisticsAdminFulfillment": {
+    "nextPage": "التالي",
+    "previousPage": "السابق",
+    "noEligibleAllocation": "لا يوجد تخصيص جاهز أو مفرج عنه في القائمة المحمّلة.",
+    "currentStatus": "الحالة الحالية:",
+    "releaseMessage": "هل تريد تسجيل هذا التخصيص على أنه تم الإفراج عنه للمستلم المحدد؟ يتحقق الخادم من الرصيد النهائي ومتطلبات التنفيذ قبل الإفراج.",
+    "scheduledDate": "التاريخ المقرر",
+    "receiptRef": "مرجع الاستلام",
+    "receiptsNotClosed": "إيصالات غير مغلقة",
+    "areaSqft": "مساحة الأرضية (قدم²)",
+    "warehouseCode": "رمز المستودع *",
+    "actionUnavailable": "هذا الإجراء غير متاح للسجل أو الصلاحيات الحالية.",
+    "actionFailed": "تعذر إكمال الإجراء. تحقق من السجل الحالي وحاول مجددًا.",
+    "actionSaved": "تم حفظ التحديث.",
+    "noApprovalRule": "هذه القاعدة لا تتطلب الموافقة",
+    "purchaseBlocked": "الشراء غير مسموح به بموجب القاعدة",
+    "rulesNotice": "تشير قواعد الدول إلى السياسات ولا تؤكد التخليص الجمركي للشحنة.",
+    "readOnly": "لا يسمح دورك الحالي بتنفيذ هذه الإجراءات. قد تقتصر السجلات على نطاقك المصرح به.",
+    "showing": "عرض {{shown}} من {{total}}",
+    "loaded": "تم تحميل {{count}} سجلًا"
+  },
   "logisticsOperatorExperience": {
     "useAuthenticator": "استخدام رمز تطبيق المصادقة",
     "useBackup": "استخدام رمز احتياطي",
@@ -24276,6 +24297,7 @@
       }
     },
     "admin": {
+      "claimInvalidAmount": "أدخل مبلغاً غير سالب بالدولار الأمريكي بحد أقصى منزلتين عشريتين.",
       "title": "العمليات اللوجستية",
       "subtitle": "السيطرة الكاملة على الممرات والموردين والأوامر والشحنات والمستودعات والتسعير والامتثال.",
       "loading": "جارٍ تحميل الإحصاءات…",
@@ -24309,6 +24331,7 @@
         "claims": "المطالبات"
       },
       "warehouseTable": {
+        "totalReceipts": "إجمالي عمليات الاستلام",
         "title": "المستودعات",
         "warehouse": "المستودع",
         "activeReceipts": "إيصالات نشطة",
@@ -24436,6 +24459,21 @@
       }
     },
     "status": {
+      "active": "نشط",
+      "private_label": "علامة خاصة",
+      "procurement": "المشتريات",
+      "pooled": "مجمّع",
+      "direct_order": "طلب مباشر",
+      "converting": "جارٍ التحويل",
+      "quoting": "إعداد عرض السعر",
+      "distributing": "جارٍ التوزيع",
+      "receiving": "جارٍ الاستلام",
+      "refunding": "جارٍ رد المبلغ",
+      "allocated": "تم التخصيص",
+      "ready_for_pickup": "جاهز للاستلام",
+      "production_complete": "اكتمل الإنتاج",
+      "deposit_collected": "تم تحصيل الدفعة المقدمة",
+      "awaiting_deposit": "بانتظار الدفعة المقدمة",
       "pending_review": "قيد المراجعة",
       "revisions_requested": "التعديلات مطلوبة",
       "draft": "مسودة",
@@ -25804,6 +25842,9 @@
       "raised_note": "تم تفويت موعد التمويل النهائي؛ أُحيل للموظفين للمعالجة. لم تتقدم الحملة."
     },
     "staff": {
+      "poStepup": "أدخل رمز مصادقة جديداً لتفويض انتقال حالة أمر الشراء هذا.",
+      "selfReviewBlocked": "لا يمكن للمنظم مراجعة حملته الخاصة.",
+      "totalRecords": "{{count}} سجل إجمالاً",
       "actionRecorded": "تم تسجيل الإجراء.",
       "loadedRecords": "تم تحميل {{count}} سجل",
       "exceptions": "الاستثناءات للمراجعة",
@@ -46209,6 +46250,17 @@
     "systemEmailFallback": "system@oxsteed.com"
   },
   "adminLogisticsRestrictions": {
+    "noCountryRules": "لم يتم إرجاع أي قواعد وصول حسب البلد.",
+    "allBuyerTypes": "عدم تحديد أي نوع يعني السماح بجميع أنواع المشترين.",
+    "buyerTypes": "أنواع المشترين المسموح بها",
+    "approvalRequired": "الموافقة مطلوبة",
+    "purchasable": "متاح للشراء",
+    "visible": "مرئي",
+    "categoryRequired": "أدخل فئة.",
+    "category": "الفئة",
+    "editExisting": "تعديل قاعدة الوصول حسب البلد",
+    "policyExplanation": "تطبق هذه القواعد على بلد وفئة محددين. الظهور والشراء والموافقة إعدادات منفصلة، وقد تنطبق فحوص أخرى للمسار والمنتج والمشتري.",
+    "policySubtitle": "إدارة قواعد الظهور والشراء والموافقة لكل فئة حسب البلد.",
     "invalidCountryCode": "يجب أن يتكون رمز الدولة من حرفين (مثال: US، CN، HT)",
     "ruleSaved": "تم حفظ قاعدة التقييد",
     "title": "قيود الدول",
@@ -46543,6 +46595,9 @@
     "next": "التالي"
   },
   "adminLogisticsLanes": {
+    "invalidPricingFields": "أدخل هامشًا عشريًا غير سالب ودرجة تعقيد جمركي من 1 إلى 5.",
+    "noActiveLanes": "لم يتم إرجاع أي مسارات نشطة.",
+    "activeOnly": "يعرض هذا القسم المسارات النشطة فقط. لا تظهر المسارات غير النشطة هنا.",
     "toastMissingFields": "الرمز والاسم وبلد المنشأ وبلد الوجهة مطلوبة",
     "toastLaneUpdated": "تم تحديث المسار",
     "toastLaneCreated": "تم إنشاء المسار",
@@ -49465,6 +49520,10 @@
     "title": "مقاييس الامتثال"
   },
   "adminPricing": {
+    "fixedUsdCents": "المبلغ الثابت (سنتات USD)",
+    "maxUsd": "الحد الأقصى (USD)",
+    "fixedUsd": "ثابت (USD)",
+    "invalidAmounts": "أدخل معدلًا عشريًا غير سالب (حتى أربع خانات عشرية) أو عددًا صحيحًا من السنتات بالدولار الأمريكي ضمن النطاق.",
     "activeLabel": "نشط",
     "edit": "تعديل",
     "editFeeTitle": "تعديل قاعدة الرسم",
@@ -49494,6 +49553,8 @@
     "title": "قواعد التسعير والرسوم"
   },
   "adminSuppliers": {
+    "confirmApproveActivateMessage": "هل تريد اعتماد وتفعيل {{name}} للتوريد؟",
+    "viewSupplier": "عرض المورد",
     "actionFailed": "فشل الإجراء",
     "allStatus": "كل الحالات",
     "allTrustRatings": "كل تقييمات الثقة",
@@ -58474,6 +58535,15 @@
     "payoutBoostLine": "مكافأة الدفع بالرصيد: المدفوعات التي تُسوّى برصيد OxSteed تكسب 2٪ في رصيد المكافأة. مدفوعات البنك والبطاقة لا تكسب المكافأة."
   },
   "oxsteedParcels": {
+    "adminDisable": "تعطيل",
+    "adminEnable": "تفعيل",
+    "adminSwitchLabel": {
+      "merchant_enabled": "خدمات التجار",
+      "diaspora_enabled": "شحنات المغتربين",
+      "last_mile_enabled": "التسليم في الميل الأخير",
+      "station_parcels_enabled": "طرود المحطات",
+      "enabled": "تفعيل الخدمات اللوجستية"
+    },
     "updateDriverBond": "تحديث ضمان السائق",
     "offersEmpty": "لا توجد رحلات طرود متاحة الآن.",
     "driverNotRegistered": "سجّل كسائق للاطلاع على الرحلات المتاحة.",
@@ -58544,12 +58614,12 @@
     "status_returned": "تمت إعادته",
     "status_cancelled": "ملغي",
     "adminTitle": "لوجستيات OxSteed",
-    "adminSwitches": "مفاتيح الخدمة، مفعّلة عند الإطلاق",
+    "adminSwitches": "مفاتيح الخدمات",
     "adminToggle": "تبديل",
     "adminByStatus": "الطرود حسب الحالة",
     "adminEscrowHeld": "المبلغ المحفوظ في الضمان",
     "adminInsurancePool": "صندوق التأمين",
-    "adminPoolLine": "الأقساط {{premiums}}، المدفوعات {{payouts}}، الكفالات المصادرة {{forfeitures}}، الرصيد {{balance}}، الحد {{cap}}، مبالغ الشريك المستحقة {{partnerRefunds}} (وحدات صغرى)",
+    "adminPoolLine": "الأقساط {{premiums}}، المدفوعات {{payouts}}، مصادرة الضمانات {{forfeitures}}، الرصيد {{balance}}، الحد الأقصى {{cap}}، المبالغ المستحقة للشركاء {{partnerRefunds}}",
     "adminExceptions": "استثناءات الحفظ",
     "adminClaims": "المطالبات المفتوحة",
     "adminNone": "لا شيء.",
@@ -58605,7 +58675,7 @@
     "attribution_station_custody": "في عهدة المحطة، تُحرَّر الكفالة",
     "attribution_unattributed": "غير منسوبة، تُحرَّر الكفالة",
     "attribution_exculpated": "السائق مُبرَّأ، تُحرَّر الكفالة",
-    "adminBondEvidence": "دليل العهدة: {{custodian}}، الكفالة المحجوزة {{reserved}} {{currency}}، المصادرة المتوقعة {{slash}} (وحدات صغرى)",
+    "adminBondEvidence": "دليل الحيازة: {{custodian}}؛ الضمان المحجوز {{reserved}}؛ الخصم المتوقع {{slash}}",
     "bondCustodian_driver": "مرحلة السائق",
     "bondCustodian_station": "مرحلة المحطة",
     "bondCustodian_unknown": "غير منسوبة",

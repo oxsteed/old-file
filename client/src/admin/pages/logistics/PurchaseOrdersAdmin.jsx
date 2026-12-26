@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { adminTransitionPOStatus } from '../../../api/logistics';
+import { adminTransitionPOStatus, getOrder } from '../../../api/logistics';
 import axios from '../../../api/axios';
 import toast from 'react-hot-toast';
-import { useAbortableFetch } from '../../lib/useAbortableFetch';
-import AdminErrorState from '../../lib/AdminErrorState';
+import {useAuth} from '../../../context/AuthContext';
+import {recordRoot,statusLabel,count,money,requireRows,useRecordRead,useMutationLock,ReadPanel,LoadedCount,ReviewBody,ReviewError} from './LogisticsAdminRecordTools';
+import '../../../styles/logistics/LogisticsAdminExperience.css';
 import '../../../styles/logistics/LogisticsHomePage.css';
 import '../../../styles/logistics/LogisticsWorkspaces.css';
 import LogisticsModal from '../../../components/logistics/LogisticsModal';
@@ -28,7 +29,7 @@ const VALID_TRANSITIONS = {
   in_production: ['production_complete','cancelled'],
   production_complete: ['ready_for_pickup'],
   ready_for_pickup: ['in_transit'],
-  in_transit: ['customs_review','cleared'],
+  in_transit: ['customs_review'],
   customs_review: ['cleared'],
   cleared: ['warehoused'],
   warehoused: ['allocated'],
@@ -37,163 +38,185 @@ const VALID_TRANSITIONS = {
 };
 
 export default function PurchaseOrdersAdmin() {
-  const { t } = useTranslation();
-  const [statusFilter, setStatusFilter] = useState('');
-  const [selected, setSelected] = useState(null);
-  const [previewId, setPreviewId] = useState(null);
-  const [toStatus, setToStatus] = useState('');
-  const [notes, setNotes]       = useState('');
-  const [saving, setSaving]     = useState(false);
-
-  const { data, loading, error, reload } = useAbortableFetch(async (signal) => {
-    // Direct request (not the api wrapper) so the abort signal reaches the network call.
-    const { data: payload } = await axios.get('/logistics/orders', {
-      params: { status: statusFilter || undefined, limit: 200 },
-      signal,
-    });
-    return payload.data || [];
-  }, [statusFilter]);
-  const orders = data || [];
-
-  const doTransition = async () => {
-    if (!toStatus) { toast.error(t('adminPurchaseOrders.selectTargetStatus')); return; }
-    setSaving(true);
-    try {
-      await adminTransitionPOStatus(selected.id, { to_status: toStatus, notes });
-      toast.success(t('adminPurchaseOrders.poMoved', { status: toStatus }));
-      setSelected(null);
-      reload();
-    } catch (err) { toast.error(err.response?.data?.message || err.message); }
-    finally { setSaving(false); }
-  };
+  const {user}=useAuth();
+  return <PurchaseOrdersWorkspace key={`${user?.id||'guest'}:${user?.role||''}:${user?.logistics_role||''}:${user?.internal_access_route||''}`}/>;
+}
+function PurchaseOrdersWorkspace(){
+  const {t,i18n}=useTranslation();
+  const [statusFilter,setStatusFilter]=useState('');
+  const [target,setTarget]=useState(null);
+  const [previewId,setPreviewId]=useState(null);
+  const [toStatus,setToStatus]=useState('');
+  const [notes,setNotes]=useState('');
+  const [code,setCode]=useState('');
+  const [error,setError]=useState('');
+  const {saving,run}=useMutationLock();
+  const mounted=useRef(true);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+  const read=useRecordRead(statusFilter,async()=>{
+    const {data:payload}=await axios.get('/logistics/orders',{params:{status:statusFilter||undefined,limit:200}});
+    return {rows:requireRows(payload.orders),total:payload.total};
+  });
+  const orders=read.data?.rows||[];
+  const detail=useRecordRead(target?.id??null,async()=>{
+    if(!target)return null;
+    const response=await getOrder(target.id);
+    if(!response?.data||String(response.data.id)!==String(target.id))throw new Error('Invalid record');
+    return response.data;
+  });
+  const selected=detail.data;
+  const allowed=VALID_TRANSITIONS[selected?.status]||[];
+  const requiresStepUp=['approved','placed_with_supplier'].includes(toStatus);
+  const close=()=>{if(!saving){setTarget(null);setCode('');setError('');}};
+  const doTransition=()=>run(async()=>{
+    if(read.phase!=='ready'||detail.phase!=='ready'||!target||!orders.includes(target)||!selected||!allowed.includes(toStatus))return;
+    if(requiresStepUp&&!/^\d{6}$/.test(code.trim()))return;
+    setError('');
+    try{
+      if(requiresStepUp){
+        const {data:proof}=await axios.post('/admin/logistics/purchase-orders/stepup/verify',{code:code.trim(),purpose:'logistics_po_approve'});
+        setCode('');
+        if(proof?.data?.fresh!==true)throw new Error(t('logistics.checkout.errors.generic'));
+        if(!mounted.current)return;
+      }
+      await adminTransitionPOStatus(selected.id,{to_status:toStatus,notes});
+      toast.success(t('adminPurchaseOrders.poMoved',{status:statusLabel(t,toStatus)}));
+      setTarget(null);await read.reload();
+    }catch(err){setCode('');setError(err.response?.data?.message||err.response?.data?.error||err.message);}
+  });
 
   return (
-    <div className="lx-page">
+    <div className={recordRoot}>
       <div className="lx-page-header">
-        <h1 className="lx-page-title">{t('adminPurchaseOrders.title')}</h1>
+        <h1 className="lx-page-title">{t('adminPurchaseOrders.title').replace(/^📦\s*/,'')}</h1>
         <p className="lx-page-sub">{t('adminPurchaseOrders.subtitle')}</p>
       </div>
 
       <div className="lx-filter-bar">
-        <select className="lx-select" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+        <select className="lx-select" aria-label={t('adminPurchaseOrders.allStatuses')} disabled={saving} value={statusFilter} onChange={e => {setTarget(null);setPreviewId(null);setStatusFilter(e.target.value);}}>
           <option value="">{t('adminPurchaseOrders.allStatuses')}</option>
           {PO_STATUSES.map(s => (
-            <option key={s} value={s}>{t(`logistics.admin.purchaseOrders.statuses.${s}`, { defaultValue: s.replace(/_/g,' ') })}</option>
+            <option key={s} value={s}>{statusLabel(t,s)}</option>
           ))}
         </select>
       </div>
 
-      {loading && <div className="lx-loading">{t('common.loading')}</div>}
-      {!loading && error && <AdminErrorState onRetry={reload} />}
-
+      <ReadPanel read={read}><LoadedCount rows={orders.length} total={read.data?.total}/>
       <div className="lx-table-wrap">
-        <table className="lx-table">
-          <thead>
-            <tr>
-              <th>{t('adminPurchaseOrders.table.reference')}</th><th>{t('adminPurchaseOrders.table.buyer')}</th><th>{t('adminPurchaseOrders.table.supplier')}</th><th>{t('adminPurchaseOrders.table.lane')}</th>
-              <th>{t('adminPurchaseOrders.table.product')}</th><th>{t('adminPurchaseOrders.table.qty')}</th><th>{t('adminPurchaseOrders.table.landedTotal')}</th><th>{t('adminPurchaseOrders.table.status')}</th><th></th>
+        <table className="lx-table" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">{t('adminPurchaseOrders.table.reference')}</th><th role="columnheader" scope="col">{t('adminPurchaseOrders.table.supplier')}</th><th role="columnheader" scope="col">{t('adminPurchaseOrders.table.lane')}</th>
+              <th role="columnheader" scope="col">{t('adminPurchaseOrders.table.product')}</th><th role="columnheader" scope="col">{t('adminPurchaseOrders.table.qty')}</th><th role="columnheader" scope="col">{t('adminPurchaseOrders.table.landedTotal')}</th><th role="columnheader" scope="col">{t('adminPurchaseOrders.table.status')}</th><th role="columnheader" scope="col"></th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {orders.map(o => (
-              <tr key={o.id}>
-                <td><code style={{ fontSize:'.78rem' }}>{o.reference}</code></td>
-                <td style={{ fontSize:'.82rem' }}>{o.buyer_name || o.buyer_user_id}</td>
-                <td style={{ fontSize:'.82rem' }}>{o.supplier_name || '—'}</td>
-                <td style={{ fontSize:'.78rem', color:'var(--color-text-muted)' }}>{o.lane_code || o.lane_id}</td>
-                <td style={{ fontSize:'.82rem' }}>{o.product_name || '—'}</td>
-                <td>{o.quantity?.toLocaleString()}</td>
-                <td style={{ fontWeight:700, color:'var(--color-primary)' }}>
-                  {o.total_landed_cost_usd ? `$${parseFloat(o.total_landed_cost_usd).toLocaleString()}` : '—'}
+              <tr role="row" key={o.id}>
+                <td role="cell" data-label={t('adminPurchaseOrders.table.reference')}><code style={{ fontSize:'.78rem' }}>{o.reference}</code></td>
+
+                <td role="cell" data-label={t('adminPurchaseOrders.table.supplier')} style={{ fontSize:'.82rem' }}>{o.supplier_name || '—'}</td>
+                <td role="cell" data-label={t('adminPurchaseOrders.table.lane')} style={{ fontSize:'.78rem', color:'var(--color-text-muted)' }}>{o.lane_name || '—'}</td>
+                <td role="cell" data-label={t('adminPurchaseOrders.table.product')} style={{ fontSize:'.82rem' }}>{o.product_title || '—'}</td>
+                <td role="cell" data-label={t('adminPurchaseOrders.table.qty')}>{count(o.qty_ordered,i18n.language)}</td>
+                <td role="cell" data-label={t('adminPurchaseOrders.table.landedTotal')} style={{ fontWeight:700, color:'var(--color-primary)' }}>
+                  {money(o.total_landed_usd,i18n.language)}
                 </td>
-                <td>
+                <td role="cell" data-label={t('adminPurchaseOrders.table.status')}>
                   <LogisticsStatusPill
                     status={o.status}
-                    label={t(`logistics.admin.purchaseOrders.statuses.${o.status}`, { defaultValue: o.status?.replace(/_/g,' ') || t('logistics.admin.unknownStatus') })}
+                    label={statusLabel(t,o.status)}
                   />
                 </td>
-                <td>
-                  <button className="lx-btn-secondary" style={{ fontSize:'.72rem', padding:'.25rem .65rem', marginInlineEnd:'.4rem' }}
+                <td role="cell">
+                  <button className="lx-btn-secondary"
                     onClick={() => setPreviewId(o.id)}>
                     {t('logistics.tables.preview')}
                   </button>
-                  <button className="lx-btn-secondary" style={{ fontSize:'.72rem', padding:'.25rem .65rem' }}
-                    onClick={() => { setSelected(o); setToStatus(''); setNotes(''); }}>
+                  <button className="lx-btn-secondary"
+                    onClick={() => { setTarget(o); setToStatus(''); setNotes('');setCode('');setError(''); }}>
 {t('adminPurchaseOrders.manage')}
                   </button>
                 </td>
               </tr>
             ))}
-            {orders.length === 0 && !loading && !error && (
-              <tr><td colSpan={9} className="lx-table-empty-cell">{t('adminPurchaseOrders.noOrders')}</td></tr>
+            {orders.length === 0 && (
+              <tr role="row"><td role="cell" colSpan={8} className="lx-table-empty-cell">{t('adminPurchaseOrders.noOrders')}</td></tr>
             )}
           </tbody>
         </table>
       </div>
 
+      </ReadPanel>
       <LogisticsModal
-        open={!!selected}
-        title={selected?.reference}
-        onClose={() => setSelected(null)}
+        open={!!target && read.phase==='ready'}
+        title={target?.reference}
+        dismissable={!saving}
+        onClose={close}
       >
+        <ReviewBody><ReviewError error={error}/><ReadPanel read={detail}>
         {selected && (
           <>
             <div style={{ fontSize:'.82rem', color:'var(--color-text-muted)', marginBottom:'1rem' }}>
-              <strong>{t('adminPurchaseOrders.modal.buyer')}</strong> {selected.buyer_name || selected.buyer_user_id} &nbsp;|&nbsp;
+              <strong>{t('adminPurchaseOrders.modal.buyer')}</strong> {selected.buyer_name || selected.business_name || selected.buyer_user_id || '—'} &nbsp;|&nbsp;
               <strong>{t('adminPurchaseOrders.modal.supplier')}</strong> {selected.supplier_name || '—'} &nbsp;|&nbsp;
-              <strong>{t('adminPurchaseOrders.modal.qty')}</strong> {selected.quantity?.toLocaleString()}
+              <strong>{t('adminPurchaseOrders.modal.qty')}</strong> {count(selected.qty_ordered,i18n.language)}
             </div>
 
             {/* Cost breakdown */}
             <div style={{ background:'var(--color-surface)', borderRadius:'.5rem', padding:'.75rem', marginBottom:'1rem', fontSize:'.8rem' }}>
-              <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'.25rem' }}>
+              <div className="lx-record-cost-grid">
                 {[
-                  [t('adminPurchaseOrders.costBreakdown.productCost'), selected.product_cost_usd],
+                  [t('adminPurchaseOrders.costBreakdown.productCost'), selected.total_product_usd],
                   [t('adminPurchaseOrders.costBreakdown.sourcingFee'), selected.sourcing_fee_usd],
                   [t('adminPurchaseOrders.costBreakdown.oxsteedMarkup'), selected.oxsteed_markup_usd],
                   [t('adminPurchaseOrders.costBreakdown.freightEst'), selected.freight_est_usd],
-                  [t('adminPurchaseOrders.costBreakdown.customsAdmin'), selected.customs_admin_fee_usd],
+                  [t('adminPurchaseOrders.costBreakdown.customsAdmin'), selected.customs_admin_usd],
                   [t('adminPurchaseOrders.costBreakdown.warehouseFee'), selected.warehouse_fee_usd],
-                  [t('adminPurchaseOrders.costBreakdown.lastMile'), selected.last_mile_fee_usd],
+                  [t('adminPurchaseOrders.costBreakdown.lastMile'), selected.last_mile_usd],
                   [t('adminPurchaseOrders.costBreakdown.riskSurcharge'), selected.risk_surcharge_usd],
-                ].map(([label, val]) => val ? (
-                  <div key={label} style={{ display:'flex', justifyContent:'space-between', padding:'.15rem 0' }}>
+                ].map(([label, val]) => (
+                  <div key={label} className="lx-record-cost-line">
                     <span style={{ color:'var(--color-text-muted)' }}>{label}</span>
-                    <span style={{ fontWeight:600 }}>${parseFloat(val).toFixed(2)}</span>
+                    <span style={{ fontWeight:600 }}>{money(val,i18n.language)}</span>
                   </div>
-                ) : null)}
+                ))}
               </div>
               <div style={{ borderTop:'1px solid var(--color-border)', marginTop:'.5rem', paddingTop:'.5rem', display:'flex', justifyContent:'space-between', fontWeight:700 }}>
                 <span>{t('adminPurchaseOrders.costBreakdown.totalLanded')}</span>
-                <span style={{ color:'var(--color-primary)' }}>${parseFloat(selected.total_landed_cost_usd||0).toLocaleString()}</span>
+                <span style={{ color:'var(--color-primary)' }}>{money(selected.total_landed_usd,i18n.language)}</span>
               </div>
             </div>
 
             <div className="lx-form-group">
-              <label className="lx-label">{t('adminPurchaseOrders.modal.currentStatus')} <strong>{t(`logistics.admin.purchaseOrders.statuses.${selected.status}`, { defaultValue: selected.status?.replace(/_/g,' ') || '' })}</strong></label>
+              <label className="lx-label">{t('adminPurchaseOrders.modal.currentStatus')} <strong>{statusLabel(t,selected.status)}</strong></label>
             </div>
 
-            {VALID_TRANSITIONS[selected.status]?.length > 0 ? (
+            {allowed.length > 0 ? (
               <>
                 <div className="lx-form-group">
-                  <label className="lx-label">{t('adminPurchaseOrders.modal.transitionTo')}</label>
-                  <select className="lx-select" value={toStatus} onChange={e => setToStatus(e.target.value)}>
+                  <label className="lx-label" htmlFor="po-transition">{t('adminPurchaseOrders.modal.transitionTo')}</label>
+                  <select id="po-transition" disabled={saving} className="lx-select" value={toStatus} onChange={e => {setToStatus(e.target.value);setCode('');}}>
                     <option value="">{t('adminPurchaseOrders.modal.selectOption')}</option>
-                    {VALID_TRANSITIONS[selected.status].map(s => (
-                      <option key={s} value={s}>{t(`logistics.admin.purchaseOrders.statuses.${s}`, { defaultValue: s.replace(/_/g,' ') })}</option>
+                    {allowed.map(s => (
+                      <option key={s} value={s}>{statusLabel(t,s)}</option>
                     ))}
                   </select>
                 </div>
                 <div className="lx-form-group">
-                  <label className="lx-label">{t('adminPurchaseOrders.modal.notesOptional')}</label>
-                  <textarea className="lx-textarea" rows={2} value={notes}
+                  <label className="lx-label" htmlFor="po-notes">{t('adminPurchaseOrders.modal.notesOptional')}</label>
+                  <textarea id="po-notes" disabled={saving} className="lx-textarea" rows={2} value={notes}
                     onChange={e => setNotes(e.target.value)} />
                 </div>
-                <div style={{ display:'flex', gap:'.75rem' }}>
-                  <button className="lx-btn-primary" onClick={doTransition} disabled={saving}>
+                {requiresStepUp && <div className="lx-form-group">
+                  <label className="lx-label" htmlFor="po-code">{t('logistics.staff.poStepup')}</label>
+                  <input id="po-code" data-track-private className="lx-input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} disabled={saving} onChange={e=>setCode(e.target.value)}/>
+                </div>}
+                <div className="lx-record-actions">
+                  <button className="lx-btn-primary" onClick={doTransition} disabled={saving || !toStatus || (requiresStepUp&&!/^\d{6}$/.test(code.trim()))}>
                     {saving ? t('common.saving') : t('adminPurchaseOrders.modal.applyTransition')}
                   </button>
-                  <button className="lx-btn-secondary" onClick={() => setSelected(null)}>{t('common.cancel')}</button>
+                  <button className="lx-btn-secondary" disabled={saving} onClick={close}>{t('common.cancel')}</button>
                 </div>
               </>
             ) : (
@@ -201,11 +224,12 @@ export default function PurchaseOrdersAdmin() {
                 <div style={{ color:'var(--color-text-faint)', fontSize:'.85rem', flex:1 }}>
 {t('adminPurchaseOrders.modal.noTransitions', { status: selected.status })}
                 </div>
-                <button className="lx-btn-secondary" onClick={() => setSelected(null)}>{t('common.close')}</button>
+                <button className="lx-btn-secondary" disabled={saving} onClick={close}>{t('common.close')}</button>
               </div>
             )}
           </>
         )}
+        </ReadPanel></ReviewBody>
       </LogisticsModal>
       <OrderPreview
         key={previewId} id={previewId}

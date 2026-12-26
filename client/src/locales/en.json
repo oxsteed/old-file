@@ -1,4 +1,25 @@
 {
+  "logisticsAdminFulfillment": {
+    "nextPage": "Next",
+    "previousPage": "Previous",
+    "noEligibleAllocation": "No ready or released allocation is available in this loaded list.",
+    "currentStatus": "Current status:",
+    "releaseMessage": "Record this allocation as released to its designated recipient? The server checks the final balance and fulfillment requirements before releasing.",
+    "scheduledDate": "Scheduled date",
+    "receiptRef": "Receipt reference",
+    "receiptsNotClosed": "Receipts not closed",
+    "areaSqft": "Floor area (ft²)",
+    "warehouseCode": "Warehouse code *",
+    "actionUnavailable": "This action is unavailable for the current record or permissions.",
+    "actionFailed": "The action could not be completed. Check the current record and try again.",
+    "actionSaved": "Update saved.",
+    "noApprovalRule": "No approval required by this rule",
+    "purchaseBlocked": "Purchase not permitted by rule",
+    "rulesNotice": "Country rules are policy indicators, not confirmation of shipment clearance.",
+    "readOnly": "Your current role cannot perform these actions. Records may be limited to your authorized scope.",
+    "showing": "Showing {{shown}} of {{total}}",
+    "loaded": "{{count}} records loaded"
+  },
   "logisticsOperatorExperience": {
     "useAuthenticator": "Use an authenticator code",
     "useBackup": "Use a backup code",
@@ -24265,6 +24286,7 @@
       }
     },
     "admin": {
+      "claimInvalidAmount": "Enter a nonnegative USD amount with up to two decimal places.",
       "title": "Logistics Operations",
       "subtitle": "Full control over lanes, suppliers, orders, shipments, warehouses, pricing, and compliance.",
       "loading": "Loading stats…",
@@ -24298,6 +24320,7 @@
         "claims": "Claims"
       },
       "warehouseTable": {
+        "totalReceipts": "Total receipts",
         "title": "Warehouses",
         "warehouse": "Warehouse",
         "activeReceipts": "Active Receipts",
@@ -24425,6 +24448,21 @@
       }
     },
     "status": {
+      "active": "Active",
+      "private_label": "Private label",
+      "procurement": "Procurement",
+      "pooled": "Pooled",
+      "direct_order": "Direct order",
+      "converting": "Converting",
+      "quoting": "Quoting",
+      "distributing": "Distributing",
+      "receiving": "Receiving",
+      "refunding": "Refunding",
+      "allocated": "Allocated",
+      "ready_for_pickup": "Ready for pickup",
+      "production_complete": "Production complete",
+      "deposit_collected": "Deposit collected",
+      "awaiting_deposit": "Awaiting deposit",
       "pending_review": "Pending review",
       "revisions_requested": "Revisions requested",
       "draft": "Draft",
@@ -25793,6 +25831,9 @@
       "raised_note": "Funding deadline missed; raised for staff resolution. The campaign was not advanced."
     },
     "staff": {
+      "poStepup": "Enter a fresh authenticator code to authorize this purchase-order transition.",
+      "selfReviewBlocked": "The organizer cannot review their own campaign.",
+      "totalRecords": "{{count}} total records",
       "actionRecorded": "Action recorded.",
       "loadedRecords": "{{count}} records loaded",
       "exceptions": "Review exceptions",
@@ -46087,6 +46128,17 @@
     "systemEmailFallback": "system@oxsteed.com"
   },
   "adminLogisticsRestrictions": {
+    "noCountryRules": "No country access rules returned.",
+    "allBuyerTypes": "No types selected means all buyer types.",
+    "buyerTypes": "Allowed buyer types",
+    "approvalRequired": "Approval required",
+    "purchasable": "Purchasable",
+    "visible": "Visible",
+    "categoryRequired": "Enter a category.",
+    "category": "Category",
+    "editExisting": "Edit country access rule",
+    "policyExplanation": "These rules apply to a specific country and category. Visibility, purchasing and approval are separate settings; other lane, product and buyer checks may still apply.",
+    "policySubtitle": "Manage category-specific visibility, purchasing and approval rules by country.",
     "invalidCountryCode": "Country code must be 2 letters (e.g. US, CN, HT)",
     "ruleSaved": "Restriction rule saved",
     "title": "Country Restrictions",
@@ -46421,6 +46473,9 @@
     "next": "Next"
   },
   "adminLogisticsLanes": {
+    "invalidPricingFields": "Enter a valid nonnegative markup decimal and customs complexity from 1 to 5.",
+    "noActiveLanes": "No active lanes returned.",
+    "activeOnly": "Only active lanes are returned by this view. Inactive lanes are not listed here.",
     "toastMissingFields": "code, name, origin_country, destination_country required",
     "toastLaneUpdated": "Lane updated",
     "toastLaneCreated": "Lane created",
@@ -49307,6 +49362,10 @@
     "title": "Compliance Metrics"
   },
   "adminPricing": {
+    "fixedUsdCents": "Fixed amount (USD cents)",
+    "maxUsd": "Maximum (USD)",
+    "fixedUsd": "Fixed (USD)",
+    "invalidAmounts": "Enter a nonnegative decimal rate (up to four decimal places) or whole USD cents within range.",
     "activeLabel": "Active",
     "edit": "Edit",
     "editFeeTitle": "Edit Fee Rule",
@@ -49336,6 +49395,8 @@
     "title": "Pricing & Fee Rules"
   },
   "adminSuppliers": {
+    "confirmApproveActivateMessage": "Approve and activate {{name}} for sourcing?",
+    "viewSupplier": "View supplier",
     "actionFailed": "Action failed",
     "allStatus": "All Status",
     "allTrustRatings": "All Trust Ratings",
@@ -58316,6 +58377,15 @@
     "payoutBoostLine": "Credit payout boost: payouts settled in OxSteed Credit earn 2% back in Bonus Credit. Bank and card payouts do not earn the boost."
   },
   "oxsteedParcels": {
+    "adminDisable": "Disable",
+    "adminEnable": "Enable",
+    "adminSwitchLabel": {
+      "merchant_enabled": "Merchant services",
+      "diaspora_enabled": "Diaspora shipments",
+      "last_mile_enabled": "Last-mile delivery",
+      "station_parcels_enabled": "Station parcels",
+      "enabled": "Logistics enabled"
+    },
     "updateDriverBond": "Update driver bond",
     "offersEmpty": "No available parcel runs right now.",
     "driverNotRegistered": "Register as a driver to see available runs.",
@@ -58386,12 +58456,12 @@
     "status_returned": "Returned",
     "status_cancelled": "Cancelled",
     "adminTitle": "OxSteed Logistics",
-    "adminSwitches": "Service switches, ship ON",
+    "adminSwitches": "Service switches",
     "adminToggle": "Toggle",
     "adminByStatus": "Parcels by status",
     "adminEscrowHeld": "Escrow held",
     "adminInsurancePool": "Insurance pool",
-    "adminPoolLine": "premiums {{premiums}}, payouts {{payouts}}, bond forfeitures {{forfeitures}}, balance {{balance}}, cap {{cap}}, partner refunds owed {{partnerRefunds}} (minor units)",
+    "adminPoolLine": "Premiums {{premiums}}, payouts {{payouts}}, bond forfeitures {{forfeitures}}, balance {{balance}}, cap {{cap}}, partner refunds owed {{partnerRefunds}}",
     "adminExceptions": "Custody exceptions",
     "adminClaims": "Open claims",
     "adminNone": "None.",
@@ -58447,7 +58517,7 @@
     "attribution_station_custody": "Station custody, bond frees",
     "attribution_unattributed": "Unattributed, bond frees",
     "attribution_exculpated": "Driver exculpated, bond frees",
-    "adminBondEvidence": "custody evidence: {{custodian}}, bond reserved {{reserved}} {{currency}}, slash preview {{slash}} (minor units)",
+    "adminBondEvidence": "Custody evidence: {{custodian}}; bond reserved {{reserved}}; slash preview {{slash}}",
     "bondCustodian_driver": "driver leg",
     "bondCustodian_station": "station leg",
     "bondCustodian_unknown": "unattributed",

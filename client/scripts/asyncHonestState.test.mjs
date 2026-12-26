@@ -874,9 +874,12 @@ test('admin secondary reads: notices, operations, warehouse, credit stations, le
   assert.match(owned.operations, /heartbeats: true/);
   assert.match(owned.operations, /heartbeats\.length === 0 && !heartbeatsError/);
   assert.match(owned.operations, /onRetryHeartbeats=\{loadHeartbeats\}/);
-  assert.match(owned.warehouse, /counts: true/);
-  assert.match(owned.warehouse, /onRetry=\{loadCounts\}/);
-  assert.match(owned.warehouse, /totalOrUnknown\(counts\?\.totalWarehouses\)/);
+  assert.match(owned.warehouse, /const counts=useFulfillmentRead\(scope,loadCounts\)/);
+  assert.match(owned.warehouse, /<ReadState read=\{counts\}>/);
+  assert.match(owned.warehouse, /actualCount\(counts.data\?\.totalWarehouses\)/);
+  assert.match(owned.warehouse, /if\(total===null\)throw Error\('Unknown allocation count'\)/);
+  assert.match(owned.warehouse, /SectionLoadError compact onRetry=\{read.refresh\}/);
+  assert.match(read('src/admin/pages/logistics/FulfillmentAdminShared.jsx'), /read.status!=='ready'\)return <SectionLoadError onRetry=\{read.refresh\}/);
   assert.doesNotMatch(owned.warehouse, /totalOrLength/);
   // D-3131 credit stations admin: liquidity, mystery, retail payables
   // named; kill switch and station actions block while unknown.
@@ -907,9 +910,11 @@ test('admin secondary reads: notices, operations, warehouse, credit stations, le
   }
   assert.match(owned.sector, /if \(sectionErrors\.detail\) return;/);
   assert.match(owned.sector, /!sectionErrors\.invites \? <p/);
-  assert.match(owned.refunds, /detail: true/);
-  assert.match(owned.refunds, /decisions: true/);
-  assert.match(owned.refunds, /disabled=\{busy \|\| sectionErrors\.detail \|\| sectionErrors\.decisions\}/);
+  assert.match(owned.refunds, /detail:\s*true/);
+  assert.match(owned.refunds, /decisions:\s*true/);
+  assert.match(owned.refunds, /disabled=\{busy \|\| !currentReady\}/);
+  assert.match(owned.refunds, /!detailLoading&&!decisionsLoading&&!sectionErrors\.detail&&!sectionErrors\.decisions/);
+  assert.match(owned.refunds, /generation!==decisionGeneration\.current/);
   assert.doesNotMatch(owned.refunds, /keep the row snapshot/);
 });
 
