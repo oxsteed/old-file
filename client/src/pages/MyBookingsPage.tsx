@@ -179,22 +179,18 @@ const MyBookingsPageContent = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   type BookingTab = 'my-rentals' | 'my-tools' | 'helper-bookings' | 'my-sponsorships';
   const requestedOwnerTab = searchParams.get('tab') === 'my-tools';
-  const [activeTab, setActiveTab] = useState<BookingTab>(() =>
-    requestedOwnerTab && !searchParams.has('bookingId') ? 'my-tools' : 'helper-bookings'
-  );
-  // The existing owner dashboard links directly to its existing tab. The
-  // URL selects only presentation; every list/mutation stays server-scoped.
-  // Invoice bookingId deep links retain their renter-tab precedence.
-  const previousOwnerTab=useRef(requestedOwnerTab);
-  useEffect(()=>{
-    if(!searchParams.has('bookingId')){
-      if(requestedOwnerTab)setActiveTab('my-tools');
-      else if(previousOwnerTab.current)setActiveTab(tab=>tab==='my-tools'?'helper-bookings':tab);
-    }
-    previousOwnerTab.current=requestedOwnerTab;
-  },[requestedOwnerTab,searchParams]);
+  const invoiceBooking = Number.parseInt(searchParams.get('bookingId') || '', 10);
+  const hasValidInvoiceLink = Number.isInteger(invoiceBooking) && invoiceBooking >= 1;
+  type NonOwnerTab = Exclude<BookingTab, 'my-tools'>;
+  const [nonOwnerTab, setNonOwnerTab] = useState<NonOwnerTab>('helper-bookings');
+  // Keep the URL-owned tab derived from the router location, not a second
+  // asynchronously synchronized state. Rapid tab navigation/Back can
+  // otherwise batch away the intermediate search-param effect. A valid
+  // invoice deep link retains the existing renter-tab precedence.
+  const activeTab: BookingTab = hasValidInvoiceLink ? 'my-rentals'
+    : requestedOwnerTab && !searchParams.has('bookingId') ? 'my-tools' : nonOwnerTab;
   const selectBookingTab=(tab:BookingTab)=>{
-    setActiveTab(tab);
+    if(tab!=='my-tools')setNonOwnerTab(tab);
     const next=new URLSearchParams(searchParams);
     if(tab==='my-tools')next.set('tab','my-tools');
     else if(next.get('tab')==='my-tools')next.delete('tab');
@@ -293,7 +289,7 @@ const MyBookingsPageContent = () => {
     if (!raw || deepLinkHandledRef.current) return;
     const id = parseInt(raw, 10);
     if (!Number.isInteger(id) || id < 1) return;
-    setActiveTab('my-rentals');
+    setNonOwnerTab('my-rentals');
     const clearParams = () => {
       const next = new URLSearchParams(searchParams);
       next.delete('bookingId');
