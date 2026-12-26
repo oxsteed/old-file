@@ -19,3 +19,9 @@ Separate normal-protection PRs address findings demonstrated during the visual r
 ## Limits and next decisions
 
 The CSV evidence labels distinguish direct new tests, parent-shared presentation, earlier fixture evidence, and source-only cases. No blanket claim of live end-to-end acceptance of all 346 paths, every account role, every locale, payment or provider integration. Desktop live dashboard selected one customer persona; synthetic role-specific workspaces cover the scoped fixture cases, not every real merchant/admin account. Prioritize the actual user-facing entry points and risks rather than rewriting each compact file to satisfy an arbitrary line threshold. Existing global chrome and restaurant-owner identity are intentionally preserved. Use GitHub PR checks and deployment verification as distinct evidence.
+
+## Integrated acceptance gates
+
+- Core/customer/Non-Food stack: full `build:ci` (1,586 emitted assets), 1,726/1,726 client smoke tests, 38/38 cumulative browser subtests, 100% named interactive-control registry.
+- Combined merchant/Business Hub + customer/merchant support stack: full `build:ci` (1,587 emitted assets), 1,726/1,726 client smoke tests, 20/20 cumulative merchant/support/legacy browser subtests; includes actual mobile and keyboard workflows, gift-card/menu/tax/hosting scope and previous operations fixtures. Registry 4,486/4,486 named. Both integrated builds validate core locale parity, frontend reference gate and TypeScript.
+- All protected server releases retain exact independently verified source commits. An unrelated existing helper profile fixture was strengthened to wait for the committed offline/online DOM instead of asserting immediately after a React state setter; both disappearance and reappearance are asserted. Focused fixture passed with no helper product code change. Required CI reruns remain visible in the PR history; failed checks were not bypassed.
