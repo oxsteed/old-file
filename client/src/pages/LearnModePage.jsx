@@ -50,6 +50,7 @@ import EmptyState from '../components/EmptyState';
 import SectionLoadError from '../components/SectionLoadError';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
+import ResourcesPage from '../components/resources/ResourcesPage';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import api from '../api/axios';
@@ -62,6 +63,7 @@ import './LearnModePage.css';
 const COMPLETIONS_KEY  = 'oxs:learn:completions';
 const APP_BANNER_KEY   = 'oxs:learn:app-banner-dismissed';
 const AFFILIATE_TAG    = 'oxsteed-20';
+const GUIDE_PHOTOS = new Map(['fix-leaky-faucet', 'patch-drywall', 'change-oil'].map(id => [id, `/resources-media/learn-${id}.webp`]));
 
 const fmtCount = (n) => n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(n);
 const amz = (q) => `https://www.amazon.com/s?k=${encodeURIComponent(q)}&tag=${AFFILIATE_TAG}`;
@@ -6571,6 +6573,7 @@ export default function LearnModePage() {
     setSearchParams(trimmed ? { q: trimmed } : {}, { replace: true });
     setExpandedId(null);
     setSuggestOpen(false);
+    requestAnimationFrame(() => listRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }));
   };
 
   // Tapping a suggestion jumps straight to that guide.
@@ -6769,6 +6772,7 @@ export default function LearnModePage() {
         noIndex
       />
 
+      <ResourcesPage className="resources-learn">
       <div className="lrn-page">
 
         {/* ── Mobile app banner (Priority 13) ─────────────────────────────── */}
@@ -6799,8 +6803,8 @@ export default function LearnModePage() {
         <div className={`lrn-hero lrn-hero--${persona}`}>
           <div className="lrn-hero-body">
             <p className="lrn-hero-eyebrow">{t('learn.page.hero.eyebrow')}</p>
-            <h1 className="lrn-hero-title">{t(hero.titleKey)}</h1>
-            <p className="lrn-hero-sub">{t(hero.subKey)}</p>
+            <h1 className="lrn-hero-title company-heading">{persona === 'guest' ? t('nav.learnToDiy') : t(hero.titleKey)}</h1>
+            <p className="lrn-hero-sub company-lead">{t(hero.subKey)}</p>
             <div className="lrn-hero-actions">
               {hero.ctaKey && (
                 hero.href ? (
@@ -6835,7 +6839,74 @@ export default function LearnModePage() {
               )}
             </div>
           </div>
+          <img className="lrn-hero-image company-image" src="/resources-media/learn-faucet.webp" alt="" width="414" height="292" decoding="async" />
         </div>
+
+        {/* ── Search ────────────────────────────────────────────────────────── */}
+        <form className="lrn-search" onSubmit={handleSearch} data-track="ui.97d473d449.6">
+          <Search size={18} className="lrn-search-icon" aria-hidden="true" />
+          <input
+            type="search"
+            className="lrn-search-input"
+            value={query}
+            onChange={(e) => { setQuery(e.target.value); setSuggestOpen(true); setActiveSuggest(-1); }}
+            onFocus={() => setSuggestOpen(true)}
+            onBlur={() => setSuggestOpen(false)}
+            onKeyDown={handleSuggestKeyDown}
+            placeholder={t('learn.page.searchPlaceholder')}
+            aria-label={t('learn.page.searchAriaLabel')}
+            autoComplete="off"
+            role="combobox"
+            aria-expanded={showSuggestions}
+            aria-controls="lrn-suggest-list"
+            aria-activedescendant={
+              showSuggestions && activeSuggest >= 0 && suggestions[activeSuggest]
+                ? `lrn-suggest-opt-${suggestions[activeSuggest].id}`
+                : undefined
+            }
+          />
+          {query && (
+            <button type="button" className="lrn-search-clear" onClick={() => {
+              setQuery(''); setSearchParams({}, { replace: true }); setSuggestOpen(false);
+            }} aria-label="Clear search" data-track="ui.97d473d449.7">
+              <X size={16} />
+            </button>
+          )}
+          <button type="submit" className="company-button company-button--primary lrn-search-submit" data-track="ui.97d473d449.175">{t('common.search')}</button>
+          {showSuggestions && (
+            <ul className="lrn-suggest" id="lrn-suggest-list" role="listbox">
+              {suggestions.map((guide, idx) => {
+                const cat = categoryMap[guide.category];
+                return (
+                  <li
+                    key={guide.id}
+                    id={`lrn-suggest-opt-${guide.id}`}
+                    role="option"
+                    aria-selected={activeSuggest === idx}
+                  >
+                    <button
+                      type="button"
+                      className="lrn-suggest-item"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => selectSuggestion(guide)} data-track="ui.97d473d449.8"
+                    >
+                      <span className="lrn-suggest-thumb" style={{ background: guide.gradient }} aria-hidden="true">
+                        {cat && <cat.Icon size={16} style={{ color: cat.color }} />}
+                      </span>
+                      <span className="lrn-suggest-text">
+                        <strong>{guide.title}</strong>
+                        <span className="lrn-suggest-meta">
+                          {cat ? t(cat.tKey) : null} · {t(`learn.page.difficulty.${guide.difficulty}`, { defaultValue: guide.difficulty })} · {guide.minutes} min
+                        </span>
+                      </span>
+                      <Search size={14} className="lrn-suggest-go" aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </form>
 
         {/* ── Ladder strip (below the hero) ─────────────────────────────────── */}
         <div className="lrn-ladder" aria-label="How learning works">
@@ -6879,70 +6950,28 @@ export default function LearnModePage() {
         {sectionErrors.productLinks && (
           <div className="mb-3"><SectionLoadError compact onRetry={loadProductLinks} /></div>
         )}
-        {/* ── Search ────────────────────────────────────────────────────────── */}
-        <form className="lrn-search" onSubmit={handleSearch} data-track="ui.97d473d449.6">
-          <Search size={18} className="lrn-search-icon" aria-hidden="true" />
-          <input
-            type="search"
-            className="lrn-search-input"
-            value={query}
-            onChange={(e) => { setQuery(e.target.value); setSuggestOpen(true); setActiveSuggest(-1); }}
-            onFocus={() => setSuggestOpen(true)}
-            onBlur={() => setSuggestOpen(false)}
-            onKeyDown={handleSuggestKeyDown}
-            placeholder={t('learn.page.searchPlaceholder')}
-            aria-label={t('learn.page.searchAriaLabel')}
-            autoComplete="off"
-            role="combobox"
-            aria-expanded={showSuggestions}
-            aria-controls="lrn-suggest-list"
-            aria-activedescendant={
-              showSuggestions && activeSuggest >= 0 && suggestions[activeSuggest]
-                ? `lrn-suggest-opt-${suggestions[activeSuggest].id}`
-                : undefined
-            }
-          />
-          {query && (
-            <button type="button" className="lrn-search-clear" onClick={() => {
-              setQuery(''); setSearchParams({}, { replace: true }); setSuggestOpen(false);
-            }} aria-label="Clear search" data-track="ui.97d473d449.7">
-              <X size={16} />
-            </button>
-          )}
-          {showSuggestions && (
-            <ul className="lrn-suggest" id="lrn-suggest-list" role="listbox">
-              {suggestions.map((guide, idx) => {
-                const cat = categoryMap[guide.category];
-                return (
-                  <li
-                    key={guide.id}
-                    id={`lrn-suggest-opt-${guide.id}`}
-                    role="option"
-                    aria-selected={activeSuggest === idx}
-                  >
-                    <button
-                      type="button"
-                      className="lrn-suggest-item"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => selectSuggestion(guide)} data-track="ui.97d473d449.8"
-                    >
-                      <span className="lrn-suggest-thumb" style={{ background: guide.gradient }} aria-hidden="true">
-                        {cat && <cat.Icon size={16} style={{ color: cat.color }} />}
-                      </span>
-                      <span className="lrn-suggest-text">
-                        <strong>{guide.title}</strong>
-                        <span className="lrn-suggest-meta">
-                          {cat ? t(cat.tKey) : null} · {t(`learn.page.difficulty.${guide.difficulty}`, { defaultValue: guide.difficulty })} · {guide.minutes} min
-                        </span>
-                      </span>
-                      <Search size={14} className="lrn-suggest-go" aria-hidden="true" />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </form>
+        {/* ── Category grid ─────────────────────────────────────────────────── */}
+        <section className="lrn-section">
+          <h2 className="lrn-section-label">{t('learn.page.browseByCategory')}</h2>
+          <div className="lrn-categories">
+            {CATEGORIES.map(({ id, tKey, color, Icon }) => {
+              const isActive = activeCategory === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  className={`lrn-cat-btn${isActive ? ' is-active' : ''}`}
+                  style={{ '--cat-color': color }}
+                  onClick={() => handleCategoryClick(id)}
+                  aria-pressed={isActive} data-track="ui.97d473d449.10"
+                >
+                  <span className="lrn-cat-icon" aria-hidden="true">{Icon && <Icon size={19} />}</span>
+                  <span>{t(tKey)}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
 
         {/* ── Featured guides ───────────────────────────────────────────────── */}
         {showFeatured && (
@@ -6969,7 +6998,7 @@ export default function LearnModePage() {
                   >
                     {done && <CheckCircle size={18} className="lrn-featured-check" aria-label="Completed" />}
                     <span className="lrn-featured-thumb" style={{ background: guide.gradient }} aria-hidden="true">
-                      {cat && <cat.Icon size={28} aria-hidden="true" />}
+                      {GUIDE_PHOTOS.has(guide.id) ? <img className="lrn-guide-photo" src={GUIDE_PHOTOS.get(guide.id)} alt="" loading="lazy" decoding="async" /> : cat && <cat.Icon size={28} aria-hidden="true" />}
                     </span>
                     <span className="lrn-featured-body">
                     <span className="lrn-featured-cat" style={{ color: cat?.color }}>
@@ -6998,29 +7027,6 @@ export default function LearnModePage() {
             </div>
           </section>
         )}
-
-        {/* ── Category grid ─────────────────────────────────────────────────── */}
-        <section className="lrn-section">
-          <h2 className="lrn-section-label">{t('learn.page.browseByCategory')}</h2>
-          <div className="lrn-categories">
-            {CATEGORIES.map(({ id, tKey, color }) => {
-              const isActive = activeCategory === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  className={`lrn-cat-btn${isActive ? ' is-active' : ''}`}
-                  style={{ '--cat-color': color }}
-                  onClick={() => handleCategoryClick(id)}
-                  aria-pressed={isActive} data-track="ui.97d473d449.10"
-                >
-                  <span className="lrn-cat-dot" aria-hidden="true" />
-                  <span>{t(tKey)}</span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
 
         {/* ── Guide list ────────────────────────────────────────────────────── */}
         <section className="lrn-section" ref={listRef}>
@@ -7082,7 +7088,7 @@ export default function LearnModePage() {
                     <div className="lrn-grid-thumb" style={{ background: guide.gradient }}>
                       {done && <span className="lrn-grid-done-badge" aria-label="Completed"><CheckCircle size={16} /></span>}
                       {guide.video_url && <span className="lrn-grid-video-badge" aria-label="Has video"><PlayCircle size={16} /></span>}
-                      <span className="lrn-grid-cat-icon" style={{ color: cat?.color }}>{cat && <cat.Icon size={22} aria-hidden="true" />}</span>
+                      {GUIDE_PHOTOS.has(guide.id) ? <img className="lrn-guide-photo" src={GUIDE_PHOTOS.get(guide.id)} alt="" loading="lazy" decoding="async" /> : <span className="lrn-grid-cat-icon" style={{ color: cat?.color }}>{cat && <cat.Icon size={22} aria-hidden="true" />}</span>}
                     </div>
                     <div className="lrn-grid-body">
                       <span className="lrn-grid-cat-label" style={{ color: cat?.color }}>{cat ? t(cat.tKey) : null}</span>
@@ -10870,6 +10876,13 @@ export default function LearnModePage() {
             </button>
           )}
         </div>
+        {!user && (
+          <div className="lrn-side-card">
+            <h3 className="lrn-side-title">{t('learn.page.myLearning')}</h3>
+            <p className="lrn-side-hint">{t('learn.page.myLearningSubtitle')}</p>
+            <Link to="/login?next=%2Flearn" className="company-button company-button--primary lrn-side-cta">{t('nav.signIn')}</Link>
+          </div>
+        )}
         {/* ── Turn skills into income ─────────────────────────────────── */}
         <div className="lrn-side-card">
           <h3 className="lrn-side-title">{t('learn.page.incomeCardTitle')}</h3>
@@ -10894,6 +10907,7 @@ export default function LearnModePage() {
         </div>
 
       </div>
+      </ResourcesPage>
       {/* ── XP toast ──────────────────────────────────────────────────────── */}
       {voteError && (
         <div className="lrn-xp-toast is-error" role="alert">

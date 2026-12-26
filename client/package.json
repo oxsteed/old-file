@@ -68,6 +68,7 @@
     "test:footer-navigation-browser": "node --test scripts/footerNavigation.browser-check.cjs",
     "test:footer-pages-browser": "node --test scripts/footerPagesAudit.browser-check.cjs",
     "test:company-pages-browser": "node --test scripts/companyPages.browser-check.cjs",
+    "test:resources-pages-browser": "node --test scripts/resourcesPages.browser-check.cjs",
     "test:navbar-navigation": "node --test scripts/navbarNavigation.test.mjs scripts/adaptiveNavbar.test.mjs scripts/impersonationBannerOffset.test.mjs scripts/accountMenu.test.mjs scripts/personaActions.test.mjs",
     "test:invest": "node --test scripts/investPages.test.mjs scripts/navbarNavigation.test.mjs src/utils/invest.test.mjs",
     "test:lender": "node --test src/utils/lender.test.mjs",

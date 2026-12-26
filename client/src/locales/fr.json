@@ -1,4 +1,8 @@
 {
+    "resourcesRedesign": {
+      "trust": "Confiance et vérification",
+      "community": "Communauté"
+    },
   "writingAssistant": {"open": "Écriture", "title": "Assistant d'écriture", "close": "Fermer l'assistant d'écriture", "privacy": "Vérifiez gratuitement l'orthographe, la grammaire, la ponctuation et les majuscules. Votre texte n'est vérifié que lorsque vous le demandez, n'est jamais conservé et ne sert jamais à entraîner quoi que ce soit. Activez-le pour commencer.", "privacyShort": "Le texte n'est jamais conservé ni utilisé pour l'entraînement.", "enable": "Activer l'aide à l'écriture", "turnOff": "Désactiver", "empty": "Écrivez d'abord quelque chose, puis vérifiez-le ici.", "checking": "Vérification de votre texte", "working": "En cours", "noIssues": "Aucun problème trouvé. Beau texte.", "apply": "Corriger", "applyAll": "Tout corriger", "rewrite": "Réécrire", "clarity": "Rendre plus clair", "tone": "Ton", "applyTone": "Changer le ton", "translateTo": "Traduire en", "translate": "Traduire", "useThis": "Utiliser ceci", "dismiss": "Ignorer", "error": "L'aide à l'écriture n'a pas pu terminer. Veuillez réessayer.", "styleGuide": "Guide de style", "styleGuideHint": "Un terme par ligne : mot à éviter = mot à utiliser. Appliqué à chaque vérification.", "styleGuidePlaceholder": "pas cher = abordable", "saveGuide": "Enregistrer le guide de style", "styleGuidePro": "Les guides de style avec vos termes préférés font partie de Pro et des comptes entreprise. La vérification de base reste gratuite.", "issues": {"spelling": "Orthographe : {{original}} devrait être {{suggestion}}", "grammar": "Grammaire : {{original}} devrait être {{suggestion}}", "punctuation": "Ponctuation : corrigez {{original}}", "capitalization": "Majuscules : {{original}} devrait être {{suggestion}}", "repeatedWord": "Mot répété : {{original}}", "styleGuide": "Guide de style : utilisez {{suggestion}} au lieu de {{original}}"}, "tones": {"friendly": "Amical", "professional": "Professionnel", "concise": "Concis", "confident": "Assuré", "warm": "Chaleureux"}, "locales": {"en": "Anglais", "es": "Espagnol", "fr": "Français", "ht": "Créole haïtien", "ar": "Arabe"}, "surfaces": {"messages": "Messages", "listings": "Annonces", "menus": "Menus", "support": "Assistance", "learn": "Apprendre", "profiles": "Profils", "jobs": "Emplois", "other": "Autre"}, "actions": {"check": "Vérification", "rewrite": "Réécriture", "tone": "Ton", "clarity": "Clarté", "translate": "Traduction"}},
   "adminWritingAssistant": {"title": "Assistant d'écriture", "subtitle": "Vérification de base gratuite en cinq langues, avec réécriture, ton, clarté et traduction Ollama uniquement lorsque le serveur du modèle est sain.", "enabled": "L'assistant est activé", "disabled": "L'assistant est désactivé", "turnOn": "Activer", "turnOff": "Désactiver", "aiAvailable": "Actions d'écriture Ollama disponibles", "aiUnavailable": "Actions d'écriture Ollama masquées (serveur du modèle non vérifié)", "window": "30 derniers jours", "events": "Utilisations", "users": "Personnes", "issues": "Problèmes trouvés", "optedIn": "Consentements", "styleGuides": "Guides de style", "bySurface": "Par surface", "byAction": "Par action", "byLocale": "Par langue", "privacyNote": "Comptages uniquement. Le texte vérifié et réécrit n'est jamais conservé, il n'y a donc aucun texte d'utilisateur à examiner ici.", "loadError": "Les données de l'assistant d'écriture n'ont pas pu se charger.", "updated": "Réglage de l'assistant d'écriture enregistré.", "none": "Aucune utilisation pour l'instant."},
   "franchiseApplicantDashboard": {"title": "État de la demande", "territory": "Territoire"},
@@ -156,9 +160,37 @@
     "browseFood": "Parcourir toute la cuisine"
   },
   "community": {
+    "resources": {
+      "aboutBody": "Ces ressources vous orientent vers les fonctionnalités déjà disponibles sur OxSteed. Il n’existe pas de fil ni de tableau communautaire séparé auquel vous inscrire.",
+      "aboutTitle": "Participez à votre communauté",
+      "reportBody": "Prévenez-nous si une situation nécessite notre attention.",
+      "reportTitle": "Signaler un problème",
+      "respectBody": "Les règles de notre communauté.",
+      "respectTitle": "Respect",
+      "privacyBody": "Comment nous traitons vos informations.",
+      "privacyTitle": "Confidentialité",
+      "welcomeTitle": "Gardons notre communauté accueillante.",
+      "storiesCta": "Lire le blog",
+      "storiesBody": "Des exemples réels et des conseils utiles de personnes qui travaillent dans leur communauté.",
+      "storiesTitle": "Histoires locales",
+      "learnCta": "Explorer les guides de bricolage",
+      "learnBody": "Développez des compétences pratiques à l’aide de guides clairs, étape par étape, pour des travaux concrets.",
+      "learnTitle": "Apprenez une compétence",
+      "careersCta": "Parcourir les offres",
+      "careersBody": "Découvrez les offres d’emploi et les façons de vous impliquer auprès des entreprises de votre région.",
+      "careersTitle": "Trouvez des occasions locales",
+      "offerBody": "Publiez vos besoins, des projets ponctuels à l’aide régulière.",
+      "offerTitle": "Proposez ou demandez de l’aide",
+      "helpersCta": "Parcourir les prestataires",
+      "helpersBody": "Contactez des prestataires locaux pour les travaux du quotidien dans votre logement, votre propriété ou votre entreprise.",
+      "helpersTitle": "Trouvez de l’aide près de chez vous",
+      "lead": "Découvrez les personnes, les occasions et les histoires qui font vivre votre quartier.",
+      "headline": "Connectez-vous à votre communauté.",
+      "kicker": "Ressources locales"
+    },
     "kicker": "Voisins",
-    "metaTitle": "Tableau communautaire | OxSteed",
-    "metaDesc": "Recommandations, entraide, emploi et actualités locales sur OxSteed.",
+    "metaTitle": "Communauté | OxSteed",
+    "metaDesc": "Découvrez les prestataires locaux, emplois, compétences, histoires de quartier et règles de la communauté sur OxSteed.",
     "title": "Tableau communautaire",
     "lead": "Le tableau communautaire est l’endroit où les voisins s’entraident : recommandations, aide proposée, offres d’emploi et actualités locales. Participer, c’est utiliser les fonctions d’OxSteed, liées ci-dessous.",
     "sections": {
@@ -21025,6 +21057,11 @@
   },
   "howOxsteedWorks": {
     "experience": {
+      "redesign": {
+        "guidesTitle": "Explorez les guides d’utilisation.",
+        "lead": "Choisissez comment vous utilisez OxSteed et suivez les étapes du début à la fin.",
+        "kicker": "Un guide pratique"
+      },
       "metaTitle": "Comment fonctionne OxSteed - Votre prochaine étape, clairement",
       "metaDescription": "Découvrez le parcours actuel d’OxSteed pour les clients, helpers et entreprises, puis passez à l’action.",
       "kicker": "Comment fonctionne OxSteed",
@@ -39680,6 +39717,7 @@
       "yes": "Oui"
     },
     "mk": {
+      "resourcesKicker": "Ressources de carrière",
       "common": {
         "save": "Enregistrer",
         "edit": "Modifier"
@@ -40248,6 +40286,15 @@
         "reply": "Répondre"
       },
       "salaries": {
+        "locationHint": "Utilisé pour le lien vers les postes ouverts, pas pour le calcul des salaires.",
+        "findInsightsBody": "Recherchez un intitulé de poste et choisissez une devise ou un pays pour voir les données disponibles.",
+        "findInsights": "Consultez les données salariales",
+        "aggregation": "Comment les déclarations sont utilisées",
+        "workerReports": "Déclarations salariales anonymes",
+        "postedRangesBody": "Fourchettes des offres OxSteed qui indiquent la rémunération.",
+        "postedRanges": "Fourchettes salariales publiées",
+        "howInsightsWork": "Comment fonctionnent les données salariales",
+        "insightTitle": "Découvrez combien le travail rapporte.",
         "metaTitle": "Salaires par poste",
         "metaDesc": "Découvrez ce que paient les emplois, d’après les fourchettes publiées et des déclarations anonymes.",
         "title": "Salaires",
@@ -57887,16 +57934,24 @@
     "wrongBody2": "Pour les litiges d’argent, l’accord de travail signé est la première étape : déposez une réclamation de garantie sur l’accord, et le support pourra aider si ce n’est pas résolu."
   },
   "trust": {
-    "metaTitle": "Confiance et sécurité | OxSteed",
+    "safetySummary": "Obtenez des conseils pratiques pour recruter, travailler avec d’autres personnes et rester en sécurité sur OxSteed.",
+    "safetyPrompt": "Besoin de conseils de sécurité ?",
+    "workLabel": "Avis et travaux terminés",
+    "identityLabel": "Vérification de l’identité",
+    "knowWhatTitle": "Sachez quoi vérifier",
+    "guestStatus": "Connectez-vous pour voir votre statut",
+    "redesignLead": "Comprenez ce que signifie la vérification, ce que vous pouvez contrôler et où trouver de l’aide.",
+    "headline": "La confiance se mérite, elle ne se décrète pas.",
+    "metaTitle": "Confiance et vérification | OxSteed",
     "metaDesc": "Comment OxSteed vérifie l’identité, contrôle les antécédents et rend l’embauche digne de confiance.",
-    "title": "Confiance et sécurité",
+    "title": "Confiance et vérification",
     "lead": "La confiance se gagne, elle ne se déclare pas. Voici comment OxSteed vérifie qui sont les gens, montre de vrais parcours et traite les problèmes.",
-    "yourStatusTitle": "Votre vérification",
+    "yourStatusTitle": "Votre statut de vérification",
     "yourStatusBody": "Voici votre état de vérification actuel sur OxSteed. Les vérifications d’identité et d’antécédents se gèrent depuis vos pages d’abonnement et de paramètres.",
     "verifiedBadge": "Identité vérifiée",
     "notVerifiedBadge": "Identité non vérifiée",
     "backgroundPassed": "Vérification des antécédents réussie",
-    "backgroundNotPassed": "Vérification des antécédents non réussie",
+    "backgroundNotPassed": "Aucune vérification des antécédents réussie enregistrée",
     "upgradeCta": "Voir Pro et la vérification",
     "pillarIdentityTitle": "Identité vérifiée",
     "pillarIdentityBody": "Les helpers peuvent compléter une vérification d’identité Didit, et les membres Pro affichent un badge vérifié sur leur profil.",

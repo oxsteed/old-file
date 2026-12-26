@@ -2,15 +2,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
+import { BarChart3, Layers, ShieldCheck, Users, Search } from 'lucide-react';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
+import ResourcesPage from '../components/resources/ResourcesPage';
 import { SuggestDropdown } from '../components/SuggestDropdown';
 import { useAuth } from '../context/AuthContext';
 import { ALL_COUNTRIES, COUNTRY_CODES_SORTED, getCountryCurrency, getCountryName } from '../lib/countries';
 import { getSalaryInsights, listCareerEmployers, listPublicCareerOpenings, submitEmployerSalary } from '../api/careers';
 import { PAY_PERIODS } from '../features/careers/careersModel';
-import { Empty, Field, Loading, Notice, useCareerErrors } from '../components/careers/ui';
+import { Field, Loading, Notice, useCareerErrors } from '../components/careers/ui';
 import '../styles/CareerSystem.css';
+import '../styles/ResourceCareers.css';
 
 const KEYS = ['p10', 'p25', 'median', 'p75', 'p90'];
 
@@ -136,58 +139,110 @@ export default function CareerSalariesPage() {
   return (
     <PageShell>
       <PageMeta title={t('careers.mk.salaries.metaTitle')} description={t('careers.mk.salaries.metaDesc')} />
-      <div className="ox-careers">
-        <Link className="ox-careers-btn" to="/careers">{t('careers.back')}</Link>
-        <h1>{t('careers.mk.salaries.title')}</h1>
-        <p className="ox-careers-lead">{t('careers.mk.salaries.lead')}</p>
-        <form className="ox-careers-panel" role="search" onSubmit={run} data-track="ui.596a1c2005.1">
-          <div className="ox-careers-salary-row">
-            <Field label={t('careers.mk.salaries.jobTitle')} htmlFor="sal-title"><input id="sal-title" maxLength={120} value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} /></Field>
-            <Field label={t('careers.mk.salaries.country')} htmlFor="sal-country">
-              <SuggestDropdown
-                id="sal-country"
-                inputId="sal-country"
-                items={countryItems}
-                value={countryQuery}
-                onQueryChange={onCountryQuery}
-                onSelect={onCountrySelect}
-                placeholder={t('careers.mk.salaries.countryPlaceholder')}
-                ariaLabel={t('careers.mk.salaries.country')}
-              />
-            </Field>
-            <Field label={t('careers.mk.salaries.region')} htmlFor="sal-region"><input id="sal-region" maxLength={80} value={form.region} onChange={(e) => setForm((f) => ({ ...f, region: e.target.value }))} /></Field>
-            <Field label={t('careers.mk.salaries.location')} htmlFor="sal-location"><input id="sal-location" maxLength={120} value={form.location} placeholder={t('careers.mk.salaries.locationPlaceholder')} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} /></Field>
-            <Field label={t('careers.mk.salaries.currency')} htmlFor="sal-cur"><input id="sal-cur" maxLength={3} dir="ltr" placeholder={t('careers.mk.salaries.currencyPlaceholder')} value={form.currency} onChange={(e) => { setFormError(null); setForm((f) => ({ ...f, currency: e.target.value.toUpperCase() })); }} /></Field>
-            <button type="submit" className="ox-careers-btn primary" disabled={form.title.trim().length < 2} data-track="ui.596a1c2005.2">{t('careers.mk.salaries.show')}</button>
-          </div>
-        </form>
-        {formError ? <Notice tone="error">{formError}</Notice> : null}
-        {/* D-1716: methodology directly under the form, not the page bottom. */}
-        <Notice>{t('careers.mk.salaries.method')}</Notice>
-        {state.loading ? <Loading /> : null}
-        {state.error ? <Notice tone="error">{errorText(state.error)}</Notice> : null}
-        {d && !d.available ? <Empty>{t('careers.mk.salaries.notEnough', { count: d.sample })}</Empty> : null}
-        {d?.available ? (
-          <section className="ox-careers-section">
-            <h2>{t('careers.mk.salaries.resultTitle', { title: d.title })}</h2>
-            <table className="ox-careers-table">
-              <thead><tr><th scope="col">{t('careers.mk.salaries.percentile')}</th><th scope="col">{t('careers.period.hourly')}</th><th scope="col">{t('careers.period.yearly')}</th></tr></thead>
-              <tbody>
-                {KEYS.map((k) => (
-                  <tr key={k}><th scope="row">{t(`careers.mk.salaries.p.${k}`)}</th><td>{money(d.percentiles[k].hourly, d.currency_code)}</td><td>{money(d.percentiles[k].yearly, d.currency_code)}</td></tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="ox-careers-subtle">{t('careers.mk.salaries.basis', { count: d.sample, postings: d.from_postings, reports: d.from_reports })}</p>
-            {jobsSearch ? (
-              <div className="ox-careers-actions">
-                <Link className="ox-careers-btn primary" to={`/careers${jobsSearch}`}>{t('careers.mk.salaries.viewJobs', { count: state.jobsTotal })}</Link>
+      <ResourcesPage className="resource-careers resource-pay">
+        <header className="company-title-block resource-pay-heading">
+          <p className="resource-career-kicker">{t('careers.mk.resourcesKicker')}</p>
+          <h1 className="company-heading">{t('careers.mk.salaries.insightTitle')}</h1>
+          <p className="company-lead">{t('careers.mk.salaries.lead')}</p>
+        </header>
+
+        <div className="ox-careers resource-pay-layout">
+          <div className="company-surface resource-pay-search">
+            <form role="search" onSubmit={run} data-track="ui.596a1c2005.1">
+              <div className="resource-pay-fields">
+                <div className="resource-pay-title">
+                  <Field label={t('careers.mk.salaries.jobTitle')} htmlFor="sal-title">
+                    <div className="resource-pay-title-control">
+                      <Search size={20} aria-hidden="true" />
+                      <input id="sal-title" maxLength={120} placeholder={t('careers.mk.salaries.jobTitle')} value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} />
+                    </div>
+                  </Field>
+                </div>
+                <div className="resource-pay-country">
+                  <Field label={t('careers.mk.salaries.country')} htmlFor="sal-country">
+                    <SuggestDropdown
+                      id="sal-country"
+                      inputId="sal-country"
+                      items={countryItems}
+                      value={countryQuery}
+                      onQueryChange={onCountryQuery}
+                      onSelect={onCountrySelect}
+                      placeholder={t('careers.mk.salaries.countryPlaceholder')}
+                      ariaLabel={t('careers.mk.salaries.country')}
+                    />
+                  </Field>
+                </div>
+                <Field label={t('careers.mk.salaries.region')} htmlFor="sal-region"><input id="sal-region" maxLength={80} value={form.region} onChange={(e) => setForm((f) => ({ ...f, region: e.target.value }))} /></Field>
+                <Field label={t('careers.mk.salaries.location')} htmlFor="sal-location">
+                  <input id="sal-location" maxLength={120} value={form.location} placeholder={t('careers.mk.salaries.locationPlaceholder')} aria-describedby="salary-location-hint" onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} />
+                  <small id="salary-location-hint" className="resource-pay-hint">{t('careers.mk.salaries.locationHint')}</small>
+                </Field>
+                <Field label={t('careers.mk.salaries.currency')} htmlFor="sal-cur"><input id="sal-cur" maxLength={3} dir="ltr" placeholder={t('careers.mk.salaries.currencyPlaceholder')} value={form.currency} onChange={(e) => { setFormError(null); setForm((f) => ({ ...f, currency: e.target.value.toUpperCase() })); }} /></Field>
               </div>
-            ) : null}
-          </section>
-        ) : null}
-        <AddPayReport lookupTitle={form.title.trim()} lookupCurrency={form.currency.trim().toUpperCase()} />
-      </div>
+              <div className="company-actions">
+                <button type="submit" className="company-button company-button--primary" disabled={form.title.trim().length < 2} data-track="ui.596a1c2005.2">{t('careers.mk.salaries.show')}</button>
+              </div>
+            </form>
+            {formError ? <Notice tone="error">{formError}</Notice> : null}
+            <div className="resource-pay-results" aria-live="polite" aria-busy={state.loading}>
+              {state.loading ? <Loading /> : null}
+              {state.error ? <Notice tone="error">{errorText(state.error)}</Notice> : null}
+              {!state.loading && !state.error && !d ? (
+                <div className="company-empty resource-pay-empty">
+                  <BarChart3 className="company-accent-icon" size={60} strokeWidth={1.45} aria-hidden="true" />
+                  <h2 className="company-section-title">{t('careers.mk.salaries.findInsights')}</h2>
+                  <p className="company-copy">{t('careers.mk.salaries.findInsightsBody')}</p>
+                </div>
+              ) : null}
+              {d && !d.available ? (
+                <div className="company-empty resource-pay-empty">
+                  <BarChart3 className="company-accent-icon" size={54} strokeWidth={1.45} aria-hidden="true" />
+                  <p className="company-copy">{t('careers.mk.salaries.notEnough', { count: d.sample })}</p>
+                </div>
+              ) : null}
+              {d?.available ? (
+                <section className="ox-careers-section resource-pay-data">
+                  <h2 className="company-section-title">{t('careers.mk.salaries.resultTitle', { title: d.title })}</h2>
+                  <div className="resource-pay-table">
+                    <table className="ox-careers-table">
+                      <thead><tr><th scope="col">{t('careers.mk.salaries.percentile')}</th><th scope="col">{t('careers.period.hourly')}</th><th scope="col">{t('careers.period.yearly')}</th></tr></thead>
+                      <tbody>
+                        {KEYS.map((k) => (
+                          <tr key={k}><th scope="row">{t(`careers.mk.salaries.p.${k}`)}</th><td>{money(d.percentiles[k].hourly, d.currency_code)}</td><td>{money(d.percentiles[k].yearly, d.currency_code)}</td></tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="ox-careers-subtle">{t('careers.mk.salaries.basis', { count: d.sample, postings: d.from_postings, reports: d.from_reports })}</p>
+                  {jobsSearch ? (
+                    <div className="company-actions">
+                      <Link className="company-button company-button--primary" to={`/careers${jobsSearch}`}>{t('careers.mk.salaries.viewJobs', { count: state.jobsTotal })}</Link>
+                    </div>
+                  ) : null}
+                </section>
+              ) : null}
+            </div>
+          </div>
+          <aside className="company-surface resource-pay-method" aria-labelledby="salary-method-heading">
+            <h2 id="salary-method-heading" className="company-section-title">{t('careers.mk.salaries.howInsightsWork')}</h2>
+            <ul className="resource-pay-method-list">
+              <li className="company-pair">
+                <Layers className="company-accent-icon" size={30} aria-hidden="true" />
+                <div><h3 className="company-card-title">{t('careers.mk.salaries.postedRanges')}</h3><p className="company-copy">{t('careers.mk.salaries.postedRangesBody')}</p></div>
+              </li>
+              <li className="company-pair">
+                <Users className="company-accent-icon" size={30} aria-hidden="true" />
+                <div><h3 className="company-card-title">{t('careers.mk.salaries.workerReports')}</h3><p className="company-copy">{t('careers.mk.salaries.shareHint')}</p></div>
+              </li>
+              <li className="company-pair">
+                <ShieldCheck className="company-accent-icon" size={30} aria-hidden="true" />
+                <div><h3 className="company-card-title">{t('careers.mk.salaries.aggregation')}</h3><p className="company-copy">{t('careers.mk.salaries.method')}</p></div>
+              </li>
+            </ul>
+            <AddPayReport lookupTitle={form.title.trim()} lookupCurrency={form.currency.trim().toUpperCase()} />
+          </aside>
+        </div>
+      </ResourcesPage>
     </PageShell>
   );
 }
@@ -254,16 +309,15 @@ function AddPayReport({ lookupTitle, lookupCurrency }) {
   };
 
   return (
-    <section className="ox-careers-section">
-      <div className="ox-careers-actions">
-        <button type="button" className="ox-careers-btn" onClick={toggle} data-track="ui.596a1c2005.3">{t('careers.mk.salaries.addPay')}</button>
-      </div>
+    <section className="resource-pay-report">
+      <button type="button" className="company-button company-button--primary resource-pay-report-toggle" onClick={toggle} aria-expanded={open} aria-controls={open ? 'salary-report-panel' : undefined} data-track="ui.596a1c2005.3">{t('careers.mk.salaries.addPay')}</button>
+      {!user && !open ? <p className="company-copy resource-pay-report-guest">{t('careers.mk.salaries.signInToShare')}</p> : null}
       {open ? (
-        <form className="ox-careers-panel" onSubmit={submit} data-track="ui.596a1c2005.4">
+        <form id="salary-report-panel" className="resource-pay-report-form" onSubmit={submit} data-track="ui.596a1c2005.4">
           <h3>{t('careers.mk.salaries.share')}</h3>
           <p className="ox-careers-subtle">{t('careers.mk.salaries.shareHint')}</p>
           {!user ? (
-            <p><Link className="ox-careers-btn" to={`/login?next=${encodeURIComponent('/careers/salaries')}`}>{t('careers.mk.salaries.signInToShare')}</Link></p>
+            <p><Link className="company-button" to={`/login?next=${encodeURIComponent('/careers/salaries')}`}>{t('careers.mk.salaries.signInToShare')}</Link></p>
           ) : (
             <>
               <div className="ox-careers-form-grid">
@@ -285,7 +339,7 @@ function AddPayReport({ lookupTitle, lookupCurrency }) {
                 <Field label={t('careers.mk.search.payPeriod')} htmlFor="sr-period"><select id="sr-period" value={f.pay_period} onChange={(e) => setF((x) => ({ ...x, pay_period: e.target.value }))}>{PAY_PERIODS.map((p) => <option key={p} value={p}>{t(`careers.period.${p}`)}</option>)}</select></Field>
                 <Field label={t('careers.mk.salaries.currency')} htmlFor="sr-cur" error={errors.currency_code}><input id="sr-cur" maxLength={3} dir="ltr" placeholder={t('careers.mk.salaries.currencyPlaceholder')} value={f.currency_code} onChange={(e) => setF((x) => ({ ...x, currency_code: e.target.value.toUpperCase() }))} /></Field>
               </div>
-              <button type="submit" className="ox-careers-btn primary" data-track="ui.596a1c2005.5">{t('careers.mk.salaries.submit')}</button>
+              <button type="submit" className="company-button company-button--primary" data-track="ui.596a1c2005.5">{t('careers.mk.salaries.submit')}</button>
             </>
           )}
         </form>
