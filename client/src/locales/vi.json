@@ -55603,5 +55603,97 @@
       "subtitle": "Chuyển nhượng các doanh nghiệp có tài khoản thanh toán. Chủ sở hữu mới đã chấp nhận; quyết định của quản trị viên sẽ hoàn tất hoặc dừng việc chuyển nhượng.",
       "title": "Chuyển quyền sở hữu"
     }
+  },
+  "affiliateQueues": {
+    "title": "Hàng đợi liên kết",
+    "subtitle": "Yêu cầu chỉnh sửa, tranh chấp sao kê và các vấn đề nâng cấp của nhà cung cấp ở cùng một nơi. Quyết định sẽ thông báo cho người yêu cầu.",
+    "empty": "Không có gì ở đây.",
+    "loadFailed": "Không thể tải hàng đợi.",
+    "actionFailed": "Thao tác thất bại.",
+    "decidedNotice": "Đã ghi lại quyết định và thông báo cho người yêu cầu.",
+    "resolvedNotice": "Đã giải quyết và thông báo cho người đưa ra.",
+    "notePlaceholder": "Ghi chú quyết định (không bắt buộc, tối đa 500 ký tự)",
+    "approve": "Phê duyệt",
+    "decline": "Từ chối",
+    "resolve": "Giải quyết",
+    "release": "Giải phóng",
+    "void": "Hủy bỏ",
+    "noteRequired": "Cần có ghi chú quyết định để giải phóng hoặc hủy bỏ hoa hồng đang bị giữ.",
+    "confirmTitle": "Xác nhận quyết định",
+    "confirmBody": "Ghi lại quyết định này?",
+    "tab": {
+      "corrections": "Chỉnh sửa",
+      "disputes": "Tranh chấp",
+      "escalations": "Nâng cấp",
+      "held": "Hoa hồng bị giữ"
+    },
+    "filter": {
+      "all": "Tất cả"
+    },
+    "status": {
+      "pending": "Đang chờ",
+      "open": "Đang mở",
+      "approved": "Đã phê duyệt",
+      "declined": "Đã từ chối",
+      "resolved": "Đã giải quyết",
+      "disputed": "Đang giữ để xem xét",
+      "released": "Đã giải phóng",
+      "voided": "Đã hủy bỏ"
+    },
+    "field": {
+      "referred": "Được giới thiệu",
+      "action": "Thao tác",
+      "reason": "Lý do",
+      "payout": "Thanh toán",
+      "order": "Đơn hàng",
+      "raisedBy": "Người đưa ra",
+      "commission": "Hoa hồng",
+      "partner": "Đối tác"
+    },
+    "action": {
+      "reverse": "Đảo ngược",
+      "reassign": "Phân công lại"
+    }
+  },
+  "businessRoleTemplates": {
+    "title": "Mẫu vai trò nhóm",
+    "help": "Lưu các vai trò doanh nghiệp và ghi đè quyền có thể tái sử dụng. Chỉ chủ doanh nghiệp mới có thể áp dụng mẫu. Việc phân công địa điểm vẫn tách riêng.",
+    "edit": "Trình chỉnh sửa mẫu",
+    "select": "Mẫu đã lưu",
+    "new": "Mẫu mới",
+    "name": "Tên mẫu",
+    "role": "Vai trò doanh nghiệp cơ sở",
+    "permissions": "Ghi đè quyền",
+    "codes": "Mã quyền xác định chính xác các điều khiển mà máy chủ sử dụng. Tùy chọn kế thừa sẽ dùng các mặc định của vai trò đã chọn.",
+    "default": "Kế thừa mặc định của vai trò",
+    "allow": "Cho phép",
+    "deny": "Từ chối",
+    "create": "Lưu thành mẫu mới",
+    "update": "Cập nhật mẫu đã chọn",
+    "delete": "Xóa mẫu đã chọn",
+    "applyTitle": "Áp dụng cho thành viên nhóm",
+    "savedOnly": "Bản xem trước và việc áp dụng sử dụng mẫu đã lưu. Hãy lưu các thay đổi trong trình chỉnh sửa trước.",
+    "member": "Thành viên nhóm",
+    "chooseMember": "Chọn một thành viên",
+    "preview": "Xem trước thay đổi quyền",
+    "replace": "Việc áp dụng sẽ thay thế vai trò doanh nghiệp của thành viên và mọi ghi đè quyền. Hãy xem lại các quyền có hiệu lực trước khi xác nhận.",
+    "added": "Quyền được thêm",
+    "removed": "Quyền bị xóa",
+    "effective": "Quyền có hiệu lực sau khi áp dụng",
+    "none": "Không có",
+    "reason": "Lý do cho thay đổi này",
+    "confirm": "Tôi đã xem lại các thay đổi và cho phép thay thế vai trò và các ghi đè của thành viên này.",
+    "apply": "Xác nhận và áp dụng mẫu",
+    "history": "Lịch sử áp dụng",
+    "reload": "Tải lại mẫu",
+    "reloadHelp": "Việc tải lại sẽ thay thế danh sách mẫu và bản xem trước. Bản nháp trong trình chỉnh sửa của bạn vẫn được giữ cho đến khi bạn chọn một mẫu khác.",
+    "loadError": "Không thể tải mẫu vai trò. Cần có quyền truy cập của chủ sở hữu.",
+    "saveError": "Không thể lưu hoặc áp dụng. Hãy kiểm tra các trường và quyền truy cập chủ sở hữu hiện tại của bạn.",
+    "conflict": "Thành viên, quyền hoặc mẫu đã thay đổi. Hãy tải lại nhóm và xem trước các quyền hiện tại của thành viên trước khi xác nhận.",
+    "saved": "Đã cập nhật mẫu vai trò nhóm.",
+    "employee": "Nhân viên",
+    "support_agent": "Nhân viên hỗ trợ",
+    "representative": "Đại diện",
+    "manager": "Quản lý"
   }
 }

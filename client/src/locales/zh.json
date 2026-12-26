@@ -55603,5 +55603,97 @@
       "subtitle": "涉及带打款账户的企业转让。新所有者已接受；管理员的决定将完成或终止此次转让。",
       "title": "所有权转让"
     }
+  },
+  "affiliateQueues": {
+    "title": "联盟队列",
+    "subtitle": "更正请求、对账单争议和供应商升级集中处理。裁决结果会通知请求人。",
+    "empty": "这里暂无内容。",
+    "loadFailed": "无法加载队列。",
+    "actionFailed": "操作失败。",
+    "decidedNotice": "裁决已记录，并已通知请求人。",
+    "resolvedNotice": "已解决，并已通知提出人。",
+    "notePlaceholder": "裁决备注（可选，最多 500 个字符）",
+    "approve": "批准",
+    "decline": "拒绝",
+    "resolve": "解决",
+    "release": "释放",
+    "void": "作废",
+    "noteRequired": "释放或作废暂扣佣金时必须填写裁决备注。",
+    "confirmTitle": "确认裁决",
+    "confirmBody": "记录此裁决？",
+    "tab": {
+      "corrections": "更正",
+      "disputes": "争议",
+      "escalations": "升级",
+      "held": "暂扣佣金"
+    },
+    "filter": {
+      "all": "全部"
+    },
+    "status": {
+      "pending": "待处理",
+      "open": "未结",
+      "approved": "已批准",
+      "declined": "已拒绝",
+      "resolved": "已解决",
+      "disputed": "暂扣待审核",
+      "released": "已释放",
+      "voided": "已作废"
+    },
+    "field": {
+      "referred": "推荐",
+      "action": "操作",
+      "reason": "原因",
+      "payout": "付款",
+      "order": "订单",
+      "raisedBy": "提出人",
+      "commission": "佣金",
+      "partner": "合作伙伴"
+    },
+    "action": {
+      "reverse": "撤销",
+      "reassign": "重新分配"
+    }
+  },
+  "businessRoleTemplates": {
+    "title": "团队角色模板",
+    "help": "保存可复用的企业角色和权限覆盖。只有企业所有者可以应用模板。地点分配保持独立。",
+    "edit": "模板编辑器",
+    "select": "已保存的模板",
+    "new": "新建模板",
+    "name": "模板名称",
+    "role": "基础企业角色",
+    "permissions": "权限覆盖",
+    "codes": "权限代码标识服务器所用的确切控件。选择“继承”时使用所选角色的默认值。",
+    "default": "继承角色默认值",
+    "allow": "允许",
+    "deny": "拒绝",
+    "create": "另存为新模板",
+    "update": "更新所选模板",
+    "delete": "删除所选模板",
+    "applyTitle": "应用到团队成员",
+    "savedOnly": "预览和应用均使用已保存的模板。请先保存编辑器中的更改。",
+    "member": "团队成员",
+    "chooseMember": "选择成员",
+    "preview": "预览权限更改",
+    "replace": "应用将替换该成员的企业角色和所有权限覆盖。确认前请查看生效的权限。",
+    "added": "新增的权限",
+    "removed": "移除的权限",
+    "effective": "应用后生效的权限",
+    "none": "无",
+    "reason": "此次更改的原因",
+    "confirm": "我已查看更改，并授权替换该成员的角色和覆盖设置。",
+    "apply": "确认并应用模板",
+    "history": "应用历史",
+    "reload": "重新加载模板",
+    "reloadHelp": "重新加载将替换模板列表和预览。在您选择其他模板之前，编辑器草稿会保留。",
+    "loadError": "无法加载角色模板。需要所有者权限。",
+    "saveError": "无法保存或应用。请检查字段和您当前的所有者权限。",
+    "conflict": "成员、权限或模板已更改。请重新加载团队并预览其当前权限后再确认。",
+    "saved": "团队角色模板已更新。",
+    "employee": "员工",
+    "support_agent": "客服专员",
+    "representative": "代表",
+    "manager": "经理"
   }
 }

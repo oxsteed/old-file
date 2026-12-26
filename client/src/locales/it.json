@@ -55603,5 +55603,97 @@
       "approvedToast": "Trasferimento di proprietà completato.",
       "rejectedToast": "Trasferimento di proprietà rifiutato."
     }
+  },
+  "affiliateQueues": {
+    "action": {
+      "reassign": "Riassegnare",
+      "reverse": "Stornare"
+    },
+    "actionFailed": "L'azione non è riuscita.",
+    "approve": "Approvare",
+    "confirmBody": "Registrare questa decisione?",
+    "confirmTitle": "Conferma decisione",
+    "decidedNotice": "Decisione registrata e richiedente notificato.",
+    "decline": "Rifiutare",
+    "empty": "Niente qui.",
+    "field": {
+      "action": "Azione",
+      "commission": "Commissione",
+      "order": "Ordine",
+      "partner": "Partner",
+      "payout": "Pagamento",
+      "raisedBy": "Segnalato da",
+      "reason": "Motivo",
+      "referred": "Segnalato"
+    },
+    "filter": {
+      "all": "Tutti"
+    },
+    "loadFailed": "Impossibile caricare la coda.",
+    "notePlaceholder": "Nota sulla decisione (facoltativa, max 500 caratteri)",
+    "noteRequired": "Per rilasciare o annullare una commissione trattenuta è necessaria una nota sulla decisione.",
+    "release": "Rilasciare",
+    "resolve": "Risolvere",
+    "resolvedNotice": "Risolto e segnalante notificato.",
+    "status": {
+      "approved": "Approvato",
+      "declined": "Rifiutato",
+      "disputed": "Trattenuto per revisione",
+      "open": "Aperto",
+      "pending": "In sospeso",
+      "released": "Rilasciato",
+      "resolved": "Risolto",
+      "voided": "Annullato"
+    },
+    "subtitle": "Richieste di correzione, controversie sugli estratti conto ed escalation dei fornitori in un unico posto. Le decisioni vengono notificate al richiedente.",
+    "tab": {
+      "corrections": "Correzioni",
+      "disputes": "Controversie",
+      "escalations": "Escalation",
+      "held": "Commissioni trattenute"
+    },
+    "title": "Code affiliati",
+    "void": "Annullare"
+  },
+  "businessRoleTemplates": {
+    "added": "Permessi aggiunti",
+    "allow": "Consentire",
+    "apply": "Conferma e applica il modello",
+    "applyTitle": "Applica a un membro del team",
+    "chooseMember": "Scegli un membro",
+    "codes": "I codici dei permessi identificano i controlli esatti utilizzati dal server. Eredita utilizza i valori predefiniti del ruolo selezionato.",
+    "confirm": "Ho esaminato le modifiche e autorizzo la sostituzione del ruolo e degli override di questo membro.",
+    "conflict": "Il membro, i permessi o il modello sono cambiati. Ricarica il team e visualizza l'anteprima dei suoi permessi attuali prima di confermare.",
+    "create": "Salva come nuovo modello",
+    "default": "Eredita predefinito del ruolo",
+    "delete": "Elimina il modello selezionato",
+    "deny": "Negare",
+    "edit": "Editor del modello",
+    "effective": "Permessi effettivi dopo l'applicazione",
+    "employee": "Dipendente",
+    "help": "Salva ruoli aziendali riutilizzabili e override dei permessi. Solo il proprietario dell'attività può applicare un modello. Le assegnazioni delle sedi restano separate.",
+    "history": "Cronologia delle applicazioni",
+    "loadError": "Impossibile caricare i modelli di ruolo. È richiesto l'accesso del proprietario.",
+    "manager": "Manager",
+    "member": "Membro del team",
+    "name": "Nome del modello",
+    "new": "Nuovo modello",
+    "none": "Nessuno",
+    "permissions": "Override dei permessi",
+    "preview": "Anteprima delle modifiche ai permessi",
+    "reason": "Motivo di questa modifica",
+    "reload": "Ricarica i modelli",
+    "reloadHelp": "Il ricaricamento sostituisce l'elenco dei modelli e l'anteprima. La bozza dell'editor resta finché non scegli un altro modello.",
+    "removed": "Permessi rimossi",
+    "replace": "L'applicazione sostituisce il ruolo aziendale del membro e tutti gli override dei permessi. Controlla i permessi effettivi prima di confermare.",
+    "representative": "Rappresentante",
+    "role": "Ruolo aziendale di base",
+    "saveError": "Impossibile salvare o applicare. Controlla i campi e il tuo attuale accesso come proprietario.",
+    "saved": "Modelli di ruolo del team aggiornati.",
+    "savedOnly": "L'anteprima e l'applicazione utilizzano il modello salvato. Salva prima le modifiche dell'editor.",
+    "select": "Modello salvato",
+    "support_agent": "Agente di supporto",
+    "title": "Modelli di ruolo del team",
+    "update": "Aggiorna il modello selezionato"
   }
 }

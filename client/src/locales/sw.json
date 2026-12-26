@@ -55602,5 +55602,97 @@
       "approvedToast": "Uhamisho wa umiliki umekamilika.",
       "rejectedToast": "Uhamisho wa umiliki umekataliwa."
     }
+  },
+  "affiliateQueues": {
+    "title": "Foleni za washirika",
+    "subtitle": "Maombi ya marekebisho, migogoro ya taarifa, na masuala ya wasambazaji yaliyoinuliwa mahali pamoja. Maamuzi humwarifu mwombaji.",
+    "empty": "Hakuna chochote hapa.",
+    "loadFailed": "Imeshindwa kupakia foleni.",
+    "actionFailed": "Hatua imeshindwa.",
+    "decidedNotice": "Uamuzi umerekodiwa na mwombaji amearifiwa.",
+    "resolvedNotice": "Imetatuliwa na mwasilishaji amearifiwa.",
+    "notePlaceholder": "Maelezo ya uamuzi (si lazima, herufi zisizozidi 500)",
+    "approve": "Idhinisha",
+    "decline": "Kataa",
+    "resolve": "Tatua",
+    "release": "Achilia",
+    "void": "Batilisha",
+    "noteRequired": "Maelezo ya uamuzi yanahitajika ili kuachilia au kubatilisha kamisheni iliyoshikiliwa.",
+    "confirmTitle": "Thibitisha uamuzi",
+    "confirmBody": "Rekodi uamuzi huu?",
+    "tab": {
+      "corrections": "Marekebisho",
+      "disputes": "Migogoro",
+      "escalations": "Yaliyoinuliwa",
+      "held": "Kamisheni zilizoshikiliwa"
+    },
+    "filter": {
+      "all": "Yote"
+    },
+    "status": {
+      "pending": "Inasubiri",
+      "open": "Wazi",
+      "approved": "Imeidhinishwa",
+      "declined": "Imekataliwa",
+      "resolved": "Imetatuliwa",
+      "disputed": "Imeshikiliwa kwa ukaguzi",
+      "released": "Imeachiliwa",
+      "voided": "Imebatilishwa"
+    },
+    "field": {
+      "referred": "Imerejeshwa",
+      "action": "Hatua",
+      "reason": "Sababu",
+      "payout": "Malipo",
+      "order": "Agizo",
+      "raisedBy": "Imewasilishwa na",
+      "commission": "Kamisheni",
+      "partner": "Mshirika"
+    },
+    "action": {
+      "reverse": "Geuza",
+      "reassign": "Kabidhi upya"
+    }
+  },
+  "businessRoleTemplates": {
+    "title": "Violezo vya majukumu ya timu",
+    "help": "Hifadhi majukumu ya biashara yanayoweza kutumika tena na vibadilishi vya ruhusa. Mmiliki wa biashara pekee ndiye anayeweza kutumia kiolezo. Ugawaji wa maeneo hubaki tofauti.",
+    "edit": "Kihariri cha kiolezo",
+    "select": "Kiolezo kilichohifadhiwa",
+    "new": "Kiolezo kipya",
+    "name": "Jina la kiolezo",
+    "role": "Jukumu la msingi la biashara",
+    "permissions": "Vibadilishi vya ruhusa",
+    "codes": "Misimbo ya ruhusa hubainisha vidhibiti halisi vinavyotumiwa na seva. Kurithi hutumia chaguo-msingi za jukumu lililochaguliwa.",
+    "default": "Rithi chaguo-msingi cha jukumu",
+    "allow": "Ruhusu",
+    "deny": "Kataa",
+    "create": "Hifadhi kama kiolezo kipya",
+    "update": "Sasisha kiolezo kilichochaguliwa",
+    "delete": "Futa kiolezo kilichochaguliwa",
+    "applyTitle": "Tumia kwa mwanachama wa timu",
+    "savedOnly": "Hakiki na utumiaji hutumia kiolezo kilichohifadhiwa. Hifadhi mabadiliko ya kihariri kwanza.",
+    "member": "Mwanachama wa timu",
+    "chooseMember": "Chagua mwanachama",
+    "preview": "Hakiki mabadiliko ya ruhusa",
+    "replace": "Kutumia hubadilisha jukumu la biashara la mwanachama na vibadilishi vyote vya ruhusa. Kagua ruhusa halisi kabla ya kuthibitisha.",
+    "added": "Ruhusa zilizoongezwa",
+    "removed": "Ruhusa zilizoondolewa",
+    "effective": "Ruhusa halisi baada ya kutumia",
+    "none": "Hakuna",
+    "reason": "Sababu ya mabadiliko haya",
+    "confirm": "Nimekagua mabadiliko na ninaidhinisha kubadilisha jukumu la mwanachama huyu na vibadilishi vyake.",
+    "apply": "Thibitisha na utumie kiolezo",
+    "history": "Historia ya utumiaji",
+    "reload": "Pakia upya violezo",
+    "reloadHelp": "Kupakia upya hubadilisha orodha ya violezo na hakiki. Rasimu yako ya kihariri hubaki hadi uchague kiolezo kingine.",
+    "loadError": "Imeshindwa kupakia violezo vya majukumu. Ufikiaji wa mmiliki unahitajika.",
+    "saveError": "Imeshindwa kuhifadhi au kutumia. Kagua sehemu na ufikiaji wako wa sasa wa mmiliki.",
+    "conflict": "Mwanachama, ruhusa au kiolezo vimebadilika. Pakia upya timu na uhakiki ruhusa zake za sasa kabla ya kuthibitisha.",
+    "saved": "Violezo vya majukumu ya timu vimesasishwa.",
+    "employee": "Mfanyakazi",
+    "support_agent": "Wakala wa usaidizi",
+    "representative": "Mwakilishi",
+    "manager": "Meneja"
   }
 }

@@ -55628,5 +55628,97 @@
       "approvedToast": "Transfer kepemilikan selesai.",
       "rejectedToast": "Transfer kepemilikan ditolak."
     }
+  },
+  "affiliateQueues": {
+    "title": "Antrean afiliasi",
+    "subtitle": "Permintaan koreksi, sengketa laporan keuangan, dan eskalasi pemasok dalam satu tempat. Keputusan akan memberi tahu pemohon.",
+    "empty": "Tidak ada apa pun di sini.",
+    "loadFailed": "Tidak dapat memuat antrean.",
+    "actionFailed": "Tindakan gagal.",
+    "decidedNotice": "Keputusan dicatat dan pemohon telah diberi tahu.",
+    "resolvedNotice": "Diselesaikan dan pengaju telah diberi tahu.",
+    "notePlaceholder": "Catatan keputusan (opsional, maks 500 karakter)",
+    "approve": "Setujui",
+    "decline": "Tolak",
+    "resolve": "Selesaikan",
+    "release": "Lepaskan",
+    "void": "Batalkan",
+    "noteRequired": "Catatan keputusan wajib diisi untuk melepaskan atau membatalkan komisi yang ditahan.",
+    "confirmTitle": "Konfirmasi keputusan",
+    "confirmBody": "Catat keputusan ini?",
+    "tab": {
+      "corrections": "Koreksi",
+      "disputes": "Sengketa",
+      "escalations": "Eskalasi",
+      "held": "Komisi ditahan"
+    },
+    "filter": {
+      "all": "Semua"
+    },
+    "status": {
+      "pending": "Menunggu",
+      "open": "Terbuka",
+      "approved": "Disetujui",
+      "declined": "Ditolak",
+      "resolved": "Diselesaikan",
+      "disputed": "Ditahan untuk ditinjau",
+      "released": "Dilepaskan",
+      "voided": "Dibatalkan"
+    },
+    "field": {
+      "referred": "Direferensikan",
+      "action": "Tindakan",
+      "reason": "Alasan",
+      "payout": "Pencairan dana",
+      "order": "Pesanan",
+      "raisedBy": "Diajukan oleh",
+      "commission": "Komisi",
+      "partner": "Mitra"
+    },
+    "action": {
+      "reverse": "Balikkan",
+      "reassign": "Tetapkan ulang"
+    }
+  },
+  "businessRoleTemplates": {
+    "title": "Template peran tim",
+    "help": "Simpan peran bisnis dan penimpaan izin yang dapat digunakan kembali. Hanya pemilik bisnis yang dapat menerapkan template. Penetapan lokasi tetap terpisah.",
+    "edit": "Editor template",
+    "select": "Template tersimpan",
+    "new": "Template baru",
+    "name": "Nama template",
+    "role": "Peran bisnis dasar",
+    "permissions": "Penimpaan izin",
+    "codes": "Kode izin mengidentifikasi kontrol persis yang digunakan oleh server. Opsi Warisi menggunakan default peran yang dipilih.",
+    "default": "Warisi default peran",
+    "allow": "Izinkan",
+    "deny": "Tolak",
+    "create": "Simpan sebagai template baru",
+    "update": "Perbarui template terpilih",
+    "delete": "Hapus template terpilih",
+    "applyTitle": "Terapkan ke anggota tim",
+    "savedOnly": "Pratinjau dan penerapan menggunakan template yang tersimpan. Simpan perubahan editor terlebih dahulu.",
+    "member": "Anggota tim",
+    "chooseMember": "Pilih anggota",
+    "preview": "Pratinjau perubahan izin",
+    "replace": "Penerapan akan mengganti peran bisnis anggota dan semua penimpaan izin. Tinjau izin efektif sebelum mengonfirmasi.",
+    "added": "Izin ditambahkan",
+    "removed": "Izin dihapus",
+    "effective": "Izin efektif setelah penerapan",
+    "none": "Tidak ada",
+    "reason": "Alasan perubahan ini",
+    "confirm": "Saya telah meninjau perubahan dan mengizinkan penggantian peran dan penimpaan izin anggota ini.",
+    "apply": "Konfirmasi dan terapkan template",
+    "history": "Riwayat penerapan",
+    "reload": "Muat ulang template",
+    "reloadHelp": "Memuat ulang akan mengganti daftar template dan pratinjau. Draf editor Anda tetap ada hingga Anda memilih template lain.",
+    "loadError": "Tidak dapat memuat template peran. Akses pemilik diperlukan.",
+    "saveError": "Tidak dapat menyimpan atau menerapkan. Periksa kolom dan akses pemilik Anda saat ini.",
+    "conflict": "Anggota, izin, atau template telah berubah. Muat ulang tim dan pratinjau izinnya saat ini sebelum mengonfirmasi.",
+    "saved": "Template peran tim diperbarui.",
+    "employee": "Karyawan",
+    "support_agent": "Agen dukungan",
+    "representative": "Perwakilan",
+    "manager": "Manajer"
   }
 }
