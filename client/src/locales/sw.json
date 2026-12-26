@@ -59960,5 +59960,14 @@
     "bidPosted": "Weka zabuni kwa bajeti iliyochapishwa ({{amount}})",
     "removeSnippet": "Ondoa ujumbe uliohifadhiwa {{n}}",
     "saveSnippet": "Hifadhi ujumbe huu kwa wakati ujao"
+  },
+  "quickPlanned": {
+    "action": "Ongeza",
+    "label": "Ongeza haraka",
+    "placeholder": "Mfano: daktari wa meno mwezi Machi, $200"
+  },
+  "resourcesRedesign": {
+    "trust": "Imani na Uthibitishaji",
+    "community": "Jamii"
   }
 }

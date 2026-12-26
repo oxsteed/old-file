@@ -59961,5 +59961,14 @@
     "bidPosted": "Offri il budget pubblicato ({{amount}})",
     "removeSnippet": "Rimuovi messaggio salvato {{n}}",
     "saveSnippet": "Salva questo messaggio per la prossima volta"
+  },
+  "quickPlanned": {
+    "action": "Aggiungi",
+    "label": "Aggiunta rapida",
+    "placeholder": "Esempio: dentista a marzo, $200"
+  },
+  "resourcesRedesign": {
+    "trust": "Fiducia e verifica",
+    "community": "Comunità"
   }
 }

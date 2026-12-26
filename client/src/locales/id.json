@@ -59986,5 +59986,14 @@
     "bidPosted": "Tawar anggaran yang diposting ({{amount}})",
     "removeSnippet": "Hapus pesan tersimpan {{n}}",
     "saveSnippet": "Simpan pesan ini untuk lain kali"
+  },
+  "quickPlanned": {
+    "action": "Tambah",
+    "label": "Tambah Cepat",
+    "placeholder": "Contoh: dokter gigi di bulan Maret, $200"
+  },
+  "resourcesRedesign": {
+    "trust": "Kepercayaan & Verifikasi",
+    "community": "Komunitas"
   }
 }

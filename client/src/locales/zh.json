@@ -59961,5 +59961,14 @@
     "bidPosted": "按发布的预算出价（{{amount}}）",
     "removeSnippet": "删除已保存的消息 {{n}}",
     "saveSnippet": "保存此消息以便下次使用"
+  },
+  "quickPlanned": {
+    "action": "添加",
+    "label": "快速添加",
+    "placeholder": "示例：3月看牙医，$200"
+  },
+  "resourcesRedesign": {
+    "trust": "信任与验证",
+    "community": "社区"
   }
 }

@@ -59961,5 +59961,14 @@
     "bidPosted": "Dar lance no orçamento publicado ({{amount}})",
     "removeSnippet": "Remover mensagem salva {{n}}",
     "saveSnippet": "Salvar esta mensagem para a próxima vez"
+  },
+  "quickPlanned": {
+    "action": "Adicionar",
+    "label": "Adição rápida",
+    "placeholder": "Exemplo: dentista em março, $200"
+  },
+  "resourcesRedesign": {
+    "trust": "Confiança e Verificação",
+    "community": "Comunidade"
   }
 }

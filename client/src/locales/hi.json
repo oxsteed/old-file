@@ -59961,5 +59961,14 @@
     "bidPosted": "पोस्ट किए गए बजट पर बोली लगाएं ({{amount}})",
     "removeSnippet": "सहेजा गया संदेश {{n}} हटाएं",
     "saveSnippet": "अगली बार के लिए यह संदेश सहेजें"
+  },
+  "quickPlanned": {
+    "action": "जोड़ें",
+    "label": "त्वरित जोड़ें",
+    "placeholder": "उदाहरण: मार्च में दंत चिकित्सक, $200"
+  },
+  "resourcesRedesign": {
+    "trust": "विश्वास और सत्यापन",
+    "community": "समुदाय"
   }
 }

@@ -59985,5 +59985,14 @@
     "bidPosted": "Auf das ausgeschriebene Budget bieten ({{amount}})",
     "removeSnippet": "Gespeicherte Nachricht {{n}} entfernen",
     "saveSnippet": "Diese Nachricht für das nächste Mal speichern"
+  },
+  "quickPlanned": {
+    "action": "Hinzufügen",
+    "label": "Schnell hinzufügen",
+    "placeholder": "Beispiel: Zahnarzt im März, $200"
+  },
+  "resourcesRedesign": {
+    "trust": "Vertrauen & Verifizierung",
+    "community": "Community"
   }
 }

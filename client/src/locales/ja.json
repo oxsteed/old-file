@@ -59960,5 +59960,14 @@
     "bidPosted": "掲載された予算（{{amount}}）で入札する",
     "removeSnippet": "保存したメッセージ{{n}}を削除",
     "saveSnippet": "このメッセージを次回用に保存"
+  },
+  "quickPlanned": {
+    "action": "追加",
+    "label": "クイック追加",
+    "placeholder": "例：3月の歯医者、$200"
+  },
+  "resourcesRedesign": {
+    "trust": "信頼と本人確認",
+    "community": "コミュニティ"
   }
 }

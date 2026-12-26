@@ -59986,5 +59986,14 @@
     "bidPosted": "Belirtilen bütçeye teklif verin ({{amount}})",
     "removeSnippet": "Kaydedilen {{n}} mesajını kaldırın",
     "saveSnippet": "Bu mesajı bir sonraki sefer için kaydedin"
+  },
+  "quickPlanned": {
+    "action": "Ekle",
+    "label": "Hızlı ekle",
+    "placeholder": "Örnek: Mart'ta diş hekimi, $200"
+  },
+  "resourcesRedesign": {
+    "trust": "Güven ve Doğrulama",
+    "community": "Topluluk"
   }
 }

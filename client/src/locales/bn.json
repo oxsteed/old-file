@@ -59986,5 +59986,14 @@
     "bidPosted": "পোস্ট করা বাজেটে বিড করুন ({{amount}})",
     "removeSnippet": "সংরক্ষিত বার্তা {{n}} সরান",
     "saveSnippet": "পরের বারের জন্য এই বার্তাটি সংরক্ষণ করুন"
+  },
+  "quickPlanned": {
+    "action": "যোগ করুন",
+    "label": "দ্রুত যোগ",
+    "placeholder": "উদাহরণ: মার্চে ডেন্টিস্ট, $200"
+  },
+  "resourcesRedesign": {
+    "trust": "আস্থা ও যাচাইকরণ",
+    "community": "কমিউনিটি"
   }
 }

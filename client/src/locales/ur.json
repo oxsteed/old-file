@@ -59960,5 +59960,14 @@
     "bidPosted": "پوسٹ کردہ بجٹ پر بولی لگائیں ({{amount}})",
     "removeSnippet": "محفوظ شدہ پیغام {{n}} ہٹائیں",
     "saveSnippet": "یہ پیغام اگلی بار کے لیے محفوظ کریں"
+  },
+  "quickPlanned": {
+    "action": "شامل کریں",
+    "label": "فوری اضافہ",
+    "placeholder": "مثال: مارچ میں ڈینٹسٹ، $200"
+  },
+  "resourcesRedesign": {
+    "trust": "اعتماد اور تصدیق",
+    "community": "کمیونٹی"
   }
 }
