@@ -24212,7 +24212,11 @@
       "notesLabel": "この紹介に関するメモ",
       "notesPlaceholder": "ヒアリングのメモ、地域市場の背景、次のステップ、OxSteedが知っておくべきことを記録してください。",
       "targetMarketLabel": "ターゲット市場",
-      "targetMarketMissing": "未提供"
+      "targetMarketMissing": "未提供",
+      "acceptButton": "紹介を受ける",
+      "declineButton": "紹介を辞退",
+      "confirmDeclineButton": "もう一度クリックして辞退",
+      "cancelDeclineButton": "辞退しない"
     },
     "referralStatus": {
       "assigned": "割り当て済み",
@@ -24224,7 +24228,8 @@
       "won": "受注",
       "lost": "失注",
       "completed": "完了",
-      "paused": "一時停止中"
+      "paused": "一時停止中",
+      "declined": "辞退済み"
     },
     "profile": {
       "fields": {
@@ -24251,7 +24256,9 @@
         "yearsExperience": "経験年数",
         "defaultCut": "デフォルトのOxSteed取り分（bps）",
         "referralLimit": "紹介の上限",
-        "minimumPackageCents": "最小パッケージ（セント）"
+        "minimumPackageCents": "最小パッケージ（セント）",
+        "defaultMeetingLink": "デフォルトのミーティングリンク",
+        "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
       "toggles": {
         "acceptingReferrals": "紹介を受付中",
@@ -24276,6 +24283,164 @@
       "step2Body": "合意済みのOxSteed紹介取り分は割り当て時にリードに記録されるため、その紹介に関するあなたの取り分とプラットフォームの取り分が固定されます。",
       "step3Title": "3. パイプラインの実行",
       "step3Body": "ダッシュボードを使って、リードを紹介からヒアリング、提案、契約、完了まで進め、OxSteedにも情報を共有しましょう。"
+    },
+    "readiness": {
+      "label": "エンゲージメント準備状況",
+      "title": "案件を受ける準備はできていますか？",
+      "ready": "準備完了",
+      "notReady": "まだ準備ができていません",
+      "pendingApproval": "プロフィールは管理者の承認待ちです。承認されると、マッチングと公開プロフィールに表示されます。",
+      "declined": "プロフィールが却下されました。審査担当者のメモ: {{note}}",
+      "hint": "すべての項目を完了すると、クライアントに表示され、マッチングの対象になります。",
+      "items": {
+        "profileComplete": "プロフィール完成：見出し、自己紹介、専門分野、対応エリア、対応言語",
+        "specialtiesDeclared": "専門分野を1つ以上登録済み",
+        "availabilitySet": "対応可能時間を1日以上設定済み",
+        "pricingSet": "最低パッケージ価格を設定済み",
+        "profileApproved": "管理者がプロフィールを承認済み"
+      },
+      "declinedReapply": "プロフィールに実質的な変更を加えて保存すると、再申請できます。"
+    },
+    "pricing": {
+      "label": "あなたの料金設定",
+      "minimum": "最低パッケージ価格：{{amount}}",
+      "cut": "OxSteedの紹介手数料：{{percent}}%",
+      "cutFloor": "OxSteedの最低手数料：{{percent}}%（OxSteedが設定）",
+      "cutEffective": "新規紹介に適用される手数料：{{percent}}%",
+      "cutPending": "{{percent}}%の手数料への変更リクエストは管理者の承認待ちです。それまでは現在の手数料{{currentPercent}}%が適用されます。",
+      "cutFloorHint": "OxSteedの手数料は、管理者の承認なしに{{percent}}%を下回ることはできません。より低い値を保存すると、代わりにリクエストが送信されます。",
+      "limit": "有効な紹介上限：{{count}}",
+      "viewPublic": "公開プロフィールを見る",
+      "minPackageFloor": "最低パッケージ価格の下限：{{amount}}",
+      "currencyLabel": "最低パッケージ価格の通貨",
+      "currencyHint": "最低価格はこの通貨で保存・表示されます。マッチングでは公表された為替レートで換算されます。",
+      "currencyNotice": "最低パッケージ価格はUSDで保存されています。以前は自国通貨で表示されていましたが、マッチングではUSDとして扱われていたため、USDのまま保持されました。自国通貨での金額を意図していた場合は、金額を設定し直し、上記でその通貨を選択してください。",
+      "referralLimitCap": "紹介上限の最大値：{{count}}"
+    },
+    "portfolio": {
+      "label": "ポートフォリオ",
+      "title": "制作実績・サンプル",
+      "description": "プロフィールに実績サンプルを追加しましょう。公開アイテムは公開専門プロフィールに表示され、非公開アイテムはこのワークスペース内にのみ残ります。",
+      "loading": "ポートフォリオを読み込み中…",
+      "loadError": "ポートフォリオを読み込めませんでした。",
+      "saveError": "ポートフォリオアイテムを保存できませんでした。",
+      "removeError": "ポートフォリオアイテムを削除できませんでした。",
+      "empty": "ポートフォリオアイテムはまだありません。下から実績サンプルを追加してください。",
+      "visiblePublic": "公開",
+      "hidden": "非公開",
+      "hiddenByDefault": "新しいアイテムは非公開で始まります。公開プロフィールに載せたい場合は「公開」を選択してください。",
+      "edit": "編集",
+      "remove": "削除",
+      "editTitle": "ポートフォリオアイテムを編集",
+      "addTitle": "ポートフォリオアイテムを追加",
+      "add": "アイテムを追加",
+      "saveChanges": "変更を保存",
+      "fields": {
+        "title": "タイトル",
+        "description": "説明",
+        "link": "作品へのリンク（https://…）",
+        "image": "画像URL（https://…）",
+        "visibility": "公開設定",
+        "order": "並び順"
+      }
+    },
+    "screening": {
+      "title": "この問い合わせを審査",
+      "show": "表示",
+      "hide": "非表示",
+      "loading": "読み込み中…",
+      "loadError": "審査情報の読み込みに失敗しました。",
+      "saveError": "保存に失敗しました。",
+      "fitTitle": "適合性評価",
+      "fitHint": "参考情報のみです。適合性評価がスケジュール設定や紹介の受諾を妨げることはありません。",
+      "fitBudget": "予算との適合",
+      "fitScope": "スコープとの適合",
+      "fitTiming": "タイミングとの適合",
+      "fitOverall": "総合的な適合",
+      "fitDecision": "判定",
+      "fitDecisionFit": "適合",
+      "fitDecisionNoFit": "不適合",
+      "fitDecisionNeedsInfo": "追加情報が必要",
+      "fitNotes": "メモ",
+      "fitNotesPlaceholder": "適合する／しない理由を記入してください。",
+      "fitSave": "適合性評価を保存",
+      "fitSaved": "適合性評価を保存しました。",
+      "conflictTitle": "利益相反",
+      "conflictBlocks": "未解決の利益相反がある場合、それを解消するか紹介を辞退するまで、この紹介を進めることはできません。",
+      "conflictHas": "この問い合わせに関して利益相反があります",
+      "conflictDescription": "詳細",
+      "conflictDescriptionPlaceholder": "利益相反の内容を説明してください（例：競合するクライアント、個人的な関係など）。",
+      "conflictSave": "申告を保存",
+      "conflictSaved": "利益相反の申告を保存しました。",
+      "replyTitle": "問い合わせに返信",
+      "replyTemplate": "テンプレート",
+      "replyTemplateCustom": "カスタムメッセージ",
+      "replySubject": "件名",
+      "replyBody": "メッセージ",
+      "replySend": "返信を送信",
+      "replySent": "返信を送信しました。",
+      "messagesTitle": "メッセージ履歴",
+      "messagesEmpty": "メッセージはまだありません。",
+      "messageFromConsultant": "あなたから",
+      "messageFromTeam": "OxSteedチームから",
+      "conflictClearanceReason": "この利益相反が解消された理由は何ですか？",
+      "conflictClearanceReasonPlaceholder": "例：競合する案件が終了した。この理由は記録されます。",
+      "conflictRequired": "この紹介を受けたり進めたりするには、利益相反の申告が必要です。まずここで申告を保存してください。"
+    },
+    "payouts": {
+      "label": "支払い",
+      "title": "OxSteed Creditでのコンサルティング支払い",
+      "description": "案件が完了すると、あなたの取り分はOxSteed Creditで自動的に支払われます。まだ送金できない支払いは、理由とともにここに表示され、解消されるまで残ります。",
+      "paidTotal": "これまでの支払い合計",
+      "loading": "支払いを読み込み中…",
+      "unknownEngagement": "ビジネス立ち上げ案件",
+      "pendingNote": "支払いを処理中です。",
+      "emptyTitle": "支払いはまだありません",
+      "emptyDescription": "完了した案件の支払いは、ここにOxSteed Creditで自動的に行われます。",
+      "status": {
+        "pending": "保留中",
+        "paid": "支払い済み",
+        "parked": "待機中",
+        "failed": "要対応"
+      }
+    },
+    "sessions": {
+      "label": "予約",
+      "title": "あなたのセッション",
+      "description": "クライアントとの確定済み予約（日程変更の提案、出席状況、キャンセルを含む）。",
+      "loading": "セッションを読み込み中…",
+      "emptyTitle": "セッションはまだありません",
+      "emptyDescription": "クライアントがセッションを予約すると、時間、提案、出席状況とともにここに表示されます。",
+      "clientFallback": "クライアント",
+      "pendingProposals": "日程変更が提案されています",
+      "proposedBy": "{{role}}による提案",
+      "status": {
+        "pending_confirmation": "確認待ち",
+        "confirmed": "確定済み",
+        "completed": "完了",
+        "no_show": "無断欠席",
+        "cancelled": "キャンセル済み"
+      }
+    },
+    "engagements": {
+      "label": "案件",
+      "title": "マイルストーンボード",
+      "description": "クライアントとの進行中の仕事：マイルストーン、下書き、ドキュメント。"
+    },
+    "sessionPayouts": {
+      "label": "セッション支払い",
+      "title": "セッション支払い（手動精算）",
+      "description": "セッションが完了すると、あなたの取り分は支払予定として記録されます。2名の管理者が承認した後、管理者が手動で精算します。自動で送金されることはありません。保留中の取り分は計算済みですが、精算済みではありません。",
+      "settledTotal": "これまでの精算合計",
+      "loading": "セッション支払いを読み込み中…",
+      "unknownSession": "コンサルティングセッション",
+      "pendingNote": "あなたの取り分は記録済みで、管理者による手動精算を待っています。",
+      "emptyTitle": "セッション支払いはまだありません",
+      "emptyDescription": "完了したセッションの取り分はここに記録され、管理者が手動で精算します。",
+      "status": {
+        "pending": "精算待ち",
+        "paid": "精算済み"
+      }
     }
   },
   "learn": {

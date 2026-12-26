@@ -24213,7 +24213,11 @@
       "notesLabel": "此转介的注意事项",
       "notesPlaceholder": "记录发现笔记、当地市场背景、后续步骤以及 OxSteed 应该知道的任何内容。",
       "targetMarketLabel": "目标市场",
-      "targetMarketMissing": "未提供"
+      "targetMarketMissing": "未提供",
+      "acceptButton": "接受推荐",
+      "cancelDeclineButton": "保留推荐",
+      "confirmDeclineButton": "再次点击以确认拒绝",
+      "declineButton": "拒绝推荐"
     },
     "referralStatus": {
       "assigned": "已分配",
@@ -24225,7 +24229,8 @@
       "won": "韩元",
       "lost": "丢失的",
       "completed": "完全的",
-      "paused": "已暂停"
+      "paused": "已暂停",
+      "declined": "已拒绝"
     },
     "profile": {
       "fields": {
@@ -24252,7 +24257,9 @@
         "yearsExperience": "年经验",
         "defaultCut": "默认 OxSteed 剪切 (bps)",
         "referralLimit": "推荐限制",
-        "minimumPackageCents": "最低套餐美分"
+        "minimumPackageCents": "最低套餐美分",
+        "defaultMeetingLink": "默认会议链接",
+        "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
       "toggles": {
         "acceptingReferrals": "接受推荐",
@@ -24277,6 +24284,164 @@
       "step2Body": "商定的 OxSteed 推荐削减会在分配时复制到潜在客户上，因此您的份额和平台份额对该推荐保持锁定。",
       "step3Title": "3. 管道执行",
       "step3Body": "使用仪表板将潜在客户从介绍转移到发现、提案、参与和完成，同时让 OxSteed 保持在循环中。"
+    },
+    "engagements": {
+      "description": "与客户进行中的工作：里程碑、草稿和文档。",
+      "label": "项目",
+      "title": "里程碑看板"
+    },
+    "payouts": {
+      "description": "项目完成后，您的份额将自动以 OxSteed Credit 支付。暂时无法发放的款项会显示在此处，并注明原因，直至发放完成。",
+      "emptyDescription": "已完成的项目款项将自动以 OxSteed Credit 发放到此处。",
+      "emptyTitle": "尚无付款",
+      "label": "付款",
+      "loading": "正在加载付款…",
+      "paidTotal": "累计已付",
+      "pendingNote": "付款正在处理中。",
+      "status": {
+        "failed": "需要处理",
+        "paid": "已付款",
+        "parked": "等待中",
+        "pending": "处理中"
+      },
+      "title": "以 OxSteed Credit 支付的咨询付款",
+      "unknownEngagement": "业务启动项目"
+    },
+    "portfolio": {
+      "add": "添加条目",
+      "addTitle": "添加作品集条目",
+      "description": "将作品示例添加到您的资料中。公开的作品会显示在您的公开专长资料上；隐藏的作品仅保留在此工作区中。",
+      "edit": "编辑",
+      "editTitle": "编辑作品集条目",
+      "empty": "尚无作品集条目。在下方添加一个作品示例。",
+      "fields": {
+        "description": "描述",
+        "image": "图片 URL (https://…)",
+        "link": "作品链接 (https://…)",
+        "order": "排序",
+        "title": "标题",
+        "visibility": "可见性"
+      },
+      "hidden": "隐藏",
+      "hiddenByDefault": "新条目默认隐藏。如果希望条目显示在您的公开资料上，请选择“公开”。",
+      "label": "作品集",
+      "loadError": "无法加载作品集。",
+      "loading": "正在加载作品集…",
+      "remove": "删除",
+      "removeError": "无法删除作品集条目。",
+      "saveChanges": "保存更改",
+      "saveError": "无法保存作品集条目。",
+      "title": "作品示例",
+      "visiblePublic": "公开"
+    },
+    "pricing": {
+      "currencyHint": "您的最低价格以此币种存储和显示。匹配时将按公布的汇率换算。",
+      "currencyLabel": "最低套餐价格币种",
+      "currencyNotice": "您的最低套餐价格以 USD 存储。此前它标注的是您的本地币种，但匹配时按 USD 执行，因此已保留为 USD。如果您指的是本地币种金额，请重新设置金额并在上方选择该币种。",
+      "cut": "OxSteed 推荐分成：{{percent}}%",
+      "cutEffective": "适用于新推荐的分成：{{percent}}%",
+      "cutFloor": "OxSteed 最低分成：{{percent}}%（由 OxSteed 设定）",
+      "cutFloorHint": "未经管理员批准，OxSteed 分成不得低于 {{percent}}%。保存更低的数值将改为提交申请。",
+      "cutPending": "您申请的 {{percent}}% 分成正在等待管理员批准。在此之前，您的当前分成仍为 {{currentPercent}}%。",
+      "label": "您的定价",
+      "limit": "当前有效的推荐上限：{{count}}",
+      "minPackageFloor": "最低套餐价格下限：{{amount}}",
+      "minimum": "最低套餐价格：{{amount}}",
+      "referralLimitCap": "推荐上限：{{count}}",
+      "viewPublic": "查看您的公开资料"
+    },
+    "readiness": {
+      "declined": "您的资料未获通过。审核备注：{{note}}",
+      "declinedReapply": "请对资料进行实质性修改并保存，即可再次申请。",
+      "hint": "完成每一项后，客户即可看到您，您也将有资格参与匹配。",
+      "items": {
+        "availabilitySet": "至少为一天设置了可预约时间",
+        "pricingSet": "已设置最低套餐价格",
+        "profileApproved": "资料已获管理员批准",
+        "profileComplete": "资料完整：标题、简介、专长、服务覆盖范围和语言",
+        "specialtiesDeclared": "至少填写一项专长"
+      },
+      "label": "承接准备状态",
+      "notReady": "尚未就绪",
+      "pendingApproval": "您的资料正在等待管理员审核。审核通过后，您将出现在匹配结果和公开资料中。",
+      "ready": "已就绪",
+      "title": "准备好承接项目了吗？"
+    },
+    "screening": {
+      "conflictBlocks": "在您清除未解决的利益冲突或拒绝该推荐之前，无法推进此推荐。",
+      "conflictClearanceReason": "此冲突为何已清除？",
+      "conflictClearanceReasonPlaceholder": "例如，竞争项目已经结束。此原因将被记录。",
+      "conflictDescription": "描述",
+      "conflictDescriptionPlaceholder": "描述该冲突，例如存在竞争关系的客户或私人关系。",
+      "conflictHas": "我与此咨询存在利益冲突",
+      "conflictRequired": "在接受或推进此推荐之前，必须先提交利益冲突声明。请先在此处保存一份。",
+      "conflictSave": "保存声明",
+      "conflictSaved": "利益冲突声明已保存。",
+      "conflictTitle": "利益冲突",
+      "fitBudget": "预算匹配度",
+      "fitDecision": "决定",
+      "fitDecisionFit": "匹配良好",
+      "fitDecisionNeedsInfo": "需要更多信息",
+      "fitDecisionNoFit": "不匹配",
+      "fitHint": "仅供参考。匹配度评估不会阻止安排日程或接受推荐。",
+      "fitNotes": "备注",
+      "fitNotesPlaceholder": "说明为什么匹配或不匹配。",
+      "fitOverall": "整体匹配度",
+      "fitSave": "保存匹配度评估",
+      "fitSaved": "匹配度评估已保存。",
+      "fitScope": "范围匹配度",
+      "fitTiming": "时间匹配度",
+      "fitTitle": "匹配度评估",
+      "hide": "隐藏",
+      "loadError": "加载审核信息失败。",
+      "loading": "正在加载…",
+      "messageFromConsultant": "来自您",
+      "messageFromTeam": "来自 OxSteed 团队",
+      "messagesEmpty": "暂无消息。",
+      "messagesTitle": "消息记录",
+      "replyBody": "消息",
+      "replySend": "发送回复",
+      "replySent": "回复已发送。",
+      "replySubject": "主题",
+      "replyTemplate": "模板",
+      "replyTemplateCustom": "自定义消息",
+      "replyTitle": "回复咨询",
+      "saveError": "保存失败。",
+      "show": "显示",
+      "title": "审核此咨询"
+    },
+    "sessionPayouts": {
+      "description": "会面完成后，您的份额将记录为应付款。管理员将在两名管理员批准后手动结算；不会自动发放。待结算的份额仅为计算结果，尚未结算。",
+      "emptyDescription": "已完成的会面会在此处记录您的份额，由管理员手动结算。",
+      "emptyTitle": "尚无会面付款",
+      "label": "会面付款",
+      "loading": "正在加载会面付款…",
+      "pendingNote": "您的份额已记录，正在等待管理员手动结算。",
+      "settledTotal": "累计已结算",
+      "status": {
+        "paid": "已结算",
+        "pending": "等待结算"
+      },
+      "title": "会面付款，手动结算",
+      "unknownSession": "咨询会面"
+    },
+    "sessions": {
+      "clientFallback": "客户",
+      "description": "与客户确认的预约，包括改期提议、出席情况和取消情况。",
+      "emptyDescription": "客户与您预约会面后，会面将显示在此处，包括时间、提议和出席情况。",
+      "emptyTitle": "尚无会面",
+      "label": "预约",
+      "loading": "正在加载会面…",
+      "pendingProposals": "已提议改期",
+      "proposedBy": "由 {{role}} 提议",
+      "status": {
+        "cancelled": "已取消",
+        "completed": "已完成",
+        "confirmed": "已确认",
+        "no_show": "未出席",
+        "pending_confirmation": "等待确认"
+      },
+      "title": "您的会面"
     }
   },
   "learn": {
