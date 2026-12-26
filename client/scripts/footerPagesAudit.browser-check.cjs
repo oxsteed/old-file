@@ -12,7 +12,7 @@ const root = path.resolve(__dirname, '..');
 // no duplicate visible link (same label + destination) shares a page, and
 // primary buttons keep readable contrast. Harmless controls only: nothing
 // here submits, sends, or mutates data.
-const NAMESPACES = ['community', 'blog', 'press', 'faqs', 'safety', 'trust', 'referrals', 'foodTrucks', 'common', 'footer', 'pricingPage', 'nav', 'homePage'];
+const NAMESPACES = ['community', 'blog', 'press', 'faqs', 'safety', 'trust', 'referrals', 'foodTrucks', 'food', 'common', 'footer', 'pricingPage', 'nav', 'homePage'];
 const catalogs = Object.fromEntries(['en', 'es', 'fr', 'ht', 'ar'].map((language) => {
   const legacy = JSON.parse(fs.readFileSync(path.join(root, `src/locales/${language}.json`)));
   return [language, { translation: Object.fromEntries(NAMESPACES.map((key) => [key, legacy[key]])) }];
@@ -24,9 +24,12 @@ test('footer information pages: locales, themes, widths, accordions, duplicates,
     '../components/PageShell': 'export default ({ children }) => <div>{children}</div>;',
     '../components/PageMeta': 'export default () => null;',
     '../components/ReferralPanel': 'export default () => null;',
-    '../hooks/useAuth': 'export const useAuth = () => ({ user: null });',
+    '../hooks/useAuth': 'export const useAuth = () => ({ user: null }); export default useAuth;',
     '../../context/AuthContext': 'export const useAuth = () => ({ user: null });',
-    '../api/food': `export const listFoodRestaurantsPage = async () => ({
+    '../api/food': `export const formatFoodMoney = () => '';
+      export const listMyFoodOrders = async () => [];
+      export const listMyFoodRestaurantWallets = async () => [];
+      export const listFoodRestaurantsPage = async () => ({
       restaurants: [{ id: 7, display_name: 'Fixture Truck', cuisine_tags: ['grill'], address_city: 'Springfield', avg_rating: 4.5, review_count: 12 }],
       pagination: { total: 1, hasMore: false, nextOffset: null },
     });`,
@@ -83,7 +86,10 @@ test('footer information pages: locales, themes, widths, accordions, duplicates,
     + fs.readFileSync(path.join(root, 'src/pages/FooterMissingPages.css'), 'utf8')
     + fs.readFileSync(path.join(root, 'src/styles/CompanyPages.css'), 'utf8')
     + fs.readFileSync(path.join(root, 'src/styles/CompanyEditorial.css'), 'utf8')
-    + fs.readFileSync(path.join(root, 'src/pages/ReferralsPage.css'), 'utf8');
+    + fs.readFileSync(path.join(root, 'src/pages/ReferralsPage.css'), 'utf8')
+    + fs.readFileSync(path.join(root, 'src/styles/FoodPages.css'), 'utf8')
+    + fs.readFileSync(path.join(root, 'src/styles/FoodExperience.css'), 'utf8')
+    + fs.readFileSync(path.join(root, 'src/styles/RestaurantDiscovery.css'), 'utf8');
   const server = http.createServer((req, res) => {
     if (req.url === '/app.js') { res.setHeader('Content-Type', 'application/javascript'); res.end(bundle.outputFiles[0].contents); }
     else if (req.url.startsWith('/company-media/')) {

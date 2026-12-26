@@ -174,9 +174,14 @@ for (const profile of profiles) {
           exact: true,
         });
         if (await rejectAgain.isVisible()) await rejectAgain.click();
-        await page.getByRole('button', { name: '+', exact: true }).click();
-        await page.getByRole('button', { name: /View cart/ }).click();
-        await page.getByRole('button', { name: /^Checkout/ }).click();
+        await page.getByRole('button', { name: 'Add', exact: true }).click();
+        // Desktop exposes checkout in the persistent order panel; phone
+        // widths open the same cart through the floating action.
+        const floatingCart = page.getByRole('button', { name: /View cart/ });
+        const checkout = page.getByRole('button', { name: /^Checkout/ });
+        await floatingCart.or(checkout).first().waitFor();
+        if (await floatingCart.isVisible()) await floatingCart.click();
+        await checkout.click();
         const notes = page.getByPlaceholder('Name of the person picking up');
         await notes.fill('Alex pickup');
         await context.setOffline(true);
