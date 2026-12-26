@@ -1,3 +1,4 @@
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const { verifyToken } = require('../services/authService');
 const crypto          = require('crypto');
 const db              = require('../db');
@@ -91,7 +92,7 @@ exports.requireAdmin = async (req, res, next) => {
     }
 
     const { rows } = await db.query(
-      `SELECT id, role, is_active, first_name, last_name, email, COALESCE(totp_enabled, FALSE) AS totp_enabled
+      `SELECT id, role, is_active, first_name, last_name, ${contactRead.project(['email'])}, COALESCE(totp_enabled, FALSE) AS totp_enabled
        FROM users WHERE id = $1 AND deleted_at IS NULL`,
       [decoded.id]
     );
@@ -100,7 +101,7 @@ exports.requireAdmin = async (req, res, next) => {
       return res.status(401).json({ error: 'Account not found or inactive.' });
     }
 
-    const user = rows[0];
+    const user = contactRead.hydrate(rows[0], ['email']);
 
     if (!['admin', 'super_admin'].includes(user.role)) {
       return res.status(403).json({ error: 'Admin access required.' });
@@ -139,7 +140,7 @@ exports.requireSuperAdmin = async (req, res, next) => {
     }
 
     const { rows } = await db.query(
-      `SELECT id, role, is_active, first_name, last_name, email, COALESCE(totp_enabled, FALSE) AS totp_enabled
+      `SELECT id, role, is_active, first_name, last_name, ${contactRead.project(['email'])}, COALESCE(totp_enabled, FALSE) AS totp_enabled
        FROM users WHERE id = $1 AND deleted_at IS NULL`,
       [decoded.id]
     );
@@ -149,7 +150,7 @@ exports.requireSuperAdmin = async (req, res, next) => {
     }
     if (rejectAdminWithout2FA(rows[0], res)) return;
 
-    req.user    = rows[0];
+    req.user    = contactRead.hydrate(rows[0], ['email']);
     req.isSuper = true;
     next();
   } catch (err) {

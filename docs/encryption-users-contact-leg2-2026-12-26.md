@@ -74,3 +74,31 @@ storage, active uniqueness, writer dual-write, deletion, or registry debt.
   6/6 passed including authenticated `/api/auth/me` no metadata and deleted
   account exclusion (96 focused cases total). No production DB, real mail/SMS,
   whole deployment, production proof or full regression claimed.
+
+## Checkpoint 2: alternate auth and notification entry points
+
+Seven further files staged: customer/admin passkeys, mobile profile, admin
+session middleware, logistics internal access, assisted phone verification,
+and the new-login alert. Customer passkey lookup preserves legacy LOWER(email)
+until cutover; strict mode requires current indexed and authenticated contact.
+Admin MFA-token route still requires existing admin role and active TOTP.
+Internal credential rows explicitly bind ciphertext to linked users.id rather
+than credential id. Admin internal access listing retains role/name sorting;
+strict equal-name tie uses stable user ID instead of plaintext email and
+excludes deleted identities. This unpaginated list retains existing role
+scope and DTO contact, never the ciphertext/index columns. Mobile booking
+removed an unused helper email projection in strict mode; mobile profile uses
+an explicit return-column list and validates strict contact before COMMIT.
+Assisted phone verification retains last verified number precedence, with
+canonical decrypted fallback only when absent, and actual code verification
+still updates canonical and verified values through leg 1 writer. Login alerts
+suppress corrupt/mismatched destinations; no real outbound mail/SMS tested.
+
+Remaining conservative review queue: 527 unreviewed of 540 candidate files
+(10 staged and three helper/audit-only), plus indirect/SQL/operational reads.
+Legacy focused suites 10/10, 56/56 passed; strict real route/service tests
+6/6 passed (passkey options, super-admin scoped internal access list, mobile
+profile, assisted verification, alert, admin MFA passkey). Verify-email OTP
+uses actual account canonical email even if not yet verified, as necessary to
+prove ownership; this is distinct from recovery relying on pre-verified
+channels. No activation or production execution.

@@ -76,12 +76,12 @@ function createUserContactReader({ encrypted, env = process.env }) {
     },
     // Legacy query shape preserved, including original normalization. The
     // strict predicate uses only the current blind-index key and active rows.
-    emailLookup(value, { alias = '', legacyDual = false } = {}) {
+    emailLookup(value, { alias = '', legacyDual = false, legacyLower = false } = {}) {
       const email = column(alias, 'email');
       const index = column(alias, 'email_blind_index');
       if (encrypted) return { where: `${index} = $1 AND ${column(alias, 'deleted_at')} IS NULL`, params: [indexOf('email', value, env)] };
       if (legacyDual) return { where: `(${index} = $2 OR ${email} = $1)`, params: [value, indexOf('email', value, env)] };
-      return { where: `${email} = $1`, params: [value] };
+      return { where: `${legacyLower ? `LOWER(${email})` : email} = $1`, params: [value] };
     },
     emailPresent(alias = '') {
       return `${column(alias, encrypted ? 'email_encrypted' : 'email')} IS NOT NULL`;
