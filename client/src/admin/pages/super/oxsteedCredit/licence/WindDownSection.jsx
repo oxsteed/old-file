@@ -77,7 +77,9 @@ export default function WindDownSection() {
     <div className="space-y-4">
       <Notices notice={action.notice} error={action.error || status.error} />
       <Panel title={t('adminLicence.windDownTitle')} detail={t('adminLicence.windDownDetail')}>
-        {status.loading?<p role="status" className="text-sm text-fg-gray-muted">{t('adminLoading')}</p>:status.error?<p role="alert">{status.error}</p>:status.ready&&plan?(
+        {status.loading?<p role="status" className="text-sm text-fg-gray-muted">{t('adminLoading')}</p>
+          :status.error?<p role="alert">{status.error}</p>
+          :status.ready&&plan?(
           <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div><dt className="text-xs text-fg-gray-muted">{t('adminLicence.col.status')}</dt><dd>{t(`adminLicence.status.${plan.status}`, { defaultValue: plan.status })}</dd></div>
             <div><dt className="text-xs text-fg-gray-muted">{t('adminLicence.col.deadline')}</dt><dd><bdi>{plan.redemption_deadline?String(plan.redemption_deadline).slice(0,10):'—'}</bdi></dd></div>
