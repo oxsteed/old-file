@@ -55,8 +55,9 @@ test('my cases is a list with loading, empty, and error truth', async () => {
   assert.match(page, /onClick=\{load\}/);
   assert.match(page, /to=\{supportCasePath\(supportCase\.id\)\}/);
   // Error is not empty: the empty state requires a loaded array.
-  assert.match(page, /cases !== null && cases\.length === 0/);
-  assert.ok((page.match(/min-h-\[44px\]/g) || []).length >= 4);
+  assert.match(page, /status==='ready' && cases\.length === 0 /);
+  assert.match(page, /ox-account-action--primary/);
+  assert.match(page,/useSupportRead\(scope,read,Boolean\(user\?\.id\)\)/);
   assert.doesNotMatch(page, /bg-white|bg-black|text-black/);
 });
 

@@ -27,8 +27,10 @@ import {
 } from 'lucide-react';
 import api from '../../api/axios';
 import { useAuth } from '../../hooks/useAuth';
+import {currentAuthEpoch,isCurrentAuthEpoch} from '../../api/authSessionEpoch';
 import { realtimeNamespaceUrl } from '../../lib/realtime';
 import { createMessageRequestId } from '../../lib/messageRequestId';
+import {actualTotal} from '../../lib/creditCustomerRead';
 import Customer360Panel from './Customer360Panel';
 import { SuggestDropdown } from '../SuggestDropdown';
 import SectionLoadError from '../SectionLoadError';
@@ -104,7 +106,11 @@ function SlaTimer({ target, label }) {
   );
 }
 
-export default function SupportConversationWorkspace({ businessId = null, embedded = false }) {
+export default function SupportConversationWorkspace(props) {
+  const {user}=useAuth();
+  return user?.id?<SupportConversationWorkspaceContent key={JSON.stringify([user.id,user.role,currentAuthEpoch(),props.businessId??null,Boolean(props.embedded)])} {...props}/>:null;
+}
+function SupportConversationWorkspaceContent({ businessId = null, embedded = false }) {
   const { t, i18n } = useTranslation();
   const copy = (key, options) => t(`support.workspace.${key}`, options);
   const { user } = useAuth();
@@ -117,6 +123,11 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
     return new URLSearchParams(window.location.search).get('ticket') || null;
   });
   const [detail, setDetail] = useState(null);
+  const selectedScope=useRef(selectedId),active=useRef(false),epoch=currentAuthEpoch();
+  selectedScope.current=selectedId;
+  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
+  const current=useCallback(()=>active.current&&isCurrentAuthEpoch(epoch),[epoch]);
+  const currentSelection=useCallback(id=>current()&&String(id??'')===String(selectedScope.current??''),[current]);
   // G1-B7: the booking linked to the open conversation (channel_metadata),
   // loaded through the same redacted read admins use.
   const [linkedBooking, setLinkedBooking] = useState(null);
@@ -223,6 +234,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
   const isPlatformAdmin = ['admin', 'super_admin'].includes(user?.role);
 
   const loadConversations = useCallback(async ({ quiet = false, append = false } = {}) => {
+    if(!current())return;
     const requestId = conversationRequestRef.current + 1;
     conversationRequestRef.current = requestId;
     if (append) {
@@ -241,9 +253,10 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
         ...(channelFilter !== 'all' ? { channel: channelFilter } : {}),
       };
       const { data } = await api.get('/support/conversations', { params });
-      if (requestId !== conversationRequestRef.current) return;
-      const rows = data?.conversations || data?.data || [];
-      const nextRows = Array.isArray(rows) ? rows : [];
+      if (!current()||requestId !== conversationRequestRef.current) return;
+      const rows = data?.conversations ?? data?.data;
+      if(data?.degraded||!Array.isArray(rows))throw new Error('Invalid queue response');
+      const nextRows=rows;
       if (append) {
         setConversations((currentRows) => {
           const byId = new Map(currentRows.map((row) => [row.id, row]));
@@ -263,8 +276,9 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       if (!append) setQueueUpdatedAt(new Date());
       setQueueError(null);
     } catch {
-      if (requestId === conversationRequestRef.current) {
+      if (current()&&requestId === conversationRequestRef.current) {
         setQueueError(t('common.sectionLoadFailed'));
+        if(!append){setConversations([]);setSelectedId(null);setDetail(null);setHasMoreConversations(false);}
       }
     } finally {
       if (append) {
@@ -275,9 +289,10 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
         setLoading(false);
       }
     }
-  }, [businessId, channelFilter, search, t]);
+  }, [businessId, channelFilter, search, t,current]);
 
   const loadDetail = useCallback(async (conversationId, { quiet = false } = {}) => {
+    if(!currentSelection(conversationId))return;
     const requestId = detailRequestRef.current + 1;
     detailRequestRef.current = requestId;
     if (!conversationId) {
@@ -292,20 +307,22 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
     }
     try {
       const { data } = await api.get(`/support/conversations/${conversationId}`);
-      if (requestId !== detailRequestRef.current) return;
-      setDetail(data?.data || null);
+      if (!currentSelection(conversationId)||requestId !== detailRequestRef.current) return;
+      if(String(data?.data?.id)!==String(conversationId)||!Array.isArray(data?.data?.messages))throw new Error('Invalid conversation detail');
+      setDetail(data.data);
       clearSectionError('detail');
     } catch {
-      if (requestId === detailRequestRef.current) markSectionError('detail');
+      if (currentSelection(conversationId)&&requestId === detailRequestRef.current){setDetail(null);markSectionError('detail');}
     } finally {
       if (!quiet && detailLoadingRequestRef.current === requestId) {
         detailLoadingRequestRef.current = null;
         setDetailLoading(false);
       }
     }
-  }, [clearSectionError, markSectionError]);
+  }, [clearSectionError, markSectionError,currentSelection]);
 
   const loadCustomer360 = useCallback(async (conversationId) => {
+    if(!currentSelection(conversationId))return;
     const requestId = customer360RequestRef.current + 1;
     customer360RequestRef.current = requestId;
     if (!conversationId) {
@@ -322,7 +339,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
         api.get(`/support/conversations/${conversationId}/customer-360`),
         api.get(`/support/conversations/${conversationId}/lifecycle`),
       ]);
-      if (requestId !== customer360RequestRef.current) return;
+      if (!currentSelection(conversationId)||requestId !== customer360RequestRef.current) return;
       if (customerResult.status === 'fulfilled') {
         setCustomer360(customerResult.value.data?.data || null);
         clearSectionError('customer360');
@@ -332,7 +349,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
         clearSectionError('lifecycle');
       } else markSectionError('lifecycle');
     } catch {
-      if (requestId !== customer360RequestRef.current) return;
+      if (!currentSelection(conversationId)||requestId !== customer360RequestRef.current) return;
       markSectionError('customer360');
       markSectionError('lifecycle');
     } finally {
@@ -341,7 +358,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
         setLifecycleLoading(false);
       }
     }
-  }, [clearSectionError, markSectionError]);
+  }, [clearSectionError, markSectionError,currentSelection]);
 
   const loadFollowUpReminders = useCallback(async (conversationId) => {
     if (!conversationId) {
@@ -352,12 +369,13 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       const { data } = await api.get('/support/follow-up-reminders', {
         params: { conversation_id: conversationId, status: 'all' },
       });
+      if(!currentSelection(conversationId))return;
       setFollowUpReminders(Array.isArray(data?.reminders) ? data.reminders : []);
       clearSectionError('followUps');
     } catch {
-      markSectionError('followUps');
+      if(currentSelection(conversationId))markSectionError('followUps');
     }
-  }, [clearSectionError, markSectionError]);
+  }, [clearSectionError, markSectionError,currentSelection]);
 
   const loadChannelDeliveries = useCallback(async (conversationId) => {
     if (!conversationId) {
@@ -366,12 +384,13 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
     }
     try {
       const { data } = await api.get(`/support/conversations/${conversationId}/channel-deliveries`);
+      if(!currentSelection(conversationId))return;
       setChannelDeliveries(Array.isArray(data?.data) ? data.data : []);
       clearSectionError('channelDeliveries');
     } catch {
-      markSectionError('channelDeliveries');
+      if(currentSelection(conversationId))markSectionError('channelDeliveries');
     }
-  }, [clearSectionError, markSectionError]);
+  }, [clearSectionError, markSectionError,currentSelection]);
 
   // 289 (D-929): the escalation history for the open conversation, from
   // getEscalationHistory. Silent empty state when the conversation has
@@ -432,14 +451,15 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
     setEscalationLoading(true);
     try {
       const { data } = await api.get(`/support/${targetBusinessId}/escalations/${conversationId}`);
+      if(!currentSelection(conversationId))return;
       setEscalationHistory(Array.isArray(data?.data) ? data.data : []);
       clearSectionError('escalationHistory');
     } catch {
-      markSectionError('escalationHistory');
+      if(currentSelection(conversationId))markSectionError('escalationHistory');
     } finally {
-      setEscalationLoading(false);
+      if(currentSelection(conversationId))setEscalationLoading(false);
     }
-  }, [businessId, clearSectionError, markSectionError]);
+  }, [businessId, clearSectionError, markSectionError,currentSelection]);
 
   const loadChannelCapabilities = useCallback(async () => {
     setChannelCapabilitiesLoading(true);
@@ -472,17 +492,19 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
     if (isPlatformAdmin) return;
     try {
       const { data } = await api.get('/support/agent/me');
-      const rows = Array.isArray(data?.data) ? data.data : [];
+      if(data?.degraded||!Array.isArray(data?.data))throw new Error('Employment unavailable');
+      const rows=data.data;
       const activeRows = rows.filter((row) => row.status === 'active');
       const matching = businessId
         ? activeRows.find((row) => String(row.business_id) === String(businessId))
         : activeRows.find((row) => row.employer_kind === 'platform');
+      if(!current())return;
       setAgentEmployment(matching || null);
       clearSectionError('agentEmployment');
     } catch {
-      markSectionError('agentEmployment');
+      if(current()){setAgentEmployment(null);markSectionError('agentEmployment');}
     }
-  }, [businessId, clearSectionError, isPlatformAdmin, markSectionError]);
+  }, [businessId, clearSectionError, isPlatformAdmin, markSectionError,current]);
 
   const loadResponseTemplates = useCallback(async () => {
     setTemplatesLoading(true);
@@ -532,24 +554,26 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
   // 289 (D-929): moved above the selection effect — the effect's
   // dependency array reads selected.business_id at render time, and a
   // later declaration would throw a TDZ ReferenceError.
-  const selected = detail || conversations.find((row) => row.id === selectedId) || null;
+  const selectedRow=conversations.find(row=>String(row.id)===String(selectedId));
+  const selected=detail&&String(detail.id)===String(selectedId)&&!sectionErrors.detail?detail:null;
+  const selectionBusinessId=selectedRow?.business_id??selected?.business_id;
 
   useEffect(() => {
     loadDetail(selectedId);
     loadCustomer360(selectedId);
     loadFollowUpReminders(selectedId);
     loadChannelDeliveries(selectedId);
-    loadEscalationHistory(selectedId, selected?.business_id);
-    loadMyExceptions(selected?.business_id);
+    loadEscalationHistory(selectedId, selectionBusinessId);
+    loadMyExceptions(selectionBusinessId);
     setAiDraft(null);
     stickToBottomRef.current = true;
-  }, [loadChannelDeliveries, loadCustomer360, loadDetail, loadEscalationHistory, loadFollowUpReminders, loadMyExceptions, selected?.business_id, selectedId]);
+  }, [loadChannelDeliveries, loadCustomer360, loadDetail, loadEscalationHistory, loadFollowUpReminders, loadMyExceptions, selectionBusinessId, selectedId]);
 
   // G1-B7: load the booking linked to the open conversation, when the
   // customer filed it from a booking or job detail page. The fetch fails
   // closed: a 403/404 leaves the panel on its error line, never on a
   // partial or foreign booking.
-  const linkedBookingId = detail?.channel_metadata?.booking_id || null;
+  const linkedBookingId = selected?.channel_metadata?.booking_id || null;
   useEffect(() => {
     if (!linkedBookingId) {
       setLinkedBooking(null);
@@ -570,7 +594,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
   // G1-D14: load the tool-rental booking linked to the open conversation,
   // when the customer filed it from a tool-rental booking card. Same
   // fail-closed fetch as the helper-booking leg above.
-  const linkedToolBookingId = detail?.channel_metadata?.tool_booking_id || null;
+  const linkedToolBookingId = selected?.channel_metadata?.tool_booking_id || null;
   useEffect(() => {
     if (!linkedToolBookingId) {
       setLinkedToolBooking(null);
@@ -589,12 +613,12 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
   }, [linkedRetryNonce, linkedToolBookingId, selectedId]);
 
   useEffect(() => {
-    if (!selectedId || detailLoading) return;
+    if (!selectedId || detailLoading || !selected || !currentSelection(selectedId)) return;
     // Mark only customer-visible messages as read for this authorized operator.
     api.post(`/support/conversations/${selectedId}/mark-all-read`)
       .then(() => clearSectionError('markRead'))
       .catch(() => markSectionError('markRead'));
-  }, [clearSectionError, detailLoading, markSectionError, selectedId]);
+  }, [clearSectionError, detailLoading, markSectionError, selectedId, selected?.id,currentSelection]);
 
   useEffect(() => {
     const messageList = messageListRef.current;
@@ -858,9 +882,11 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
   }, [canReply, selectedId, visibleConversations]);
 
   const runAction = async (request, successMessage) => {
-    setBusy(true);
+    if(!selected||!currentSelection(selected.id)||sendingRef.current)return;
+    sendingRef.current=true;setBusy(true);
     try {
       await request();
+      if(!currentSelection(selected.id))return;
       if (successMessage) toast.success(successMessage);
       await Promise.all([
         loadConversations({ quiet: true }),
@@ -870,7 +896,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
     } catch (error) {
       toast.error(t('common.sectionLoadFailed'));
     } finally {
-      setBusy(false);
+      sendingRef.current=false;setBusy(false);
     }
   };
 
@@ -1057,7 +1083,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
   const sendMessage = async (event) => {
     event?.preventDefault?.();
     const content = reply.trim();
-    if (busy || sendingRef.current || (!content && !attachment) || !selected || !canReply || channelNotReady) return;
+    if (busy || sendingRef.current || (!content && !attachment) || !selected || !currentSelection(selected.id) || !canReply || channelNotReady) return;
     sendingRef.current = true;
     setBusy(true);
     setSendError('');
@@ -1082,6 +1108,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       }
       // The POST confirms the send. The independent readers handle their
       // own errors and stale responses, so don't block the composer on them.
+      if(!currentSelection(selected.id))return;
       void loadConversations({ quiet: true });
       if (pendingMessageIdRef.current !== clientMessageId) return;
       pendingMessageIdRef.current = null;
@@ -1093,7 +1120,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
       window.clearTimeout(typingTimerRef.current);
       toast.success(internalNote ? 'Internal note saved.' : 'Reply sent to the customer.');
     } catch (error) {
-      if (pendingMessageIdRef.current !== clientMessageId) return;
+      if (!currentSelection(selected.id)||pendingMessageIdRef.current !== clientMessageId) return;
       if (isExternalChannel && !internalNote) pendingMessageIdRef.current = null;
       const message = t('common.sectionLoadFailed');
       setSendError(message);
@@ -1209,10 +1236,11 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
   const openCount = conversations.filter((row) => !['resolved', 'closed', 'merged'].includes(row.status)).length;
   const unassignedCount = conversations.filter((row) => !row.agent_id && !['resolved', 'closed', 'merged'].includes(row.status)).length;
   const mineCount = conversations.filter((row) => row.agent_user_id === user?.id && !['resolved', 'closed', 'merged'].includes(row.status)).length;
+  const queueCount=n=>loading||queueError?'—':hasMoreConversations?(n>0?`≥${n}`:'—'):n;
   const categories = useMemo(() => Array.from(new Set(conversations.map((row) => row.category || 'general'))).sort(), [conversations]);
 
   return (
-    <section className={`${embedded ? '' : 'min-h-[72vh]'} overflow-hidden rounded-[28px] border border-line-slate-800 bg-surf-slate-950/90 text-fg-white shadow-2xl`}>
+    <section className={`${embedded ? 'ox-support-workspace' : 'min-h-[72vh]'} overflow-hidden rounded-[28px] border border-line-slate-800 bg-surf-slate-950/90 text-fg-white shadow-2xl`}>
       <div className="border-b border-line-slate-800 bg-gradient-to-r from-surf-slate-950 via-surf-slate-900 to-surf-slate-950 p-5 sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
@@ -1279,9 +1307,9 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
         {queueUpdatedAt && !queueError && <div className="mt-2 text-end text-[11px] text-fg-slate">{copy('queueUpdated')} {queueUpdatedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>}
         <div className="mt-5 grid grid-cols-3 gap-3">
           {[
-            [copy('stats.active'), queueError && conversations.length === 0 ? '—' : openCount, Inbox],
-            [copy('stats.unassigned'), queueError && conversations.length === 0 ? '—' : unassignedCount, AlertTriangle],
-            [copy('stats.mine'), queueError && conversations.length === 0 ? '—' : mineCount, Lock],
+            [copy('stats.active'), queueCount(openCount), Inbox],
+            [copy('stats.unassigned'), queueCount(unassignedCount), AlertTriangle],
+            [copy('stats.mine'), queueCount(mineCount), Lock],
           ].map(([label, value, Icon]) => (
             <div key={label} className="rounded-2xl border border-line-slate-800 bg-surf-slate-900/70 p-3 sm:p-4">
               <Icon size={15} className="text-fg-orange" />
@@ -1300,12 +1328,12 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
           >
             <SuggestDropdown
               id="support-queue-search"
-              className="sd-theme-dark"
+              className={embedded?"":"sd-theme-dark"}
               items={queueSuggestItems}
               value={search}
               onQueryChange={setSearch}
               onSelect={(item) => { setSearch(item.title || ''); setSelectedId(item.id); }}
-              recentsKey="oxsteed_support_queue_search_recents"
+              recentsKey={`oxsteed_support_queue_search_recents:${user.id}:${businessId??"platform"}`}
               placeholder={copy('searchPlaceholder')}
               ariaLabel={copy('searchPlaceholder')}
             />
@@ -1403,13 +1431,13 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
         </aside>
 
         <div className="flex min-h-0 flex-col">
-          {!selected ? (
+          {!selected ? (selectedId ? <div className="p-5">{sectionErrors.detail?<SectionLoadError onRetry={()=>loadDetail(selectedId)}/>:<p role="status">{t('common.loading')}</p>}</div>:(
             <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
               <UserRound size={42} className="text-slate-700" />
               <h3 className="mt-4 text-lg font-semibold">{copy('selectConversation')}</h3>
               <p className="mt-2 max-w-md text-sm text-fg-slate-muted">{copy('selectDescription')}</p>
             </div>
-          ) : (
+          )) : (
             <>
               <header className="border-b border-line-slate-800 p-5">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -1437,7 +1465,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                         {copy('channel')} · {selected.channel || copy('channels.webChat')}
                       </span>
                       <span className="rounded-full border border-line-slate-700 bg-surf-slate-900/80 px-2.5 py-1 text-fg-slate">
-                        {selected.customer_message_count || 0} {copy('customerMessages')} · {selected.agent_message_count || 0} {copy('supportMessages')}
+                        {actualTotal(selected.customer_message_count)??'—'} {copy('customerMessages')} · {actualTotal(selected.agent_message_count)??'—'} {copy('supportMessages')}
                       </span>
                       {selected.review && (
                         <span className="rounded-full border border-line-emerald-500/65 bg-emerald-500/10 px-2.5 py-1 text-fg-emerald-strong">
@@ -1463,7 +1491,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                     </div>
                     <div className="mt-2 flex flex-wrap gap-4 text-xs text-fg-slate">
                       <span>{copy('opened')} {formatWhen(selected.created_at)}</span>
-                      <span>{selected.agent_name ? copy('assignedTo', { name: selected.agent_name }) : copy('stats.unassigned')}</span>
+                      <span>{selected.agent_name ? copy('assignedTo', { name: selected.agent_name }) : selected.agent_id?'—':copy('stats.unassigned')}</span>
                       {selected.first_response_at && <span>{copy('firstResponse')} {formatWhen(selected.first_response_at)}</span>}
                       <SlaTimer target={selected.sla_first_response_target} label={copy('firstResponse')} />
                       <SlaTimer target={selected.sla_resolution_target} label={copy('resolution')} />
@@ -1752,7 +1780,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                                   <span className="text-xs text-fg-slate-muted">{statusBadge(history.status, t)} · {formatWhen(history.created_at)}</span>
                                 </div>
                                 <div className="mt-1 text-xs text-fg-slate-muted">
-                                  {history.customer_message_count || 0} {copy('customerMessages')} · {history.agent_message_count || 0} {copy('supportMessages')}
+                                  {actualTotal(history.customer_message_count)??'—'} {copy('customerMessages')} · {actualTotal(history.agent_message_count)??'—'} {copy('supportMessages')}
                                 </div>
                               </summary>
                               <div className="space-y-2 border-t border-line-slate-800 px-3 py-3">
@@ -1837,9 +1865,9 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                     {copy('claimBeforeReply')}
                   </div>
                 )}
-                    <div className="mb-3 flex gap-2">
-                  <button type="button" onClick={() => setInternalNote(false)} className={`rounded-xl px-3 py-2 text-xs font-semibold ${!internalNote ? 'bg-solid-orange text-on-solid' : 'bg-surf-slate-900 text-fg-slate-muted'}`}><MessageSquare size={12} className="me-1 inline" /> {copy('customerReply')}</button>
-                  <button type="button" onClick={() => setInternalNote(true)} className={`rounded-xl px-3 py-2 text-xs font-semibold ${internalNote ? 'bg-solid-amber text-on-solid' : 'bg-surf-slate-900 text-fg-slate-muted'}`}><Lock size={12} className="me-1 inline" /> {copy('internalNote')}</button>
+                    <div className="ox-support-composer-tools mb-3 flex flex-wrap gap-2">
+                  <button type="button" aria-pressed={!internalNote} onClick={() => setInternalNote(false)} className={`rounded-xl px-3 py-2 text-xs font-semibold ${!internalNote ? 'bg-solid-orange text-on-solid' : 'bg-surf-slate-900 text-fg-slate-muted'}`}><MessageSquare size={12} className="me-1 inline" /> {copy('customerReply')}</button>
+                  <button type="button" aria-pressed={internalNote} onClick={() => setInternalNote(true)} className={`rounded-xl px-3 py-2 text-xs font-semibold ${internalNote ? 'bg-solid-amber text-on-solid' : 'bg-surf-slate-900 text-fg-slate-muted'}`}><Lock size={12} className="me-1 inline" /> {copy('internalNote')}</button>
                   <select
                     value={quickReply}
                     onChange={(event) => {
@@ -1909,7 +1937,7 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                         value={knowledgeSearch}
                         onQueryChange={setKnowledgeSearch}
                         onSelect={(item) => setKnowledgeSearch(item.title || '')}
-                        recentsKey="oxsteed_support_kb_search_recents"
+                        recentsKey={`oxsteed_support_kb_search_recents:${user.id}:${businessId??"platform"}`}
                         placeholder={copy('searchHelpArticles')}
                         ariaLabel={copy('searchHelpArticles')}
                       />
@@ -1980,13 +2008,14 @@ export default function SupportConversationWorkspace({ businessId = null, embedd
                   </div>
                 )}
                 {attachment && <div className="mb-2 flex items-center gap-2 text-xs text-fg-orange-strong">{attachment.name}<button type="button" onClick={() => setAttachment(null)} className="text-fg-slate-muted hover:text-fg-white">{copy('remove')}</button></div>}
-                <div className="flex gap-3">
-                  <label className={`rounded-2xl border border-line-slate-700 p-3 text-fg-slate ${isExternalChannel && !internalNote ? 'cursor-not-allowed opacity-40' : 'cursor-pointer hover:border-line-orange-500'}`} title={isExternalChannel && !internalNote ? copy('externalAttachmentsUnsupported') : copy('attachImage')}>
+                <div className="ox-support-composer-entry flex gap-3">
+                  <label className={`ox-support-attach rounded-2xl border border-line-slate-700 p-3 text-fg-slate ${isExternalChannel && !internalNote ? 'cursor-not-allowed opacity-40' : 'cursor-pointer hover:border-line-orange-500'}`} title={isExternalChannel && !internalNote ? copy('externalAttachmentsUnsupported') : copy('attachImage')}>
                     <Paperclip size={18} />
-                    <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" disabled={isExternalChannel && !internalNote} className="hidden" onChange={(event) => setAttachment(event.target.files?.[0] || null)} />
+                    <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" aria-label={copy('attachImage')} disabled={!canReply||busy||(isExternalChannel && !internalNote)} className="sr-only" onChange={(event) => setAttachment(event.target.files?.[0] || null)} />
                   </label>
                   <textarea
                     ref={replyInputRef}
+                    aria-label={internalNote?copy('internalNote'):copy('customerReply')}
                     value={reply}
                     onChange={handleAgentReplyChange}
                     onBlur={() => {

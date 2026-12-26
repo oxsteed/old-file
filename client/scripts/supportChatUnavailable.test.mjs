@@ -104,9 +104,9 @@ test('one shared completable form for hub and chat, email always offered', async
   // The hub private form copy is deleted.
   assert.doesNotMatch(hub, /api\.post\('\/support\/request'/);
   assert.match(form, /api\.get\('\/support\/areas'\)/);
-  assert.match(form, /api\.post\('\/support\/request', \{/);
+  assert.match(form, /api\.post\('\/support\/request',\{\.\.\.body,clientRequestId:requestIdRef\.current\.id\}/);
   assert.match(form, /area: selected/);
-  assert.match(form, /clientRequestId: requestIdRef\.current/);
+  assert.match(form, /requestIdRef\.current\?\.signature!==signature/);
   assert.match(form, /mailto:\$\{SUPPORT_EMAIL\}/);
   assert.match(form, /support@oxsteed\.com/);
   // Honest states: staffing unknown still sends, errors are inline,

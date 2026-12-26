@@ -639,21 +639,21 @@ test('restaurant panels, switcher, palette, support: secondary reads fail named 
     assert.match(owned.workspace, new RegExp(`markSectionError\\('${section}'\\)`), section);
     assert.match(owned.workspace, new RegExp(`sectionErrors\\.${section}`), section);
   }
-  assert.match(owned.workspace, /queueError && conversations\.length === 0 \? '—'/);
+  assert.match(owned.workspace, /queueCount=n=>loading\|\|queueError\?'—'/);
   assert.match(owned.workspace, /escalationHistory\.length === 0 && !sectionErrors\.escalationHistory/);
   assert.match(owned.workspace, /knowledgeArticles\.length === 0 && !sectionErrors\.knowledge/);
   assert.match(owned.workspace, /isExternalChannel && sectionErrors\.channelCapabilities/);
   assert.match(owned.customer360, /resolution\.failedGeneric/);
   assert.match(owned.widget, /threadError/);
   assert.match(owned.widget, /supportWidget\.clearFailed/);
-  assert.match(owned.myCases, /cases\.length === 0 && !error/);
+  assert.match(owned.myCases, /status==='ready' && cases\.length === 0 && !error/);
   assert.doesNotMatch(owned.myCases, /setCases\(null\)/);
   assert.match(owned.ticketForm, /warranty_claim_required/);
   assert.match(owned.ticketForm, /support\.hub\.warrantyClaimRequired/);
   for (const section of ['employments', 'opportunities', 'applications', 'managedBusinesses']) {
     assert.match(owned.agentPortal, new RegExp(`sectionErrors\\.${section}`), section);
   }
-  assert.match(owned.agentPortal, /sectionErrors\.employments && employments\.length === 0 \? '—'/);
+  assert.match(owned.agentPortal, /activeRolesCount = loading\|\|sectionErrors\.employments \? '—'/);
   assert.match(owned.merchantSupport,/restaurantsRead==="error"/);
   assert.match(owned.merchantSupport,/listRead\.scope===currentListScope&&listRead\.state==='ready'/);
   assert.match(owned.merchantSupport,/detailReady=selected&&validCaseId&&detailRead==='ready'/);

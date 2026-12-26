@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createMessageRequestId } from '../../lib/messageRequestId';
 
@@ -12,13 +12,20 @@ import { createMessageRequestId } from '../../lib/messageRequestId';
 // for your reply". Reopen keeps the same case and thread; on the
 // staff side the case returns to the shared queue unassigned.
 export function caseStatusKey(caseData) {
-  if (!caseData) return 'statusOpen';
+  if (!caseData) return 'statusUnknown';
   if (caseData.status === 'resolved') return 'statusResolved';
   if (caseData.status === 'closed') return 'statusClosed';
   if (caseData.reopened) return 'statusReopened';
   if (caseData.status === 'waiting_for_customer') return 'statusWaitingReply';
   if (caseData.status === 'in_progress') return 'statusInProgress';
-  return 'statusOpen';
+  if(caseData.status==='open')return 'statusOpen';
+  if(caseData.status==='assigned')return 'statusAssigned';
+  if(caseData.status==='pending')return 'statusPending';
+  if(caseData.status==='waiting_for_agent')return 'statusWaitingAgent';
+  if(caseData.status==='escalated')return 'statusEscalated';
+  if(caseData.status==='merged')return 'statusMerged';
+  if(caseData.status==='reopened')return 'statusReopened';
+  return 'statusUnknown';
 }
 
 export default function SupportCaseThread({ caseData, messages, adapter, onCaseChange }) {
@@ -28,8 +35,9 @@ export default function SupportCaseThread({ caseData, messages, adapter, onCaseC
   const [actionBusy, setActionBusy] = useState(false);
   const [error, setError] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
-  const requestIdRef = useRef(null);
-  if (!requestIdRef.current) requestIdRef.current = createMessageRequestId();
+  const requestIdRef=useRef(null),actionLock=useRef(false);
+  const menuRef=useRef(null),menuButton=useRef(null),menuAction=useRef(null);
+  const replyId=useId();
   const threadEndRef = useRef(null);
 
   useEffect(() => {
@@ -37,6 +45,13 @@ export default function SupportCaseThread({ caseData, messages, adapter, onCaseC
   }, [messages?.length]);
 
   const terminal = caseData.status === 'resolved' || caseData.status === 'closed';
+  const actionable=terminal||['open','assigned','in_progress','waiting_for_customer','waiting_for_agent','pending','escalated','merged','reopened'].includes(caseData.status);
+  useEffect(()=>{
+    if(!menuOpen)return;menuAction.current?.focus();
+    const close=e=>{if(e.type==='keydown'&&e.key==='Escape'){e.preventDefault();setMenuOpen(false);menuButton.current?.focus();}else if(e.type==='pointerdown'&&!menuRef.current?.contains(e.target))setMenuOpen(false);};
+    document.addEventListener('keydown',close);document.addEventListener('pointerdown',close);
+    return()=>{document.removeEventListener('keydown',close);document.removeEventListener('pointerdown',close);};
+  },[menuOpen]);
 
   const formatDateTime = (value) => {
     const date = new Date(value);
@@ -45,22 +60,26 @@ export default function SupportCaseThread({ caseData, messages, adapter, onCaseC
 
   async function send(event) {
     event.preventDefault();
-    if (!draft.trim() || busy) return;
+    const content=draft.trim();
+    if (!content||actionLock.current||terminal||!actionable) return;
+    actionLock.current=true;
+    if(requestIdRef.current?.content!==content)requestIdRef.current={content,id:createMessageRequestId()};
     setBusy(true);
     setError('');
     try {
-      await adapter.reply(draft.trim(), requestIdRef.current);
-      requestIdRef.current = createMessageRequestId();
+      await adapter.reply(content,requestIdRef.current.id);
+      requestIdRef.current=null;
       setDraft('');
     } catch {
       setError(t('support.hub.replyFailed'));
     } finally {
-      setBusy(false);
+      actionLock.current=false;setBusy(false);
     }
   }
 
   async function runAction(action) {
-    setMenuOpen(false);
+    if(actionLock.current||!actionable)return;
+    actionLock.current=true;setMenuOpen(false);
     setActionBusy(true);
     setError('');
     try {
@@ -69,26 +88,27 @@ export default function SupportCaseThread({ caseData, messages, adapter, onCaseC
     } catch {
       setError(t('support.hub.actionFailed'));
     } finally {
-      setActionBusy(false);
+      actionLock.current=false;setActionBusy(false);menuButton.current?.focus();
     }
   }
 
   return (
-    <div>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section className="ox-account-panel ox-support-thread">
+      <div className="ox-support-thread-header flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-fg-white">
+          <h1 className="ox-account-heading">
             {t('support.hub.caseNumber', { number: caseData.case_number })}
           </h1>
           <p className="mt-1 text-sm text-fg-slate">{caseData.subject}</p>
         </div>
-        <div className="relative">
+        <div ref={menuRef} className="relative">
           <button
+            ref={menuButton}
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
-            disabled={actionBusy}
+            disabled={actionBusy||busy||!actionable}
             className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-line-slate-700 bg-surf-slate-900 px-4 py-2 text-sm font-semibold text-fg-white"
             data-track-private
           >
@@ -96,11 +116,11 @@ export default function SupportCaseThread({ caseData, messages, adapter, onCaseC
             <span aria-hidden="true">▾</span>
           </button>
           {menuOpen && (
-            <div role="menu" className="absolute right-0 z-10 mt-2 w-56 rounded-xl border border-line-slate-700 bg-surf-slate-900 p-1 shadow-lg">
+            <div role="menu" className="ox-support-status-menu">
               {terminal ? (
                 <button
                   type="button"
-                  role="menuitem"
+                  role="menuitem" ref={menuAction}
                   onClick={() => runAction('reopen')}
                   className="block w-full min-h-[44px] rounded-lg px-3 py-2 text-left text-sm text-fg-white hover:bg-surf-slate-800"
                   data-track-private
@@ -110,7 +130,7 @@ export default function SupportCaseThread({ caseData, messages, adapter, onCaseC
               ) : (
                 <button
                   type="button"
-                  role="menuitem"
+                  role="menuitem" ref={menuAction}
                   onClick={() => runAction('resolve')}
                   className="block w-full min-h-[44px] rounded-lg px-3 py-2 text-left text-sm text-fg-white hover:bg-surf-slate-800"
                   data-track-private
@@ -140,7 +160,7 @@ export default function SupportCaseThread({ caseData, messages, adapter, onCaseC
         {(messages || []).map((message) => (
           <li
             key={message.id}
-            className={`max-w-[85%] rounded-2xl p-4 ${message.is_from_admin ? 'border border-line-slate-700 bg-surf-slate-900' : 'ml-auto bg-orange-500/10 border border-line-orange-400/40'}`}
+            className={`ox-support-message ${message.is_from_admin?'ox-support-message--staff':'ox-support-message--customer'}`}
           >
             <p className="text-xs text-fg-slate">
               {message.is_from_admin ? t('support.hub.staffSender') : (message.sender_name || t('support.hub.youSender'))}
@@ -156,28 +176,29 @@ export default function SupportCaseThread({ caseData, messages, adapter, onCaseC
         <p className="mt-6 rounded-2xl border border-line-slate-700 bg-surf-slate-900 p-4 text-sm text-fg-slate" role="status">
           {t('support.hub.caseClosedNote')}
         </p>
-      ) : (
+      ) : !actionable?<p role="status" className="ox-account-state">{t('support.hub.statusUnknown')}</p>: (
         <form onSubmit={send} className="mt-6 space-y-3" data-track-private>
-          <label htmlFor="case-reply" className="block text-sm text-fg-white">{t('support.hub.replyLabel')}
+          <label htmlFor={replyId} className="block text-sm text-fg-white">{t('support.hub.replyLabel')}
             <textarea
-              id="case-reply"
+              id={replyId}
               rows={4}
               maxLength={5000}
               value={draft}
+              disabled={busy||actionBusy}
               onChange={(event) => setDraft(event.target.value)}
               className="mt-1 w-full min-h-[44px] rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-2 text-fg-white placeholder:text-fg-slate-muted focus:outline-none focus:border-line-orange-400"
             />
           </label>
           <button
             type="submit"
-            disabled={busy || !draft.trim()}
-            className="min-h-[44px] rounded-xl bg-solid-orange hover:bg-solid-orange-hover px-5 py-2.5 font-semibold text-on-solid disabled:opacity-85"
+            disabled={busy || actionBusy || !draft.trim()}
+            className="ox-account-action ox-account-action--primary"
             data-track-private
           >
             {busy ? t('support.hub.sending') : t('support.hub.sendReply')}
           </button>
         </form>
       )}
-    </div>
+    </section>
   );
 }
