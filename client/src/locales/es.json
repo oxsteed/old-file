@@ -34201,7 +34201,10 @@
       "pickupOverridePrompt": "Autorización de gerente: ¿por qué se completa esta recogida sin el código?",
       "refundHintCurrency": "Total del pedido: {{total}}. Deja el importe vacío para reembolsar todo el importe restante.",
       "refundAmountInvalid": "Introduce un importe de reembolso válido mayor que cero, con los decimales de la moneda.",
-      "refundExceedsTotal": "El importe del reembolso supera el total del pedido. Introduce un importe menor."
+      "refundExceedsTotal": "El importe del reembolso supera el total del pedido. Introduce un importe menor.",
+      "locationAccessEmpty": "No hay miembros del equipo ni tiendas disponibles para asignar.",
+      "locationAccessMixedRoles": "Hay distintos roles de tienda; elige un rol para sustituirlos.",
+      "locationWorkspaceEmpty": "No hay ubicaciones aún. Añade una tienda para empezar."
     },
     "onboarding": {
       "eyebrow": "Noche de apertura",
@@ -36508,7 +36511,10 @@
             "removeError": "No se pudo quitar el acuerdo.",
             "noStores": "Aún no hay tiendas en esta marca."
           }
-        }
+        },
+        "priceOverrideMinorUnits": "Precio personalizado (unidades menores)",
+        "priceOverrideMinorHint": "Entero opcional en la moneda registrada de cada artículo de origen (p. ej., 1999 centavos equivalen a 19,99 USD). No se convierte la moneda.",
+        "priceOverrideInvalid": "Introduce un número entero no negativo de unidades menores."
       },
       "storeHub": {
         "title": "Hub en tienda",
@@ -56229,7 +56235,8 @@
       "ticketItems": "Artículos",
       "packProgress": "Empaquetado",
       "batchPrintVisible": "Imprimir tickets visibles",
-      "ticketDetail": "Detalle del ticket"
+      "ticketDetail": "Detalle del ticket",
+      "priceCurrencyInvalid": "Introduce un importe válido según la precisión de la moneda del artículo."
     },
     "shift": {
       "title": "Mi turno",

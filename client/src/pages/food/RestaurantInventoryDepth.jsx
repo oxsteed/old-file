@@ -1,7 +1,7 @@
 // Inventory depth panel: count program, expiry safety / recall, and
 // replenishment intelligence. Every action lands on the one lot ledger;
 // drafts and holds never order, approve, or write stock off by themselves.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import {
@@ -64,8 +64,10 @@ export default function RestaurantInventoryDepth({ restaurantId, canUpdate, canM
   const [transferForm, setTransferForm] = useState({ itemId: '', destinationItemId: '', quantity: '', mode: 'completed' });
   const [receiveForms, setReceiveForms] = useState({});
   const [foodCost, setFoodCost] = useState(null);
+  const [loading,setLoading]=useState(true);const loadSeq=useRef(0),actionLock=useRef(false);
 
   const load = useCallback(async () => {
+    const seq=++loadSeq.current;setLoading(true);setError(false);
     try {
       const [dueResult, sessionRows, watch, recallRows, replenishment, transferRows, rollupResult, itemRows, foodCostResult] = await Promise.all([
         listInventoryCountDue(restaurantId),
@@ -78,6 +80,7 @@ export default function RestaurantInventoryDepth({ restaurantId, canUpdate, canM
         listInventoryItems(restaurantId),
         getInventoryFoodCost(restaurantId),
       ]);
+      if(seq!==loadSeq.current)return;
       setDue(dueResult?.due || []);
       setSessions(sessionRows);
       setWatchlist(watch);
@@ -97,13 +100,14 @@ export default function RestaurantInventoryDepth({ restaurantId, canUpdate, canM
       });
       setError(false);
     } catch {
-      setError(true);
-    }
+      if(seq===loadSeq.current)setError(true);
+    }finally{if(seq===loadSeq.current)setLoading(false);}
   }, [restaurantId]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(()=>{load();return()=>{loadSeq.current++;};},[load]);
 
   const act = async (fn, successKey) => {
+    if(actionLock.current||loading||error)return null;actionLock.current=true;
     setBusy(true);
     try {
       const result = await fn();
@@ -115,7 +119,7 @@ export default function RestaurantInventoryDepth({ restaurantId, canUpdate, canM
       toast.error(apiErrorMessage(err, t('food.common.loadError')));
       return null;
     } finally {
-      setBusy(false);
+      actionLock.current=false;setBusy(false);
     }
   };
 
@@ -136,6 +140,7 @@ export default function RestaurantInventoryDepth({ restaurantId, canUpdate, canM
     if (detail) setOpenRecall(detail);
   };
 
+  if(loading)return <div className="fd-empty" role="status">{t("food.common.loading")}</div>;
   if (error) {
     return (
       <div className="fd-inv-alert" role="alert">

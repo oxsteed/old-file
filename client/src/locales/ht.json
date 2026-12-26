@@ -34201,7 +34201,10 @@
       "pickupOverridePrompt": "Otorizasyon manadjè : poukisa retrè sa a fini san kòd la ?",
       "refundHintCurrency": "Total kòmand lan: {{total}}. Kite montan an vid pou remèt tout montan ki rete a.",
       "refundAmountInvalid": "Antre yon montan ranbousman ki valab, pi gwo pase zewo, ak desimal lajan an.",
-      "refundExceedsTotal": "Montan ranbousman an depase total kòmand lan. Antre yon montan ki pi piti."
+      "refundExceedsTotal": "Montan ranbousman an depase total kòmand lan. Antre yon montan ki pi piti.",
+      "locationAccessEmpty": "Pa gen manm ekip oswa magazen pou bay aksè.",
+      "locationAccessMixedRoles": "Gen plizyè wòl magazen; chwazi yon wòl pou ranplase yo.",
+      "locationWorkspaceEmpty": "Poko gen lokal. Ajoute yon magazen pou kòmanse."
     },
     "onboarding": {
       "eyebrow": "Sware Ouvèti",
@@ -36508,7 +36511,10 @@
             "removeError": "Pa t kapab retire akò a.",
             "noStores": "Pa gen magazen nan mak sa a pou kounye a."
           }
-        }
+        },
+        "priceOverrideMinorUnits": "Pri ranplasman (inite minè)",
+        "priceOverrideMinorHint": "Yon nonb antye opsyonèl nan lajan ki anrejistre pou chak atik sous (pa egzanp, 1999 santim egal 19,99 USD). Pa gen konvèsyon lajan.",
+        "priceOverrideInvalid": "Antre yon nonb antye ki pa negatif an inite minè."
       },
       "storeHub": {
         "title": "Hub nan magazen an",
@@ -56229,7 +56235,8 @@
       "ticketItems": "Atik",
       "packProgress": "Anbale",
       "batchPrintVisible": "Enprime tikè vizib yo",
-      "ticketDetail": "Detay tikè a"
+      "ticketDetail": "Detay tikè a",
+      "priceCurrencyInvalid": "Antre yon montan valab selon presizyon lajan atik la."
     },
     "shift": {
       "title": "Chif mwen",

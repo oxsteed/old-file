@@ -5995,6 +5995,11 @@
           "replayed": "Replayed",
           "voided": "Voided"
         }
+      },
+      "brandHq": {
+        "priceOverrideMinorUnits": "Price override (minor units)",
+        "priceOverrideMinorHint": "Optional integer in each source item’s recorded currency (e.g. 1999 cents means $19.99 in USD). No currency conversion is applied.",
+        "priceOverrideInvalid": "Enter a nonnegative whole number of minor units."
       }
     }
   },
@@ -6368,7 +6373,10 @@
       "suspendedNotice": "This restaurant is suspended. Ordering is disabled until it is reactivated.",
       "posShiftCloseError": "Could not close the POS shift.",
       "csvFailedSummary": "{{count}} rows failed: {{rows}}",
-      "csvImportedPartial": "{{count}} items imported and published.{{failed}}{{skipped}}{{truncated}}"
+      "csvImportedPartial": "{{count}} items imported and published.{{failed}}{{skipped}}{{truncated}}",
+      "locationAccessEmpty": "No team members or stores are available to assign.",
+      "locationAccessMixedRoles": "Mixed store roles; choose a role to replace them.",
+      "locationWorkspaceEmpty": "No locations yet. Add a store to get started."
     },
     "creditCenter": {
       "recentFallback": "Recently",
@@ -8823,5 +8831,10 @@
     "thStatus": "Status"
   },
   "adminFranchiseMetricScope": "Status counts reflect records on this page. Total leads reflects all matches to the applied filters.",
-  "adminFranchiseMatchingLeadsHint": "All leads matching the applied filters."
+  "adminFranchiseMatchingLeadsHint": "All leads matching the applied filters.",
+  "bizG56": {
+    "ops": {
+      "priceCurrencyInvalid": "Enter a valid amount using the item's currency precision."
+    }
+  }
 }

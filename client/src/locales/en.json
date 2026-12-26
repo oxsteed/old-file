@@ -34201,7 +34201,10 @@
       "pickupOverridePrompt": "Manager override: why is this pickup completing without the code?",
       "refundHintCurrency": "Order total: {{total}}. Leave the amount blank to refund the full remaining amount.",
       "refundAmountInvalid": "Enter a valid refund amount greater than zero, using the currency's decimal places.",
-      "refundExceedsTotal": "The refund amount is more than the order total. Enter a smaller amount."
+      "refundExceedsTotal": "The refund amount is more than the order total. Enter a smaller amount.",
+      "locationAccessEmpty": "No team members or stores are available to assign.",
+      "locationAccessMixedRoles": "Mixed store roles; choose a role to replace them.",
+      "locationWorkspaceEmpty": "No locations yet. Add a store to get started."
     },
     "onboarding": {
       "eyebrow": "Opening Night",
@@ -37156,7 +37159,10 @@
             "removeError": "Could not remove the agreement.",
             "noStores": "No stores in this brand yet."
           }
-        }
+        },
+        "priceOverrideMinorUnits": "Price override (minor units)",
+        "priceOverrideMinorHint": "Optional integer in each source item’s recorded currency (e.g. 1999 cents means $19.99 in USD). No currency conversion is applied.",
+        "priceOverrideInvalid": "Enter a nonnegative whole number of minor units."
       },
       "storeHub": {
         "title": "In-store hub",
@@ -56229,7 +56235,8 @@
       "ticketItems": "Items",
       "packProgress": "Packed",
       "batchPrintVisible": "Print visible tickets",
-      "ticketDetail": "Ticket detail"
+      "ticketDetail": "Ticket detail",
+      "priceCurrencyInvalid": "Enter a valid amount using the item's currency precision."
     },
     "shift": {
       "title": "My shift",

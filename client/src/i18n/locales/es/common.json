@@ -5995,6 +5995,11 @@
           "replayed": "Registrada",
           "voided": "Anulada"
         }
+      },
+      "brandHq": {
+        "priceOverrideMinorUnits": "Precio personalizado (unidades menores)",
+        "priceOverrideMinorHint": "Entero opcional en la moneda registrada de cada artículo de origen (p. ej., 1999 centavos equivalen a 19,99 USD). No se convierte la moneda.",
+        "priceOverrideInvalid": "Introduce un número entero no negativo de unidades menores."
       }
     }
   },
@@ -6368,7 +6373,10 @@
       "suspendedNotice": "Este restaurante está suspendido. Los pedidos están desactivados hasta que se reactive.",
       "posShiftCloseError": "No se pudo cerrar el turno de caja.",
       "csvFailedSummary": "{{count}} filas fallaron: {{rows}}",
-      "csvImportedPartial": "{{count}} artículos importados y publicados.{{failed}}{{skipped}}{{truncated}}"
+      "csvImportedPartial": "{{count}} artículos importados y publicados.{{failed}}{{skipped}}{{truncated}}",
+      "locationAccessEmpty": "No hay miembros del equipo ni tiendas disponibles para asignar.",
+      "locationAccessMixedRoles": "Hay distintos roles de tienda; elige un rol para sustituirlos.",
+      "locationWorkspaceEmpty": "No hay ubicaciones aún. Añade una tienda para empezar."
     },
     "creditCenter": {
       "recentFallback": "Recientemente",
@@ -8823,5 +8831,10 @@
     "thStatus": "Estado"
   },
   "adminFranchiseMetricScope": "Los recuentos por estado corresponden a los registros de esta página. El total incluye todas las coincidencias con los filtros aplicados.",
-  "adminFranchiseMatchingLeadsHint": "Todos los prospectos que coinciden con los filtros aplicados."
+  "adminFranchiseMatchingLeadsHint": "Todos los prospectos que coinciden con los filtros aplicados.",
+  "bizG56": {
+    "ops": {
+      "priceCurrencyInvalid": "Introduce un importe válido según la precisión de la moneda del artículo."
+    }
+  }
 }

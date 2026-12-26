@@ -1,5 +1,5 @@
 // Multi-location management panel for merchant settings (D1, F-29).
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { createFoodLocation, listFoodLocations, listRestaurantHQRegions, updateFoodLocation } from '../../api/food';
 import { suggestLocation } from '../../api/geo';
@@ -10,6 +10,8 @@ import StoreMenuPanel from './StoreMenuPanel.jsx';
 import TaxRulesPanel from './TaxRulesPanel.jsx';
 import RestaurantLocationAccessPanel from './RestaurantLocationAccessPanel.jsx';
 import SectionLoadError from '../../components/SectionLoadError';
+import {currentAuthEpoch,isCurrentAuthEpoch} from '../../api/authSessionEpoch';
+import './MerchantHubAcceptance.css';
 
 const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const DEFAULT_OPEN_TIME = '11:00';
@@ -81,7 +83,15 @@ function statusLabelKey(status) {
   return 'food.merchant.locationActive';
 }
 
-export default function LocationsPanel({ t, restaurant, onChanged, bare }) {
+export default function LocationsPanel(props) {
+  return <LocationsWorkspace key={`${props.restaurant.id}:${currentAuthEpoch()}`} {...props} />;
+}
+function LocationsWorkspace({ t, restaurant, onChanged, bare }) {
+  const epoch = currentAuthEpoch();
+  const mounted = useRef(true), sequence = useRef(0), lock = useRef(false), geocodeLock = useRef(false);
+  const current = () => mounted.current && isCurrentAuthEpoch(epoch);
+  const [loading,setLoading] = useState(true);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;sequence.current++;};},[]);
   const [locations, setLocations] = useState([]);
   const [regions, setRegions] = useState([]);
   const blankForm = useCallback(() => ({
@@ -102,22 +112,24 @@ export default function LocationsPanel({ t, restaurant, onChanged, bare }) {
   const [sectionErrors, setSectionErrors] = useState({});
 
   const load = useCallback(() => {
-    // D-3150: locations and regions settle apart; a failure warns with
-    // exact retry and keeps stale rows instead of reading as none.
+    if (!current()) return;
+    const token = ++sequence.current;
+    setLoading(true);setSectionErrors({});
     Promise.allSettled([
       listFoodLocations(restaurant.id),
       listRestaurantHQRegions(restaurant.id),
     ]).then(([storeResult, regionResult]) => {
+      if (!current() || token!==sequence.current) return;
       const nextErrors = {};
-      if (storeResult.status === 'fulfilled') setLocations(storeResult.value);
-      else nextErrors.locations = true;
-      if (regionResult.status === 'fulfilled') setRegions(regionResult.value);
-      else nextErrors.regions = true;
-      setSectionErrors(nextErrors);
+      if (storeResult.status === 'fulfilled' && Array.isArray(storeResult.value)) {
+        setLocations(storeResult.value);
+      } else { nextErrors.locations=true;setLocations([]); }
+      if (regionResult.status === 'fulfilled' && Array.isArray(regionResult.value)) setRegions(regionResult.value);
+      else { nextErrors.regions=true;setRegions([]); }
+      setSectionErrors(nextErrors);setLoading(false);
     });
   }, [restaurant.id]);
-
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); return ()=>{sequence.current++;}; }, [load]);
 
   const resetForm = useCallback(() => {
     setForm(blankForm());
@@ -128,6 +140,7 @@ export default function LocationsPanel({ t, restaurant, onChanged, bare }) {
   }, [blankForm]);
 
   const startEdit = (loc) => {
+    if (loading || saving || geocoding || sectionErrors.locations || !current()) return;
     setEditingId(loc.id);
     setForm({
       name: loc.name || '',
@@ -213,15 +226,16 @@ export default function LocationsPanel({ t, restaurant, onChanged, bare }) {
 
   const resolveCoordinates = async () => {
     const query = [form.addressCity, form.addressState, form.addressCountry].filter(Boolean).join(', ');
-    if (query.length < 2) return;
-    setGeocoding(true);
+    if (query.length < 2 || geocodeLock.current || saving || !current()) return;
+    geocodeLock.current=true; setGeocoding(true);
     try {
       const [match] = await suggestLocation(query);
+      if (!current()) return;
       if (!match) {
         toast.error(t('food.merchant.locationGeocodeEmpty'));
         return;
       }
-      setForm((current) => ({
+      setForm((current) => [current.addressCity,current.addressState,current.addressCountry].filter(Boolean).join(', ')!==query ? current : ({
         ...current,
         addressCity: match.city || current.addressCity,
         addressState: match.state || current.addressState,
@@ -233,7 +247,7 @@ export default function LocationsPanel({ t, restaurant, onChanged, bare }) {
     } catch (err) {
       toast.error(apiErrorMessage(err, t('food.merchant.locationGeocodeError')));
     } finally {
-      setGeocoding(false);
+      geocodeLock.current=false; if (current()) setGeocoding(false);
     }
   };
 
@@ -251,13 +265,13 @@ export default function LocationsPanel({ t, restaurant, onChanged, bare }) {
 
   const submit = async (e) => {
     e.preventDefault();
-    if (!form.name.trim()) return;
+    if (!current() || lock.current || loading || geocoding || sectionErrors.locations || sectionErrors.regions || !form.name.trim() || (editingId && !locations.some(loc=>String(loc.id)===String(editingId)))) return;
     const specialDateKeys = specialDates.map((entry) => entry.date).filter(Boolean);
     if (new Set(specialDateKeys).size !== specialDateKeys.length) {
       toast.error(t('food.merchant.specialDateDuplicate'));
       return;
     }
-    setSaving(true);
+    lock.current=true; setSaving(true);
     try {
       const payload = {
         name: form.name.trim(),
@@ -289,9 +303,11 @@ export default function LocationsPanel({ t, restaurant, onChanged, bare }) {
       };
       if (editingId) {
         await updateFoodLocation(restaurant.id, editingId, payload);
+        if (!current()) return;
         toast.success(t('food.merchant.locationUpdated'));
       } else {
         await createFoodLocation(restaurant.id, payload);
+        if (!current()) return;
         toast.success(t('food.merchant.locationCreated'));
       }
       resetForm();
@@ -300,7 +316,7 @@ export default function LocationsPanel({ t, restaurant, onChanged, bare }) {
     } catch (err) {
       toast.error(apiErrorMessage(err, t('food.merchant.locationError')));
     } finally {
-      setSaving(false);
+      lock.current=false; if (current()) setSaving(false);
     }
   };
 
@@ -313,7 +329,9 @@ export default function LocationsPanel({ t, restaurant, onChanged, bare }) {
         </>
       )}
       {(sectionErrors.locations || sectionErrors.regions) && <SectionLoadError compact onRetry={load} />}
-      {locations.length > 0 && (
+      {loading && <p role="status" className="fd-card-meta">{t('food.common.loading')}</p>}
+      {!loading && !sectionErrors.locations && locations.length === 0 && <p className="fd-empty">{t('food.merchant.locationWorkspaceEmpty')}</p>}
+      {!loading && !sectionErrors.locations && locations.length > 0 && (
         <ul className="fd-setup-steps fd-location-list">
           {locations.map((loc) => (
             <li key={loc.id} className="fd-setup-step fd-location-card">
@@ -326,14 +344,14 @@ export default function LocationsPanel({ t, restaurant, onChanged, bare }) {
                 </span>
                 <span className={`fd-location-status fd-location-status--${loc.status}`}>{t(statusLabelKey(loc.status))}</span>
               </div>
-              <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" onClick={() => startEdit(loc)} data-track="ui.dbbd615872.4">
+              <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" onClick={() => startEdit(loc)} disabled={saving || geocoding} data-track="ui.dbbd615872.4">
                 {t('food.merchant.locationEdit')}
               </button>
             </li>
           ))}
         </ul>
       )}
-      <form className="fd-location-form" onSubmit={submit} style={{ marginTop: '0.75rem' }} data-track="ui.dbbd615872.1">
+      {!loading && !sectionErrors.locations && <form className="fd-location-form" onSubmit={submit} style={{ marginTop: '0.75rem' }} data-track="ui.dbbd615872.1">
         <div className="fd-row" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
           <div className="fd-field" style={{ flex: '1 1 160px' }}>
             <label htmlFor="fd-loc-name">{t('food.merchant.locationName')} *</label>
@@ -533,7 +551,7 @@ export default function LocationsPanel({ t, restaurant, onChanged, bare }) {
           <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" onClick={resolveCoordinates} disabled={geocoding} data-track="ui.dbbd615872.2">
             {geocoding ? t('food.common.loading') : t('food.merchant.findCoordinates')}
           </button>
-          <button type="submit" className="fd-btn fd-btn-sm" disabled={saving || sectionErrors.locations || sectionErrors.regions} data-track="ui.dbbd615872.3">
+          <button type="submit" className="fd-btn fd-btn-sm" disabled={saving || geocoding || loading || sectionErrors.locations || sectionErrors.regions} data-track="ui.dbbd615872.3">
             {saving
               ? t('food.common.saving')
               : editingId ? t('food.merchant.locationSaveChanges') : t('food.merchant.addLocation')}
@@ -544,9 +562,9 @@ export default function LocationsPanel({ t, restaurant, onChanged, bare }) {
             </button>
           )}
         </div>
-      </form>
-      {editingId && <StoreMenuPanel restaurant={restaurant} locationId={editingId} t={t} />}
-      {editingId && <TaxRulesPanel restaurant={restaurant} locationId={editingId} t={t} />}
+      </form>}
+      {!loading && !sectionErrors.locations && editingId && locations.some(loc=>String(loc.id)===String(editingId)) && <StoreMenuPanel restaurant={restaurant} locationId={editingId} t={t} />}
+      {!loading && !sectionErrors.locations && editingId && locations.some(loc=>String(loc.id)===String(editingId)) && <TaxRulesPanel restaurant={restaurant} locationId={editingId} t={t} />}
       <RestaurantLocationAccessPanel restaurant={restaurant} t={t} />
     </div>
   );

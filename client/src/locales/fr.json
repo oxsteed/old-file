@@ -34201,7 +34201,10 @@
       "pickupOverridePrompt": "Autorisation du responsable : pourquoi ce retrait se termine-t-il sans le code ?",
       "refundHintCurrency": "Total de la commande : {{total}}. Laissez le montant vide pour rembourser la totalité du montant restant.",
       "refundAmountInvalid": "Saisissez un montant de remboursement valide supérieur à zéro, avec les décimales de la devise.",
-      "refundExceedsTotal": "Le montant du remboursement dépasse le total de la commande. Saisissez un montant inférieur."
+      "refundExceedsTotal": "Le montant du remboursement dépasse le total de la commande. Saisissez un montant inférieur.",
+      "locationAccessEmpty": "Aucun membre de l’équipe ni magasin à attribuer.",
+      "locationAccessMixedRoles": "Plusieurs rôles de magasin sont présents ; choisissez un rôle pour les remplacer.",
+      "locationWorkspaceEmpty": "Aucun emplacement pour le moment. Ajoutez un magasin pour commencer."
     },
     "onboarding": {
       "eyebrow": "Nuit d'ouverture",
@@ -36508,7 +36511,10 @@
             "removeError": "Impossible de retirer l'accord.",
             "noStores": "Aucun magasin dans cette marque pour le moment."
           }
-        }
+        },
+        "priceOverrideMinorUnits": "Prix personnalisé (unités mineures)",
+        "priceOverrideMinorHint": "Entier facultatif dans la devise enregistrée de chaque article source (par ex., 1999 cents correspondent à 19,99 USD). Aucune conversion de devise n’est appliquée.",
+        "priceOverrideInvalid": "Saisissez un nombre entier non négatif d’unités mineures."
       },
       "storeHub": {
         "title": "Hub en magasin",
@@ -56229,7 +56235,8 @@
       "ticketItems": "Articles",
       "packProgress": "Emballé",
       "batchPrintVisible": "Imprimer les tickets visibles",
-      "ticketDetail": "Détail du ticket"
+      "ticketDetail": "Détail du ticket",
+      "priceCurrencyInvalid": "Saisissez un montant valide selon la précision de la devise de l’article."
     },
     "shift": {
       "title": "Mon poste",

@@ -5995,6 +5995,11 @@
           "replayed": "مسجّلة",
           "voided": "ملغاة"
         }
+      },
+      "brandHq": {
+        "priceOverrideMinorUnits": "السعر البديل (الوحدات الصغرى)",
+        "priceOverrideMinorHint": "عدد صحيح اختياري بعملة كل صنف مصدر المسجلة (مثلًا 1999 سنتًا تعادل 19.99 دولارًا أمريكيًا). لا يتم تحويل العملة.",
+        "priceOverrideInvalid": "أدخل عددًا صحيحًا غير سالب من الوحدات الصغرى."
       }
     }
   },
@@ -6368,7 +6373,10 @@
       "suspendedNotice": "هذا المطعم موقوف. الطلبات معطّلة حتى إعادة تفعيله.",
       "posShiftCloseError": "تعذّر إغلاق وردية نقاط البيع.",
       "csvFailedSummary": "{{count}} صف فشل: {{rows}}",
-      "csvImportedPartial": "تم استيراد {{count}} عنصر ونشره.{{failed}}{{skipped}}{{truncated}}"
+      "csvImportedPartial": "تم استيراد {{count}} عنصر ونشره.{{failed}}{{skipped}}{{truncated}}",
+      "locationAccessEmpty": "لا يتوفر أعضاء فريق أو متاجر لتعيينها.",
+      "locationAccessMixedRoles": "توجد أدوار مختلفة للمتاجر؛ اختر دورًا لاستبدالها.",
+      "locationWorkspaceEmpty": "لا توجد مواقع بعد. أضف متجرًا للبدء."
     },
     "creditCenter": {
       "recentFallback": "مؤخرًا",
@@ -8823,5 +8831,10 @@
     "thStatus": "الحالة"
   },
   "adminFranchiseMetricScope": "تعكس أعداد الحالات السجلات في هذه الصفحة. ويشمل الإجمالي جميع النتائج المطابقة للفلاتر المطبقة.",
-  "adminFranchiseMatchingLeadsHint": "جميع العملاء المحتملين المطابقين للفلاتر المطبقة."
+  "adminFranchiseMatchingLeadsHint": "جميع العملاء المحتملين المطابقين للفلاتر المطبقة.",
+  "bizG56": {
+    "ops": {
+      "priceCurrencyInvalid": "أدخل مبلغًا صالحًا وفق دقة عملة الصنف."
+    }
+  }
 }
