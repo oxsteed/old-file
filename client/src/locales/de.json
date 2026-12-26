@@ -15200,7 +15200,9 @@
     "directRecordSaved": "Zahlungsdatensatz gespeichert.",
     "directRecordFailed": "Zahlungsdatensatz konnte nicht gespeichert werden.",
     "confirmFailed": "Zahlungsbeleg konnte nicht bestätigt werden.",
-    "confirmed": "Beleg bestätigt."
+    "confirmed": "Beleg bestätigt.",
+    "promoManualHeld": "Die Promo {{code}} (-{{amount}}) wird zurückgehalten, solange dieser Nachweis aussteht, und erst nach seiner Bestätigung angewendet.",
+    "consultingChargeFallback": "Ihr Berater arbeitet in {{requested}}, aber dieses Paket wird in {{currency}} berechnet."
   },
   "invoices": {
     "title": "Meine Rechnungen",
@@ -15309,7 +15311,9 @@
     "closeDetails": "Rechnungsdetails schließen",
     "sending": "Wird gesendet ...",
     "notSet": "Nicht festgelegt",
-    "notListed": "Nicht aufgeführt"
+    "notListed": "Nicht aufgeführt",
+    "stripeConfirmRetry": "Ihre Kartenzahlung wurde von Stripe bestätigt. Die Rechnungsbestätigung wurde nicht abgeschlossen. Wiederholen Sie die Bestätigung; zahlen Sie nicht erneut.",
+    "recordCount": "{{count}} Datensatz"
   },
   "calendar": {
     "pageTitle": "Kalender",

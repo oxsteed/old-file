@@ -15200,7 +15200,9 @@
     "directRecordSaved": "支払い記録を保存しました。",
     "directRecordFailed": "支払い記録を保存できませんでした。",
     "confirmFailed": "支払いの領収書を確認できませんでした。",
-    "confirmed": "領収書を確認しました。"
+    "confirmed": "領収書を確認しました。",
+    "promoManualHeld": "プロモ {{code}}（-{{amount}}）は、この証明が保留中の間は保留され、確認された場合にのみ適用されます。",
+    "consultingChargeFallback": "コンサルタントの対応通貨は{{requested}}ですが、このパッケージは{{currency}}で請求されます。"
   },
   "invoices": {
     "title": "請求書一覧",
@@ -15309,7 +15311,9 @@
     "closeDetails": "請求書の詳細を閉じる",
     "sending": "送信中...",
     "notSet": "未設定",
-    "notListed": "掲載なし"
+    "notListed": "掲載なし",
+    "stripeConfirmRetry": "カード決済はStripeで確認されましたが、請求書の確認が完了しませんでした。確認を再試行してください。再度お支払いいただく必要はありません。",
+    "recordCount": "{{count}}件のレコード"
   },
   "calendar": {
     "pageTitle": "カレンダー",

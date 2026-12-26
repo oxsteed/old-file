@@ -15200,7 +15200,9 @@
     "directRecordSaved": "결제 기록이 저장되었습니다.",
     "directRecordFailed": "결제 기록을 저장할 수 없습니다.",
     "confirmFailed": "결제 영수증을 확인할 수 없습니다.",
-    "confirmed": "영수증이 확인되었습니다."
+    "confirmed": "영수증이 확인되었습니다.",
+    "promoManualHeld": "프로모 {{code}} (-{{amount}})는 이 증빙이 대기 중인 동안 보류되며, 확인될 때만 사용됩니다.",
+    "consultingChargeFallback": "담당 컨설턴트는 {{requested}}로 작업하지만, 이 패키지는 {{currency}}로 청구됩니다."
   },
   "invoices": {
     "title": "내 인보이스",
@@ -15309,7 +15311,9 @@
     "closeDetails": "인보이스 세부 정보 닫기",
     "sending": "전송 중...",
     "notSet": "설정되지 않음",
-    "notListed": "나열되지 않음"
+    "notListed": "나열되지 않음",
+    "stripeConfirmRetry": "카드 결제가 Stripe에서 확인되었습니다. 인보이스 확인이 완료되지 않았습니다. 확인을 다시 시도하세요. 다시 결제하지 마세요.",
+    "recordCount": "기록 {{count}}건"
   },
   "calendar": {
     "pageTitle": "달력",

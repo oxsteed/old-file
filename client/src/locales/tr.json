@@ -15200,7 +15200,9 @@
     "directRecordSaved": "Ödeme kaydı kaydedildi.",
     "directRecordFailed": "Ödeme kaydı kaydedilemedi.",
     "confirmFailed": "Ödeme makbuzu onaylanamadı.",
-    "confirmed": "Makbuz onaylandı."
+    "confirmed": "Makbuz onaylandı.",
+    "promoManualHeld": "Promosyon {{code}} (-{{amount}}), bu kanıt beklemede olduğu sürece tutulur ve yalnızca onaylandığında kullanılır.",
+    "consultingChargeFallback": "Danışmanınız {{requested}} para birimiyle çalışıyor, ancak bu paket {{currency}} para birimiyle ücretlendirilir."
   },
   "invoices": {
     "title": "Faturalarım",
@@ -15309,7 +15311,9 @@
     "closeDetails": "Fatura detaylarını kapat",
     "sending": "Gönderiliyor...",
     "notSet": "Ayarlanmadı",
-    "notListed": "Listelenmedi"
+    "notListed": "Listelenmedi",
+    "stripeConfirmRetry": "Kart ödemeniz Stripe tarafından onaylandı. Fatura onayı tamamlanmadı. Onayı yeniden deneyin; tekrar ödeme yapmayın.",
+    "recordCount": "{{count}} kayıt"
   },
   "calendar": {
     "pageTitle": "Takvim",

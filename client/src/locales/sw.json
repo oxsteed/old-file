@@ -15062,7 +15062,9 @@
     "consultingCardPay": "Lipa sasa",
     "consultingCardProcessing": "Inachakatwa…",
     "consultingCardPaid": "Malipo yamepokelewa. Sasa unaweza kuweka miadi yako.",
-    "consultingCardFailed": "Malipo ya kadi yameshindwa"
+    "consultingCardFailed": "Malipo ya kadi yameshindwa",
+    "promoManualHeld": "Promosheni {{code}} (-{{amount}}) itashikiliwa wakati uthibitisho huu unasubiri na itatumika tu utakapothibitishwa.",
+    "consultingChargeFallback": "Mshauri wako anafanya kazi kwa {{requested}}, lakini kifurushi hiki kinatozwa kwa {{currency}}."
   },
   "invoices": {
     "title": "Ankara Zangu",
@@ -15171,7 +15173,9 @@
     "closeDetails": "Funga maelezo ya ankara",
     "sending": "Inatuma...",
     "notSet": "Haijawekwa",
-    "notListed": "Haijaorodheshwa"
+    "notListed": "Haijaorodheshwa",
+    "stripeConfirmRetry": "Malipo yako ya kadi yalithibitishwa na Stripe. Uthibitishaji wa ankara haukukamilika. Jaribu tena uthibitishaji; usilipe tena.",
+    "recordCount": "{{count}} rekodi"
   },
   "calendar": {
     "pageTitle": "Calendar",

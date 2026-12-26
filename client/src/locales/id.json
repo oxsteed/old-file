@@ -15200,7 +15200,9 @@
     "directRecordSaved": "Catatan pembayaran tersimpan.",
     "directRecordFailed": "Tidak dapat menyimpan catatan pembayaran.",
     "confirmFailed": "Tidak dapat mengonfirmasi tanda terima pembayaran.",
-    "confirmed": "Tanda terima dikonfirmasi."
+    "confirmed": "Tanda terima dikonfirmasi.",
+    "promoManualHeld": "Promo {{code}} (-{{amount}}) akan ditahan selama bukti ini masih menunggu dan hanya digunakan setelah dikonfirmasi.",
+    "consultingChargeFallback": "Konsultan Anda bekerja dalam {{requested}}, tetapi paket ini ditagih dalam {{currency}}."
   },
   "invoices": {
     "title": "Faktur Saya",
@@ -15309,7 +15311,9 @@
     "closeDetails": "Tutup detail faktur",
     "sending": "Mengirim...",
     "notSet": "Belum diatur",
-    "notListed": "Tidak terdaftar"
+    "notListed": "Tidak terdaftar",
+    "stripeConfirmRetry": "Pembayaran kartu Anda telah dikonfirmasi oleh Stripe. Konfirmasi faktur belum selesai. Coba konfirmasi lagi; jangan membayar ulang.",
+    "recordCount": "{{count}} catatan"
   },
   "calendar": {
     "pageTitle": "Kalender",

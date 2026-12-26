@@ -15200,7 +15200,9 @@
     "directRecordSaved": "Registro de pagamento salvo.",
     "directRecordFailed": "Não foi possível salvar o registro de pagamento.",
     "confirmFailed": "Não foi possível confirmar o recebimento do pagamento.",
-    "confirmed": "Recebimento confirmado."
+    "confirmed": "Recebimento confirmado.",
+    "promoManualHeld": "A promoção {{code}} (-{{amount}}) ficará retida enquanto este comprovante estiver pendente e será usada somente quando for confirmada.",
+    "consultingChargeFallback": "Seu consultor trabalha em {{requested}}, mas este pacote é cobrado em {{currency}}."
   },
   "invoices": {
     "title": "Minhas faturas",
@@ -15309,7 +15311,9 @@
     "closeDetails": "Fechar detalhes da fatura",
     "sending": "Enviando...",
     "notSet": "Não definido",
-    "notListed": "Não listado"
+    "notListed": "Não listado",
+    "stripeConfirmRetry": "Seu pagamento com cartão foi confirmado pela Stripe. A confirmação da fatura não foi concluída. Tente confirmar novamente; não pague de novo.",
+    "recordCount": "{{count}} registro"
   },
   "calendar": {
     "pageTitle": "Calendário",

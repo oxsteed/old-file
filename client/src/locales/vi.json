@@ -15200,7 +15200,9 @@
     "directRecordSaved": "Đã lưu hồ sơ thanh toán.",
     "directRecordFailed": "Không thể lưu hồ sơ thanh toán.",
     "confirmFailed": "Không thể xác nhận biên lai thanh toán.",
-    "confirmed": "Đã xác nhận biên lai."
+    "confirmed": "Đã xác nhận biên lai.",
+    "promoManualHeld": "Mã khuyến mãi {{code}} (-{{amount}}) sẽ được giữ lại trong khi bằng chứng này đang chờ xử lý và chỉ được sử dụng khi đã được xác nhận.",
+    "consultingChargeFallback": "Chuyên gia tư vấn của bạn làm việc bằng {{requested}}, nhưng gói này được tính phí bằng {{currency}}."
   },
   "invoices": {
     "title": "Hóa đơn của tôi",
@@ -15309,7 +15311,9 @@
     "closeDetails": "Đóng chi tiết hóa đơn",
     "sending": "Đang gửi...",
     "notSet": "Chưa đặt",
-    "notListed": "Chưa niêm yết"
+    "notListed": "Chưa niêm yết",
+    "stripeConfirmRetry": "Thanh toán bằng thẻ của bạn đã được Stripe xác nhận. Việc xác nhận hóa đơn chưa hoàn tất. Hãy thử xác nhận lại; đừng thanh toán lần nữa.",
+    "recordCount": "{{count}} bản ghi"
   },
   "calendar": {
     "pageTitle": "Lịch",

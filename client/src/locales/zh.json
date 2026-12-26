@@ -15200,7 +15200,9 @@
     "directRecordSaved": "付款记录已保存。",
     "directRecordFailed": "无法保存付款记录。",
     "confirmFailed": "无法确认付款收据。",
-    "confirmed": "收据已确认。"
+    "confirmed": "收据已确认。",
+    "promoManualHeld": "优惠码 {{code}}（-{{amount}}）将在此凭证待审核期间暂时保留，仅在确认后才会使用。",
+    "consultingChargeFallback": "您的顾问使用 {{requested}} 工作，但此套餐按 {{currency}} 收费。"
   },
   "invoices": {
     "title": "我的发票",
@@ -15309,7 +15311,9 @@
     "closeDetails": "关闭发票详情",
     "sending": "发送中……",
     "notSet": "未设置",
-    "notListed": "未列出"
+    "notListed": "未列出",
+    "stripeConfirmRetry": "您的银行卡付款已由 Stripe 确认。发票确认未完成。请重试确认；请勿重复付款。",
+    "recordCount": "{{count}} 条记录"
   },
   "calendar": {
     "pageTitle": "历法",
