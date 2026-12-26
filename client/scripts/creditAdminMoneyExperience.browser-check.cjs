@@ -47,7 +47,7 @@ test('money admin scope, precise amounts, dual approval and exact synthetic back
   await page.goto(base+'/out?failFees');await page.getByText('Could not load the fee schedule.').waitFor();await page.getByText('fixture@example.invalid',{exact:false}).waitFor();await page.getByRole('button',{name:'Approve',exact:true}).click();await page.getByPlaceholder('6-digit authenticator code').fill('123456');await page.getByRole('button',{name:'Confirm approval'}).click();await page.waitForFunction(()=>window.calls.some(([m,u])=>m==='post'&&u.endsWith('/W-1/approve')));assert.deepEqual(await page.evaluate(()=>window.calls.find(([m,u])=>m==='post'&&u.endsWith('/W-1/approve'))[2]),{stepupChallengeId:'challenge-W',stepupCode:'123456'});await page.getByText('fixture@example.invalid',{exact:false}).waitFor();assert.match(await page.locator('.ca-money-out').innerText(),/KWD\s*1\.005/);
   await page.goto(base+'/money');await page.getByText('Known yen').waitFor();assert.match(await page.locator('.ca-money-overview').innerText(),/JPY\s*1,234/);assert.match(await page.locator('.ca-money-overview').innerText(),/Currency unavailable/);
   const assertNoOverflow=async route=>{
-    const metrics=await page.evaluate(()=>({viewport:innerWidth,width:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('.credit-admin-experience *')].map(e=>({tag:e.tagName,cls:typeof e.className==='string'?e.className:'',left:e.getBoundingClientRect().left,right:e.getBoundingClientRect().right})).filter(e=>e.left<-1||e.right>innerWidth+1).slice(0,8)}));
+    const metrics=await page.evaluate(()=>({viewport:innerWidth,width:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll('.credit-admin-experience *')].map(e=>({tag:e.tagName,cls:typeof e.className==='string'?e.className:'',left:e.getBoundingClientRect().left,right:e.getBoundingClientRect().right,scrollWidth:e.scrollWidth,clientWidth:e.clientWidth})).filter(e=>e.left<-1||e.right>innerWidth+1||e.scrollWidth>e.clientWidth+2).slice(0,8)}));
     assert.ok(metrics.width<=metrics.viewport,route+' '+JSON.stringify(metrics));
   };
   for(const [route,ready] of [['approvals','Other maker request'],['backfill','JPY'],['out','fixture@example.invalid'],['money','Known yen']]){
@@ -56,6 +56,15 @@ test('money admin scope, precise amounts, dual approval and exact synthetic back
     await page.getByText(ready,{exact:false}).first().waitFor();
     if(route==='approvals')await page.getByText('SCOPE-'+('X'.repeat(180)),{exact:true}).first().waitFor();
     await page.evaluate(()=>document.fonts.ready);await assertNoOverflow(route+' loaded');
+    // User font preferences must not turn the untranslated configuration
+    // identifier in the review note into a page-wide horizontal scroller.
+    await page.addStyleTag({content:'html{font-size:20px}body{font-family:sans-serif;font-size:20px}'});
+    await page.evaluate(()=>document.fonts.ready);await assertNoOverflow(route+' enlarged text');
+    if(route==='approvals'){
+      const policyNote=page.locator('.ca-money-approvals > p').filter({hasText:'money_dual_approval_threshold_cents'});
+      await policyNote.waitFor();
+      assert.equal(await policyNote.evaluate(e=>e.scrollWidth<=e.clientWidth),true,'configuration identifier must wrap without hiding the note');
+    }
   }
   assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
