@@ -38442,7 +38442,8 @@
       "empty": "監査イベントが見つかりません。",
       "system": "システム",
       "title": "監査証跡",
-      "userActivity": "アカウントのアクティビティ"
+      "userActivity": "アカウントのアクティビティ",
+      "firstHundred": "最初の100件のイベントを表示しています。古いイベントは表示されません。"
     },
     "backToCustomer": "顧客に戻る",
     "bookings": {
@@ -38524,7 +38525,11 @@
       "statusActive": "有効",
       "statusSuspended": "停止中",
       "statusBanned": "禁止中",
-      "statusRestricted": "制限中"
+      "statusRestricted": "制限中",
+      "statLifetimeValue": "顧客生涯価値",
+      "statOpenDisputes": "未解決の紛争",
+      "viewTab": "タブを開く",
+      "recentVolumeHint": "最近の仕事（直近10件）"
     },
     "payments": {
       "amount": "金額",
@@ -38546,7 +38551,12 @@
       "incidents": "インシデント",
       "overview": "概要",
       "payments": "支払い",
-      "tickets": "サポートチケット"
+      "tickets": "サポートチケット",
+      "notes": "メモ",
+      "investigation": "調査",
+      "trust": "信頼",
+      "devices": "デバイス",
+      "network": "ネットワーク"
     },
     "tickets": {
       "created": "作成日",
@@ -38560,7 +38570,185 @@
       "title": "サポートチケット",
       "updated": "更新日"
     },
-    "title": "顧客360"
+    "title": "顧客360",
+    "governedTitle": "この顧客の管理対象メトリクス",
+    "header": {
+      "avatarFallback": "顧客のアバター"
+    },
+    "actions": {
+      "title": "クイックアクション",
+      "message": "メッセージ",
+      "warn": "警告",
+      "suspend": "停止",
+      "restrict": "制限",
+      "reactivate": "再有効化",
+      "adjustCredit": "クレジットを調整",
+      "messageTitle": "{name}へのメッセージ",
+      "messagePlaceholder": "顧客へのメッセージを入力…",
+      "messageSend": "メッセージを送信",
+      "messageSent": "メッセージを送信しました。",
+      "cancel": "キャンセル",
+      "close": "閉じる",
+      "warnTitle": "{name}に警告",
+      "warnMessage": "{name}に正式な警告を発行します。これはアカウントに記録されます。",
+      "suspendTitle": "{name}を停止",
+      "suspendMessage": "{name}を停止しますか？直ちにすべてのデバイスからサインアウトされ、再有効化されるまでサインインできなくなります。",
+      "restrictTitle": "{name}を制限",
+      "restrictMessage": "{name}を制限しますか？アカウントは有効なままですが、制限付きとしてフラグが付けられます。",
+      "reactivateTitle": "{name}を再有効化",
+      "reactivateMessage": "{name}を再有効化しますか？アカウントの停止または制限が解除されます。",
+      "reasonLabel": "理由",
+      "reasonPlaceholder": "理由を入力してください - 監査ログに保存されます。",
+      "impersonate": "ユーザーとして表示",
+      "impersonateConfirm": "{name}のアカウントを新しいタブで開きますか？この操作は記録されます。",
+      "impersonateFailed": "代理表示を開始できませんでした。",
+      "exportPdf": "エクスポート / 印刷"
+    },
+    "watch": {
+      "watch": "ウォッチ",
+      "watching": "ウォッチ中",
+      "hint": "このユーザーが新しい紛争に関与したり、チケットを開いたり、仕事を投稿したときに通知を受け取ります。",
+      "since": "{date}からウォッチ中"
+    },
+    "caseOwner": {
+      "owner": "ケース担当者: {name}",
+      "release": "担当を解除",
+      "claim": "担当する"
+    },
+    "trust": {
+      "title": "信頼履歴",
+      "subtitle": "理由を含む警告、停止、制限の履歴。",
+      "empty": "信頼に関するアクションの記録はありません。"
+    },
+    "devices": {
+      "title": "デバイスとIP",
+      "subtitle": "共有IPの不正フラグ付きログイン履歴。",
+      "empty": "ログイン履歴はありません。",
+      "totalLogins": "ログイン",
+      "distinctIps": "IP",
+      "distinctDevices": "デバイス",
+      "failedAttempts": "失敗",
+      "sharedIp": "他の{count}件のアカウントと共有",
+      "unknownDevice": "不明なデバイス",
+      "failed": "ログイン失敗"
+    },
+    "network": {
+      "duplicatesTitle": "重複の可能性",
+      "duplicatesSubtitle": "本人確認によってリンクされたアカウント。",
+      "duplicatesEmpty": "重複アカウントは検出されませんでした。",
+      "entitiesTitle": "リンクされたビジネス",
+      "entitiesSubtitle": "この人物が所有または管理するビジネス。",
+      "entitiesEmpty": "リンクされたビジネスはありません。",
+      "searchTitle": "他の記録での言及",
+      "searchSubtitle": "他の記録からこの人物に関するメモ、紛争、チケットを検索します。",
+      "searchPlaceholder": "名前、メールアドレス、またはキーワード（3文字以上）",
+      "search": "検索",
+      "searchEmpty": "この人物に言及する他の記録はありません。"
+    },
+    "health": {
+      "title": "顧客ヘルス",
+      "subtitle": "基準となるプラットフォーム平均を含む行動メトリクス。",
+      "jobs": "仕事",
+      "completed": "{count}件完了",
+      "cancelRate": "キャンセル率",
+      "platformAvg": "プラットフォーム平均: {value}",
+      "avgJobValue": "平均仕事金額",
+      "disputes": "紛争"
+    },
+    "helperSide": {
+      "title": "ヘルパーとして",
+      "subtitle": "プロバイダーとしての記録。",
+      "rating": "評価",
+      "reviews": "レビュー",
+      "completedJobs": "完了した仕事",
+      "tier": "ティア",
+      "idVerified": "本人確認済み",
+      "bgPassed": "バックグラウンドチェック合格"
+    },
+    "onboarding": {
+      "title": "オンボーディング",
+      "subtitle": "{total}ステップ中{done}ステップ完了",
+      "contact": "連絡先情報",
+      "profile": "プロフィール",
+      "identity": "本人確認済み",
+      "w9": "W-9提出済み"
+    },
+    "conversations": {
+      "title": "最近の会話",
+      "subtitle": "サポートとユーザーメッセージのスレッド。",
+      "unknownUser": "不明なユーザー"
+    },
+    "risk": {
+      "title": "リスクと確認",
+      "didit": "Didit",
+      "identity": "本人確認",
+      "background": "バックグラウンドチェック",
+      "email": "メールアドレス",
+      "w9": "W-9",
+      "warnings": "警告",
+      "lastLogin": "最終ログイン",
+      "verified": "確認済み",
+      "unverified": "未確認",
+      "passed": "合格",
+      "complete": "完了",
+      "incomplete": "未完了"
+    },
+    "timeline": {
+      "title": "タイムライン",
+      "subtitle": "予約、支払い、サポート、紛争、不正、インシデント、レビュー、管理者アクションを1つのフィードに表示。",
+      "empty": "まだアクティビティはありません。",
+      "filterAll": "すべて",
+      "booking": "予約",
+      "payout": "出金",
+      "review": "レビュー（{rating}/5）",
+      "activity": "アクティビティ",
+      "adminAction": "管理者アクション",
+      "kind": {
+        "booking": "予約",
+        "payment": "支払い",
+        "support": "サポート",
+        "dispute": "紛争",
+        "fraud": "不正",
+        "incident": "インシデント",
+        "review": "レビュー",
+        "activity": "アクティビティ",
+        "admin": "管理者"
+      }
+    },
+    "notes": {
+      "title": "ケースメモ",
+      "subtitle": "次の調査担当者のためのピン留めメモ。管理者のみに表示されます。",
+      "empty": "まだメモはありません。最初のメモを残してください。",
+      "placeholder": "ケースメモを入力…（管理者のみ表示）",
+      "add": "メモを追加",
+      "edited": "編集済み",
+      "pinToggle": "メモのピン留め / 解除",
+      "pinned": "ピン留め済み"
+    },
+    "investigation": {
+      "title": "調査",
+      "subtitle": "拡張プロフィールの閲覧。すべてのアクセスは目的と承認者とともに記録されます。",
+      "needGrant": "この表示には目的限定の調査権限が必要です。以下からリクエストしてください。拡張プロフィールを閲覧する前に、承認権限のある承認者が有効化する必要があります。",
+      "purposeLabel": "目的",
+      "purposePlaceholder": "このプロフィールへの拡張アクセスが必要な理由は？（例: 不正ケース #…）",
+      "requestGrant": "権限をリクエスト",
+      "grantRequested": "権限をリクエストしました。拡張プロフィールが表示される前に、承認権限のある承認者が有効化する必要があります。",
+      "colEmail": "メールアドレス",
+      "colPhone": "電話番号",
+      "colLocation": "所在地",
+      "colDidit": "Didit",
+      "colIdentity": "本人確認",
+      "colBackground": "バックグラウンドチェック",
+      "colTier": "ティア",
+      "colSubscription": "サブスクリプション",
+      "colOnboarding": "オンボーディング",
+      "colLastLogin": "最終ログイン"
+    },
+    "reviews": {
+      "title": "レビュー",
+      "subtitle": "このユーザーの仕事に対する顧客の声。",
+      "rating": "5点中{rating}点"
+    }
   },
   "adminSettingsChanges": {
     "buttons": {

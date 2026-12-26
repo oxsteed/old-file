@@ -38462,7 +38462,8 @@
       "empty": "Keine Prüfereignisse gefunden.",
       "system": "System",
       "title": "Prüfprotokoll",
-      "userActivity": "Kontoaktivität"
+      "userActivity": "Kontoaktivität",
+      "firstHundred": "Es werden die ersten 100 Ereignisse angezeigt. Ältere Ereignisse werden nicht angezeigt."
     },
     "backToCustomer": "Zurück zum Kunden",
     "bookings": {
@@ -38544,7 +38545,11 @@
       "statusActive": "Aktiv",
       "statusSuspended": "Suspendiert",
       "statusBanned": "Gesperrt",
-      "statusRestricted": "Eingeschränkt"
+      "statusRestricted": "Eingeschränkt",
+      "statLifetimeValue": "Lebenszeitwert",
+      "statOpenDisputes": "Offene Streitfälle",
+      "viewTab": "Tab öffnen",
+      "recentVolumeHint": "Aktuelle Aufträge (letzte 10)"
     },
     "payments": {
       "amount": "Betrag",
@@ -38566,7 +38571,12 @@
       "incidents": "Vorfälle",
       "overview": "Übersicht",
       "payments": "Zahlungen",
-      "tickets": "Support-Tickets"
+      "tickets": "Support-Tickets",
+      "notes": "Notizen",
+      "investigation": "Untersuchung",
+      "trust": "Vertrauen",
+      "devices": "Geräte",
+      "network": "Netzwerk"
     },
     "tickets": {
       "created": "Erstellt",
@@ -38580,7 +38590,185 @@
       "title": "Support-Tickets",
       "updated": "Aktualisiert"
     },
-    "title": "Kunden 360"
+    "title": "Kunden 360",
+    "governedTitle": "Governance-Kennzahlen für diesen Kunden",
+    "header": {
+      "avatarFallback": "Kundenavatar"
+    },
+    "actions": {
+      "title": "Schnellaktionen",
+      "message": "Nachricht",
+      "warn": "Verwarnen",
+      "suspend": "Sperren",
+      "restrict": "Einschränken",
+      "reactivate": "Reaktivieren",
+      "adjustCredit": "Guthaben anpassen",
+      "messageTitle": "Nachricht an {name}",
+      "messagePlaceholder": "Nachricht an den Kunden schreiben...",
+      "messageSend": "Nachricht senden",
+      "messageSent": "Nachricht gesendet.",
+      "cancel": "Abbrechen",
+      "close": "Schließen",
+      "warnTitle": "{name} verwarnen",
+      "warnMessage": "Eine formelle Verwarnung an {name} aussprechen. Dies wird auf dem Konto vermerkt.",
+      "suspendTitle": "{name} sperren",
+      "suspendMessage": "{name} sperren? Die Person wird sofort überall abgemeldet und kann sich erst nach der Reaktivierung wieder anmelden.",
+      "restrictTitle": "{name} einschränken",
+      "restrictMessage": "{name} einschränken? Das Konto bleibt aktiv, wird aber als eingeschränkt markiert.",
+      "reactivateTitle": "{name} reaktivieren",
+      "reactivateMessage": "{name} reaktivieren? Dadurch wird die Sperrung oder Einschränkung des Kontos aufgehoben.",
+      "reasonLabel": "Grund",
+      "reasonPlaceholder": "Begründung angeben - wird im Prüfprotokoll gespeichert.",
+      "impersonate": "Als Nutzer ansehen",
+      "impersonateConfirm": "Das Konto von {name} in einem neuen Tab öffnen? Dies wird protokolliert.",
+      "impersonateFailed": "Die Nutzeransicht konnte nicht gestartet werden.",
+      "exportPdf": "Exportieren / Drucken"
+    },
+    "watch": {
+      "watch": "Beobachten",
+      "watching": "Wird beobachtet",
+      "hint": "Benachrichtigung erhalten, wenn dieser Nutzer in einen neuen Streitfall gerät, ein Ticket eröffnet oder einen Auftrag einstellt.",
+      "since": "Beobachtet seit {date}"
+    },
+    "caseOwner": {
+      "owner": "Fallverantwortlicher: {name}",
+      "release": "Freigeben",
+      "claim": "Verantwortung übernehmen"
+    },
+    "trust": {
+      "title": "Vertrauensverlauf",
+      "subtitle": "Verwarnungen, Sperrungen und Einschränkungen mit Begründungen.",
+      "empty": "Keine Vertrauensmaßnahmen verzeichnet."
+    },
+    "devices": {
+      "title": "Geräte & IPs",
+      "subtitle": "Anmeldeverlauf mit Betrugsmarkierungen für geteilte IPs.",
+      "empty": "Kein Anmeldeverlauf.",
+      "totalLogins": "Anmeldungen",
+      "distinctIps": "IPs",
+      "distinctDevices": "Geräte",
+      "failedAttempts": "Fehlgeschlagen",
+      "sharedIp": "Mit {count} anderen Konten geteilt",
+      "unknownDevice": "Unbekanntes Gerät",
+      "failed": "Fehlgeschlagene Anmeldung"
+    },
+    "network": {
+      "duplicatesTitle": "Mögliche Duplikate",
+      "duplicatesSubtitle": "Durch die Identitätsprüfung verknüpfte Konten.",
+      "duplicatesEmpty": "Keine doppelten Konten erkannt.",
+      "entitiesTitle": "Verknüpfte Unternehmen",
+      "entitiesSubtitle": "Unternehmen, die diese Person besitzt oder verwaltet.",
+      "entitiesEmpty": "Keine verknüpften Unternehmen.",
+      "searchTitle": "Andernorts erwähnt",
+      "searchSubtitle": "Notizen, Streitfälle und Tickets zu dieser Person in anderen Datensätzen finden.",
+      "searchPlaceholder": "Name, E-Mail oder Stichwort (mind. 3 Zeichen)",
+      "search": "Suchen",
+      "searchEmpty": "Keine anderen Datensätze erwähnen dies."
+    },
+    "health": {
+      "title": "Kundenstatus",
+      "subtitle": "Verhaltenskennzahlen mit Plattformdurchschnitten zur Einordnung.",
+      "jobs": "Aufträge",
+      "completed": "{count} abgeschlossen",
+      "cancelRate": "Stornoquote",
+      "platformAvg": "Plattformdurchschnitt: {value}",
+      "avgJobValue": "Durchschnittlicher Auftragswert",
+      "disputes": "Streitfälle"
+    },
+    "helperSide": {
+      "title": "Als Helfer",
+      "subtitle": "Die Historie als Anbieter.",
+      "rating": "Bewertung",
+      "reviews": "Bewertungen",
+      "completedJobs": "Erledigte Aufträge",
+      "tier": "Stufe",
+      "idVerified": "Ausweis verifiziert",
+      "bgPassed": "Hintergrundprüfung bestanden"
+    },
+    "onboarding": {
+      "title": "Onboarding",
+      "subtitle": "{done} von {total} Schritten abgeschlossen",
+      "contact": "Kontaktdaten",
+      "profile": "Profil",
+      "identity": "Identität verifiziert",
+      "w9": "W-9 hinterlegt"
+    },
+    "conversations": {
+      "title": "Aktuelle Konversationen",
+      "subtitle": "Support- und Nachrichtenverläufe mit Nutzern.",
+      "unknownUser": "Unbekannter Nutzer"
+    },
+    "risk": {
+      "title": "Risiko & Verifizierung",
+      "didit": "Didit",
+      "identity": "Ausweis",
+      "background": "Hintergrundprüfung",
+      "email": "E-Mail",
+      "w9": "W-9",
+      "warnings": "Verwarnungen",
+      "lastLogin": "Letzte Anmeldung",
+      "verified": "Verifiziert",
+      "unverified": "Nicht verifiziert",
+      "passed": "Bestanden",
+      "complete": "Vollständig",
+      "incomplete": "Unvollständig"
+    },
+    "timeline": {
+      "title": "Zeitleiste",
+      "subtitle": "Buchungen, Zahlungen, Support, Streitfälle, Betrug, Meldungen, Bewertungen und Admin-Aktionen in einem Feed.",
+      "empty": "Noch keine Aktivität.",
+      "filterAll": "Alle",
+      "booking": "Buchung",
+      "payout": "Auszahlung",
+      "review": "Bewertung ({rating}/5)",
+      "activity": "Aktivität",
+      "adminAction": "Admin-Aktion",
+      "kind": {
+        "booking": "Buchung",
+        "payment": "Zahlung",
+        "support": "Support",
+        "dispute": "Streitfall",
+        "fraud": "Betrug",
+        "incident": "Meldung",
+        "review": "Bewertung",
+        "activity": "Aktivität",
+        "admin": "Admin"
+      }
+    },
+    "notes": {
+      "title": "Fallnotizen",
+      "subtitle": "Angeheftete Notizen für den nächsten Ermittler. Nur für Admins sichtbar.",
+      "empty": "Noch keine Notizen. Hinterlassen Sie die erste.",
+      "placeholder": "Fallnotiz schreiben... (nur für Admins sichtbar)",
+      "add": "Notiz hinzufügen",
+      "edited": "bearbeitet",
+      "pinToggle": "Notiz anheften / lösen",
+      "pinned": "Angeheftet"
+    },
+    "investigation": {
+      "title": "Untersuchung",
+      "subtitle": "Erweiterte Profilansicht. Jeder Zugriff wird mit Zweck und Genehmiger protokolliert.",
+      "needGrant": "Diese Ansicht erfordert eine zweckgebundene Untersuchungsfreigabe. Fordern Sie unten eine an; ein berechtigter Genehmiger muss sie aktivieren, bevor Sie das erweiterte Profil einsehen können.",
+      "purposeLabel": "Zweck",
+      "purposePlaceholder": "Warum benötigen Sie erweiterten Zugriff auf dieses Profil? (z. B. Betrugsfall #...)",
+      "requestGrant": "Freigabe anfordern",
+      "grantRequested": "Freigabe angefordert. Ein berechtigter Genehmiger muss sie aktivieren, bevor das erweiterte Profil sichtbar wird.",
+      "colEmail": "E-Mail",
+      "colPhone": "Telefon",
+      "colLocation": "Standort",
+      "colDidit": "Didit",
+      "colIdentity": "Identität",
+      "colBackground": "Hintergrundprüfung",
+      "colTier": "Stufe",
+      "colSubscription": "Abonnement",
+      "colOnboarding": "Onboarding",
+      "colLastLogin": "Letzte Anmeldung"
+    },
+    "reviews": {
+      "title": "Bewertungen",
+      "subtitle": "Was Kunden über die Arbeit dieses Nutzers gesagt haben.",
+      "rating": "{rating} von 5"
+    }
   },
   "adminSettingsChanges": {
     "buttons": {

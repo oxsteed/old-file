@@ -38443,7 +38443,8 @@
       "empty": "Không tìm thấy sự kiện kiểm tra nào.",
       "system": "Hệ thống",
       "title": "Nhật ký kiểm tra",
-      "userActivity": "Hoạt động tài khoản"
+      "userActivity": "Hoạt động tài khoản",
+      "firstHundred": "Hiển thị 100 sự kiện đầu tiên. Các sự kiện cũ hơn không được hiển thị."
     },
     "backToCustomer": "Quay lại khách hàng",
     "bookings": {
@@ -38525,7 +38526,11 @@
       "statusActive": "Đang hoạt động",
       "statusSuspended": "Bị đình chỉ",
       "statusBanned": "Bị cấm",
-      "statusRestricted": "Bị hạn chế"
+      "statusRestricted": "Bị hạn chế",
+      "statLifetimeValue": "Giá trị trọn đời",
+      "statOpenDisputes": "Tranh chấp đang mở",
+      "viewTab": "Mở tab",
+      "recentVolumeHint": "Công việc gần đây (10 công việc gần nhất)"
     },
     "payments": {
       "amount": "Số tiền",
@@ -38547,7 +38552,12 @@
       "incidents": "Sự cố",
       "overview": "Tổng quan",
       "payments": "Thanh toán",
-      "tickets": "Ticket hỗ trợ"
+      "tickets": "Ticket hỗ trợ",
+      "notes": "Ghi chú",
+      "investigation": "Điều tra",
+      "trust": "Độ tin cậy",
+      "devices": "Thiết bị",
+      "network": "Mạng lưới"
     },
     "tickets": {
       "created": "Đã tạo",
@@ -38561,7 +38571,185 @@
       "title": "Ticket hỗ trợ",
       "updated": "Đã cập nhật"
     },
-    "title": "Khách hàng 360"
+    "title": "Khách hàng 360",
+    "governedTitle": "Chỉ số được quản lý của khách hàng này",
+    "header": {
+      "avatarFallback": "Ảnh đại diện khách hàng"
+    },
+    "actions": {
+      "title": "Thao tác nhanh",
+      "message": "Nhắn tin",
+      "warn": "Cảnh cáo",
+      "suspend": "Đình chỉ",
+      "restrict": "Hạn chế",
+      "reactivate": "Kích hoạt lại",
+      "adjustCredit": "Điều chỉnh tín dụng",
+      "messageTitle": "Nhắn tin cho {name}",
+      "messagePlaceholder": "Viết tin nhắn gửi cho khách hàng...",
+      "messageSend": "Gửi tin nhắn",
+      "messageSent": "Đã gửi tin nhắn.",
+      "cancel": "Hủy",
+      "close": "Đóng",
+      "warnTitle": "Cảnh cáo {name}",
+      "warnMessage": "Ban hành cảnh cáo chính thức cho {name}. Hành động này sẽ được ghi lại trong tài khoản của họ.",
+      "suspendTitle": "Đình chỉ {name}",
+      "suspendMessage": "Đình chỉ {name}? Họ sẽ bị đăng xuất khỏi mọi nơi ngay lập tức và không thể đăng nhập lại cho đến khi được kích hoạt lại.",
+      "restrictTitle": "Hạn chế {name}",
+      "restrictMessage": "Hạn chế {name}? Tài khoản của họ vẫn hoạt động nhưng sẽ bị đánh dấu là bị hạn chế.",
+      "reactivateTitle": "Kích hoạt lại {name}",
+      "reactivateMessage": "Kích hoạt lại {name}? Thao tác này sẽ xóa đình chỉ hoặc hạn chế trên tài khoản của họ.",
+      "reasonLabel": "Lý do",
+      "reasonPlaceholder": "Giải thích lý do - thông tin này sẽ được lưu vào nhật ký kiểm tra.",
+      "impersonate": "Xem với tư cách người dùng",
+      "impersonateConfirm": "Mở tài khoản của {name} trong tab mới? Hành động này sẽ được ghi lại.",
+      "impersonateFailed": "Không thể bắt đầu chế độ xem thay.",
+      "exportPdf": "Xuất / in"
+    },
+    "watch": {
+      "watch": "Theo dõi",
+      "watching": "Đang theo dõi",
+      "hint": "Nhận thông báo khi người dùng này có tranh chấp mới, mở phiếu hỗ trợ hoặc đăng công việc.",
+      "since": "Đang theo dõi từ {date}"
+    },
+    "caseOwner": {
+      "owner": "Người phụ trách hồ sơ: {name}",
+      "release": "Giải phóng",
+      "claim": "Nhận phụ trách"
+    },
+    "trust": {
+      "title": "Lịch sử độ tin cậy",
+      "subtitle": "Các cảnh cáo, đình chỉ và hạn chế kèm lý do.",
+      "empty": "Chưa có hành động tin cậy nào được ghi lại."
+    },
+    "devices": {
+      "title": "Thiết bị & IP",
+      "subtitle": "Lịch sử đăng nhập kèm cờ gian lận IP dùng chung.",
+      "empty": "Chưa có lịch sử đăng nhập.",
+      "totalLogins": "Lượt đăng nhập",
+      "distinctIps": "IP",
+      "distinctDevices": "Thiết bị",
+      "failedAttempts": "Thất bại",
+      "sharedIp": "Dùng chung với {count} tài khoản khác",
+      "unknownDevice": "Thiết bị không xác định",
+      "failed": "Đăng nhập thất bại"
+    },
+    "network": {
+      "duplicatesTitle": "Có thể trùng lặp",
+      "duplicatesSubtitle": "Các tài khoản được liên kết qua xác minh danh tính.",
+      "duplicatesEmpty": "Không phát hiện tài khoản trùng lặp.",
+      "entitiesTitle": "Doanh nghiệp liên kết",
+      "entitiesSubtitle": "Các doanh nghiệp mà người này sở hữu hoặc quản lý.",
+      "entitiesEmpty": "Không có doanh nghiệp liên kết.",
+      "searchTitle": "Được nhắc đến ở nơi khác",
+      "searchSubtitle": "Tìm ghi chú, tranh chấp và phiếu hỗ trợ về người này trong các hồ sơ khác.",
+      "searchPlaceholder": "Tên, email hoặc từ khóa (tối thiểu 3 ký tự)",
+      "search": "Tìm kiếm",
+      "searchEmpty": "Không có hồ sơ nào khác nhắc đến người này."
+    },
+    "health": {
+      "title": "Tình trạng khách hàng",
+      "subtitle": "Chỉ số hành vi kèm mức trung bình của nền tảng để đối chiếu.",
+      "jobs": "Công việc",
+      "completed": "Đã hoàn thành {count}",
+      "cancelRate": "Tỷ lệ hủy",
+      "platformAvg": "Trung bình nền tảng: {value}",
+      "avgJobValue": "Giá trị công việc trung bình",
+      "disputes": "Tranh chấp"
+    },
+    "helperSide": {
+      "title": "Với vai trò người hỗ trợ",
+      "subtitle": "Hồ sơ phía nhà cung cấp của họ.",
+      "rating": "Đánh giá",
+      "reviews": "Nhận xét",
+      "completedJobs": "Công việc đã hoàn thành",
+      "tier": "Hạng",
+      "idVerified": "Đã xác minh ID",
+      "bgPassed": "Đã vượt qua kiểm tra lý lịch"
+    },
+    "onboarding": {
+      "title": "Thiết lập ban đầu",
+      "subtitle": "Đã hoàn thành {done} trên {total} bước",
+      "contact": "Thông tin liên hệ",
+      "profile": "Hồ sơ",
+      "identity": "Đã xác minh danh tính",
+      "w9": "Đã có W-9 trong hồ sơ"
+    },
+    "conversations": {
+      "title": "Cuộc trò chuyện gần đây",
+      "subtitle": "Các chuỗi tin nhắn hỗ trợ và tin nhắn người dùng.",
+      "unknownUser": "Người dùng không xác định"
+    },
+    "risk": {
+      "title": "Rủi ro & xác minh",
+      "didit": "Didit",
+      "identity": "ID",
+      "background": "Lý lịch",
+      "email": "Email",
+      "w9": "W-9",
+      "warnings": "Cảnh cáo",
+      "lastLogin": "Đăng nhập gần nhất",
+      "verified": "Đã xác minh",
+      "unverified": "Chưa xác minh",
+      "passed": "Đã đạt",
+      "complete": "Hoàn tất",
+      "incomplete": "Chưa hoàn tất"
+    },
+    "timeline": {
+      "title": "Dòng thời gian",
+      "subtitle": "Đặt lịch, thanh toán, hỗ trợ, tranh chấp, gian lận, sự cố, đánh giá và hành động của quản trị viên trong một nguồn cấp duy nhất.",
+      "empty": "Chưa có hoạt động nào.",
+      "filterAll": "Tất cả",
+      "booking": "Đặt lịch",
+      "payout": "Chi trả",
+      "review": "Đánh giá ({rating}/5)",
+      "activity": "Hoạt động",
+      "adminAction": "Hành động của quản trị viên",
+      "kind": {
+        "booking": "Đặt lịch",
+        "payment": "Thanh toán",
+        "support": "Hỗ trợ",
+        "dispute": "Tranh chấp",
+        "fraud": "Gian lận",
+        "incident": "Sự cố",
+        "review": "Đánh giá",
+        "activity": "Hoạt động",
+        "admin": "Quản trị viên"
+      }
+    },
+    "notes": {
+      "title": "Ghi chú hồ sơ",
+      "subtitle": "Ghi chú đã ghim cho người điều tra tiếp theo. Chỉ quản trị viên mới thấy.",
+      "empty": "Chưa có ghi chú nào. Hãy để lại ghi chú đầu tiên.",
+      "placeholder": "Viết ghi chú hồ sơ... (chỉ quản trị viên mới thấy)",
+      "add": "Thêm ghi chú",
+      "edited": "đã chỉnh sửa",
+      "pinToggle": "Ghim / bỏ ghim ghi chú",
+      "pinned": "Đã ghim"
+    },
+    "investigation": {
+      "title": "Điều tra",
+      "subtitle": "Đọc hồ sơ nâng cao. Mọi lượt truy cập đều được ghi lại kèm mục đích và người phê duyệt.",
+      "needGrant": "Chế độ xem này cần quyền điều tra giới hạn theo mục đích. Hãy yêu cầu bên dưới; người phê duyệt có thẩm quyền phải kích hoạt quyền trước khi bạn có thể đọc hồ sơ nâng cao.",
+      "purposeLabel": "Mục đích",
+      "purposePlaceholder": "Tại sao bạn cần quyền truy cập nâng cao vào hồ sơ này? (ví dụ: hồ sơ gian lận #...)",
+      "requestGrant": "Yêu cầu cấp quyền",
+      "grantRequested": "Đã yêu cầu cấp quyền. Người phê duyệt có thẩm quyền phải kích hoạt quyền trước khi hồ sơ nâng cao hiển thị.",
+      "colEmail": "Email",
+      "colPhone": "Điện thoại",
+      "colLocation": "Vị trí",
+      "colDidit": "Didit",
+      "colIdentity": "Danh tính",
+      "colBackground": "Kiểm tra lý lịch",
+      "colTier": "Hạng",
+      "colSubscription": "Gói đăng ký",
+      "colOnboarding": "Thiết lập ban đầu",
+      "colLastLogin": "Đăng nhập gần nhất"
+    },
+    "reviews": {
+      "title": "Đánh giá",
+      "subtitle": "Những gì khách hàng nói về công việc của người dùng này.",
+      "rating": "{rating} trên 5"
+    }
   },
   "adminSettingsChanges": {
     "buttons": {

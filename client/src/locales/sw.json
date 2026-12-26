@@ -38304,7 +38304,8 @@
       "empty": "Hakuna matukio ya ukaguzi yaliyopatikana.",
       "system": "Mfumo",
       "title": "Njia ya ukaguzi",
-      "userActivity": "Shughuli ya akaunti"
+      "userActivity": "Shughuli ya akaunti",
+      "firstHundred": "Inaonyesha matukio 100 ya kwanza. Matukio ya zamani hayaonyeshwi."
     },
     "backToCustomer": "Rudi kwa mteja",
     "bookings": {
@@ -38386,7 +38387,11 @@
       "statusActive": "Inayotumika",
       "statusSuspended": "Imesimamishwa",
       "statusBanned": "Imepigwa marufuku",
-      "statusRestricted": "Imezuiwa"
+      "statusRestricted": "Imezuiwa",
+      "statLifetimeValue": "Thamani ya maisha yote",
+      "statOpenDisputes": "Migogoro iliyo wazi",
+      "viewTab": "Fungua kichupo",
+      "recentVolumeHint": "Kazi za hivi karibuni (10 za mwisho)"
     },
     "payments": {
       "amount": "Kiasi",
@@ -38408,7 +38413,12 @@
       "incidents": "Matukio",
       "overview": "Muhtasari",
       "payments": "Malipo",
-      "tickets": "Tikiti za usaidizi"
+      "tickets": "Tikiti za usaidizi",
+      "notes": "Maelezo",
+      "investigation": "Uchunguzi",
+      "trust": "Uaminifu",
+      "devices": "Vifaa",
+      "network": "Mtandao"
     },
     "tickets": {
       "created": "Imeundwa",
@@ -38422,7 +38432,185 @@
       "title": "Tikiti za usaidizi",
       "updated": "Imesasishwa"
     },
-    "title": "Mteja 360"
+    "title": "Mteja 360",
+    "governedTitle": "Vipimo vinavyodhibitiwa kwa mteja huyu",
+    "header": {
+      "avatarFallback": "Picha ya mteja"
+    },
+    "actions": {
+      "title": "Vitendo vya haraka",
+      "message": "Ujumbe",
+      "warn": "Onya",
+      "suspend": "Sitisha",
+      "restrict": "Wekea kikomo",
+      "reactivate": "Washa upya",
+      "adjustCredit": "Rekebisha mkopo",
+      "messageTitle": "Mtumie ujumbe {name}",
+      "messagePlaceholder": "Andika ujumbe kwa mteja...",
+      "messageSend": "Tuma ujumbe",
+      "messageSent": "Ujumbe umetumwa.",
+      "cancel": "Ghairi",
+      "close": "Funga",
+      "warnTitle": "Mwonye {name}",
+      "warnMessage": "Toa onyo rasmi kwa {name}. Hili limeandikwa kwenye akaunti yao.",
+      "suspendTitle": "Msitishe {name}",
+      "suspendMessage": "Umsitishe {name}? Wataondolewa kila mahali mara moja na hawawezi kuingia tena hadi wawashwe upya.",
+      "restrictTitle": "Mwekee kikomo {name}",
+      "restrictMessage": "Umwekee kikomo {name}? Akaunti yao inabaki hai lakini imewekewa alama ya kikomo.",
+      "reactivateTitle": "Mwashe upya {name}",
+      "reactivateMessage": "Umwashe upya {name}? Hili linaondoa usitishaji au kikomo kwenye akaunti yao.",
+      "reasonLabel": "Sababu",
+      "reasonPlaceholder": "Eleza kwa nini - hili limehifadhiwa kwenye logi ya ukaguzi.",
+      "impersonate": "Tazama kama mtumiaji",
+      "impersonateConfirm": "Ufungue akaunti ya {name} katika kichupo kipya? Hili limeandikwa.",
+      "impersonateFailed": "Haikuweza kuanza kuiga mtumiaji.",
+      "exportPdf": "Hamisha / chapisha"
+    },
+    "watch": {
+      "watch": "Fuatilia",
+      "watching": "Unafuatilia",
+      "hint": "Pata arifa mtumiaji huyu anapokuwa katika mgogoro mpya, anafungua tiketi, au anachapisha kazi.",
+      "since": "Unafuatilia tangu {date}"
+    },
+    "caseOwner": {
+      "owner": "Mmiliki wa kesi: {name}",
+      "release": "Achilia",
+      "claim": "Chukua umiliki"
+    },
+    "trust": {
+      "title": "Historia ya uaminifu",
+      "subtitle": "Maonyo, usitishaji, na vikomo pamoja na sababu.",
+      "empty": "Hakuna vitendo vya uaminifu vilivyoandikwa."
+    },
+    "devices": {
+      "title": "Vifaa na IP",
+      "subtitle": "Historia ya kuingia yenye alama za ulaghai za IP zinazoshirikiwa.",
+      "empty": "Hakuna historia ya kuingia.",
+      "totalLogins": "Kuingia",
+      "distinctIps": "IP",
+      "distinctDevices": "Vifaa",
+      "failedAttempts": "Imeshindwa",
+      "sharedIp": "Inashirikiwa na akaunti nyingine {count}",
+      "unknownDevice": "Kifaa kisichojulikana",
+      "failed": "Kuingia kumeshindwa"
+    },
+    "network": {
+      "duplicatesTitle": "Nakala zinazowezekana",
+      "duplicatesSubtitle": "Akaunti zilizounganishwa na uthibitishaji wa kitambulisho.",
+      "duplicatesEmpty": "Hakuna akaunti nakala zilizogunduliwa.",
+      "entitiesTitle": "Biashara zilizounganishwa",
+      "entitiesSubtitle": "Biashara ambazo mtu huyu anamiliki au anasimamia.",
+      "entitiesEmpty": "Hakuna biashara zilizounganishwa.",
+      "searchTitle": "Imetajwa mahali pengine",
+      "searchSubtitle": "Tafuta maelezo, migogoro, na tiketi kuhusu mtu huyu katika rekodi nyingine.",
+      "searchPlaceholder": "Jina, barua pepe, au neno muhimu (angalau vibambo 3)",
+      "search": "Tafuta",
+      "searchEmpty": "Hakuna rekodi nyingine zinazomtaja huyu."
+    },
+    "health": {
+      "title": "Afya ya mteja",
+      "subtitle": "Vipimo vya tabia pamoja na wastani wa jukwaa kwa ulinganisho.",
+      "jobs": "Kazi",
+      "completed": "{count} zimekamilika",
+      "cancelRate": "Kiwango cha kughairi",
+      "platformAvg": "Wastani wa jukwaa: {value}",
+      "avgJobValue": "Thamani ya wastani ya kazi",
+      "disputes": "Migogoro"
+    },
+    "helperSide": {
+      "title": "Kama msaidizi",
+      "subtitle": "Rekodi yao ya upande wa mtoa huduma.",
+      "rating": "Ukadiriaji",
+      "reviews": "Maoni",
+      "completedJobs": "Kazi zilizofanywa",
+      "tier": "Kiwango",
+      "idVerified": "Kitambulisho kimethibitishwa",
+      "bgPassed": "Ukaguzi wa usuli umepita"
+    },
+    "onboarding": {
+      "title": "Kujiunga",
+      "subtitle": "Hatua {done} kati ya {total} zimekamilika",
+      "contact": "Taarifa za mawasiliano",
+      "profile": "Wasifu",
+      "identity": "Kitambulisho kimethibitishwa",
+      "w9": "W-9 ipo kwenye faili"
+    },
+    "conversations": {
+      "title": "Mazungumzo ya hivi karibuni",
+      "subtitle": "Nyaya za ujumbe wa usaidizi na watumiaji.",
+      "unknownUser": "Mtumiaji asiyejulikana"
+    },
+    "risk": {
+      "title": "Hatari na uthibitishaji",
+      "didit": "Didit",
+      "identity": "Kitambulisho",
+      "background": "Usuli",
+      "email": "Barua pepe",
+      "w9": "W-9",
+      "warnings": "Maonyo",
+      "lastLogin": "Kuingia kwa mwisho",
+      "verified": "Imethibitishwa",
+      "unverified": "Haijathibitishwa",
+      "passed": "Imepita",
+      "complete": "Imekamilika",
+      "incomplete": "Haijakamilika"
+    },
+    "timeline": {
+      "title": "Ratiba ya matukio",
+      "subtitle": "Uhifadhi, malipo, usaidizi, migogoro, ulaghai, matukio, maoni, na vitendo vya msimamizi katika mtiririko mmoja.",
+      "empty": "Hakuna shughuli bado.",
+      "filterAll": "Yote",
+      "booking": "Uhifadhi",
+      "payout": "Malipo ya kutolewa",
+      "review": "Maoni ({rating}/5)",
+      "activity": "Shughuli",
+      "adminAction": "Kitendo cha msimamizi",
+      "kind": {
+        "booking": "Uhifadhi",
+        "payment": "Malipo",
+        "support": "Usaidizi",
+        "dispute": "Mgogoro",
+        "fraud": "Ulaghai",
+        "incident": "Tukio",
+        "review": "Maoni",
+        "activity": "Shughuli",
+        "admin": "Msimamizi"
+      }
+    },
+    "notes": {
+      "title": "Maelezo ya kesi",
+      "subtitle": "Maelezo yaliyobandikwa kwa mchunguzi ajaye. Yanaonekana kwa wasimamizi tu.",
+      "empty": "Hakuna maelezo bado. Acha la kwanza.",
+      "placeholder": "Andika dokezo la kesi... (linaonekana kwa wasimamizi tu)",
+      "add": "Ongeza dokezo",
+      "edited": "limehaririwa",
+      "pinToggle": "Bandika / ondoa ubandikaji wa dokezo",
+      "pinned": "Limebandikwa"
+    },
+    "investigation": {
+      "title": "Uchunguzi",
+      "subtitle": "Usomaji wa wasifu wa kiwango cha juu. Kila ufikiaji unaandikwa pamoja na kusudi na mwidhinishaji.",
+      "needGrant": "Mwonekano huu unahitaji ruhusa ya uchunguzi yenye kikomo cha kusudi. Omba moja hapa chini; mwidhinishaji aliyeidhinishwa lazima aiwashe kabla ya kusoma wasifu wa kiwango cha juu.",
+      "purposeLabel": "Kusudi",
+      "purposePlaceholder": "Kwa nini unahitaji ufikiaji wa kiwango cha juu kwa wasifu huu? (mf. kesi ya ulaghai #...)",
+      "requestGrant": "Omba ruhusa",
+      "grantRequested": "Ruhusa imeombwa. Mwidhinishaji aliyeidhinishwa lazima aiwashe kabla ya wasifu wa kiwango cha juu kuonekana.",
+      "colEmail": "Barua pepe",
+      "colPhone": "Simu",
+      "colLocation": "Mahali",
+      "colDidit": "Didit",
+      "colIdentity": "Kitambulisho",
+      "colBackground": "Ukaguzi wa usuli",
+      "colTier": "Kiwango",
+      "colSubscription": "Usajili",
+      "colOnboarding": "Kujiunga",
+      "colLastLogin": "Kuingia kwa mwisho"
+    },
+    "reviews": {
+      "title": "Maoni",
+      "subtitle": "Wateja walisema nini kuhusu kazi ya mtumiaji huyu.",
+      "rating": "{rating} kati ya 5"
+    }
   },
   "adminSettingsChanges": {
     "buttons": {

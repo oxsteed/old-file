@@ -38443,7 +38443,8 @@
       "empty": "未发现审核事件。",
       "system": "系统",
       "title": "审计追踪",
-      "userActivity": "账户活动"
+      "userActivity": "账户活动",
+      "firstHundred": "显示前 100 条事件。较早的事件不显示。"
     },
     "backToCustomer": "返回客户",
     "bookings": {
@@ -38525,7 +38526,11 @@
       "statusActive": "积极的",
       "statusSuspended": "暂停",
       "statusBanned": "禁止",
-      "statusRestricted": "受限制的"
+      "statusRestricted": "受限制的",
+      "statLifetimeValue": "终身价值",
+      "statOpenDisputes": "待处理争议",
+      "viewTab": "打开标签页",
+      "recentVolumeHint": "近期工作（最近 10 个）"
     },
     "payments": {
       "amount": "数量",
@@ -38547,7 +38552,12 @@
       "incidents": "事件",
       "overview": "概述",
       "payments": "付款方式",
-      "tickets": "支持票"
+      "tickets": "支持票",
+      "notes": "备注",
+      "investigation": "调查",
+      "trust": "信任",
+      "devices": "设备",
+      "network": "关联网络"
     },
     "tickets": {
       "created": "已创建",
@@ -38561,7 +38571,185 @@
       "title": "支持票",
       "updated": "已更新"
     },
-    "title": "客户360"
+    "title": "客户360",
+    "governedTitle": "该客户的受治理指标",
+    "header": {
+      "avatarFallback": "客户头像"
+    },
+    "actions": {
+      "title": "快捷操作",
+      "message": "发送消息",
+      "warn": "警告",
+      "suspend": "暂停",
+      "restrict": "限制",
+      "reactivate": "重新激活",
+      "adjustCredit": "调整信用",
+      "messageTitle": "向{name}发送消息",
+      "messagePlaceholder": "给客户写消息…",
+      "messageSend": "发送消息",
+      "messageSent": "消息已发送。",
+      "cancel": "取消",
+      "close": "关闭",
+      "warnTitle": "警告{name}",
+      "warnMessage": "向{name}发出正式警告。此操作将记录在其账户中。",
+      "suspendTitle": "暂停{name}",
+      "suspendMessage": "暂停{name}？他们将立即在所有设备上退出登录，在重新激活之前无法再次登录。",
+      "restrictTitle": "限制{name}",
+      "restrictMessage": "限制{name}？其账户将保持启用状态，但会被标记为受限。",
+      "reactivateTitle": "重新激活{name}",
+      "reactivateMessage": "重新激活{name}？这将清除其账户上的暂停或限制。",
+      "reasonLabel": "原因",
+      "reasonPlaceholder": "说明原因，此内容将保存到审计日志。",
+      "impersonate": "以用户身份查看",
+      "impersonateConfirm": "在新标签页中打开{name}的账户？此操作将被记录。",
+      "impersonateFailed": "无法启动模拟会话。",
+      "exportPdf": "导出/打印"
+    },
+    "watch": {
+      "watch": "关注",
+      "watching": "关注中",
+      "hint": "当该用户卷入新的争议、提交工单或发布工作时通知您。",
+      "since": "自{date}起关注"
+    },
+    "caseOwner": {
+      "owner": "案件负责人：{name}",
+      "release": "释放",
+      "claim": "接管案件"
+    },
+    "trust": {
+      "title": "信任历史",
+      "subtitle": "警告、暂停和限制记录及原因。",
+      "empty": "暂无信任操作记录。"
+    },
+    "devices": {
+      "title": "设备与 IP",
+      "subtitle": "带共享 IP 欺诈标记的登录历史。",
+      "empty": "暂无登录历史。",
+      "totalLogins": "登录次数",
+      "distinctIps": "不同 IP",
+      "distinctDevices": "不同设备",
+      "failedAttempts": "失败次数",
+      "sharedIp": "与其他 {count} 个账户共享",
+      "unknownDevice": "未知设备",
+      "failed": "登录失败"
+    },
+    "network": {
+      "duplicatesTitle": "可能的重复账户",
+      "duplicatesSubtitle": "通过身份验证关联的账户。",
+      "duplicatesEmpty": "未检测到重复账户。",
+      "entitiesTitle": "关联企业",
+      "entitiesSubtitle": "此人拥有或管理的企业。",
+      "entitiesEmpty": "暂无关联企业。",
+      "searchTitle": "其他提及",
+      "searchSubtitle": "在其他记录中查找关于此人的备注、争议和工单。",
+      "searchPlaceholder": "姓名、电子邮件或关键字（至少 3 个字符）",
+      "search": "搜索",
+      "searchEmpty": "没有其他记录提及此人。"
+    },
+    "health": {
+      "title": "客户健康度",
+      "subtitle": "行为指标，并附平台平均值供参考。",
+      "jobs": "工作",
+      "completed": "已完成 {count} 个",
+      "cancelRate": "取消率",
+      "platformAvg": "平台平均：{value}",
+      "avgJobValue": "平均工作价值",
+      "disputes": "争议"
+    },
+    "helperSide": {
+      "title": "作为服务提供者",
+      "subtitle": "其服务提供者方面的记录。",
+      "rating": "评分",
+      "reviews": "评价",
+      "completedJobs": "已完成工作",
+      "tier": "等级",
+      "idVerified": "身份已验证",
+      "bgPassed": "背景调查已通过"
+    },
+    "onboarding": {
+      "title": "入驻进度",
+      "subtitle": "已完成 {total} 个步骤中的 {done} 个",
+      "contact": "联系信息",
+      "profile": "个人资料",
+      "identity": "身份已验证",
+      "w9": "W-9 已存档"
+    },
+    "conversations": {
+      "title": "近期对话",
+      "subtitle": "支持与用户消息会话。",
+      "unknownUser": "未知用户"
+    },
+    "risk": {
+      "title": "风险与验证",
+      "didit": "Didit",
+      "identity": "身份证件",
+      "background": "背景调查",
+      "email": "电子邮件",
+      "w9": "W-9",
+      "warnings": "警告",
+      "lastLogin": "上次登录",
+      "verified": "已验证",
+      "unverified": "未验证",
+      "passed": "已通过",
+      "complete": "已完成",
+      "incomplete": "未完成"
+    },
+    "timeline": {
+      "title": "时间线",
+      "subtitle": "预订、付款、支持、争议、欺诈、事件、评价和管理员操作，集中在一个动态流中。",
+      "empty": "暂无活动。",
+      "filterAll": "全部",
+      "booking": "预订",
+      "payout": "打款",
+      "review": "评价（{rating}/5）",
+      "activity": "活动",
+      "adminAction": "管理员操作",
+      "kind": {
+        "booking": "预订",
+        "payment": "付款",
+        "support": "支持",
+        "dispute": "争议",
+        "fraud": "欺诈",
+        "incident": "事件",
+        "review": "评价",
+        "activity": "活动",
+        "admin": "管理员"
+      }
+    },
+    "notes": {
+      "title": "案件备注",
+      "subtitle": "为下一位调查员置顶的备注。仅管理员可见。",
+      "empty": "暂无备注。留下第一条备注。",
+      "placeholder": "写一条案件备注…（仅管理员可见）",
+      "add": "添加备注",
+      "edited": "已编辑",
+      "pinToggle": "置顶/取消置顶备注",
+      "pinned": "已置顶"
+    },
+    "investigation": {
+      "title": "调查",
+      "subtitle": "高权限资料读取。每次访问都会记录目的和审批人。",
+      "needGrant": "此视图需要有目的限制的调查授权。请在下方申请；经授权的审批人必须先激活授权，您才能读取高权限资料。",
+      "purposeLabel": "目的",
+      "purposePlaceholder": "您为何需要对此资料的高权限访问？（例如欺诈案件 #…）",
+      "requestGrant": "申请授权",
+      "grantRequested": "已申请授权。经授权的审批人必须先激活授权，高权限资料才会可见。",
+      "colEmail": "电子邮件",
+      "colPhone": "电话",
+      "colLocation": "位置",
+      "colDidit": "Didit",
+      "colIdentity": "身份",
+      "colBackground": "背景调查",
+      "colTier": "等级",
+      "colSubscription": "订阅",
+      "colOnboarding": "入驻",
+      "colLastLogin": "上次登录"
+    },
+    "reviews": {
+      "title": "评价",
+      "subtitle": "客户对该用户工作的评价。",
+      "rating": "{rating} 分（满分 5 分）"
+    }
   },
   "adminSettingsChanges": {
     "buttons": {

@@ -38443,7 +38443,8 @@
       "empty": "Nenhum evento de auditoria encontrado.",
       "system": "Sistema",
       "title": "Trilha de auditoria",
-      "userActivity": "Atividade da conta"
+      "userActivity": "Atividade da conta",
+      "firstHundred": "Mostrando os primeiros 100 eventos. Eventos mais antigos não são exibidos."
     },
     "backToCustomer": "Voltar ao cliente",
     "bookings": {
@@ -38525,7 +38526,11 @@
       "statusActive": "Ativo",
       "statusSuspended": "Suspenso",
       "statusBanned": "Banido",
-      "statusRestricted": "Restrito"
+      "statusRestricted": "Restrito",
+      "statLifetimeValue": "Valor vitalício",
+      "statOpenDisputes": "Disputas abertas",
+      "viewTab": "Abrir aba",
+      "recentVolumeHint": "Trabalhos recentes (últimos 10)"
     },
     "payments": {
       "amount": "Valor",
@@ -38547,7 +38552,12 @@
       "incidents": "Incidentes",
       "overview": "Visão geral",
       "payments": "Pagamentos",
-      "tickets": "Chamados de suporte"
+      "tickets": "Chamados de suporte",
+      "notes": "Notas",
+      "investigation": "Investigação",
+      "trust": "Confiança",
+      "devices": "Dispositivos",
+      "network": "Rede"
     },
     "tickets": {
       "created": "Criado",
@@ -38561,7 +38571,185 @@
       "title": "Chamados de suporte",
       "updated": "Atualizado"
     },
-    "title": "Cliente 360"
+    "title": "Cliente 360",
+    "governedTitle": "Métricas controladas deste cliente",
+    "header": {
+      "avatarFallback": "Avatar do cliente"
+    },
+    "actions": {
+      "title": "Ações rápidas",
+      "message": "Mensagem",
+      "warn": "Advertir",
+      "suspend": "Suspender",
+      "restrict": "Restringir",
+      "reactivate": "Reativar",
+      "adjustCredit": "Ajustar crédito",
+      "messageTitle": "Mensagem para {name}",
+      "messagePlaceholder": "Escreva uma mensagem para o cliente...",
+      "messageSend": "Enviar mensagem",
+      "messageSent": "Mensagem enviada.",
+      "cancel": "Cancelar",
+      "close": "Fechar",
+      "warnTitle": "Advertir {name}",
+      "warnMessage": "Emita uma advertência formal para {name}. Isso fica registrado na conta.",
+      "suspendTitle": "Suspender {name}",
+      "suspendMessage": "Suspender {name}? A sessão será encerrada em todos os lugares imediatamente e o acesso ficará bloqueado até a reativação.",
+      "restrictTitle": "Restringir {name}",
+      "restrictMessage": "Restringir {name}? A conta permanece ativa, mas marcada como restrita.",
+      "reactivateTitle": "Reativar {name}",
+      "reactivateMessage": "Reativar {name}? Isso remove a suspensão ou restrição da conta.",
+      "reasonLabel": "Motivo",
+      "reasonPlaceholder": "Explique o motivo - isso é salvo no registro de auditoria.",
+      "impersonate": "Ver como usuário",
+      "impersonateConfirm": "Abrir a conta de {name} em uma nova aba? Isso é registrado.",
+      "impersonateFailed": "Não foi possível iniciar a visualização como usuário.",
+      "exportPdf": "Exportar / imprimir"
+    },
+    "watch": {
+      "watch": "Acompanhar",
+      "watching": "Acompanhando",
+      "hint": "Receba uma notificação quando este usuário entrar em uma nova disputa, abrir um chamado ou publicar um trabalho.",
+      "since": "Acompanhando desde {date}"
+    },
+    "caseOwner": {
+      "owner": "Responsável pelo caso: {name}",
+      "release": "Liberar",
+      "claim": "Assumir responsabilidade"
+    },
+    "trust": {
+      "title": "Histórico de confiança",
+      "subtitle": "Advertências, suspensões e restrições com motivos.",
+      "empty": "Nenhuma ação de confiança registrada."
+    },
+    "devices": {
+      "title": "Dispositivos e IPs",
+      "subtitle": "Histórico de login com alertas de fraude por IP compartilhado.",
+      "empty": "Nenhum histórico de login.",
+      "totalLogins": "Logins",
+      "distinctIps": "IPs",
+      "distinctDevices": "Dispositivos",
+      "failedAttempts": "Falhas",
+      "sharedIp": "Compartilhado com {count} outra(s) conta(s)",
+      "unknownDevice": "Dispositivo desconhecido",
+      "failed": "Falha no login"
+    },
+    "network": {
+      "duplicatesTitle": "Possíveis duplicatas",
+      "duplicatesSubtitle": "Contas vinculadas pela verificação de identidade.",
+      "duplicatesEmpty": "Nenhuma conta duplicada detectada.",
+      "entitiesTitle": "Empresas vinculadas",
+      "entitiesSubtitle": "Empresas que esta pessoa possui ou gerencia.",
+      "entitiesEmpty": "Nenhuma empresa vinculada.",
+      "searchTitle": "Mencionado em outros lugares",
+      "searchSubtitle": "Encontre notas, disputas e chamados sobre esta pessoa em outros registros.",
+      "searchPlaceholder": "Nome, e-mail ou palavra-chave (mín. 3 caracteres)",
+      "search": "Buscar",
+      "searchEmpty": "Nenhum outro registro menciona esta pessoa."
+    },
+    "health": {
+      "title": "Saúde do cliente",
+      "subtitle": "Métricas de comportamento com médias da plataforma para calibração.",
+      "jobs": "Trabalhos",
+      "completed": "{count} concluídos",
+      "cancelRate": "Taxa de cancelamento",
+      "platformAvg": "Média da plataforma: {value}",
+      "avgJobValue": "Valor médio do trabalho",
+      "disputes": "Disputas"
+    },
+    "helperSide": {
+      "title": "Como prestador",
+      "subtitle": "O registro como prestador de serviços.",
+      "rating": "Avaliação",
+      "reviews": "Avaliações",
+      "completedJobs": "Trabalhos concluídos",
+      "tier": "Nível",
+      "idVerified": "Identidade verificada",
+      "bgPassed": "Verificação de antecedentes aprovada"
+    },
+    "onboarding": {
+      "title": "Integração",
+      "subtitle": "{done} de {total} etapas concluídas",
+      "contact": "Informações de contato",
+      "profile": "Perfil",
+      "identity": "Identidade verificada",
+      "w9": "W-9 em arquivo"
+    },
+    "conversations": {
+      "title": "Conversas recentes",
+      "subtitle": "Conversas de suporte e mensagens de usuários.",
+      "unknownUser": "Usuário desconhecido"
+    },
+    "risk": {
+      "title": "Risco e verificação",
+      "didit": "Didit",
+      "identity": "Identidade",
+      "background": "Antecedentes",
+      "email": "E-mail",
+      "w9": "W-9",
+      "warnings": "Advertências",
+      "lastLogin": "Último login",
+      "verified": "Verificado",
+      "unverified": "Não verificado",
+      "passed": "Aprovado",
+      "complete": "Completo",
+      "incomplete": "Incompleto"
+    },
+    "timeline": {
+      "title": "Linha do tempo",
+      "subtitle": "Reservas, pagamentos, suporte, disputas, fraudes, incidentes, avaliações e ações administrativas em um único feed.",
+      "empty": "Nenhuma atividade ainda.",
+      "filterAll": "Tudo",
+      "booking": "Reserva",
+      "payout": "Repasse",
+      "review": "Avaliação ({rating}/5)",
+      "activity": "Atividade",
+      "adminAction": "Ação administrativa",
+      "kind": {
+        "booking": "Reserva",
+        "payment": "Pagamento",
+        "support": "Suporte",
+        "dispute": "Disputa",
+        "fraud": "Fraude",
+        "incident": "Incidente",
+        "review": "Avaliação",
+        "activity": "Atividade",
+        "admin": "Admin"
+      }
+    },
+    "notes": {
+      "title": "Notas do caso",
+      "subtitle": "Notas fixadas para o próximo investigador. Visíveis apenas para administradores.",
+      "empty": "Nenhuma nota ainda. Deixe a primeira.",
+      "placeholder": "Escreva uma nota do caso... (visível apenas para administradores)",
+      "add": "Adicionar nota",
+      "edited": "editado",
+      "pinToggle": "Fixar / desafixar nota",
+      "pinned": "Fixada"
+    },
+    "investigation": {
+      "title": "Investigação",
+      "subtitle": "Leitura de perfil elevado. Todo acesso é registrado com finalidade e aprovador.",
+      "needGrant": "Esta visualização exige uma concessão de investigação com finalidade limitada. Solicite uma abaixo; um aprovador autorizado deve ativá-la antes que você possa ler o perfil elevado.",
+      "purposeLabel": "Finalidade",
+      "purposePlaceholder": "Por que você precisa de acesso elevado a este perfil? (ex.: caso de fraude nº ...)",
+      "requestGrant": "Solicitar concessão",
+      "grantRequested": "Concessão solicitada. Um aprovador autorizado deve ativá-la antes que o perfil elevado fique visível.",
+      "colEmail": "E-mail",
+      "colPhone": "Telefone",
+      "colLocation": "Localização",
+      "colDidit": "Didit",
+      "colIdentity": "Identidade",
+      "colBackground": "Verificação de antecedentes",
+      "colTier": "Nível",
+      "colSubscription": "Assinatura",
+      "colOnboarding": "Integração",
+      "colLastLogin": "Último login"
+    },
+    "reviews": {
+      "title": "Avaliações",
+      "subtitle": "O que os clientes disseram sobre o trabalho deste usuário.",
+      "rating": "{rating} de 5"
+    }
   },
   "adminSettingsChanges": {
     "buttons": {

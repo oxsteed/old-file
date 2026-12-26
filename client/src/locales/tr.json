@@ -38463,7 +38463,8 @@
       "empty": "Denetim etkinliği bulunamadı.",
       "system": "Sistem",
       "title": "Denetim kaydı",
-      "userActivity": "Hesap etkinliği"
+      "userActivity": "Hesap etkinliği",
+      "firstHundred": "İlk 100 olay gösteriliyor. Daha eski olaylar gösterilmez."
     },
     "backToCustomer": "Müşteriye dön",
     "bookings": {
@@ -38545,7 +38546,11 @@
       "statusActive": "Aktif",
       "statusSuspended": "Askıya alındı",
       "statusBanned": "Yasaklı",
-      "statusRestricted": "Kısıtlı"
+      "statusRestricted": "Kısıtlı",
+      "statLifetimeValue": "Yaşam boyu değer",
+      "statOpenDisputes": "Açık anlaşmazlıklar",
+      "viewTab": "Sekmeyi aç",
+      "recentVolumeHint": "Son işler (son 10)"
     },
     "payments": {
       "amount": "Tutar",
@@ -38567,7 +38572,12 @@
       "incidents": "Olaylar",
       "overview": "Genel Bakış",
       "payments": "Ödemeler",
-      "tickets": "Destek talepleri"
+      "tickets": "Destek talepleri",
+      "notes": "Notlar",
+      "investigation": "Soruşturma",
+      "trust": "Güven",
+      "devices": "Cihazlar",
+      "network": "Ağ"
     },
     "tickets": {
       "created": "Oluşturulma",
@@ -38581,7 +38591,185 @@
       "title": "Destek talepleri",
       "updated": "Güncellenme"
     },
-    "title": "Müşteri 360"
+    "title": "Müşteri 360",
+    "governedTitle": "Bu müşteri için yönetilen metrikler",
+    "header": {
+      "avatarFallback": "Müşteri avatarı"
+    },
+    "actions": {
+      "title": "Hızlı işlemler",
+      "message": "Mesaj",
+      "warn": "Uyar",
+      "suspend": "Askıya al",
+      "restrict": "Kısıtla",
+      "reactivate": "Yeniden etkinleştir",
+      "adjustCredit": "Krediyi ayarla",
+      "messageTitle": "{name} kullanıcısına mesaj",
+      "messagePlaceholder": "Müşteriye bir mesaj yazın...",
+      "messageSend": "Mesaj gönder",
+      "messageSent": "Mesaj gönderildi.",
+      "cancel": "İptal",
+      "close": "Kapat",
+      "warnTitle": "{name} kullanıcısını uyar",
+      "warnMessage": "{name} kullanıcısına resmi bir uyarı verin. Bu, hesabına kaydedilir.",
+      "suspendTitle": "{name} kullanıcısını askıya al",
+      "suspendMessage": "{name} askıya alınsın mı? Tüm cihazlarda oturumu anında kapatılır ve yeniden etkinleştirilene kadar tekrar giriş yapamaz.",
+      "restrictTitle": "{name} kullanıcısını kısıtla",
+      "restrictMessage": "{name} kısıtlansın mı? Hesabı aktif kalır ancak kısıtlı olarak işaretlenir.",
+      "reactivateTitle": "{name} kullanıcısını yeniden etkinleştir",
+      "reactivateMessage": "{name} yeniden etkinleştirilsin mi? Bu, hesabındaki askıya alma veya kısıtlamayı kaldırır.",
+      "reasonLabel": "Neden",
+      "reasonPlaceholder": "Nedenini açıklayın - bu, denetim günlüğüne kaydedilir.",
+      "impersonate": "Kullanıcı olarak görüntüle",
+      "impersonateConfirm": "{name} kullanıcısının hesabı yeni bir sekmede açılsın mı? Bu işlem kaydedilir.",
+      "impersonateFailed": "Kimliğe bürünme başlatılamadı.",
+      "exportPdf": "Dışa aktar / yazdır"
+    },
+    "watch": {
+      "watch": "İzle",
+      "watching": "İzleniyor",
+      "hint": "Bu kullanıcı yeni bir anlaşmazlığa girdiğinde, bir talep açtığında veya bir iş yayınladığında bildirim alın.",
+      "since": "{date} tarihinden beri izleniyor"
+    },
+    "caseOwner": {
+      "owner": "Vaka sahibi: {name}",
+      "release": "Bırak",
+      "claim": "Sahiplen"
+    },
+    "trust": {
+      "title": "Güven geçmişi",
+      "subtitle": "Nedenleriyle birlikte uyarılar, askıya almalar ve kısıtlamalar.",
+      "empty": "Kayıtlı güven işlemi yok."
+    },
+    "devices": {
+      "title": "Cihazlar ve IP'ler",
+      "subtitle": "Paylaşılan IP dolandırıcılık işaretleriyle birlikte giriş geçmişi.",
+      "empty": "Giriş geçmişi yok.",
+      "totalLogins": "Girişler",
+      "distinctIps": "IP'ler",
+      "distinctDevices": "Cihazlar",
+      "failedAttempts": "Başarısız",
+      "sharedIp": "{count} başka hesapla paylaşılıyor",
+      "unknownDevice": "Bilinmeyen cihaz",
+      "failed": "Başarısız giriş"
+    },
+    "network": {
+      "duplicatesTitle": "Olası kopyalar",
+      "duplicatesSubtitle": "Kimlik doğrulamasıyla bağlantılı hesaplar.",
+      "duplicatesEmpty": "Kopya hesap tespit edilmedi.",
+      "entitiesTitle": "Bağlantılı işletmeler",
+      "entitiesSubtitle": "Bu kişinin sahip olduğu veya yönettiği işletmeler.",
+      "entitiesEmpty": "Bağlantılı işletme yok.",
+      "searchTitle": "Başka yerlerde bahsedilenler",
+      "searchSubtitle": "Diğer kayıtlarda bu kişi hakkındaki notları, anlaşmazlıkları ve talepleri bulun.",
+      "searchPlaceholder": "Ad, e-posta veya anahtar kelime (en az 3 karakter)",
+      "search": "Ara",
+      "searchEmpty": "Başka hiçbir kayıt bundan bahsetmiyor."
+    },
+    "health": {
+      "title": "Müşteri sağlığı",
+      "subtitle": "Kalibrasyon için platform ortalamalarıyla birlikte davranış metrikleri.",
+      "jobs": "İşler",
+      "completed": "{count} tamamlandı",
+      "cancelRate": "İptal oranı",
+      "platformAvg": "Platform ort.: {value}",
+      "avgJobValue": "Ort. iş değeri",
+      "disputes": "Anlaşmazlıklar"
+    },
+    "helperSide": {
+      "title": "Yardımcı olarak",
+      "subtitle": "Sağlayıcı tarafındaki kaydı.",
+      "rating": "Puan",
+      "reviews": "Değerlendirmeler",
+      "completedJobs": "Tamamlanan işler",
+      "tier": "Seviye",
+      "idVerified": "Kimlik doğrulandı",
+      "bgPassed": "Sabıka kontrolü geçildi"
+    },
+    "onboarding": {
+      "title": "Katılım",
+      "subtitle": "{total} adımdan {done} tanesi tamamlandı",
+      "contact": "İletişim bilgileri",
+      "profile": "Profil",
+      "identity": "Kimlik doğrulandı",
+      "w9": "W-9 dosyada"
+    },
+    "conversations": {
+      "title": "Son konuşmalar",
+      "subtitle": "Destek ve kullanıcı mesaj dizileri.",
+      "unknownUser": "Bilinmeyen kullanıcı"
+    },
+    "risk": {
+      "title": "Risk ve doğrulama",
+      "didit": "Didit",
+      "identity": "Kimlik",
+      "background": "Sabıka",
+      "email": "E-posta",
+      "w9": "W-9",
+      "warnings": "Uyarılar",
+      "lastLogin": "Son giriş",
+      "verified": "Doğrulandı",
+      "unverified": "Doğrulanmadı",
+      "passed": "Geçti",
+      "complete": "Tamamlandı",
+      "incomplete": "Eksik"
+    },
+    "timeline": {
+      "title": "Zaman çizelgesi",
+      "subtitle": "Rezervasyonlar, ödemeler, destek, anlaşmazlıklar, dolandırıcılık, olaylar, değerlendirmeler ve yönetici işlemleri tek akışta.",
+      "empty": "Henüz etkinlik yok.",
+      "filterAll": "Tümü",
+      "booking": "Rezervasyon",
+      "payout": "Ödeme",
+      "review": "Değerlendirme ({rating}/5)",
+      "activity": "Etkinlik",
+      "adminAction": "Yönetici işlemi",
+      "kind": {
+        "booking": "Rezervasyon",
+        "payment": "Ödeme",
+        "support": "Destek",
+        "dispute": "Anlaşmazlık",
+        "fraud": "Dolandırıcılık",
+        "incident": "Olay",
+        "review": "Değerlendirme",
+        "activity": "Etkinlik",
+        "admin": "Yönetici"
+      }
+    },
+    "notes": {
+      "title": "Vaka notları",
+      "subtitle": "Bir sonraki araştırmacı için sabitlenmiş notlar. Yalnızca yöneticiler görebilir.",
+      "empty": "Henüz not yok. İlkini siz bırakın.",
+      "placeholder": "Bir vaka notu yazın... (yalnızca yöneticiler görebilir)",
+      "add": "Not ekle",
+      "edited": "düzenlendi",
+      "pinToggle": "Notu sabitle / sabitlemeyi kaldır",
+      "pinned": "Sabitlendi"
+    },
+    "investigation": {
+      "title": "Soruşturma",
+      "subtitle": "Yükseltilmiş profil okuma. Her erişim, amaç ve onaylayan ile birlikte kaydedilir.",
+      "needGrant": "Bu görünüm, amaçla sınırlı bir soruşturma izni gerektirir. Aşağıdan bir tane isteyin; yükseltilmiş profili okuyabilmeniz için yetkili bir onaylayanın bunu etkinleştirmesi gerekir.",
+      "purposeLabel": "Amaç",
+      "purposePlaceholder": "Bu profile neden yükseltilmiş erişime ihtiyacınız var? (örn. dolandırıcılık vakası #...)",
+      "requestGrant": "İzin iste",
+      "grantRequested": "İzin istendi. Yükseltilmiş profil görünür olmadan önce yetkili bir onaylayanın bunu etkinleştirmesi gerekir.",
+      "colEmail": "E-posta",
+      "colPhone": "Telefon",
+      "colLocation": "Konum",
+      "colDidit": "Didit",
+      "colIdentity": "Kimlik",
+      "colBackground": "Sabıka kontrolü",
+      "colTier": "Seviye",
+      "colSubscription": "Abonelik",
+      "colOnboarding": "Katılım",
+      "colLastLogin": "Son giriş"
+    },
+    "reviews": {
+      "title": "Değerlendirmeler",
+      "subtitle": "Müşterilerin bu kullanıcının çalışması hakkında söyledikleri.",
+      "rating": "5 üzerinden {rating}"
+    }
   },
   "adminSettingsChanges": {
     "buttons": {
