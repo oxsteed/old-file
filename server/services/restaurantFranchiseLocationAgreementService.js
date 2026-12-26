@@ -64,20 +64,124 @@ async function findLocationAgreement(client, locationId) {
   return agreementRow(rows[0]);
 }
 
-// Every store of a brand with its explicit mapping (or lack of one),
-// plus every launched agreement an operator may assign. The caller
-// must already have established brand access; this only reads.
-async function listBrandLocationAgreements(client, { brandId } = {}) {
-  const { rows: locations } = await client.query(
+// Resolve the exact locations from already authorized restaurant/location
+// grants. Assigned ids are paired with their restaurant, never broadcast to
+// the whole brand. Empty assignment lists are not an all-store wildcard.
+async function loadBrandLocations(client, brandId, accessible = null) {
+  const params = [Number(brandId)];
+  let filter = '';
+  if (accessible != null) {
+    const allRestaurantIds = [];
+    const assignedRestaurantIds = [];
+    const assignedLocationIds = [];
+    for (const { restaurant, scope } of accessible) {
+      const id = Number(restaurant.id);
+      if (scope?.mode === 'all') allRestaurantIds.push(id);
+      else if (scope?.mode === 'assigned') {
+        for (const locationId of scope.location_ids) {
+          assignedRestaurantIds.push(id);
+          assignedLocationIds.push(Number(locationId));
+        }
+      }
+    }
+    params.push(allRestaurantIds, assignedRestaurantIds, assignedLocationIds);
+    filter = ` AND (fr.id = ANY($2::bigint[])
+      OR (fr.id, loc.id) IN (SELECT * FROM unnest($3::bigint[], $4::bigint[])))`;
+  }
+  const { rows } = await client.query(
     `SELECT loc.id AS location_id, loc.name AS location_name,
             loc.address_city, loc.address_state,
             fr.id AS restaurant_id, fr.display_name AS restaurant_name
        FROM restaurant_locations loc
        JOIN food_restaurants fr ON fr.id = loc.restaurant_id
-      WHERE fr.brand_id = $1 AND loc.status <> 'archived'
+      WHERE fr.brand_id = $1 AND loc.status <> 'archived'${filter}
       ORDER BY fr.display_name ASC, fr.id ASC, loc.is_primary DESC, loc.id ASC`,
-    [Number(brandId)]
+    params
   );
+  return rows;
+}
+
+// No brand FK exists on a launched agreement. Keep the prior global
+// launched-choice policy only for callers authorized across the entire
+// brand with all-store scope, and only if there are authorized locations.
+// Otherwise candidate terms must have an explicit relationship: mapped to
+// an authorized location or linked to the business of an all-store
+// authorized restaurant. Assigned scope alone does not authorize business-
+// wide linked agreements. Never infer from territory strings or owner id.
+async function resolveBrandMappingScope(client, { brandId, accessible }) {
+  const locations = await loadBrandLocations(client, brandId, accessible);
+  const locationIds = locations.map((row) => Number(row.location_id));
+  const restaurantIds = new Set(locations.map((row) => Number(row.restaurant_id)));
+  const allEntries = accessible.filter((entry) => entry.scope?.mode === 'all');
+  const allRestaurantIds = allEntries.map((entry) => Number(entry.restaurant.id));
+  const linkedBusinessIds = [...new Set(allEntries
+    .filter((entry) => restaurantIds.has(Number(entry.restaurant.id)))
+    .map((entry) => Number(entry.restaurant.business_id)))];
+  let fullBrand = false;
+  if (locationIds.length && allRestaurantIds.length) {
+    const { rows: [row] } = await client.query(
+      `SELECT NOT EXISTS (
+         SELECT 1 FROM food_restaurants
+          WHERE brand_id = $1 AND NOT (id = ANY($2::bigint[]))
+       ) AS full_brand`,
+      [Number(brandId), allRestaurantIds]
+    );
+    fullBrand = row?.full_brand === true;
+  }
+  return { locations, locationIds, linkedBusinessIds, fullBrand };
+}
+
+function agreementScopeFilter(scope, params) {
+  if (!scope || scope.fullBrand) return '';
+  params.push(scope.locationIds, scope.linkedBusinessIds);
+  return ` AND (EXISTS (
+    SELECT 1 FROM franchise_location_agreements allowed_mapping
+     WHERE allowed_mapping.agreement_id = fagr.id
+       AND allowed_mapping.location_id = ANY($${params.length - 1}::bigint[])
+  ) OR fa.linked_business_id = ANY($${params.length}::bigint[]))`;
+}
+
+// Advertise only controls whose target and choices are present in both
+// the current read result and independently resolved settings.manage scope.
+// The mutation endpoints still recompute that scope, so this is UI metadata,
+// not an authorization token. Query only IDs that are already read-visible.
+async function intersectWritableMappingScope(client, { readResult, writeScope }) {
+  const visibleLocationIds = new Set([
+    ...readResult.mappings.map((row) => row.locationId),
+    ...readResult.unmappedStores.map((row) => row.locationId),
+  ]);
+  const writableLocationIds = [...new Set((writeScope?.locationIds || [])
+    .filter((id) => Number.isSafeInteger(id) && id > 0 && visibleLocationIds.has(id)))];
+  const visibleAgreementIds = [...new Set(readResult.agreements
+    .map((row) => row.agreementId)
+    .filter((id) => typeof id === 'string' && id.trim().length > 0))];
+  if (!writableLocationIds.length || !visibleAgreementIds.length) {
+    return { writableLocationIds, writableAgreementIds: [] };
+  }
+  const params = [visibleAgreementIds];
+  const filter = agreementScopeFilter(writeScope, params);
+  const { rows } = await client.query(
+    `SELECT fagr.id AS agreement_id
+       FROM franchise_agreements fagr
+       JOIN franchise_applications fa ON fa.id = fagr.application_id
+      WHERE fagr.id = ANY($1::uuid[]) AND fa.status = 'launched'${filter}`,
+    params
+  );
+  const writable = new Set(rows.map((row) => String(row.agreement_id)));
+  return {
+    writableLocationIds,
+    writableAgreementIds: visibleAgreementIds.filter((id) => writable.has(id)),
+  };
+}
+
+// Authorized stores with their explicit mapping (or lack of one), and
+// only the launched agreements eligible for assignment in this read scope.
+// Direct internal service callers may retain the legacy full-brand path.
+async function listBrandLocationAgreements(client, { brandId, scope = null } = {}) {
+  const locations = scope ? scope.locations : await loadBrandLocations(client, brandId);
+  if (scope && locations.length === 0) {
+    return { mappings: [], unmappedStores: [], agreements: [], scope: { locationsScoped: true } };
+  }
   const mappings = [];
   const unmappedStores = [];
   for (const location of locations) {
@@ -93,6 +197,8 @@ async function listBrandLocationAgreements(client, { brandId } = {}) {
     if (agreement) mappings.push({ ...store, agreement });
     else unmappedStores.push(store);
   }
+  const params = [];
+  const agreementFilter = agreementScopeFilter(scope, params);
   const { rows: agreements } = await client.query(
     `SELECT fagr.id AS agreement_id, fa.id AS application_id,
             fa.owner_user_id, fa.desired_city, fa.desired_region,
@@ -100,12 +206,14 @@ async function listBrandLocationAgreements(client, { brandId } = {}) {
             fagr.initial_fee_cents, fagr.currency, fagr.territory_exclusive
        FROM franchise_agreements fagr
        JOIN franchise_applications fa ON fa.id = fagr.application_id
-      WHERE fa.status = 'launched'
-      ORDER BY fa.desired_city ASC NULLS LAST, fa.desired_region ASC NULLS LAST, fa.id ASC`
+      WHERE fa.status = 'launched'${agreementFilter}
+      ORDER BY fa.desired_city ASC NULLS LAST, fa.desired_region ASC NULLS LAST, fa.id ASC`,
+    params
   );
   return {
     mappings,
     unmappedStores,
+    ...(scope ? { scope: { locationsScoped: true } } : {}),
     agreements: agreements.map((row) => ({
       agreementId: String(row.agreement_id),
       applicationId: String(row.application_id),
@@ -121,11 +229,31 @@ async function listBrandLocationAgreements(client, { brandId } = {}) {
   };
 }
 
+// Check exact scoped store membership first, then lock/recheck the
+// restaurant-location relationship in the mutation transaction.
+async function assertMappingStore(client, { brandId, location, scope }) {
+  const scopedStore = scope?.locations.find((row) => Number(row.location_id) === location);
+  if (scope && !scopedStore) {
+    throw new AppError('Location not found', 404, 'location_not_found');
+  }
+  const { rows: [store] } = await client.query(
+    `SELECT loc.id AS location_id, fr.brand_id
+       FROM restaurant_locations loc
+       JOIN food_restaurants fr ON fr.id = loc.restaurant_id
+      WHERE loc.id = $1 AND loc.status <> 'archived'${scopedStore ? ' AND loc.restaurant_id = $2' : ''}
+      FOR UPDATE OF loc, fr`,
+    [location, ...(scopedStore ? [Number(scopedStore.restaurant_id)] : [])]
+  );
+  if (!store || Number(store.brand_id) !== Number(brandId)) {
+    throw new AppError('Location not found', 404, 'location_not_found');
+  }
+}
+
 // Assign (or reassign) a location to a launched agreement. A manual
 // assignment clears the backfill ambiguity flag: a human has now
 // decided, so the old overlap is no longer ambiguous. The location
 // must belong to the brand the caller was authorized for.
-async function assignLocationAgreement(client, { brandId, locationId, agreementId, actorUserId } = {}) {
+async function assignLocationAgreement(client, { brandId, locationId, agreementId, actorUserId, scope = null } = {}) {
   const location = Number(locationId);
   if (!Number.isSafeInteger(location) || location <= 0) {
     throw new AppError('A valid location is required', 400, 'validation_failed');
@@ -133,22 +261,15 @@ async function assignLocationAgreement(client, { brandId, locationId, agreementI
   if (typeof agreementId !== 'string' || agreementId.trim() === '') {
     throw new AppError('A valid agreement is required', 400, 'validation_failed');
   }
-  const { rows: [store] } = await client.query(
-    `SELECT loc.id AS location_id, fr.brand_id
-       FROM restaurant_locations loc
-       JOIN food_restaurants fr ON fr.id = loc.restaurant_id
-      WHERE loc.id = $1 AND loc.status <> 'archived'`,
-    [location]
-  );
-  if (!store || Number(store.brand_id) !== Number(brandId)) {
-    throw new AppError('Location not found', 404, 'location_not_found');
-  }
+  await assertMappingStore(client, { brandId, location, scope });
+  const agreementParams = [agreementId.trim()];
+  const agreementFilter = agreementScopeFilter(scope, agreementParams);
   const { rows: [agreement] } = await client.query(
     `SELECT fagr.id AS agreement_id
        FROM franchise_agreements fagr
        JOIN franchise_applications fa ON fa.id = fagr.application_id
-      WHERE fagr.id = $1 AND fa.status = 'launched'`,
-    [agreementId.trim()]
+      WHERE fagr.id = $1 AND fa.status = 'launched'${agreementFilter}`,
+    agreementParams
   );
   if (!agreement) {
     throw new AppError('Agreement not found or not launched', 404, 'agreement_not_found');
@@ -178,21 +299,12 @@ async function assignLocationAgreement(client, { brandId, locationId, agreementI
 
 // Remove a location's mapping. The store becomes unmapped and reports
 // (and accrues) nothing until an operator assigns an agreement.
-async function removeLocationAgreement(client, { brandId, locationId } = {}) {
+async function removeLocationAgreement(client, { brandId, locationId, scope = null } = {}) {
   const location = Number(locationId);
   if (!Number.isSafeInteger(location) || location <= 0) {
     throw new AppError('A valid location is required', 400, 'validation_failed');
   }
-  const { rows: [store] } = await client.query(
-    `SELECT loc.id AS location_id, fr.brand_id
-       FROM restaurant_locations loc
-       JOIN food_restaurants fr ON fr.id = loc.restaurant_id
-      WHERE loc.id = $1 AND loc.status <> 'archived'`,
-    [location]
-  );
-  if (!store || Number(store.brand_id) !== Number(brandId)) {
-    throw new AppError('Location not found', 404, 'location_not_found');
-  }
+  await assertMappingStore(client, { brandId, location, scope });
   const { rowCount } = await client.query(
     'DELETE FROM franchise_location_agreements WHERE location_id = $1',
     [location]
@@ -202,6 +314,8 @@ async function removeLocationAgreement(client, { brandId, locationId } = {}) {
 
 module.exports = {
   findLocationAgreement,
+  resolveBrandMappingScope,
+  intersectWritableMappingScope,
   listBrandLocationAgreements,
   assignLocationAgreement,
   removeLocationAgreement,

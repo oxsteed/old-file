@@ -69,7 +69,12 @@ async function recordTemperatureLog(db, {
   stationLabel = null, readingCelsius, note = null, recordedBy = null,
   businessDate = null,
 } = {}) {
-  const reading = Number(readingCelsius);
+  // A missing/blank reading or coerced boolean/array is not a measured
+  // zero. Accept real numbers and full decimal numeric strings only.
+  const numeric = typeof readingCelsius === 'number'
+    || (typeof readingCelsius === 'string'
+      && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(readingCelsius.trim()));
+  const reading = numeric ? Number(readingCelsius) : NaN;
   if (!Number.isFinite(reading) || reading < -60 || reading > 200) {
     throw new AppError('A temperature reading in Celsius is required', 400, 'validation_failed');
   }
@@ -113,16 +118,28 @@ async function recordTemperatureLog(db, {
   return { log: presentLog(row), thresholds, breach };
 }
 
+// Both the paginated log and daily summary apply exactly the same scope.
+// Empty assigned ids must match no rows; null is the all-store default.
+function temperatureLocationFilter(params, locationId, locationIds) {
+  if (locationIds != null) {
+    params.push(locationIds);
+    return `location_id = ANY($${params.length}::bigint[])`;
+  }
+  if (locationId != null) {
+    params.push(Number(locationId));
+    return `location_id = $${params.length}`;
+  }
+  return null;
+}
+
 async function listTemperatureLogs(db, {
-  restaurantId, locationId = null, fromDate = null, toDate = null,
+  restaurantId, locationId = null, locationIds = null, fromDate = null, toDate = null,
   breachOnly = false, limit = 100, offset = 0,
 } = {}) {
   const params = [restaurantId];
   const where = ['restaurant_id = $1'];
-  if (locationId != null) {
-    params.push(Number(locationId));
-    where.push(`location_id = $${params.length}`);
-  }
+  const locationFilter = temperatureLocationFilter(params, locationId, locationIds);
+  if (locationFilter) where.push(locationFilter);
   if (fromDate) {
     params.push(fromDate);
     where.push(`business_date >= $${params.length}::date`);
@@ -146,20 +163,16 @@ async function listTemperatureLogs(db, {
   return rows.map(presentLog);
 }
 
-async function dailyTemperatureSummary(db, { restaurantId, locationId = null, businessDate }) {
+async function dailyTemperatureSummary(db, { restaurantId, locationId = null, locationIds = null, businessDate }) {
   const params = [restaurantId, businessDate];
-  let locationFilter = '';
-  if (locationId != null) {
-    params.push(Number(locationId));
-    locationFilter = ` AND location_id = $${params.length}`;
-  }
+  const locationFilter = temperatureLocationFilter(params, locationId, locationIds);
   const { rows: [row] } = await db.query(
     `SELECT COUNT(*)::int AS readings,
             COUNT(*) FILTER (WHERE breach)::int AS breaches,
             COUNT(DISTINCT area_id)::int AS areas_logged,
             COUNT(*) FILTER (WHERE corrective_action_id IS NOT NULL)::int AS breaches_with_action
        FROM restaurant_temperature_logs
-      WHERE restaurant_id = $1 AND business_date = $2::date${locationFilter}`,
+      WHERE restaurant_id = $1 AND business_date = $2::date${locationFilter ? ` AND ${locationFilter}` : ''}`,
     params
   );
   return {
@@ -174,20 +187,23 @@ async function dailyTemperatureSummary(db, { restaurantId, locationId = null, bu
 // Link a breach to a corrective action created in the existing audits
 // flow. The action must belong to an audit of this restaurant; the log
 // row is the evidence trail, the action stays the workflow.
-async function linkCorrectiveAction(db, { restaurantId, logId, correctiveActionId }) {
+async function linkCorrectiveAction(db, { restaurantId, logId, correctiveActionId, locationIds = null }) {
+  // Assigned managers may link only logs and corrective actions inside
+  // their own stores. Return the same not-found result for hidden records.
+  const assigned = locationIds != null;
   const { rows: [action] } = await db.query(
     `SELECT ca.id FROM restaurant_corrective_actions ca
         JOIN restaurant_audits a ON a.id = ca.audit_id
-      WHERE ca.id = $1 AND a.restaurant_id = $2`,
-    [correctiveActionId, restaurantId]
+      WHERE ca.id = $1 AND a.restaurant_id = $2${assigned ? ' AND a.location_id = ANY($3::bigint[])' : ''}`,
+    [correctiveActionId, restaurantId, ...(assigned ? [locationIds] : [])]
   );
   if (!action) throw new AppError('Corrective action not found', 404, 'corrective_action_not_found');
   const { rows: [row] } = await db.query(
     `UPDATE restaurant_temperature_logs
         SET corrective_action_id = $1
-      WHERE id = $2 AND restaurant_id = $3
+      WHERE id = $2 AND restaurant_id = $3${assigned ? ' AND location_id = ANY($4::bigint[])' : ''}
       RETURNING *`,
-    [correctiveActionId, logId, restaurantId]
+    [correctiveActionId, logId, restaurantId, ...(assigned ? [locationIds] : [])]
   );
   if (!row) throw new AppError('Temperature log not found', 404, 'temperature_log_not_found');
   return presentLog(row);
