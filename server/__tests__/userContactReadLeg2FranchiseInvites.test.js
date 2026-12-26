@@ -66,3 +66,19 @@ test('admin franchise application list decrypts two explicitly bound owners with
   const body=res.json.mock.calls[0][0];expect(body.data[0]).toMatchObject({id:app,email:'application-intake@example.test',owner_email:'owner@example.test',launch_requested_by_email:'launch@example.test'});expect(body.pagination).toMatchObject({page:2,total:31,pages:2});expect(JSON.stringify(body)).not.toMatch(/__uc_|email_encrypted|email_blind_index/);expect(mockQuery.mock.calls[1][1]).toEqual([...mockQuery.mock.calls[0][1],20,20]);expect(mockQuery.mock.calls[1][0]).not.toMatch(/\b(owner|launch_requester)\.email\b/);
   resetMocks();mockQuery.mockResolvedValueOnce({rows:[{total:1}]}).mockResolvedValueOnce({rows:[{id:app,...bound(owner,'owner'),...bound(launch,'launch'),__uc_owner_email_encrypted:launch.email_encrypted}]});const err=response();await franchise.listFranchiseApplications({query:{}},err);expect(err.status).toHaveBeenCalledWith(500);expect(JSON.stringify(err.json.mock.calls)).not.toContain(launch.email_encrypted);
 });
+
+test('location manager assignment rejects nonmember and corrupt invite identity before mutation', async () => {
+  const franchise=require('../controllers/franchiseController');const candidate=userContactColumns(generateUserId(),{email,phone:null});const location=generateUserId(), admin=generateUserId();
+  function useFixture(corrupt){mockQuery.mockImplementation(async(sql)=>{
+    if(sql==='BEGIN'||sql==='ROLLBACK'||sql==='COMMIT') return {rows:[]};
+    if(sql.includes('FROM franchise_applications WHERE id = $1')||sql.includes('FROM franchise_applications\n')) return {rows:[{id:app,status:'launched'}]};
+    if(sql.includes('FROM franchise_locations WHERE')) return {rows:[{id:location,name:'Synthetic'}]};
+    if(sql.includes('FROM users WHERE')&&sql.includes('is_active')) return {rows:[{id:candidate.id}]};
+    if(sql.includes('FROM franchise_applications fa')) return {rows:[]};
+    if(sql.includes('FROM users WHERE')&&sql.includes('email_encrypted')) return {rows:[{id:candidate.id,email_encrypted:corrupt?'bad':candidate.email_encrypted,email_blind_index:candidate.email_blind_index}]};
+    return {rows:[]};
+  });}
+  const res=()=>({status:jest.fn().mockReturnThis(),json:jest.fn().mockReturnThis()});const req={params:{id:app,locationId:location},body:{manager_user_id:candidate.id},user:{id:admin,role:'admin'}};
+  useFixture(false);const missing=res();await franchise.assignLocationManagerAsAdmin(req,missing);expect(missing.status).toHaveBeenCalledWith(404);const check=mockQuery.mock.calls.find(([sql])=>sql.includes('JOIN users u ON u.id = $2 AND u.email_blind_index'));expect(check[1]).toEqual([app,candidate.id,email,candidate.email_blind_index]);expect(check[0]).toContain("i.status = 'accepted'");expect(mockQuery.mock.calls.some(([sql])=>sql.includes('INSERT INTO franchise_location_managers'))).toBe(false);
+  resetMocks();useFixture(true);const invalid=res();await franchise.assignLocationManagerAsAdmin(req,invalid);expect(invalid.status).toHaveBeenCalledWith(500);expect(mockQuery.mock.calls.some(([sql])=>sql.includes('INSERT INTO franchise_location_managers'))).toBe(false);expect(sendNotification).not.toHaveBeenCalled();
+});

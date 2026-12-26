@@ -1140,6 +1140,30 @@ async function isTerritoryMember(client, applicationId, userId) {
   const { rows: [territory] } = await client.query(
     'SELECT status FROM franchise_applications WHERE id = $1', [applicationId]);
   if (!territory || isDeadTerritoryStatus(territory.status)) return false;
+  if (contactRead.encrypted) {
+    // The owner/helper/manager arms are ID-based and need no decryption.
+    // Only an otherwise unmatched candidate may qualify through a current
+    // accepted invitation; bind the actual user ID and authenticated contact.
+    const direct = await client.query(
+      `SELECT 1 FROM franchise_applications fa
+        WHERE fa.id = $1 AND ${notDeadSql('fa.status')} AND (
+          fa.owner_user_id = $2
+          OR EXISTS (SELECT 1 FROM franchise_opening_team_members m WHERE m.application_id = fa.id AND m.helper_user_id = $2)
+          OR EXISTS (SELECT 1 FROM franchise_location_managers m WHERE m.application_id = fa.id AND m.manager_user_id = $2)
+        ) LIMIT 1`, [applicationId, userId]);
+    if (direct.rows.length) return true;
+    const { rows: [stored] } = await client.query(
+      `SELECT id, ${contactRead.project(['email'])} FROM users WHERE id = $1 AND deleted_at IS NULL`, [userId]);
+    if (!stored) return false;
+    const user = contactRead.hydrate(stored, ['email']);
+    const { rows: matched } = await client.query(
+      `SELECT 1 FROM franchise_territory_invitations i
+         JOIN franchise_applications fa ON fa.id = i.application_id AND ${notDeadSql('fa.status')}
+         JOIN users u ON u.id = $2 AND u.email_blind_index = $4 AND u.deleted_at IS NULL
+        WHERE i.application_id = $1 AND i.status = 'accepted' AND LOWER(i.email) = LOWER($3)
+        LIMIT 1`, [applicationId, userId, user.email, stored.email_blind_index]);
+    return matched.length > 0;
+  }
   const { rows } = await client.query(
     // G12S-A1 (D-2314): membership on a dead territory grants nothing.
     `SELECT 1 FROM franchise_applications
