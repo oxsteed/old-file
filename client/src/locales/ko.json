@@ -2604,7 +2604,10 @@
       "managePasskeys": "패스키 관리",
       "sessions": "활성 세션",
       "sessionsDesc": "계정에 로그인된 기기를 확인하고 로그아웃시키세요",
-      "manageSessions": "세션 관리"
+      "manageSessions": "세션 관리",
+      "country": "국가",
+      "countryDesc": "계정이 운영되는 국가를 선택하세요. 거래 경로와 제품 규칙에 영향을 줍니다.",
+      "manageCountry": "국가 관리"
     },
     "subscription": {
       "title": "구독",
@@ -2641,7 +2644,9 @@
         "street": "도로명 주소",
         "city": "도시",
         "state": "주",
-        "zip": "우편번호"
+        "zip": "우편번호",
+        "einKeepHint": "비워 두면 등록된 세금 ID가 그대로 유지됩니다. 새 값을 입력하면 교체되며 암호화되어 저장됩니다.",
+        "einOnFile": "등록된 세금 ID 끝자리 {{last4}}"
       },
       "update": "비즈니스 업데이트"
     },
@@ -2722,7 +2727,57 @@
     "preferencesTab": "환경설정",
     "tabPaymentPolicies": "결제 정책",
     "accountDeleteHasBalance": "잔액, 보류 금액 또는 대기 중인 지급이 남아 있습니다. 계정을 삭제하기 전에 남은 잔액을 출금하거나 사용하고 대기 중인 지급이 완료될 때까지 기다리거나 support@oxsteed.com으로 문의하세요.",
-    "accountDeleteSubscriptionRetry": "지금은 구독을 취소할 수 없어 계정이 삭제되지 않았습니다. 몇 분 후에 다시 시도하세요."
+    "accountDeleteSubscriptionRetry": "지금은 구독을 취소할 수 없어 계정이 삭제되지 않았습니다. 몇 분 후에 다시 시도하세요.",
+    "intent": {
+      "apply": "신청",
+      "currentGoal": "현재 목표: {{goal}}",
+      "goalChangeFailed": "목표를 변경하지 못했습니다. 다시 시도해 주세요.",
+      "goalChanged": "목표가 업데이트되었습니다",
+      "goalNeedsApplication": "해당 목표는 먼저 신청이 필요합니다. 신청 페이지를 여는 중입니다.",
+      "options": {
+        "businessOwner": "비즈니스 운영",
+        "consultant": "컨설팅",
+        "customer": "도움 찾기",
+        "franchiseApplicant": "프랜차이즈",
+        "helper": "서비스 제공",
+        "logistics": "상품 배송",
+        "restaurantOwner": "레스토랑 운영",
+        "toolOwner": "장비 등록"
+      },
+      "otherRolesHint": "팀, 직원, 파트너 역할은 직접 선택하는 것이 아니라 부여됩니다:",
+      "subtitle": "여기서 하고 싶은 일이 바뀌었나요? 목표를 다시 선택하세요.",
+      "title": "목표"
+    },
+    "savedLocations": {
+      "addButton": "위치 추가",
+      "addTitle": "위치 추가",
+      "addressLabel": "주소",
+      "addressPlaceholder": "거리, 도시, 주, 우편번호",
+      "archiveButton": "보관",
+      "archivedBadge": "보관됨",
+      "backToSettings": "설정으로 돌아가기",
+      "defaultBadge": "기본",
+      "defaultLabel": "기본 위치로 사용",
+      "deleteFailed": "이 위치를 삭제하지 못했습니다. 다시 시도해 주세요.",
+      "editTitle": "위치 편집",
+      "empty": "아직 저장된 위치가 없습니다. 작업이 주로 이루어지는 주소를 추가하세요.",
+      "entryLabel": "출입 안내 (선택 사항)",
+      "entryPlaceholder": "예: 출입 코드 1234, 옆문 사용",
+      "householdLink": "가구 대리인",
+      "labelLabel": "라벨",
+      "labelPlaceholder": "예: 집",
+      "presetLabel": "출입 프리셋",
+      "privateNotesLabel": "비공개 메모",
+      "privateNotesPlaceholder": "본인만 볼 수 있는 메모",
+      "required": "라벨과 주소가 필요합니다.",
+      "saveFailed": "이 위치를 저장하지 못했습니다. 다시 시도해 주세요.",
+      "shareLabel": "내 가구와 공유",
+      "sharedBadge": "공유됨",
+      "showArchivedLabel": "보관된 위치 표시",
+      "subtitle": "출입 안내와 함께 작업이 이루어지는 주소입니다. 예약할 때 주소를 다시 입력하는 대신 하나를 선택하세요.",
+      "title": "저장된 위치",
+      "unarchiveButton": "보관 취소"
+    }
   },
   "partsList": {
     "toolbarLabel": "부품 목록",
@@ -54838,5 +54893,67 @@
     "viewJob": "작업 보기",
     "viewReceipt": "영수증 보기",
     "viewReceipts": "영수증 보기"
+  },
+  "adminOpsIntegrations": {
+    "columns": {
+      "actions": "작업",
+      "business": "비즈니스",
+      "environment": "환경",
+      "failed24h": "실패 (24시간)",
+      "integration": "연동",
+      "lastTest": "마지막 테스트",
+      "productionOwner": "운영 소유자",
+      "status": "상태"
+    },
+    "confirmReconnect": "다시 클릭하여 확인하세요",
+    "empty": "이 필터와 일치하는 연동이 없습니다.",
+    "environment": {
+      "production": "운영",
+      "test": "테스트"
+    },
+    "eyebrow": "운영",
+    "filters": {
+      "all": "전체",
+      "businessId": "비즈니스 ID",
+      "businessIdPlaceholder": "비즈니스 ID",
+      "environment": "환경",
+      "status": "상태",
+      "type": "유형"
+    },
+    "hideTests": "테스트 숨기기",
+    "loadError": "연동을 불러오지 못했습니다.",
+    "loading": "로딩 중…",
+    "nextPage": "다음",
+    "ownerNotSet": "설정 안 됨",
+    "ownerRole": "역할: {{role}}",
+    "pageLabel": "{{page}}페이지",
+    "prevPage": "이전",
+    "reconnectButton": "다시 연결",
+    "reconnectFailed": "다시 연결에 실패했습니다.",
+    "reconnecting": "다시 연결 중…",
+    "refresh": "새로고침",
+    "retryButton": "재시도",
+    "showTests": "테스트 표시",
+    "status": {
+      "connected": "연결됨",
+      "disabled": "비활성화됨",
+      "pending": "대기 중"
+    },
+    "subtitle": "환경, 운영 소유자, 실시간 상태, 테스트 기록을 포함한 모든 비즈니스 연동입니다.",
+    "testButton": "테스트",
+    "testFailed": "연결 테스트에 실패했습니다.",
+    "testNever": "테스트한 적 없음",
+    "testPassed": "연결 테스트를 통과했습니다.",
+    "testStatus": {
+      "failed": "실패",
+      "passed": "통과",
+      "untestable": "테스트할 수 없음"
+    },
+    "testUntestable": "이 연동에는 자동 검사가 없습니다.",
+    "testing": "테스트 중…",
+    "testsEmpty": "아직 기록된 테스트가 없습니다.",
+    "testsTitle": "테스트 기록",
+    "title": "비즈니스 연동",
+    "total": "합계: {{count}}"
   }
 }

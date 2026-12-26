@@ -2604,7 +2604,10 @@
       "managePasskeys": "Gestisci passkey",
       "sessions": "Sessioni attive",
       "sessionsDesc": "Vedi i dispositivi che hanno effettuato l'accesso al tuo account e disconnettili",
-      "manageSessions": "Gestisci le sessioni"
+      "manageSessions": "Gestisci le sessioni",
+      "country": "Paese",
+      "countryDesc": "Scegli il Paese in cui opera il tuo account. Influenza le rotte commerciali e le regole sui prodotti.",
+      "manageCountry": "Gestisci paese"
     },
     "subscription": {
       "title": "Abbonamento",
@@ -2641,7 +2644,9 @@
         "street": "Indirizzo",
         "city": "Città",
         "state": "Stato",
-        "zip": "CAP"
+        "zip": "CAP",
+        "einKeepHint": "Lascia vuoto per mantenere l'ID fiscale registrato. Un nuovo valore lo sostituisce e viene archiviato in forma crittografata.",
+        "einOnFile": "ID fiscale registrato che termina con {{last4}}"
       },
       "update": "Aggiorna attività"
     },
@@ -2722,7 +2727,57 @@
     "preferencesTab": "Preferenze",
     "tabPaymentPolicies": "Normative sui pagamenti",
     "accountDeleteHasBalance": "Hai ancora un saldo, una trattenuta o un pagamento in sospeso. Preleva o usa il saldo rimanente e lascia che i pagamenti in sospeso vengano completati prima di eliminare il tuo account, oppure contatta support@oxsteed.com.",
-    "accountDeleteSubscriptionRetry": "Al momento non è stato possibile annullare il tuo abbonamento, quindi il tuo account non è stato eliminato. Riprova tra qualche minuto."
+    "accountDeleteSubscriptionRetry": "Al momento non è stato possibile annullare il tuo abbonamento, quindi il tuo account non è stato eliminato. Riprova tra qualche minuto.",
+    "intent": {
+      "apply": "Candidati",
+      "currentGoal": "Obiettivo attuale: {{goal}}",
+      "goalChangeFailed": "Impossibile modificare il tuo obiettivo. Riprova.",
+      "goalChanged": "Obiettivo aggiornato",
+      "goalNeedsApplication": "Questo obiettivo richiede prima una candidatura. Apertura delle Candidature.",
+      "options": {
+        "businessOwner": "Gestisci un'attività",
+        "consultant": "Offri consulenze",
+        "customer": "Trova aiuto",
+        "franchiseApplicant": "Franchising",
+        "helper": "Offri servizi",
+        "logistics": "Spedisci merci",
+        "restaurantOwner": "Gestisci un ristorante",
+        "toolOwner": "Pubblica attrezzature"
+      },
+      "otherRolesHint": "I ruoli di team, personale e partner vengono assegnati, non scelti:",
+      "subtitle": "Hai cambiato idea su cosa vuoi fare qui? Scegli di nuovo il tuo obiettivo.",
+      "title": "Il tuo obiettivo"
+    },
+    "savedLocations": {
+      "addButton": "Aggiungi posizione",
+      "addTitle": "Aggiungi una posizione",
+      "addressLabel": "Indirizzo",
+      "addressPlaceholder": "Via, città, provincia, CAP",
+      "archiveButton": "Archivia",
+      "archivedBadge": "Archiviata",
+      "backToSettings": "Torna alle impostazioni",
+      "defaultBadge": "Predefinita",
+      "defaultLabel": "Usa come posizione predefinita",
+      "deleteFailed": "Impossibile rimuovere questa posizione. Riprova.",
+      "editTitle": "Modifica posizione",
+      "empty": "Nessuna posizione salvata al momento. Aggiungi gli indirizzi in cui di solito si svolge il lavoro.",
+      "entryLabel": "Istruzioni per l'accesso (facoltativo)",
+      "entryPlaceholder": "es. Codice cancello 1234, usa la porta laterale.",
+      "householdLink": "Delegati familiari",
+      "labelLabel": "Etichetta",
+      "labelPlaceholder": "es. Casa",
+      "presetLabel": "Preimpostazione per l'accesso",
+      "privateNotesLabel": "Note private",
+      "privateNotesPlaceholder": "Note visibili solo a te",
+      "required": "Sono richiesti un'etichetta e un indirizzo.",
+      "saveFailed": "Impossibile salvare questa posizione. Riprova.",
+      "shareLabel": "Condividi con la mia famiglia",
+      "sharedBadge": "Condivisa",
+      "showArchivedLabel": "Mostra posizioni archiviate",
+      "subtitle": "Indirizzi in cui si svolge il lavoro, con istruzioni per l'accesso. Scegline uno quando prenoti invece di digitare di nuovo l'indirizzo.",
+      "title": "Posizioni salvate",
+      "unarchiveButton": "Ripristina"
+    }
   },
   "partsList": {
     "toolbarLabel": "Elenco parti",
@@ -54838,5 +54893,67 @@
     "refundStatusSucceeded": "Riuscito",
     "refundStatusFailed": "Non riuscito",
     "refundStatusCanceled": "Annullato"
+  },
+  "adminOpsIntegrations": {
+    "columns": {
+      "actions": "Azioni",
+      "business": "Attività",
+      "environment": "Ambiente",
+      "failed24h": "Non riuscite (24h)",
+      "integration": "Integrazione",
+      "lastTest": "Ultimo test",
+      "productionOwner": "Responsabile di produzione",
+      "status": "Stato"
+    },
+    "confirmReconnect": "Fai di nuovo clic per confermare",
+    "empty": "Nessuna integrazione corrisponde a questi filtri.",
+    "environment": {
+      "production": "Produzione",
+      "test": "Test"
+    },
+    "eyebrow": "Operazioni",
+    "filters": {
+      "all": "Tutti",
+      "businessId": "ID attività",
+      "businessIdPlaceholder": "ID attività",
+      "environment": "Ambiente",
+      "status": "Stato",
+      "type": "Tipo"
+    },
+    "hideTests": "Nascondi test",
+    "loadError": "Impossibile caricare le integrazioni.",
+    "loading": "Caricamento…",
+    "nextPage": "Successiva",
+    "ownerNotSet": "Non impostato",
+    "ownerRole": "Ruolo: {{role}}",
+    "pageLabel": "Pagina {{page}}",
+    "prevPage": "Precedente",
+    "reconnectButton": "Riconnetti",
+    "reconnectFailed": "Riconnessione non riuscita.",
+    "reconnecting": "Riconnessione…",
+    "refresh": "Aggiorna",
+    "retryButton": "Riprova",
+    "showTests": "Mostra test",
+    "status": {
+      "connected": "Connessa",
+      "disabled": "Disabilitata",
+      "pending": "In attesa"
+    },
+    "subtitle": "Tutte le integrazioni aziendali, con ambiente, responsabile di produzione, stato in tempo reale e cronologia dei test.",
+    "testButton": "Test",
+    "testFailed": "Test di connettività non superato.",
+    "testNever": "Mai testata",
+    "testPassed": "Test di connettività superato.",
+    "testStatus": {
+      "failed": "Non superato",
+      "passed": "Superato",
+      "untestable": "Non testabile"
+    },
+    "testUntestable": "Non esiste un controllo automatico per questa integrazione.",
+    "testing": "Test in corso…",
+    "testsEmpty": "Nessun test registrato al momento.",
+    "testsTitle": "Cronologia dei test",
+    "title": "Integrazioni aziendali",
+    "total": "Totale: {{count}}"
   }
 }

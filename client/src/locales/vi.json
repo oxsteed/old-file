@@ -2604,7 +2604,10 @@
       "managePasskeys": "Quản lý khóa truy cập",
       "sessions": "Phiên đăng nhập đang hoạt động",
       "sessionsDesc": "Xem các thiết bị đã đăng nhập vào tài khoản của bạn và đăng xuất chúng",
-      "manageSessions": "Quản lý phiên"
+      "manageSessions": "Quản lý phiên",
+      "country": "Quốc gia",
+      "countryDesc": "Chọn quốc gia mà tài khoản của bạn hoạt động. Điều này ảnh hưởng đến tuyến thương mại và quy tắc sản phẩm.",
+      "manageCountry": "Quản lý quốc gia"
     },
     "subscription": {
       "title": "Gói đăng ký",
@@ -2641,7 +2644,9 @@
         "street": "Địa chỉ đường",
         "city": "Thành phố",
         "state": "Bang",
-        "zip": "Mã ZIP"
+        "zip": "Mã ZIP",
+        "einOnFile": "Mã số thuế trong hồ sơ kết thúc bằng {{last4}}",
+        "einKeepHint": "Để trống để giữ mã số thuế trong hồ sơ. Giá trị mới sẽ thay thế mã số thuế đó và được lưu trữ mã hóa."
       },
       "update": "Cập nhật doanh nghiệp"
     },
@@ -2722,7 +2727,57 @@
     "preferencesTab": "Tùy chọn",
     "tabPaymentPolicies": "Chính sách thanh toán",
     "accountDeleteHasBalance": "Bạn vẫn còn số dư, khoản giữ hoặc khoản thanh toán đang chờ. Hãy rút hoặc sử dụng số dư còn lại và chờ các khoản thanh toán đang chờ hoàn tất trước khi xóa tài khoản, hoặc liên hệ support@oxsteed.com.",
-    "accountDeleteSubscriptionRetry": "Hiện tại chúng tôi không thể hủy gói đăng ký của bạn, vì vậy tài khoản của bạn chưa bị xóa. Vui lòng thử lại sau vài phút."
+    "accountDeleteSubscriptionRetry": "Hiện tại chúng tôi không thể hủy gói đăng ký của bạn, vì vậy tài khoản của bạn chưa bị xóa. Vui lòng thử lại sau vài phút.",
+    "savedLocations": {
+      "required": "Cần có nhãn và địa chỉ.",
+      "saveFailed": "Không thể lưu địa điểm này. Vui lòng thử lại.",
+      "deleteFailed": "Không thể xóa địa điểm này. Vui lòng thử lại.",
+      "backToSettings": "Quay lại cài đặt",
+      "householdLink": "Người đại diện hộ gia đình",
+      "title": "Địa điểm đã lưu",
+      "subtitle": "Các địa chỉ nơi công việc diễn ra, kèm hướng dẫn vào cửa. Chọn một địa chỉ khi bạn đặt lịch thay vì nhập lại địa chỉ.",
+      "empty": "Chưa có địa điểm đã lưu nào. Hãy thêm các địa chỉ nơi công việc thường diễn ra.",
+      "defaultBadge": "Mặc định",
+      "editTitle": "Chỉnh sửa địa điểm",
+      "addTitle": "Thêm địa điểm",
+      "labelLabel": "Nhãn",
+      "labelPlaceholder": "ví dụ: Nhà",
+      "addressLabel": "Địa chỉ",
+      "addressPlaceholder": "Đường, thành phố, bang, mã ZIP",
+      "entryLabel": "Hướng dẫn vào cửa (tùy chọn)",
+      "entryPlaceholder": "ví dụ: Mã cổng 1234, dùng cửa bên.",
+      "defaultLabel": "Dùng làm địa điểm mặc định của tôi",
+      "addButton": "Thêm địa điểm",
+      "presetLabel": "Mẫu hướng dẫn vào cửa",
+      "privateNotesLabel": "Ghi chú riêng tư",
+      "privateNotesPlaceholder": "Ghi chú chỉ bạn mới thấy",
+      "shareLabel": "Chia sẻ với hộ gia đình của tôi",
+      "sharedBadge": "Đã chia sẻ",
+      "archivedBadge": "Đã lưu trữ",
+      "archiveButton": "Lưu trữ",
+      "unarchiveButton": "Bỏ lưu trữ",
+      "showArchivedLabel": "Hiện các địa điểm đã lưu trữ"
+    },
+    "intent": {
+      "title": "Mục tiêu của bạn",
+      "subtitle": "Bạn đã đổi ý về việc muốn làm tại đây? Hãy chọn lại mục tiêu của bạn.",
+      "currentGoal": "Mục tiêu hiện tại: {{goal}}",
+      "goalChanged": "Đã cập nhật mục tiêu",
+      "goalNeedsApplication": "Mục tiêu đó cần có đơn đăng ký trước. Đang mở mục Đơn đăng ký.",
+      "goalChangeFailed": "Không thể thay đổi mục tiêu của bạn. Hãy thử lại.",
+      "apply": "Đăng ký",
+      "otherRolesHint": "Các vai trò nhóm, nhân viên và đối tác được cấp, không tự chọn:",
+      "options": {
+        "customer": "Tìm trợ giúp",
+        "helper": "Cung cấp dịch vụ",
+        "businessOwner": "Điều hành doanh nghiệp",
+        "restaurantOwner": "Điều hành nhà hàng",
+        "logistics": "Vận chuyển hàng hóa",
+        "consultant": "Tư vấn",
+        "toolOwner": "Đăng thiết bị",
+        "franchiseApplicant": "Nhượng quyền"
+      }
+    }
   },
   "partsList": {
     "toolbarLabel": "Danh sách linh kiện",
@@ -54838,5 +54893,67 @@
     "refundStatusSucceeded": "Thành công",
     "refundStatusFailed": "Thất bại",
     "refundStatusCanceled": "Đã hủy"
+  },
+  "adminOpsIntegrations": {
+    "eyebrow": "Vận hành",
+    "title": "Tích hợp doanh nghiệp",
+    "subtitle": "Tất cả các tích hợp doanh nghiệp, kèm môi trường, chủ sở hữu production, trạng thái đang hoạt động và lịch sử kiểm tra.",
+    "refresh": "Làm mới",
+    "loadError": "Không thể tải các tích hợp.",
+    "loading": "Đang tải…",
+    "empty": "Không có tích hợp nào khớp với các bộ lọc này.",
+    "retryButton": "Thử lại",
+    "total": "Tổng: {{count}}",
+    "prevPage": "Trước",
+    "nextPage": "Tiếp theo",
+    "pageLabel": "Trang {{page}}",
+    "filters": {
+      "status": "Trạng thái",
+      "type": "Loại",
+      "environment": "Môi trường",
+      "businessId": "ID doanh nghiệp",
+      "businessIdPlaceholder": "ID doanh nghiệp",
+      "all": "Tất cả"
+    },
+    "status": {
+      "connected": "Đã kết nối",
+      "pending": "Đang chờ",
+      "disabled": "Đã tắt"
+    },
+    "environment": {
+      "test": "Thử nghiệm",
+      "production": "Production"
+    },
+    "columns": {
+      "business": "Doanh nghiệp",
+      "integration": "Tích hợp",
+      "environment": "Môi trường",
+      "status": "Trạng thái",
+      "productionOwner": "Chủ sở hữu production",
+      "failed24h": "Thất bại (24h)",
+      "lastTest": "Kiểm tra gần nhất",
+      "actions": "Hành động"
+    },
+    "ownerNotSet": "Chưa đặt",
+    "ownerRole": "Vai trò: {{role}}",
+    "testNever": "Chưa từng kiểm tra",
+    "testStatus": {
+      "passed": "Đạt",
+      "failed": "Thất bại",
+      "untestable": "Không thể kiểm tra"
+    },
+    "testButton": "Kiểm tra",
+    "testing": "Đang kiểm tra…",
+    "testPassed": "Kiểm tra kết nối đã đạt.",
+    "testFailed": "Kiểm tra kết nối thất bại.",
+    "testUntestable": "Không có kiểm tra tự động nào cho tích hợp này.",
+    "showTests": "Hiện các kiểm tra",
+    "hideTests": "Ẩn các kiểm tra",
+    "testsTitle": "Lịch sử kiểm tra",
+    "testsEmpty": "Chưa có kiểm tra nào được ghi lại.",
+    "reconnectButton": "Kết nối lại",
+    "reconnecting": "Đang kết nối lại…",
+    "confirmReconnect": "Nhấp lại để xác nhận",
+    "reconnectFailed": "Kết nối lại thất bại."
   }
 }

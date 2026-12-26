@@ -2604,7 +2604,10 @@
       "managePasskeys": "Passkeys verwalten",
       "sessions": "Aktive Sitzungen",
       "sessionsDesc": "Sehen Sie, welche Geräte bei Ihrem Konto angemeldet sind, und melden Sie sie ab",
-      "manageSessions": "Sitzungen verwalten"
+      "manageSessions": "Sitzungen verwalten",
+      "country": "Land",
+      "countryDesc": "Wählen Sie das Land, in dem Ihr Konto tätig ist. Es beeinflusst Handelsrouten und Produktregeln.",
+      "manageCountry": "Land verwalten"
     },
     "subscription": {
       "title": "Abonnement",
@@ -2641,7 +2644,9 @@
         "street": "Straße",
         "city": "Stadt",
         "state": "Bundesstaat",
-        "zip": "Postleitzahl"
+        "zip": "Postleitzahl",
+        "einOnFile": "Gespeicherte Steuer-ID, endet auf {{last4}}",
+        "einKeepHint": "Leer lassen, um die gespeicherte Steuer-ID zu behalten. Ein neuer Wert ersetzt sie und wird verschlüsselt gespeichert."
       },
       "update": "Unternehmen aktualisieren"
     },
@@ -2722,7 +2727,57 @@
     "preferencesTab": "Präferenzen",
     "tabPaymentPolicies": "Zahlungsrichtlinien",
     "accountDeleteHasBalance": "Sie haben noch ein Guthaben, eine Reservierung oder eine ausstehende Auszahlung. Heben Sie Ihr restliches Guthaben ab oder verwenden Sie es und lassen Sie ausstehende Auszahlungen abschließen, bevor Sie Ihr Konto löschen, oder kontaktieren Sie support@oxsteed.com.",
-    "accountDeleteSubscriptionRetry": "Ihr Abonnement konnte gerade nicht gekündigt werden, daher wurde Ihr Konto nicht gelöscht. Bitte versuchen Sie es in wenigen Minuten erneut."
+    "accountDeleteSubscriptionRetry": "Ihr Abonnement konnte gerade nicht gekündigt werden, daher wurde Ihr Konto nicht gelöscht. Bitte versuchen Sie es in wenigen Minuten erneut.",
+    "savedLocations": {
+      "required": "Eine Bezeichnung und eine Adresse sind erforderlich.",
+      "saveFailed": "Dieser Standort konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+      "deleteFailed": "Dieser Standort konnte nicht entfernt werden. Bitte versuchen Sie es erneut.",
+      "backToSettings": "Zurück zu den Einstellungen",
+      "householdLink": "Haushaltsbevollmächtigte",
+      "title": "Gespeicherte Standorte",
+      "subtitle": "Adressen, an denen Arbeit stattfindet, mit Zutrittsanweisungen. Wählen Sie beim Buchen einen aus, statt die Adresse erneut einzugeben.",
+      "empty": "Noch keine gespeicherten Standorte. Fügen Sie die Adressen hinzu, an denen Arbeit üblicherweise stattfindet.",
+      "defaultBadge": "Standard",
+      "editTitle": "Standort bearbeiten",
+      "addTitle": "Standort hinzufügen",
+      "labelLabel": "Bezeichnung",
+      "labelPlaceholder": "z. B. Zuhause",
+      "addressLabel": "Adresse",
+      "addressPlaceholder": "Straße, Stadt, Bundesland, PLZ",
+      "entryLabel": "Zutrittsanweisungen (optional)",
+      "entryPlaceholder": "z. B. Torcode 1234, Seitentür benutzen.",
+      "defaultLabel": "Als meinen Standardstandort verwenden",
+      "addButton": "Standort hinzufügen",
+      "presetLabel": "Zutrittsvorlage",
+      "privateNotesLabel": "Private Notizen",
+      "privateNotesPlaceholder": "Notizen, die nur Sie sehen können",
+      "shareLabel": "Mit meinem Haushalt teilen",
+      "sharedBadge": "Geteilt",
+      "archivedBadge": "Archiviert",
+      "archiveButton": "Archivieren",
+      "unarchiveButton": "Archivierung aufheben",
+      "showArchivedLabel": "Archivierte Standorte anzeigen"
+    },
+    "intent": {
+      "title": "Ihr Ziel",
+      "subtitle": "Haben Sie Ihre Meinung geändert, was Sie hier tun möchten? Wählen Sie Ihr Ziel erneut.",
+      "currentGoal": "Aktuelles Ziel: {{goal}}",
+      "goalChanged": "Ziel aktualisiert",
+      "goalNeedsApplication": "Für dieses Ziel ist zuerst eine Bewerbung erforderlich. Bewerbungen werden geöffnet.",
+      "goalChangeFailed": "Ihr Ziel konnte nicht geändert werden. Versuchen Sie es erneut.",
+      "apply": "Bewerben",
+      "otherRolesHint": "Team-, Mitarbeiter- und Partnerrollen werden vergeben, nicht ausgewählt:",
+      "options": {
+        "customer": "Hilfe finden",
+        "helper": "Dienstleistungen anbieten",
+        "businessOwner": "Ein Unternehmen führen",
+        "restaurantOwner": "Ein Restaurant führen",
+        "logistics": "Waren versenden",
+        "consultant": "Beraten",
+        "toolOwner": "Geräte inserieren",
+        "franchiseApplicant": "Franchise"
+      }
+    }
   },
   "partsList": {
     "toolbarLabel": "Stückliste",
@@ -54862,5 +54917,67 @@
     "viewJob": "Auftrag ansehen",
     "viewReceipt": "Beleg ansehen",
     "viewReceipts": "Belege ansehen"
+  },
+  "adminOpsIntegrations": {
+    "eyebrow": "Betrieb",
+    "title": "Unternehmensintegrationen",
+    "subtitle": "Alle Unternehmensintegrationen mit Umgebung, Produktionsverantwortlichem, Live-Status und Testverlauf.",
+    "refresh": "Aktualisieren",
+    "loadError": "Integrationen konnten nicht geladen werden.",
+    "loading": "Wird geladen…",
+    "empty": "Keine Integrationen entsprechen diesen Filtern.",
+    "retryButton": "Erneut versuchen",
+    "total": "Gesamt: {{count}}",
+    "prevPage": "Zurück",
+    "nextPage": "Weiter",
+    "pageLabel": "Seite {{page}}",
+    "filters": {
+      "status": "Status",
+      "type": "Typ",
+      "environment": "Umgebung",
+      "businessId": "Unternehmens-ID",
+      "businessIdPlaceholder": "Unternehmens-ID",
+      "all": "Alle"
+    },
+    "status": {
+      "connected": "Verbunden",
+      "pending": "Ausstehend",
+      "disabled": "Deaktiviert"
+    },
+    "environment": {
+      "test": "Test",
+      "production": "Produktion"
+    },
+    "columns": {
+      "business": "Unternehmen",
+      "integration": "Integration",
+      "environment": "Umgebung",
+      "status": "Status",
+      "productionOwner": "Produktionsverantwortlicher",
+      "failed24h": "Fehlgeschlagen (24h)",
+      "lastTest": "Letzter Test",
+      "actions": "Aktionen"
+    },
+    "ownerNotSet": "Nicht festgelegt",
+    "ownerRole": "Rolle: {{role}}",
+    "testNever": "Nie getestet",
+    "testStatus": {
+      "passed": "Bestanden",
+      "failed": "Fehlgeschlagen",
+      "untestable": "Nicht testbar"
+    },
+    "testButton": "Testen",
+    "testing": "Wird getestet…",
+    "testPassed": "Verbindungstest bestanden.",
+    "testFailed": "Verbindungstest fehlgeschlagen.",
+    "testUntestable": "Für diese Integration gibt es keine automatische Prüfung.",
+    "showTests": "Tests anzeigen",
+    "hideTests": "Tests ausblenden",
+    "testsTitle": "Testverlauf",
+    "testsEmpty": "Noch keine Tests aufgezeichnet.",
+    "reconnectButton": "Erneut verbinden",
+    "reconnecting": "Wird neu verbunden…",
+    "confirmReconnect": "Zum Bestätigen erneut klicken",
+    "reconnectFailed": "Erneute Verbindung fehlgeschlagen."
   }
 }

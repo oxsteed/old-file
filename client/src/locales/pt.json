@@ -2604,7 +2604,10 @@
       "managePasskeys": "Gerenciar senhas",
       "sessions": "Sessões ativas",
       "sessionsDesc": "Veja os dispositivos conectados à sua conta e desconecte-os",
-      "manageSessions": "Gerenciar sessões"
+      "manageSessions": "Gerenciar sessões",
+      "country": "País",
+      "countryDesc": "Escolha o país em que sua conta opera. Isso afeta as rotas comerciais e as regras de produtos.",
+      "manageCountry": "Gerenciar país"
     },
     "subscription": {
       "title": "Assinatura",
@@ -2641,7 +2644,9 @@
         "street": "Endereço",
         "city": "Cidade",
         "state": "Estado",
-        "zip": "CEP"
+        "zip": "CEP",
+        "einKeepHint": "Deixe em branco para manter o ID fiscal registrado. Um novo valor o substitui e é armazenado criptografado.",
+        "einOnFile": "ID fiscal registrado terminando em {{last4}}"
       },
       "update": "Atualizar negócios"
     },
@@ -2722,7 +2727,57 @@
     "preferencesTab": "Preferências",
     "tabPaymentPolicies": "Políticas de Pagamento",
     "accountDeleteHasBalance": "Você ainda tem saldo, retenção ou pagamento pendente. Saque ou use seu saldo restante e aguarde a conclusão dos pagamentos pendentes antes de excluir sua conta, ou fale com support@oxsteed.com.",
-    "accountDeleteSubscriptionRetry": "Não conseguimos cancelar sua assinatura agora, então sua conta não foi excluída. Tente novamente em alguns minutos."
+    "accountDeleteSubscriptionRetry": "Não conseguimos cancelar sua assinatura agora, então sua conta não foi excluída. Tente novamente em alguns minutos.",
+    "intent": {
+      "apply": "Inscrever-se",
+      "currentGoal": "Objetivo atual: {{goal}}",
+      "goalChangeFailed": "Não foi possível alterar seu objetivo. Tente novamente.",
+      "goalChanged": "Objetivo atualizado",
+      "goalNeedsApplication": "Esse objetivo exige uma inscrição primeiro. Abrindo Solicitações.",
+      "options": {
+        "businessOwner": "Administrar uma empresa",
+        "consultant": "Prestar consultoria",
+        "customer": "Encontrar ajuda",
+        "franchiseApplicant": "Franquia",
+        "helper": "Oferecer serviços",
+        "logistics": "Enviar mercadorias",
+        "restaurantOwner": "Administrar um restaurante",
+        "toolOwner": "Anunciar equipamentos"
+      },
+      "otherRolesHint": "Funções de equipe, funcionários e parceiros são concedidas, não escolhidas:",
+      "subtitle": "Mudou de ideia sobre o que quer fazer aqui? Escolha seu objetivo novamente.",
+      "title": "Seu objetivo"
+    },
+    "savedLocations": {
+      "addButton": "Adicionar local",
+      "addTitle": "Adicionar um local",
+      "addressLabel": "Endereço",
+      "addressPlaceholder": "Rua, cidade, estado, CEP",
+      "archiveButton": "Arquivar",
+      "archivedBadge": "Arquivado",
+      "backToSettings": "Voltar às configurações",
+      "defaultBadge": "Padrão",
+      "defaultLabel": "Usar como meu local padrão",
+      "deleteFailed": "Não foi possível remover este local. Tente novamente.",
+      "editTitle": "Editar local",
+      "empty": "Nenhum local salvo ainda. Adicione os endereços onde o trabalho geralmente acontece.",
+      "entryLabel": "Instruções de entrada (opcional)",
+      "entryPlaceholder": "ex.: Código do portão 1234, use a porta lateral.",
+      "householdLink": "Representantes da família",
+      "labelLabel": "Nome",
+      "labelPlaceholder": "ex.: Casa",
+      "presetLabel": "Predefinição de entrada",
+      "privateNotesLabel": "Notas privadas",
+      "privateNotesPlaceholder": "Notas que só você pode ver",
+      "required": "Um nome e um endereço são obrigatórios.",
+      "saveFailed": "Não foi possível salvar este local. Tente novamente.",
+      "shareLabel": "Compartilhar com minha família",
+      "sharedBadge": "Compartilhado",
+      "showArchivedLabel": "Mostrar locais arquivados",
+      "subtitle": "Endereços onde o trabalho acontece, com instruções de entrada. Escolha um ao reservar em vez de digitar o endereço novamente.",
+      "title": "Locais salvos",
+      "unarchiveButton": "Desarquivar"
+    }
   },
   "partsList": {
     "toolbarLabel": "Lista de peças",
@@ -54838,5 +54893,67 @@
     "refundStatusSucceeded": "Concluído",
     "refundStatusFailed": "Falhou",
     "refundStatusCanceled": "Cancelado"
+  },
+  "adminOpsIntegrations": {
+    "columns": {
+      "actions": "Ações",
+      "business": "Empresa",
+      "environment": "Ambiente",
+      "failed24h": "Falhas (24h)",
+      "integration": "Integração",
+      "lastTest": "Último teste",
+      "productionOwner": "Responsável de produção",
+      "status": "Status"
+    },
+    "confirmReconnect": "Clique novamente para confirmar",
+    "empty": "Nenhuma integração corresponde a esses filtros.",
+    "environment": {
+      "production": "Produção",
+      "test": "Teste"
+    },
+    "eyebrow": "Operações",
+    "filters": {
+      "all": "Todos",
+      "businessId": "ID da empresa",
+      "businessIdPlaceholder": "ID da empresa",
+      "environment": "Ambiente",
+      "status": "Status",
+      "type": "Tipo"
+    },
+    "hideTests": "Ocultar testes",
+    "loadError": "Não foi possível carregar as integrações.",
+    "loading": "Carregando…",
+    "nextPage": "Próximo",
+    "ownerNotSet": "Não definido",
+    "ownerRole": "Função: {{role}}",
+    "pageLabel": "Página {{page}}",
+    "prevPage": "Anterior",
+    "reconnectButton": "Reconectar",
+    "reconnectFailed": "A reconexão falhou.",
+    "reconnecting": "Reconectando…",
+    "refresh": "Atualizar",
+    "retryButton": "Repetir",
+    "showTests": "Mostrar testes",
+    "status": {
+      "connected": "Conectado",
+      "disabled": "Desativado",
+      "pending": "Pendente"
+    },
+    "subtitle": "Todas as integrações empresariais, com ambiente, responsável de produção, status em tempo real e histórico de testes.",
+    "testButton": "Testar",
+    "testFailed": "Teste de conectividade falhou.",
+    "testNever": "Nunca testado",
+    "testPassed": "Teste de conectividade aprovado.",
+    "testStatus": {
+      "failed": "Falhou",
+      "passed": "Aprovado",
+      "untestable": "Não testável"
+    },
+    "testUntestable": "Não há uma verificação automática para esta integração.",
+    "testing": "Testando…",
+    "testsEmpty": "Nenhum teste registrado ainda.",
+    "testsTitle": "Histórico de testes",
+    "title": "Integrações empresariais",
+    "total": "Total: {{count}}"
   }
 }

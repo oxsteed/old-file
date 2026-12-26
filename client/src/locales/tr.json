@@ -2604,7 +2604,10 @@
       "managePasskeys": "Geçiş anahtarlarını yönetin",
       "sessions": "Aktif oturumlar",
       "sessionsDesc": "Hesabınıza giriş yapmış cihazları görün ve çıkış yaptırın",
-      "manageSessions": "Oturumları yönet"
+      "manageSessions": "Oturumları yönet",
+      "country": "Ülke",
+      "countryDesc": "Hesabınızın faaliyet gösterdiği ülkeyi seçin. Ticaret hatlarını ve ürün kurallarını etkiler.",
+      "manageCountry": "Ülkeyi yönet"
     },
     "subscription": {
       "title": "Abonelik",
@@ -2641,7 +2644,9 @@
         "street": "Sokak Adresi",
         "city": "Şehir",
         "state": "Eyalet",
-        "zip": "Posta Kodu"
+        "zip": "Posta Kodu",
+        "einKeepHint": "Kayıtlı vergi kimliğini korumak için boş bırakın. Yeni bir değer eskisinin yerini alır ve şifreli olarak saklanır.",
+        "einOnFile": "Sonu {{last4}} ile biten kayıtlı vergi kimliği"
       },
       "update": "İşletmeyi Güncelle"
     },
@@ -2722,7 +2727,57 @@
     "preferencesTab": "Tercihler",
     "tabPaymentPolicies": "Ödeme Politikaları",
     "accountDeleteHasBalance": "Hâlâ bakiyeniz, blokeniz veya bekleyen ödemeniz var. Hesabınızı silmeden önce kalan bakiyenizi çekin veya kullanın, bekleyen ödemelerin tamamlanmasını bekleyin ya da support@oxsteed.com ile iletişime geçin.",
-    "accountDeleteSubscriptionRetry": "Aboneliğiniz şu anda iptal edilemedi, bu nedenle hesabınız silinmedi. Birkaç dakika sonra tekrar deneyin."
+    "accountDeleteSubscriptionRetry": "Aboneliğiniz şu anda iptal edilemedi, bu nedenle hesabınız silinmedi. Birkaç dakika sonra tekrar deneyin.",
+    "intent": {
+      "apply": "Başvur",
+      "currentGoal": "Mevcut hedef: {{goal}}",
+      "goalChangeFailed": "Hedefiniz değiştirilemedi. Tekrar deneyin.",
+      "goalChanged": "Hedef güncellendi",
+      "goalNeedsApplication": "Bu hedef için önce başvuru gerekir. Başvurular açılıyor.",
+      "options": {
+        "businessOwner": "İşletme yönet",
+        "consultant": "Danışmanlık yap",
+        "customer": "Yardım bul",
+        "franchiseApplicant": "Franchise",
+        "helper": "Hizmet sun",
+        "logistics": "Ürün gönder",
+        "restaurantOwner": "Restoran yönet",
+        "toolOwner": "Ekipman listele"
+      },
+      "otherRolesHint": "Ekip, personel ve ortak rolleri verilir, seçilmez:",
+      "subtitle": "Burada ne yapmak istediğiniz konusunda fikrinizi mi değiştirdiniz? Hedefinizi tekrar seçin.",
+      "title": "Hedefiniz"
+    },
+    "savedLocations": {
+      "addButton": "Konum ekle",
+      "addTitle": "Konum ekle",
+      "addressLabel": "Adres",
+      "addressPlaceholder": "Sokak, şehir, eyalet, posta kodu",
+      "archiveButton": "Arşivle",
+      "archivedBadge": "Arşivlendi",
+      "backToSettings": "Ayarlara dön",
+      "defaultBadge": "Varsayılan",
+      "defaultLabel": "Varsayılan konumum olarak kullan",
+      "deleteFailed": "Bu konum kaldırılamadı. Lütfen tekrar deneyin.",
+      "editTitle": "Konumu düzenle",
+      "empty": "Henüz kaydedilen konum yok. İşin genellikle yapıldığı adresleri ekleyin.",
+      "entryLabel": "Giriş talimatları (isteğe bağlı)",
+      "entryPlaceholder": "örn. Kapı kodu 1234, yan kapıyı kullanın.",
+      "householdLink": "Hane temsilcileri",
+      "labelLabel": "Etiket",
+      "labelPlaceholder": "örn. Ev",
+      "presetLabel": "Giriş ön ayarı",
+      "privateNotesLabel": "Özel notlar",
+      "privateNotesPlaceholder": "Yalnızca sizin görebileceğiniz notlar",
+      "required": "Bir etiket ve bir adres gereklidir.",
+      "saveFailed": "Bu konum kaydedilemedi. Lütfen tekrar deneyin.",
+      "shareLabel": "Hanemle paylaş",
+      "sharedBadge": "Paylaşılan",
+      "showArchivedLabel": "Arşivlenen konumları göster",
+      "subtitle": "İşin yapıldığı adresler ve giriş talimatları. Rezervasyon yaparken adresi tekrar yazmak yerine birini seçin.",
+      "title": "Kaydedilen konumlar",
+      "unarchiveButton": "Arşivden çıkar"
+    }
   },
   "partsList": {
     "toolbarLabel": "Parça listesi",
@@ -54863,5 +54918,67 @@
     "viewJob": "İşi görüntüle",
     "viewReceipt": "Makbuzu görüntüle",
     "viewReceipts": "Makbuzları görüntüle"
+  },
+  "adminOpsIntegrations": {
+    "columns": {
+      "actions": "İşlemler",
+      "business": "İşletme",
+      "environment": "Ortam",
+      "failed24h": "Başarısız (24 sa)",
+      "integration": "Entegrasyon",
+      "lastTest": "Son test",
+      "productionOwner": "Üretim sahibi",
+      "status": "Durum"
+    },
+    "confirmReconnect": "Onaylamak için tekrar tıklayın",
+    "empty": "Bu filtrelerle eşleşen entegrasyon yok.",
+    "environment": {
+      "production": "Üretim",
+      "test": "Test"
+    },
+    "eyebrow": "Operasyonlar",
+    "filters": {
+      "all": "Tümü",
+      "businessId": "İşletme Kimliği",
+      "businessIdPlaceholder": "İşletme Kimliği",
+      "environment": "Ortam",
+      "status": "Durum",
+      "type": "Tür"
+    },
+    "hideTests": "Testleri gizle",
+    "loadError": "Entegrasyonlar yüklenemedi.",
+    "loading": "Yükleniyor…",
+    "nextPage": "Sonraki",
+    "ownerNotSet": "Ayarlanmadı",
+    "ownerRole": "Rol: {{role}}",
+    "pageLabel": "Sayfa {{page}}",
+    "prevPage": "Önceki",
+    "reconnectButton": "Yeniden bağlan",
+    "reconnectFailed": "Yeniden bağlanma başarısız oldu.",
+    "reconnecting": "Yeniden bağlanılıyor…",
+    "refresh": "Yenile",
+    "retryButton": "Tekrar dene",
+    "showTests": "Testleri göster",
+    "status": {
+      "connected": "Bağlı",
+      "disabled": "Devre dışı",
+      "pending": "Beklemede"
+    },
+    "subtitle": "Tüm işletme entegrasyonları; ortam, üretim sahibi, canlı durum ve test geçmişi ile birlikte.",
+    "testButton": "Test et",
+    "testFailed": "Bağlantı testi başarısız oldu.",
+    "testNever": "Hiç test edilmedi",
+    "testPassed": "Bağlantı testi geçti.",
+    "testStatus": {
+      "failed": "Başarısız",
+      "passed": "Geçti",
+      "untestable": "Test edilemez"
+    },
+    "testUntestable": "Bu entegrasyon için otomatik bir kontrol yok.",
+    "testing": "Test ediliyor…",
+    "testsEmpty": "Henüz test kaydedilmedi.",
+    "testsTitle": "Test geçmişi",
+    "title": "İşletme entegrasyonları",
+    "total": "Toplam: {{count}}"
   }
 }
