@@ -40058,7 +40058,35 @@
     "disableButton": "비활성화",
     "enableButton": "활성화",
     "forceLogoutButton": "강제 로그아웃",
-    "forceLogoutReason": "최고 관리자의 강제 로그아웃"
+    "forceLogoutReason": "최고 관리자의 강제 로그아웃",
+    "allowlistButton": "허용 목록",
+    "allowlistTitle": "{{name}}의 세션 허용 목록",
+    "requestPendingTitle": "요청 제출됨",
+    "requestPendingBody": "계정이 생성되려면 두 번째 최고 관리자가 이 요청을 승인해야 합니다. 아래의 보류 중인 요청 목록에서 확인할 수 있습니다.",
+    "stepUpTitle": "인증 코드로 확인",
+    "stepUpBody": "관리자 계정 변경에는 최고 관리자 두 명이 필요합니다. 요청을 제출하려면 현재 인증 코드를 입력하세요.",
+    "stepUpCodeLabel": "인증 코드",
+    "stepUpVerifyButton": "확인",
+    "stepUpFailed": "코드가 확인되지 않았습니다. 요청이 제출되지 않았습니다.",
+    "enableRequestFiled": "활성화 요청이 제출되었습니다. 두 번째 최고 관리자가 승인해야 합니다.",
+    "disableRequestFiled": "비활성화 요청이 제출되었습니다. 두 번째 최고 관리자가 승인해야 합니다.",
+    "pendingRequestsTitle": "보류 중인 관리자 계정 요청",
+    "pendingRequestsEmpty": "보류 중인 요청이 없습니다.",
+    "loneSuperAdminHint": "유일한 활성 최고 관리자이므로 본인의 요청을 직접 승인할 수 있습니다. 각 승인은 감사 로그에 본인 승인으로 표시됩니다.",
+    "requestedByLabel": "{{email}}님이 요청함",
+    "expiresLabel": "{{date}}에 만료",
+    "approveButton": "승인",
+    "rejectButton": "거절",
+    "rejectReasonPrompt": "이 요청을 거절하는 이유:",
+    "rejectReasonRequired": "거절 이유가 필요합니다.",
+    "requestApprovedToast": "요청이 승인되어 실행되었습니다.",
+    "requestRejectedToast": "요청이 거절되었습니다.",
+    "requestCancelledToast": "요청이 취소되었습니다.",
+    "requestActionFailed": "작업이 실패했습니다. 다시 시도하세요.",
+    "requestAction_create_admin_account": "관리자 계정 만들기",
+    "requestAction_enable_admin_account": "관리자 계정 활성화",
+    "requestAction_restore_admin_account": "관리자 계정 복원",
+    "requestAction_promote_to_admin": "관리자로 승격"
   },
   "adminSupportAuditLog": {
     "systemFallback": "시스템",
@@ -40632,12 +40660,15 @@
       "date": "날짜",
       "empty": "감사 이벤트를 찾을 수 없습니다.",
       "system": "시스템",
-      "title": "감사 추적"
+      "title": "감사 추적",
+      "firstHundred": "처음 100개의 이벤트를 표시합니다. 이전 이벤트는 표시되지 않습니다."
     },
     "backToBusiness": "비즈니스로 돌아가기",
     "common": {
       "records": "기록 {{count}}개",
-      "unknown": "알 수 없음"
+      "unknown": "알 수 없음",
+      "previous": "이전",
+      "next": "다음"
     },
     "disputes": {
       "empty": "분쟁을 찾을 수 없습니다.",
@@ -40735,7 +40766,8 @@
       "orders": "주문",
       "overview": "개요",
       "payouts": "지급",
-      "tickets": "지원 티켓"
+      "tickets": "지원 티켓",
+      "restaurants": "레스토랑"
     },
     "tickets": {
       "created": "생성일",
@@ -40749,7 +40781,33 @@
       "title": "지원 티켓",
       "updated": "업데이트일"
     },
-    "title": "비즈니스 360"
+    "title": "비즈니스 360",
+    "restaurants": {
+      "title": "레스토랑",
+      "subtitle": "이 비즈니스의 레스토랑에 대한 음식 주문, 지원 케이스, 고객 지갑, 급여 실행입니다.",
+      "empty": "이 비즈니스에는 레스토랑이 없습니다.",
+      "unnamed": "이름 없는 레스토랑",
+      "orderingOn": "온라인 주문 켜짐",
+      "orderingOff": "온라인 주문 꺼짐",
+      "inStoreOn": "매장 주문 켜짐",
+      "inStoreOff": "매장 주문 꺼짐",
+      "verified": "인증됨",
+      "notVerified": "인증되지 않음",
+      "ordersHeading": "음식 주문",
+      "ordersTotal": "총 주문 {{count}}개",
+      "supportHeading": "지원 케이스(30일)",
+      "supportCounts": "케이스 {{cases}}건, 열림 {{open}}건, 에스컬레이션 {{escalated}}건",
+      "supportNone": "지난 30일간 지원 케이스가 없습니다.",
+      "walletsHeading": "고객 지갑",
+      "walletsEmpty": "고객 지갑이 없습니다.",
+      "walletCount": "지갑 {{count}}개",
+      "payRunsHeading": "급여 실행",
+      "payRunsNote": "급여 실행은 아래에 비즈니스 전체 기준으로 표시됩니다. 확정된 실행은 계산된 합계일 뿐이며, 직원에게 급여가 지급되었음을 의미하지는 않습니다.",
+      "payRunsTitle": "급여 실행",
+      "payRunsEmpty": "이 비즈니스의 레스토랑에 대한 급여 실행이 없습니다.",
+      "payRunLines": "{{count}}줄",
+      "payRunsShowing": "전체 {{total}}개 중 {{from}}–{{to}} 표시"
+    }
   },
   "adminCustomer360": {
     "audit": {

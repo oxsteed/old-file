@@ -40058,7 +40058,35 @@
     "disableButton": "Disabiliti",
     "enableButton": "Abiliti",
     "forceLogoutButton": "Forza la disconnessione",
-    "forceLogoutReason": "Forza la disconnessione del super amministratore"
+    "forceLogoutReason": "Forza la disconnessione del super amministratore",
+    "allowlistButton": "Elenco consentiti",
+    "allowlistTitle": "Elenco sessioni consentite per {{name}}",
+    "requestPendingTitle": "Richiesta inviata",
+    "requestPendingBody": "Un secondo super amministratore deve approvare questa richiesta prima che l'account venga creato. Puoi seguirla nell'elenco delle richieste in sospeso qui sotto.",
+    "stepUpTitle": "Conferma con il codice dell'app di autenticazione",
+    "stepUpBody": "Le modifiche agli account admin richiedono due super amministratori. Inserisci il codice attuale della tua app di autenticazione per inviare questa richiesta.",
+    "stepUpCodeLabel": "Codice di autenticazione",
+    "stepUpVerifyButton": "Verifica",
+    "stepUpFailed": "Il codice non è stato verificato. La richiesta non è stata inviata.",
+    "enableRequestFiled": "Richiesta di abilitazione inviata. Un secondo super amministratore deve approvarla.",
+    "disableRequestFiled": "Richiesta di disabilitazione inviata. Un secondo super amministratore deve approvarla.",
+    "pendingRequestsTitle": "Richieste account admin in sospeso",
+    "pendingRequestsEmpty": "Nessuna richiesta in sospeso.",
+    "loneSuperAdminHint": "Sei l'unico super amministratore attivo, quindi puoi approvare le tue richieste. Ogni approvazione è contrassegnata come auto-approvata nel registro audit.",
+    "requestedByLabel": "Richiesta da {{email}}",
+    "expiresLabel": "Scade il {{date}}",
+    "approveButton": "Approva",
+    "rejectButton": "Rifiuta",
+    "rejectReasonPrompt": "Motivo del rifiuto di questa richiesta:",
+    "rejectReasonRequired": "È richiesto un motivo per il rifiuto.",
+    "requestApprovedToast": "Richiesta approvata ed eseguita.",
+    "requestRejectedToast": "Richiesta rifiutata.",
+    "requestCancelledToast": "Richiesta annullata.",
+    "requestActionFailed": "Azione non riuscita. Riprova.",
+    "requestAction_create_admin_account": "Crea account admin",
+    "requestAction_enable_admin_account": "Abilita account admin",
+    "requestAction_restore_admin_account": "Ripristina account admin",
+    "requestAction_promote_to_admin": "Promuovi ad admin"
   },
   "adminSupportAuditLog": {
     "systemFallback": "Sistema",
@@ -40632,12 +40660,15 @@
       "date": "Data",
       "empty": "Nessun evento di audit trovato.",
       "system": "Sistema",
-      "title": "Registro audit"
+      "title": "Registro audit",
+      "firstHundred": "Visualizzazione dei primi 100 eventi. Gli eventi più vecchi non sono mostrati."
     },
     "backToBusiness": "Torna all’attività",
     "common": {
       "records": "{{count}} record",
-      "unknown": "Sconosciuto"
+      "unknown": "Sconosciuto",
+      "previous": "Precedente",
+      "next": "Avanti"
     },
     "disputes": {
       "empty": "Nessuna contestazione trovata.",
@@ -40735,7 +40766,8 @@
       "orders": "Ordini",
       "overview": "Panoramica",
       "payouts": "Pagamenti in uscita",
-      "tickets": "Ticket di supporto"
+      "tickets": "Ticket di supporto",
+      "restaurants": "Ristoranti"
     },
     "tickets": {
       "created": "Creato",
@@ -40749,7 +40781,33 @@
       "title": "Ticket di supporto",
       "updated": "Aggiornato"
     },
-    "title": "Business 360"
+    "title": "Business 360",
+    "restaurants": {
+      "title": "Ristoranti",
+      "subtitle": "Ordini di cibo, casi di assistenza, portafogli dei clienti e cicli paghe per i ristoranti di questa attività.",
+      "empty": "Questa attività non ha ristoranti.",
+      "unnamed": "Ristorante senza nome",
+      "orderingOn": "Ordini online attivi",
+      "orderingOff": "Ordini online disattivati",
+      "inStoreOn": "Ordini in negozio attivi",
+      "inStoreOff": "Ordini in negozio disattivati",
+      "verified": "Verificato",
+      "notVerified": "Non verificato",
+      "ordersHeading": "Ordini di cibo",
+      "ordersTotal": "{{count}} ordini totali",
+      "supportHeading": "Casi di assistenza (30 giorni)",
+      "supportCounts": "{{cases}} casi, {{open}} aperti, {{escalated}} in escalation",
+      "supportNone": "Nessun caso di assistenza negli ultimi 30 giorni.",
+      "walletsHeading": "Portafogli dei clienti",
+      "walletsEmpty": "Nessun portafoglio cliente.",
+      "walletCount": "{{count}} portafogli",
+      "payRunsHeading": "Cicli paghe",
+      "payRunsNote": "I cicli paghe sono elencati qui sotto per l'intera attività. Un ciclo finalizzato è un totale calcolato; non significa che il personale sia stato pagato.",
+      "payRunsTitle": "Cicli paghe",
+      "payRunsEmpty": "Nessun ciclo paghe per i ristoranti di questa attività.",
+      "payRunLines": "{{count}} righe",
+      "payRunsShowing": "Visualizzazione di {{from}}–{{to}} su {{total}}"
+    }
   },
   "adminCustomer360": {
     "audit": {

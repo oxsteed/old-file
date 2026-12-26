@@ -40058,7 +40058,35 @@
     "disableButton": "Vô hiệu hóa",
     "enableButton": "Bật",
     "forceLogoutButton": "Buộc đăng xuất",
-    "forceLogoutReason": "Buộc đăng xuất bởi siêu quản trị viên"
+    "forceLogoutReason": "Buộc đăng xuất bởi siêu quản trị viên",
+    "allowlistButton": "Danh sách cho phép",
+    "allowlistTitle": "Danh sách cho phép phiên của {{name}}",
+    "approveButton": "Phê duyệt",
+    "disableRequestFiled": "Đã gửi yêu cầu vô hiệu hóa. Một quản trị viên cấp cao thứ hai phải phê duyệt.",
+    "enableRequestFiled": "Đã gửi yêu cầu kích hoạt. Một quản trị viên cấp cao thứ hai phải phê duyệt.",
+    "expiresLabel": "Hết hạn {{date}}",
+    "loneSuperAdminHint": "Bạn là quản trị viên cấp cao đang hoạt động duy nhất, vì vậy bạn có thể tự phê duyệt yêu cầu của mình. Mỗi lần phê duyệt đều được ghi là tự phê duyệt trong nhật ký kiểm toán.",
+    "pendingRequestsEmpty": "Không có yêu cầu đang chờ.",
+    "pendingRequestsTitle": "Yêu cầu tài khoản quản trị đang chờ",
+    "rejectButton": "Từ chối",
+    "rejectReasonPrompt": "Lý do từ chối yêu cầu này:",
+    "rejectReasonRequired": "Cần có lý do từ chối.",
+    "requestActionFailed": "Thao tác đó thất bại. Hãy thử lại.",
+    "requestAction_create_admin_account": "Tạo tài khoản quản trị",
+    "requestAction_enable_admin_account": "Kích hoạt tài khoản quản trị",
+    "requestAction_promote_to_admin": "Thăng cấp lên quản trị viên",
+    "requestAction_restore_admin_account": "Khôi phục tài khoản quản trị",
+    "requestApprovedToast": "Yêu cầu đã được phê duyệt và thực thi.",
+    "requestCancelledToast": "Yêu cầu đã bị hủy.",
+    "requestPendingBody": "Một quản trị viên cấp cao thứ hai phải phê duyệt yêu cầu này trước khi tài khoản được tạo. Bạn có thể theo dõi trong danh sách yêu cầu đang chờ bên dưới.",
+    "requestPendingTitle": "Đã gửi yêu cầu",
+    "requestRejectedToast": "Yêu cầu đã bị từ chối.",
+    "requestedByLabel": "Được yêu cầu bởi {{email}}",
+    "stepUpBody": "Thay đổi tài khoản quản trị cần hai quản trị viên cấp cao. Nhập mã xác thực hiện tại của bạn để gửi yêu cầu này.",
+    "stepUpCodeLabel": "Mã xác thực",
+    "stepUpFailed": "Mã đó không xác minh được. Yêu cầu chưa được gửi.",
+    "stepUpTitle": "Xác nhận bằng mã xác thực của bạn",
+    "stepUpVerifyButton": "Xác minh"
   },
   "adminSupportAuditLog": {
     "systemFallback": "Hệ thống",
@@ -40632,12 +40660,15 @@
       "date": "Ngày",
       "empty": "Không tìm thấy sự kiện kiểm tra.",
       "system": "Hệ thống",
-      "title": "Dấu vết kiểm tra"
+      "title": "Dấu vết kiểm tra",
+      "firstHundred": "Đang hiển thị 100 sự kiện đầu tiên. Các sự kiện cũ hơn không được hiển thị."
     },
     "backToBusiness": "Quay lại doanh nghiệp",
     "common": {
       "records": "{{count}} bản ghi",
-      "unknown": "Không xác định"
+      "unknown": "Không xác định",
+      "next": "Tiếp theo",
+      "previous": "Trước"
     },
     "disputes": {
       "empty": "Không tìm thấy tranh chấp.",
@@ -40735,7 +40766,8 @@
       "orders": "Đơn hàng",
       "overview": "Tổng quan",
       "payouts": "Chi trả",
-      "tickets": "Phiếu hỗ trợ"
+      "tickets": "Phiếu hỗ trợ",
+      "restaurants": "Nhà hàng"
     },
     "tickets": {
       "created": "Đã tạo",
@@ -40749,7 +40781,33 @@
       "title": "Phiếu hỗ trợ",
       "updated": "Đã cập nhật"
     },
-    "title": "Business 360"
+    "title": "Business 360",
+    "restaurants": {
+      "empty": "Doanh nghiệp này không có nhà hàng nào.",
+      "inStoreOff": "Đặt món tại cửa hàng đang tắt",
+      "inStoreOn": "Đặt món tại cửa hàng đang bật",
+      "notVerified": "Chưa xác minh",
+      "orderingOff": "Đặt món trực tuyến đang tắt",
+      "orderingOn": "Đặt món trực tuyến đang bật",
+      "ordersHeading": "Đơn đặt đồ ăn",
+      "ordersTotal": "Tổng cộng {{count}} đơn hàng",
+      "payRunLines": "{{count}} dòng",
+      "payRunsEmpty": "Không có kỳ trả lương nào cho các nhà hàng của doanh nghiệp này.",
+      "payRunsHeading": "Kỳ trả lương",
+      "payRunsNote": "Các kỳ trả lương được liệt kê bên dưới cho toàn bộ doanh nghiệp. Một kỳ đã chốt là tổng số đã tính; điều đó không có nghĩa là nhân viên đã được trả lương.",
+      "payRunsShowing": "Đang hiển thị {{from}}–{{to}} trong số {{total}}",
+      "payRunsTitle": "Kỳ trả lương",
+      "subtitle": "Đơn đặt đồ ăn, yêu cầu hỗ trợ, ví của khách hàng và các kỳ trả lương cho các nhà hàng của doanh nghiệp này.",
+      "supportCounts": "{{cases}} yêu cầu, {{open}} đang mở, {{escalated}} đã chuyển cấp",
+      "supportHeading": "Yêu cầu hỗ trợ (30 ngày)",
+      "supportNone": "Không có yêu cầu hỗ trợ nào trong 30 ngày qua.",
+      "title": "Nhà hàng",
+      "unnamed": "Nhà hàng chưa đặt tên",
+      "verified": "Đã xác minh",
+      "walletCount": "{{count}} ví",
+      "walletsEmpty": "Không có ví của khách hàng nào.",
+      "walletsHeading": "Ví của khách hàng"
+    }
   },
   "adminCustomer360": {
     "audit": {

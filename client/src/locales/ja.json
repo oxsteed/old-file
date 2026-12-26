@@ -40057,7 +40057,35 @@
     "disableButton": "無効にする",
     "enableButton": "有効にする",
     "forceLogoutButton": "強制ログアウト",
-    "forceLogoutReason": "スーパー管理者による強制ログアウトです。"
+    "forceLogoutReason": "スーパー管理者による強制ログアウトです。",
+    "allowlistButton": "許可リスト",
+    "allowlistTitle": "{{name}} のセッション許可リスト",
+    "approveButton": "承認",
+    "disableRequestFiled": "無効化リクエストを提出しました。別のスーパー管理者の承認が必要です。",
+    "enableRequestFiled": "有効化リクエストを提出しました。別のスーパー管理者の承認が必要です。",
+    "expiresLabel": "有効期限：{{date}}",
+    "loneSuperAdminHint": "あなたが唯一の有効なスーパー管理者であるため、自分のリクエストを承認できます。各承認は監査ログに自己承認として記録されます。",
+    "pendingRequestsEmpty": "保留中のリクエストはありません。",
+    "pendingRequestsTitle": "保留中の管理者アカウントリクエスト",
+    "rejectButton": "却下",
+    "rejectReasonPrompt": "このリクエストを却下する理由：",
+    "rejectReasonRequired": "却下理由は必須です。",
+    "requestActionFailed": "操作に失敗しました。もう一度お試しください。",
+    "requestAction_create_admin_account": "管理者アカウントを作成",
+    "requestAction_enable_admin_account": "管理者アカウントを有効化",
+    "requestAction_promote_to_admin": "管理者に昇格",
+    "requestAction_restore_admin_account": "管理者アカウントを復元",
+    "requestApprovedToast": "リクエストが承認され、実行されました。",
+    "requestCancelledToast": "リクエストがキャンセルされました。",
+    "requestPendingBody": "アカウントが作成される前に、別のスーパー管理者がこのリクエストを承認する必要があります。進捗は下の保留中リクエスト一覧で確認できます。",
+    "requestPendingTitle": "リクエストを提出しました",
+    "requestRejectedToast": "リクエストが却下されました。",
+    "requestedByLabel": "リクエスト者：{{email}}",
+    "stepUpBody": "管理者アカウントの変更には2人のスーパー管理者が必要です。このリクエストを提出するには、現在の認証コードを入力してください。",
+    "stepUpCodeLabel": "認証コード",
+    "stepUpFailed": "コードを確認できませんでした。リクエストは提出されませんでした。",
+    "stepUpTitle": "認証コードで確認",
+    "stepUpVerifyButton": "確認"
   },
   "adminSupportAuditLog": {
     "systemFallback": "システム",
@@ -40631,12 +40659,15 @@
       "date": "日付",
       "empty": "監査イベントが見つかりませんでした。",
       "system": "システム",
-      "title": "監査証跡"
+      "title": "監査証跡",
+      "firstHundred": "最初の100件のイベントを表示しています。それより古いイベントは表示されません。"
     },
     "backToBusiness": "事業者に戻る",
     "common": {
       "records": "{{count}}件のレコード",
-      "unknown": "不明"
+      "unknown": "不明",
+      "next": "次へ",
+      "previous": "前へ"
     },
     "disputes": {
       "empty": "異議申立てが見つかりませんでした。",
@@ -40734,7 +40765,8 @@
       "orders": "注文",
       "overview": "概要",
       "payouts": "支払い（出金）",
-      "tickets": "サポートチケット"
+      "tickets": "サポートチケット",
+      "restaurants": "レストラン"
     },
     "tickets": {
       "created": "作成日",
@@ -40748,7 +40780,33 @@
       "title": "サポートチケット",
       "updated": "更新日"
     },
-    "title": "事業者360"
+    "title": "事業者360",
+    "restaurants": {
+      "empty": "この事業にはレストランがありません。",
+      "inStoreOff": "店内注文：オフ",
+      "inStoreOn": "店内注文：オン",
+      "notVerified": "未確認",
+      "orderingOff": "オンライン注文：オフ",
+      "orderingOn": "オンライン注文：オン",
+      "ordersHeading": "フード注文",
+      "ordersTotal": "注文合計 {{count}} 件",
+      "payRunLines": "{{count}} 行",
+      "payRunsEmpty": "この事業のレストランの給与計算はありません。",
+      "payRunsHeading": "給与計算",
+      "payRunsNote": "給与計算は事業全体分が下に一覧表示されます。確定済みの給与計算は計算された合計であり、スタッフへの支払いが完了したことを意味するものではありません。",
+      "payRunsShowing": "{{from}}–{{to}} 件を表示（全 {{total}} 件）",
+      "payRunsTitle": "給与計算",
+      "subtitle": "この事業のレストランにおけるフード注文、サポートケース、顧客ウォレット、給与計算です。",
+      "supportCounts": "{{cases}} 件のケース、{{open}} 件が対応中、{{escalated}} 件がエスカレーション済み",
+      "supportHeading": "サポートケース（30日間）",
+      "supportNone": "過去30日間にサポートケースはありません。",
+      "title": "レストラン",
+      "unnamed": "名称未設定のレストラン",
+      "verified": "確認済み",
+      "walletCount": "{{count}} 件のウォレット",
+      "walletsEmpty": "顧客ウォレットはありません。",
+      "walletsHeading": "顧客ウォレット"
+    }
   },
   "adminCustomer360": {
     "audit": {

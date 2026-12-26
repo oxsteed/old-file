@@ -40077,7 +40077,35 @@
     "disableButton": "Deaktivieren",
     "enableButton": "Aktivieren",
     "forceLogoutButton": "Zwangsabmelden",
-    "forceLogoutReason": "Zwangsabmeldung durch Super-Admin"
+    "forceLogoutReason": "Zwangsabmeldung durch Super-Admin",
+    "allowlistButton": "Zulassungsliste",
+    "allowlistTitle": "Sitzungs-Zulassungsliste für {{name}}",
+    "requestPendingTitle": "Anfrage eingereicht",
+    "requestPendingBody": "Ein zweiter Super-Admin muss diese Anfrage genehmigen, bevor das Konto erstellt wird. Sie können sie in der Liste der ausstehenden Anfragen unten verfolgen.",
+    "stepUpTitle": "Mit Ihrem Authenticator-Code bestätigen",
+    "stepUpBody": "Für Änderungen an Administratorkonten sind zwei Super-Admins erforderlich. Geben Sie Ihren aktuellen Authenticator-Code ein, um diese Anfrage einzureichen.",
+    "stepUpCodeLabel": "Authenticator-Code",
+    "stepUpVerifyButton": "Überprüfen",
+    "stepUpFailed": "Dieser Code konnte nicht überprüft werden. Die Anfrage wurde nicht eingereicht.",
+    "enableRequestFiled": "Anfrage zum Aktivieren eingereicht. Ein zweiter Super-Admin muss sie genehmigen.",
+    "disableRequestFiled": "Anfrage zum Deaktivieren eingereicht. Ein zweiter Super-Admin muss sie genehmigen.",
+    "pendingRequestsTitle": "Ausstehende Anfragen zu Administratorkonten",
+    "pendingRequestsEmpty": "Keine ausstehenden Anfragen.",
+    "loneSuperAdminHint": "Sie sind der einzige aktive Super-Admin, daher dürfen Sie Ihre eigenen Anfragen genehmigen. Jede Genehmigung wird im Audit-Protokoll als selbst genehmigt markiert.",
+    "requestedByLabel": "Angefragt von {{email}}",
+    "expiresLabel": "Läuft ab: {{date}}",
+    "approveButton": "Genehmigen",
+    "rejectButton": "Ablehnen",
+    "rejectReasonPrompt": "Grund für die Ablehnung dieser Anfrage:",
+    "rejectReasonRequired": "Ein Ablehnungsgrund ist erforderlich.",
+    "requestApprovedToast": "Anfrage genehmigt und ausgeführt.",
+    "requestRejectedToast": "Anfrage abgelehnt.",
+    "requestCancelledToast": "Anfrage abgebrochen.",
+    "requestActionFailed": "Diese Aktion ist fehlgeschlagen. Versuchen Sie es erneut.",
+    "requestAction_create_admin_account": "Administratorkonto erstellen",
+    "requestAction_enable_admin_account": "Administratorkonto aktivieren",
+    "requestAction_restore_admin_account": "Administratorkonto wiederherstellen",
+    "requestAction_promote_to_admin": "Zum Admin befördern"
   },
   "adminSupportAuditLog": {
     "systemFallback": "System",
@@ -40651,12 +40679,15 @@
       "date": "Datum",
       "empty": "Keine Audit-Ereignisse gefunden.",
       "system": "System",
-      "title": "Audit-Trail"
+      "title": "Audit-Trail",
+      "firstHundred": "Es werden die ersten 100 Ereignisse angezeigt. Ältere Ereignisse werden nicht angezeigt."
     },
     "backToBusiness": "Zurück zum Unternehmen",
     "common": {
       "records": "{{count}} Datensätze",
-      "unknown": "Unbekannt"
+      "unknown": "Unbekannt",
+      "previous": "Zurück",
+      "next": "Weiter"
     },
     "disputes": {
       "empty": "Keine Streitigkeiten gefunden.",
@@ -40754,7 +40785,8 @@
       "orders": "Bestellungen",
       "overview": "Übersicht",
       "payouts": "Auszahlungen",
-      "tickets": "Support-Tickets"
+      "tickets": "Support-Tickets",
+      "restaurants": "Restaurants"
     },
     "tickets": {
       "created": "Erstellt",
@@ -40768,7 +40800,33 @@
       "title": "Support-Tickets",
       "updated": "Aktualisiert"
     },
-    "title": "Business 360"
+    "title": "Business 360",
+    "restaurants": {
+      "title": "Restaurants",
+      "subtitle": "Essensbestellungen, Supportfälle, Kunden-Wallets und Lohnläufe für die Restaurants dieses Unternehmens.",
+      "empty": "Dieses Unternehmen hat keine Restaurants.",
+      "unnamed": "Unbenanntes Restaurant",
+      "orderingOn": "Online-Bestellung aktiviert",
+      "orderingOff": "Online-Bestellung deaktiviert",
+      "inStoreOn": "Bestellung im Geschäft aktiviert",
+      "inStoreOff": "Bestellung im Geschäft deaktiviert",
+      "verified": "Verifiziert",
+      "notVerified": "Nicht verifiziert",
+      "ordersHeading": "Essensbestellungen",
+      "ordersTotal": "{{count}} Bestellungen insgesamt",
+      "supportHeading": "Supportfälle (30 Tage)",
+      "supportCounts": "{{cases}} Fälle, {{open}} offen, {{escalated}} eskaliert",
+      "supportNone": "Keine Supportfälle in den letzten 30 Tagen.",
+      "walletsHeading": "Kunden-Wallets",
+      "walletsEmpty": "Keine Kunden-Wallets.",
+      "walletCount": "{{count}} Wallets",
+      "payRunsHeading": "Lohnläufe",
+      "payRunsNote": "Lohnläufe sind unten für das gesamte Unternehmen aufgeführt. Ein abgeschlossener Lohnlauf ist eine berechnete Gesamtsumme; er bedeutet nicht, dass die Mitarbeiter bezahlt wurden.",
+      "payRunsTitle": "Lohnläufe",
+      "payRunsEmpty": "Keine Lohnläufe für die Restaurants dieses Unternehmens.",
+      "payRunLines": "{{count}} Zeilen",
+      "payRunsShowing": "Anzeige von {{from}}–{{to}} von {{total}}"
+    }
   },
   "adminCustomer360": {
     "audit": {

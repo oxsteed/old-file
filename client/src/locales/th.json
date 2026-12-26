@@ -40078,7 +40078,35 @@
     "disableButton": "ปิดใช้งาน",
     "enableButton": "เปิดใช้งาน",
     "forceLogoutButton": "บังคับออกจากระบบ",
-    "forceLogoutReason": "บังคับออกจากระบบโดยผู้ดูแลระบบสูงสุด"
+    "forceLogoutReason": "บังคับออกจากระบบโดยผู้ดูแลระบบสูงสุด",
+    "allowlistButton": "รายการที่อนุญาต",
+    "allowlistTitle": "รายการเซสชันที่อนุญาตสำหรับ {{name}}",
+    "approveButton": "อนุมัติ",
+    "disableRequestFiled": "ยื่นคำขอปิดใช้งานแล้ว ผู้ดูแลระบบสูงสุดอีกคนต้องอนุมัติ",
+    "enableRequestFiled": "ยื่นคำขอเปิดใช้งานแล้ว ผู้ดูแลระบบสูงสุดอีกคนต้องอนุมัติ",
+    "expiresLabel": "หมดอายุ {{date}}",
+    "loneSuperAdminHint": "คุณเป็นผู้ดูแลระบบสูงสุดที่ใช้งานอยู่เพียงคนเดียว คุณจึงอนุมัติคำขอของตนเองได้ การอนุมัติแต่ละครั้งจะถูกระบุว่าเป็นการอนุมัติด้วยตนเองในบันทึกการตรวจสอบ",
+    "pendingRequestsEmpty": "ไม่มีคำขอที่รอดำเนินการ",
+    "pendingRequestsTitle": "คำขอบัญชีผู้ดูแลระบบที่รอดำเนินการ",
+    "rejectButton": "ปฏิเสธ",
+    "rejectReasonPrompt": "เหตุผลในการปฏิเสธคำขอนี้:",
+    "rejectReasonRequired": "จำเป็นต้องระบุเหตุผลในการปฏิเสธ",
+    "requestActionFailed": "การดำเนินการนั้นล้มเหลว ลองอีกครั้ง",
+    "requestAction_create_admin_account": "สร้างบัญชีผู้ดูแลระบบ",
+    "requestAction_enable_admin_account": "เปิดใช้งานบัญชีผู้ดูแลระบบ",
+    "requestAction_promote_to_admin": "เลื่อนขั้นเป็นผู้ดูแลระบบ",
+    "requestAction_restore_admin_account": "กู้คืนบัญชีผู้ดูแลระบบ",
+    "requestApprovedToast": "อนุมัติคำขอและดำเนินการแล้ว",
+    "requestCancelledToast": "ยกเลิกคำขอแล้ว",
+    "requestPendingBody": "ผู้ดูแลระบบสูงสุดอีกคนต้องอนุมัติคำขอนี้ก่อนที่บัญชีจะถูกสร้าง คุณสามารถติดตามได้ในรายการคำขอที่รอดำเนินการด้านล่าง",
+    "requestPendingTitle": "ยื่นคำขอแล้ว",
+    "requestRejectedToast": "ปฏิเสธคำขอแล้ว",
+    "requestedByLabel": "ร้องขอโดย {{email}}",
+    "stepUpBody": "การเปลี่ยนแปลงบัญชีผู้ดูแลระบบต้องใช้ผู้ดูแลระบบสูงสุดสองคน กรุณากรอกรหัสจากแอปยืนยันตัวตนปัจจุบันของคุณเพื่อยื่นคำขอ",
+    "stepUpCodeLabel": "รหัสจากแอปยืนยันตัวตน",
+    "stepUpFailed": "รหัสนั้นยืนยันไม่สำเร็จ ไม่ได้ยื่นคำขอ",
+    "stepUpTitle": "ยืนยันด้วยรหัสจากแอปยืนยันตัวตนของคุณ",
+    "stepUpVerifyButton": "ยืนยัน"
   },
   "adminSupportAuditLog": {
     "systemFallback": "ระบบ",
@@ -40652,12 +40680,15 @@
       "date": "วันที่",
       "empty": "ไม่พบเหตุการณ์การตรวจสอบ",
       "system": "ระบบ",
-      "title": "บันทึกการตรวจสอบ"
+      "title": "บันทึกการตรวจสอบ",
+      "firstHundred": "กำลังแสดง 100 เหตุการณ์แรก เหตุการณ์ที่เก่ากว่าจะไม่แสดง"
     },
     "backToBusiness": "กลับไปที่ธุรกิจ",
     "common": {
       "records": "{{count}} รายการ",
-      "unknown": "ไม่ทราบ"
+      "unknown": "ไม่ทราบ",
+      "next": "ถัดไป",
+      "previous": "ก่อนหน้า"
     },
     "disputes": {
       "empty": "ไม่พบข้อพิพาท",
@@ -40755,7 +40786,8 @@
       "orders": "คำสั่งซื้อ",
       "overview": "ภาพรวม",
       "payouts": "การจ่ายเงิน",
-      "tickets": "ตั๋วสนับสนุน"
+      "tickets": "ตั๋วสนับสนุน",
+      "restaurants": "ร้านอาหาร"
     },
     "tickets": {
       "created": "สร้างเมื่อ",
@@ -40769,7 +40801,33 @@
       "title": "ตั๋วสนับสนุน",
       "updated": "อัปเดตเมื่อ"
     },
-    "title": "Business 360"
+    "title": "Business 360",
+    "restaurants": {
+      "empty": "ธุรกิจนี้ไม่มีร้านอาหาร",
+      "inStoreOff": "ปิดการสั่งซื้อในร้าน",
+      "inStoreOn": "เปิดการสั่งซื้อในร้าน",
+      "notVerified": "ยังไม่ได้ยืนยัน",
+      "orderingOff": "ปิดคำสั่งซื้อออนไลน์",
+      "orderingOn": "เปิดคำสั่งซื้อออนไลน์",
+      "ordersHeading": "คำสั่งซื้ออาหาร",
+      "ordersTotal": "คำสั่งซื้อทั้งหมด {{count}} รายการ",
+      "payRunLines": "{{count}} รายการ",
+      "payRunsEmpty": "ไม่มีรอบการจ่ายเงินสำหรับร้านอาหารของธุรกิจนี้",
+      "payRunsHeading": "รอบการจ่ายเงิน",
+      "payRunsNote": "รอบการจ่ายเงินด้านล่างแสดงสำหรับทั้งธุรกิจ รอบที่สรุปยอดแล้วคือยอดรวมที่คำนวณไว้ ไม่ได้หมายความว่าพนักงานได้รับเงินแล้ว",
+      "payRunsShowing": "กำลังแสดง {{from}}–{{to}} จาก {{total}}",
+      "payRunsTitle": "รอบการจ่ายเงิน",
+      "subtitle": "คำสั่งซื้ออาหาร เคสสนับสนุน กระเป๋าเงินของลูกค้า และรอบการจ่ายเงินสำหรับร้านอาหารของธุรกิจนี้",
+      "supportCounts": "เคสทั้งหมด {{cases}}, เปิดอยู่ {{open}}, ยกระดับแล้ว {{escalated}}",
+      "supportHeading": "เคสสนับสนุน (30 วัน)",
+      "supportNone": "ไม่มีเคสสนับสนุนใน 30 วันที่ผ่านมา",
+      "title": "ร้านอาหาร",
+      "unnamed": "ร้านอาหารไม่มีชื่อ",
+      "verified": "ยืนยันแล้ว",
+      "walletCount": "กระเป๋าเงิน {{count}} ใบ",
+      "walletsEmpty": "ไม่มีกระเป๋าเงินของลูกค้า",
+      "walletsHeading": "กระเป๋าเงินของลูกค้า"
+    }
   },
   "adminCustomer360": {
     "audit": {

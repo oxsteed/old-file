@@ -40058,7 +40058,35 @@
     "disableButton": "Desativar",
     "enableButton": "Ativar",
     "forceLogoutButton": "Forçar logout",
-    "forceLogoutReason": "Logout forçado pelo superadministrador"
+    "forceLogoutReason": "Logout forçado pelo superadministrador",
+    "allowlistButton": "Lista de permissões",
+    "allowlistTitle": "Lista de permissões de sessão para {{name}}",
+    "approveButton": "Aprovar",
+    "disableRequestFiled": "Solicitação de desativação registrada. Um segundo superadministrador precisa aprová-la.",
+    "enableRequestFiled": "Solicitação de ativação registrada. Um segundo superadministrador precisa aprová-la.",
+    "expiresLabel": "Expira em {{date}}",
+    "loneSuperAdminHint": "Você é o único superadministrador ativo, portanto pode aprovar suas próprias solicitações. Cada aprovação é marcada como autoaprovada no registro de auditoria.",
+    "pendingRequestsEmpty": "Nenhuma solicitação pendente.",
+    "pendingRequestsTitle": "Solicitações pendentes de contas de administrador",
+    "rejectButton": "Rejeitar",
+    "rejectReasonPrompt": "Motivo para rejeitar esta solicitação:",
+    "rejectReasonRequired": "É obrigatório informar um motivo para a rejeição.",
+    "requestActionFailed": "Essa ação falhou. Tente novamente.",
+    "requestAction_create_admin_account": "Criar conta de administrador",
+    "requestAction_enable_admin_account": "Ativar conta de administrador",
+    "requestAction_promote_to_admin": "Promover a administrador",
+    "requestAction_restore_admin_account": "Restaurar conta de administrador",
+    "requestApprovedToast": "Solicitação aprovada e executada.",
+    "requestCancelledToast": "Solicitação cancelada.",
+    "requestPendingBody": "Um segundo superadministrador precisa aprovar esta solicitação antes que a conta seja criada. Você pode acompanhá-la na lista de solicitações pendentes abaixo.",
+    "requestPendingTitle": "Solicitação registrada",
+    "requestRejectedToast": "Solicitação rejeitada.",
+    "requestedByLabel": "Solicitado por {{email}}",
+    "stepUpBody": "Alterações em contas de administrador exigem dois superadministradores. Digite seu código atual do autenticador para registrar esta solicitação.",
+    "stepUpCodeLabel": "Código do autenticador",
+    "stepUpFailed": "Esse código não foi verificado. A solicitação não foi registrada.",
+    "stepUpTitle": "Confirme com seu código do autenticador",
+    "stepUpVerifyButton": "Verificar"
   },
   "adminSupportAuditLog": {
     "systemFallback": "Sistema",
@@ -40632,12 +40660,15 @@
       "date": "Data",
       "empty": "Nenhum evento de auditoria encontrado.",
       "system": "Sistema",
-      "title": "Trilha de auditoria"
+      "title": "Trilha de auditoria",
+      "firstHundred": "Mostrando os primeiros 100 eventos. Eventos mais antigos não são exibidos."
     },
     "backToBusiness": "Voltar ao negócio",
     "common": {
       "records": "{{count}} registros",
-      "unknown": "Desconhecido"
+      "unknown": "Desconhecido",
+      "next": "Próximo",
+      "previous": "Anterior"
     },
     "disputes": {
       "empty": "Nenhuma disputa encontrada.",
@@ -40735,7 +40766,8 @@
       "orders": "Pedidos",
       "overview": "Visão geral",
       "payouts": "Pagamentos",
-      "tickets": "Tickets de suporte"
+      "tickets": "Tickets de suporte",
+      "restaurants": "Restaurantes"
     },
     "tickets": {
       "created": "Criado",
@@ -40749,7 +40781,33 @@
       "title": "Tickets de suporte",
       "updated": "Atualizado"
     },
-    "title": "Business 360"
+    "title": "Business 360",
+    "restaurants": {
+      "empty": "Esta empresa não tem restaurantes.",
+      "inStoreOff": "Pedidos na loja desativados",
+      "inStoreOn": "Pedidos na loja ativados",
+      "notVerified": "Não verificado",
+      "orderingOff": "Pedidos online desativados",
+      "orderingOn": "Pedidos online ativados",
+      "ordersHeading": "Pedidos de comida",
+      "ordersTotal": "{{count}} pedidos no total",
+      "payRunLines": "{{count}} linhas",
+      "payRunsEmpty": "Nenhuma folha de pagamento para os restaurantes desta empresa.",
+      "payRunsHeading": "Folhas de pagamento",
+      "payRunsNote": "As folhas de pagamento estão listadas abaixo para toda a empresa. Uma folha finalizada é um total calculado; isso não significa que a equipe foi paga.",
+      "payRunsShowing": "Mostrando {{from}}–{{to}} de {{total}}",
+      "payRunsTitle": "Folhas de pagamento",
+      "subtitle": "Pedidos de comida, casos de suporte, carteiras de clientes e folhas de pagamento dos restaurantes desta empresa.",
+      "supportCounts": "{{cases}} casos, {{open}} abertos, {{escalated}} escalados",
+      "supportHeading": "Casos de suporte (30 dias)",
+      "supportNone": "Nenhum caso de suporte nos últimos 30 dias.",
+      "title": "Restaurantes",
+      "unnamed": "Restaurante sem nome",
+      "verified": "Verificado",
+      "walletCount": "{{count}} carteiras",
+      "walletsEmpty": "Nenhuma carteira de cliente.",
+      "walletsHeading": "Carteiras de clientes"
+    }
   },
   "adminCustomer360": {
     "audit": {

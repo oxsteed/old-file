@@ -40058,7 +40058,35 @@
     "disableButton": "禁用",
     "enableButton": "启用",
     "forceLogoutButton": "强制登出",
-    "forceLogoutReason": "超级管理员强制登出"
+    "forceLogoutReason": "超级管理员强制登出",
+    "allowlistButton": "白名单",
+    "allowlistTitle": "{{name}} 的会话白名单",
+    "approveButton": "批准",
+    "disableRequestFiled": "禁用请求已提交。必须由第二位超级管理员批准。",
+    "enableRequestFiled": "启用请求已提交。必须由第二位超级管理员批准。",
+    "expiresLabel": "{{date}} 过期",
+    "loneSuperAdminHint": "您是唯一活跃的超级管理员，因此可以批准自己的请求。每次批准都会在审计日志中标记为自我批准。",
+    "pendingRequestsEmpty": "暂无待处理请求。",
+    "pendingRequestsTitle": "待处理的管理员账户请求",
+    "rejectButton": "拒绝",
+    "rejectReasonPrompt": "拒绝此请求的原因：",
+    "rejectReasonRequired": "必须填写拒绝原因。",
+    "requestActionFailed": "该操作失败。请重试。",
+    "requestAction_create_admin_account": "创建管理员账户",
+    "requestAction_enable_admin_account": "启用管理员账户",
+    "requestAction_promote_to_admin": "提升为管理员",
+    "requestAction_restore_admin_account": "恢复管理员账户",
+    "requestApprovedToast": "请求已批准并执行。",
+    "requestCancelledToast": "请求已取消。",
+    "requestPendingBody": "在创建账户之前，必须由第二位超级管理员批准此请求。您可以在下方的待处理请求列表中跟踪它。",
+    "requestPendingTitle": "请求已提交",
+    "requestRejectedToast": "请求已拒绝。",
+    "requestedByLabel": "由 {{email}} 请求",
+    "stepUpBody": "管理员账户变更需要两位超级管理员。请输入您当前的身份验证器代码以提交此请求。",
+    "stepUpCodeLabel": "身份验证器代码",
+    "stepUpFailed": "该代码验证未通过。请求未提交。",
+    "stepUpTitle": "使用您的身份验证器代码确认",
+    "stepUpVerifyButton": "验证"
   },
   "adminSupportAuditLog": {
     "systemFallback": "系统",
@@ -40632,12 +40660,15 @@
       "date": "日期",
       "empty": "未找到审计事件。",
       "system": "系统",
-      "title": "审计追踪"
+      "title": "审计追踪",
+      "firstHundred": "显示前 100 条事件。较早的事件不显示。"
     },
     "backToBusiness": "返回商家",
     "common": {
       "records": "{{count}} 条记录",
-      "unknown": "未知"
+      "unknown": "未知",
+      "next": "下一页",
+      "previous": "上一页"
     },
     "disputes": {
       "empty": "未找到争议。",
@@ -40735,7 +40766,8 @@
       "orders": "订单",
       "overview": "概览",
       "payouts": "打款",
-      "tickets": "客服工单"
+      "tickets": "客服工单",
+      "restaurants": "餐厅"
     },
     "tickets": {
       "created": "创建时间",
@@ -40749,7 +40781,33 @@
       "title": "客服工单",
       "updated": "更新时间"
     },
-    "title": "商家 360"
+    "title": "商家 360",
+    "restaurants": {
+      "empty": "该商家暂无餐厅。",
+      "inStoreOff": "店内点餐已关闭",
+      "inStoreOn": "店内点餐已开启",
+      "notVerified": "未验证",
+      "orderingOff": "在线点餐已关闭",
+      "orderingOn": "在线点餐已开启",
+      "ordersHeading": "餐饮订单",
+      "ordersTotal": "共 {{count}} 笔订单",
+      "payRunLines": "{{count}} 条明细",
+      "payRunsEmpty": "该商家的餐厅暂无发薪批次。",
+      "payRunsHeading": "发薪批次",
+      "payRunsNote": "下方列出整个商家的发薪批次。已定稿的批次是计算出的总额；这并不意味着员工已收到工资。",
+      "payRunsShowing": "显示第 {{from}}–{{to}} 条，共 {{total}} 条",
+      "payRunsTitle": "发薪批次",
+      "subtitle": "该商家旗下餐厅的餐饮订单、支持案例、客户钱包和发薪批次。",
+      "supportCounts": "{{cases}} 个案例，{{open}} 个未关闭，{{escalated}} 个已升级",
+      "supportHeading": "支持案例（30 天）",
+      "supportNone": "过去 30 天内暂无支持案例。",
+      "title": "餐厅",
+      "unnamed": "未命名餐厅",
+      "verified": "已验证",
+      "walletCount": "{{count}} 个钱包",
+      "walletsEmpty": "暂无客户钱包。",
+      "walletsHeading": "客户钱包"
+    }
   },
   "adminCustomer360": {
     "audit": {

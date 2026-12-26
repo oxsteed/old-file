@@ -40078,7 +40078,35 @@
     "disableButton": "Devre Dışı Bırak",
     "enableButton": "Etkinleştir",
     "forceLogoutButton": "Oturumu Kapatmaya Zorla",
-    "forceLogoutReason": "Süper yönetici tarafından oturum kapatmaya zorlandı"
+    "forceLogoutReason": "Süper yönetici tarafından oturum kapatmaya zorlandı",
+    "allowlistButton": "İzin listesi",
+    "allowlistTitle": "{{name}} için oturum izin listesi",
+    "requestPendingTitle": "Talep iletildi",
+    "requestPendingBody": "Hesap oluşturulmadan önce ikinci bir süper yöneticinin bu talebi onaylaması gerekir. Talebi aşağıdaki bekleyen talepler listesinden takip edebilirsiniz.",
+    "stepUpTitle": "Kimlik doğrulayıcı kodunuzla onaylayın",
+    "stepUpBody": "Yönetici hesabı değişiklikleri iki süper yönetici gerektirir. Bu talebi iletmek için mevcut kimlik doğrulayıcı kodunuzu girin.",
+    "stepUpCodeLabel": "Kimlik doğrulayıcı kodu",
+    "stepUpVerifyButton": "Doğrula",
+    "stepUpFailed": "Bu kod doğrulanmadı. Talep iletilmedi.",
+    "enableRequestFiled": "Etkinleştirme talebi iletildi. İkinci bir süper yöneticinin onaylaması gerekir.",
+    "disableRequestFiled": "Devre dışı bırakma talebi iletildi. İkinci bir süper yöneticinin onaylaması gerekir.",
+    "pendingRequestsTitle": "Bekleyen yönetici hesabı talepleri",
+    "pendingRequestsEmpty": "Bekleyen talep yok.",
+    "loneSuperAdminHint": "Tek aktif süper yönetici sizsiniz, bu nedenle kendi taleplerinizi onaylayabilirsiniz. Her onay, denetim kaydında kendi kendine onaylanmış olarak işaretlenir.",
+    "requestedByLabel": "{{email}} tarafından talep edildi",
+    "expiresLabel": "Son geçerlilik: {{date}}",
+    "approveButton": "Onayla",
+    "rejectButton": "Reddet",
+    "rejectReasonPrompt": "Bu talebi reddetme nedeni:",
+    "rejectReasonRequired": "Reddetme nedeni zorunludur.",
+    "requestApprovedToast": "Talep onaylandı ve uygulandı.",
+    "requestRejectedToast": "Talep reddedildi.",
+    "requestCancelledToast": "Talep iptal edildi.",
+    "requestActionFailed": "Bu işlem başarısız oldu. Tekrar deneyin.",
+    "requestAction_create_admin_account": "Yönetici hesabı oluştur",
+    "requestAction_enable_admin_account": "Yönetici hesabını etkinleştir",
+    "requestAction_restore_admin_account": "Yönetici hesabını geri yükle",
+    "requestAction_promote_to_admin": "Yöneticiye yükselt"
   },
   "adminSupportAuditLog": {
     "systemFallback": "Sistem",
@@ -40652,12 +40680,15 @@
       "date": "Tarih",
       "empty": "Denetim olayı bulunamadı.",
       "system": "Sistem",
-      "title": "Denetim kaydı"
+      "title": "Denetim kaydı",
+      "firstHundred": "İlk 100 olay gösteriliyor. Daha eski olaylar gösterilmez."
     },
     "backToBusiness": "İşletmeye geri dönün",
     "common": {
       "records": "{{count}} kayıt",
-      "unknown": "Bilinmiyor"
+      "unknown": "Bilinmiyor",
+      "previous": "Önceki",
+      "next": "Sonraki"
     },
     "disputes": {
       "empty": "Anlaşmazlık bulunamadı.",
@@ -40755,7 +40786,8 @@
       "orders": "Siparişler",
       "overview": "Genel Bakış",
       "payouts": "Ödemeler",
-      "tickets": "Destek talepleri"
+      "tickets": "Destek talepleri",
+      "restaurants": "Restoranlar"
     },
     "tickets": {
       "created": "Oluşturuldu",
@@ -40769,7 +40801,33 @@
       "title": "Destek talepleri",
       "updated": "Güncellendi"
     },
-    "title": "İşletme 360"
+    "title": "İşletme 360",
+    "restaurants": {
+      "title": "Restoranlar",
+      "subtitle": "Bu işletmenin restoranlarına ait yemek siparişleri, destek vakaları, müşteri cüzdanları ve bordro çalıştırmaları.",
+      "empty": "Bu işletmenin restoranı yok.",
+      "unnamed": "Adsız restoran",
+      "orderingOn": "Çevrimiçi sipariş açık",
+      "orderingOff": "Çevrimiçi sipariş kapalı",
+      "inStoreOn": "Mağaza içi sipariş açık",
+      "inStoreOff": "Mağaza içi sipariş kapalı",
+      "verified": "Doğrulandı",
+      "notVerified": "Doğrulanmadı",
+      "ordersHeading": "Yemek siparişleri",
+      "ordersTotal": "Toplam {{count}} sipariş",
+      "supportHeading": "Destek vakaları (30 gün)",
+      "supportCounts": "{{cases}} vaka, {{open}} açık, {{escalated}} yükseltilmiş",
+      "supportNone": "Son 30 günde destek vakası yok.",
+      "walletsHeading": "Müşteri cüzdanları",
+      "walletsEmpty": "Müşteri cüzdanı yok.",
+      "walletCount": "{{count}} cüzdan",
+      "payRunsHeading": "Bordro çalıştırmaları",
+      "payRunsNote": "Bordro çalıştırmaları aşağıda işletmenin tamamı için listelenir. Kesinleşmiş bir çalıştırma hesaplanmış bir toplamdır; personelin ödeme aldığı anlamına gelmez.",
+      "payRunsTitle": "Bordro çalıştırmaları",
+      "payRunsEmpty": "Bu işletmenin restoranları için bordro çalıştırması yok.",
+      "payRunLines": "{{count}} satır",
+      "payRunsShowing": "{{total}} kayıttan {{from}}–{{to}} gösteriliyor"
+    }
   },
   "adminCustomer360": {
     "audit": {
