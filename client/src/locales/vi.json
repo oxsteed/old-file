@@ -43799,7 +43799,11 @@
     "thPriority": "Ưu tiên",
     "thScope": "Phạm vi",
     "thScopeId": "ID phạm vi",
-    "title": "Quy tắc định giá và phí"
+    "title": "Quy tắc định giá và phí",
+    "fixedUsdCents": "Số tiền cố định (xu USD)",
+    "maxUsd": "Tối đa (USD)",
+    "fixedUsd": "Cố định (USD)",
+    "invalidAmounts": "Nhập tỷ lệ thập phân không âm (tối đa bốn chữ số thập phân) hoặc số xu USD nguyên trong phạm vi."
   },
   "adminSuppliers": {
     "actionFailed": "Hành động thất bại",
@@ -45050,7 +45054,11 @@
     "qtyHeader": "SL",
     "priceHeader": "Giá",
     "refundUnavailable": "Không thể hoàn tiền",
-    "refundUnavailableHint": "Đơn hàng này hiện không ở trạng thái thanh toán có thể hoàn tiền."
+    "refundUnavailableHint": "Đơn hàng này hiện không ở trạng thái thanh toán có thể hoàn tiền.",
+    "refundAmountInvalid": "Nhập số tiền nguyên từ 1 đến {{max}} đơn vị nhỏ nhất.",
+    "refundFullPlaceholder": "Để trống để hoàn tiền toàn bộ",
+    "refundMinorUnits": "(đơn vị nhỏ nhất, không bắt buộc)",
+    "refundAmount": "Số tiền hoàn một phần"
   },
   "media": {
     "moderation": {

@@ -43798,7 +43798,11 @@
     "thPriority": "優先度",
     "thScope": "適用範囲",
     "thScopeId": "スコープID",
-    "title": "価格と手数料ルール"
+    "title": "価格と手数料ルール",
+    "fixedUsdCents": "固定金額（USDセント）",
+    "maxUsd": "上限（USD）",
+    "fixedUsd": "固定（USD）",
+    "invalidAmounts": "0以上の小数レート（小数点以下最大4桁）か、範囲内のUSDセントの整数を入力してください。"
   },
   "adminSuppliers": {
     "actionFailed": "アクションに失敗しました",
@@ -45049,7 +45053,11 @@
     "qtyHeader": "数量",
     "priceHeader": "価格",
     "refundUnavailable": "返金不可",
-    "refundUnavailableHint": "この注文は現在、返金可能な支払い状態ではありません。"
+    "refundUnavailableHint": "この注文は現在、返金可能な支払い状態ではありません。",
+    "refundAmountInvalid": "1以上{{max}}以下の整数（最小単位）を入力してください。",
+    "refundFullPlaceholder": "全額返金の場合は空欄のままにしてください",
+    "refundMinorUnits": "（最小単位、任意）",
+    "refundAmount": "一部返金額"
   },
   "media": {
     "moderation": {

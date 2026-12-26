@@ -43799,7 +43799,11 @@
     "thPriority": "प्राथमिकता",
     "thScope": "दायरा",
     "thScopeId": "दायरा आईडी",
-    "title": "मूल्य निर्धारण और शुल्क नियम"
+    "title": "मूल्य निर्धारण और शुल्क नियम",
+    "fixedUsdCents": "निश्चित राशि (USD सेंट)",
+    "maxUsd": "अधिकतम (USD)",
+    "fixedUsd": "निश्चित (USD)",
+    "invalidAmounts": "गैर-ऋणात्मक दशमलव दर (चार दशमलव स्थानों तक) या सीमा के भीतर पूर्ण USD सेंट दर्ज करें।"
   },
   "adminSuppliers": {
     "actionFailed": "कार्रवाई विफल रही",
@@ -45050,7 +45054,11 @@
     "qtyHeader": "मात्रा",
     "priceHeader": "मूल्य",
     "refundUnavailable": "रिफंड अनुपलब्ध",
-    "refundUnavailableHint": "यह ऑर्डर वर्तमान में रिफंड योग्य भुगतान स्थिति में नहीं है।"
+    "refundUnavailableHint": "यह ऑर्डर वर्तमान में रिफंड योग्य भुगतान स्थिति में नहीं है।",
+    "refundAmountInvalid": "1 और {{max}} छोटी इकाइयों के बीच पूर्ण-संख्या राशि दर्ज करें।",
+    "refundFullPlaceholder": "पूर्ण रिफ़ंड के लिए खाली छोड़ें",
+    "refundMinorUnits": "(छोटी इकाइयाँ, वैकल्पिक)",
+    "refundAmount": "आंशिक रिफ़ंड राशि"
   },
   "media": {
     "moderation": {

@@ -43818,7 +43818,11 @@
     "thPriority": "Priorität",
     "thScope": "Geltungsbereich",
     "thScopeId": "Geltungsbereichs-ID",
-    "title": "Preis- und Gebührenregeln"
+    "title": "Preis- und Gebührenregeln",
+    "fixedUsdCents": "Festbetrag (USD-Cent)",
+    "maxUsd": "Maximum (USD)",
+    "fixedUsd": "Fest (USD)",
+    "invalidAmounts": "Geben Sie einen nicht negativen Dezimalsatz (bis zu vier Dezimalstellen) oder ganze USD-Cent innerhalb des gültigen Bereichs ein."
   },
   "adminSuppliers": {
     "actionFailed": "Aktion fehlgeschlagen",
@@ -45069,7 +45073,11 @@
     "qtyHeader": "Menge",
     "priceHeader": "Preis",
     "refundUnavailable": "Rückerstattung nicht verfügbar",
-    "refundUnavailableHint": "Diese Bestellung befindet sich derzeit nicht in einem erstattungsfähigen Zahlungsstatus."
+    "refundUnavailableHint": "Diese Bestellung befindet sich derzeit nicht in einem erstattungsfähigen Zahlungsstatus.",
+    "refundAmountInvalid": "Geben Sie einen ganzzahligen Betrag zwischen 1 und {{max}} kleinsten Einheiten ein.",
+    "refundFullPlaceholder": "Für vollständige Rückerstattung leer lassen",
+    "refundMinorUnits": "(kleinste Einheiten, optional)",
+    "refundAmount": "Teilrückerstattungsbetrag"
   },
   "media": {
     "moderation": {

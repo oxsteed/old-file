@@ -43819,7 +43819,11 @@
     "thPriority": "Prioritas",
     "thScope": "Cakupan",
     "thScopeId": "ID Cakupan",
-    "title": "Aturan Harga & Biaya"
+    "title": "Aturan Harga & Biaya",
+    "fixedUsdCents": "Jumlah tetap (sen USD)",
+    "maxUsd": "Maksimum (USD)",
+    "fixedUsd": "Tetap (USD)",
+    "invalidAmounts": "Masukkan tarif desimal nonnegatif (hingga empat tempat desimal) atau sen USD bulat dalam rentang yang berlaku."
   },
   "adminSuppliers": {
     "actionFailed": "Tindakan gagal",
@@ -45070,7 +45074,11 @@
     "qtyHeader": "Jumlah",
     "priceHeader": "Harga",
     "refundUnavailable": "Pengembalian dana tidak tersedia",
-    "refundUnavailableHint": "Pesanan ini saat ini tidak dalam status pembayaran yang dapat dikembalikan."
+    "refundUnavailableHint": "Pesanan ini saat ini tidak dalam status pembayaran yang dapat dikembalikan.",
+    "refundAmountInvalid": "Masukkan jumlah bilangan bulat antara 1 dan {{max}} unit minor.",
+    "refundFullPlaceholder": "Biarkan kosong untuk pengembalian dana penuh",
+    "refundMinorUnits": "(unit minor, opsional)",
+    "refundAmount": "Jumlah pengembalian dana sebagian"
   },
   "media": {
     "moderation": {

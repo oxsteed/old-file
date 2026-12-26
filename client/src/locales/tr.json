@@ -43819,7 +43819,11 @@
     "thPriority": "Öncelik",
     "thScope": "Kapsam",
     "thScopeId": "Kapsam Kimliği",
-    "title": "Fiyatlandırma ve Ücret Kuralları"
+    "title": "Fiyatlandırma ve Ücret Kuralları",
+    "fixedUsdCents": "Sabit Tutar (USD sent)",
+    "maxUsd": "Maksimum (USD)",
+    "fixedUsd": "Sabit (USD)",
+    "invalidAmounts": "Negatif olmayan bir ondalık oran (en fazla dört ondalık basamak) veya aralık dahilinde tam USD sent girin."
   },
   "adminSuppliers": {
     "actionFailed": "İşlem başarısız oldu",
@@ -45070,7 +45074,11 @@
     "qtyHeader": "Adet",
     "priceHeader": "Fiyat",
     "refundUnavailable": "İade yapılamıyor",
-    "refundUnavailableHint": "Bu sipariş şu anda iade edilebilir bir ödeme durumunda değil."
+    "refundUnavailableHint": "Bu sipariş şu anda iade edilebilir bir ödeme durumunda değil.",
+    "refundAmountInvalid": "1 ile {{max}} küçük birim arasında tam sayı bir tutar girin.",
+    "refundFullPlaceholder": "Tam iade için boş bırakın",
+    "refundMinorUnits": "(küçük birimler, isteğe bağlı)",
+    "refundAmount": "Kısmi iade tutarı"
   },
   "media": {
     "moderation": {

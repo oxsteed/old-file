@@ -43819,7 +43819,11 @@
     "thPriority": "অগ্রাধিকার",
     "thScope": "ব্যাপ্তি",
     "thScopeId": "স্কোপ আইডি",
-    "title": "মূল্য এবং ফি নিয়ম"
+    "title": "মূল্য এবং ফি নিয়ম",
+    "fixedUsdCents": "নির্দিষ্ট পরিমাণ (USD সেন্ট)",
+    "maxUsd": "সর্বোচ্চ (USD)",
+    "fixedUsd": "স্থির (USD)",
+    "invalidAmounts": "সীমার মধ্যে একটি অঋণাত্মক দশমিক হার (সর্বোচ্চ চার দশমিক স্থান পর্যন্ত) বা পূর্ণ USD সেন্ট লিখুন।"
   },
   "adminSuppliers": {
     "actionFailed": "অ্যাকশন ব্যর্থ হয়েছে",
@@ -45070,7 +45074,11 @@
     "qtyHeader": "পরিমাণ",
     "priceHeader": "মূল্য",
     "refundUnavailable": "রিফান্ড অনুপলব্ধ",
-    "refundUnavailableHint": "এই অর্ডার বর্তমানে রিফান্ডযোগ্য অর্থপ্রদান অবস্থায় নেই।"
+    "refundUnavailableHint": "এই অর্ডার বর্তমানে রিফান্ডযোগ্য অর্থপ্রদান অবস্থায় নেই।",
+    "refundAmountInvalid": "1 থেকে {{max}} মাইনর ইউনিটের মধ্যে একটি পূর্ণসংখ্যার পরিমাণ লিখুন।",
+    "refundFullPlaceholder": "সম্পূর্ণ রিফান্ডের জন্য ফাঁকা রাখুন",
+    "refundMinorUnits": "(মাইনর ইউনিট, ঐচ্ছিক)",
+    "refundAmount": "আংশিক রিফান্ডের পরিমাণ"
   },
   "media": {
     "moderation": {

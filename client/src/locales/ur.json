@@ -43798,7 +43798,11 @@
     "thPriority": "ترجیح",
     "thScope": "دائرہ",
     "thScopeId": "دائرہ ID",
-    "title": "قیمت اور فیس رولز"
+    "title": "قیمت اور فیس رولز",
+    "fixedUsdCents": "مقررہ رقم (USD سینٹ)",
+    "maxUsd": "زیادہ سے زیادہ (USD)",
+    "fixedUsd": "مقررہ (USD)",
+    "invalidAmounts": "غیر منفی اعشاریہ شرح (چار اعشاریہ مقامات تک) یا مقررہ حد کے اندر مکمل USD سینٹ درج کریں۔"
   },
   "adminSuppliers": {
     "actionFailed": "عمل ناکام ہو گیا",
@@ -45049,7 +45053,11 @@
     "qtyHeader": "مقدار",
     "priceHeader": "قیمت",
     "refundUnavailable": "رقم کی واپسی دستیاب نہیں",
-    "refundUnavailableHint": "یہ آرڈر فی الحال قابل واپسی ادائیگی کی حالت میں نہیں ہے۔"
+    "refundUnavailableHint": "یہ آرڈر فی الحال قابل واپسی ادائیگی کی حالت میں نہیں ہے۔",
+    "refundAmountInvalid": "1 اور {{max}} چھوٹی اکائیوں کے درمیان مکمل عددی رقم درج کریں۔",
+    "refundFullPlaceholder": "مکمل رقم واپسی کے لیے خالی چھوڑ دیں",
+    "refundMinorUnits": "(چھوٹی اکائیاں، اختیاری)",
+    "refundAmount": "جزوی رقم واپسی کی رقم"
   },
   "media": {
     "moderation": {

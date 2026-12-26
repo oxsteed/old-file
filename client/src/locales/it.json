@@ -43799,7 +43799,11 @@
     "thPriority": "Priorità",
     "thScope": "Ambito",
     "thScopeId": "ID dell'ambito",
-    "title": "Regole su prezzi e commissioni"
+    "title": "Regole su prezzi e commissioni",
+    "fixedUsdCents": "Importo fisso (centesimi USD)",
+    "maxUsd": "Massimo (USD)",
+    "fixedUsd": "Fisso (USD)",
+    "invalidAmounts": "Inserisci un tasso decimale non negativo (fino a quattro cifre decimali) oppure centesimi USD interi entro l'intervallo."
   },
   "adminSuppliers": {
     "actionFailed": "Azione fallita",
@@ -45050,7 +45054,11 @@
     "qtyHeader": "Qtà",
     "priceHeader": "Prezzo",
     "refundUnavailable": "Rimborso non disponibile",
-    "refundUnavailableHint": "Questo ordine non è attualmente in uno stato di pagamento rimborsabile."
+    "refundUnavailableHint": "Questo ordine non è attualmente in uno stato di pagamento rimborsabile.",
+    "refundAmountInvalid": "Inserisci un importo intero compreso tra 1 e {{max}} unità minori.",
+    "refundFullPlaceholder": "Lascia vuoto per il rimborso completo",
+    "refundMinorUnits": "(unità minori, facoltativo)",
+    "refundAmount": "Importo del rimborso parziale"
   },
   "media": {
     "moderation": {

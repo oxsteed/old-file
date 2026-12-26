@@ -43799,7 +43799,11 @@
     "thPriority": "우선순위",
     "thScope": "범위",
     "thScopeId": "범위 ID",
-    "title": "가격 및 수수료 규칙"
+    "title": "가격 및 수수료 규칙",
+    "fixedUsdCents": "고정 금액 (USD 센트)",
+    "maxUsd": "최대 (USD)",
+    "fixedUsd": "고정 (USD)",
+    "invalidAmounts": "0 이상의 소수 요율(소수점 이하 최대 네 자리) 또는 범위 내의 USD 센트 정수 금액을 입력하세요."
   },
   "adminSuppliers": {
     "actionFailed": "작업 실패",
@@ -45050,7 +45054,11 @@
     "qtyHeader": "수량",
     "priceHeader": "가격",
     "refundUnavailable": "환불 불가",
-    "refundUnavailableHint": "이 주문은 현재 환불 가능한 결제 상태가 아닙니다."
+    "refundUnavailableHint": "이 주문은 현재 환불 가능한 결제 상태가 아닙니다.",
+    "refundAmountInvalid": "1 이상 {{max}} 이하의 최소 단위 정수 금액을 입력하세요.",
+    "refundFullPlaceholder": "전액 환불 시 비워 두세요",
+    "refundMinorUnits": "(최소 단위, 선택 사항)",
+    "refundAmount": "부분 환불 금액"
   },
   "media": {
     "moderation": {

@@ -43799,7 +43799,11 @@
     "thPriority": "Prioridade",
     "thScope": "Escopo",
     "thScopeId": "ID do escopo",
-    "title": "Regras de preços e taxas"
+    "title": "Regras de preços e taxas",
+    "fixedUsdCents": "Valor fixo (centavos de USD)",
+    "maxUsd": "Máximo (USD)",
+    "fixedUsd": "Fixo (USD)",
+    "invalidAmounts": "Insira uma taxa decimal não negativa (até quatro casas decimais) ou centavos de USD inteiros dentro do intervalo."
   },
   "adminSuppliers": {
     "actionFailed": "A ação falhou",
@@ -45050,7 +45054,11 @@
     "qtyHeader": "Qtd",
     "priceHeader": "Preço",
     "refundUnavailable": "Reembolso indisponível",
-    "refundUnavailableHint": "Este pedido não está atualmente em um estado de pagamento reembolsável."
+    "refundUnavailableHint": "Este pedido não está atualmente em um estado de pagamento reembolsável.",
+    "refundAmountInvalid": "Insira um valor inteiro entre 1 e {{max}} unidades menores.",
+    "refundFullPlaceholder": "Deixe em branco para reembolso total",
+    "refundMinorUnits": "(unidades menores, opcional)",
+    "refundAmount": "Valor do reembolso parcial"
   },
   "media": {
     "moderation": {

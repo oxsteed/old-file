@@ -43799,7 +43799,11 @@
     "thPriority": "优先级",
     "thScope": "范围",
     "thScopeId": "范围ID",
-    "title": "定价与费用规则"
+    "title": "定价与费用规则",
+    "fixedUsdCents": "固定金额（USD 美分）",
+    "maxUsd": "最大值（USD）",
+    "fixedUsd": "固定（USD）",
+    "invalidAmounts": "请输入非负小数费率（最多四位小数）或范围内的整数 USD 美分金额。"
   },
   "adminSuppliers": {
     "actionFailed": "操作失败",
@@ -45050,7 +45054,11 @@
     "qtyHeader": "数量",
     "priceHeader": "价格",
     "refundUnavailable": "无法退款",
-    "refundUnavailableHint": "该订单目前不处于可退款付款状态。"
+    "refundUnavailableHint": "该订单目前不处于可退款付款状态。",
+    "refundAmountInvalid": "请输入介于 1 和 {{max}} 个最小货币单位之间的整数金额。",
+    "refundFullPlaceholder": "留空表示全额退款",
+    "refundMinorUnits": "（最小货币单位，可选）",
+    "refundAmount": "部分退款金额"
   },
   "media": {
     "moderation": {

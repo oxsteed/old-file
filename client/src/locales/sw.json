@@ -43617,7 +43617,11 @@
     "thPriority": "Kipaumbele",
     "thScope": "Wigo",
     "thScopeId": "Kitambulisho cha Wigo",
-    "title": "Sheria za Bei na Ada"
+    "title": "Sheria za Bei na Ada",
+    "fixedUsdCents": "Kiasi Kisichobadilika (senti za USD)",
+    "maxUsd": "Kiwango cha juu (USD)",
+    "fixedUsd": "Kisichobadilika (USD)",
+    "invalidAmounts": "Ingiza kiwango cha desimali kisicho hasi (hadi nafasi nne za desimali) au senti kamili za USD ndani ya kiwango."
   },
   "adminSuppliers": {
     "actionFailed": "Kitendo kimeshindwa",
@@ -44868,7 +44872,11 @@
     "qtyHeader": "Kiasi",
     "priceHeader": "Bei",
     "refundUnavailable": "Urejeshaji wa pesa haupatikani",
-    "refundUnavailableHint": "Agizo hili kwa sasa haliko katika hali ya kurejesha pesa."
+    "refundUnavailableHint": "Agizo hili kwa sasa haliko katika hali ya kurejesha pesa.",
+    "refundAmountInvalid": "Ingiza kiasi cha nambari kamili kati ya 1 na vitengo vidogo {{max}}.",
+    "refundFullPlaceholder": "Acha tupu kwa urejeshaji kamili wa pesa",
+    "refundMinorUnits": "(vitengo vidogo, si lazima)",
+    "refundAmount": "Kiasi cha urejeshaji wa sehemu"
   },
   "media": {
     "landing": {
