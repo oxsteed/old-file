@@ -76,9 +76,12 @@ test('every two-admin action the UI requests has a registered oversight executor
   walk(path.join(serverRoot, 'services'));
   const requested = new Set();
   for (const rel of adminFiles) {
-    for (const [, type] of readClient(rel).matchAll(/requestOversight\(\s*'(credit_[a-z_]+)'/g)) requested.add(type);
+    for (const [, type] of readClient(rel).matchAll(/(?:requestOversight|queue|step)\(\s*'(credit_[a-z_]+)'/g)) requested.add(type);
   }
-  for (const [, type] of readClient(`${licenceDir}/oversightTemplates.js`).matchAll(/'(credit_[a-z_]+)'/g)) requested.add(type);
+  for (const [, quoted, unquoted] of readClient(`${licenceDir}/oversightTemplates.js`).matchAll(/(?:'(credit_[a-z_]+)'|^\s*(credit_[a-z_]+)\s*:)/gm)) requested.add(quoted || unquoted);
+  const wind = readClient(`${licenceDir}/WindDownSection.jsx`);
+  assert.match(wind, /requestOversight\(type,payload,keys\.current\.get/);
+  assert.match(wind, /return queue\(type,\{planId:plan\.id\}\)/);
   assert.ok(requested.size >= 10, 'expected the UI to request the licence oversight actions');
   for (const type of requested) assert.ok(registered.has(type), `${type} has no server executor`);
   for (const type of ['credit_wind_down_start', 'credit_wind_down_cancel', 'credit_escheat_execute',
