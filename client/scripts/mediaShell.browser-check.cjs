@@ -30,6 +30,14 @@ test('reference layouts render on phones and desktops with working location, fee
         assert.ok(welcome.y + welcome.height < navigation.y, 'Guest welcome title must be visible above phone navigation');
       }
       await page.screenshot({ path: path.join(screenshots, scenario.name + '.png'), fullPage: false });
+      if(scenario.width<701) {
+        const cta=page.locator('.media-welcome-actions a').first();
+        await cta.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest'}));
+        const clickable=await cta.evaluate(el=>{const r=el.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return el.contains(hit);});
+        assert.ok(clickable,'Welcome action can scroll fully clear of floating support and navigation');
+        await page.evaluate(()=>window.scrollTo(0,0));
+      }
+
       const overflow = await page.evaluate(() => [...document.querySelectorAll('body *')].filter(el => { const rect=el.getBoundingClientRect();return rect.width && (rect.right>innerWidth+1||rect.left< -1); }).map(el=>({tag:el.tagName,cls:el.className,width:el.getBoundingClientRect().width})).slice(0,12));
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, JSON.stringify(overflow));
       assert.deepEqual(errors, []);
@@ -94,6 +102,7 @@ async function fixture() {
     'fixture-auth': `import {useSyncExternalStore} from 'react';
       const subscribe = listener => { window.addEventListener('fixture-auth',listener); return () => window.removeEventListener('fixture-auth',listener); };
       const setUser = user => { window.viewer=user; window.dispatchEvent(new Event('fixture-auth')); };
+      window.fixtureSetUser=setUser;
       export const useAuth = () => ({ user: useSyncExternalStore(subscribe,()=>window.viewer), loading:false, isOnboardingComplete:false, setUser,
         login:async payload=>{window.loginCalls=(window.loginCalls||[]).concat(payload); if(window.rejectLogin)throw new Error('Synthetic rejected login'); const result={user:{id:'viewer',display_name:'Signed in helper',email_verified:true,didit_status:'verified'}};setUser(result.user);return result;},
         logout:async()=>{window.signouts+=1;setUser(null);} });`,
@@ -116,7 +125,7 @@ async function fixture() {
     './axios': `export default {get:async()=>({data:[]}),post:async()=>({data:{}})};`,
     './SpeechToTextInput': `import React from 'react'; export default () => null;`,
     '../../api/geo': `export const suggestLocation = async q => { if(q==='outage') throw new Error('Synthetic lookup outage'); return [{city:'Springfield',state:'OH',display:'Springfield, Ohio'}]; }; export const getNearbyPlaces = async () => ({ places: [] }); export const reverseGeocode = async () => ({ city: 'Springfield', state: 'OH', display: 'Springfield, Ohio' });`,
-    '../../hooks/useNotifications': `export default () => ({ unreadCount: window.viewer ? 2 : 0 });`,
+    '../../hooks/useNotifications': `export default () => ({ unreadCount: window.viewer ? 2 : 0, notifications: window.notifications || [], loading: false, error: window.notificationError, refresh: () => {}, markAllAsRead:async()=>{},markAsReadOrThrow:async()=>{} });`,
     '../../hooks/useMediaPostRealtime': `export default () => {};`,
     '../../api/axios': `export default {get: async () => ({data: []})};`,
     '../../api/media': `const pending = (kind, key) => new Promise((resolve, reject) => window.requests.push({kind,key,resolve,reject}));
@@ -126,16 +135,16 @@ async function fixture() {
       export const getPost = id => pending('post', id);
       export const getReplies = (id, sort) => pending('replies', id + ':' + sort);
       export const getQuotes = async () => ({quotes:[]});
-      export const getModerationStatus = async () => { throw new Error('not owner'); };
-      export const createMediaAppeal = async () => ({appeal:{status:'open'}});
+      export const getModerationStatus = async id => { if(id==='held') return {moderation:{moderation_state:'report_hold'}}; throw {response:{status:404}}; };
+      export const createMediaAppeal = async (id,reason) => { window.fixtureActions.push({kind:'appeal',id,reason});return {appeal:{status:'open'}}; };
       export const recordView = async () => ({});
       export const getMediaVerification = async () => ({publishers:[{key:'user:viewer',actor_type:'user',actor_id:'actor',display_name:'Synthetic local member',location:{city:'Springfield',region:'OH'},eligibility:{text:true,photo:true,video:false}}],helper:{is_verified:false}, businesses:[{id:1,business_name:'Fixture business',is_verified:false}],restaurants:[]});
       export const getDrafts = async () => ({drafts:[]}), getDraft = async()=>({draft:null}), updateDraft = async()=>({post:{}});
-      export const linkAsset=async()=>({}), publishPost=async()=>({}), removeMediaAsset=async()=>({}), reorderMediaAssets=async()=>({}), updateMediaAsset=async()=>({}), uploadMediaCaption=async()=>({}), uploadPhoto=async()=>({}), uploadVideo=async()=>({});
+      export const linkAsset=async()=>({}), publishPost=async id=>({post:{id,body:window.fixtureReply,handle:"fixture",display_name:"Fixture member",created_at:new Date().toISOString(),reply_count:0}}), removeMediaAsset=async()=>({}), reorderMediaAssets=async()=>({}), updateMediaAsset=async()=>({}), uploadMediaCaption=async()=>({}), uploadPhoto=async()=>({}), uploadVideo=async()=>({});
       export const submitMediaVerification = async () => ({});
       export const toggleFollow = async () => ({following:true,follower_count:1});
       export const searchMediaEntities = async () => ({entities:[]});
-      export const createPost = async () => ({}), deletePost = createPost, replacePostLinks = createPost, updatePost = createPost;
+      export const createPost = async data => { if(data?.parent_id){window.fixtureActions.push({kind:'reply',data});window.fixtureReply=data.body;return {post:{id:'new-reply'}};}return {}; }, deletePost = createPost, replacePostLinks = createPost, updatePost = createPost;
       export const toggleLike = id=>pending('like',id), toggleBookmark = id=>pending('bookmark',id), toggleRepost = id=>pending('repost',id), recordShare = async()=>({share_count:9}), flagPost = createPost;
       export const createCreatorBoost = async (id,data) => { action('boost',[id,data]); if (window.failBoost) { window.failBoost=false; throw {response:{data:{error:'Synthetic lost response'}}}; } return {boost:{id:'boost'}}; };
       export const settleCreatorBoost = async id => action('settleBoost',[id]);
@@ -145,6 +154,11 @@ async function fixture() {
       export const getMyCreatorApplications = async () => ({applications:window.marketplace==='creator'&&!window.workDeclined?[{id:'application',gig_id:'gig',gig_title:'Local creator work',status:'awarded',accepted_at:null,proposed_cents:10000,currency_code:'USD'}]:[]});
       export const getFeed = async params=>{ window.feedCalls.push(params); return {posts:window.marketplace?[{id:'owned-post',body:'Published creator work'}]:[],location:params.city?{city:params.city,state:params.state,latitude:null,longitude:null}:window.viewer?{city:'Springfield',state:'OH',latitude:null,longitude:null}:{city:'',state:'',latitude:null,longitude:null},has_more:false}; };
       export const getCommunities = async()=>({communities:[{id:1,slug:'small-business',title:'Springfield Small Business',geo_scope:'Springfield, OH',joined:false},{id:2,slug:'local-events',title:'Local Events',joined:false},{id:3,slug:'community-help',title:'Community Help',joined:false}]});
+      export const getCommunity = slug=>pending('community',slug);
+      export const getBookmarks = ()=>pending('bookmarks',window.viewer?.id);
+      export const getMyCommunitySuggestions = ()=>pending('suggestions',window.viewer?.id);
+      export const createCommunitySuggestion=async data=>({suggestion:{...data,id:'suggested',status:'pending'}});
+      export const leaveCommunity=async id=>{window.joinCalls.push('leave:'+id);return {joined:false};};
       export const joinCommunity = async id=>{window.joinCalls.push(id);return {joined:true};};
       export const getMediaBadges = async () => ({ spaces_unread: 3 });
       export const markMediaCommunitiesSeen = async () => ({ ok: true, spaces_unread: 0 });
@@ -170,12 +184,19 @@ async function fixture() {
       import Compose from './src/pages/media/MediaComposePage.jsx';
       import Actor from './src/pages/media/MediaActorPage.jsx'; import Detail from './src/pages/media/MediaPostDetailPage.jsx';
       import Verification from './src/pages/media/MediaVerificationPage.jsx'; import Card from './src/pages/media/MediaPostCard.jsx';
+      import Bookmarks from './src/pages/media/MediaBookmarksPage.jsx'; import Communities from './src/pages/media/MediaCommunitiesPage.jsx';
+      import Community from './src/pages/media/MediaCommunityPage.jsx'; import Notifications from './src/pages/media/MediaNotificationsPage.jsx';
+      import CreatorGate from './src/pages/media/CreatorMarketplaceLaunchGate.jsx'; import MediaGate from './src/pages/media/MediaLaunchGate.jsx';
       import Creator from './src/pages/media/MediaCreatorPage.jsx'; import Admin from './src/admin/pages/MediaFlags.jsx';
       import Identity from './src/pages/VerifyIdentityPage.tsx'; import ProtectedRoute from './src/components/ProtectedRoute.jsx';
       const post={id:'fixture',owner_user_id:'viewer',visibility:'public',handle:'fixture',display_name:'Fixture helper',body:'Useful local work',created_at:new Date().toISOString(),like_count:0,bookmark_count:0,repost_count:0,reply_count:0,share_count:0,view_count:0};
       function Harness(){ window.fixtureNavigate=useNavigate(); const location=useLocation(); const [cardPost,setCardPost]=React.useState(post);window.fixtureReplacePost=setCardPost;
+        if(location.pathname==='/media/admin') return <main className="fixture-admin"><Admin/></main>;
         return <><output data-route>{location.pathname}</output><output data-return>{location.state?.from || ''}</output><Shell><Routes>
           <Route path="/media" element={<Feed/>}/><Route path="/media/search" element={<Search/>}/><Route path="/media/:handle" element={<Actor/>}/>
+          <Route path="/media/bookmarks" element={<Bookmarks/>}/><Route path="/media/communities" element={<Communities/>}/>
+          <Route path="/media/communities/:slug" element={<Community/>}/><Route path="/media/notifications" element={<Notifications/>}/>
+          <Route path="/media/creator-gate" element={<MediaGate><CreatorGate><Creator/></CreatorGate></MediaGate>}/>
           <Route path="/media/compose" element={<Compose/>}/>
           <Route path="/media/post/:id" element={<Detail/>}/><Route path="/media/verification" element={<Verification/>}/>
           <Route path="/media/verify-identity" element={<ProtectedRoute requireOnboarded={false}><Identity embedded/></ProtectedRoute>}/>
@@ -201,8 +222,8 @@ async function fixture() {
     // works under that policy, not merely that an iframe URL was assigned.
     res.setHeader('Content-Security-Policy', "frame-src https://js.stripe.com https://hooks.stripe.com https://verify.didit.me; frame-ancestors 'self'");
     res.end(`<html lang="${lang}" dir="${lang==='ar'?'rtl':'ltr'}"><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/app.css"><style>
-      :root{--color-surface:white;--color-surface-2:#f5f6f8;--color-text:#172033;--color-text-muted:#536176;--color-border:#ddd;--color-primary:#b93d00;--color-primary-bg:#fff0e7;--color-action:#b93d00;--color-on-action:white;}html.dark{--color-surface:#1b2535;--color-surface-2:#111827;--color-text:#f4f5f8;--color-text-muted:#c4cad4;--color-border:#435062;--color-primary:#d8642e;--color-primary-bg:#39271f;}body{margin:0;font-family:Arial,sans-serif}button,input,textarea,select{font:inherit}output{display:none}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border-width:0}
-      </style></head><body><div id="root"></div><script>window.requests=[];window.financialCalls=[];window.feedCalls=[];window.joinCalls=[];window.marketplace=${JSON.stringify(params.get('marketplace'))};window.failBoost=${params.has('payments')};window.language=${JSON.stringify(lang)};window.catalog=${JSON.stringify(catalog).replace(/</g,'\\u003c')};window.viewer=${params.has('guest')?'null':"{id:'viewer',display_name:'Synthetic local helper'}"};window.signouts=0;window.cookieSettings=0;
+      :root{--color-surface:white;--color-surface-2:#f5f6f8;--color-text:#172033;--color-text-muted:#536176;--color-border:#ddd;--color-primary:#b93d00;--color-primary-bg:#fff0e7;--color-action:#b93d00;--color-on-action:white;}html.dark{--color-surface:#1b2535;--color-surface-2:#111827;--color-text:#f4f5f8;--color-text-muted:#c4cad4;--color-border:#435062;--color-primary:#d8642e;--color-primary-bg:#39271f;}body{margin:0;font-family:Arial,sans-serif}.fixture-admin{padding:16px;min-width:0;background:var(--color-surface-2);min-height:100vh}button,input,textarea,select{font:inherit}output{display:none}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border-width:0}
+      </style></head><body><div id="root"></div><script>window.requests=[];window.financialCalls=[];window.fixtureActions=[];window.notifications=${JSON.stringify(params.has('alerts')?[{id:'n1',title:'Synthetic notification',body:'Local update received',created_at:'2026-12-20T03:00:00Z',type:'media_reply',is_read:false}]:[])};window.notificationError=${params.has('alertError')?'true':'false'};window.feedCalls=[];window.joinCalls=[];window.marketplace=${JSON.stringify(params.get('marketplace'))};window.failBoost=${params.has('payments')};window.language=${JSON.stringify(lang)};window.catalog=${JSON.stringify(catalog).replace(/</g,'\\u003c')};window.viewer=${params.has('guest')?'null':"{id:'viewer',display_name:'Synthetic local helper'}"};window.signouts=0;window.cookieSettings=0;
       window.commonCatalog=${JSON.stringify(commonCatalog).replace(/</g,'\\u003c')};
       window.translate=(key,options={})=>{const read=catalog=>key.split('.').reduce((node,part)=>node?.[part],catalog);const value=read(window.catalog)??read(window.commonCatalog);return (typeof value==='string'?value:options.defaultValue||key).replace(/\\{\\{(\\w+)\\}\\}/g,(_,name)=>String(options[name]??''));};</script><script type="module" src="/app.js"></script></body></html>`);
   });
@@ -535,5 +556,119 @@ test('personal action controls reconcile authoritative counts, prevent duplicate
     await page.waitForFunction(()=>document.querySelector('button[aria-label="Like"]').getAttribute('aria-pressed')==='false');
     assert.match(await page.getByRole('button',{name:'Like',exact:true}).textContent(),/2/);
     for(const name of ['Bookmark','Repost'])assert.equal(await page.getByRole('button',{name,exact:true}).getAttribute('aria-pressed'),'false');
+  }finally{if(browser)await browser.close();await app.close();}
+});
+
+test('redesign keeps viewer-scoped saved posts and spaces, guest gate and moderation honest', async () => {
+  const app = await fixture(); let browser;
+  try {
+    browser = await chromium.launch({ headless: true, channel: 'chrome' });
+    const page = await browser.newPage({ viewport: { width: 320, height: 800 } });
+    const errors = []; page.on('pageerror', error => errors.push(error.message));
+    await page.goto(app.url + '/media/bookmarks?lang=en');
+    const post = (id, body) => ({ id, body, handle: 'fixture', display_name: 'Synthetic local member', created_at: new Date().toISOString(), reply_count: 0, bookmarked: true, bookmark_count: 1 });
+    await page.waitForFunction(() => window.requests.some(r => r.kind === 'bookmarks' && r.key === 'viewer'));
+    await page.evaluate(() => window.fixtureSetUser({id:'second-viewer',display_name:'Second viewer'}));
+    await resolveRequest(page, 'bookmarks', 'second-viewer', { posts: [post('saved-current','Current saved post')] });
+    await page.getByText('Current saved post',{exact:true}).waitFor();
+    await resolveRequest(page,'bookmarks','viewer',{posts:[post('saved-stale','Old saved post')]});
+    assert.equal(await page.getByText('Old saved post',{exact:true}).count(),0);
+    await page.getByRole('button',{name:'Bookmark',exact:true}).click();
+    await resolveRequest(page,'bookmark','saved-current',{bookmarked:false,bookmark_count:0});
+    await page.getByText('Current saved post',{exact:true}).waitFor({state:'hidden'});
+    await page.evaluate(()=>window.fixtureNavigate('/media/communities/first'));
+    await page.waitForFunction(()=>window.requests.some(r=>r.kind==='community' && r.key==='first'));
+    await page.evaluate(()=>window.fixtureNavigate('/media/communities/second'));
+    await resolveRequest(page,'community','second',{community:{id:2,slug:'second',title:'Current space',member_count:1,joined:false},posts:[]});
+    await page.getByRole('heading',{name:'Current space'}).waitFor();
+    await resolveRequest(page,'community','first',{community:{id:1,title:'Stale space'},posts:[]});
+    assert.equal(await page.getByText('Stale space').count(),0);
+    await page.getByRole('button',{name:'Join Space',exact:true}).click();
+    await page.getByRole('button',{name:'Leave Space',exact:true}).waitFor();
+    assert.deepEqual(await page.evaluate(()=>window.joinCalls),[2]);
+    await page.evaluate(()=>window.fixtureNavigate('/media/communities'));
+    await resolveRequest(page,'suggestions','second-viewer',{suggestions:[]});
+    await page.getByRole('button',{name:'Suggest a Space',exact:true}).click();
+    await page.getByLabel('Space name',{exact:true}).fill('Fixture new space');
+    await page.getByLabel('City, region, or county',{exact:true}).fill('Fixture city');
+    await page.getByRole('button',{name:'Submit for review',exact:true}).click();
+    await page.getByText('Fixture new space',{exact:true}).waitFor();
+    await page.evaluate(()=>window.fixtureNavigate('/media/post/reply-fixture'));
+    await resolveRequest(page,'post','reply-fixture',{post:post('reply-fixture','Actual post content')});
+    await resolveRequest(page,'replies','reply-fixture:latest',{replies:[]});
+    const reply=page.locator('.media-reply-composer');
+    await reply.getByRole('textbox').fill('Synthetic reply to actual post');
+    await reply.locator('button[type=submit]').click();
+    await page.getByText('Synthetic reply to actual post',{exact:true}).waitFor();
+    assert.deepEqual(await page.evaluate(()=>window.fixtureActions),[{kind:'reply',data:{body:'Synthetic reply to actual post',parent_id:'reply-fixture'}}]);
+    await page.evaluate(()=>window.fixtureNavigate('/media/post/held'));
+    await page.waitForFunction(()=>window.requests.some(r=>r.kind==='post'&&r.key==='held'));
+    await page.evaluate(()=>window.requests.find(r=>r.kind==='post'&&r.key==='held').reject({response:{status:404,data:{error:'Post not found'}}}));
+    await resolveRequest(page,'replies','held:latest',{replies:[]});
+    const appeal=page.locator('.media-moderation-appeal');
+    await appeal.getByRole('textbox').fill('Please review this decision.');
+    await appeal.locator('button[type=submit]').click();
+    await appeal.waitFor({state:'hidden'});
+    assert.deepEqual(await page.evaluate(()=>window.fixtureActions.at(-1)),{kind:'appeal',id:'held',reason:'Please review this decision.'});
+    await page.evaluate(()=>window.fixtureNavigate('/media/post/reply-fixture'));
+    await page.waitForFunction(()=>window.requests.filter(r=>r.kind==='post'&&r.key==='reply-fixture').length===2);
+
+    await page.evaluate(()=>window.fixtureSetUser(null));
+    await page.waitForFunction(()=>window.requests.filter(r=>r.kind==='post'&&r.key==='reply-fixture').length===3);
+    await page.evaluate(()=>{window.requests.filter(r=>r.kind==='post'&&r.key==='reply-fixture').at(-1).resolve({post:{id:'reply-fixture',handle:'fixture',display_name:'Fixture author',body:'Public fixture post',created_at:new Date().toISOString(),reply_count:0}});window.requests.filter(r=>r.kind==='replies'&&r.key==='reply-fixture:latest').at(-1).resolve({replies:[]});});
+    const like=page.getByRole('button',{name:'Like',exact:true});await like.click();
+    const dialog=page.getByRole('dialog');await dialog.waitFor();
+    await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+    assert.equal(await like.evaluate(el=>el===document.activeElement),true);
+    await page.evaluate(()=>window.fixtureNavigate('/media/creator-gate'));
+    await page.waitForFunction(()=>location.pathname==='/media');
+    assert.equal(await page.locator('.media-creator-page').count(),0);
+    assert.deepEqual(errors,[]);
+    await page.close();
+  } finally { if(browser) await browser.close(); await app.close(); }
+});
+
+test('loaded redesigned Media surfaces fit 320/390 mobile and desktop in five languages and themes', async () => {
+  const app=await fixture(); let browser;
+  const screenshots=fs.mkdtempSync('/tmp/oxsteed-media-loaded-');
+  const long='NeighborhoodWithALongUnbrokenName'.repeat(4);
+  const actualPost={id:'sample',handle:long,display_name:long,body:'Useful neighborhood information. '+long,created_at:new Date().toISOString(),reply_count:2,like_count:3,bookmark_count:1,view_count:7};
+  try {
+    browser=await chromium.launch({headless:true,channel:'chrome'});
+    for(const scenario of [
+      {width:320,height:800,lang:'ar',dark:true},
+      {width:390,height:844,lang:'en',dark:false},
+      {width:390,height:844,lang:'es',dark:true},
+      {width:390,height:844,lang:'fr',dark:false},
+      {width:390,height:844,lang:'ht',dark:true},
+      {width:1320,height:900,lang:'en',dark:false},
+    ]){
+      const page=await browser.newPage({viewport:{width:scenario.width,height:scenario.height},reducedMotion:'reduce'});
+      const errors=[];page.on('pageerror',error=>errors.push(error.message));
+      const scenarios=[
+        ['feed','/media',async()=>{await page.locator('.media-welcome-card').waitFor();}],
+        ['search','/media/search?q=local',async()=>{await resolveRequest(page,'search','local',{posts:[actualPost],actors:[{id:'actor',handle:long,display_name:long}]});await page.locator('.media-post-card').waitFor();}],
+        ['profile','/media/@local',async()=>{await resolveRequest(page,'actor','local',{actor:{id:'local',handle:long,display_name:long,actor_type:'helper',follower_count:2},posts:[actualPost]});await page.locator('.media-actor-header').waitFor();}],
+        ['space','/media/communities/fixture',async()=>{await resolveRequest(page,'community','fixture',{community:{id:1,slug:'fixture',title:long,geo_scope:long,member_count:2,joined:true},posts:[actualPost]});await page.locator('.media-community-detail-header').waitFor();}],
+        ['saved','/media/bookmarks',async()=>{await resolveRequest(page,'bookmarks','viewer',{posts:[actualPost]});await page.locator('.media-post-card').waitFor();}],
+        ['verification','/media/verification',async()=>{await page.locator('.media-verification-card').first().waitFor();}],
+        ['alerts','/media/notifications?alerts',async()=>{await page.locator('.media-notification-row').first().waitFor();}],
+        ['communities','/media/communities',async()=>{await resolveRequest(page,'suggestions','viewer',{suggestions:[]});await page.locator('.media-community-card').first().waitFor();}],
+        ['admin','/media/admin',async()=>{await page.locator('.media-admin-workspace .admin-card').first().waitFor();}],
+        ['compose','/media/compose',async()=>{await page.locator('.media-publisher-row strong').filter({hasText:'Synthetic local member'}).waitFor();}],
+      ];
+      for(const [name,route,ready] of scenarios){
+        await page.goto(app.url+route+(route.includes('?')?'&':'?')+'lang='+scenario.lang);
+        await ready();
+        if(scenario.dark)await page.evaluate(()=>document.documentElement.classList.add('dark'));
+        if(scenario.width===320)await page.evaluate(()=>document.documentElement.style.fontSize='20px');
+        await page.screenshot({path:path.join(screenshots,`${name}-${scenario.width}-${scenario.lang}-${scenario.dark?'dark':'light'}.png`)});
+        const overflow=await page.evaluate(()=>({actual:document.documentElement.scrollWidth,view:innerWidth, offenders:[...document.querySelectorAll('.media-content *, .media-admin-workspace *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&(r.left<-1||r.right>innerWidth+1)&&!e.closest('.media-admin-table-wrap,.media-drafts-list');}).slice(0,8).map(e=>({class:e.className,rect:e.getBoundingClientRect().toJSON()}))}));
+        assert.ok(overflow.actual<=overflow.view+1,`${name}/${scenario.width}/${scenario.lang} ${JSON.stringify(overflow)} screenshots ${screenshots}`);
+      }
+      assert.deepEqual(errors,[]);
+      await page.close();
+    }
+    console.log('Loaded Media screenshots: '+screenshots);
   }finally{if(browser)await browser.close();await app.close();}
 });

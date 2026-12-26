@@ -25,6 +25,7 @@ export default function MediaPostDetailPage() {
   const { requireLogin } = useMediaGuestGate();
   const [post, setPost] = useState(null);
   const [replies, setReplies] = useState([]);
+  const [repliesError, setRepliesError] = useState(false);
   const [quotes, setQuotes] = useState([]);
   const [quotesOpen, setQuotesOpen] = useState(false);
   const [replySort, setReplySort] = useState('latest');
@@ -49,17 +50,26 @@ export default function MediaPostDetailPage() {
   const load = useCallback(async () => {
     const request = ++generation.current;
     setLoading(true);
-    setError(null);
+    setError(null); setRepliesError(false);
     try {
-      const [postData, repliesData] = await Promise.all([
+      const [postResult, repliesResult] = await Promise.allSettled([
         getPost(id),
         getReplies(id, replySort),
       ]);
       if (request !== generation.current) return;
-      setPost(postData.post);
-      setBodyDraft(postData.post.body || '');
-      setDraftLinks(postData.post.links || []);
-      setReplies(repliesData.replies);
+      if (postResult.status === 'rejected') {
+        // The owner-only moderation endpoint is consulted only for a missing
+        // public post. A service outage must not masquerade as takedown.
+        if (postResult.reason?.response?.status === 404) { setPost(null); return; }
+        throw postResult.reason;
+      }
+      const next = postResult.value.post;
+      if (!next) { setPost(null); return; }
+      setPost(next);
+      setBodyDraft(next.body || '');
+      setDraftLinks(next.links || []);
+      setReplies(repliesResult.status === 'fulfilled' ? repliesResult.value.replies || [] : []);
+      setRepliesError(repliesResult.status === 'rejected');
       recordView(id).catch(() => {});
     } catch (err) {
       if (request === generation.current) setError(err.response?.data?.error || t('media.post.loadError'));
@@ -222,7 +232,7 @@ export default function MediaPostDetailPage() {
           type="article"
         />
         {loading && (
-          <div className="media-skeleton">
+          <div className="media-skeleton" role="status" aria-label={t('media.landing.loadingFeed')}>
             <div className="skeleton-line" />
             <div className="skeleton-line" />
             <div className="skeleton-line" />
@@ -365,7 +375,8 @@ export default function MediaPostDetailPage() {
               {replies.map(reply => (
                 <MediaPostCard key={reply.id} post={reply} truncateBody showAbsoluteTimestamp />
               ))}
-              {!replies.length && <p className="media-empty">{t('media.post.noReplies')}</p>}
+              {repliesError && <div className="media-error" role="alert"><p>{t('common.sectionLoadFailed')}</p><button type="button" onClick={load} data-track="ui.1f8d65c440.15">{t('common.retry')}</button></div>}
+              {!repliesError && !replies.length && <p className="media-empty">{t('media.post.noReplies')}</p>}
             </div>
           </>
         )}

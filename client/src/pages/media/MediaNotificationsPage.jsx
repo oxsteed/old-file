@@ -39,6 +39,7 @@ export default function MediaNotificationsPage() {
   const {
     notifications,
     loading,
+    error,
     markAsRead,
     markAsReadOrThrow,
     markAllAsRead,
@@ -71,10 +72,10 @@ export default function MediaNotificationsPage() {
 
       {markFailed && <p role="alert">{t('notificationPanel.markReadFailed')}</p>}
       <div className="media-activity-toolbar">
-        <span className="media-activity-count">
+        {!loading && !error && <span className="media-activity-count">
           {t('media.notifications.unread', { count: mediaUnread })}
-        </span>
-        {mediaUnread > 0 && (
+        </span>}
+        {!loading && !error && mediaUnread > 0 && (
           <button type="button" className="media-text-button" onClick={markAllAsRead} data-track="ui.5c2c9cae6c.2">
             <Check size={15} aria-hidden="true" />
             {t('media.notifications.markAllRead')}
@@ -83,8 +84,8 @@ export default function MediaNotificationsPage() {
       </div>
 
       {loading ? (
-        <div className="media-activity-empty"><p>{t('media.notifications.loading')}</p></div>
-      ) : mediaNotifications.length === 0 ? (
+        <div className="media-activity-empty" role="status"><p>{t('media.notifications.loading')}</p></div>
+      ) : error ? <div className="media-error" role="alert"><p>{t('common.errorLoading')}</p><button type="button" onClick={refresh} data-track="ui.5c2c9cae6c.4">{t('common.retry')}</button></div> : mediaNotifications.length === 0 ? (
         <div className="media-activity-empty">
           <span className="media-activity-empty-icon" aria-hidden="true"><Bell size={27} /></span>
           <h2>{t('media.notifications.emptyHeading')}</h2>

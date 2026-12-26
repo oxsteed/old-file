@@ -125,6 +125,8 @@ export default function MediaComposePage() {
   const draftIdRef = useRef('');
   const saveQueueRef = useRef(Promise.resolve());
   const sessionRef = useRef(0);
+  const mountedRef = useRef(true);
+  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; sessionRef.current += 1; }; }, []);
   const [transitioning, setTransitioning] = useState(false);
   const uploadBusyRef = useRef(false);
   // P1-286: one AbortController per in-flight upload, plus a stall watchdog,
@@ -368,11 +370,13 @@ export default function MediaComposePage() {
         if (!draftIdRef.current && (!createIfNeeded || !hasMeaning)) return null;
         setSaveState(navigator.onLine ? 'saving' : 'offline');
         const id = draftIdRef.current || await ensureDraft();
+        if (!mountedRef.current || session !== sessionRef.current) return null;
         const snapshot = latestPayloadRef.current;
         const data = await updateDraft(id, snapshot);
         if (session !== sessionRef.current) return null;
         setLoadedDraft(data.post);
         for (const [assetId, value] of [...metadataRef.current]) {
+          if (!mountedRef.current || session !== sessionRef.current) return null;
           await updateMediaAsset(id, assetId, { alt_text: value });
           if (metadataRef.current.get(assetId) === value) metadataRef.current.delete(assetId);
         }
@@ -415,6 +419,7 @@ export default function MediaComposePage() {
       let fileDigest;
       try {
         id = await ensureDraft();
+        if (!mountedRef.current) return;
         if (globalThis.crypto?.subtle) {
           const digest = await globalThis.crypto.subtle.digest('SHA-256', await file.arrayBuffer());
           fileDigest = [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('');
@@ -479,6 +484,7 @@ export default function MediaComposePage() {
     uploadBusyRef.current = true; assetRevisionRef.current += 1; setAttachmentBusy(true);
     try {
       const id = await ensureDraft();
+      if (!mountedRef.current) return;
       const result = await linkAsset(id, externalUrl.trim());
       setAssets(current => [...current.filter(asset => asset.id !== result.asset.id), result.asset]);
       setExternalUrl(''); setSaveState(dirtyRef.current ? 'idle' : 'saved'); await refreshDrafts().catch(() => {});
@@ -626,6 +632,7 @@ export default function MediaComposePage() {
     try {
       const id = await saveDraft();
       if (!id || dirtyRef.current) return;
+      if (!mountedRef.current) return;
       const result = await publishPost(id);
       window.localStorage.removeItem(draftStorageKey); window.localStorage.removeItem(requestStorageKey);
       navigate(`/media/post/${result.post.id}`);

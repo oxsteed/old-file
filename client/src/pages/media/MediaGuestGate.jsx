@@ -1,6 +1,7 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useRef, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { trapMediaDialogFocus } from './mediaDialogFocus';
 
 const MediaGuestGateContext = createContext(null);
 
@@ -21,8 +22,28 @@ export function MediaGuestGateProvider({ children }) {
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [returnTo, setReturnTo] = useState('/media');
+  const dialog = useRef(null);
+  const trigger = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKey = event => {
+      if (event.key === 'Escape') setOpen(false);
+      trapMediaDialogFocus(event, dialog.current);
+    };
+    document.addEventListener('keydown', handleKey);
+    const frame = requestAnimationFrame(() => dialog.current?.querySelector('button')?.focus());
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', handleKey);
+      cancelAnimationFrame(frame);
+      requestAnimationFrame(() => trigger.current?.focus?.());
+    };
+  }, [open]);
 
   const requireLogin = useCallback((path) => {
+    trigger.current = document.activeElement;
     setReturnTo(path || `${location.pathname}${location.search}`);
     setOpen(true);
   }, [location.pathname, location.search]);
@@ -33,8 +54,8 @@ export function MediaGuestGateProvider({ children }) {
     <MediaGuestGateContext.Provider value={value}>
       {children}
       {open && (
-        <div className="media-verification-dialog" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
-          <div className="media-verification-form" role="dialog" aria-modal="true" aria-labelledby="media-guest-sign-in-title">
+        <div className="media-verification-dialog media-guest-dialog" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
+          <div ref={dialog} className="media-verification-form" role="dialog" aria-modal="true" aria-labelledby="media-guest-sign-in-title">
             <button type="button" className="media-dialog-close" onClick={() => setOpen(false)} aria-label={t('media.shell.close')} data-track="ui.58c7594604.1">
               <span aria-hidden="true">×</span>
             </button>
