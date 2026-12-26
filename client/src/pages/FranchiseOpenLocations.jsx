@@ -1,3 +1,4 @@
+import { franchiseDate } from './FranchiseExperience';
 import { useTranslation } from 'react-i18next';
 import { MapPin } from 'lucide-react';
 import FranchiseLocationServices from './FranchiseLocationServices';
@@ -15,21 +16,9 @@ const OWNER_KEYS = {
   shared: 'launchPlanOwnerShared',
 };
 
-function formatDate(value) {
-  if (!value) return '—';
-  return new Date(value).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-}
+const formatDate=value=>franchiseDate(value);
 
-function formatDateTime(value) {
-  if (!value) return '—';
-  return new Date(value).toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-}
+const formatDateTime=value=>franchiseDate(value,undefined,true);
 
 // Group 12 Slice 3c (611, D-311): the open locations — every location
 // inside the territory with its launch milestones. HQ creates locations
@@ -76,7 +65,7 @@ export default function FranchiseOpenLocations({
   }
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="OpenLocations">
       <div className="fr-detail-heading">
         <MapPin size={16} className="fr-detail-heading-icon" />
         <div>

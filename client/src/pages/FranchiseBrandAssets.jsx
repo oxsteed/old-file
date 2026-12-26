@@ -1,23 +1,17 @@
+import { franchiseDate } from './FranchiseExperience';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Image } from 'lucide-react';
 import './FranchiseApplicationDetail.css';
 
 function formatSize(bytes) {
-  if (!bytes) return null;
+  if (bytes==null||!Number.isFinite(Number(bytes))||Number(bytes)<0) return null;
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function formatDate(value) {
-  if (!value) return '—';
-  return new Date(value).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
-}
+const formatDate=value=>franchiseDate(value);
 
 // Group 12 Slice 3e (623, D-324): the brand asset store — HQ uploads
 // brand assets (logos, templates, guidelines) for a territory or
@@ -82,7 +76,7 @@ export default function FranchiseBrandAssets({
   }
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="BrandAssets">
       <div className="fr-detail-heading">
         <Image size={16} className="fr-detail-heading-icon" />
         <div>
@@ -141,8 +135,8 @@ export default function FranchiseBrandAssets({
               <option value="franchise">{copy('brandAssetsScopeFranchise')}</option>
             </select>
           </div>
-          {formError && <p className="fr-detail-empty">{formError}</p>}
-          {downloadError && <p className="fr-detail-empty">{downloadError}</p>}
+          {formError && <p role="alert" className="fr-detail-error">{formError}</p>}
+          {downloadError && <p role="alert" className="fr-detail-error">{downloadError}</p>}
           <div>
             <button type="submit" className="fr-btn-primary" disabled={disabled || !file} data-track="ui.5947482b51.2">
               {copy('brandAssetsUpload')}

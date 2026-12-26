@@ -1,17 +1,9 @@
+import { franchiseDate } from './FranchiseExperience';
 import { useTranslation } from 'react-i18next';
 import { ClipboardCheck } from 'lucide-react';
 import './FranchiseApplicationDetail.css';
 
-function formatDateTime(value) {
-  if (!value) return '—';
-  return new Date(value).toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-}
+const formatDateTime=value=>franchiseDate(value,undefined,true);
 
 // Group 12 Slice 3c (613, D-313): the formal readiness review — HQ
 // sign-off (or request-changes) with notes and date. Read-only for the
@@ -22,7 +14,7 @@ export default function FranchiseReadinessReviews({ reviews = [] }) {
   const copy = (key, options) => t(`dashboards.franchise.${key}`, options);
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="ReadinessReviews">
       <div className="fr-detail-heading">
         <ClipboardCheck size={16} className="fr-detail-heading-icon" />
         <div>
@@ -43,8 +35,8 @@ export default function FranchiseReadinessReviews({ reviews = [] }) {
                   <div className="fr-doc-file-name">{review.notes}</div>
                 )}
               </div>
-              <span className={`fr-status-badge ${review.outcome === 'passed' ? 'fr-status-accepted' : 'fr-status-rejected'}`}>
-                {review.outcome === 'passed' ? copy('readinessReviewPassed') : copy('readinessReviewChangesRequested')}
+              <span className={`fr-status-badge ${review.outcome === 'passed' ? 'fr-status-accepted' : review.outcome === 'changes_requested' ? 'fr-status-rejected' : ''}`}>
+                {review.outcome === 'passed' ? copy('readinessReviewPassed') : review.outcome === 'changes_requested' ? copy('readinessReviewChangesRequested') : '—'}
               </span>
             </li>
           ))}

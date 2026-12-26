@@ -26,23 +26,26 @@ export default function FranchiseLocationServices({
   const [available, setAvailable] = useState('true');
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
+  const [saveError,setSaveError]=useState(false);
 
   const services = location.services || [];
   const availableCount = services.filter((service) => service.available).length;
   const canLaunch = location.status === 'planned' && availableCount > 0;
 
   async function saveService() {
-    if (!onServiceSave) return;
+    if (!onServiceSave||saveDisabled||!canEdit) return;
     const body = serviceSelect === '__custom'
       ? { service_name: customName.trim(), available: available === 'true', reason: reason.trim() || undefined }
       : { service_id: Number(serviceSelect), available: available === 'true', reason: reason.trim() || undefined };
-    setSaving(true);
+    setSaving(true);setSaveError(false);
     try {
       await onServiceSave(location.id, body);
       setServiceSelect('');
       setCustomName('');
       setAvailable('true');
       setReason('');
+    } catch {
+      setSaveError(true);
     } finally {
       setSaving(false);
     }
@@ -55,8 +58,9 @@ export default function FranchiseLocationServices({
   return (
     <div>
       <div className="fr-detail-list-label">{copy('servicesTitle')}</div>
+      {saveError&&<p role="alert" className="fr-detail-error">{copy("servicesSaveFailed")}</p>}
       {services.length === 0 ? (
-        <p className="fr-detail-empty">{copy('servicesEmpty')}</p>
+        <p className="fr-detail-empty">{copy(Array.isArray(location.services)?'servicesEmpty':'sharedLoadFailed')}</p>
       ) : (
         <ul className="fr-doc-files">
           {services.map((service) => (

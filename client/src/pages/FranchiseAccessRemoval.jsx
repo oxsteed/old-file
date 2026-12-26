@@ -1,16 +1,10 @@
+import { franchiseDate } from './FranchiseExperience';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UserX } from 'lucide-react';
 import './FranchiseApplicationDetail.css';
 
-function formatDate(value) {
-  if (!value) return '—';
-  return new Date(value).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
+const formatDate=value=>franchiseDate(value);
 
 // Group 12 Slice 3i (645, D-345): explicit HQ removal of a territory
 // member's access — the missing half of 645, after the server-side
@@ -47,7 +41,7 @@ export default function FranchiseAccessRemoval({
   }
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="AccessRemoval">
       <div className="fr-detail-heading">
         <UserX size={16} className="fr-detail-heading-icon" />
         <div>
@@ -55,9 +49,10 @@ export default function FranchiseAccessRemoval({
           <p className="fr-detail-subtitle">{copy('accessRemovalSubtitle')}</p>
         </div>
       </div>
+      {!removals&&<p role="status" className="fr-detail-error">{copy("sharedLoadFailed")}</p>}
 
       {list.length === 0 ? (
-        <p className="fr-detail-empty">{copy('accessRemovalEmpty')}</p>
+        (removals&&<p className="fr-detail-empty">{copy('accessRemovalEmpty')}</p>)
       ) : (
         <ul className="fr-doc-files">
           {list.map((removal) => (

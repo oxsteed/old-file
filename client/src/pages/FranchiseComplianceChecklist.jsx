@@ -22,8 +22,8 @@ export default function FranchiseComplianceChecklist({ checklist = null }) {
   function itemDetail(item) {
     if (item.kind === 'standard') {
       const counts = copy('complianceChecklistStandardCount', {
-        count: item.acknowledged_count ?? 0,
-        total: item.member_count ?? 0,
+        count: item.acknowledged_count ?? '—',
+        total: item.member_count ?? '—',
       });
       const version = copy('standardsVersion', { version: item.version });
       const hint = item.done ? '' : ` · ${copy('complianceChecklistAcknowledgeHint')}`;
@@ -32,7 +32,7 @@ export default function FranchiseComplianceChecklist({ checklist = null }) {
     if (item.kind === 'team') {
       return item.done
         ? copy('complianceChecklistTeamDone')
-        : copy('complianceChecklistTeamPending', { count: item.pending_standards ?? 0 });
+        : copy('complianceChecklistTeamPending', { count: item.pending_standards ?? '—' });
     }
     return item.done
       ? copy('complianceChecklistReadinessDone')
@@ -40,7 +40,7 @@ export default function FranchiseComplianceChecklist({ checklist = null }) {
   }
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="ComplianceChecklist">
       <div className="fr-detail-heading">
         <ShieldCheck size={16} className="fr-detail-heading-icon" />
         <div>
@@ -48,13 +48,14 @@ export default function FranchiseComplianceChecklist({ checklist = null }) {
           <p className="fr-detail-subtitle">{copy('complianceChecklistSubtitle')}</p>
         </div>
       </div>
+      {!checklist&&<p role="status" className="fr-detail-error">{copy("sharedLoadFailed")}</p>}
 
       {items.length === 0 ? (
-        <p className="fr-detail-empty">{copy('complianceChecklistEmpty')}</p>
+        (checklist&&<p className="fr-detail-empty">{copy('complianceChecklistEmpty')}</p>)
       ) : (
         <>
           <p className="fr-detail-empty">
-            {copy('complianceChecklistProgress', { done: checklist.done ?? 0, total: checklist.total ?? items.length })}
+            {copy('complianceChecklistProgress', { done: checklist.done ?? '—', total: checklist.total ?? items.length })}
           </p>
           <ul className="fr-doc-files">
             {items.map((item) => (

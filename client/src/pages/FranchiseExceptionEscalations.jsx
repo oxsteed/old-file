@@ -1,16 +1,10 @@
+import { franchiseDate } from './FranchiseExperience';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowUpCircle } from 'lucide-react';
 import './FranchiseApplicationDetail.css';
 
-function formatDate(value) {
-  if (!value) return '—';
-  return new Date(value).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
+const formatDate=value=>franchiseDate(value);
 
 // Group 12 Slice 3g (631, D-331): territory-scoped issue escalation —
 // the per-territory escalation queue plus the escalate form. Escalation
@@ -21,6 +15,8 @@ export default function FranchiseExceptionEscalations({
   canEscalate = false,
   onEscalate = null,
   busy = false,
+  readState = "ready",
+  onRetry = null,
 }) {
   const { t } = useTranslation();
   const copy = (key, options) => t(`dashboards.franchise.${key}`, options);
@@ -41,8 +37,9 @@ export default function FranchiseExceptionEscalations({
     }
   }
 
+  if(readState!=="ready")return <section className="fr-detail-card" data-franchise-section="ExceptionEscalations"><h2 className="fr-detail-title">{copy("escalationTitle")}</h2>{readState==="loading"?<p role="status">{copy("sharedLoading")}</p>:<div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} {onRetry&&<button className="fr-btn-ghost" type="button" onClick={onRetry}>{copy("sharedRetry")}</button>}</div>}</section>;
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="ExceptionEscalations">
       <div className="fr-detail-heading">
         <ArrowUpCircle size={16} className="fr-detail-heading-icon" />
         <div>

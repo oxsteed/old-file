@@ -28,7 +28,7 @@ export default function FranchiseLocationHealth({ health = null }) {
   const locations = health?.locations || [];
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="LocationHealth">
       <div className="fr-detail-heading">
         <MapPin size={16} className="fr-detail-heading-icon" />
         <div>
@@ -36,17 +36,18 @@ export default function FranchiseLocationHealth({ health = null }) {
           <p className="fr-detail-subtitle">{copy('healthSubtitle')}</p>
         </div>
       </div>
+      {!health&&<p role="status" className="fr-detail-error">{copy("sharedLoadFailed")}</p>}
 
       {!health || locations.length === 0 ? (
-        <p className="fr-detail-empty">{copy('healthEmpty')}</p>
+        (health&&<p className="fr-detail-empty">{copy('healthEmpty')}</p>)
       ) : (
         <>
           <p className="fr-doc-file-meta">
-            {copy('healthHealthy', { count: health.healthy ?? 0 })}
+            {copy('healthHealthy', { count: health.healthy ?? '—' })}
             {' · '}
-            {copy('healthAttention', { count: health.attention ?? 0 })}
+            {copy('healthAttention', { count: health.attention ?? '—' })}
             {' · '}
-            {copy('healthAtRisk', { count: health.at_risk ?? 0 })}
+            {copy('healthAtRisk', { count: health.at_risk ?? '—' })}
           </p>
           <ul className="fr-doc-files">
             {locations.map((location) => (
@@ -57,22 +58,22 @@ export default function FranchiseLocationHealth({ health = null }) {
                     {[location.city, location.region].filter(Boolean).join(', ') || '—'}
                     {' · '}
                     {copy('healthMilestones', {
-                      done: location.milestones?.done ?? 0,
-                      total: location.milestones?.total ?? 0,
+                      done: location.milestones?.done ?? '—',
+                      total: location.milestones?.total ?? '—',
                     })}
                     {' · '}
                     {copy('healthServices', {
-                      available: location.services?.available ?? 0,
-                      total: location.services?.total ?? 0,
+                      available: location.services?.available ?? '—',
+                      total: location.services?.total ?? '—',
                     })}
                     {' · '}
                     {copy('healthManager')}: {location.manager ? location.manager.name : copy('healthNoManager')}
                     {' · '}
-                    {copy('healthTeam', { count: location.opening_team_count ?? 0 })}
+                    {copy('healthTeam', { count: location.opening_team_count ?? '—' })}
                     {' · '}
                     {location.launch_complete ? copy('healthLaunchComplete') : copy('healthLaunchPending')}
                     {' · '}
-                    {copy('healthExceptions', { count: location.exceptions?.open ?? 0 })}
+                    {copy('healthExceptions', { count: location.exceptions?.open ?? '—' })}
                   </div>
                   {(location.reasons || []).length > 0 && (
                     <div className="fr-doc-file-meta">

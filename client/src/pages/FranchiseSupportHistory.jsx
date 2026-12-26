@@ -1,17 +1,9 @@
+import { franchiseDate } from './FranchiseExperience';
 import { useTranslation } from 'react-i18next';
 import { History } from 'lucide-react';
 import './FranchiseApplicationDetail.css';
 
-function formatDateTime(value) {
-  if (!value) return '—';
-  return new Date(value).toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-}
+const formatDateTime=value=>franchiseDate(value,undefined,true);
 
 // Group 12 Slice 3j (650, D-351): the franchise support history — the
 // full chronological history of the territory's support interactions
@@ -29,7 +21,7 @@ export default function FranchiseSupportHistory({ history = null, onLoadMore = n
   const total = typeof history?.total === 'number' ? history.total : null;
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="SupportHistory">
       <div className="fr-detail-heading">
         <History size={16} className="fr-detail-heading-icon" />
         <div>
@@ -37,17 +29,18 @@ export default function FranchiseSupportHistory({ history = null, onLoadMore = n
           <p className="fr-detail-subtitle">{copy('supportHistorySubtitle')}</p>
         </div>
       </div>
+      {!history&&<p role="status" className="fr-detail-error">{copy("sharedLoadFailed")}</p>}
 
       {summary && (
         <p className="fr-doc-file-meta">
-          {copy('supportHistoryOpen', { count: summary.open_cases ?? 0 })}
+          {copy('supportHistoryOpen', { count: summary.open_cases ?? '—' })}
           {' · '}
-          {copy('supportHistoryResolved', { count: summary.resolved_cases ?? 0 })}
+          {copy('supportHistoryResolved', { count: summary.resolved_cases ?? '—' })}
         </p>
       )}
 
       {events.length === 0 ? (
-        <p className="fr-detail-empty">{copy('supportHistoryEmpty')}</p>
+        (history&&<p className="fr-detail-empty">{copy('supportHistoryEmpty')}</p>)
       ) : (
         <>
           <ul className="fr-history-list">

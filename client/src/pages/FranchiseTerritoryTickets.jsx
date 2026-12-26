@@ -1,16 +1,10 @@
+import { franchiseDate } from './FranchiseExperience';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Inbox } from 'lucide-react';
 import './FranchiseApplicationDetail.css';
 
-function formatDate(value) {
-  if (!value) return '—';
-  return new Date(value).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
+const formatDate=value=>franchiseDate(value);
 
 // Group 12 Slice 3f (629, D-329): the territory ticket queue — the
 // territory's support requests, filterable by status and location. Every
@@ -32,12 +26,14 @@ export default function FranchiseTerritoryTickets({
   total = null,
   onLoadMore = null,
   loadingMore = false,
+  readState = "ready",
+  onRetry = null,
 }) {
   const { t } = useTranslation();
   const copy = (key, options) => t(`dashboards.franchise.${key}`, options);
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="TerritoryTickets">
       <div className="fr-detail-heading">
         <Inbox size={16} className="fr-detail-heading-icon" />
         <div>
@@ -84,7 +80,7 @@ export default function FranchiseTerritoryTickets({
         </div>
       </div>
 
-      {tickets.length === 0 ? (
+      {readState==="loading"?<p role="status" className="fr-detail-empty">{copy("sharedLoading")}</p>:readState==="error"?<div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} {onRetry&&<button type="button" className="fr-btn-ghost" onClick={onRetry}>{copy("sharedRetry")}</button>}</div>:tickets.length === 0 ? (
         <p className="fr-detail-empty">{copy('ticketsEmpty')}</p>
       ) : (
         <>

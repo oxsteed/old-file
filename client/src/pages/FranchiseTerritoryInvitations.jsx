@@ -1,3 +1,4 @@
+import { franchiseDate } from './FranchiseExperience';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mail } from 'lucide-react';
@@ -18,16 +19,7 @@ const STATUS_BADGE = {
   expired: 'fr-status-rejected',
 };
 
-function formatDateTime(value) {
-  if (!value) return '—';
-  return new Date(value).toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-}
+const formatDateTime=value=>franchiseDate(value,undefined,true);
 
 // Group 12 Slice 3d (616, D-316): territory-scoped invitations — the
 // operator or HQ invites a person to the territory by email, scoped to
@@ -57,7 +49,7 @@ export default function FranchiseTerritoryInvitations({
     const link = invite?.invite_link ? `${window.location.origin}${invite.invite_link}` : null;
     if (!link) return;
     try {
-      await navigator.clipboard?.writeText(link);
+      await navigator.clipboard.writeText(link);
       setCopiedInviteId(invite.id);
     } catch {
       setCopiedInviteId(null);
@@ -68,7 +60,7 @@ export default function FranchiseTerritoryInvitations({
     event.preventDefault();
     if (!onInvite) return;
     setFormError('');
-    setLinkCopied(false);
+    setLinkCopied(false);setLastInvite(null);
     try {
       const result = await onInvite({ email: email.trim(), role });
       if (result?.token) {
@@ -87,7 +79,7 @@ export default function FranchiseTerritoryInvitations({
   async function copyLink() {
     if (!lastInvite?.link) return;
     try {
-      await navigator.clipboard?.writeText(lastInvite.link);
+      await navigator.clipboard.writeText(lastInvite.link);
       setLinkCopied(true);
     } catch {
       setLinkCopied(false);
@@ -95,7 +87,7 @@ export default function FranchiseTerritoryInvitations({
   }
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="TerritoryInvitations">
       <div className="fr-detail-heading">
         <Mail size={16} className="fr-detail-heading-icon" />
         <div>
@@ -132,7 +124,7 @@ export default function FranchiseTerritoryInvitations({
               <option value="manager">{copy('territoryInvitesRoleManager')}</option>
             </select>
           </div>
-          {formError && <p className="fr-detail-empty">{formError}</p>}
+          {formError && <p role="alert" className="fr-detail-error">{formError}</p>}
           <div>
             <button type="submit" className="fr-btn-primary" disabled={disabled || !email.trim()} data-track="ui.bc1d7a34f9.2">
               {copy('territoryInvitesSend')}

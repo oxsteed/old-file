@@ -23307,7 +23307,11 @@
       "announcementsUnread": "Sin leer",
       "announcementsExpired": "Caducado",
       "announcementsReadCount": "{{count}} lo han leído",
-      "announcementsExpires": "Caduca el {{date}}"
+      "announcementsExpires": "Caduca el {{date}}",
+      "sharedLoading": "Cargando…",
+      "sharedLoadFailed": "No se pudo cargar esta información.",
+      "sharedRetry": "Intentar de nuevo",
+      "territoryInvitePageUnavailable": "Esta invitación ya no está disponible."
     },
     "businessOwner": {
       "newMessages": "Nuevos mensajes",
@@ -28483,7 +28487,11 @@
       "timeline": "Cronograma objetivo"
     },
     "labels": {
-      "territoryAndState": "Región / estado"
+      "territoryAndState": "Región / estado",
+      "capitalCurrency": "Moneda del capital",
+      "capitalCurrencyHint": "Usa la moneda de tu capital. Déjalo vacío para usar la moneda predeterminada del programa.",
+      "availableCapital": "Capital disponible",
+      "liquidCapital": "Capital líquido"
     },
     "leadSources": [
       "Plataforma OxSteed",
@@ -28510,13 +28518,16 @@
     },
     "validation": {
       "missingRequired": "Nombre, apellido, correo y país son obligatorios.",
-      "missingContext": "Cuéntanos sobre tu territorio, tu experiencia y tu calendario de lanzamiento."
+      "missingContext": "Cuéntanos sobre tu territorio, tu experiencia y tu calendario de lanzamiento.",
+      "invalidAmounts": "Introduce importes no negativos con hasta dos decimales, un código de moneda de tres letras si lo indicas y un número entero positivo de tiendas."
     },
     "messages": {
       "success": "Solicitud de franquicia recibida.",
       "submitFailed": "No se pudo enviar la solicitud de franquicia.",
       "identityBlocked": "Completa la verificación de identidad antes de enviar una solicitud de franquicia.",
-      "verifyIdentity": "Completar la verificación de identidad"
+      "verifyIdentity": "Completar la verificación de identidad",
+      "loading": "Cargando tu cuenta…",
+      "unknownOutcome": "No pudimos confirmar si se creó la solicitud. Consulta tu estado antes de volver a enviarla."
     },
     "heroCardsFallback": [
       "Revisión por territorio",
@@ -46573,7 +46584,10 @@
     "noEntries": "No hay fallos de regalías en este estado.",
     "pagination": "Mostrando {{from}} a {{to}} de {{total}} entradas",
     "previous": "Anterior",
-    "next": "Siguiente"
+    "next": "Siguiente",
+    "thAmountUnits": "Importe registrado (unidades menores)",
+    "currencyUnavailable": "Moneda no registrada",
+    "thStatus": "Estado"
   },
   "adminLogisticsLanes": {
     "invalidPricingFields": "Introduce un margen decimal no negativo y una complejidad aduanera del 1 al 5.",
@@ -59843,5 +59857,11 @@
     "timeChoices": "Estas son opciones de hora, no una comprobación de disponibilidad en tiempo real.",
     "usdGrossRevenue": "Ingresos brutos registrados (USD)",
     "weekOf": "Semana del {{date}}"
-  }
+  },
+  "adminFranchiseInvalidMoney": "Introduce un importe no negativo con un máximo de dos decimales.",
+  "adminFranchiseInitialFeeCurrency": "Cuota inicial ({{currency}})",
+  "adminFranchiseWorkspaceNavigation": "Secciones del espacio de trabajo",
+  "adminFranchiseSectionUnavailable": "No se pudo cargar esta sección. Actualiza antes de continuar.",
+  "adminFranchiseMetricScope": "Los recuentos por estado corresponden a los registros de esta página. El total incluye todas las coincidencias con los filtros aplicados.",
+  "adminFranchiseMatchingLeadsHint": "Todos los prospectos que coinciden con los filtros aplicados."
 }

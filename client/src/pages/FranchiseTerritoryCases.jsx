@@ -1,16 +1,10 @@
+import { franchiseDate } from './FranchiseExperience';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Layers } from 'lucide-react';
 import './FranchiseApplicationDetail.css';
 
-function formatDate(value) {
-  if (!value) return '—';
-  return new Date(value).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
+const formatDate=value=>franchiseDate(value);
 
 // Group 12 Slice 3j (649, D-350): the territory case tracker — the
 // territory's cases in one view: support tickets, policy questions,
@@ -34,12 +28,14 @@ export default function FranchiseTerritoryCases({
   total = null,
   onLoadMore = null,
   loadingMore = false,
+  readState = "ready",
+  onRetry = null,
 }) {
   const { t } = useTranslation();
   const copy = (key, options) => t(`dashboards.franchise.${key}`, options);
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="TerritoryCases">
       <div className="fr-detail-heading">
         <Layers size={16} className="fr-detail-heading-icon" />
         <div>
@@ -105,7 +101,7 @@ export default function FranchiseTerritoryCases({
         </div>
       </div>
 
-      {cases.length === 0 ? (
+      {readState==="loading"?<p role="status" className="fr-detail-empty">{copy("sharedLoading")}</p>:readState==="error"?<div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} {onRetry&&<button type="button" className="fr-btn-ghost" onClick={onRetry}>{copy("sharedRetry")}</button>}</div>:cases.length === 0 ? (
         <p className="fr-detail-empty">{copy('casesEmpty')}</p>
       ) : (
         <>

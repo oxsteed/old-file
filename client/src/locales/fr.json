@@ -23307,7 +23307,11 @@
       "announcementsUnread": "Non lu",
       "announcementsExpired": "Expiré",
       "announcementsReadCount": "{{count}} lectures",
-      "announcementsExpires": "Expire le {{date}}"
+      "announcementsExpires": "Expire le {{date}}",
+      "sharedLoading": "Chargement…",
+      "sharedLoadFailed": "Impossible de charger ces informations.",
+      "sharedRetry": "Réessayer",
+      "territoryInvitePageUnavailable": "Cette invitation n’est plus disponible."
     },
     "businessOwner": {
       "newMessages": "Nouveaux messages",
@@ -28483,7 +28487,11 @@
       "timeline": "Calendrier cible"
     },
     "labels": {
-      "territoryAndState": "Région / état"
+      "territoryAndState": "Région / état",
+      "capitalCurrency": "Devise du capital",
+      "capitalCurrencyHint": "Utilisez la devise de votre capital. Laissez vide pour utiliser celle par défaut du programme.",
+      "availableCapital": "Capital disponible",
+      "liquidCapital": "Capital liquide"
     },
     "leadSources": [
       "Plateforme OxSteed",
@@ -28510,13 +28518,16 @@
     },
     "validation": {
       "missingRequired": "Le prénom, le nom, l’e-mail et le pays sont requis.",
-      "missingContext": "Veuillez nous en dire plus sur votre territoire, votre expérience et votre calendrier de lancement."
+      "missingContext": "Veuillez nous en dire plus sur votre territoire, votre expérience et votre calendrier de lancement.",
+      "invalidAmounts": "Saisissez des montants positifs ou nuls avec au plus deux décimales, un code devise de trois lettres si renseigné et un nombre entier positif de magasins."
     },
     "messages": {
       "success": "Demande de franchise reçue.",
       "submitFailed": "Impossible de soumettre la demande de franchise.",
       "identityBlocked": "Terminez la vérification d'identité avant de déposer une demande de franchise.",
-      "verifyIdentity": "Terminer la vérification d'identité"
+      "verifyIdentity": "Terminer la vérification d'identité",
+      "loading": "Chargement de votre compte…",
+      "unknownOutcome": "Nous n’avons pas pu confirmer la création de la candidature. Consultez son état avant de la soumettre de nouveau."
     },
     "heroCardsFallback": [
       "Revue par territoire",
@@ -46573,7 +46584,10 @@
     "noEntries": "Aucun échec de redevance dans ce statut.",
     "pagination": "Affichage de {{from}} à {{to}} sur {{total}} entrées",
     "previous": "Précédent",
-    "next": "Suivant"
+    "next": "Suivant",
+    "thAmountUnits": "Montant enregistré (unités mineures)",
+    "currencyUnavailable": "Devise non enregistrée",
+    "thStatus": "Statut"
   },
   "adminLogisticsLanes": {
     "invalidPricingFields": "Saisissez une marge décimale positive ou nulle et une complexité douanière de 1 à 5.",
@@ -59843,5 +59857,11 @@
     "timeChoices": "Ce sont des choix d’heure, pas une vérification de disponibilité en direct.",
     "usdGrossRevenue": "Recettes brutes enregistrées (USD)",
     "weekOf": "Semaine du {{date}}"
-  }
+  },
+  "adminFranchiseInvalidMoney": "Saisissez un montant positif ou nul avec au maximum deux décimales.",
+  "adminFranchiseInitialFeeCurrency": "Droit d’entrée ({{currency}})",
+  "adminFranchiseWorkspaceNavigation": "Sections de l’espace de travail",
+  "adminFranchiseSectionUnavailable": "Impossible de charger cette section. Actualisez avant de continuer.",
+  "adminFranchiseMetricScope": "Les nombres par statut concernent les dossiers de cette page. Le total inclut tous les résultats correspondant aux filtres appliqués.",
+  "adminFranchiseMatchingLeadsHint": "Tous les prospects correspondant aux filtres appliqués."
 }

@@ -3,18 +3,11 @@ import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { CheckCircle2, Mail, XCircle } from 'lucide-react';
 import PageMeta from '../components/PageMeta';
-import api from '../api/axios';
+import { FranchiseSession,useFranchiseApi,franchiseDate } from './FranchiseExperience';
 import { useAuth } from '../hooks/useAuth';
 import './FranchiseTerritoryInvitationPage.css';
 
-function formatDate(value) {
-  if (!value) return '—';
-  return new Date(value).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
-}
+const formatDate = value => franchiseDate(value);
 
 // G12-A1 (D-640): the territory invitation accept page — token-gated and
 // public, the same pattern as the booking status page. Shows what the
@@ -22,23 +15,30 @@ function formatDate(value) {
 // endpoint, which still enforces the invited-email match. Anonymous
 // visitors are sent to sign in with the invite link as the return path.
 export default function FranchiseTerritoryInvitationPage() {
+  const {token}=useParams();
+  return <FranchiseSession Component={FranchiseInvitationContent} scope={token} token={token}/>;
+}
+function FranchiseInvitationContent({token}) {
   const { t } = useTranslation();
   const copy = (key, options) => t(`dashboards.franchise.${key}`, options);
-  const { token } = useParams();
-  const { user } = useAuth();
+  const { user, loading:authLoading } = useAuth();
+  const api=useFranchiseApi(token);
   const [invite, setInvite] = useState(null);
   const [territory, setTerritory] = useState(null);
   const [inviter, setInviter] = useState(null);
   const [state, setState] = useState('loading'); // loading | ready | not-found | error
   const [respondError, setRespondError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [reload,setReload]=useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setState('loading');setInvite(null);setTerritory(null);setInviter(null);
     (async () => {
       try {
         const res = await api.get(`/franchise/invitations/${token}`);
         if (cancelled) return;
+        if(!res.data?.invitation?.id||!res.data?.territory)throw new Error('Invalid invite response');
         setInvite(res.data.invitation);
         setTerritory(res.data.territory);
         setInviter(res.data.inviter);
@@ -49,10 +49,10 @@ export default function FranchiseTerritoryInvitationPage() {
       }
     })();
     return () => { cancelled = true; };
-  }, [token]);
+  }, [token,api,reload]);
 
-  const expired = invite?.status === 'invited'
-    && invite?.expires_at && new Date(invite.expires_at).getTime() <= Date.now();
+  const expired = invite?.status === 'expired' || (invite?.status === 'invited' && invite?.expires_at && new Date(invite.expires_at).getTime() <= Date.now());
+  const pending = invite?.status === 'invited' && !expired && !['rejected','archived'].includes(territory?.status);
   const answered = invite?.status === 'accepted' || invite?.status === 'declined';
   const wrongEmail = Boolean(user && invite
     && String(user.email || '').trim().toLowerCase() !== String(invite.email).toLowerCase());
@@ -63,16 +63,19 @@ export default function FranchiseTerritoryInvitationPage() {
   ].filter(Boolean).join(' — ');
 
   async function respond(response) {
+    if(busy||authLoading||!user||wrongEmail||!pending||!api.active())return;
     setBusy(true);
     setRespondError('');
     try {
       const res = await api.post(`/franchise/invitations/${token}/respond`, { response });
+      if(String(res.data?.invitation?.id)!==String(invite.id)||res.data.invitation.status!==response)throw new Error('Invitation response not confirmed');
       setInvite(res.data.invitation);
     } catch (err) {
       const code = err?.response?.data?.code;
       if (code === 'territory_invite_email_mismatch') setRespondError('wrong-email');
       else if (code === 'territory_invite_not_pending') setRespondError('already-answered');
       else if (code === 'territory_invite_expired') setRespondError('expired');
+      else if (code === 'territory_invite_application_closed') setRespondError('closed');
       else setRespondError('failed');
     } finally {
       setBusy(false);
@@ -80,7 +83,7 @@ export default function FranchiseTerritoryInvitationPage() {
   }
 
   return (
-    <div className="territory-invite-page">
+    <div className="territory-invite-page franchise-experience">
       <PageMeta title={copy('territoryInvitePageTitle')} />
       <div className="ti-card">
         <div className="ti-heading">
@@ -88,7 +91,7 @@ export default function FranchiseTerritoryInvitationPage() {
           <h1 className="ti-title">{copy('territoryInvitePageTitle')}</h1>
         </div>
 
-        {state === 'loading' && <p className="ti-muted">{copy('territoryInvitePageLoading')}</p>}
+        {state === 'loading' && <p role="status" className="ti-muted">{copy('territoryInvitePageLoading')}</p>}
 
         {state === 'not-found' && (
           <>
@@ -97,7 +100,7 @@ export default function FranchiseTerritoryInvitationPage() {
           </>
         )}
 
-        {state === 'error' && <p className="ti-error">{copy('territoryInvitePageLoadFailed')}</p>}
+        {state === 'error' && <div role="alert" className="ti-error">{copy('territoryInvitePageLoadFailed')} <button type="button" className="ti-button ti-button-secondary" onClick={()=>setReload(n=>n+1)}>{copy('sharedRetry')}</button></div>}
 
         {state === 'ready' && invite && (
           <>
@@ -119,7 +122,7 @@ export default function FranchiseTerritoryInvitationPage() {
               </div>
               <div className="ti-detail-row">
                 <dt>{copy('territoryInvitesRoleLabel')}</dt>
-                <dd>{invite.role === 'manager' ? copy('territoryInvitesRoleManager') : copy('territoryInvitesRoleMember')}</dd>
+                <dd>{invite.role === 'manager' ? copy('territoryInvitesRoleManager') : invite.role === 'member' ? copy('territoryInvitesRoleMember') : '—'}</dd>
               </div>
             </dl>
 
@@ -136,17 +139,18 @@ export default function FranchiseTerritoryInvitationPage() {
                 {invite.responded_at && (
                   <p className="ti-muted">{copy('territoryInvitePageAnsweredOn', { date: formatDate(invite.responded_at) })}</p>
                 )}
-                {invite.status === 'accepted' && (
+                {invite.status === 'accepted' && user && !wrongEmail && (
                   <Link className="ti-button" to="/franchise/territory">{copy('territoryInvitePageGoToTerritory')}</Link>
                 )}
               </div>
             )}
 
+            {!answered && !pending && !expired && <p className="ti-error">{invite.status==='cancelled'?copy('territoryInviteStatusCancelled'):copy('territoryInvitePageUnavailable')}</p>}
             {!answered && expired && (
               <p className="ti-error">{copy('territoryInvitePageExpired')}</p>
             )}
 
-            {!answered && !expired && !user && (
+            {pending && !authLoading && !user && (
               <>
                 <p className="ti-muted">{copy('territoryInvitePageSignInHint', { email: invite.email })}</p>
                 <Link className="ti-button" to={`/login?next=${encodeURIComponent(`/franchise/invitations/${token}`)}`}>
@@ -155,13 +159,13 @@ export default function FranchiseTerritoryInvitationPage() {
               </>
             )}
 
-            {!answered && !expired && user && wrongEmail && (
+            {pending && !authLoading && user && wrongEmail && (
               <p className="ti-error">
                 {copy('territoryInvitePageWrongEmail', { invitedEmail: invite.email, email: user.email })}
               </p>
             )}
 
-            {!answered && !expired && user && !wrongEmail && (
+            {pending && !authLoading && user && !wrongEmail && (
               <>
                 <div className="ti-button-row">
                   <button type="button" className="ti-button" disabled={busy} onClick={() => respond('accepted')}>
@@ -180,6 +184,7 @@ export default function FranchiseTerritoryInvitationPage() {
                 {respondError === 'expired' && (
                   <p className="ti-error">{copy('territoryInvitePageExpired')}</p>
                 )}
+                {respondError === 'closed' && <p role="alert" className="ti-error">{copy('territoryInvitePageUnavailable')}</p>}
                 {respondError === 'failed' && (
                   <p className="ti-error">{copy('territoryInvitePageRespondFailed')}</p>
                 )}

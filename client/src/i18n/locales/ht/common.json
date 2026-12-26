@@ -8789,5 +8789,39 @@
     "timeChoices": "Sa yo se chwa lè, pa yon verifikasyon disponibilite an dirèk.",
     "usdGrossRevenue": "Revni brit anrejistre (USD)",
     "weekOf": "Semèn {{date}}"
-  }
+  },
+  "dashboards": {
+    "franchise": {
+      "sharedLoading": "Ap chaje…",
+      "sharedLoadFailed": "Nou pa t ka chaje enfòmasyon sa yo.",
+      "sharedRetry": "Eseye ankò",
+      "territoryInvitePageUnavailable": "Envitasyon sa a pa disponib ankò."
+    }
+  },
+  "franchiseIntakePage": {
+    "validation": {
+      "invalidAmounts": "Antre montan ki pa negatif ak jiska de chif desimal, yon kòd lajan twa lèt si ou bay li, ak yon kantite magazen antye ki pozitif."
+    },
+    "messages": {
+      "loading": "Ap chaje kont ou…",
+      "unknownOutcome": "Nou pa t ka konfime si aplikasyon an te kreye. Verifye estati ou anvan ou soumèt ankò."
+    },
+    "labels": {
+      "capitalCurrency": "Lajan kapital",
+      "capitalCurrencyHint": "Itilize lajan kapital ou a. Kite l vid pou itilize lajan nòmal pwogram nan.",
+      "availableCapital": "Kapital disponib",
+      "liquidCapital": "Kapital likid"
+    }
+  },
+  "adminFranchiseInvalidMoney": "Antre yon montan ki pa negatif ak omwen zewo, ak jiska de chif desimal.",
+  "adminFranchiseInitialFeeCurrency": "Frè inisyal ({{currency}})",
+  "adminFranchiseWorkspaceNavigation": "Seksyon espas travay",
+  "adminFranchiseSectionUnavailable": "Nou pa t ka chaje seksyon sa a. Rafrechi anvan ou kontinye.",
+  "adminFranchiseRoyaltyFailures": {
+    "thAmountUnits": "Montan anrejistre (inite minè)",
+    "currencyUnavailable": "Lajan an pa anrejistre",
+    "thStatus": "Estati"
+  },
+  "adminFranchiseMetricScope": "Kantite pa estati yo se pou dosye ki nan paj sa a. Kantite total la gen ladan tout rezilta ki koresponn ak filtè yo aplike yo.",
+  "adminFranchiseMatchingLeadsHint": "Tout kliyan potansyèl ki koresponn ak filtè yo aplike yo."
 }

@@ -8789,5 +8789,39 @@
     "timeChoices": "These are time choices, not a live availability check.",
     "usdGrossRevenue": "Recorded gross revenue (USD)",
     "weekOf": "Week of {{date}}"
-  }
+  },
+  "dashboards": {
+    "franchise": {
+      "sharedLoading": "Loading…",
+      "sharedLoadFailed": "Could not load this information.",
+      "sharedRetry": "Try again",
+      "territoryInvitePageUnavailable": "This invitation is no longer available."
+    }
+  },
+  "franchiseIntakePage": {
+    "validation": {
+      "invalidAmounts": "Enter valid nonnegative amounts with up to two decimal places, a three-letter currency code (if provided), and a positive whole number of stores."
+    },
+    "messages": {
+      "loading": "Loading your account…",
+      "unknownOutcome": "We could not confirm whether the application was created. Check your status before submitting again."
+    },
+    "labels": {
+      "capitalCurrency": "Capital currency",
+      "capitalCurrencyHint": "Use the currency of your capital. Leave blank to use the franchise program’s default currency.",
+      "availableCapital": "Available capital",
+      "liquidCapital": "Liquid capital"
+    }
+  },
+  "adminFranchiseInvalidMoney": "Enter a nonnegative amount with at most two decimal places.",
+  "adminFranchiseInitialFeeCurrency": "Initial fee ({{currency}})",
+  "adminFranchiseWorkspaceNavigation": "Workspace sections",
+  "adminFranchiseSectionUnavailable": "This section could not be loaded. Refresh before continuing.",
+  "adminFranchiseRoyaltyFailures": {
+    "thAmountUnits": "Recorded amount (minor units)",
+    "currencyUnavailable": "Currency not recorded",
+    "thStatus": "Status"
+  },
+  "adminFranchiseMetricScope": "Status counts reflect records on this page. Total leads reflects all matches to the applied filters.",
+  "adminFranchiseMatchingLeadsHint": "All leads matching the applied filters."
 }

@@ -1,3 +1,4 @@
+import { franchiseDate } from './FranchiseExperience';
 import { useTranslation } from 'react-i18next';
 import { Rocket } from 'lucide-react';
 import './FranchiseApplicationDetail.css';
@@ -27,10 +28,7 @@ const READINESS_KEYS = {
   launched: 'launched',
 };
 
-function formatDate(value) {
-  if (!value) return '—';
-  return new Date(value).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-}
+const formatDate=value=>franchiseDate(value);
 
 // Group 12 Slice 3b (609, D-309): the territory launch plan — plan steps
 // with dates and owners on top of the readiness status. Seeded steps render
@@ -43,7 +41,7 @@ export default function FranchiseLaunchPlan({ steps = [], readinessStatus = null
   const completedCount = steps.filter((step) => step.status === 'completed').length;
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="LaunchPlan">
       <div className="fr-detail-heading">
         <Rocket size={16} className="fr-detail-heading-icon" />
         <div>

@@ -8789,5 +8789,39 @@
     "timeChoices": "Estas son opciones de hora, no una comprobación de disponibilidad en tiempo real.",
     "usdGrossRevenue": "Ingresos brutos registrados (USD)",
     "weekOf": "Semana del {{date}}"
-  }
+  },
+  "dashboards": {
+    "franchise": {
+      "sharedLoading": "Cargando…",
+      "sharedLoadFailed": "No se pudo cargar esta información.",
+      "sharedRetry": "Intentar de nuevo",
+      "territoryInvitePageUnavailable": "Esta invitación ya no está disponible."
+    }
+  },
+  "franchiseIntakePage": {
+    "validation": {
+      "invalidAmounts": "Introduce importes no negativos con hasta dos decimales, un código de moneda de tres letras si lo indicas y un número entero positivo de tiendas."
+    },
+    "messages": {
+      "loading": "Cargando tu cuenta…",
+      "unknownOutcome": "No pudimos confirmar si se creó la solicitud. Consulta tu estado antes de volver a enviarla."
+    },
+    "labels": {
+      "capitalCurrency": "Moneda del capital",
+      "capitalCurrencyHint": "Usa la moneda de tu capital. Déjalo vacío para usar la moneda predeterminada del programa.",
+      "availableCapital": "Capital disponible",
+      "liquidCapital": "Capital líquido"
+    }
+  },
+  "adminFranchiseInvalidMoney": "Introduce un importe no negativo con un máximo de dos decimales.",
+  "adminFranchiseInitialFeeCurrency": "Cuota inicial ({{currency}})",
+  "adminFranchiseWorkspaceNavigation": "Secciones del espacio de trabajo",
+  "adminFranchiseSectionUnavailable": "No se pudo cargar esta sección. Actualiza antes de continuar.",
+  "adminFranchiseRoyaltyFailures": {
+    "thAmountUnits": "Importe registrado (unidades menores)",
+    "currencyUnavailable": "Moneda no registrada",
+    "thStatus": "Estado"
+  },
+  "adminFranchiseMetricScope": "Los recuentos por estado corresponden a los registros de esta página. El total incluye todas las coincidencias con los filtros aplicados.",
+  "adminFranchiseMatchingLeadsHint": "Todos los prospectos que coinciden con los filtros aplicados."
 }
