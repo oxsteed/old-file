@@ -43647,7 +43647,10 @@
       "actions": "Azioni",
       "bookings": "Prenotazioni recenti",
       "conversations": "Conversazioni recenti",
-      "admin": "Admin"
+      "admin": "Admin",
+      "deliveries": "Consegne in transito",
+      "discover": "Risultati di Scopri",
+      "orders": "Ordini aperti"
     },
     "pages": {
       "bookings": "Prenotazioni",
@@ -43666,7 +43669,10 @@
       "helperDashboard": "Dashboard aiutante",
       "network": "Rete",
       "activity": "Attività",
-      "discover": "Scopri"
+      "discover": "Scopri",
+      "localEconomy": "Servizi locali",
+      "parcels": "Pacchi",
+      "verifyIdentity": "La mia identità OxSteed"
     },
     "actions": {
       "newBooking": "Prenota un aiutante",
@@ -43675,7 +43681,30 @@
       "orderFood": "Ordina cibo",
       "openWallet": "Apri wallet",
       "getSupport": "Ottieni supporto"
-    }
+    },
+    "keywords": {
+      "activity": "feed notifiche aggiornamenti",
+      "bookings": "appuntamenti prenotazioni calendario",
+      "browseJobs": "trova lavoro incarichi assunzioni",
+      "calendar": "calendario appuntamenti disponibilità",
+      "direct": "servizi catalogo preventivo richiesta",
+      "discover": "esplora cerca sfoglia",
+      "disputes": "arbitrato reclami risoluzione",
+      "food": "ordina consegna mangiare ristoranti",
+      "getSupport": "aiuto contatto ticket assistenza",
+      "invoices": "fatture ricevute pagamenti",
+      "localEconomy": "servizi locali utenze salute istruzione alloggi agricoltura sicurezza documenti segnalazioni",
+      "logistics": "spedizione trasporto merci forniture",
+      "newBooking": "prenota assumi aiutante appuntamento calendario",
+      "newJob": "pubblica crea incarico assumi richiesta",
+      "newQuote": "richiedi preventivo stima prezzo",
+      "openWallet": "denaro saldo credito fondi",
+      "orderFood": "consegna ristorante mangiare pasto",
+      "parcels": "pacco pacchetto spedizione stazione tracciamento corriere invia",
+      "toolRentals": "noleggia strumenti attrezzature prestito",
+      "verifyIdentity": "identità oxsteed id pin recupero credenziali"
+    },
+    "search": "Cerca"
   },
   "priceGuide": {
     "similarJobs": "Budget lavori simili ${{lo}}-${{hi}}/ora",
@@ -57195,5 +57224,38 @@
     "unpairConfirm": "Disassociare questo display? Non invierà più dati alla dashboard.",
     "unpairError": "Impossibile disassociare questo display.",
     "unpairedOk": "Display disassociato."
+  },
+  "affiliatePayouts": {
+    "confirmBody": "Verrà elaborato {{amount}} per questo affiliato. Sopra la soglia di doppia approvazione, il pagamento viene messo in coda per un secondo amministratore invece di spostare i fondi.",
+    "confirmTitle": "Elaborare il pagamento?",
+    "empty": "Nessun pagamento in questo stato.",
+    "loadFailed": "Non è stato possibile caricare i pagamenti affiliati.",
+    "next": "Avanti",
+    "prev": "Precedente",
+    "process": "Elabora",
+    "processedNotice": "Pagamento elaborato.",
+    "processing": "Elaborazione…",
+    "queuedNotice": "Pagamento messo in coda per l'approvazione di un secondo amministratore (doppia approvazione). Nessun fondo è stato spostato.",
+    "status": {
+      "completed": "Completato",
+      "failed": "Non riuscito",
+      "pending": "In attesa",
+      "processing": "Elaborazione",
+      "reversed": "Stornato"
+    },
+    "stepupFailed": "Non è stato possibile emettere una richiesta di verifica.",
+    "stepupPrompt": "Inserisci il codice attuale dalla tua app di autenticazione per elaborare questo pagamento:",
+    "stepupRequired": "È necessario un codice di verifica per elaborare il pagamento.",
+    "subtitle": "Elabora i pagamenti affiliati. L'elaborazione sposta i fondi immediatamente, a meno che il pagamento non superi la soglia di doppia approvazione, nel qual caso viene messo in coda per un secondo amministratore.",
+    "tab": {
+      "all": "Tutti",
+      "completed": "Completati",
+      "failed": "Non riusciti",
+      "pending": "In attesa",
+      "processing": "In elaborazione",
+      "reversed": "Stornati"
+    },
+    "title": "Pagamenti affiliati",
+    "total": "{{total}} pagamenti"
   }
 }

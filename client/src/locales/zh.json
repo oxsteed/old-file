@@ -43647,7 +43647,10 @@
       "actions": "操作",
       "bookings": "最近的预订",
       "conversations": "最近的对话",
-      "admin": "管理员"
+      "admin": "管理员",
+      "deliveries": "在途配送",
+      "discover": "发现结果",
+      "orders": "未完成订单"
     },
     "pages": {
       "bookings": "预订",
@@ -43666,7 +43669,10 @@
       "helperDashboard": "帮手仪表板",
       "network": "人脉",
       "activity": "动态",
-      "discover": "发现"
+      "discover": "发现",
+      "localEconomy": "本地服务",
+      "parcels": "包裹",
+      "verifyIdentity": "我的 OxSteed 身份"
     },
     "actions": {
       "newBooking": "预订帮手",
@@ -43675,7 +43681,30 @@
       "orderFood": "订餐",
       "openWallet": "打开钱包",
       "getSupport": "获取支持"
-    }
+    },
+    "keywords": {
+      "activity": "动态 通知 更新",
+      "bookings": "预约 预订 日程安排",
+      "browseJobs": "找工作 零工 招聘",
+      "calendar": "日程 预约 空闲时间",
+      "direct": "服务 目录 报价 请求",
+      "discover": "探索 搜索 浏览",
+      "disputes": "仲裁 索赔 解决 争议",
+      "food": "点餐 外卖 吃饭 餐厅",
+      "getSupport": "帮助 联系 工单 协助 支持",
+      "invoices": "账单 收据 付款 发票",
+      "localEconomy": "本地 服务 公用事业 健康 教育 住房 农业 安全 证件 推荐",
+      "logistics": "运输 货运 供应 物流",
+      "newBooking": "预订 雇佣 帮手 预约 日程",
+      "newJob": "发布 创建 零工 雇佣 请求",
+      "newQuote": "请求 报价 估价 价格",
+      "openWallet": "钱 余额 信用 资金 钱包",
+      "orderFood": "外卖 餐厅 吃饭 餐食",
+      "parcels": "包裹 邮寄 运输 站点 追踪 司机 寄送",
+      "toolRentals": "租工具 设备 借用 租赁",
+      "verifyIdentity": "身份 OxSteed 证件 PIN码 恢复 凭证"
+    },
+    "search": "搜索"
   },
   "priceGuide": {
     "similarJobs": "类似任务预算 ${{lo}}-${{hi}}/小时",
@@ -57195,5 +57224,38 @@
     "unpairConfirm": "取消配对此显示屏？它将停止向仪表板报告。",
     "unpairError": "无法取消配对此显示屏。",
     "unpairedOk": "显示屏已取消配对。"
+  },
+  "affiliatePayouts": {
+    "confirmBody": "这将为该联盟处理 {{amount}}。若超过双重审批阈值，将排队等待第二位管理员审批，而不是直接转移资金。",
+    "confirmTitle": "处理付款？",
+    "empty": "此状态下没有付款。",
+    "loadFailed": "无法加载联盟付款。",
+    "next": "下一页",
+    "prev": "上一页",
+    "process": "处理",
+    "processedNotice": "付款已处理。",
+    "processing": "处理中…",
+    "queuedNotice": "付款已排队等待第二位管理员审批（双重审批）。资金尚未转移。",
+    "status": {
+      "completed": "已完成",
+      "failed": "已失败",
+      "pending": "待处理",
+      "processing": "处理中",
+      "reversed": "已撤销"
+    },
+    "stepupFailed": "无法发起验证请求。",
+    "stepupPrompt": "输入身份验证器应用中的当前验证码以处理此付款：",
+    "stepupRequired": "处理付款需要验证码。",
+    "subtitle": "处理联盟付款。处理操作会立即转移资金，除非付款金额超过双重审批阈值，此时将排队等待第二位管理员审批。",
+    "tab": {
+      "all": "全部",
+      "completed": "已完成",
+      "failed": "失败",
+      "pending": "待处理",
+      "processing": "处理中",
+      "reversed": "已撤销"
+    },
+    "title": "联盟付款",
+    "total": "共 {{total}} 笔付款"
   }
 }

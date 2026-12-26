@@ -43646,7 +43646,10 @@
       "actions": "アクション",
       "bookings": "最近の予約",
       "conversations": "最近の会話",
-      "admin": "管理"
+      "admin": "管理",
+      "orders": "進行中の注文",
+      "deliveries": "配送中",
+      "discover": "見つけるの結果"
     },
     "pages": {
       "bookings": "予約",
@@ -43665,7 +43668,10 @@
       "helperDashboard": "ヘルパーダッシュボード",
       "network": "ネットワーク",
       "activity": "アクティビティ",
-      "discover": "見つける"
+      "discover": "見つける",
+      "parcels": "荷物",
+      "verifyIdentity": "私のOxSteed ID",
+      "localEconomy": "ローカルサービス"
     },
     "actions": {
       "newBooking": "ヘルパーを予約",
@@ -43674,6 +43680,29 @@
       "orderFood": "フードを注文",
       "openWallet": "ウォレットを開く",
       "getSupport": "サポートを受ける"
+    },
+    "search": "検索",
+    "keywords": {
+      "bookings": "予約 スケジュール 予定",
+      "browseJobs": "仕事探し 求人 募集",
+      "calendar": "スケジュール 予約 空き状況",
+      "food": "注文 配達 食事 レストラン",
+      "toolRentals": "レンタル 工具 機材 借りる",
+      "direct": "サービス カタログ 見積もり 依頼",
+      "discover": "探索 検索 閲覧",
+      "invoices": "請求書 領収書 支払い",
+      "disputes": "異議申し立て 仲裁 解決",
+      "logistics": "配送 貨物 供給",
+      "activity": "フィード 通知 更新",
+      "newBooking": "予約 依頼 ヘルパー 予定 スケジュール",
+      "newJob": "投稿 作成 仕事 依頼",
+      "newQuote": "見積もり 依頼 価格",
+      "orderFood": "配達 レストラン 食事",
+      "openWallet": "お金 残高 クレジット 資金",
+      "getSupport": "ヘルプ 問い合わせ チケット サポート",
+      "parcels": "荷物 小包 配送 ステーション 追跡 ドライバー 送る",
+      "verifyIdentity": "本人確認 oxsteed id PIN 復旧 資格情報",
+      "localEconomy": "ローカルサービス 水道 健康 教育 住宅 農業 安全 書類 紹介"
     }
   },
   "priceGuide": {
@@ -57194,5 +57223,38 @@
     "unpairConfirm": "このディスプレイのペアリングを解除しますか？ダッシュボードへの報告が停止します。",
     "unpairError": "このディスプレイのペアリングを解除できませんでした。",
     "unpairedOk": "ディスプレイのペアリングを解除しました。"
+  },
+  "affiliatePayouts": {
+    "title": "アフィリエイト支払い",
+    "subtitle": "アフィリエイト支払いを処理します。処理すると資金は直ちに移動します。ただし、支払いが二重承認のしきい値を超える場合は、2人目の管理者の承認待ちキューに入ります。",
+    "empty": "このステータスの支払いはありません。",
+    "process": "処理する",
+    "processing": "処理中…",
+    "confirmTitle": "支払いを処理しますか？",
+    "confirmBody": "このアフィリエイトへの{{amount}}の支払いを処理します。二重承認のしきい値を超える場合は、資金を移動する代わりに、2人目の管理者の承認待ちキューに入ります。",
+    "processedNotice": "支払いを処理しました。",
+    "queuedNotice": "支払いは2人目の管理者の承認待ちキューに入りました（二重承認）。資金はまだ移動していません。",
+    "stepupPrompt": "この支払いを処理するには、認証アプリの現在のコードを入力してください：",
+    "stepupFailed": "確認チャレンジを発行できませんでした。",
+    "stepupRequired": "支払いを処理するには確認コードが必要です。",
+    "loadFailed": "アフィリエイト支払いを読み込めませんでした。",
+    "prev": "前へ",
+    "next": "次へ",
+    "total": "{{total}}件の支払い",
+    "tab": {
+      "all": "すべて",
+      "pending": "保留中",
+      "processing": "処理中",
+      "completed": "完了",
+      "failed": "失敗",
+      "reversed": "取り消し済み"
+    },
+    "status": {
+      "pending": "保留中",
+      "processing": "処理中",
+      "completed": "完了",
+      "failed": "失敗",
+      "reversed": "取り消し済み"
+    }
   }
 }

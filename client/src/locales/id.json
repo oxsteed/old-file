@@ -43667,7 +43667,10 @@
       "actions": "Tindakan",
       "bookings": "Pemesanan terbaru",
       "conversations": "Percakapan terbaru",
-      "admin": "Admin"
+      "admin": "Admin",
+      "deliveries": "Pengiriman dalam perjalanan",
+      "discover": "Hasil Discover",
+      "orders": "Pesanan terbuka"
     },
     "pages": {
       "bookings": "Pemesanan",
@@ -43686,7 +43689,10 @@
       "helperDashboard": "Dasbor penyedia jasa",
       "network": "Jaringan",
       "activity": "Aktivitas",
-      "discover": "Temukan"
+      "discover": "Temukan",
+      "localEconomy": "Layanan lokal",
+      "parcels": "Paket",
+      "verifyIdentity": "Identitas OxSteed saya"
     },
     "actions": {
       "newBooking": "Pesan penyedia jasa",
@@ -43695,7 +43701,30 @@
       "orderFood": "Pesan makanan",
       "openWallet": "Buka dompet",
       "getSupport": "Dapatkan dukungan"
-    }
+    },
+    "keywords": {
+      "activity": "umpan notifikasi pembaruan",
+      "bookings": "janji temu reservasi jadwal",
+      "browseJobs": "cari kerja gig lowongan",
+      "calendar": "jadwal janji temu ketersediaan",
+      "direct": "layanan katalog permintaan penawaran",
+      "discover": "jelajahi cari telusuri",
+      "disputes": "arbitrase klaim penyelesaian",
+      "food": "pesan antar makan restoran",
+      "getSupport": "bantuan kontak tiket dukungan",
+      "invoices": "tagihan kuitansi pembayaran",
+      "localEconomy": "layanan lokal utilitas kesehatan pendidikan perumahan pertanian keselamatan dokumen referral",
+      "logistics": "pengiriman kargo pasokan",
+      "newBooking": "pesan sewa penyedia jasa janji temu jadwal",
+      "newJob": "pasang buat gig sewa permintaan",
+      "newQuote": "minta penawaran estimasi harga",
+      "openWallet": "uang saldo kredit dana",
+      "orderFood": "antar restoran makan hidangan",
+      "parcels": "paket kiriman stasiun pelacakan pengemudi kirim",
+      "toolRentals": "sewa alat peralatan pinjam",
+      "verifyIdentity": "identitas oxsteed id pin pemulihan kredensial"
+    },
+    "search": "Cari"
   },
   "priceGuide": {
     "similarJobs": "Anggaran pekerjaan serupa ${{lo}}-${{hi}}/jam",
@@ -57220,5 +57249,38 @@
     "roleKiosk": "Kios pelanggan",
     "roleKitchen": "Tampilan dapur",
     "roleQueueBoard": "Papan antrean"
+  },
+  "affiliatePayouts": {
+    "confirmBody": "Ini akan memproses {{amount}} untuk afiliasi ini. Di atas ambang persetujuan ganda, pembayaran masuk antrean untuk admin kedua alih-alih memindahkan dana.",
+    "confirmTitle": "Proses pembayaran?",
+    "empty": "Tidak ada pembayaran dalam status ini.",
+    "loadFailed": "Tidak dapat memuat pembayaran afiliasi.",
+    "next": "Berikutnya",
+    "prev": "Sebelumnya",
+    "process": "Proses",
+    "processedNotice": "Pembayaran diproses.",
+    "processing": "Memproses…",
+    "queuedNotice": "Pembayaran masuk antrean untuk persetujuan admin kedua (persetujuan ganda). Belum ada dana yang dipindahkan.",
+    "status": {
+      "completed": "Selesai",
+      "failed": "Gagal",
+      "pending": "Tertunda",
+      "processing": "Memproses",
+      "reversed": "Dibalikkan"
+    },
+    "stepupFailed": "Tidak dapat menerbitkan tantangan verifikasi.",
+    "stepupPrompt": "Masukkan kode saat ini dari aplikasi autentikator Anda untuk memproses pembayaran ini:",
+    "stepupRequired": "Kode verifikasi diperlukan untuk memproses pembayaran.",
+    "subtitle": "Proses pembayaran afiliasi. Pemrosesan memindahkan dana seketika kecuali pembayaran melebihi ambang persetujuan ganda, dalam hal ini pembayaran masuk antrean untuk admin kedua.",
+    "tab": {
+      "all": "Semua",
+      "completed": "Selesai",
+      "failed": "Gagal",
+      "pending": "Tertunda",
+      "processing": "Memproses",
+      "reversed": "Dibalikkan"
+    },
+    "title": "Pembayaran afiliasi",
+    "total": "{{total}} pembayaran"
   }
 }

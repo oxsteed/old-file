@@ -43667,7 +43667,10 @@
       "actions": "Eylemler",
       "bookings": "Son rezervasyonlar",
       "conversations": "Son konuşmalar",
-      "admin": "Yönetici"
+      "admin": "Yönetici",
+      "orders": "Açık siparişler",
+      "deliveries": "Yoldaki teslimatlar",
+      "discover": "Keşfet sonuçları"
     },
     "pages": {
       "bookings": "Rezervasyonlar",
@@ -43686,7 +43689,10 @@
       "helperDashboard": "Yardımcı paneli",
       "network": "Ağ",
       "activity": "Hareketler",
-      "discover": "Keşfet"
+      "discover": "Keşfet",
+      "parcels": "Koliler",
+      "verifyIdentity": "OxSteed kimliğim",
+      "localEconomy": "Yerel hizmetler"
     },
     "actions": {
       "newBooking": "Yardımcı rezerve et",
@@ -43695,6 +43701,29 @@
       "orderFood": "Yemek sipariş et",
       "openWallet": "Cüzdanı aç",
       "getSupport": "Destek al"
+    },
+    "search": "Ara",
+    "keywords": {
+      "bookings": "randevular rezervasyonlar program",
+      "browseJobs": "iş bul geçici işler işe alım",
+      "calendar": "program randevular müsaitlik",
+      "food": "sipariş teslimat yemek restoranlar",
+      "toolRentals": "alet kirala ekipman ödünç al",
+      "direct": "hizmetler katalog teklif isteği",
+      "discover": "keşfet ara göz at",
+      "invoices": "faturalar makbuzlar ödemeler",
+      "disputes": "tahkim talepler çözüm",
+      "logistics": "nakliye yük tedarik",
+      "activity": "akış bildirimler güncellemeler",
+      "newBooking": "rezerve et yardımcı tut randevu program",
+      "newJob": "yayınla oluştur geçici iş tut istek",
+      "newQuote": "teklif iste tahmin fiyat",
+      "orderFood": "teslimat restoran yemek öğün",
+      "openWallet": "para bakiye kredi fonlar",
+      "getSupport": "yardım iletişim bilet destek",
+      "parcels": "koli paket nakliye istasyon takip sürücü gönder",
+      "verifyIdentity": "kimlik oxsteed kimliği pin kurtarma kimlik bilgileri",
+      "localEconomy": "yerel hizmetler kamu hizmetleri sağlık eğitim konut tarım güvenlik belgeler yönlendirmeler"
     }
   },
   "priceGuide": {
@@ -57220,5 +57249,38 @@
     "roleKiosk": "Müşteri kiosku",
     "roleKitchen": "Mutfak ekranı",
     "roleQueueBoard": "Kuyruk panosu"
+  },
+  "affiliatePayouts": {
+    "title": "Ortaklık ödemeleri",
+    "subtitle": "Ortaklık ödemelerini işleyin. İşleme, ödeme çift onay eşiğinin üzerinde olmadığı sürece fonları hemen hareket ettirir; eşiğin üzerindeyse ikinci bir yönetici için kuyruğa alınır.",
+    "empty": "Bu durumda ödeme yok.",
+    "process": "İşle",
+    "processing": "İşleniyor…",
+    "confirmTitle": "Ödeme işlensin mi?",
+    "confirmBody": "Bu işlem, bu ortak için {{amount}} tutarındaki ödemeyi işler. Çift onay eşiğinin üzerindeyse, fonları hareket ettirmek yerine ikinci bir yönetici için kuyruğa alınır.",
+    "processedNotice": "Ödeme işlendi.",
+    "queuedNotice": "Ödeme, ikinci yönetici onayı için kuyruğa alındı (çift onay). Henüz para hareketi olmadı.",
+    "stepupPrompt": "Bu ödemeyi işlemek için kimlik doğrulayıcı uygulamanızdaki geçerli kodu girin:",
+    "stepupFailed": "Doğrulama isteği oluşturulamadı.",
+    "stepupRequired": "Ödemeyi işlemek için bir doğrulama kodu gereklidir.",
+    "loadFailed": "Ortaklık ödemeleri yüklenemedi.",
+    "prev": "Önceki",
+    "next": "Sonraki",
+    "total": "{{total}} ödeme",
+    "tab": {
+      "all": "Tümü",
+      "pending": "Beklemede",
+      "processing": "İşleniyor",
+      "completed": "Tamamlandı",
+      "failed": "Başarısız",
+      "reversed": "Geri alındı"
+    },
+    "status": {
+      "pending": "Beklemede",
+      "processing": "İşleniyor",
+      "completed": "Tamamlandı",
+      "failed": "Başarısız",
+      "reversed": "Geri alındı"
+    }
   }
 }

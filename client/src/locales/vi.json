@@ -43647,7 +43647,10 @@
       "actions": "Hành động",
       "bookings": "Lịch đặt gần đây",
       "conversations": "Cuộc trò chuyện gần đây",
-      "admin": "Quản trị"
+      "admin": "Quản trị",
+      "orders": "Đơn hàng đang mở",
+      "deliveries": "Đơn giao hàng đang vận chuyển",
+      "discover": "Kết quả khám phá"
     },
     "pages": {
       "bookings": "Lịch đặt",
@@ -43666,7 +43669,10 @@
       "helperDashboard": "Bảng điều khiển nhà cung cấp dịch vụ",
       "network": "Mạng lưới",
       "activity": "Hoạt động",
-      "discover": "Khám phá"
+      "discover": "Khám phá",
+      "parcels": "Bưu kiện",
+      "verifyIdentity": "Danh tính OxSteed của tôi",
+      "localEconomy": "Dịch vụ địa phương"
     },
     "actions": {
       "newBooking": "Đặt lịch với nhà cung cấp dịch vụ",
@@ -43675,6 +43681,29 @@
       "orderFood": "Đặt món ăn",
       "openWallet": "Mở ví",
       "getSupport": "Nhận hỗ trợ"
+    },
+    "search": "Tìm kiếm",
+    "keywords": {
+      "bookings": "cuộc hẹn đặt lịch lịch trình",
+      "browseJobs": "tìm việc việc làm thời vụ tuyển dụng",
+      "calendar": "lịch trình cuộc hẹn khả dụng",
+      "food": "đặt món giao hàng ăn nhà hàng",
+      "toolRentals": "thuê dụng cụ thiết bị mượn",
+      "direct": "dịch vụ danh mục báo giá yêu cầu",
+      "discover": "khám phá tìm kiếm duyệt",
+      "invoices": "hóa đơn biên lai thanh toán",
+      "disputes": "trọng tài khiếu nại giải quyết",
+      "logistics": "vận chuyển hàng hóa cung ứng",
+      "activity": "nguồn cấp thông báo cập nhật",
+      "newBooking": "đặt lịch thuê người trợ giúp cuộc hẹn lịch trình",
+      "newJob": "đăng tạo việc thời vụ thuê yêu cầu",
+      "newQuote": "yêu cầu báo giá ước tính giá",
+      "orderFood": "giao hàng nhà hàng ăn bữa ăn",
+      "openWallet": "tiền số dư tín dụng quỹ",
+      "getSupport": "trợ giúp liên hệ phiếu hỗ trợ",
+      "parcels": "bưu kiện gói hàng vận chuyển trạm theo dõi tài xế gửi",
+      "verifyIdentity": "danh tính oxsteed id mã pin khôi phục thông tin xác thực",
+      "localEconomy": "dịch vụ địa phương tiện ích y tế giáo dục nhà ở nông nghiệp an toàn tài liệu giới thiệu"
     }
   },
   "priceGuide": {
@@ -57195,5 +57224,38 @@
     "unpairConfirm": "Hủy ghép nối màn hình này? Màn hình sẽ ngừng gửi dữ liệu về bảng điều khiển.",
     "unpairError": "Không thể hủy ghép nối màn hình này.",
     "unpairedOk": "Đã hủy ghép nối màn hình."
+  },
+  "affiliatePayouts": {
+    "title": "Chi trả tiếp thị liên kết",
+    "subtitle": "Xử lý các khoản chi trả tiếp thị liên kết. Việc xử lý sẽ chuyển tiền ngay lập tức trừ khi khoản chi trả vượt ngưỡng phê duyệt kép, trong trường hợp đó khoản chi trả sẽ xếp hàng chờ quản trị viên thứ hai.",
+    "empty": "Không có khoản chi trả nào ở trạng thái này.",
+    "process": "Xử lý",
+    "processing": "Đang xử lý…",
+    "confirmTitle": "Xử lý khoản chi trả?",
+    "confirmBody": "Thao tác này sẽ xử lý {{amount}} cho đối tác liên kết này. Nếu vượt ngưỡng phê duyệt kép, khoản chi trả sẽ xếp hàng chờ quản trị viên thứ hai thay vì chuyển tiền.",
+    "processedNotice": "Đã xử lý khoản chi trả.",
+    "queuedNotice": "Khoản chi trả đã xếp hàng chờ phê duyệt của quản trị viên thứ hai (phê duyệt kép). Chưa có khoản tiền nào được chuyển.",
+    "stepupPrompt": "Nhập mã hiện tại từ ứng dụng xác thực của bạn để xử lý khoản chi trả này:",
+    "stepupFailed": "Không thể tạo thử thách xác minh.",
+    "stepupRequired": "Cần có mã xác minh để xử lý khoản chi trả.",
+    "loadFailed": "Không thể tải các khoản chi trả tiếp thị liên kết.",
+    "prev": "Trước",
+    "next": "Tiếp theo",
+    "total": "{{total}} khoản chi trả",
+    "tab": {
+      "all": "Tất cả",
+      "pending": "Đang chờ",
+      "processing": "Đang xử lý",
+      "completed": "Đã hoàn thành",
+      "failed": "Thất bại",
+      "reversed": "Đã đảo ngược"
+    },
+    "status": {
+      "pending": "Đang chờ",
+      "processing": "Đang xử lý",
+      "completed": "Đã hoàn thành",
+      "failed": "Thất bại",
+      "reversed": "Đã đảo ngược"
+    }
   }
 }
