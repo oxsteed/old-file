@@ -24,6 +24,7 @@ const { parseFulfillment } = require('./checkoutFulfillment');
 const { quoteCheckoutTax, assertCollectibleTax } = require('./checkoutTaxEngine');
 const { calculateCheckoutShipping } = require('./shippingService');
 const { buildPickupLocations, PICKUP_JOIN, PICKUP_COLUMNS } = require('./checkoutPickupLocations');
+const { assertUsdCheckoutCurrency, assertUsdCheckoutItems } = require('./marketplaceCheckoutCurrency');
 
 const MANUAL_PROOF_PROMO_TTL_DAYS = 7;
 
@@ -48,8 +49,9 @@ async function priceManualProofCart(db, { userId, cartId, body }) {
   const cart = await db.query(
     'SELECT * FROM shopping_carts WHERE id = $1 AND helper_id = $2', [cartId, userId]);
   if (!cart.rows.length) throw manualError('promo_manual_cart_not_found', 'Cart not found', 404);
+  assertUsdCheckoutCurrency(cart.rows[0].currency);
   const items = await db.query(
-    `SELECT sci.*, mp.id as product_id, mp.price_cents, mp.category,
+    `SELECT sci.*, mp.id as product_id, mp.price_cents, mp.currency AS product_currency, mp.category,
             mp.business_product_id, mp.source_business_id,
             mp.is_active, mp.is_available, mp.is_digital, ${PICKUP_COLUMNS}
        FROM shopping_cart_items sci
@@ -58,6 +60,7 @@ async function priceManualProofCart(db, { userId, cartId, body }) {
       WHERE sci.cart_id = $1`,
     [cartId]);
   if (!items.rows.length) throw manualError('promo_manual_cart_empty', 'Cart is empty', 400);
+  assertUsdCheckoutItems(items.rows);
   if (items.rows.some((item) => item.is_active !== true || item.is_available !== true)) {
     throw manualError('promo_manual_cart_unavailable', 'Some items are no longer available');
   }

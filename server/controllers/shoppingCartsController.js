@@ -1,6 +1,8 @@
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
+const { withTransaction } = require('../utils/transaction');
+const { assertCartItemPrice } = require('../services/marketplaceCartItemPrice');
 
 // MK-08: cart quantities are whole units in the same range the
 // shared-cart paths enforce (sharedCartsController F-18). A
@@ -33,7 +35,7 @@ const createCart = async (req, res, next) => {
     const query = `
       INSERT INTO shopping_carts (helper_id, job_id, name, description, status)
       VALUES ($1, $2, $3, $4, 'draft')
-      RETURNING id, helper_id, job_id, name, description, status, created_at, updated_at
+      RETURNING id, helper_id, job_id, name, description, status, currency, created_at, updated_at
     `;
 
     const result = await pool.query(query, [
@@ -273,44 +275,36 @@ const addItem = async (req, res, next) => {
       throw new AppError('Validation failed', 400, 'validation_failed', fields);
     }
 
-    // Verify cart ownership
-    const cartCheck = await pool.query(
-      'SELECT id FROM shopping_carts WHERE id = $1 AND helper_id = $2',
-      [cartId, helperId]
-    );
-
-    if (cartCheck.rows.length === 0) {
-      throw new AppError('Cart not found or you do not own this cart', 404, 'not_found');
-    }
-
-    // Get product price
-    const productCheck = await pool.query(
-      'SELECT id, price_cents FROM marketplace_products WHERE id = $1 AND is_active = TRUE AND is_available = TRUE',
-      [productId]
-    );
-
-    if (productCheck.rows.length === 0) {
-      throw new AppError('Product not found or unavailable', 404, 'not_found');
-    }
-
-    const productPrice = productCheck.rows[0].price_cents;
-
-    const query = `
-      INSERT INTO shopping_cart_items (cart_id, product_id, quantity, unit_price_cents, notes)
-      VALUES ($1, $2, $3, $4, $5)
-      RETURNING id, product_id, quantity, unit_price_cents, notes
-    `;
-
-    const result = await pool.query(query, [
-      cartId,
-      productId,
-      parsedQuantity,
-      productPrice,
-      notes?.trim() || null,
-    ]);
+    // Lock the owned cart and current product through this snapshot
+    // write. Cart status/settlement policy is unchanged: this prevents
+    // storing an unavailable, unpriced or cross-denomination line only.
+    const item = await withTransaction(pool, async (client) => {
+      const cartCheck = await client.query(
+        'SELECT id, currency FROM shopping_carts WHERE id = $1 AND helper_id = $2 FOR UPDATE',
+        [cartId, helperId]
+      );
+      if (cartCheck.rows.length === 0) {
+        throw new AppError('Cart not found or you do not own this cart', 404, 'not_found');
+      }
+      const productCheck = await client.query(
+        'SELECT id, price_cents, currency FROM marketplace_products WHERE id = $1 AND is_active = TRUE AND is_available = TRUE FOR SHARE',
+        [productId]
+      );
+      if (productCheck.rows.length === 0) {
+        throw new AppError('Product not found or unavailable', 404, 'not_found');
+      }
+      const productPrice = assertCartItemPrice(cartCheck.rows[0], productCheck.rows[0]);
+      const result = await client.query(
+        `INSERT INTO shopping_cart_items (cart_id, product_id, quantity, unit_price_cents, notes)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, product_id, quantity, unit_price_cents, notes`,
+        [cartId, productId, parsedQuantity, productPrice, notes?.trim() || null]
+      );
+      return result.rows[0];
+    }, 'shopping_cart_item_add');
 
     logger.info('Item added to cart', { cartId, productId, quantity: parsedQuantity });
-    res.status(201).json(result.rows[0]);
+    res.status(201).json(item);
   } catch (err) {
     next(err);
   }
