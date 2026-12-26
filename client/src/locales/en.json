@@ -5,13 +5,105 @@
     "invalid": "Enter valid amounts using the restaurant’s currency precision.",
     "unavailable": "Currency or amount could not be verified. Refresh before making changes."
   },
-    "resourcesRedesign": {
-      "trust": "Trust & Verification",
-      "community": "Community"
+  "resourcesRedesign": {
+    "trust": "Trust & Verification",
+    "community": "Community"
+  },
+  "writingAssistant": {
+    "open": "Writing",
+    "title": "Writing Assistant",
+    "close": "Close writing assistant",
+    "privacy": "Check spelling, grammar, punctuation and capitalization for free. Your text is checked only when you ask, is never stored, and is never used to train anything. Turn it on to start.",
+    "privacyShort": "Text is never stored or used for training.",
+    "enable": "Turn on writing help",
+    "turnOff": "Turn off",
+    "empty": "Write something first, then check it here.",
+    "checking": "Checking your writing",
+    "working": "Working on it",
+    "noIssues": "No issues found. Nice writing.",
+    "apply": "Fix",
+    "applyAll": "Fix all",
+    "rewrite": "Rewrite",
+    "clarity": "Make clearer",
+    "tone": "Tone",
+    "applyTone": "Change tone",
+    "translateTo": "Translate to",
+    "translate": "Translate",
+    "useThis": "Use this",
+    "dismiss": "Dismiss",
+    "error": "Writing help could not finish. Please try again.",
+    "styleGuide": "Style guide",
+    "styleGuideHint": "One term per line: word to avoid = word to use. Applied to every check.",
+    "styleGuidePlaceholder": "cheap = affordable",
+    "saveGuide": "Save style guide",
+    "styleGuidePro": "Style guides with your own preferred terms are part of Pro and business accounts. Basic checking stays free.",
+    "issues": {
+      "spelling": "Spelling: {{original}} should be {{suggestion}}",
+      "grammar": "Grammar: {{original}} should be {{suggestion}}",
+      "punctuation": "Punctuation: fix {{original}}",
+      "capitalization": "Capitalization: {{original}} should be {{suggestion}}",
+      "repeatedWord": "Repeated word: {{original}}",
+      "styleGuide": "Style guide: use {{suggestion}} instead of {{original}}"
     },
-  "writingAssistant": {"open": "Writing", "title": "Writing Assistant", "close": "Close writing assistant", "privacy": "Check spelling, grammar, punctuation and capitalization for free. Your text is checked only when you ask, is never stored, and is never used to train anything. Turn it on to start.", "privacyShort": "Text is never stored or used for training.", "enable": "Turn on writing help", "turnOff": "Turn off", "empty": "Write something first, then check it here.", "checking": "Checking your writing", "working": "Working on it", "noIssues": "No issues found. Nice writing.", "apply": "Fix", "applyAll": "Fix all", "rewrite": "Rewrite", "clarity": "Make clearer", "tone": "Tone", "applyTone": "Change tone", "translateTo": "Translate to", "translate": "Translate", "useThis": "Use this", "dismiss": "Dismiss", "error": "Writing help could not finish. Please try again.", "styleGuide": "Style guide", "styleGuideHint": "One term per line: word to avoid = word to use. Applied to every check.", "styleGuidePlaceholder": "cheap = affordable", "saveGuide": "Save style guide", "styleGuidePro": "Style guides with your own preferred terms are part of Pro and business accounts. Basic checking stays free.", "issues": {"spelling": "Spelling: {{original}} should be {{suggestion}}", "grammar": "Grammar: {{original}} should be {{suggestion}}", "punctuation": "Punctuation: fix {{original}}", "capitalization": "Capitalization: {{original}} should be {{suggestion}}", "repeatedWord": "Repeated word: {{original}}", "styleGuide": "Style guide: use {{suggestion}} instead of {{original}}"}, "tones": {"friendly": "Friendly", "professional": "Professional", "concise": "Concise", "confident": "Confident", "warm": "Warm"}, "locales": {"en": "English", "es": "Spanish", "fr": "French", "ht": "Haitian Creole", "ar": "Arabic"}, "surfaces": {"messages": "Messages", "listings": "Listings", "menus": "Menus", "support": "Support", "learn": "Learn", "profiles": "Profiles", "jobs": "Jobs", "other": "Other"}, "actions": {"check": "Check", "rewrite": "Rewrite", "tone": "Tone", "clarity": "Clarity", "translate": "Translation"}},
-  "adminWritingAssistant": {"title": "Writing Assistant", "subtitle": "Free basic checking in five languages, with Ollama rewrite, tone, clarity and translation only while the model server is healthy.", "enabled": "Assistant is on", "disabled": "Assistant is off", "turnOn": "Turn on", "turnOff": "Turn off", "aiAvailable": "Ollama writing actions available", "aiUnavailable": "Ollama writing actions hidden (model server not verified healthy)", "window": "Last 30 days", "events": "Uses", "users": "People", "issues": "Issues found", "optedIn": "Opted in", "styleGuides": "Style guides", "bySurface": "By surface", "byAction": "By action", "byLocale": "By language", "privacyNote": "Counts only. Checked and rewritten text is never stored, so there is no user text to review here.", "loadError": "Writing Assistant data could not load.", "updated": "Writing Assistant setting saved.", "none": "No uses yet."},
-  "franchiseApplicantDashboard": {"title": "Application status", "territory": "Territory"},
+    "tones": {
+      "friendly": "Friendly",
+      "professional": "Professional",
+      "concise": "Concise",
+      "confident": "Confident",
+      "warm": "Warm"
+    },
+    "locales": {
+      "en": "English",
+      "es": "Spanish",
+      "fr": "French",
+      "ht": "Haitian Creole",
+      "ar": "Arabic"
+    },
+    "surfaces": {
+      "messages": "Messages",
+      "listings": "Listings",
+      "menus": "Menus",
+      "support": "Support",
+      "learn": "Learn",
+      "profiles": "Profiles",
+      "jobs": "Jobs",
+      "other": "Other"
+    },
+    "actions": {
+      "check": "Check",
+      "rewrite": "Rewrite",
+      "tone": "Tone",
+      "clarity": "Clarity",
+      "translate": "Translation"
+    }
+  },
+  "adminWritingAssistant": {
+    "title": "Writing Assistant",
+    "subtitle": "Free basic checking in five languages, with Ollama rewrite, tone, clarity and translation only while the model server is healthy.",
+    "enabled": "Assistant is on",
+    "disabled": "Assistant is off",
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "aiAvailable": "Ollama writing actions available",
+    "aiUnavailable": "Ollama writing actions hidden (model server not verified healthy)",
+    "window": "Last 30 days",
+    "events": "Uses",
+    "users": "People",
+    "issues": "Issues found",
+    "optedIn": "Opted in",
+    "styleGuides": "Style guides",
+    "bySurface": "By surface",
+    "byAction": "By action",
+    "byLocale": "By language",
+    "privacyNote": "Counts only. Checked and rewritten text is never stored, so there is no user text to review here.",
+    "loadError": "Writing Assistant data could not load.",
+    "updated": "Writing Assistant setting saved.",
+    "none": "No uses yet."
+  },
+  "franchiseApplicantDashboard": {
+    "title": "Application status",
+    "territory": "Territory"
+  },
   "pricingPage": {
     "title": "Pricing",
     "heading": "Simple pricing. No hidden fees.",
@@ -9302,7 +9394,7 @@
       "medianWait": "Typical first reply: about {{minutes}} minutes",
       "slaTarget": "First reply target: within {{hours}} hours",
       "chooseArea": "Choose an area first",
-      "areasUnavailable": "Staffing availability could not load. You can still send a ticket.",
+      "areasUnavailable": "We could not load who is available right now. You can still send a message and it will wait in the queue.",
       "name": "Your name",
       "email": "Email",
       "subject": "Subject",
@@ -9315,7 +9407,6 @@
       "chatUnavailableTitle": "Chat is not available right now",
       "chatUnavailableBody": "You can still reach the support team here. Choose an area, send a message, and we will reply to you.",
       "loading": "Loading support...",
-      "areasUnavailable": "We could not load who is available right now. You can still send a message and it will wait in the queue.",
       "sendingAs": "Sending as {{email}}",
       "guestNotice": "You are sending as a guest. We will reply to the email you enter.",
       "emailFallback": "Prefer email? Write to",
@@ -13196,31 +13287,31 @@
       "optional": "Optional",
       "actualCost": "Actual cost",
       "billTo": "Bill to",
-        "billableParty_owner": "Owner",
-        "billableParty_tenant": "Tenant",
-        "billableParty_hoa": "HOA",
-        "billableParty_internal": "Internal",
-        "status_reported": "Reported",
-        "status_acknowledged": "Acknowledged",
-        "status_scheduled": "Scheduled",
-        "status_in_progress": "In progress",
-        "status_completed": "Completed",
-        "status_cancelled": "Cancelled",
-        "status_closed": "Closed",
-        "statusUnknown": "Status unknown",
-        "category_plumbing": "Plumbing",
-        "category_electrical": "Electrical",
-        "category_hvac": "Heating and cooling",
-        "category_appliance": "Appliance",
-        "category_structural": "Structural",
-        "category_cleaning": "Cleaning",
-        "category_other": "Other",
-        "urgency_low": "Low",
-        "urgency_normal": "Normal",
-        "urgency_high": "High",
-        "urgency_urgent": "Urgent",
-        "urgency_emergency": "Emergency",
-        "unitLabel": "Unit {{unit}}",
+      "billableParty_owner": "Owner",
+      "billableParty_tenant": "Tenant",
+      "billableParty_hoa": "HOA",
+      "billableParty_internal": "Internal",
+      "status_reported": "Reported",
+      "status_acknowledged": "Acknowledged",
+      "status_scheduled": "Scheduled",
+      "status_in_progress": "In progress",
+      "status_completed": "Completed",
+      "status_cancelled": "Cancelled",
+      "status_closed": "Closed",
+      "statusUnknown": "Status unknown",
+      "category_plumbing": "Plumbing",
+      "category_electrical": "Electrical",
+      "category_hvac": "Heating and cooling",
+      "category_appliance": "Appliance",
+      "category_structural": "Structural",
+      "category_cleaning": "Cleaning",
+      "category_other": "Other",
+      "urgency_low": "Low",
+      "urgency_normal": "Normal",
+      "urgency_high": "High",
+      "urgency_urgent": "Urgent",
+      "urgency_emergency": "Emergency",
+      "unitLabel": "Unit {{unit}}",
       "tenantVisibleUpdate": "Tenant-visible update",
       "tenantVisiblePlaceholder": "Example: We can send someone Friday morning.",
       "resolutionSummary": "Resolution summary",
@@ -18198,58 +18289,58 @@
   },
   "templateBehavior": {
     "modes": {
-          "property_manager": {
-                "label": "Property manager mode",
-                "primaryCta": "Report a maintenance issue"
-          },
-          "trades_diagnostic": {
-                "label": "Trades diagnostic mode",
-                "primaryCta": "Request a diagnostic"
-          },
-          "field_service": {
-                "label": "Field service mode",
-                "primaryCta": "Request a visit"
-          },
-          "appointment_business": {
-                "label": "Appointment mode",
-                "primaryCta": "Book an appointment"
-          },
-          "beauty_intake": {
-                "label": "Beauty intake mode",
-                "primaryCta": "Start beauty intake"
-          },
-          "continuity_intake": {
-                "label": "Continuity intake mode",
-                "primaryCta": "Start guided intake"
-          },
-          "event": {
-                "label": "Event mode",
-                "primaryCta": "Plan your event"
-          },
-          "showroom": {
-                "label": "Showroom mode",
-                "primaryCta": "Book a test drive"
-          },
-          "creative_intake": {
-                "label": "Creative project mode",
-                "primaryCta": "Start creative discovery"
-          },
-          "professional_intake": {
-                "label": "Professional engagement mode",
-                "primaryCta": "Start engagement intake"
-          },
-          "portfolio_business": {
-                "label": "Portfolio mode",
-                "primaryCta": "Request a consultation"
-          },
-          "tool_rental": {
-                "label": "Tool rental mode",
-                "primaryCta": "Browse rentable tools"
-          },
-          "service_business": {
-                "label": "Service business mode",
-                "primaryCta": "Book service"
-          }
+      "property_manager": {
+        "label": "Property manager mode",
+        "primaryCta": "Report a maintenance issue"
+      },
+      "trades_diagnostic": {
+        "label": "Trades diagnostic mode",
+        "primaryCta": "Request a diagnostic"
+      },
+      "field_service": {
+        "label": "Field service mode",
+        "primaryCta": "Request a visit"
+      },
+      "appointment_business": {
+        "label": "Appointment mode",
+        "primaryCta": "Book an appointment"
+      },
+      "beauty_intake": {
+        "label": "Beauty intake mode",
+        "primaryCta": "Start beauty intake"
+      },
+      "continuity_intake": {
+        "label": "Continuity intake mode",
+        "primaryCta": "Start guided intake"
+      },
+      "event": {
+        "label": "Event mode",
+        "primaryCta": "Plan your event"
+      },
+      "showroom": {
+        "label": "Showroom mode",
+        "primaryCta": "Book a test drive"
+      },
+      "creative_intake": {
+        "label": "Creative project mode",
+        "primaryCta": "Start creative discovery"
+      },
+      "professional_intake": {
+        "label": "Professional engagement mode",
+        "primaryCta": "Start engagement intake"
+      },
+      "portfolio_business": {
+        "label": "Portfolio mode",
+        "primaryCta": "Request a consultation"
+      },
+      "tool_rental": {
+        "label": "Tool rental mode",
+        "primaryCta": "Browse rentable tools"
+      },
+      "service_business": {
+        "label": "Service business mode",
+        "primaryCta": "Book service"
+      }
     }
   },
   "profileTemplates": {
@@ -18511,7 +18602,6 @@
     "activityTitle": "Invoice activity",
     "activityDescription": "Review payment status, resend emails, and inspect the details behind each charge.",
     "recordCount_one": "{{count}} record",
-    "recordCount_other": "{{count}} records",
     "invoiceLabel": "Invoice",
     "invoiceIdFallback": "Invoice {{id}}",
     "customerFallback": "OxSteed customer",
@@ -34914,37 +35004,37 @@
       "ledgerEvent_proof_dispute_resolved": "Proof dispute resolved",
       "ledgerEvent_single_manager_exception": "Sole-manager payment"
     },
-      "merchantHome": {
-        "todayAt": "Today at {{name}}",
-        "shell": {
-          "fallbackName": "Your restaurant",
-          "tabsLabel": "Merchant sections",
-          "role": "Role: {{role}}",
-          "online": "Online",
-          "offline": "Offline",
-          "clockLabel": "Store time",
-          "roles": {
-            "owner": "Owner",
-            "manager": "Manager",
-            "representative": "Representative",
-            "support_agent": "Support agent",
-            "employee": "Employee",
-            "staff": "Staff"
-          },
-          "exitHome": "Exit to OxSteed home"
+    "merchantHome": {
+      "todayAt": "Today at {{name}}",
+      "shell": {
+        "fallbackName": "Your restaurant",
+        "tabsLabel": "Merchant sections",
+        "role": "Role: {{role}}",
+        "online": "Online",
+        "offline": "Offline",
+        "clockLabel": "Store time",
+        "roles": {
+          "owner": "Owner",
+          "manager": "Manager",
+          "representative": "Representative",
+          "support_agent": "Support agent",
+          "employee": "Employee",
+          "staff": "Staff"
         },
-        "title": "Command center",
-        "loading": "Loading the latest store truth. Numbers stay unknown until they load.",
-        "loadError": "We could not load the command center, so nothing here is shown as zero or all clear. Check the connection and try again.",
-        "retry": "Try again",
-        "refresh": "Refresh",
-        "refreshing": "Refreshing",
-        "asOf": "Updated {{time}}",
-        "refreshFailed": "The last refresh failed. Showing the previous update with its time above.",
-        "unknown": "Unknown",
-        "forbidden": "Not available for your role at this store.",
-        "unavailable": "This section could not be loaded right now. It is not zero.",
-        "viewCustomer": "View customer page",
+        "exitHome": "Exit to OxSteed home"
+      },
+      "title": "Command center",
+      "loading": "Loading the latest store truth. Numbers stay unknown until they load.",
+      "loadError": "We could not load the command center, so nothing here is shown as zero or all clear. Check the connection and try again.",
+      "retry": "Try again",
+      "refresh": "Refresh",
+      "refreshing": "Refreshing",
+      "asOf": "Updated {{time}}",
+      "refreshFailed": "The last refresh failed. Showing the previous update with its time above.",
+      "unknown": "Unknown",
+      "forbidden": "Not available for your role at this store.",
+      "unavailable": "This section could not be loaded right now. It is not zero.",
+      "viewCustomer": "View customer page",
       "livePulse": "Live pulse",
       "setupMode": "Setup mode: finish setup to go live",
       "liveMode": "Live mode",
@@ -34952,300 +35042,300 @@
       "exceptionsCount": "{{count}} need attention",
       "noExceptions": "No exceptions",
       "queueUnknown": "Queue unknown",
-        "screensLabel": "In-store screens",
-        "scope": {
-          "label": "Store scope",
-          "allStores": "All stores",
-          "assignedStores": "My assigned stores",
-          "assignedNote": "Showing your assigned stores. Pick one store to narrow the view.",
-          "allNote": "Showing all stores together. Pick one store to narrow the view.",
-          "storeNote": "Showing {{store}} only.",
-          "storeFallback": "Store {{id}}",
-          "archivedStore": "{{store}} (archived)",
-          "archivedNote": "This store is archived and unavailable for ordering. Its numbers are shown for reference only.",
-          "archivedAggregateNote": "Totals include {{count}} archived store(s), shown for reference. Archived stores cannot take new orders."
+      "screensLabel": "In-store screens",
+      "scope": {
+        "label": "Store scope",
+        "allStores": "All stores",
+        "assignedStores": "My assigned stores",
+        "assignedNote": "Showing your assigned stores. Pick one store to narrow the view.",
+        "allNote": "Showing all stores together. Pick one store to narrow the view.",
+        "storeNote": "Showing {{store}} only.",
+        "storeFallback": "Store {{id}}",
+        "archivedStore": "{{store}} (archived)",
+        "archivedNote": "This store is archived and unavailable for ordering. Its numbers are shown for reference only.",
+        "archivedAggregateNote": "Totals include {{count}} archived store(s), shown for reference. Archived stores cannot take new orders."
+      },
+      "truth": {
+        "acceptingSetupIncomplete": "Accepting orders, setup incomplete",
+        "channelAcceptingSetup": "Accepting, setup incomplete",
+        "utcDayWarning": "Business day uses UTC. Set the store timezone in Settings if that is not your local day.",
+        "blockers": {
+          "menu_not_published": "No published menu items yet",
+          "payments_not_connected": "Card payments not connected",
+          "marketplace_not_connected": "Marketplace not connected"
         },
-        "truth": {
-          "acceptingSetupIncomplete": "Accepting orders, setup incomplete",
-          "channelAcceptingSetup": "Accepting, setup incomplete",
-          "utcDayWarning": "Business day uses UTC. Set the store timezone in Settings if that is not your local day.",
-          "blockers": {
-            "menu_not_published": "No published menu items yet",
-            "payments_not_connected": "Card payments not connected",
-            "marketplace_not_connected": "Marketplace not connected"
-          },
-          "title": "Open and accepting",
-          "accepting": "Accepting orders",
-          "notAccepting": "Not accepting orders",
-          "suspended": "Ordering suspended",
-          "notLive": "Restaurant not live yet",
-          "openNow": "Open now",
-          "closedNow": "Closed now",
-          "closesAt": "Closes {{time}}",
-          "opensAt": "Opens {{time}}",
-          "hoursUnknown": "Hours unknown",
-          "channels": {
-            "online": "Online",
-            "in_store": "In store",
-            "marketplace": "Marketplace"
-          },
-          "channelAccepting": "Accepting",
-          "channelPaused": "Paused",
-          "channelNotAccepting": "Not accepting",
-          "pausedUntil": "Paused until {{time}}",
-          "pauseReason": "Reason: {{reason}}",
-          "storesAccepting": "{{accepting}} of {{total}} stores accepting",
-          "pause": "Pause channel",
-          "resume": "Resume",
-          "manageInSettings": "Manage in Settings",
-          "source": {
-            "menu_not_published": "Publish at least one menu item before this channel can take orders.",
-            "marketplace_not_connected": "Connect a delivery marketplace before this channel can take orders.",
-            "channel_disabled": "This channel is turned off in settings.",
-            "legacy_pause": "Ordering was paused from the older pause control.",
-            "temporarily_closed": "The restaurant is temporarily closed.",
-            "channel_pause": "This channel is paused.",
-            "store_inactive": "This store is not active.",
-            "hours_closed": "Outside operating hours for this channel.",
-            "restaurant_not_active": "The restaurant is not active, so no channel can take orders."
-          },
-          "channelClosed": "Closed",
-          "channelDisabled": "Turned off",
-          "channelNotLive": "Not live",
-          "partialBlocked": "{{count}} stores cannot take this channel right now.",
-          "inStoreOutsideHours": "Outside posted hours. In-store ordering is not blocked by hours.",
-          "resumeRestaurantWide": "Restaurant-wide pause. An all-store manager can resume it."
+        "title": "Open and accepting",
+        "accepting": "Accepting orders",
+        "notAccepting": "Not accepting orders",
+        "suspended": "Ordering suspended",
+        "notLive": "Restaurant not live yet",
+        "openNow": "Open now",
+        "closedNow": "Closed now",
+        "closesAt": "Closes {{time}}",
+        "opensAt": "Opens {{time}}",
+        "hoursUnknown": "Hours unknown",
+        "channels": {
+          "online": "Online",
+          "in_store": "In store",
+          "marketplace": "Marketplace"
         },
-        "pauseModal": {
-          "title": "Pause {{channel}} orders",
-          "duration": "Pause for",
-          "minutes15": "15 minutes",
-          "minutes30": "30 minutes",
-          "minutes60": "1 hour",
-          "minutes240": "4 hours",
-          "customMinutes": "Or custom minutes (5 to 4320)",
-          "reason": "Reason (required)",
-          "reasonPlaceholder": "Why is this channel pausing? Staff and support will see this.",
-          "store": "Store",
-          "chooseStore": "Choose a store",
-          "allStoresOption": "All stores",
-          "openOrdersAck": "I understand {{count}} open orders on this channel will not be cancelled or refunded by pausing.",
-          "openOrdersKnown": "I understand at least {{count}} open orders on this channel will not be cancelled or refunded by pausing.",
-          "submit": "Pause channel",
-          "cancel": "Keep accepting",
-          "success": "Channel paused.",
-          "resumeSuccess": "Channel resumed.",
-          "error": "Could not update the channel pause.",
-          "resumeNone": "No active pause was cleared. It may have already ended."
+        "channelAccepting": "Accepting",
+        "channelPaused": "Paused",
+        "channelNotAccepting": "Not accepting",
+        "pausedUntil": "Paused until {{time}}",
+        "pauseReason": "Reason: {{reason}}",
+        "storesAccepting": "{{accepting}} of {{total}} stores accepting",
+        "pause": "Pause channel",
+        "resume": "Resume",
+        "manageInSettings": "Manage in Settings",
+        "source": {
+          "menu_not_published": "Publish at least one menu item before this channel can take orders.",
+          "marketplace_not_connected": "Connect a delivery marketplace before this channel can take orders.",
+          "channel_disabled": "This channel is turned off in settings.",
+          "legacy_pause": "Ordering was paused from the older pause control.",
+          "temporarily_closed": "The restaurant is temporarily closed.",
+          "channel_pause": "This channel is paused.",
+          "store_inactive": "This store is not active.",
+          "hours_closed": "Outside operating hours for this channel.",
+          "restaurant_not_active": "The restaurant is not active, so no channel can take orders."
         },
-        "kpis": {
-          "title": "Today so far",
-          "sales": "Net sales",
-          "orders": "Orders",
-          "avgTicket": "Average ticket",
-          "labor": "Labor",
-          "foodCost": "Food cost",
-          "laborDetail": "{{cost}} across {{hours}} hours",
-          "foodDetail": "Actual {{actual}}. Theoretical {{theoretical}}.",
-          "businessDay": "Business day {{date}} · {{timezone}} · {{currency}}",
-          "excludedCurrency": "Sales in other currencies are not folded into these totals.",
-          "notYet": "No paid orders yet",
-          "managerOnly": "Manager and above",
-          "pctUnknown": "No sales yet",
-          "laborPartial": "Labor is partial: some premium or tip amounts are excluded or unpriced.",
-          "laborMissingWages": "Labor is partial: {{count}} team members who worked have no wage on file.",
-          "foodPartial": "Food cost is partial: sales or costs in other currencies are excluded.",
-          "windowMismatch": "Stores are on different business days or timezones, so labor and food windows may not line up with every store."
+        "channelClosed": "Closed",
+        "channelDisabled": "Turned off",
+        "channelNotLive": "Not live",
+        "partialBlocked": "{{count}} stores cannot take this channel right now.",
+        "inStoreOutsideHours": "Outside posted hours. In-store ordering is not blocked by hours.",
+        "resumeRestaurantWide": "Restaurant-wide pause. An all-store manager can resume it."
+      },
+      "pauseModal": {
+        "title": "Pause {{channel}} orders",
+        "duration": "Pause for",
+        "minutes15": "15 minutes",
+        "minutes30": "30 minutes",
+        "minutes60": "1 hour",
+        "minutes240": "4 hours",
+        "customMinutes": "Or custom minutes (5 to 4320)",
+        "reason": "Reason (required)",
+        "reasonPlaceholder": "Why is this channel pausing? Staff and support will see this.",
+        "store": "Store",
+        "chooseStore": "Choose a store",
+        "allStoresOption": "All stores",
+        "openOrdersAck": "I understand {{count}} open orders on this channel will not be cancelled or refunded by pausing.",
+        "openOrdersKnown": "I understand at least {{count}} open orders on this channel will not be cancelled or refunded by pausing.",
+        "submit": "Pause channel",
+        "cancel": "Keep accepting",
+        "success": "Channel paused.",
+        "resumeSuccess": "Channel resumed.",
+        "error": "Could not update the channel pause.",
+        "resumeNone": "No active pause was cleared. It may have already ended."
+      },
+      "kpis": {
+        "title": "Today so far",
+        "sales": "Net sales",
+        "orders": "Orders",
+        "avgTicket": "Average ticket",
+        "labor": "Labor",
+        "foodCost": "Food cost",
+        "laborDetail": "{{cost}} across {{hours}} hours",
+        "foodDetail": "Actual {{actual}}. Theoretical {{theoretical}}.",
+        "businessDay": "Business day {{date}} · {{timezone}} · {{currency}}",
+        "excludedCurrency": "Sales in other currencies are not folded into these totals.",
+        "notYet": "No paid orders yet",
+        "managerOnly": "Manager and above",
+        "pctUnknown": "No sales yet",
+        "laborPartial": "Labor is partial: some premium or tip amounts are excluded or unpriced.",
+        "laborMissingWages": "Labor is partial: {{count}} team members who worked have no wage on file.",
+        "foodPartial": "Food cost is partial: sales or costs in other currencies are excluded.",
+        "windowMismatch": "Stores are on different business days or timezones, so labor and food windows may not line up with every store."
+      },
+      "queue": {
+        "title": "Live order queue",
+        "lanes": {
+          "new": "New",
+          "preparing": "Preparing",
+          "ready": "Ready"
         },
-        "queue": {
-          "title": "Live order queue",
-          "lanes": {
-            "new": "New",
-            "preparing": "Preparing",
-            "ready": "Ready"
-          },
-          "late": "{{count}} late",
-          "staleReady": "{{count}} waiting too long",
-          "scheduled": "{{count}} scheduled orders are not due yet and stay out of the lanes.",
-          "emptyLane": "No orders in this lane.",
-          "orderLabel": "Order {{number}}",
-          "ageMinutes": "{{count}} min old",
-          "promisedAt": "Promised {{time}}",
-          "lateBadge": "Late",
-          "staleBadge": "Waiting too long",
-          "openInOrders": "Open in Orders",
-          "viewAllOrders": "All orders",
-          "marketplace": "Marketplace orders",
-          "marketplaceOpen": "{{count}} open marketplace orders.",
-          "marketplaceEmpty": "No open marketplace orders.",
-          "actions": {
-            "accept": "Accept",
-            "start_preparing": "Start preparing",
-            "mark_ready": "Mark ready",
-            "complete": "Complete",
-            "cancel": "Cancel order"
-          },
-          "completeInOrders": "Complete in Orders",
-          "cancelTitle": "Cancel this order?",
-          "cancelMessage": "Order {{order}} for {{amount}} will be cancelled. A paid card order will be refunded.",
-          "cancelConfirm": "Cancel order",
-          "cancelKeep": "Keep order",
-          "actionSuccess": "Order updated.",
-          "actionError": "Could not update the order."
+        "late": "{{count}} late",
+        "staleReady": "{{count}} waiting too long",
+        "scheduled": "{{count}} scheduled orders are not due yet and stay out of the lanes.",
+        "emptyLane": "No orders in this lane.",
+        "orderLabel": "Order {{number}}",
+        "ageMinutes": "{{count}} min old",
+        "promisedAt": "Promised {{time}}",
+        "lateBadge": "Late",
+        "staleBadge": "Waiting too long",
+        "openInOrders": "Open in Orders",
+        "viewAllOrders": "All orders",
+        "marketplace": "Marketplace orders",
+        "marketplaceOpen": "{{count}} open marketplace orders.",
+        "marketplaceEmpty": "No open marketplace orders.",
+        "actions": {
+          "accept": "Accept",
+          "start_preparing": "Start preparing",
+          "mark_ready": "Mark ready",
+          "complete": "Complete",
+          "cancel": "Cancel order"
         },
-        "exceptions": {
-          "title": "Needs attention",
-          "allClear": "All clear. No active exceptions in this scope.",
-          "snoozedNote": "{{count}} snoozed exceptions",
-          "snooze": "Snooze",
-          "unsnooze": "Unsnooze",
-          "snoozedUntil": "Snoozed until {{time}}",
-          "snoozeReasonLabel": "Reason: {{reason}}",
-          "countLabel": "{{count}}",
-          "severity": {
-            "critical": "Critical",
-            "high": "High",
-            "medium": "Medium",
-            "low": "Low"
-          },
-          "kinds": {
-            "late_orders": "Late orders",
-            "ready_orders_waiting": "Ready orders waiting",
-            "channel_paused": "Channel paused",
-            "store_not_active": "Store not active",
-            "low_stock": "Low stock",
-            "out_of_stock": "Out of stock",
-            "kitchen_problem_items": "Kitchen problem items",
-            "devices_offline": "Devices offline",
-            "support_escalated": "Escalated support cases",
-            "support_overdue": "Overdue support cases",
-            "payout_failed": "Failed payout",
-            "payments_not_connected": "Payments not connected",
-            "marketplace_integration_error": "Marketplace integration error",
-            "setup_incomplete": "Setup incomplete"
-          },
-          "partialClear": "No active exceptions in the areas checked. Not checked: {{domains}}.",
-          "partialUnchecked": "Some areas could not be checked: {{domains}}.",
-          "showingCount": "Showing {{shown}} of {{total}} exceptions.",
-          "domains": {
-            "queue": "order queue",
-            "truth": "open and accepting",
-            "inventory": "inventory",
-            "kitchen": "kitchen",
-            "support": "support",
-            "money": "money",
-            "setup": "setup",
-            "marketplace": "marketplace orders"
-          }
+        "completeInOrders": "Complete in Orders",
+        "cancelTitle": "Cancel this order?",
+        "cancelMessage": "Order {{order}} for {{amount}} will be cancelled. A paid card order will be refunded.",
+        "cancelConfirm": "Cancel order",
+        "cancelKeep": "Keep order",
+        "actionSuccess": "Order updated.",
+        "actionError": "Could not update the order."
+      },
+      "exceptions": {
+        "title": "Needs attention",
+        "allClear": "All clear. No active exceptions in this scope.",
+        "snoozedNote": "{{count}} snoozed exceptions",
+        "snooze": "Snooze",
+        "unsnooze": "Unsnooze",
+        "snoozedUntil": "Snoozed until {{time}}",
+        "snoozeReasonLabel": "Reason: {{reason}}",
+        "countLabel": "{{count}}",
+        "severity": {
+          "critical": "Critical",
+          "high": "High",
+          "medium": "Medium",
+          "low": "Low"
         },
-        "snoozeModal": {
-          "title": "Snooze: {{exception}}",
-          "duration": "Snooze for",
-          "preset60": "1 hour",
-          "preset240": "4 hours",
-          "preset1440": "1 day",
-          "preset10080": "7 days",
-          "expiry": "It will come back {{time}} unless it is resolved first.",
-          "reason": "Reason (required)",
-          "reasonPlaceholder": "Who owns this and what is happening? The team will see this.",
-          "submit": "Snooze exception",
-          "cancel": "Keep visible",
-          "success": "Exception snoozed.",
-          "unsnoozeSuccess": "Exception is visible again.",
-          "error": "Could not update the snooze.",
-          "unsnoozeNone": "No active snooze was cleared. It may have already ended."
+        "kinds": {
+          "late_orders": "Late orders",
+          "ready_orders_waiting": "Ready orders waiting",
+          "channel_paused": "Channel paused",
+          "store_not_active": "Store not active",
+          "low_stock": "Low stock",
+          "out_of_stock": "Out of stock",
+          "kitchen_problem_items": "Kitchen problem items",
+          "devices_offline": "Devices offline",
+          "support_escalated": "Escalated support cases",
+          "support_overdue": "Overdue support cases",
+          "payout_failed": "Failed payout",
+          "payments_not_connected": "Payments not connected",
+          "marketplace_integration_error": "Marketplace integration error",
+          "setup_incomplete": "Setup incomplete"
         },
-        "destinations": {
-          "orders": "Open orders",
-          "channels": "Review channels",
-          "stores": "Open settings",
-          "settings": "Open settings",
-          "setup": "Open setup",
-          "inventory": "Open inventory",
-          "kitchen": "Open orders",
-          "devices": "Open screens",
-          "support": "Open support",
-          "money": "Open payouts",
-          "marketplaces": "Open operations",
-          "menu": "Open menu"
-        },
-        "sections": {
-          "kitchen": {
-            "title": "Kitchen",
-            "queued": "Queued items",
-            "preparing": "Preparing items",
-            "ready": "Ready items",
-            "held": "Held items",
-            "delayed": "Delayed items",
-            "problem": "Problem items",
-            "devices": "{{online}} of {{paired}} paired devices online"
-          },
-          "staff": {
-            "title": "Staff",
-            "members": "Active team members",
-            "openShifts": "Open POS shifts",
-            "oldestShift": "Oldest open shift since {{time}}"
-          },
-          "inventory": {
-            "title": "Inventory",
-            "total": "Tracked items",
-            "low": "Low stock",
-            "out": "Out of stock",
-            "expiring": "Lots expiring soon",
-            "expired": "Expired quantity"
-          },
-          "money": {
-            "title": "Money",
-            "connectConnected": "Payments account connected",
-            "connectMissing": "Payments account not connected",
-            "chargesOn": "Charges on",
-            "chargesOff": "Charges off",
-            "payoutsOn": "Payouts on",
-            "payoutsOff": "Payouts off",
-            "noPayouts": "No payouts waiting or failed.",
-            "payoutStatus": {
-              "requested": "Requested",
-              "approved": "Approved",
-              "processing": "Processing",
-              "failed": "Failed"
-            }
-          },
-          "stores": {
-            "title": "Stores",
-            "open": "Open",
-            "closed": "Closed",
-            "sales": "Sales {{amount}}",
-            "openOrders": "{{count}} open orders",
-            "lateOrders": "{{count}} late",
-            "unassigned": "No store assigned",
-            "viewStore": "View store",
-            "excludedCurrency": "Sales in {{currencies}} are not included in this card."
-          },
-          "setup": {
-            "title": "Setup readiness",
-            "progress": "{{done}} of {{total}} complete",
-            "done": "Done",
-            "missing": "Missing",
-            "items": {
-              "menu_published": "Menu published",
-              "hours_set": "Hours set",
-              "store_configured": "Store configured",
-              "payments_connected": "Payments connected",
-              "device_paired": "Device paired",
-              "marketplace_enabled": "Marketplace enabled",
-              "inventory_started": "Inventory started"
-            },
-            "restaurantScope": "restaurant-wide"
-          },
-          "support": {
-            "title": "Support",
-            "open": "Open cases",
-            "escalated": "Escalated",
-            "high": "High priority",
-            "overdue": "Overdue"
-          }
+        "partialClear": "No active exceptions in the areas checked. Not checked: {{domains}}.",
+        "partialUnchecked": "Some areas could not be checked: {{domains}}.",
+        "showingCount": "Showing {{shown}} of {{total}} exceptions.",
+        "domains": {
+          "queue": "order queue",
+          "truth": "open and accepting",
+          "inventory": "inventory",
+          "kitchen": "kitchen",
+          "support": "support",
+          "money": "money",
+          "setup": "setup",
+          "marketplace": "marketplace orders"
         }
       },
+      "snoozeModal": {
+        "title": "Snooze: {{exception}}",
+        "duration": "Snooze for",
+        "preset60": "1 hour",
+        "preset240": "4 hours",
+        "preset1440": "1 day",
+        "preset10080": "7 days",
+        "expiry": "It will come back {{time}} unless it is resolved first.",
+        "reason": "Reason (required)",
+        "reasonPlaceholder": "Who owns this and what is happening? The team will see this.",
+        "submit": "Snooze exception",
+        "cancel": "Keep visible",
+        "success": "Exception snoozed.",
+        "unsnoozeSuccess": "Exception is visible again.",
+        "error": "Could not update the snooze.",
+        "unsnoozeNone": "No active snooze was cleared. It may have already ended."
+      },
+      "destinations": {
+        "orders": "Open orders",
+        "channels": "Review channels",
+        "stores": "Open settings",
+        "settings": "Open settings",
+        "setup": "Open setup",
+        "inventory": "Open inventory",
+        "kitchen": "Open orders",
+        "devices": "Open screens",
+        "support": "Open support",
+        "money": "Open payouts",
+        "marketplaces": "Open operations",
+        "menu": "Open menu"
+      },
+      "sections": {
+        "kitchen": {
+          "title": "Kitchen",
+          "queued": "Queued items",
+          "preparing": "Preparing items",
+          "ready": "Ready items",
+          "held": "Held items",
+          "delayed": "Delayed items",
+          "problem": "Problem items",
+          "devices": "{{online}} of {{paired}} paired devices online"
+        },
+        "staff": {
+          "title": "Staff",
+          "members": "Active team members",
+          "openShifts": "Open POS shifts",
+          "oldestShift": "Oldest open shift since {{time}}"
+        },
+        "inventory": {
+          "title": "Inventory",
+          "total": "Tracked items",
+          "low": "Low stock",
+          "out": "Out of stock",
+          "expiring": "Lots expiring soon",
+          "expired": "Expired quantity"
+        },
+        "money": {
+          "title": "Money",
+          "connectConnected": "Payments account connected",
+          "connectMissing": "Payments account not connected",
+          "chargesOn": "Charges on",
+          "chargesOff": "Charges off",
+          "payoutsOn": "Payouts on",
+          "payoutsOff": "Payouts off",
+          "noPayouts": "No payouts waiting or failed.",
+          "payoutStatus": {
+            "requested": "Requested",
+            "approved": "Approved",
+            "processing": "Processing",
+            "failed": "Failed"
+          }
+        },
+        "stores": {
+          "title": "Stores",
+          "open": "Open",
+          "closed": "Closed",
+          "sales": "Sales {{amount}}",
+          "openOrders": "{{count}} open orders",
+          "lateOrders": "{{count}} late",
+          "unassigned": "No store assigned",
+          "viewStore": "View store",
+          "excludedCurrency": "Sales in {{currencies}} are not included in this card."
+        },
+        "setup": {
+          "title": "Setup readiness",
+          "progress": "{{done}} of {{total}} complete",
+          "done": "Done",
+          "missing": "Missing",
+          "items": {
+            "menu_published": "Menu published",
+            "hours_set": "Hours set",
+            "store_configured": "Store configured",
+            "payments_connected": "Payments connected",
+            "device_paired": "Device paired",
+            "marketplace_enabled": "Marketplace enabled",
+            "inventory_started": "Inventory started"
+          },
+          "restaurantScope": "restaurant-wide"
+        },
+        "support": {
+          "title": "Support",
+          "open": "Open cases",
+          "escalated": "Escalated",
+          "high": "High priority",
+          "overdue": "Overdue"
+        }
+      }
+    },
     "ownerHome": {
       "allClear": "All clear. Nothing needs your attention right now.",
       "accepting": "You are accepting orders",
@@ -35647,8 +35737,16 @@
         "safetyTitleLabel": "What happened?",
         "safetyDetailLabel": "Details",
         "safetyUrgencyLabel": "How urgent is it?",
-        "safetyUrgency": { "low": "Low", "medium": "Medium", "high": "High" },
-        "safetyStatus": { "open": "Open", "in_progress": "Being handled", "resolved": "Resolved" },
+        "safetyUrgency": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        },
+        "safetyStatus": {
+          "open": "Open",
+          "in_progress": "Being handled",
+          "resolved": "Resolved"
+        },
         "safetySubmit": "Send safety report",
         "safetySent": "Sent. Your manager has been notified."
       }
@@ -44955,7 +45053,6 @@
     "empty.noMatchTitle": "No tickets match this view",
     "empty.unavailableTitle": "Support inbox unavailable",
     "filters.allAgents": "All agents",
-
     "filters.allAreas": "All areas",
     "filters.allPriorities": "All priorities",
     "filters.allStatuses": "All statuses",
@@ -51188,7 +51285,7 @@
       "following": "Following",
       "refresh": "Refresh feed",
       "prompt": "What’s happening nearby?",
-      "emptyHeading": "Good things start locally.",
+      "emptyHeading": "No posts yet",
       "emptyDescription": "No updates yet. When people share their work, food, and ideas, you’ll find them here. Explore the local community while you wait.",
       "explore": "Explore local restaurants",
       "title": "OxSteed Media",
@@ -51203,7 +51300,6 @@
       "metaTitle": "OxSteed Media",
       "metaDescription": "Local updates from verified helpers, businesses, and restaurants on OxSteed.",
       "followingEmptyHeading": "Your local circle starts here.",
-      "emptyHeading": "No posts yet",
       "followingEmptyDescription": "Follow verified local accounts to see their updates in this feed."
     },
     "spaces": {
@@ -51520,13 +51616,13 @@
     "title": "Edit profile"
   },
   "stepUp": {
-      "title": "Verify it's you",
-      "body": "Enter the verification code to authorize this action.",
-      "codeLabel": "Verification code",
-      "verify": "Verify",
-      "verifying": "Verifying…",
-      "cancel": "Cancel",
-      "failed": "That code was not accepted. Enter a fresh code and try again."
+    "title": "Verify it's you",
+    "body": "Enter the verification code to authorize this action.",
+    "codeLabel": "Verification code",
+    "verify": "Verify",
+    "verifying": "Verifying…",
+    "cancel": "Cancel",
+    "failed": "That code was not accepted. Enter a fresh code and try again."
   },
   "helperPayouts": {
     "title": "Payouts",
@@ -56797,7 +56893,8 @@
           "legal": "Legal",
           "governance": "Governance",
           "modePolicies": "Mode policies",
-          "countryAccess": "Country access", "writingAssistant": "Writing Assistant"
+          "countryAccess": "Country access",
+          "writingAssistant": "Writing Assistant"
         },
         "guardrailsTitle": "Guardrails in this dashboard",
         "guardrailsBody": "Money movement and super-admin changes need two different admins. Feature tier changes need two different admins. The last active super-admin can never be disabled. Every decision in this dashboard is written to the audit log with who did it and when."
@@ -58121,7 +58218,7 @@
     "loadFailedTitle": "Notifications could not load",
     "loadFailedBody": "This is a loading problem, not an empty inbox. Try again.",
     "retry": "Try again",
-"markReadFailed": "That notification could not be marked read, so it is still unread. Try again."
+    "markReadFailed": "That notification could not be marked read, so it is still unread. Try again."
   },
   "investorInvite": {
     "homeLabel": "OxSteed home",
@@ -58593,7 +58690,8 @@
       "inProgress": "Job in progress"
     },
     "dealTools": "Deal tools",
-    "writingTools": "Writing",    "detailsExceptions": "Details, {{count}} need attention",
+    "writingTools": "Writing",
+    "detailsExceptions": "Details, {{count}} need attention",
     "jobsFilter": "Jobs",
     "gestureHint": "Tap the overflow button on a row or message for actions. Swipe and long press work too.",
     "dismissHint": "Dismiss hint",
@@ -59129,5 +59227,22 @@
   "statusCompletedWithFindings": "Completed with findings",
   "statements": {
     "link": "Statements"
+  },
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "Accounting records could not be loaded. Refresh before making changes.",
+    "accountingEmpty": "No records have been returned yet.",
+    "approvalUnavailable": "Credit approval or funding policy could not be verified. Refresh to check the current state.",
+    "reconciliation": "Location reconciliation",
+    "related": "Related operations",
+    "notes": "Finance notes",
+    "unknown": "Unavailable",
+    "loading": "Loading",
+    "notApplicable": "Not available yet",
+    "payable": "Partner payable balance",
+    "exposure": "Outstanding customer credit",
+    "reserve": "Prepaid credit reserve",
+    "wallet": "Available wallet earnings",
+    "summary": "Separate finance balances",
+    "title": "Restaurant finance"
   }
 }

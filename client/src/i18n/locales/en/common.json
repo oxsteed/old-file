@@ -5,81 +5,81 @@
     "invalid": "Enter valid amounts using the restaurant’s currency precision.",
     "unavailable": "Currency or amount could not be verified. Refresh before making changes."
   },
-    "trust": {
-      "title": "Trust & Verification",
-      "yourStatusTitle": "Your verification status",
-      "backgroundNotPassed": "No passed background check on record",
-      "safetySummary": "Get practical tips on hiring, working with others, and staying safe on OxSteed.",
-      "safetyPrompt": "Need safety advice?",
-      "workLabel": "Reviews and completed work",
-      "identityLabel": "Identity verification",
-      "knowWhatTitle": "Know what to look for",
-      "guestStatus": "Sign in to view your status",
-      "redesignLead": "Understand what verification means, what you can check, and where to get help.",
-      "headline": "Trust is earned, not claimed.",
-      "metaTitle": "Trust & Verification | OxSteed"
-    },
-      "careers": {
-        "mk": {
-          "salaries": {
-            "locationHint": "Used for the open roles link, not the pay calculation.",
-            "findInsightsBody": "Search a job title and choose a currency or country to see available pay data.",
-            "findInsights": "Find pay insights",
-            "aggregation": "How reports are used",
-            "workerReports": "Anonymous pay reports",
-            "postedRangesBody": "Pay ranges from OxSteed job postings with compensation details.",
-            "postedRanges": "Posted pay ranges",
-            "howInsightsWork": "How pay insights work",
-            "insightTitle": "Understand what work pays."
-          },
-          "resourcesKicker": "Career resources"
-        }
+  "trust": {
+    "title": "Trust & Verification",
+    "yourStatusTitle": "Your verification status",
+    "backgroundNotPassed": "No passed background check on record",
+    "safetySummary": "Get practical tips on hiring, working with others, and staying safe on OxSteed.",
+    "safetyPrompt": "Need safety advice?",
+    "workLabel": "Reviews and completed work",
+    "identityLabel": "Identity verification",
+    "knowWhatTitle": "Know what to look for",
+    "guestStatus": "Sign in to view your status",
+    "redesignLead": "Understand what verification means, what you can check, and where to get help.",
+    "headline": "Trust is earned, not claimed.",
+    "metaTitle": "Trust & Verification | OxSteed"
+  },
+  "careers": {
+    "mk": {
+      "salaries": {
+        "locationHint": "Used for the open roles link, not the pay calculation.",
+        "findInsightsBody": "Search a job title and choose a currency or country to see available pay data.",
+        "findInsights": "Find pay insights",
+        "aggregation": "How reports are used",
+        "workerReports": "Anonymous pay reports",
+        "postedRangesBody": "Pay ranges from OxSteed job postings with compensation details.",
+        "postedRanges": "Posted pay ranges",
+        "howInsightsWork": "How pay insights work",
+        "insightTitle": "Understand what work pays."
       },
-    "resourcesRedesign": {
-      "trust": "Trust & Verification",
-      "community": "Community"
-    },
-        "howOxsteedWorks": {
-          "experience": {
-            "redesign": {
-              "guidesTitle": "Explore experience guides.",
-              "lead": "Choose how you use OxSteed and follow the steps from start to finish.",
-              "kicker": "A practical guide"
-            }
-          }
-        },
-      "community": {
-        "metaDesc": "Explore local helpers, jobs, skills, neighborhood stories and community guidance on OxSteed.",
-        "metaTitle": "Community | OxSteed",
-        "resources": {
-          "aboutBody": "These resources connect you to features already available on OxSteed. There is no separate community feed or board to join.",
-          "aboutTitle": "Take part in your community",
-          "reportBody": "Let us know if something needs attention.",
-          "reportTitle": "Report a concern",
-          "respectBody": "Our community expectations.",
-          "respectTitle": "Respect",
-          "privacyBody": "How we handle your information.",
-          "privacyTitle": "Privacy",
-          "welcomeTitle": "Keep our community welcoming.",
-          "storiesCta": "Read the blog",
-          "storiesBody": "Real examples and helpful insights from people doing work in their communities.",
-          "storiesTitle": "Local stories",
-          "learnCta": "Explore DIY guides",
-          "learnBody": "Build practical skills with clear, step-by-step guides for real-world work.",
-          "learnTitle": "Learn a skill",
-          "careersCta": "Browse careers",
-          "careersBody": "Explore job openings and ways to get involved with businesses in your area.",
-          "careersTitle": "Find local opportunities",
-          "offerBody": "Post what you need, from short-term projects to ongoing support.",
-          "offerTitle": "Offer or request help",
-          "helpersCta": "Browse helpers",
-          "helpersBody": "Connect with local helpers for everyday work around your home, property or business.",
-          "helpersTitle": "Find local help",
-          "lead": "Find the people, opportunities and stories that make your neighborhood work.",
-          "headline": "Connect with your community.",
-          "kicker": "Local resources"
-        }
-      },
+      "resourcesKicker": "Career resources"
+    }
+  },
+  "resourcesRedesign": {
+    "trust": "Trust & Verification",
+    "community": "Community"
+  },
+  "howOxsteedWorks": {
+    "experience": {
+      "redesign": {
+        "guidesTitle": "Explore experience guides.",
+        "lead": "Choose how you use OxSteed and follow the steps from start to finish.",
+        "kicker": "A practical guide"
+      }
+    }
+  },
+  "community": {
+    "metaDesc": "Explore local helpers, jobs, skills, neighborhood stories and community guidance on OxSteed.",
+    "metaTitle": "Community | OxSteed",
+    "resources": {
+      "aboutBody": "These resources connect you to features already available on OxSteed. There is no separate community feed or board to join.",
+      "aboutTitle": "Take part in your community",
+      "reportBody": "Let us know if something needs attention.",
+      "reportTitle": "Report a concern",
+      "respectBody": "Our community expectations.",
+      "respectTitle": "Respect",
+      "privacyBody": "How we handle your information.",
+      "privacyTitle": "Privacy",
+      "welcomeTitle": "Keep our community welcoming.",
+      "storiesCta": "Read the blog",
+      "storiesBody": "Real examples and helpful insights from people doing work in their communities.",
+      "storiesTitle": "Local stories",
+      "learnCta": "Explore DIY guides",
+      "learnBody": "Build practical skills with clear, step-by-step guides for real-world work.",
+      "learnTitle": "Learn a skill",
+      "careersCta": "Browse careers",
+      "careersBody": "Explore job openings and ways to get involved with businesses in your area.",
+      "careersTitle": "Find local opportunities",
+      "offerBody": "Post what you need, from short-term projects to ongoing support.",
+      "offerTitle": "Offer or request help",
+      "helpersCta": "Browse helpers",
+      "helpersBody": "Connect with local helpers for everyday work around your home, property or business.",
+      "helpersTitle": "Find local help",
+      "lead": "Find the people, opportunities and stories that make your neighborhood work.",
+      "headline": "Connect with your community.",
+      "kicker": "Local resources"
+    }
+  },
   "reservationRequest": {
     "eyebrow": "Plan your visit",
     "steps": "Reservation request steps",
@@ -8082,5 +8082,22 @@
     "cleared": "End time cleared",
     "expired": "Membership expired",
     "ongoing": "Ongoing access"
+  },
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "Accounting records could not be loaded. Refresh before making changes.",
+    "accountingEmpty": "No records have been returned yet.",
+    "approvalUnavailable": "Credit approval or funding policy could not be verified. Refresh to check the current state.",
+    "reconciliation": "Location reconciliation",
+    "related": "Related operations",
+    "notes": "Finance notes",
+    "unknown": "Unavailable",
+    "loading": "Loading",
+    "notApplicable": "Not available yet",
+    "payable": "Partner payable balance",
+    "exposure": "Outstanding customer credit",
+    "reserve": "Prepaid credit reserve",
+    "wallet": "Available wallet earnings",
+    "summary": "Separate finance balances",
+    "title": "Restaurant finance"
   }
 }

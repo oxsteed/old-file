@@ -1,3 +1,6 @@
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodFinanceExperience.css';
+import './StatementFinanceExperience.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -227,7 +230,7 @@ export default function StatementTransactionView() {
     <div className="statement-transaction-shell">
       <PageMeta title={text('title')} />
       <Navbar />
-      <main className="stv-page">
+      <main className="stv-page food-experience food-experience--finance statement-finance-page">
         <Link className="stv-back" to={statementsPath}>
           <ArrowLeft size={18} aria-hidden="true" /> {text('backToStatements')}
         </Link>
@@ -245,7 +248,7 @@ export default function StatementTransactionView() {
 
         {!loading && !error && statement && (
           <>
-            <header className="stv-header">
+            <header className="stv-header statement-finance-header">
               <ShieldAlert size={28} aria-hidden="true" />
               <div>
                 <h1>{text('title')}</h1>
@@ -253,15 +256,15 @@ export default function StatementTransactionView() {
               </div>
             </header>
 
-            <section className="stv-card" aria-label={text('statement')}>
+            <section className="stv-card food-finance-panel" aria-label={text('statement')}>
               <dl className="stv-facts">
                 <div><dt>{text('document')}</dt><dd className="stv-mono">{data.documentId}</dd></div>
                 <div><dt>{text('period')}</dt><dd>{data.period?.from} – {data.period?.to}</dd></div>
-                <div><dt>{text('statement')}</dt><dd>{data.product === 'restaurant' ? 'Restaurant Credit' : 'OxSteed Credit'} · {data.currencyCode}</dd></div>
+                <div><dt>{text('statement')}</dt><dd>{t(data.product === 'restaurant' ? 'statements.restaurantProduct' : 'statements.oxsteedProduct')} · {data.currencyCode}</dd></div>
               </dl>
             </section>
 
-            <section className="stv-card" aria-label={text('entryDetails')}>
+            <section className="stv-card food-finance-panel" aria-label={text('entryDetails')}>
               <h2>{text('entryDetails')}</h2>
               <dl className="stv-facts">
                 <div><dt>{text('postedAt')}</dt><dd>{timestamp(statement.postedAt)}</dd></div>
@@ -269,7 +272,7 @@ export default function StatementTransactionView() {
                 {statement.description && (
                   <div><dt>{text('description')}</dt><dd>{statement.description}</dd></div>
                 )}
-                <div><dt>{text('amount')}</dt><dd className="stv-amount">{formatStatementMoney(signedAmount(statement), statement.currencyCode, language)}</dd></div>
+                <div><dt>{text('amount')}</dt><dd className="stv-amount food-finance-amount">{formatStatementMoney(signedAmount(statement), statement.currencyCode, language)}</dd></div>
                 <div><dt>{text('balanceAfter')}</dt><dd>{formatStatementMoney(statement.balanceAfterCents, statement.currencyCode, language)}</dd></div>
                 <div><dt>{text('reference')}</dt><dd className="stv-mono">{statement.maskedReference || text('none')}</dd></div>
                 {statement.feeReference && (
@@ -292,12 +295,12 @@ export default function StatementTransactionView() {
 
             <EntryAnnotations documentId={documentId} entryId={entryId} />
 
-            <section className="stv-card" aria-label={text('related')}>
+            <section className="stv-card food-finance-panel" aria-label={text('related')}>
               <h2>{text('related')}</h2>
               {renderRelated()}
             </section>
 
-            <section className="stv-card" aria-label={text('reportIssue')}>
+            <section className="stv-card food-finance-panel" aria-label={text('reportIssue')}>
               <h2>{text('reportIssue')}</h2>
               {canReport ? (
                 <>
@@ -347,7 +350,7 @@ export default function StatementTransactionView() {
               )}
             </section>
 
-            <section className="stv-card" aria-label={text('cases')}>
+            <section className="stv-card food-finance-panel" aria-label={text('cases')}>
               <h2>{text('cases')}</h2>
               {cases.length === 0 ? (
                 <p className="stv-muted">{text('noCases')}</p>
@@ -356,7 +359,7 @@ export default function StatementTransactionView() {
                   {cases.map((c) => (
                     <li key={c.caseId} className="stv-case">
                       <span className={`stv-case-status stv-case-status-${String(c.status).replace(/[^a-z_]/g, '')}`}>
-                        {text(CASE_STATUS_LABELS[c.status] || 'statusOpen')}
+                        {CASE_STATUS_LABELS[c.status] ? text(CASE_STATUS_LABELS[c.status]) : c.status || text('none')}
                       </span>
                       <dl className="stv-facts">
                         <div><dt>{text('caseOpened')}</dt><dd>{timestamp(c.openedAt)}</dd></div>

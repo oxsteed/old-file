@@ -547,7 +547,7 @@
       "creditsOnly": "Crédits uniquement",
       "debitsOnly": "Débits uniquement",
       "direction": "Sens",
-      "invalidAmount": "Les montants doivent être des nombres avec au plus deux décimales.",
+      "invalidAmount": "Saisissez un montant positif ou nul, avec la précision décimale autorisée pour cette devise.",
       "matching": "{{count}} transactions sur {{total}}",
       "maxAmount": "Montant max",
       "minAmount": "Montant min",

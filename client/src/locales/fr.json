@@ -5,13 +5,105 @@
     "invalid": "Saisissez des montants valides selon la précision de la devise du restaurant.",
     "unavailable": "Impossible de vérifier la devise ou le montant. Actualisez avant toute modification."
   },
-    "resourcesRedesign": {
-      "trust": "Confiance et vérification",
-      "community": "Communauté"
+  "resourcesRedesign": {
+    "trust": "Confiance et vérification",
+    "community": "Communauté"
+  },
+  "writingAssistant": {
+    "open": "Écriture",
+    "title": "Assistant d'écriture",
+    "close": "Fermer l'assistant d'écriture",
+    "privacy": "Vérifiez gratuitement l'orthographe, la grammaire, la ponctuation et les majuscules. Votre texte n'est vérifié que lorsque vous le demandez, n'est jamais conservé et ne sert jamais à entraîner quoi que ce soit. Activez-le pour commencer.",
+    "privacyShort": "Le texte n'est jamais conservé ni utilisé pour l'entraînement.",
+    "enable": "Activer l'aide à l'écriture",
+    "turnOff": "Désactiver",
+    "empty": "Écrivez d'abord quelque chose, puis vérifiez-le ici.",
+    "checking": "Vérification de votre texte",
+    "working": "En cours",
+    "noIssues": "Aucun problème trouvé. Beau texte.",
+    "apply": "Corriger",
+    "applyAll": "Tout corriger",
+    "rewrite": "Réécrire",
+    "clarity": "Rendre plus clair",
+    "tone": "Ton",
+    "applyTone": "Changer le ton",
+    "translateTo": "Traduire en",
+    "translate": "Traduire",
+    "useThis": "Utiliser ceci",
+    "dismiss": "Ignorer",
+    "error": "L'aide à l'écriture n'a pas pu terminer. Veuillez réessayer.",
+    "styleGuide": "Guide de style",
+    "styleGuideHint": "Un terme par ligne : mot à éviter = mot à utiliser. Appliqué à chaque vérification.",
+    "styleGuidePlaceholder": "pas cher = abordable",
+    "saveGuide": "Enregistrer le guide de style",
+    "styleGuidePro": "Les guides de style avec vos termes préférés font partie de Pro et des comptes entreprise. La vérification de base reste gratuite.",
+    "issues": {
+      "spelling": "Orthographe : {{original}} devrait être {{suggestion}}",
+      "grammar": "Grammaire : {{original}} devrait être {{suggestion}}",
+      "punctuation": "Ponctuation : corrigez {{original}}",
+      "capitalization": "Majuscules : {{original}} devrait être {{suggestion}}",
+      "repeatedWord": "Mot répété : {{original}}",
+      "styleGuide": "Guide de style : utilisez {{suggestion}} au lieu de {{original}}"
     },
-  "writingAssistant": {"open": "Écriture", "title": "Assistant d'écriture", "close": "Fermer l'assistant d'écriture", "privacy": "Vérifiez gratuitement l'orthographe, la grammaire, la ponctuation et les majuscules. Votre texte n'est vérifié que lorsque vous le demandez, n'est jamais conservé et ne sert jamais à entraîner quoi que ce soit. Activez-le pour commencer.", "privacyShort": "Le texte n'est jamais conservé ni utilisé pour l'entraînement.", "enable": "Activer l'aide à l'écriture", "turnOff": "Désactiver", "empty": "Écrivez d'abord quelque chose, puis vérifiez-le ici.", "checking": "Vérification de votre texte", "working": "En cours", "noIssues": "Aucun problème trouvé. Beau texte.", "apply": "Corriger", "applyAll": "Tout corriger", "rewrite": "Réécrire", "clarity": "Rendre plus clair", "tone": "Ton", "applyTone": "Changer le ton", "translateTo": "Traduire en", "translate": "Traduire", "useThis": "Utiliser ceci", "dismiss": "Ignorer", "error": "L'aide à l'écriture n'a pas pu terminer. Veuillez réessayer.", "styleGuide": "Guide de style", "styleGuideHint": "Un terme par ligne : mot à éviter = mot à utiliser. Appliqué à chaque vérification.", "styleGuidePlaceholder": "pas cher = abordable", "saveGuide": "Enregistrer le guide de style", "styleGuidePro": "Les guides de style avec vos termes préférés font partie de Pro et des comptes entreprise. La vérification de base reste gratuite.", "issues": {"spelling": "Orthographe : {{original}} devrait être {{suggestion}}", "grammar": "Grammaire : {{original}} devrait être {{suggestion}}", "punctuation": "Ponctuation : corrigez {{original}}", "capitalization": "Majuscules : {{original}} devrait être {{suggestion}}", "repeatedWord": "Mot répété : {{original}}", "styleGuide": "Guide de style : utilisez {{suggestion}} au lieu de {{original}}"}, "tones": {"friendly": "Amical", "professional": "Professionnel", "concise": "Concis", "confident": "Assuré", "warm": "Chaleureux"}, "locales": {"en": "Anglais", "es": "Espagnol", "fr": "Français", "ht": "Créole haïtien", "ar": "Arabe"}, "surfaces": {"messages": "Messages", "listings": "Annonces", "menus": "Menus", "support": "Assistance", "learn": "Apprendre", "profiles": "Profils", "jobs": "Emplois", "other": "Autre"}, "actions": {"check": "Vérification", "rewrite": "Réécriture", "tone": "Ton", "clarity": "Clarté", "translate": "Traduction"}},
-  "adminWritingAssistant": {"title": "Assistant d'écriture", "subtitle": "Vérification de base gratuite en cinq langues, avec réécriture, ton, clarté et traduction Ollama uniquement lorsque le serveur du modèle est sain.", "enabled": "L'assistant est activé", "disabled": "L'assistant est désactivé", "turnOn": "Activer", "turnOff": "Désactiver", "aiAvailable": "Actions d'écriture Ollama disponibles", "aiUnavailable": "Actions d'écriture Ollama masquées (serveur du modèle non vérifié)", "window": "30 derniers jours", "events": "Utilisations", "users": "Personnes", "issues": "Problèmes trouvés", "optedIn": "Consentements", "styleGuides": "Guides de style", "bySurface": "Par surface", "byAction": "Par action", "byLocale": "Par langue", "privacyNote": "Comptages uniquement. Le texte vérifié et réécrit n'est jamais conservé, il n'y a donc aucun texte d'utilisateur à examiner ici.", "loadError": "Les données de l'assistant d'écriture n'ont pas pu se charger.", "updated": "Réglage de l'assistant d'écriture enregistré.", "none": "Aucune utilisation pour l'instant."},
-  "franchiseApplicantDashboard": {"title": "État de la demande", "territory": "Territoire"},
+    "tones": {
+      "friendly": "Amical",
+      "professional": "Professionnel",
+      "concise": "Concis",
+      "confident": "Assuré",
+      "warm": "Chaleureux"
+    },
+    "locales": {
+      "en": "Anglais",
+      "es": "Espagnol",
+      "fr": "Français",
+      "ht": "Créole haïtien",
+      "ar": "Arabe"
+    },
+    "surfaces": {
+      "messages": "Messages",
+      "listings": "Annonces",
+      "menus": "Menus",
+      "support": "Assistance",
+      "learn": "Apprendre",
+      "profiles": "Profils",
+      "jobs": "Emplois",
+      "other": "Autre"
+    },
+    "actions": {
+      "check": "Vérification",
+      "rewrite": "Réécriture",
+      "tone": "Ton",
+      "clarity": "Clarté",
+      "translate": "Traduction"
+    }
+  },
+  "adminWritingAssistant": {
+    "title": "Assistant d'écriture",
+    "subtitle": "Vérification de base gratuite en cinq langues, avec réécriture, ton, clarté et traduction Ollama uniquement lorsque le serveur du modèle est sain.",
+    "enabled": "L'assistant est activé",
+    "disabled": "L'assistant est désactivé",
+    "turnOn": "Activer",
+    "turnOff": "Désactiver",
+    "aiAvailable": "Actions d'écriture Ollama disponibles",
+    "aiUnavailable": "Actions d'écriture Ollama masquées (serveur du modèle non vérifié)",
+    "window": "30 derniers jours",
+    "events": "Utilisations",
+    "users": "Personnes",
+    "issues": "Problèmes trouvés",
+    "optedIn": "Consentements",
+    "styleGuides": "Guides de style",
+    "bySurface": "Par surface",
+    "byAction": "Par action",
+    "byLocale": "Par langue",
+    "privacyNote": "Comptages uniquement. Le texte vérifié et réécrit n'est jamais conservé, il n'y a donc aucun texte d'utilisateur à examiner ici.",
+    "loadError": "Les données de l'assistant d'écriture n'ont pas pu se charger.",
+    "updated": "Réglage de l'assistant d'écriture enregistré.",
+    "none": "Aucune utilisation pour l'instant."
+  },
+  "franchiseApplicantDashboard": {
+    "title": "État de la demande",
+    "territory": "Territoire"
+  },
   "pricingPage": {
     "title": "Prix",
     "heading": "Des prix simples. Aucun frais caché.",
@@ -9302,7 +9394,7 @@
       "medianWait": "Première réponse habituelle : environ {{minutes}} minutes",
       "slaTarget": "Objectif de première réponse : sous {{hours}} heures",
       "chooseArea": "Choisissez d'abord un domaine",
-      "areasUnavailable": "La disponibilité du personnel n’a pas pu se charger. Vous pouvez quand même envoyer un ticket.",
+      "areasUnavailable": "Nous n'avons pas pu charger qui est disponible en ce moment. Vous pouvez tout de même envoyer un message, il attendra dans la file.",
       "name": "Votre nom",
       "email": "E-mail",
       "subject": "Objet",
@@ -9315,7 +9407,6 @@
       "chatUnavailableTitle": "Le chat n'est pas disponible pour le moment",
       "chatUnavailableBody": "Vous pouvez tout de même joindre l'équipe d'assistance ici. Choisissez un domaine, envoyez un message, et nous vous répondrons.",
       "loading": "Chargement de l'assistance...",
-      "areasUnavailable": "Nous n'avons pas pu charger qui est disponible en ce moment. Vous pouvez tout de même envoyer un message, il attendra dans la file.",
       "sendingAs": "Envoi en tant que {{email}}",
       "guestNotice": "Vous envoyez en tant qu'invité. Nous répondrons à l'e-mail que vous saisissez.",
       "emailFallback": "Vous préférez l’e-mail ? Écrivez à",
@@ -13196,31 +13287,31 @@
       "optional": "Facultatif",
       "actualCost": "Coût réel",
       "billTo": "Facturer à",
-        "billableParty_owner": "Propriétaire",
-        "billableParty_tenant": "Locataire",
-        "billableParty_hoa": "Syndic de copropriété",
-        "billableParty_internal": "Interne",
-        "status_reported": "Signalé",
-        "status_acknowledged": "Pris en charge",
-        "status_scheduled": "Planifié",
-        "status_in_progress": "En cours",
-        "status_completed": "Terminé",
-        "status_cancelled": "Annulé",
-        "status_closed": "Fermé",
-        "statusUnknown": "Statut inconnu",
-        "category_plumbing": "Plomberie",
-        "category_electrical": "Électricité",
-        "category_hvac": "Chauffage et climatisation",
-        "category_appliance": "Électroménager",
-        "category_structural": "Structurel",
-        "category_cleaning": "Nettoyage",
-        "category_other": "Autre",
-        "urgency_low": "Faible",
-        "urgency_normal": "Normale",
-        "urgency_high": "Élevée",
-        "urgency_urgent": "Urgente",
-        "urgency_emergency": "Urgence",
-        "unitLabel": "Unité {{unit}}",
+      "billableParty_owner": "Propriétaire",
+      "billableParty_tenant": "Locataire",
+      "billableParty_hoa": "Syndic de copropriété",
+      "billableParty_internal": "Interne",
+      "status_reported": "Signalé",
+      "status_acknowledged": "Pris en charge",
+      "status_scheduled": "Planifié",
+      "status_in_progress": "En cours",
+      "status_completed": "Terminé",
+      "status_cancelled": "Annulé",
+      "status_closed": "Fermé",
+      "statusUnknown": "Statut inconnu",
+      "category_plumbing": "Plomberie",
+      "category_electrical": "Électricité",
+      "category_hvac": "Chauffage et climatisation",
+      "category_appliance": "Électroménager",
+      "category_structural": "Structurel",
+      "category_cleaning": "Nettoyage",
+      "category_other": "Autre",
+      "urgency_low": "Faible",
+      "urgency_normal": "Normale",
+      "urgency_high": "Élevée",
+      "urgency_urgent": "Urgente",
+      "urgency_emergency": "Urgence",
+      "unitLabel": "Unité {{unit}}",
       "tenantVisibleUpdate": "Mise à jour visible par le locataire",
       "tenantVisiblePlaceholder": "Exemple : nous pouvons envoyer quelqu’un vendredi matin.",
       "resolutionSummary": "Résumé de résolution",
@@ -18198,58 +18289,58 @@
   },
   "templateBehavior": {
     "modes": {
-          "property_manager": {
-                "label": "Mode gestion immobilière",
-                "primaryCta": "Signaler un problème d’entretien"
-          },
-          "trades_diagnostic": {
-                "label": "Mode diagnostic technique",
-                "primaryCta": "Demander un diagnostic"
-          },
-          "field_service": {
-                "label": "Mode service sur site",
-                "primaryCta": "Demander une visite"
-          },
-          "appointment_business": {
-                "label": "Mode rendez-vous",
-                "primaryCta": "Prendre rendez-vous"
-          },
-          "beauty_intake": {
-                "label": "Mode accueil beauté",
-                "primaryCta": "Commencer l’accueil beauté"
-          },
-          "continuity_intake": {
-                "label": "Mode accueil continu",
-                "primaryCta": "Commencer l’accueil guidé"
-          },
-          "event": {
-                "label": "Mode événement",
-                "primaryCta": "Planifiez votre événement"
-          },
-          "showroom": {
-                "label": "Mode showroom",
-                "primaryCta": "Réserver un essai"
-          },
-          "creative_intake": {
-                "label": "Mode projet créatif",
-                "primaryCta": "Commencer la découverte créative"
-          },
-          "professional_intake": {
-                "label": "Mode mission professionnelle",
-                "primaryCta": "Commencer l’accueil de mission"
-          },
-          "portfolio_business": {
-                "label": "Mode portfolio",
-                "primaryCta": "Demander une consultation"
-          },
-          "tool_rental": {
-                "label": "Mode location d’outils",
-                "primaryCta": "Parcourir les outils à louer"
-          },
-          "service_business": {
-                "label": "Mode entreprise de services",
-                "primaryCta": "Réserver un service"
-          }
+      "property_manager": {
+        "label": "Mode gestion immobilière",
+        "primaryCta": "Signaler un problème d’entretien"
+      },
+      "trades_diagnostic": {
+        "label": "Mode diagnostic technique",
+        "primaryCta": "Demander un diagnostic"
+      },
+      "field_service": {
+        "label": "Mode service sur site",
+        "primaryCta": "Demander une visite"
+      },
+      "appointment_business": {
+        "label": "Mode rendez-vous",
+        "primaryCta": "Prendre rendez-vous"
+      },
+      "beauty_intake": {
+        "label": "Mode accueil beauté",
+        "primaryCta": "Commencer l’accueil beauté"
+      },
+      "continuity_intake": {
+        "label": "Mode accueil continu",
+        "primaryCta": "Commencer l’accueil guidé"
+      },
+      "event": {
+        "label": "Mode événement",
+        "primaryCta": "Planifiez votre événement"
+      },
+      "showroom": {
+        "label": "Mode showroom",
+        "primaryCta": "Réserver un essai"
+      },
+      "creative_intake": {
+        "label": "Mode projet créatif",
+        "primaryCta": "Commencer la découverte créative"
+      },
+      "professional_intake": {
+        "label": "Mode mission professionnelle",
+        "primaryCta": "Commencer l’accueil de mission"
+      },
+      "portfolio_business": {
+        "label": "Mode portfolio",
+        "primaryCta": "Demander une consultation"
+      },
+      "tool_rental": {
+        "label": "Mode location d’outils",
+        "primaryCta": "Parcourir les outils à louer"
+      },
+      "service_business": {
+        "label": "Mode entreprise de services",
+        "primaryCta": "Réserver un service"
+      }
     }
   },
   "profileTemplates": {
@@ -18511,7 +18602,6 @@
     "activityTitle": "Activité des factures",
     "activityDescription": "Examinez le statut des paiements, renvoyez des e-mails et consultez le détail de chaque frais.",
     "recordCount_one": "{{count}} enregistrement",
-    "recordCount_other": "{{count}} enregistrements",
     "invoiceLabel": "Facture",
     "invoiceIdFallback": "Facture {{id}}",
     "customerFallback": "Client OxSteed",
@@ -34914,37 +35004,37 @@
       "ledgerEvent_proof_dispute_resolved": "Litige de preuve résolu",
       "ledgerEvent_single_manager_exception": "Paiement par le seul gestionnaire"
     },
-      "merchantHome": {
-        "todayAt": "Aujourd’hui chez {{name}}",
-        "shell": {
-          "fallbackName": "Votre restaurant",
-          "tabsLabel": "Sections du commerce",
-          "role": "Rôle : {{role}}",
-          "online": "En ligne",
-          "offline": "Hors ligne",
-          "clockLabel": "Heure du magasin",
-          "roles": {
-            "owner": "Propriétaire",
-            "manager": "Gérant",
-            "representative": "Représentant",
-            "support_agent": "Agent de support",
-            "employee": "Employé",
-            "staff": "Personnel"
-          },
-          "exitHome": "Quitter vers l'accueil OxSteed"
+    "merchantHome": {
+      "todayAt": "Aujourd’hui chez {{name}}",
+      "shell": {
+        "fallbackName": "Votre restaurant",
+        "tabsLabel": "Sections du commerce",
+        "role": "Rôle : {{role}}",
+        "online": "En ligne",
+        "offline": "Hors ligne",
+        "clockLabel": "Heure du magasin",
+        "roles": {
+          "owner": "Propriétaire",
+          "manager": "Gérant",
+          "representative": "Représentant",
+          "support_agent": "Agent de support",
+          "employee": "Employé",
+          "staff": "Personnel"
         },
-        "title": "Centre de commande",
-        "loading": "Chargement des dernières informations du magasin. Les chiffres restent inconnus jusqu'au chargement.",
-        "loadError": "Nous n'avons pas pu charger le centre de commande, donc rien n'est affiché comme zéro ni comme tout va bien. Vérifiez la connexion et réessayez.",
-        "retry": "Réessayer",
-        "refresh": "Actualiser",
-        "refreshing": "Actualisation",
-        "asOf": "Mis à jour {{time}}",
-        "refreshFailed": "La dernière actualisation a échoué. Affichage de la mise à jour précédente avec son heure ci-dessus.",
-        "unknown": "Inconnu",
-        "forbidden": "Non disponible pour votre rôle dans ce magasin.",
-        "unavailable": "Cette section n'a pas pu être chargée pour le moment. Ce n'est pas zéro.",
-        "viewCustomer": "Voir la page client",
+        "exitHome": "Quitter vers l'accueil OxSteed"
+      },
+      "title": "Centre de commande",
+      "loading": "Chargement des dernières informations du magasin. Les chiffres restent inconnus jusqu'au chargement.",
+      "loadError": "Nous n'avons pas pu charger le centre de commande, donc rien n'est affiché comme zéro ni comme tout va bien. Vérifiez la connexion et réessayez.",
+      "retry": "Réessayer",
+      "refresh": "Actualiser",
+      "refreshing": "Actualisation",
+      "asOf": "Mis à jour {{time}}",
+      "refreshFailed": "La dernière actualisation a échoué. Affichage de la mise à jour précédente avec son heure ci-dessus.",
+      "unknown": "Inconnu",
+      "forbidden": "Non disponible pour votre rôle dans ce magasin.",
+      "unavailable": "Cette section n'a pas pu être chargée pour le moment. Ce n'est pas zéro.",
+      "viewCustomer": "Voir la page client",
       "livePulse": "Pouls en direct",
       "setupMode": "Mode configuration : terminez pour passer en direct",
       "liveMode": "Mode en direct",
@@ -34952,300 +35042,300 @@
       "exceptionsCount": "{{count}} à traiter",
       "noExceptions": "Aucune exception",
       "queueUnknown": "File inconnue",
-        "screensLabel": "Écrans en magasin",
-        "scope": {
-          "label": "Portée du magasin",
-          "allStores": "Tous les magasins",
-          "assignedStores": "Mes magasins assignés",
-          "assignedNote": "Affichage de vos magasins assignés. Choisissez un magasin pour réduire la vue.",
-          "allNote": "Affichage de tous les magasins ensemble. Choisissez un magasin pour réduire la vue.",
-          "storeNote": "Affichage de {{store}} uniquement.",
-          "storeFallback": "Magasin {{id}}",
-          "archivedStore": "{{store}} (archivé)",
-          "archivedNote": "Ce magasin est archivé et ne prend pas de commandes. Ses chiffres sont affichés à titre de référence.",
-          "archivedAggregateNote": "Les totaux incluent {{count}} magasin(s) archivé(s), affichés à titre de référence. Les magasins archivés ne peuvent pas recevoir de nouvelles commandes."
+      "screensLabel": "Écrans en magasin",
+      "scope": {
+        "label": "Portée du magasin",
+        "allStores": "Tous les magasins",
+        "assignedStores": "Mes magasins assignés",
+        "assignedNote": "Affichage de vos magasins assignés. Choisissez un magasin pour réduire la vue.",
+        "allNote": "Affichage de tous les magasins ensemble. Choisissez un magasin pour réduire la vue.",
+        "storeNote": "Affichage de {{store}} uniquement.",
+        "storeFallback": "Magasin {{id}}",
+        "archivedStore": "{{store}} (archivé)",
+        "archivedNote": "Ce magasin est archivé et ne prend pas de commandes. Ses chiffres sont affichés à titre de référence.",
+        "archivedAggregateNote": "Les totaux incluent {{count}} magasin(s) archivé(s), affichés à titre de référence. Les magasins archivés ne peuvent pas recevoir de nouvelles commandes."
+      },
+      "truth": {
+        "acceptingSetupIncomplete": "Commandes acceptées, configuration incomplète",
+        "channelAcceptingSetup": "Acceptation, configuration incomplète",
+        "utcDayWarning": "La journée commerciale utilise UTC. Réglez le fuseau horaire du magasin dans Paramètres si ce n’est pas votre jour local.",
+        "blockers": {
+          "menu_not_published": "Aucun article de menu publié pour le moment",
+          "payments_not_connected": "Paiements par carte non connectés",
+          "marketplace_not_connected": "Marketplace non connectée"
         },
-        "truth": {
-          "acceptingSetupIncomplete": "Commandes acceptées, configuration incomplète",
-          "channelAcceptingSetup": "Acceptation, configuration incomplète",
-          "utcDayWarning": "La journée commerciale utilise UTC. Réglez le fuseau horaire du magasin dans Paramètres si ce n’est pas votre jour local.",
-          "blockers": {
-            "menu_not_published": "Aucun article de menu publié pour le moment",
-            "payments_not_connected": "Paiements par carte non connectés",
-            "marketplace_not_connected": "Marketplace non connectée"
-          },
-          "title": "Ouvert et acceptant",
-          "accepting": "Acceptation des commandes",
-          "notAccepting": "N'accepte pas de commandes",
-          "suspended": "Commandes suspendues",
-          "notLive": "Restaurant pas encore en ligne",
-          "openNow": "Ouvert maintenant",
-          "closedNow": "Fermé maintenant",
-          "closesAt": "Ferme {{time}}",
-          "opensAt": "Ouvre {{time}}",
-          "hoursUnknown": "Horaires inconnus",
-          "channels": {
-            "online": "En ligne",
-            "in_store": "En magasin",
-            "marketplace": "Marketplace"
-          },
-          "channelAccepting": "Acceptant",
-          "channelPaused": "En pause",
-          "channelNotAccepting": "N'accepte pas",
-          "pausedUntil": "En pause jusqu'à {{time}}",
-          "pauseReason": "Raison : {{reason}}",
-          "storesAccepting": "{{accepting}} magasins sur {{total}} acceptent",
-          "pause": "Mettre le canal en pause",
-          "resume": "Reprendre",
-          "manageInSettings": "Gérer dans les Paramètres",
-          "source": {
-            "menu_not_published": "Publiez au moins un article du menu avant que ce canal puisse prendre des commandes.",
-            "marketplace_not_connected": "Connectez une marketplace de livraison avant que ce canal puisse prendre des commandes.",
-            "channel_disabled": "Ce canal est désactivé dans les paramètres.",
-            "legacy_pause": "Les commandes ont été mises en pause depuis l'ancien contrôle.",
-            "temporarily_closed": "Le restaurant est temporairement fermé.",
-            "channel_pause": "Ce canal est en pause.",
-            "store_inactive": "Ce magasin n'est pas actif.",
-            "hours_closed": "En dehors des heures d'ouverture pour ce canal.",
-            "restaurant_not_active": "Le restaurant n'est pas actif, donc aucun canal ne peut prendre de commandes."
-          },
-          "channelClosed": "Fermé",
-          "channelDisabled": "Désactivé",
-          "channelNotLive": "Pas en ligne",
-          "partialBlocked": "{{count}} magasins ne peuvent pas prendre ce canal pour le moment.",
-          "inStoreOutsideHours": "En dehors des horaires affichés. Les commandes en magasin ne sont pas bloquées par les horaires.",
-          "resumeRestaurantWide": "Pause pour tout le restaurant. Un responsable de tous les magasins peut la reprendre."
+        "title": "Ouvert et acceptant",
+        "accepting": "Acceptation des commandes",
+        "notAccepting": "N'accepte pas de commandes",
+        "suspended": "Commandes suspendues",
+        "notLive": "Restaurant pas encore en ligne",
+        "openNow": "Ouvert maintenant",
+        "closedNow": "Fermé maintenant",
+        "closesAt": "Ferme {{time}}",
+        "opensAt": "Ouvre {{time}}",
+        "hoursUnknown": "Horaires inconnus",
+        "channels": {
+          "online": "En ligne",
+          "in_store": "En magasin",
+          "marketplace": "Marketplace"
         },
-        "pauseModal": {
-          "title": "Mettre en pause les commandes {{channel}}",
-          "duration": "Pause pendant",
-          "minutes15": "15 minutes",
-          "minutes30": "30 minutes",
-          "minutes60": "1 heure",
-          "minutes240": "4 heures",
-          "customMinutes": "Ou minutes personnalisées (5 à 4320)",
-          "reason": "Raison (requise)",
-          "reasonPlaceholder": "Pourquoi ce canal est-il en pause ? Le personnel et le support le verront.",
-          "store": "Magasin",
-          "chooseStore": "Choisissez un magasin",
-          "allStoresOption": "Tous les magasins",
-          "openOrdersAck": "Je comprends que {{count}} commandes ouvertes sur ce canal ne seront ni annulées ni remboursées par la pause.",
-          "openOrdersKnown": "Je comprends qu'au moins {{count}} commandes ouvertes sur ce canal ne seront ni annulées ni remboursées par la pause.",
-          "submit": "Mettre le canal en pause",
-          "cancel": "Continuer à accepter",
-          "success": "Canal en pause.",
-          "resumeSuccess": "Canal repris.",
-          "error": "Impossible de mettre à jour la pause du canal.",
-          "resumeNone": "Aucune pause active n'a été levée. Elle est peut-être déjà terminée."
+        "channelAccepting": "Acceptant",
+        "channelPaused": "En pause",
+        "channelNotAccepting": "N'accepte pas",
+        "pausedUntil": "En pause jusqu'à {{time}}",
+        "pauseReason": "Raison : {{reason}}",
+        "storesAccepting": "{{accepting}} magasins sur {{total}} acceptent",
+        "pause": "Mettre le canal en pause",
+        "resume": "Reprendre",
+        "manageInSettings": "Gérer dans les Paramètres",
+        "source": {
+          "menu_not_published": "Publiez au moins un article du menu avant que ce canal puisse prendre des commandes.",
+          "marketplace_not_connected": "Connectez une marketplace de livraison avant que ce canal puisse prendre des commandes.",
+          "channel_disabled": "Ce canal est désactivé dans les paramètres.",
+          "legacy_pause": "Les commandes ont été mises en pause depuis l'ancien contrôle.",
+          "temporarily_closed": "Le restaurant est temporairement fermé.",
+          "channel_pause": "Ce canal est en pause.",
+          "store_inactive": "Ce magasin n'est pas actif.",
+          "hours_closed": "En dehors des heures d'ouverture pour ce canal.",
+          "restaurant_not_active": "Le restaurant n'est pas actif, donc aucun canal ne peut prendre de commandes."
         },
-        "kpis": {
-          "title": "Aujourd'hui jusqu'ici",
-          "sales": "Ventes nettes",
-          "orders": "Commandes",
-          "avgTicket": "Ticket moyen",
-          "labor": "Main-d'œuvre",
-          "foodCost": "Coût alimentaire",
-          "laborDetail": "{{cost}} sur {{hours}} heures",
-          "foodDetail": "Réel {{actual}}. Théorique {{theoretical}}.",
-          "businessDay": "Journée commerciale {{date}} · {{timezone}} · {{currency}}",
-          "excludedCurrency": "Les ventes dans d'autres devises ne sont pas incluses dans ces totaux.",
-          "notYet": "Aucune commande payée pour l'instant",
-          "managerOnly": "Gérant et au-dessus",
-          "pctUnknown": "Aucune vente pour l'instant",
-          "laborPartial": "La main-d'œuvre est partielle : certains montants de primes ou de pourboires sont exclus ou sans prix.",
-          "laborMissingWages": "La main-d'œuvre est partielle : {{count}} membres de l'équipe ayant travaillé n'ont pas de salaire enregistré.",
-          "foodPartial": "Le coût alimentaire est partiel : les ventes ou coûts en d'autres devises sont exclus.",
-          "windowMismatch": "Les magasins sont sur des jours d'activité ou fuseaux horaires différents, donc les fenêtres de main-d'œuvre et d'aliments peuvent ne pas correspondre à chaque magasin."
+        "channelClosed": "Fermé",
+        "channelDisabled": "Désactivé",
+        "channelNotLive": "Pas en ligne",
+        "partialBlocked": "{{count}} magasins ne peuvent pas prendre ce canal pour le moment.",
+        "inStoreOutsideHours": "En dehors des horaires affichés. Les commandes en magasin ne sont pas bloquées par les horaires.",
+        "resumeRestaurantWide": "Pause pour tout le restaurant. Un responsable de tous les magasins peut la reprendre."
+      },
+      "pauseModal": {
+        "title": "Mettre en pause les commandes {{channel}}",
+        "duration": "Pause pendant",
+        "minutes15": "15 minutes",
+        "minutes30": "30 minutes",
+        "minutes60": "1 heure",
+        "minutes240": "4 heures",
+        "customMinutes": "Ou minutes personnalisées (5 à 4320)",
+        "reason": "Raison (requise)",
+        "reasonPlaceholder": "Pourquoi ce canal est-il en pause ? Le personnel et le support le verront.",
+        "store": "Magasin",
+        "chooseStore": "Choisissez un magasin",
+        "allStoresOption": "Tous les magasins",
+        "openOrdersAck": "Je comprends que {{count}} commandes ouvertes sur ce canal ne seront ni annulées ni remboursées par la pause.",
+        "openOrdersKnown": "Je comprends qu'au moins {{count}} commandes ouvertes sur ce canal ne seront ni annulées ni remboursées par la pause.",
+        "submit": "Mettre le canal en pause",
+        "cancel": "Continuer à accepter",
+        "success": "Canal en pause.",
+        "resumeSuccess": "Canal repris.",
+        "error": "Impossible de mettre à jour la pause du canal.",
+        "resumeNone": "Aucune pause active n'a été levée. Elle est peut-être déjà terminée."
+      },
+      "kpis": {
+        "title": "Aujourd'hui jusqu'ici",
+        "sales": "Ventes nettes",
+        "orders": "Commandes",
+        "avgTicket": "Ticket moyen",
+        "labor": "Main-d'œuvre",
+        "foodCost": "Coût alimentaire",
+        "laborDetail": "{{cost}} sur {{hours}} heures",
+        "foodDetail": "Réel {{actual}}. Théorique {{theoretical}}.",
+        "businessDay": "Journée commerciale {{date}} · {{timezone}} · {{currency}}",
+        "excludedCurrency": "Les ventes dans d'autres devises ne sont pas incluses dans ces totaux.",
+        "notYet": "Aucune commande payée pour l'instant",
+        "managerOnly": "Gérant et au-dessus",
+        "pctUnknown": "Aucune vente pour l'instant",
+        "laborPartial": "La main-d'œuvre est partielle : certains montants de primes ou de pourboires sont exclus ou sans prix.",
+        "laborMissingWages": "La main-d'œuvre est partielle : {{count}} membres de l'équipe ayant travaillé n'ont pas de salaire enregistré.",
+        "foodPartial": "Le coût alimentaire est partiel : les ventes ou coûts en d'autres devises sont exclus.",
+        "windowMismatch": "Les magasins sont sur des jours d'activité ou fuseaux horaires différents, donc les fenêtres de main-d'œuvre et d'aliments peuvent ne pas correspondre à chaque magasin."
+      },
+      "queue": {
+        "title": "File de commandes en direct",
+        "lanes": {
+          "new": "Nouvelles",
+          "preparing": "En préparation",
+          "ready": "Prêtes"
         },
-        "queue": {
-          "title": "File de commandes en direct",
-          "lanes": {
-            "new": "Nouvelles",
-            "preparing": "En préparation",
-            "ready": "Prêtes"
-          },
-          "late": "{{count}} en retard",
-          "staleReady": "{{count}} attendent trop longtemps",
-          "scheduled": "{{count}} commandes programmées ne sont pas encore dues et restent hors des files.",
-          "emptyLane": "Aucune commande dans cette file.",
-          "orderLabel": "Commande {{number}}",
-          "ageMinutes": "Il y a {{count}} min",
-          "promisedAt": "Promise {{time}}",
-          "lateBadge": "En retard",
-          "staleBadge": "Attente trop longue",
-          "openInOrders": "Ouvrir dans Commandes",
-          "viewAllOrders": "Toutes les commandes",
-          "marketplace": "Commandes marketplace",
-          "marketplaceOpen": "{{count}} commandes marketplace ouvertes.",
-          "marketplaceEmpty": "Aucune commande marketplace ouverte.",
-          "actions": {
-            "accept": "Accepter",
-            "start_preparing": "Commencer la préparation",
-            "mark_ready": "Marquer prête",
-            "complete": "Terminer",
-            "cancel": "Annuler la commande"
-          },
-          "completeInOrders": "Terminer dans Commandes",
-          "cancelTitle": "Annuler cette commande ?",
-          "cancelMessage": "La commande {{order}} de {{amount}} sera annulée. Une commande payée par carte sera remboursée.",
-          "cancelConfirm": "Annuler la commande",
-          "cancelKeep": "Garder la commande",
-          "actionSuccess": "Commande mise à jour.",
-          "actionError": "Impossible de mettre à jour la commande."
+        "late": "{{count}} en retard",
+        "staleReady": "{{count}} attendent trop longtemps",
+        "scheduled": "{{count}} commandes programmées ne sont pas encore dues et restent hors des files.",
+        "emptyLane": "Aucune commande dans cette file.",
+        "orderLabel": "Commande {{number}}",
+        "ageMinutes": "Il y a {{count}} min",
+        "promisedAt": "Promise {{time}}",
+        "lateBadge": "En retard",
+        "staleBadge": "Attente trop longue",
+        "openInOrders": "Ouvrir dans Commandes",
+        "viewAllOrders": "Toutes les commandes",
+        "marketplace": "Commandes marketplace",
+        "marketplaceOpen": "{{count}} commandes marketplace ouvertes.",
+        "marketplaceEmpty": "Aucune commande marketplace ouverte.",
+        "actions": {
+          "accept": "Accepter",
+          "start_preparing": "Commencer la préparation",
+          "mark_ready": "Marquer prête",
+          "complete": "Terminer",
+          "cancel": "Annuler la commande"
         },
-        "exceptions": {
-          "title": "Nécessite une attention",
-          "allClear": "Tout va bien. Aucune exception active dans cette portée.",
-          "snoozedNote": "{{count}} exceptions reportées",
-          "snooze": "Reporter",
-          "unsnooze": "Ne plus reporter",
-          "snoozedUntil": "Reporté jusqu'à {{time}}",
-          "snoozeReasonLabel": "Raison : {{reason}}",
-          "countLabel": "{{count}}",
-          "severity": {
-            "critical": "Critique",
-            "high": "Élevée",
-            "medium": "Moyenne",
-            "low": "Faible"
-          },
-          "kinds": {
-            "late_orders": "Commandes en retard",
-            "ready_orders_waiting": "Commandes prêtes en attente",
-            "channel_paused": "Canal en pause",
-            "store_not_active": "Magasin non actif",
-            "low_stock": "Stock faible",
-            "out_of_stock": "Rupture de stock",
-            "kitchen_problem_items": "Articles problématiques en cuisine",
-            "devices_offline": "Appareils hors ligne",
-            "support_escalated": "Cas de support escaladés",
-            "support_overdue": "Cas de support en retard",
-            "payout_failed": "Paiement échoué",
-            "payments_not_connected": "Paiements non connectés",
-            "marketplace_integration_error": "Erreur d'intégration marketplace",
-            "setup_incomplete": "Configuration incomplète"
-          },
-          "partialClear": "Aucune exception active dans les zones vérifiées. Non vérifié : {{domains}}.",
-          "partialUnchecked": "Certaines zones n'ont pas pu être vérifiées : {{domains}}.",
-          "showingCount": "Affichage de {{shown}} exceptions sur {{total}}.",
-          "domains": {
-            "queue": "file de commandes",
-            "truth": "ouvert et acceptant",
-            "inventory": "inventaire",
-            "kitchen": "cuisine",
-            "support": "assistance",
-            "money": "argent",
-            "setup": "configuration",
-            "marketplace": "commandes marketplace"
-          }
+        "completeInOrders": "Terminer dans Commandes",
+        "cancelTitle": "Annuler cette commande ?",
+        "cancelMessage": "La commande {{order}} de {{amount}} sera annulée. Une commande payée par carte sera remboursée.",
+        "cancelConfirm": "Annuler la commande",
+        "cancelKeep": "Garder la commande",
+        "actionSuccess": "Commande mise à jour.",
+        "actionError": "Impossible de mettre à jour la commande."
+      },
+      "exceptions": {
+        "title": "Nécessite une attention",
+        "allClear": "Tout va bien. Aucune exception active dans cette portée.",
+        "snoozedNote": "{{count}} exceptions reportées",
+        "snooze": "Reporter",
+        "unsnooze": "Ne plus reporter",
+        "snoozedUntil": "Reporté jusqu'à {{time}}",
+        "snoozeReasonLabel": "Raison : {{reason}}",
+        "countLabel": "{{count}}",
+        "severity": {
+          "critical": "Critique",
+          "high": "Élevée",
+          "medium": "Moyenne",
+          "low": "Faible"
         },
-        "snoozeModal": {
-          "title": "Reporter : {{exception}}",
-          "duration": "Reporter pendant",
-          "preset60": "1 heure",
-          "preset240": "4 heures",
-          "preset1440": "1 jour",
-          "preset10080": "7 jours",
-          "expiry": "Elle reviendra {{time}} si elle n'est pas résolue avant.",
-          "reason": "Raison (requise)",
-          "reasonPlaceholder": "Qui s'en occupe et que se passe-t-il ? L'équipe le verra.",
-          "submit": "Reporter l'exception",
-          "cancel": "Garder visible",
-          "success": "Exception reportée.",
-          "unsnoozeSuccess": "L'exception est de nouveau visible.",
-          "error": "Impossible de mettre à jour le report.",
-          "unsnoozeNone": "Aucun report actif n'a été levé. Il est peut-être déjà terminé."
+        "kinds": {
+          "late_orders": "Commandes en retard",
+          "ready_orders_waiting": "Commandes prêtes en attente",
+          "channel_paused": "Canal en pause",
+          "store_not_active": "Magasin non actif",
+          "low_stock": "Stock faible",
+          "out_of_stock": "Rupture de stock",
+          "kitchen_problem_items": "Articles problématiques en cuisine",
+          "devices_offline": "Appareils hors ligne",
+          "support_escalated": "Cas de support escaladés",
+          "support_overdue": "Cas de support en retard",
+          "payout_failed": "Paiement échoué",
+          "payments_not_connected": "Paiements non connectés",
+          "marketplace_integration_error": "Erreur d'intégration marketplace",
+          "setup_incomplete": "Configuration incomplète"
         },
-        "destinations": {
-          "orders": "Ouvrir les commandes",
-          "channels": "Revoir les canaux",
-          "stores": "Ouvrir les paramètres",
-          "settings": "Ouvrir les paramètres",
-          "setup": "Ouvrir la configuration",
-          "inventory": "Ouvrir l'inventaire",
-          "kitchen": "Ouvrir les commandes",
-          "devices": "Ouvrir les écrans",
-          "support": "Ouvrir le support",
-          "money": "Ouvrir les paiements",
-          "marketplaces": "Ouvrir les opérations",
-          "menu": "Ouvrir le menu"
-        },
-        "sections": {
-          "kitchen": {
-            "title": "Cuisine",
-            "queued": "Articles en file",
-            "preparing": "Articles en préparation",
-            "ready": "Articles prêts",
-            "held": "Articles retenus",
-            "delayed": "Articles retardés",
-            "problem": "Articles problématiques",
-            "devices": "{{online}} appareils appairés sur {{paired}} en ligne"
-          },
-          "staff": {
-            "title": "Personnel",
-            "members": "Membres actifs de l'équipe",
-            "openShifts": "Équipes POS ouvertes",
-            "oldestShift": "Équipe ouverte la plus ancienne depuis {{time}}"
-          },
-          "inventory": {
-            "title": "Inventaire",
-            "total": "Articles suivis",
-            "low": "Stock faible",
-            "out": "Rupture de stock",
-            "expiring": "Lots expirant bientôt",
-            "expired": "Quantité expirée"
-          },
-          "money": {
-            "title": "Argent",
-            "connectConnected": "Compte de paiement connecté",
-            "connectMissing": "Compte de paiement non connecté",
-            "chargesOn": "Débits actifs",
-            "chargesOff": "Débits inactifs",
-            "payoutsOn": "Paiements actifs",
-            "payoutsOff": "Paiements inactifs",
-            "noPayouts": "Aucun paiement en attente ou échoué.",
-            "payoutStatus": {
-              "requested": "Demandé",
-              "approved": "Approuvé",
-              "processing": "En cours",
-              "failed": "Échoué"
-            }
-          },
-          "stores": {
-            "title": "Magasins",
-            "open": "Ouvert",
-            "closed": "Fermé",
-            "sales": "Ventes {{amount}}",
-            "openOrders": "{{count}} commandes ouvertes",
-            "lateOrders": "{{count}} en retard",
-            "unassigned": "Aucun magasin assigné",
-            "viewStore": "Voir le magasin",
-            "excludedCurrency": "Les ventes en {{currencies}} ne sont pas incluses dans cette carte."
-          },
-          "setup": {
-            "title": "Préparation",
-            "progress": "{{done}} sur {{total}} terminés",
-            "done": "Terminé",
-            "missing": "Manquant",
-            "items": {
-              "menu_published": "Menu publié",
-              "hours_set": "Horaires définis",
-              "store_configured": "Magasin configuré",
-              "payments_connected": "Paiements connectés",
-              "device_paired": "Appareil appairé",
-              "marketplace_enabled": "Marketplace activée",
-              "inventory_started": "Inventaire commencé"
-            },
-            "restaurantScope": "tout le restaurant"
-          },
-          "support": {
-            "title": "Support",
-            "open": "Cas ouverts",
-            "escalated": "Escaladés",
-            "high": "Priorité élevée",
-            "overdue": "En retard"
-          }
+        "partialClear": "Aucune exception active dans les zones vérifiées. Non vérifié : {{domains}}.",
+        "partialUnchecked": "Certaines zones n'ont pas pu être vérifiées : {{domains}}.",
+        "showingCount": "Affichage de {{shown}} exceptions sur {{total}}.",
+        "domains": {
+          "queue": "file de commandes",
+          "truth": "ouvert et acceptant",
+          "inventory": "inventaire",
+          "kitchen": "cuisine",
+          "support": "assistance",
+          "money": "argent",
+          "setup": "configuration",
+          "marketplace": "commandes marketplace"
         }
       },
+      "snoozeModal": {
+        "title": "Reporter : {{exception}}",
+        "duration": "Reporter pendant",
+        "preset60": "1 heure",
+        "preset240": "4 heures",
+        "preset1440": "1 jour",
+        "preset10080": "7 jours",
+        "expiry": "Elle reviendra {{time}} si elle n'est pas résolue avant.",
+        "reason": "Raison (requise)",
+        "reasonPlaceholder": "Qui s'en occupe et que se passe-t-il ? L'équipe le verra.",
+        "submit": "Reporter l'exception",
+        "cancel": "Garder visible",
+        "success": "Exception reportée.",
+        "unsnoozeSuccess": "L'exception est de nouveau visible.",
+        "error": "Impossible de mettre à jour le report.",
+        "unsnoozeNone": "Aucun report actif n'a été levé. Il est peut-être déjà terminé."
+      },
+      "destinations": {
+        "orders": "Ouvrir les commandes",
+        "channels": "Revoir les canaux",
+        "stores": "Ouvrir les paramètres",
+        "settings": "Ouvrir les paramètres",
+        "setup": "Ouvrir la configuration",
+        "inventory": "Ouvrir l'inventaire",
+        "kitchen": "Ouvrir les commandes",
+        "devices": "Ouvrir les écrans",
+        "support": "Ouvrir le support",
+        "money": "Ouvrir les paiements",
+        "marketplaces": "Ouvrir les opérations",
+        "menu": "Ouvrir le menu"
+      },
+      "sections": {
+        "kitchen": {
+          "title": "Cuisine",
+          "queued": "Articles en file",
+          "preparing": "Articles en préparation",
+          "ready": "Articles prêts",
+          "held": "Articles retenus",
+          "delayed": "Articles retardés",
+          "problem": "Articles problématiques",
+          "devices": "{{online}} appareils appairés sur {{paired}} en ligne"
+        },
+        "staff": {
+          "title": "Personnel",
+          "members": "Membres actifs de l'équipe",
+          "openShifts": "Équipes POS ouvertes",
+          "oldestShift": "Équipe ouverte la plus ancienne depuis {{time}}"
+        },
+        "inventory": {
+          "title": "Inventaire",
+          "total": "Articles suivis",
+          "low": "Stock faible",
+          "out": "Rupture de stock",
+          "expiring": "Lots expirant bientôt",
+          "expired": "Quantité expirée"
+        },
+        "money": {
+          "title": "Argent",
+          "connectConnected": "Compte de paiement connecté",
+          "connectMissing": "Compte de paiement non connecté",
+          "chargesOn": "Débits actifs",
+          "chargesOff": "Débits inactifs",
+          "payoutsOn": "Paiements actifs",
+          "payoutsOff": "Paiements inactifs",
+          "noPayouts": "Aucun paiement en attente ou échoué.",
+          "payoutStatus": {
+            "requested": "Demandé",
+            "approved": "Approuvé",
+            "processing": "En cours",
+            "failed": "Échoué"
+          }
+        },
+        "stores": {
+          "title": "Magasins",
+          "open": "Ouvert",
+          "closed": "Fermé",
+          "sales": "Ventes {{amount}}",
+          "openOrders": "{{count}} commandes ouvertes",
+          "lateOrders": "{{count}} en retard",
+          "unassigned": "Aucun magasin assigné",
+          "viewStore": "Voir le magasin",
+          "excludedCurrency": "Les ventes en {{currencies}} ne sont pas incluses dans cette carte."
+        },
+        "setup": {
+          "title": "Préparation",
+          "progress": "{{done}} sur {{total}} terminés",
+          "done": "Terminé",
+          "missing": "Manquant",
+          "items": {
+            "menu_published": "Menu publié",
+            "hours_set": "Horaires définis",
+            "store_configured": "Magasin configuré",
+            "payments_connected": "Paiements connectés",
+            "device_paired": "Appareil appairé",
+            "marketplace_enabled": "Marketplace activée",
+            "inventory_started": "Inventaire commencé"
+          },
+          "restaurantScope": "tout le restaurant"
+        },
+        "support": {
+          "title": "Support",
+          "open": "Cas ouverts",
+          "escalated": "Escaladés",
+          "high": "Priorité élevée",
+          "overdue": "En retard"
+        }
+      }
+    },
     "ownerHome": {
       "allClear": "Tout est en ordre. Rien ne requiert votre attention pour le moment.",
       "accepting": "Vous acceptez les commandes",
@@ -35647,8 +35737,16 @@
         "safetyTitleLabel": "Que s'est-il passé?",
         "safetyDetailLabel": "Détails",
         "safetyUrgencyLabel": "Quelle est l'urgence?",
-        "safetyUrgency": { "low": "Faible", "medium": "Moyenne", "high": "Élevée" },
-        "safetyStatus": { "open": "Ouvert", "in_progress": "En cours de traitement", "resolved": "Résolu" },
+        "safetyUrgency": {
+          "low": "Faible",
+          "medium": "Moyenne",
+          "high": "Élevée"
+        },
+        "safetyStatus": {
+          "open": "Ouvert",
+          "in_progress": "En cours de traitement",
+          "resolved": "Résolu"
+        },
         "safetySubmit": "Envoyer le signalement",
         "safetySent": "Envoyé. Votre responsable a été prévenu."
       }
@@ -44955,7 +45053,6 @@
     "empty.noMatchTitle": "Aucun ticket ne correspond à cette vue",
     "empty.unavailableTitle": "Boîte de réception indisponible",
     "filters.allAgents": "Tous les agents",
-
     "filters.allAreas": "Tous les domaines",
     "filters.allPriorities": "Toutes les priorités",
     "filters.allStatuses": "Tous les statuts",
@@ -51187,7 +51284,7 @@
       "cursorChanged": "Le contexte du fil a changé. Actualisez pour recommencer.",
       "refresh": "Actualiser le fil",
       "prompt": "Quoi de neuf près de chez vous ?",
-      "emptyHeading": "Tout commence près de chez vous.",
+      "emptyHeading": "Aucune publication pour le moment",
       "emptyDescription": "Aucune nouvelle pour le moment. Retrouvez ici les projets, les plats et les idées de votre communauté. En attendant, découvrez les adresses locales.",
       "explore": "Découvrir les restaurants locaux",
       "title": "OxSteed Media",
@@ -51203,7 +51300,6 @@
       "metaTitle": "OxSteed Media",
       "metaDescription": "Actualités locales de professionnels, entreprises et restaurants vérifiés sur OxSteed.",
       "followingEmptyHeading": "Votre cercle local commence ici.",
-      "emptyHeading": "Aucune publication pour le moment",
       "followingEmptyDescription": "Suivez des comptes locaux vérifiés pour voir leurs actualités dans ce fil."
     },
     "spaces": {
@@ -51520,13 +51616,13 @@
     "title": "Modifier le profil"
   },
   "stepUp": {
-      "title": "Vérifiez votre identité",
-      "body": "Saisissez le code de vérification pour autoriser cette action.",
-      "codeLabel": "Code de vérification",
-      "verify": "Vérifier",
-      "verifying": "Vérification…",
-      "cancel": "Annuler",
-      "failed": "Ce code n'a pas été accepté. Saisissez un nouveau code et réessayez."
+    "title": "Vérifiez votre identité",
+    "body": "Saisissez le code de vérification pour autoriser cette action.",
+    "codeLabel": "Code de vérification",
+    "verify": "Vérifier",
+    "verifying": "Vérification…",
+    "cancel": "Annuler",
+    "failed": "Ce code n'a pas été accepté. Saisissez un nouveau code et réessayez."
   },
   "helperPayouts": {
     "title": "Versements",
@@ -56797,7 +56893,8 @@
           "legal": "Juridique",
           "governance": "Gouvernance",
           "modePolicies": "Politiques de mode",
-          "countryAccess": "Accès par pays", "writingAssistant": "Assistant d'écriture"
+          "countryAccess": "Accès par pays",
+          "writingAssistant": "Assistant d'écriture"
         },
         "guardrailsTitle": "Garde-fous de ce tableau de bord",
         "guardrailsBody": "Les mouvements d’argent et les changements de super-admin demandent deux admins différents. Les changements de niveau de fonctionnalité demandent deux admins différents. Le dernier super-admin actif ne peut jamais être désactivé. Chaque décision de ce tableau de bord est écrite dans le journal d’audit avec qui l’a prise et quand."
@@ -58121,7 +58218,7 @@
     "loadFailedTitle": "Les notifications n’ont pas pu se charger",
     "loadFailedBody": "C’est un problème de chargement, pas une boîte vide. Réessayez.",
     "retry": "Réessayer",
-"markReadFailed": "Cette notification n’a pas pu être marquée comme lue, elle reste donc non lue. Réessayez."
+    "markReadFailed": "Cette notification n’a pas pu être marquée comme lue, elle reste donc non lue. Réessayez."
   },
   "investorInvite": {
     "homeLabel": "Accueil OxSteed",
@@ -58593,7 +58690,8 @@
       "inProgress": "Travail en cours"
     },
     "dealTools": "Outils de l’accord",
-    "writingTools": "Écriture",    "detailsExceptions": "Détails, {{count}} à traiter",
+    "writingTools": "Écriture",
+    "detailsExceptions": "Détails, {{count}} à traiter",
     "jobsFilter": "Travaux",
     "gestureHint": "Touchez le bouton d'options sur une ligne ou un message pour les actions. Le balayage et l'appui long fonctionnent aussi.",
     "dismissHint": "Ignorer l'astuce",
@@ -59129,5 +59227,22 @@
     "link": "Relevés"
   },
   "statusCompleted": "Terminé",
-  "statusCompletedWithFindings": "Terminé avec constats"
+  "statusCompletedWithFindings": "Terminé avec constats",
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "Impossible de charger les données comptables. Actualisez avant toute modification.",
+    "accountingEmpty": "Aucun enregistrement reçu pour le moment.",
+    "approvalUnavailable": "L’approbation du crédit ou la politique de financement n’a pas pu être vérifiée. Actualisez pour vérifier l’état actuel.",
+    "reconciliation": "Rapprochement par établissement",
+    "related": "Opérations associées",
+    "notes": "Notes financières",
+    "unknown": "Indisponible",
+    "loading": "Chargement",
+    "notApplicable": "Pas encore disponible",
+    "payable": "Solde dû au partenaire",
+    "exposure": "Encours de crédit client",
+    "reserve": "Réserve de crédit prépayée",
+    "wallet": "Revenus disponibles du portefeuille",
+    "summary": "Soldes financiers distincts",
+    "title": "Finances du restaurant"
+  }
 }

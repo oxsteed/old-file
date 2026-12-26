@@ -547,7 +547,7 @@
       "creditsOnly": "Solo créditos",
       "debitsOnly": "Solo débitos",
       "direction": "Dirección",
-      "invalidAmount": "Los importes deben ser números con hasta dos decimales.",
+      "invalidAmount": "Introduce un importe no negativo con la precisión decimal admitida por esta moneda.",
       "matching": "{{count}} de {{total}} transacciones",
       "maxAmount": "Importe máximo",
       "minAmount": "Importe mínimo",

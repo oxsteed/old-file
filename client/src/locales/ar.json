@@ -5,13 +5,105 @@
     "invalid": "أدخل مبالغ صالحة وفق دقة عملة المطعم.",
     "unavailable": "تعذر التحقق من العملة أو المبلغ. حدّث الصفحة قبل إجراء التغييرات."
   },
-    "resourcesRedesign": {
-      "trust": "الثقة والتحقق",
-      "community": "المجتمع"
+  "resourcesRedesign": {
+    "trust": "الثقة والتحقق",
+    "community": "المجتمع"
+  },
+  "writingAssistant": {
+    "open": "الكتابة",
+    "title": "مساعد الكتابة",
+    "close": "إغلاق مساعد الكتابة",
+    "privacy": "تحقق من الإملاء والقواعد وعلامات الترقيم والأحرف الكبيرة مجاناً. لا يتم فحص نصك إلا عندما تطلب ذلك، ولا يُحفظ أبداً، ولا يُستخدم لتدريب أي شيء. فعّله للبدء.",
+    "privacyShort": "لا يُحفظ النص أبداً ولا يُستخدم للتدريب.",
+    "enable": "تفعيل مساعدة الكتابة",
+    "turnOff": "إيقاف",
+    "empty": "اكتب شيئاً أولاً، ثم تحقق منه هنا.",
+    "checking": "جارٍ فحص كتابتك",
+    "working": "جارٍ العمل",
+    "noIssues": "لم يتم العثور على مشاكل. كتابة جيدة.",
+    "apply": "إصلاح",
+    "applyAll": "إصلاح الكل",
+    "rewrite": "إعادة صياغة",
+    "clarity": "جعله أوضح",
+    "tone": "النبرة",
+    "applyTone": "تغيير النبرة",
+    "translateTo": "ترجمة إلى",
+    "translate": "ترجمة",
+    "useThis": "استخدم هذا",
+    "dismiss": "تجاهل",
+    "error": "لم تتمكن مساعدة الكتابة من الإنهاء. حاول مرة أخرى.",
+    "styleGuide": "دليل الأسلوب",
+    "styleGuideHint": "مصطلح واحد في كل سطر: كلمة يجب تجنبها = كلمة يجب استخدامها. يُطبق على كل فحص.",
+    "styleGuidePlaceholder": "رخيص = بأسعار معقولة",
+    "saveGuide": "حفظ دليل الأسلوب",
+    "styleGuidePro": "أدلة الأسلوب بمصطلحاتك المفضلة جزء من Pro وحسابات الأعمال. يبقى الفحص الأساسي مجانياً.",
+    "issues": {
+      "spelling": "الإملاء: {{original}} يجب أن تكون {{suggestion}}",
+      "grammar": "القواعد: {{original}} يجب أن تكون {{suggestion}}",
+      "punctuation": "علامات الترقيم: أصلح {{original}}",
+      "capitalization": "الأحرف الكبيرة: {{original}} يجب أن تكون {{suggestion}}",
+      "repeatedWord": "كلمة مكررة: {{original}}",
+      "styleGuide": "دليل الأسلوب: استخدم {{suggestion}} بدلاً من {{original}}"
     },
-  "writingAssistant": {"open": "الكتابة", "title": "مساعد الكتابة", "close": "إغلاق مساعد الكتابة", "privacy": "تحقق من الإملاء والقواعد وعلامات الترقيم والأحرف الكبيرة مجاناً. لا يتم فحص نصك إلا عندما تطلب ذلك، ولا يُحفظ أبداً، ولا يُستخدم لتدريب أي شيء. فعّله للبدء.", "privacyShort": "لا يُحفظ النص أبداً ولا يُستخدم للتدريب.", "enable": "تفعيل مساعدة الكتابة", "turnOff": "إيقاف", "empty": "اكتب شيئاً أولاً، ثم تحقق منه هنا.", "checking": "جارٍ فحص كتابتك", "working": "جارٍ العمل", "noIssues": "لم يتم العثور على مشاكل. كتابة جيدة.", "apply": "إصلاح", "applyAll": "إصلاح الكل", "rewrite": "إعادة صياغة", "clarity": "جعله أوضح", "tone": "النبرة", "applyTone": "تغيير النبرة", "translateTo": "ترجمة إلى", "translate": "ترجمة", "useThis": "استخدم هذا", "dismiss": "تجاهل", "error": "لم تتمكن مساعدة الكتابة من الإنهاء. حاول مرة أخرى.", "styleGuide": "دليل الأسلوب", "styleGuideHint": "مصطلح واحد في كل سطر: كلمة يجب تجنبها = كلمة يجب استخدامها. يُطبق على كل فحص.", "styleGuidePlaceholder": "رخيص = بأسعار معقولة", "saveGuide": "حفظ دليل الأسلوب", "styleGuidePro": "أدلة الأسلوب بمصطلحاتك المفضلة جزء من Pro وحسابات الأعمال. يبقى الفحص الأساسي مجانياً.", "issues": {"spelling": "الإملاء: {{original}} يجب أن تكون {{suggestion}}", "grammar": "القواعد: {{original}} يجب أن تكون {{suggestion}}", "punctuation": "علامات الترقيم: أصلح {{original}}", "capitalization": "الأحرف الكبيرة: {{original}} يجب أن تكون {{suggestion}}", "repeatedWord": "كلمة مكررة: {{original}}", "styleGuide": "دليل الأسلوب: استخدم {{suggestion}} بدلاً من {{original}}"}, "tones": {"friendly": "ودود", "professional": "مهني", "concise": "موجز", "confident": "واثق", "warm": "دافئ"}, "locales": {"en": "الإنجليزية", "es": "الإسبانية", "fr": "الفرنسية", "ht": "الكريولية الهايتية", "ar": "العربية"}, "surfaces": {"messages": "الرسائل", "listings": "الإعلانات", "menus": "القوائم", "support": "الدعم", "learn": "التعلم", "profiles": "الملفات الشخصية", "jobs": "الوظائف", "other": "أخرى"}, "actions": {"check": "فحص", "rewrite": "إعادة صياغة", "tone": "النبرة", "clarity": "الوضوح", "translate": "ترجمة"}},
-  "adminWritingAssistant": {"title": "مساعد الكتابة", "subtitle": "فحص أساسي مجاني بخمس لغات، مع إعادة الصياغة والنبرة والوضوح والترجمة عبر Ollama فقط أثناء سلامة خادم النموذج.", "enabled": "المساعد مفعّل", "disabled": "المساعد متوقف", "turnOn": "تفعيل", "turnOff": "إيقاف", "aiAvailable": "إجراءات كتابة Ollama متاحة", "aiUnavailable": "إجراءات كتابة Ollama مخفية (خادم النموذج غير موثّق السلامة)", "window": "آخر 30 يوماً", "events": "الاستخدامات", "users": "الأشخاص", "issues": "المشاكل الموجودة", "optedIn": "الموافقون", "styleGuides": "أدلة الأسلوب", "bySurface": "حسب السطح", "byAction": "حسب الإجراء", "byLocale": "حسب اللغة", "privacyNote": "أعداد فقط. لا يُحفظ النص المفحوص أو المعاد صياغته أبداً، لذا لا يوجد نص مستخدم لمراجعته هنا.", "loadError": "تعذر تحميل بيانات مساعد الكتابة.", "updated": "تم حفظ إعداد مساعد الكتابة.", "none": "لا استخدامات بعد."},
-  "franchiseApplicantDashboard": {"title": "حالة الطلب", "territory": "المنطقة"},
+    "tones": {
+      "friendly": "ودود",
+      "professional": "مهني",
+      "concise": "موجز",
+      "confident": "واثق",
+      "warm": "دافئ"
+    },
+    "locales": {
+      "en": "الإنجليزية",
+      "es": "الإسبانية",
+      "fr": "الفرنسية",
+      "ht": "الكريولية الهايتية",
+      "ar": "العربية"
+    },
+    "surfaces": {
+      "messages": "الرسائل",
+      "listings": "الإعلانات",
+      "menus": "القوائم",
+      "support": "الدعم",
+      "learn": "التعلم",
+      "profiles": "الملفات الشخصية",
+      "jobs": "الوظائف",
+      "other": "أخرى"
+    },
+    "actions": {
+      "check": "فحص",
+      "rewrite": "إعادة صياغة",
+      "tone": "النبرة",
+      "clarity": "الوضوح",
+      "translate": "ترجمة"
+    }
+  },
+  "adminWritingAssistant": {
+    "title": "مساعد الكتابة",
+    "subtitle": "فحص أساسي مجاني بخمس لغات، مع إعادة الصياغة والنبرة والوضوح والترجمة عبر Ollama فقط أثناء سلامة خادم النموذج.",
+    "enabled": "المساعد مفعّل",
+    "disabled": "المساعد متوقف",
+    "turnOn": "تفعيل",
+    "turnOff": "إيقاف",
+    "aiAvailable": "إجراءات كتابة Ollama متاحة",
+    "aiUnavailable": "إجراءات كتابة Ollama مخفية (خادم النموذج غير موثّق السلامة)",
+    "window": "آخر 30 يوماً",
+    "events": "الاستخدامات",
+    "users": "الأشخاص",
+    "issues": "المشاكل الموجودة",
+    "optedIn": "الموافقون",
+    "styleGuides": "أدلة الأسلوب",
+    "bySurface": "حسب السطح",
+    "byAction": "حسب الإجراء",
+    "byLocale": "حسب اللغة",
+    "privacyNote": "أعداد فقط. لا يُحفظ النص المفحوص أو المعاد صياغته أبداً، لذا لا يوجد نص مستخدم لمراجعته هنا.",
+    "loadError": "تعذر تحميل بيانات مساعد الكتابة.",
+    "updated": "تم حفظ إعداد مساعد الكتابة.",
+    "none": "لا استخدامات بعد."
+  },
+  "franchiseApplicantDashboard": {
+    "title": "حالة الطلب",
+    "territory": "المنطقة"
+  },
   "pricingPage": {
     "title": "الأسعار",
     "heading": "أسعار بسيطة. بدون رسوم خفية.",
@@ -9302,7 +9394,7 @@
       "medianWait": "أول رد معتاد: حوالي {{minutes}} دقيقة",
       "slaTarget": "هدف أول رد: خلال {{hours}} ساعة",
       "chooseArea": "اختر مجالا أولا",
-      "areasUnavailable": "تعذّر تحميل توفر الموظفين. لا يزال بإمكانك إرسال تذكرة.",
+      "areasUnavailable": "تعذر تحميل من هو متاح الآن. ما زال بإمكانك إرسال رسالة وستنتظر في قائمة الانتظار.",
       "name": "اسمك",
       "email": "البريد الإلكتروني",
       "subject": "الموضوع",
@@ -9315,7 +9407,6 @@
       "chatUnavailableTitle": "المحادثة غير متاحة الآن",
       "chatUnavailableBody": "ما زال بإمكانك الوصول إلى فريق الدعم هنا. اختر مجالًا وأرسل رسالة وسنرد عليك.",
       "loading": "جار تحميل الدعم...",
-      "areasUnavailable": "تعذر تحميل من هو متاح الآن. ما زال بإمكانك إرسال رسالة وستنتظر في قائمة الانتظار.",
       "sendingAs": "الإرسال باسم {{email}}",
       "guestNotice": "أنت ترسل كضيف. سنرد إلى البريد الذي تدخله.",
       "emailFallback": "تفضل البريد؟ راسل",
@@ -13196,31 +13287,31 @@
       "optional": "اختياري",
       "actualCost": "التكلفة الفعلية",
       "billTo": "إصدار الفاتورة إلى",
-        "billableParty_owner": "المالك",
-        "billableParty_tenant": "المستأجر",
-        "billableParty_hoa": "جمعية الملاك",
-        "billableParty_internal": "داخلي",
-        "status_reported": "تم الإبلاغ",
-        "status_acknowledged": "تم الاستلام",
-        "status_scheduled": "مجدول",
-        "status_in_progress": "قيد التنفيذ",
-        "status_completed": "اكتمل",
-        "status_cancelled": "أُلغي",
-        "status_closed": "مغلق",
-        "statusUnknown": "الحالة غير معروفة",
-        "category_plumbing": "السباكة",
-        "category_electrical": "الكهرباء",
-        "category_hvac": "التدفئة والتبريد",
-        "category_appliance": "الأجهزة",
-        "category_structural": "إنشائي",
-        "category_cleaning": "التنظيف",
-        "category_other": "أخرى",
-        "urgency_low": "منخفضة",
-        "urgency_normal": "عادية",
-        "urgency_high": "عالية",
-        "urgency_urgent": "عاجلة",
-        "urgency_emergency": "طارئة",
-        "unitLabel": "الوحدة {{unit}}",
+      "billableParty_owner": "المالك",
+      "billableParty_tenant": "المستأجر",
+      "billableParty_hoa": "جمعية الملاك",
+      "billableParty_internal": "داخلي",
+      "status_reported": "تم الإبلاغ",
+      "status_acknowledged": "تم الاستلام",
+      "status_scheduled": "مجدول",
+      "status_in_progress": "قيد التنفيذ",
+      "status_completed": "اكتمل",
+      "status_cancelled": "أُلغي",
+      "status_closed": "مغلق",
+      "statusUnknown": "الحالة غير معروفة",
+      "category_plumbing": "السباكة",
+      "category_electrical": "الكهرباء",
+      "category_hvac": "التدفئة والتبريد",
+      "category_appliance": "الأجهزة",
+      "category_structural": "إنشائي",
+      "category_cleaning": "التنظيف",
+      "category_other": "أخرى",
+      "urgency_low": "منخفضة",
+      "urgency_normal": "عادية",
+      "urgency_high": "عالية",
+      "urgency_urgent": "عاجلة",
+      "urgency_emergency": "طارئة",
+      "unitLabel": "الوحدة {{unit}}",
       "tenantVisibleUpdate": "تحديث يراه المستأجر",
       "tenantVisiblePlaceholder": "مثال: يمكننا إرسال شخص صباح الجمعة.",
       "resolutionSummary": "ملخص الحل",
@@ -18198,58 +18289,58 @@
   },
   "templateBehavior": {
     "modes": {
-          "property_manager": {
-                "label": "وضع إدارة العقارات",
-                "primaryCta": "الإبلاغ عن مشكلة صيانة"
-          },
-          "trades_diagnostic": {
-                "label": "وضع التشخيص الفني",
-                "primaryCta": "طلب تشخيص"
-          },
-          "field_service": {
-                "label": "وضع الخدمة الميدانية",
-                "primaryCta": "طلب زيارة"
-          },
-          "appointment_business": {
-                "label": "وضع المواعيد",
-                "primaryCta": "حجز موعد"
-          },
-          "beauty_intake": {
-                "label": "وضع استقبال الجمال",
-                "primaryCta": "بدء استقبال الجمال"
-          },
-          "continuity_intake": {
-                "label": "وضع الاستقبال المستمر",
-                "primaryCta": "بدء الاستقبال الموجه"
-          },
-          "event": {
-                "label": "وضع الفعاليات",
-                "primaryCta": "خطط لفعاليتك"
-          },
-          "showroom": {
-                "label": "وضع صالة العرض",
-                "primaryCta": "حجز تجربة قيادة"
-          },
-          "creative_intake": {
-                "label": "وضع المشروع الإبداعي",
-                "primaryCta": "بدء الاستكشاف الإبداعي"
-          },
-          "professional_intake": {
-                "label": "وضع الارتباط المهني",
-                "primaryCta": "بدء استقبال الارتباط"
-          },
-          "portfolio_business": {
-                "label": "وضع ملف الأعمال",
-                "primaryCta": "طلب استشارة"
-          },
-          "tool_rental": {
-                "label": "وضع تأجير الأدوات",
-                "primaryCta": "تصفح الأدوات القابلة للتأجير"
-          },
-          "service_business": {
-                "label": "وضع أعمال الخدمات",
-                "primaryCta": "حجز خدمة"
-          }
+      "property_manager": {
+        "label": "وضع إدارة العقارات",
+        "primaryCta": "الإبلاغ عن مشكلة صيانة"
+      },
+      "trades_diagnostic": {
+        "label": "وضع التشخيص الفني",
+        "primaryCta": "طلب تشخيص"
+      },
+      "field_service": {
+        "label": "وضع الخدمة الميدانية",
+        "primaryCta": "طلب زيارة"
+      },
+      "appointment_business": {
+        "label": "وضع المواعيد",
+        "primaryCta": "حجز موعد"
+      },
+      "beauty_intake": {
+        "label": "وضع استقبال الجمال",
+        "primaryCta": "بدء استقبال الجمال"
+      },
+      "continuity_intake": {
+        "label": "وضع الاستقبال المستمر",
+        "primaryCta": "بدء الاستقبال الموجه"
+      },
+      "event": {
+        "label": "وضع الفعاليات",
+        "primaryCta": "خطط لفعاليتك"
+      },
+      "showroom": {
+        "label": "وضع صالة العرض",
+        "primaryCta": "حجز تجربة قيادة"
+      },
+      "creative_intake": {
+        "label": "وضع المشروع الإبداعي",
+        "primaryCta": "بدء الاستكشاف الإبداعي"
+      },
+      "professional_intake": {
+        "label": "وضع الارتباط المهني",
+        "primaryCta": "بدء استقبال الارتباط"
+      },
+      "portfolio_business": {
+        "label": "وضع ملف الأعمال",
+        "primaryCta": "طلب استشارة"
+      },
+      "tool_rental": {
+        "label": "وضع تأجير الأدوات",
+        "primaryCta": "تصفح الأدوات القابلة للتأجير"
+      },
+      "service_business": {
+        "label": "وضع أعمال الخدمات",
+        "primaryCta": "حجز خدمة"
+      }
     }
   },
   "profileTemplates": {
@@ -18438,7 +18529,7 @@
   "invoices": {
     "title": "فواتيري",
     "recordCount": "{{count}} سجل",
-    "recordCount_other": "{{count}} سجلات",
+    "recordCount_other": "{{count}} سجل",
     "number": "الفاتورة #",
     "date": "التاريخ",
     "amount": "المبلغ",
@@ -18514,7 +18605,6 @@
     "recordCount_two": "سجلان",
     "recordCount_few": "{{count}} سجلات",
     "recordCount_many": "{{count}} سجلًا",
-    "recordCount_other": "{{count}} سجل",
     "invoiceLabel": "الفاتورة",
     "invoiceIdFallback": "الفاتورة {{id}}",
     "customerFallback": "عميل OxSteed",
@@ -34925,37 +35015,37 @@
       "ledgerEvent_proof_dispute_resolved": "تم حل نزاع الإثبات",
       "ledgerEvent_single_manager_exception": "دفع المدير الوحيد"
     },
-      "merchantHome": {
-        "todayAt": "اليوم في {{name}}",
-        "shell": {
-          "fallbackName": "مطعمك",
-          "tabsLabel": "أقسام التاجر",
-          "role": "الدور: {{role}}",
-          "online": "متصل",
-          "offline": "غير متصل",
-          "clockLabel": "وقت المتجر",
-          "roles": {
-            "owner": "مالك",
-            "manager": "مدير",
-            "representative": "ممثل",
-            "support_agent": "وكيل دعم",
-            "employee": "موظف",
-            "staff": "طاقم"
-          },
-          "exitHome": "الخروج إلى صفحة OxSteed الرئيسية"
+    "merchantHome": {
+      "todayAt": "اليوم في {{name}}",
+      "shell": {
+        "fallbackName": "مطعمك",
+        "tabsLabel": "أقسام التاجر",
+        "role": "الدور: {{role}}",
+        "online": "متصل",
+        "offline": "غير متصل",
+        "clockLabel": "وقت المتجر",
+        "roles": {
+          "owner": "مالك",
+          "manager": "مدير",
+          "representative": "ممثل",
+          "support_agent": "وكيل دعم",
+          "employee": "موظف",
+          "staff": "طاقم"
         },
-        "title": "مركز القيادة",
-        "loading": "جار تحميل أحدث معلومات المتجر. تبقى الأرقام غير معروفة حتى يتم التحميل.",
-        "loadError": "تعذر تحميل مركز القيادة، لذلك لا يظهر أي شيء كصفر أو كأن كل شيء سليم. تحقق من الاتصال وحاول مرة أخرى.",
-        "retry": "حاول مرة أخرى",
-        "refresh": "تحديث",
-        "refreshing": "جار التحديث",
-        "asOf": "تم التحديث {{time}}",
-        "refreshFailed": "فشل آخر تحديث. يتم عرض التحديث السابق مع وقته أعلاه.",
-        "unknown": "غير معروف",
-        "forbidden": "غير متاح لدورك في هذا المتجر.",
-        "unavailable": "تعذر تحميل هذا القسم الآن. إنه ليس صفرا.",
-        "viewCustomer": "عرض صفحة العميل",
+        "exitHome": "الخروج إلى صفحة OxSteed الرئيسية"
+      },
+      "title": "مركز القيادة",
+      "loading": "جار تحميل أحدث معلومات المتجر. تبقى الأرقام غير معروفة حتى يتم التحميل.",
+      "loadError": "تعذر تحميل مركز القيادة، لذلك لا يظهر أي شيء كصفر أو كأن كل شيء سليم. تحقق من الاتصال وحاول مرة أخرى.",
+      "retry": "حاول مرة أخرى",
+      "refresh": "تحديث",
+      "refreshing": "جار التحديث",
+      "asOf": "تم التحديث {{time}}",
+      "refreshFailed": "فشل آخر تحديث. يتم عرض التحديث السابق مع وقته أعلاه.",
+      "unknown": "غير معروف",
+      "forbidden": "غير متاح لدورك في هذا المتجر.",
+      "unavailable": "تعذر تحميل هذا القسم الآن. إنه ليس صفرا.",
+      "viewCustomer": "عرض صفحة العميل",
       "livePulse": "النبض المباشر",
       "setupMode": "وضع الإعداد: أكمل الإعداد للانطلاق",
       "liveMode": "الوضع المباشر",
@@ -34963,300 +35053,300 @@
       "exceptionsCount": "{{count}} تحتاج انتباهًا",
       "noExceptions": "لا استثناءات",
       "queueUnknown": "قائمة الانتظار غير معروفة",
-        "screensLabel": "شاشات داخل المتجر",
-        "scope": {
-          "label": "نطاق المتجر",
-          "allStores": "كل المتاجر",
-          "assignedStores": "متاجري المعينة",
-          "assignedNote": "يتم عرض متاجرك المعينة. اختر متجرا واحدا لتضييق العرض.",
-          "allNote": "يتم عرض كل المتاجر معا. اختر متجرا واحدا لتضييق العرض.",
-          "storeNote": "يتم عرض {{store}} فقط.",
-          "storeFallback": "متجر {{id}}",
-          "archivedStore": "{{store}} (مؤرشف)",
-          "archivedNote": "هذا المتجر مؤرشف وغير متاح للطلبات. تظهر أرقامه للمرجع فقط.",
-          "archivedAggregateNote": "تشمل الإجماليات {{count}} متجرًا مؤرشفًا، معروضًا للمرجعية. لا يمكن للمتاجر المؤرشفة استقبال طلبات جديدة."
+      "screensLabel": "شاشات داخل المتجر",
+      "scope": {
+        "label": "نطاق المتجر",
+        "allStores": "كل المتاجر",
+        "assignedStores": "متاجري المعينة",
+        "assignedNote": "يتم عرض متاجرك المعينة. اختر متجرا واحدا لتضييق العرض.",
+        "allNote": "يتم عرض كل المتاجر معا. اختر متجرا واحدا لتضييق العرض.",
+        "storeNote": "يتم عرض {{store}} فقط.",
+        "storeFallback": "متجر {{id}}",
+        "archivedStore": "{{store}} (مؤرشف)",
+        "archivedNote": "هذا المتجر مؤرشف وغير متاح للطلبات. تظهر أرقامه للمرجع فقط.",
+        "archivedAggregateNote": "تشمل الإجماليات {{count}} متجرًا مؤرشفًا، معروضًا للمرجعية. لا يمكن للمتاجر المؤرشفة استقبال طلبات جديدة."
+      },
+      "truth": {
+        "acceptingSetupIncomplete": "يتم قبول الطلبات، الإعداد غير مكتمل",
+        "channelAcceptingSetup": "يتم القبول، الإعداد غير مكتمل",
+        "utcDayWarning": "يستخدم يوم العمل التوقيت العالمي UTC. اضبط المنطقة الزمنية للمتجر في الإعدادات إذا لم يكن هذا يومك المحلي.",
+        "blockers": {
+          "menu_not_published": "لا توجد عناصر قائمة منشورة بعد",
+          "payments_not_connected": "مدفوعات البطاقة غير متصلة",
+          "marketplace_not_connected": "السوق غير متصل"
         },
-        "truth": {
-          "acceptingSetupIncomplete": "يتم قبول الطلبات، الإعداد غير مكتمل",
-          "channelAcceptingSetup": "يتم القبول، الإعداد غير مكتمل",
-          "utcDayWarning": "يستخدم يوم العمل التوقيت العالمي UTC. اضبط المنطقة الزمنية للمتجر في الإعدادات إذا لم يكن هذا يومك المحلي.",
-          "blockers": {
-            "menu_not_published": "لا توجد عناصر قائمة منشورة بعد",
-            "payments_not_connected": "مدفوعات البطاقة غير متصلة",
-            "marketplace_not_connected": "السوق غير متصل"
-          },
-          "title": "مفتوح ويقبل الطلبات",
-          "accepting": "يقبل الطلبات",
-          "notAccepting": "لا يقبل الطلبات",
-          "suspended": "الطلبات موقوفة",
-          "notLive": "المطعم غير مباشر بعد",
-          "openNow": "مفتوح الآن",
-          "closedNow": "مغلق الآن",
-          "closesAt": "يغلق {{time}}",
-          "opensAt": "يفتح {{time}}",
-          "hoursUnknown": "الساعات غير معروفة",
-          "channels": {
-            "online": "عبر الإنترنت",
-            "in_store": "داخل المتجر",
-            "marketplace": "السوق"
-          },
-          "channelAccepting": "يقبل",
-          "channelPaused": "متوقف مؤقتا",
-          "channelNotAccepting": "لا يقبل",
-          "pausedUntil": "متوقف حتى {{time}}",
-          "pauseReason": "السبب: {{reason}}",
-          "storesAccepting": "{{accepting}} من {{total}} متاجر تقبل",
-          "pause": "إيقاف القناة مؤقتا",
-          "resume": "استئناف",
-          "manageInSettings": "الإدارة في الإعدادات",
-          "source": {
-            "menu_not_published": "انشر عنصر قائمة واحدًا على الأقل قبل أن تتمكن هذه القناة من تلقي الطلبات.",
-            "marketplace_not_connected": "اربط سوق توصيل قبل أن تتمكن هذه القناة من تلقي الطلبات.",
-            "channel_disabled": "هذه القناة معطلة في الإعدادات.",
-            "legacy_pause": "تم إيقاف الطلبات من عنصر الإيقاف الأقدم.",
-            "temporarily_closed": "المطعم مغلق مؤقتا.",
-            "channel_pause": "هذه القناة متوقفة مؤقتا.",
-            "store_inactive": "هذا المتجر غير نشط.",
-            "hours_closed": "خارج ساعات التشغيل لهذه القناة.",
-            "restaurant_not_active": "المطعم غير مفعّل، لذا لا يمكن لأي قناة استقبال الطلبات."
-          },
-          "channelClosed": "مغلق",
-          "channelDisabled": "موقوف",
-          "channelNotLive": "غير مفعّل",
-          "partialBlocked": "{{count}} من المتاجر لا يمكنها استقبال هذه القناة الآن.",
-          "inStoreOutsideHours": "خارج ساعات العمل المعلنة. طلبات داخل المتجر لا تحجبها الساعات.",
-          "resumeRestaurantWide": "إيقاف على مستوى المطعم كله. يمكن لمدير جميع المتاجر استئنافه."
+        "title": "مفتوح ويقبل الطلبات",
+        "accepting": "يقبل الطلبات",
+        "notAccepting": "لا يقبل الطلبات",
+        "suspended": "الطلبات موقوفة",
+        "notLive": "المطعم غير مباشر بعد",
+        "openNow": "مفتوح الآن",
+        "closedNow": "مغلق الآن",
+        "closesAt": "يغلق {{time}}",
+        "opensAt": "يفتح {{time}}",
+        "hoursUnknown": "الساعات غير معروفة",
+        "channels": {
+          "online": "عبر الإنترنت",
+          "in_store": "داخل المتجر",
+          "marketplace": "السوق"
         },
-        "pauseModal": {
-          "title": "إيقاف طلبات {{channel}} مؤقتا",
-          "duration": "الإيقاف لمدة",
-          "minutes15": "15 دقيقة",
-          "minutes30": "30 دقيقة",
-          "minutes60": "ساعة واحدة",
-          "minutes240": "4 ساعات",
-          "customMinutes": "أو دقائق مخصصة (5 إلى 4320)",
-          "reason": "السبب (مطلوب)",
-          "reasonPlaceholder": "لماذا تتوقف هذه القناة؟ سيرى الطاقم والدعم هذا.",
-          "store": "المتجر",
-          "chooseStore": "اختر متجرا",
-          "allStoresOption": "كل المتاجر",
-          "openOrdersAck": "أفهم أن {{count}} طلبات مفتوحة في هذه القناة لن يتم إلغاؤها أو ردها عند الإيقاف.",
-          "openOrdersKnown": "أفهم أن ما لا يقل عن {{count}} طلبات مفتوحة في هذه القناة لن يتم إلغاؤها أو ردها عند الإيقاف.",
-          "submit": "إيقاف القناة مؤقتا",
-          "cancel": "الاستمرار في القبول",
-          "success": "تم إيقاف القناة مؤقتا.",
-          "resumeSuccess": "تم استئناف القناة.",
-          "error": "تعذر تحديث إيقاف القناة.",
-          "resumeNone": "لم يتم إلغاء أي إيقاف نشط. ربما انتهى بالفعل."
+        "channelAccepting": "يقبل",
+        "channelPaused": "متوقف مؤقتا",
+        "channelNotAccepting": "لا يقبل",
+        "pausedUntil": "متوقف حتى {{time}}",
+        "pauseReason": "السبب: {{reason}}",
+        "storesAccepting": "{{accepting}} من {{total}} متاجر تقبل",
+        "pause": "إيقاف القناة مؤقتا",
+        "resume": "استئناف",
+        "manageInSettings": "الإدارة في الإعدادات",
+        "source": {
+          "menu_not_published": "انشر عنصر قائمة واحدًا على الأقل قبل أن تتمكن هذه القناة من تلقي الطلبات.",
+          "marketplace_not_connected": "اربط سوق توصيل قبل أن تتمكن هذه القناة من تلقي الطلبات.",
+          "channel_disabled": "هذه القناة معطلة في الإعدادات.",
+          "legacy_pause": "تم إيقاف الطلبات من عنصر الإيقاف الأقدم.",
+          "temporarily_closed": "المطعم مغلق مؤقتا.",
+          "channel_pause": "هذه القناة متوقفة مؤقتا.",
+          "store_inactive": "هذا المتجر غير نشط.",
+          "hours_closed": "خارج ساعات التشغيل لهذه القناة.",
+          "restaurant_not_active": "المطعم غير مفعّل، لذا لا يمكن لأي قناة استقبال الطلبات."
         },
-        "kpis": {
-          "title": "اليوم حتى الآن",
-          "sales": "صافي المبيعات",
-          "orders": "الطلبات",
-          "avgTicket": "متوسط الفاتورة",
-          "labor": "العمالة",
-          "foodCost": "تكلفة الطعام",
-          "laborDetail": "{{cost}} عبر {{hours}} ساعات",
-          "foodDetail": "الفعلي {{actual}}. النظري {{theoretical}}.",
-          "businessDay": "يوم العمل {{date}} · {{timezone}} · {{currency}}",
-          "excludedCurrency": "المبيعات بعملات أخرى لا تدخل في هذه الإجماليات.",
-          "notYet": "لا طلبات مدفوعة بعد",
-          "managerOnly": "مدير فأعلى",
-          "pctUnknown": "لا مبيعات بعد",
-          "laborPartial": "العمالة جزئية: بعض مبالغ العلاوات أو الإكراميات مستبعدة أو بلا سعر.",
-          "laborMissingWages": "العمالة جزئية: {{count}} من أعضاء الفريق الذين عملوا ليس لديهم أجر مسجل.",
-          "foodPartial": "تكلفة الطعام جزئية: المبيعات أو التكاليف بعملات أخرى مستبعدة.",
-          "windowMismatch": "المتاجر في أيام عمل أو مناطق زمنية مختلفة، لذا قد لا تتطابق نوافذ العمالة والطعام مع كل متجر."
+        "channelClosed": "مغلق",
+        "channelDisabled": "موقوف",
+        "channelNotLive": "غير مفعّل",
+        "partialBlocked": "{{count}} من المتاجر لا يمكنها استقبال هذه القناة الآن.",
+        "inStoreOutsideHours": "خارج ساعات العمل المعلنة. طلبات داخل المتجر لا تحجبها الساعات.",
+        "resumeRestaurantWide": "إيقاف على مستوى المطعم كله. يمكن لمدير جميع المتاجر استئنافه."
+      },
+      "pauseModal": {
+        "title": "إيقاف طلبات {{channel}} مؤقتا",
+        "duration": "الإيقاف لمدة",
+        "minutes15": "15 دقيقة",
+        "minutes30": "30 دقيقة",
+        "minutes60": "ساعة واحدة",
+        "minutes240": "4 ساعات",
+        "customMinutes": "أو دقائق مخصصة (5 إلى 4320)",
+        "reason": "السبب (مطلوب)",
+        "reasonPlaceholder": "لماذا تتوقف هذه القناة؟ سيرى الطاقم والدعم هذا.",
+        "store": "المتجر",
+        "chooseStore": "اختر متجرا",
+        "allStoresOption": "كل المتاجر",
+        "openOrdersAck": "أفهم أن {{count}} طلبات مفتوحة في هذه القناة لن يتم إلغاؤها أو ردها عند الإيقاف.",
+        "openOrdersKnown": "أفهم أن ما لا يقل عن {{count}} طلبات مفتوحة في هذه القناة لن يتم إلغاؤها أو ردها عند الإيقاف.",
+        "submit": "إيقاف القناة مؤقتا",
+        "cancel": "الاستمرار في القبول",
+        "success": "تم إيقاف القناة مؤقتا.",
+        "resumeSuccess": "تم استئناف القناة.",
+        "error": "تعذر تحديث إيقاف القناة.",
+        "resumeNone": "لم يتم إلغاء أي إيقاف نشط. ربما انتهى بالفعل."
+      },
+      "kpis": {
+        "title": "اليوم حتى الآن",
+        "sales": "صافي المبيعات",
+        "orders": "الطلبات",
+        "avgTicket": "متوسط الفاتورة",
+        "labor": "العمالة",
+        "foodCost": "تكلفة الطعام",
+        "laborDetail": "{{cost}} عبر {{hours}} ساعات",
+        "foodDetail": "الفعلي {{actual}}. النظري {{theoretical}}.",
+        "businessDay": "يوم العمل {{date}} · {{timezone}} · {{currency}}",
+        "excludedCurrency": "المبيعات بعملات أخرى لا تدخل في هذه الإجماليات.",
+        "notYet": "لا طلبات مدفوعة بعد",
+        "managerOnly": "مدير فأعلى",
+        "pctUnknown": "لا مبيعات بعد",
+        "laborPartial": "العمالة جزئية: بعض مبالغ العلاوات أو الإكراميات مستبعدة أو بلا سعر.",
+        "laborMissingWages": "العمالة جزئية: {{count}} من أعضاء الفريق الذين عملوا ليس لديهم أجر مسجل.",
+        "foodPartial": "تكلفة الطعام جزئية: المبيعات أو التكاليف بعملات أخرى مستبعدة.",
+        "windowMismatch": "المتاجر في أيام عمل أو مناطق زمنية مختلفة، لذا قد لا تتطابق نوافذ العمالة والطعام مع كل متجر."
+      },
+      "queue": {
+        "title": "قائمة الطلبات المباشرة",
+        "lanes": {
+          "new": "جديد",
+          "preparing": "قيد التحضير",
+          "ready": "جاهز"
         },
-        "queue": {
-          "title": "قائمة الطلبات المباشرة",
-          "lanes": {
-            "new": "جديد",
-            "preparing": "قيد التحضير",
-            "ready": "جاهز"
-          },
-          "late": "{{count}} متأخر",
-          "staleReady": "{{count}} ينتظر طويلا",
-          "scheduled": "{{count}} طلبات مجدولة لم يحن وقتها بعد وتبقى خارج المسارات.",
-          "emptyLane": "لا طلبات في هذا المسار.",
-          "orderLabel": "طلب {{number}}",
-          "ageMinutes": "منذ {{count}} دقيقة",
-          "promisedAt": "الوعد {{time}}",
-          "lateBadge": "متأخر",
-          "staleBadge": "ينتظر طويلا",
-          "openInOrders": "فتح في الطلبات",
-          "viewAllOrders": "كل الطلبات",
-          "marketplace": "طلبات السوق",
-          "marketplaceOpen": "{{count}} طلبات سوق مفتوحة.",
-          "marketplaceEmpty": "لا طلبات سوق مفتوحة.",
-          "actions": {
-            "accept": "قبول",
-            "start_preparing": "بدء التحضير",
-            "mark_ready": "وضع علامة جاهز",
-            "complete": "إكمال",
-            "cancel": "إلغاء الطلب"
-          },
-          "completeInOrders": "الإكمال في الطلبات",
-          "cancelTitle": "إلغاء هذا الطلب؟",
-          "cancelMessage": "سيتم إلغاء الطلب {{order}} بقيمة {{amount}}. سيتم رد طلب مدفوع بالبطاقة.",
-          "cancelConfirm": "إلغاء الطلب",
-          "cancelKeep": "الاحتفاظ بالطلب",
-          "actionSuccess": "تم تحديث الطلب.",
-          "actionError": "تعذر تحديث الطلب."
+        "late": "{{count}} متأخر",
+        "staleReady": "{{count}} ينتظر طويلا",
+        "scheduled": "{{count}} طلبات مجدولة لم يحن وقتها بعد وتبقى خارج المسارات.",
+        "emptyLane": "لا طلبات في هذا المسار.",
+        "orderLabel": "طلب {{number}}",
+        "ageMinutes": "منذ {{count}} دقيقة",
+        "promisedAt": "الوعد {{time}}",
+        "lateBadge": "متأخر",
+        "staleBadge": "ينتظر طويلا",
+        "openInOrders": "فتح في الطلبات",
+        "viewAllOrders": "كل الطلبات",
+        "marketplace": "طلبات السوق",
+        "marketplaceOpen": "{{count}} طلبات سوق مفتوحة.",
+        "marketplaceEmpty": "لا طلبات سوق مفتوحة.",
+        "actions": {
+          "accept": "قبول",
+          "start_preparing": "بدء التحضير",
+          "mark_ready": "وضع علامة جاهز",
+          "complete": "إكمال",
+          "cancel": "إلغاء الطلب"
         },
-        "exceptions": {
-          "title": "يحتاج إلى انتباه",
-          "allClear": "كل شيء سليم. لا استثناءات نشطة في هذا النطاق.",
-          "snoozedNote": "{{count}} استثناءات مؤجلة",
-          "snooze": "تأجيل",
-          "unsnooze": "إلغاء التأجيل",
-          "snoozedUntil": "مؤجل حتى {{time}}",
-          "snoozeReasonLabel": "السبب: {{reason}}",
-          "countLabel": "{{count}}",
-          "severity": {
-            "critical": "حرج",
-            "high": "عال",
-            "medium": "متوسط",
-            "low": "منخفض"
-          },
-          "kinds": {
-            "late_orders": "طلبات متأخرة",
-            "ready_orders_waiting": "طلبات جاهزة تنتظر",
-            "channel_paused": "قناة متوقفة مؤقتا",
-            "store_not_active": "متجر غير نشط",
-            "low_stock": "مخزون منخفض",
-            "out_of_stock": "نفد المخزون",
-            "kitchen_problem_items": "أصناف بها مشكلة في المطبخ",
-            "devices_offline": "أجهزة غير متصلة",
-            "support_escalated": "حالات دعم مصعدة",
-            "support_overdue": "حالات دعم متأخرة",
-            "payout_failed": "دفعة فاشلة",
-            "payments_not_connected": "المدفوعات غير متصلة",
-            "marketplace_integration_error": "خطأ تكامل السوق",
-            "setup_incomplete": "الإعداد غير مكتمل"
-          },
-          "partialClear": "لا استثناءات نشطة في المناطق التي تم فحصها. لم يتم فحص: {{domains}}.",
-          "partialUnchecked": "تعذر فحص بعض المناطق: {{domains}}.",
-          "showingCount": "عرض {{shown}} من {{total}} استثناء.",
-          "domains": {
-            "queue": "قائمة الطلبات",
-            "truth": "مفتوح ويستقبل",
-            "inventory": "المخزون",
-            "kitchen": "المطبخ",
-            "support": "الدعم",
-            "money": "الأموال",
-            "setup": "الإعداد",
-            "marketplace": "طلبات السوق"
-          }
+        "completeInOrders": "الإكمال في الطلبات",
+        "cancelTitle": "إلغاء هذا الطلب؟",
+        "cancelMessage": "سيتم إلغاء الطلب {{order}} بقيمة {{amount}}. سيتم رد طلب مدفوع بالبطاقة.",
+        "cancelConfirm": "إلغاء الطلب",
+        "cancelKeep": "الاحتفاظ بالطلب",
+        "actionSuccess": "تم تحديث الطلب.",
+        "actionError": "تعذر تحديث الطلب."
+      },
+      "exceptions": {
+        "title": "يحتاج إلى انتباه",
+        "allClear": "كل شيء سليم. لا استثناءات نشطة في هذا النطاق.",
+        "snoozedNote": "{{count}} استثناءات مؤجلة",
+        "snooze": "تأجيل",
+        "unsnooze": "إلغاء التأجيل",
+        "snoozedUntil": "مؤجل حتى {{time}}",
+        "snoozeReasonLabel": "السبب: {{reason}}",
+        "countLabel": "{{count}}",
+        "severity": {
+          "critical": "حرج",
+          "high": "عال",
+          "medium": "متوسط",
+          "low": "منخفض"
         },
-        "snoozeModal": {
-          "title": "تأجيل: {{exception}}",
-          "duration": "التأجيل لمدة",
-          "preset60": "ساعة واحدة",
-          "preset240": "4 ساعات",
-          "preset1440": "يوم واحد",
-          "preset10080": "7 أيام",
-          "expiry": "سيعود {{time}} ما لم يتم حله قبل ذلك.",
-          "reason": "السبب (مطلوب)",
-          "reasonPlaceholder": "من المسؤول وماذا يحدث؟ سيرى الفريق هذا.",
-          "submit": "تأجيل الاستثناء",
-          "cancel": "إبقاؤه مرئيا",
-          "success": "تم تأجيل الاستثناء.",
-          "unsnoozeSuccess": "الاستثناء مرئي مرة أخرى.",
-          "error": "تعذر تحديث التأجيل.",
-          "unsnoozeNone": "لم يتم إلغاء أي تأجيل نشط. ربما انتهى بالفعل."
+        "kinds": {
+          "late_orders": "طلبات متأخرة",
+          "ready_orders_waiting": "طلبات جاهزة تنتظر",
+          "channel_paused": "قناة متوقفة مؤقتا",
+          "store_not_active": "متجر غير نشط",
+          "low_stock": "مخزون منخفض",
+          "out_of_stock": "نفد المخزون",
+          "kitchen_problem_items": "أصناف بها مشكلة في المطبخ",
+          "devices_offline": "أجهزة غير متصلة",
+          "support_escalated": "حالات دعم مصعدة",
+          "support_overdue": "حالات دعم متأخرة",
+          "payout_failed": "دفعة فاشلة",
+          "payments_not_connected": "المدفوعات غير متصلة",
+          "marketplace_integration_error": "خطأ تكامل السوق",
+          "setup_incomplete": "الإعداد غير مكتمل"
         },
-        "destinations": {
-          "orders": "فتح الطلبات",
-          "channels": "مراجعة القنوات",
-          "stores": "فتح الإعدادات",
-          "settings": "فتح الإعدادات",
-          "setup": "فتح الإعداد",
-          "inventory": "فتح المخزون",
-          "kitchen": "فتح الطلبات",
-          "devices": "فتح الشاشات",
-          "support": "فتح الدعم",
-          "money": "فتح الدفعات",
-          "marketplaces": "فتح العمليات",
-          "menu": "فتح القائمة"
-        },
-        "sections": {
-          "kitchen": {
-            "title": "المطبخ",
-            "queued": "أصناف في القائمة",
-            "preparing": "أصناف قيد التحضير",
-            "ready": "أصناف جاهزة",
-            "held": "أصناف محتجزة",
-            "delayed": "أصناف متأخرة",
-            "problem": "أصناف بها مشكلة",
-            "devices": "{{online}} من {{paired}} أجهزة مقترنة متصلة"
-          },
-          "staff": {
-            "title": "الطاقم",
-            "members": "أعضاء فريق نشطون",
-            "openShifts": "ورديات نقاط بيع مفتوحة",
-            "oldestShift": "أقدم وردية مفتوحة منذ {{time}}"
-          },
-          "inventory": {
-            "title": "المخزون",
-            "total": "أصناف متتبعة",
-            "low": "مخزون منخفض",
-            "out": "نفد المخزون",
-            "expiring": "دفعات تنتهي قريبا",
-            "expired": "كمية منتهية"
-          },
-          "money": {
-            "title": "المال",
-            "connectConnected": "حساب المدفوعات متصل",
-            "connectMissing": "حساب المدفوعات غير متصل",
-            "chargesOn": "الخصومات مفعلة",
-            "chargesOff": "الخصومات معطلة",
-            "payoutsOn": "الدفعات مفعلة",
-            "payoutsOff": "الدفعات معطلة",
-            "noPayouts": "لا دفعات منتظرة أو فاشلة.",
-            "payoutStatus": {
-              "requested": "مطلوبة",
-              "approved": "معتمدة",
-              "processing": "قيد المعالجة",
-              "failed": "فاشلة"
-            }
-          },
-          "stores": {
-            "title": "المتاجر",
-            "open": "مفتوح",
-            "closed": "مغلق",
-            "sales": "المبيعات {{amount}}",
-            "openOrders": "{{count}} طلبات مفتوحة",
-            "lateOrders": "{{count}} متأخر",
-            "unassigned": "لا متجر معين",
-            "viewStore": "عرض المتجر",
-            "excludedCurrency": "مبيعات {{currencies}} غير مشمولة في هذه البطاقة."
-          },
-          "setup": {
-            "title": "جاهزية الإعداد",
-            "progress": "{{done}} من {{total}} مكتمل",
-            "done": "تم",
-            "missing": "مفقود",
-            "items": {
-              "menu_published": "القائمة منشورة",
-              "hours_set": "الساعات مضبوطة",
-              "store_configured": "المتجر مهيأ",
-              "payments_connected": "المدفوعات متصلة",
-              "device_paired": "جهاز مقترن",
-              "marketplace_enabled": "السوق مفعل",
-              "inventory_started": "بدأ المخزون"
-            },
-            "restaurantScope": "على مستوى المطعم"
-          },
-          "support": {
-            "title": "الدعم",
-            "open": "حالات مفتوحة",
-            "escalated": "مصعدة",
-            "high": "أولوية عالية",
-            "overdue": "متأخرة"
-          }
+        "partialClear": "لا استثناءات نشطة في المناطق التي تم فحصها. لم يتم فحص: {{domains}}.",
+        "partialUnchecked": "تعذر فحص بعض المناطق: {{domains}}.",
+        "showingCount": "عرض {{shown}} من {{total}} استثناء.",
+        "domains": {
+          "queue": "قائمة الطلبات",
+          "truth": "مفتوح ويستقبل",
+          "inventory": "المخزون",
+          "kitchen": "المطبخ",
+          "support": "الدعم",
+          "money": "الأموال",
+          "setup": "الإعداد",
+          "marketplace": "طلبات السوق"
         }
       },
+      "snoozeModal": {
+        "title": "تأجيل: {{exception}}",
+        "duration": "التأجيل لمدة",
+        "preset60": "ساعة واحدة",
+        "preset240": "4 ساعات",
+        "preset1440": "يوم واحد",
+        "preset10080": "7 أيام",
+        "expiry": "سيعود {{time}} ما لم يتم حله قبل ذلك.",
+        "reason": "السبب (مطلوب)",
+        "reasonPlaceholder": "من المسؤول وماذا يحدث؟ سيرى الفريق هذا.",
+        "submit": "تأجيل الاستثناء",
+        "cancel": "إبقاؤه مرئيا",
+        "success": "تم تأجيل الاستثناء.",
+        "unsnoozeSuccess": "الاستثناء مرئي مرة أخرى.",
+        "error": "تعذر تحديث التأجيل.",
+        "unsnoozeNone": "لم يتم إلغاء أي تأجيل نشط. ربما انتهى بالفعل."
+      },
+      "destinations": {
+        "orders": "فتح الطلبات",
+        "channels": "مراجعة القنوات",
+        "stores": "فتح الإعدادات",
+        "settings": "فتح الإعدادات",
+        "setup": "فتح الإعداد",
+        "inventory": "فتح المخزون",
+        "kitchen": "فتح الطلبات",
+        "devices": "فتح الشاشات",
+        "support": "فتح الدعم",
+        "money": "فتح الدفعات",
+        "marketplaces": "فتح العمليات",
+        "menu": "فتح القائمة"
+      },
+      "sections": {
+        "kitchen": {
+          "title": "المطبخ",
+          "queued": "أصناف في القائمة",
+          "preparing": "أصناف قيد التحضير",
+          "ready": "أصناف جاهزة",
+          "held": "أصناف محتجزة",
+          "delayed": "أصناف متأخرة",
+          "problem": "أصناف بها مشكلة",
+          "devices": "{{online}} من {{paired}} أجهزة مقترنة متصلة"
+        },
+        "staff": {
+          "title": "الطاقم",
+          "members": "أعضاء فريق نشطون",
+          "openShifts": "ورديات نقاط بيع مفتوحة",
+          "oldestShift": "أقدم وردية مفتوحة منذ {{time}}"
+        },
+        "inventory": {
+          "title": "المخزون",
+          "total": "أصناف متتبعة",
+          "low": "مخزون منخفض",
+          "out": "نفد المخزون",
+          "expiring": "دفعات تنتهي قريبا",
+          "expired": "كمية منتهية"
+        },
+        "money": {
+          "title": "المال",
+          "connectConnected": "حساب المدفوعات متصل",
+          "connectMissing": "حساب المدفوعات غير متصل",
+          "chargesOn": "الخصومات مفعلة",
+          "chargesOff": "الخصومات معطلة",
+          "payoutsOn": "الدفعات مفعلة",
+          "payoutsOff": "الدفعات معطلة",
+          "noPayouts": "لا دفعات منتظرة أو فاشلة.",
+          "payoutStatus": {
+            "requested": "مطلوبة",
+            "approved": "معتمدة",
+            "processing": "قيد المعالجة",
+            "failed": "فاشلة"
+          }
+        },
+        "stores": {
+          "title": "المتاجر",
+          "open": "مفتوح",
+          "closed": "مغلق",
+          "sales": "المبيعات {{amount}}",
+          "openOrders": "{{count}} طلبات مفتوحة",
+          "lateOrders": "{{count}} متأخر",
+          "unassigned": "لا متجر معين",
+          "viewStore": "عرض المتجر",
+          "excludedCurrency": "مبيعات {{currencies}} غير مشمولة في هذه البطاقة."
+        },
+        "setup": {
+          "title": "جاهزية الإعداد",
+          "progress": "{{done}} من {{total}} مكتمل",
+          "done": "تم",
+          "missing": "مفقود",
+          "items": {
+            "menu_published": "القائمة منشورة",
+            "hours_set": "الساعات مضبوطة",
+            "store_configured": "المتجر مهيأ",
+            "payments_connected": "المدفوعات متصلة",
+            "device_paired": "جهاز مقترن",
+            "marketplace_enabled": "السوق مفعل",
+            "inventory_started": "بدأ المخزون"
+          },
+          "restaurantScope": "على مستوى المطعم"
+        },
+        "support": {
+          "title": "الدعم",
+          "open": "حالات مفتوحة",
+          "escalated": "مصعدة",
+          "high": "أولوية عالية",
+          "overdue": "متأخرة"
+        }
+      }
+    },
     "ownerHome": {
       "allClear": "كل شيء على ما يرام. لا شيء يحتاج إلى انتباهك الآن.",
       "accepting": "أنت تقبل الطلبات",
@@ -35658,8 +35748,16 @@
         "safetyTitleLabel": "ماذا حدث؟",
         "safetyDetailLabel": "التفاصيل",
         "safetyUrgencyLabel": "ما مدى الاستعجال؟",
-        "safetyUrgency": { "low": "منخفض", "medium": "متوسط", "high": "عالٍ" },
-        "safetyStatus": { "open": "مفتوح", "in_progress": "قيد المعالجة", "resolved": "تم الحل" },
+        "safetyUrgency": {
+          "low": "منخفض",
+          "medium": "متوسط",
+          "high": "عالٍ"
+        },
+        "safetyStatus": {
+          "open": "مفتوح",
+          "in_progress": "قيد المعالجة",
+          "resolved": "تم الحل"
+        },
         "safetySubmit": "إرسال تقرير السلامة",
         "safetySent": "تم الإرسال. تم إشعار مديرك."
       }
@@ -45077,7 +45175,6 @@
     "empty.noMatchTitle": "لا توجد تذاكر مطابقة لهذا العرض",
     "empty.unavailableTitle": "صندوق الدعم غير متاح",
     "filters.allAgents": "جميع الوكلاء",
-
     "filters.allAreas": "كل المجالات",
     "filters.allPriorities": "جميع الأولويات",
     "filters.allStatuses": "جميع الحالات",
@@ -51346,7 +51443,7 @@
       "following": "المتابَعون",
       "refresh": "تحديث الخلاصة",
       "prompt": "ما الجديد بالقرب منك؟",
-      "emptyHeading": "الأشياء الجميلة تبدأ محليًا.",
+      "emptyHeading": "لا منشورات بعد",
       "emptyDescription": "لا توجد تحديثات بعد. عندما يشارك الناس أعمالهم وأطباقهم وأفكارهم ستجدها هنا. استكشف مجتمعك المحلي أثناء الانتظار.",
       "explore": "استكشف المطاعم المحلية",
       "title": "OxSteed Media",
@@ -51361,7 +51458,6 @@
       "metaTitle": "OxSteed Media",
       "metaDescription": "تحديثات محلية من المساعدين والأنشطة التجارية والمطاعم الموثقة على OxSteed.",
       "followingEmptyHeading": "تبدأ دائرتك المحلية من هنا.",
-      "emptyHeading": "لا منشورات بعد",
       "followingEmptyDescription": "تابع الحسابات المحلية الموثقة لترى تحديثاتها في هذه الخلاصة."
     },
     "spaces": {
@@ -51678,13 +51774,13 @@
     "title": "تعديل الملف الشخصي"
   },
   "stepUp": {
-      "title": "تحقق من هويتك",
-      "body": "أدخل رمز التحقق لتفويض هذا الإجراء.",
-      "codeLabel": "رمز التحقق",
-      "verify": "تحقق",
-      "verifying": "جارٍ التحقق…",
-      "cancel": "إلغاء",
-      "failed": "لم يتم قبول هذا الرمز. أدخل رمزاً جديداً وحاول مجدداً."
+    "title": "تحقق من هويتك",
+    "body": "أدخل رمز التحقق لتفويض هذا الإجراء.",
+    "codeLabel": "رمز التحقق",
+    "verify": "تحقق",
+    "verifying": "جارٍ التحقق…",
+    "cancel": "إلغاء",
+    "failed": "لم يتم قبول هذا الرمز. أدخل رمزاً جديداً وحاول مجدداً."
   },
   "helperPayouts": {
     "title": "المدفوعات",
@@ -56955,7 +57051,8 @@
           "legal": "الشؤون القانونية",
           "governance": "الحوكمة",
           "modePolicies": "سياسات الأوضاع",
-          "countryAccess": "الوصول حسب البلد", "writingAssistant": "مساعد الكتابة"
+          "countryAccess": "الوصول حسب البلد",
+          "writingAssistant": "مساعد الكتابة"
         },
         "guardrailsTitle": "الضوابط في لوحة التحكم هذه",
         "guardrailsBody": "تحركات المال وتغييرات المشرفين المتميزين تحتاج إلى مشرفين مختلفين. تغييرات مستوى الميزات تحتاج إلى مشرفين مختلفين. آخر مشرف متميز نشط لا يمكن تعطيله أبداً. كل قرار في لوحة التحكم هذه يُكتب في سجل التدقيق مع من اتخذه ومتى."
@@ -58279,7 +58376,7 @@
     "loadFailedTitle": "تعذر تحميل الإشعارات",
     "loadFailedBody": "هذه مشكلة تحميل، وليست صندوقًا فارغًا. حاول مرة أخرى.",
     "retry": "حاول مرة أخرى",
-"markReadFailed": "تعذر تحديد هذا الإشعار كمقروء، لذا ما زال غير مقروء. حاول مرة أخرى."
+    "markReadFailed": "تعذر تحديد هذا الإشعار كمقروء، لذا ما زال غير مقروء. حاول مرة أخرى."
   },
   "investorInvite": {
     "homeLabel": "الصفحة الرئيسية OxSteed",
@@ -58751,7 +58848,8 @@
       "inProgress": "العمل جارٍ"
     },
     "dealTools": "أدوات الصفقة",
-    "writingTools": "الكتابة",    "detailsExceptions": "التفاصيل، {{count}} تحتاج إلى انتباه",
+    "writingTools": "الكتابة",
+    "detailsExceptions": "التفاصيل، {{count}} تحتاج إلى انتباه",
     "jobsFilter": "الوظائف",
     "gestureHint": "اضغط زر الخيارات في صف أو رسالة لعرض الإجراءات. يعمل التمرير والضغط المطول أيضًا.",
     "dismissHint": "تجاهل التلميح",
@@ -59287,5 +59385,22 @@
     "link": "كشوف الحساب"
   },
   "statusCompleted": "اكتمل",
-  "statusCompletedWithFindings": "اكتمل مع ملاحظات"
+  "statusCompletedWithFindings": "اكتمل مع ملاحظات",
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "تعذر تحميل سجلات المحاسبة. حدّث الصفحة قبل إجراء أي تغييرات.",
+    "accountingEmpty": "لم يتم إرجاع أي سجلات حتى الآن.",
+    "approvalUnavailable": "تعذر التحقق من الموافقة على الائتمان أو سياسة التمويل. حدّث الصفحة للتحقق من الحالة الحالية.",
+    "reconciliation": "مطابقة حسابات الفروع",
+    "related": "عمليات ذات صلة",
+    "notes": "ملاحظات مالية",
+    "unknown": "غير متاح",
+    "loading": "جارٍ التحميل",
+    "notApplicable": "غير متاح بعد",
+    "payable": "الرصيد المستحق للشريك",
+    "exposure": "ائتمان العملاء المستحق",
+    "reserve": "احتياطي الائتمان المدفوع مقدمًا",
+    "wallet": "أرباح المحفظة المتاحة",
+    "summary": "أرصدة مالية منفصلة",
+    "title": "مالية المطعم"
+  }
 }

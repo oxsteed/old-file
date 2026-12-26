@@ -25,6 +25,10 @@ import {
 import toast from 'react-hot-toast';
 import api from '../../api/axios';
 import './OxsteedCreditPage.css';
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodFinanceExperience.css';
+import './ConsumerCreditExperience.css';
+
 import { formatCreditMinorUnits } from '../../lib/creditCurrency';
 import { formatCreditDateTime } from '../../lib/creditDateTime';
 import { safeCreditErrorMessage } from '../../lib/creditErrors';
@@ -173,7 +177,7 @@ export default function WalletPage() {
         noIndex
       />
       <Navbar />
-      <main className="ox-credit-page">
+      <main className="ox-credit-page food-experience food-experience--finance cc-experience cc-wallet">
         <div className="ox-credit-shell">
           <header className="ox-credit-hero">
             <div>
@@ -204,7 +208,7 @@ export default function WalletPage() {
               </div>
             </div>
             <div className="ox-credit-balance-strip">
-              <div className="ox-credit-balance-card">
+              <div className="ox-credit-balance-card cc-platform-balance">
                 {loading ? (
                   <div className="ox-credit-loading" role="status" aria-live="polite">{t('loadingAccount')}</div>
                 ) : (loadError || sectionErrors.account) && !account ? (
@@ -224,10 +228,10 @@ export default function WalletPage() {
                 </div>
               )}
               {bonusBalances.length > 0 && (
-                <div className="ox-credit-balance-card">
+                <div className="ox-credit-balance-card cc-cashback-balance">
                   {bonusBalances.map((b) => (
                     <div key={b.currencyCode}>
-                      <div className="ox-credit-balance-top"><span className="ox-credit-wallet-icon"><WalletCards size={23} /></span><div><span>{t('cashback.bonusBalance')}</span><strong>{money(Number(b.spendableMinor) || 0, b.currencyCode)}</strong></div></div>
+                      <div className="ox-credit-balance-top"><span className="ox-credit-wallet-icon"><WalletCards size={23} /></span><div><span>{t('cashback.bonusBalance')}</span><strong>{money(Number(b.spendableMinor) || 0, b.currencyCode)} <small className="cc-currency-code">{b.currencyCode}</small></strong></div></div>
                       <p className="ox-credit-panel-copy">{t('cashback.walletSummaryLine', { pending: money(Number(b.pendingMinor) || 0, b.currencyCode) })}</p>
                       {Number(b.negativeOffsetMinor) > 0 ? <p className="ox-credit-panel-copy">{t('cashback.negativeOffset', { amount: money(Number(b.negativeOffsetMinor), b.currencyCode) })}</p> : null}
                     </div>

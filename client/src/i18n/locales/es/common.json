@@ -5,81 +5,81 @@
     "invalid": "Introduce importes válidos con la precisión de la moneda del restaurante.",
     "unavailable": "No se pudo verificar la moneda o el importe. Actualiza antes de realizar cambios."
   },
-    "trust": {
-      "title": "Confianza y verificación",
-      "yourStatusTitle": "Tu estado de verificación",
-      "backgroundNotPassed": "No consta una verificación de antecedentes aprobada",
-      "safetySummary": "Encuentra consejos prácticos para contratar, trabajar con otros y mantenerte a salvo en OxSteed.",
-      "safetyPrompt": "¿Necesitas consejos de seguridad?",
-      "workLabel": "Reseñas y trabajos completados",
-      "identityLabel": "Verificación de identidad",
-      "knowWhatTitle": "Qué debes comprobar",
-      "guestStatus": "Inicia sesión para ver tu estado",
-      "redesignLead": "Entiende qué significa la verificación, qué puedes comprobar y dónde obtener ayuda.",
-      "headline": "La confianza se gana, no se proclama.",
-      "metaTitle": "Confianza y verificación | OxSteed"
-    },
-      "careers": {
-        "mk": {
-          "salaries": {
-            "locationHint": "Se usa para el enlace de puestos abiertos, no para calcular los salarios.",
-            "findInsightsBody": "Busca un puesto y elige una moneda o un país para ver los datos salariales disponibles.",
-            "findInsights": "Consulta datos salariales",
-            "aggregation": "Cómo se usan los informes",
-            "workerReports": "Informes salariales anónimos",
-            "postedRangesBody": "Rangos salariales de las ofertas de empleo de OxSteed que incluyen detalles de remuneración.",
-            "postedRanges": "Rangos salariales publicados",
-            "howInsightsWork": "Cómo funcionan los datos salariales",
-            "insightTitle": "Descubre cuánto se paga por el trabajo."
-          },
-          "resourcesKicker": "Recursos profesionales"
-        }
+  "trust": {
+    "title": "Confianza y verificación",
+    "yourStatusTitle": "Tu estado de verificación",
+    "backgroundNotPassed": "No consta una verificación de antecedentes aprobada",
+    "safetySummary": "Encuentra consejos prácticos para contratar, trabajar con otros y mantenerte a salvo en OxSteed.",
+    "safetyPrompt": "¿Necesitas consejos de seguridad?",
+    "workLabel": "Reseñas y trabajos completados",
+    "identityLabel": "Verificación de identidad",
+    "knowWhatTitle": "Qué debes comprobar",
+    "guestStatus": "Inicia sesión para ver tu estado",
+    "redesignLead": "Entiende qué significa la verificación, qué puedes comprobar y dónde obtener ayuda.",
+    "headline": "La confianza se gana, no se proclama.",
+    "metaTitle": "Confianza y verificación | OxSteed"
+  },
+  "careers": {
+    "mk": {
+      "salaries": {
+        "locationHint": "Se usa para el enlace de puestos abiertos, no para calcular los salarios.",
+        "findInsightsBody": "Busca un puesto y elige una moneda o un país para ver los datos salariales disponibles.",
+        "findInsights": "Consulta datos salariales",
+        "aggregation": "Cómo se usan los informes",
+        "workerReports": "Informes salariales anónimos",
+        "postedRangesBody": "Rangos salariales de las ofertas de empleo de OxSteed que incluyen detalles de remuneración.",
+        "postedRanges": "Rangos salariales publicados",
+        "howInsightsWork": "Cómo funcionan los datos salariales",
+        "insightTitle": "Descubre cuánto se paga por el trabajo."
       },
-    "resourcesRedesign": {
-      "trust": "Confianza y verificación",
-      "community": "Comunidad"
-    },
-        "howOxsteedWorks": {
-          "experience": {
-            "redesign": {
-              "guidesTitle": "Explora las guías de uso.",
-              "lead": "Elige cómo usas OxSteed y sigue los pasos de principio a fin.",
-              "kicker": "Una guía práctica"
-            }
-          }
-        },
-      "community": {
-        "metaDesc": "Explora colaboradores locales, empleos, habilidades, historias del vecindario y normas de la comunidad en OxSteed.",
-        "metaTitle": "Comunidad | OxSteed",
-        "resources": {
-          "aboutBody": "Estos recursos te conectan con funciones que ya están disponibles en OxSteed. No hay un tablón ni un canal comunitario independiente al que unirse.",
-          "aboutTitle": "Participa en tu comunidad",
-          "reportBody": "Avísanos si algo requiere atención.",
-          "reportTitle": "Informa de un problema",
-          "respectBody": "Las normas de nuestra comunidad.",
-          "respectTitle": "Respeto",
-          "privacyBody": "Cómo gestionamos tu información.",
-          "privacyTitle": "Privacidad",
-          "welcomeTitle": "Hagamos que nuestra comunidad sea acogedora.",
-          "storiesCta": "Leer el blog",
-          "storiesBody": "Ejemplos reales y consejos útiles de personas que trabajan en sus comunidades.",
-          "storiesTitle": "Historias locales",
-          "learnCta": "Explorar guías de bricolaje",
-          "learnBody": "Desarrolla habilidades prácticas con guías claras, paso a paso, para trabajos reales.",
-          "learnTitle": "Aprende una habilidad",
-          "careersCta": "Explorar empleos",
-          "careersBody": "Explora ofertas de empleo y formas de participar en los negocios de tu zona.",
-          "careersTitle": "Encuentra oportunidades locales",
-          "offerBody": "Publica lo que necesitas, desde proyectos a corto plazo hasta apoyo continuo.",
-          "offerTitle": "Ofrece o solicita ayuda",
-          "helpersCta": "Explorar colaboradores",
-          "helpersBody": "Conecta con colaboradores locales para tareas cotidianas en tu hogar, propiedad o negocio.",
-          "helpersTitle": "Encuentra ayuda local",
-          "lead": "Encuentra a las personas, oportunidades e historias que hacen funcionar tu vecindario.",
-          "headline": "Conecta con tu comunidad.",
-          "kicker": "Recursos locales"
-        }
-      },
+      "resourcesKicker": "Recursos profesionales"
+    }
+  },
+  "resourcesRedesign": {
+    "trust": "Confianza y verificación",
+    "community": "Comunidad"
+  },
+  "howOxsteedWorks": {
+    "experience": {
+      "redesign": {
+        "guidesTitle": "Explora las guías de uso.",
+        "lead": "Elige cómo usas OxSteed y sigue los pasos de principio a fin.",
+        "kicker": "Una guía práctica"
+      }
+    }
+  },
+  "community": {
+    "metaDesc": "Explora colaboradores locales, empleos, habilidades, historias del vecindario y normas de la comunidad en OxSteed.",
+    "metaTitle": "Comunidad | OxSteed",
+    "resources": {
+      "aboutBody": "Estos recursos te conectan con funciones que ya están disponibles en OxSteed. No hay un tablón ni un canal comunitario independiente al que unirse.",
+      "aboutTitle": "Participa en tu comunidad",
+      "reportBody": "Avísanos si algo requiere atención.",
+      "reportTitle": "Informa de un problema",
+      "respectBody": "Las normas de nuestra comunidad.",
+      "respectTitle": "Respeto",
+      "privacyBody": "Cómo gestionamos tu información.",
+      "privacyTitle": "Privacidad",
+      "welcomeTitle": "Hagamos que nuestra comunidad sea acogedora.",
+      "storiesCta": "Leer el blog",
+      "storiesBody": "Ejemplos reales y consejos útiles de personas que trabajan en sus comunidades.",
+      "storiesTitle": "Historias locales",
+      "learnCta": "Explorar guías de bricolaje",
+      "learnBody": "Desarrolla habilidades prácticas con guías claras, paso a paso, para trabajos reales.",
+      "learnTitle": "Aprende una habilidad",
+      "careersCta": "Explorar empleos",
+      "careersBody": "Explora ofertas de empleo y formas de participar en los negocios de tu zona.",
+      "careersTitle": "Encuentra oportunidades locales",
+      "offerBody": "Publica lo que necesitas, desde proyectos a corto plazo hasta apoyo continuo.",
+      "offerTitle": "Ofrece o solicita ayuda",
+      "helpersCta": "Explorar colaboradores",
+      "helpersBody": "Conecta con colaboradores locales para tareas cotidianas en tu hogar, propiedad o negocio.",
+      "helpersTitle": "Encuentra ayuda local",
+      "lead": "Encuentra a las personas, oportunidades e historias que hacen funcionar tu vecindario.",
+      "headline": "Conecta con tu comunidad.",
+      "kicker": "Recursos locales"
+    }
+  },
   "reservationRequest": {
     "eyebrow": "Planea tu visita",
     "steps": "Pasos para solicitar una reserva",
@@ -8082,5 +8082,22 @@
     "cleared": "Fin eliminado",
     "expired": "Membresía vencida",
     "ongoing": "Acceso continuo"
+  },
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "No se pudieron cargar los registros contables. Actualiza antes de realizar cambios.",
+    "accountingEmpty": "Todavía no se han recibido registros.",
+    "approvalUnavailable": "No se pudo verificar la aprobación de crédito o la política de financiación. Actualiza para consultar el estado actual.",
+    "reconciliation": "Conciliación por ubicación",
+    "related": "Operaciones relacionadas",
+    "notes": "Notas financieras",
+    "unknown": "No disponible",
+    "loading": "Cargando",
+    "notApplicable": "Todavía no disponible",
+    "payable": "Saldo por pagar al socio",
+    "exposure": "Crédito pendiente de clientes",
+    "reserve": "Reserva de crédito prepagada",
+    "wallet": "Ingresos disponibles de la billetera",
+    "summary": "Saldos financieros separados",
+    "title": "Finanzas del restaurante"
   }
 }

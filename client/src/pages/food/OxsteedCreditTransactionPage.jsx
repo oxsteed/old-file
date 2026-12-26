@@ -21,6 +21,10 @@ import { getOxsteedCreditTransaction } from '../../api/oxsteedCredit';
 import { formatCreditMinorUnits } from '../../lib/creditCurrency';
 import { formatCreditDateTime } from '../../lib/creditDateTime';
 import './OxsteedCreditPage.css';
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodFinanceExperience.css';
+import './ConsumerCreditExperience.css';
+
 
 const money = formatCreditMinorUnits;
 
@@ -122,7 +126,7 @@ export default function OxsteedCreditTransactionPage() {
     <>
       <PageMeta title={t('transactionReceipt')} description={t('transactionDescription')} noIndex />
       <Navbar />
-      <main className="ox-credit-page">
+      <main className="ox-credit-page food-experience food-experience--finance cc-experience cc-transaction">
         <div className="ox-credit-shell">
           <Link to="/oxsteed-credit" className="ox-credit-back"><ArrowLeft size={16} /> {t('backToCredit')}</Link>
           <header className="ox-credit-hero">
