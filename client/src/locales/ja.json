@@ -20082,7 +20082,11 @@
       "manualApprovalRequired": "手動承認が必要",
       "noLanes": "レーンリスクデータはまだ公開されていません。",
       "riskTiers": {
-        "title": "リスクティア"
+        "title": "リスクティア",
+        "prohibited": "このレーンでは許可されていません",
+        "restricted": "手動コンプライアンスレビュー",
+        "managed": "強化されたデューデリジェンス",
+        "low": "標準処理"
       }
     },
     "finance": {
@@ -20103,7 +20107,10 @@
         "quantity": "数量",
         "selectLane": "— レーンを選択 —",
         "title": " landed コストシミュレーター",
-        "totalFor": "{{qty}}単位の合計"
+        "totalFor": "{{qty}}単位の合計",
+        "splitFulfillment": "分割フルフィルメント",
+        "estimateNote": "見積もりのみです。正式な見積書でも支払い請求でもありません。",
+        "unavailable": "完全なランデッドコストの見積もりは利用できません。もう一度お試しください。"
       },
       "simulatorSubtitle": "注文前にコスト内訳の全体をプレビューできます。",
       "unitCost": "商品単価（USD）",
@@ -20131,7 +20138,8 @@
         "depositsPaid": "デポジット支払済み",
         "inTransit": "輸送中",
         "orders": "注文",
-        "totalCommitted": "コミット合計"
+        "totalCommitted": "コミット合計",
+        "landedValue": "読み込み済み注文のランデッドバリュー"
       },
       "noSpend": "注文支出はまだ記録されていません。",
       "refund": {
@@ -20149,8 +20157,11 @@
         "selectOrder": "— 注文を選択 —",
         "submit": "返金案件を提出",
         "submitting": "提出中…",
-        "title": "返金審査をリクエスト"
-      }
+        "title": "返金審査をリクエスト",
+        "invalid": "利用可能な注文を選択し、理由を入力し、小数第2位までの正のUSD金額を入力してください。"
+      },
+      "loadedScopeUnknown": "{{loaded}}件の注文を表示しています。合計は利用できません。数値は読み込み済みの注文のみを対象としています。",
+      "loadedScope": "{{total}}件中{{loaded}}件の注文を表示しています。数値は、これらの読み込み済みの注文のみを対象としています。"
     },
     "admin": {
       "title": "ロジスティクスオペレーション",
@@ -20189,7 +20200,8 @@
         "title": "倉庫",
         "warehouse": "倉庫",
         "activeReceipts": "進行中の入庫",
-        "totalUnits": "総受入ユニット数"
+        "totalUnits": "総受入ユニット数",
+        "totalReceipts": "入庫記録の合計"
       },
       "shipmentOps": {
         "title": "配送オペレーションワークスペース",
@@ -20310,7 +20322,8 @@
           "insurance_cert": "保険証券",
           "other": "その他"
         }
-      }
+      },
+      "claimInvalidAmount": "小数第2位までの、0以上のUSD金額を入力してください。"
     },
     "status": {
       "pending_review": "レビュー中",
@@ -20361,7 +20374,22 @@
       "dispatched": "発送済み",
       "delivered": "納品済み",
       "failed": "失敗",
-      "accepted": "承認済み"
+      "accepted": "承認済み",
+      "active": "有効",
+      "private_label": "プライベートラベル",
+      "procurement": "調達",
+      "pooled": "プール済み",
+      "direct_order": "直接注文",
+      "converting": "変換中",
+      "quoting": "見積もり中",
+      "distributing": "配送中",
+      "receiving": "入庫中",
+      "refunding": "返金中",
+      "allocated": "割当済み",
+      "ready_for_pickup": "受取準備完了",
+      "production_complete": "生産完了",
+      "deposit_collected": "デポジット受領済み",
+      "awaiting_deposit": "デポジット待ち"
     },
     "sections": {
       "sourcing": "調達",
@@ -21410,7 +21438,8 @@
         "duplicate": "この支払いは既に送信されています。再度支払うのではなく、支払いステータスを確認してください。",
         "generic": "問題が発生しました。もう一度お試しください。",
         "quoteChanged": "お支払い手続き中に見積もりが変更されました。支払い前に新しいバージョンを確認してください。",
-        "paymentsDisabled": "オンライン決済はまだ有効になっていません。しばらくしてから再度お試しください。"
+        "paymentsDisabled": "オンライン決済はまだ有効になっていません。しばらくしてから再度お試しください。",
+        "cardConfirmation": "カードの確認を完了できませんでした。再試行する前に、この試行のステータスを確認してください。"
       },
       "loadError": "このお支払いを読み込めませんでした。もう一度お試しください。",
       "loading": "お支払いを読み込んでいます…",
@@ -21457,7 +21486,8 @@
           "superseded": "重複請求の確認が必要です"
         },
         "subtitle": "すべての支払い履歴。決済は OxSteed が確認します。",
-        "title": "物流のお支払い履歴"
+        "title": "物流のお支払い履歴",
+        "pageCount": "{{total}}件中{{from}}〜{{to}}件の支払い試行を表示しています。"
       },
       "quote": {
         "acceptedOn": "{{date}}に承認済み",
@@ -21481,7 +21511,8 @@
         "payNow": "{{installment}}を支払う",
         "processing": "支払い処理中",
         "settled": "決済済み",
-        "unpaid": "支払い待ち"
+        "unpaid": "支払い待ち",
+        "chooseInstallment": "未払いの分割払いを明示的に選択してください。"
       },
       "sections": {
         "confirm": "支払いの確認",
@@ -21539,7 +21570,8 @@
         "saving": "保存しています…",
         "error": "国を保存できませんでした。国を選択してもう一度お試しください。",
         "required": "続けるには国を選択してください。"
-      }
+      },
+      "invalidSubject": "続行する前に、注文またはキャンペーン参加者をちょうど1つ選択してください。"
     },
     "quotes": {
       "accept": {
@@ -21701,7 +21733,15 @@
       "resume": "支払いを再開",
       "reconciled": "重複請求の確認が必要です",
       "empty": "未処理項目はありません",
-      "reviewHint": "確認の記録だけでは送金や商品の出庫は行われません。"
+      "reviewHint": "確認の記録だけでは送金や商品の出庫は行われません。",
+      "poStepup": "この発注書の遷移を承認するには、新しい認証コードを入力してください。",
+      "selfReviewBlocked": "主催者は自分のキャンペーンをレビューできません。",
+      "totalRecords": "合計{{count}}件の記録",
+      "actionRecorded": "アクションを記録しました。",
+      "loadedRecords": "{{count}}件の記録を読み込みました",
+      "exceptions": "レビュー例外",
+      "reconciliation": "支払い照合",
+      "quoteHistory": "この記録の見積もりバージョン"
     },
     "marketplace": {
       "createRoute": "ルートを作成",
@@ -21724,7 +21764,45 @@
       "startReturn": "返品を開始",
       "subtitle": "承認済みサプライヤーの出品、検査後の再入庫を伴うステーション返品、定期ルートテンプレート。",
       "title": "バルクマーケットプレイス、返品、定期ルート",
-      "weekday": "曜日（0-6）"
+      "weekday": "曜日（0-6）",
+      "inactiveRules": "無効または未確認のルール",
+      "publishedRulesHint": "公開済みのルールは、商品、カテゴリ、アカウント固有のチェックと併せて適用される場合があります。このリストは承認ではありません。",
+      "scopeUnavailable": "現在のワークスペースデータは利用できません。",
+      "businessSelectionRequired": "プログラムを作成する前に、対象となるビジネスを選択してください。",
+      "casesEmptyNote": "請求または返金ケースの記録はありません。",
+      "casesRecordedNote": "ステータスにかかわらず、記録されたすべての請求と返金ケースです。",
+      "claimsRecorded": "{{count}}件の記録済み請求",
+      "loadedRecords": "読み込み済みの記録"
+    },
+    "operatorOverview": {
+      "resellerApproval": "リセラー承認",
+      "reviewScope": "ルールとレーンのスナップショットは参考情報であり、承認ではありません。キューの件数は、現在承認されている出荷範囲を反映しています。",
+      "visibleQueue": "レビュー状態にある表示中の出荷",
+      "unknownRisk": "リスク不明のレーン",
+      "adminScope": "プラットフォーム全体の管理者読み取りアクセス",
+      "hidden": "非表示",
+      "purchasable": "購入可能",
+      "notPurchasable": "購入不可",
+      "previewCount": "{{total}}件中{{shown}}件を表示",
+      "viewAll": "すべて見る"
+    },
+    "fulfillment": {
+      "viewAllocation": "割当を表示",
+      "activeReceipts": "有効な入庫記録",
+      "location": "場所",
+      "tracking": "追跡番号",
+      "carrier": "運送業者",
+      "deliveryMethod": "配送方法",
+      "destination": "配送先",
+      "products": "商品",
+      "quality": "品質スコア",
+      "previous": "前へ",
+      "pagination": "結果ページ",
+      "limitedRecords": "このビューで返された記録のみが表示されます。",
+      "loadedRecords": "{{count}}件の記録を読み込みました。",
+      "listRange": "{{total}}件中{{from}}〜{{to}}件を表示しています。",
+      "receiptAccess": "在庫の入庫記録は、倉庫運営スタッフが利用できます。",
+      "accessUnavailable": "このセクションは、現在のアクセス権では利用できません。"
     }
   },
   "investorLogin": {
@@ -57826,5 +57904,74 @@
     "updated": "ライティングアシスタントの設定を保存しました。",
     "users": "人数",
     "window": "過去30日間"
+  },
+  "logisticsFulfillment": {
+    "freight": {
+      "express": "エクスプレス",
+      "courier": "クーリエ",
+      "multimodal": "複合一貫輸送",
+      "rail": "鉄道貨物",
+      "road": "道路貨物",
+      "sea_lcl": "海上貨物（LCL）",
+      "sea_fcl": "海上貨物（FCL）",
+      "air": "航空貨物"
+    },
+    "noMatchingListings": "この検索に一致する承認済みリスティングはありません。",
+    "volume": "容積（m³）",
+    "status": {
+      "refund_pending": "返金保留中",
+      "restocked": "再入庫済み",
+      "inspected": "検査済み",
+      "in_custody": "保管中",
+      "dropped_off": "持ち込み済み",
+      "requested": "リクエスト済み",
+      "archived": "アーカイブ済み",
+      "paused": "一時停止中",
+      "active": "有効",
+      "distributed": "配送済み",
+      "allocation_ready": "割当準備完了",
+      "receiving": "入庫中",
+      "delivered_to_warehouse": "倉庫へ配送済み",
+      "transshipment": "積み替え",
+      "consolidating": "混載中",
+      "origin_received": "発送地で受領済み"
+    },
+    "cadenceValue": {
+      "monthly": "毎月",
+      "biweekly": "2週間ごと",
+      "weekly": "毎週",
+      "daily": "毎日"
+    },
+    "dispositionValue": {
+      "return_to_seller": "販売者へ返品",
+      "dispose": "廃棄",
+      "resale": "再販",
+      "restock": "再入庫"
+    },
+    "reason": {
+      "other": "その他",
+      "changed_mind": "心変わり",
+      "quality": "品質の問題",
+      "wrong_item": "商品違い",
+      "damaged": "破損"
+    },
+    "documentError": "このドキュメントを開けませんでした。もう一度お試しください。",
+    "downloadDocument": "ダウンロード",
+    "documents": "ドキュメント",
+    "weekday": "曜日",
+    "cadence": "頻度",
+    "disposition": "処分",
+    "conditionNotes": "状態メモ（任意）",
+    "productId": "サプライヤー商品ID（任意）",
+    "orderId": "発注書ID（任意）",
+    "optionalReferences": "注文と商品の参照は任意です。",
+    "quantity": "数量",
+    "latest100": "最新の記録を最大100件まで表示しています。",
+    "invalidValues": "必須項目を確認し、有効な値を入力してください。",
+    "saved": "保存しました。",
+    "category": "カテゴリ",
+    "searchTitle": "商品タイトルを検索",
+    "listingCount": "{{count}}件の承認済みリスティング",
+    "shipmentCount": "{{count}}件の出荷"
   }
 }

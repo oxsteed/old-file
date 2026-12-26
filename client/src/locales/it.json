@@ -20082,7 +20082,11 @@
       "manualApprovalRequired": "Approvazione manuale richiesta",
       "noLanes": "Nessun dato di rischio lane ancora pubblicato.",
       "riskTiers": {
-        "title": "Livelli di rischio"
+        "title": "Livelli di rischio",
+        "prohibited": "Non consentito su questa rotta",
+        "restricted": "Revisione manuale di conformità",
+        "managed": "Due diligence rafforzata",
+        "low": "Elaborazione standard"
       }
     },
     "finance": {
@@ -20103,7 +20107,10 @@
         "quantity": "Quantità",
         "selectLane": "— Seleziona lane —",
         "title": "Simulatore costo landed",
-        "totalFor": "Totale per {{qty}} unità"
+        "totalFor": "Totale per {{qty}} unità",
+        "splitFulfillment": "Evasione suddivisa",
+        "estimateNote": "Solo stima; non è un preventivo né una richiesta di pagamento.",
+        "unavailable": "Una stima completa del costo sbarcato non è disponibile. Riprova."
       },
       "simulatorSubtitle": "Visualizza in anteprima la ripartizione completa dei costi prima di effettuare un ordine.",
       "unitCost": "Costo unitario del prodotto (USD)",
@@ -20131,7 +20138,8 @@
         "depositsPaid": "Depositi pagati",
         "inTransit": "In transito",
         "orders": "Ordini",
-        "totalCommitted": "Totale impegnato"
+        "totalCommitted": "Totale impegnato",
+        "landedValue": "Valore sbarcato degli ordini caricati"
       },
       "noSpend": "Nessuna spesa ordine ancora registrata.",
       "refund": {
@@ -20149,8 +20157,11 @@
         "selectOrder": "— Seleziona ordine —",
         "submit": "Invia caso di rimborso",
         "submitting": "Invio…",
-        "title": "Richiedi revisione rimborso"
-      }
+        "title": "Richiedi revisione rimborso",
+        "invalid": "Seleziona un ordine disponibile, inserisci un motivo e inserisci un importo USD positivo con al massimo due decimali."
+      },
+      "loadedScopeUnknown": "Visualizzati {{loaded}} ordini. Il totale non è disponibile; le cifre si riferiscono solo agli ordini caricati.",
+      "loadedScope": "Visualizzati {{loaded}} di {{total}} ordini. Le cifre si riferiscono solo a questi ordini caricati."
     },
     "admin": {
       "title": "Operazioni logistiche",
@@ -20189,7 +20200,8 @@
         "title": "Magazzini",
         "warehouse": "Magazzino",
         "activeReceipts": "Ricevute attive",
-        "totalUnits": "Unità totali ricevute"
+        "totalUnits": "Unità totali ricevute",
+        "totalReceipts": "Ricevute totali"
       },
       "shipmentOps": {
         "title": "Area di lavoro Operazioni di spedizione",
@@ -20310,7 +20322,8 @@
           "insurance_cert": "Certificato di assicurazione",
           "other": "Altro"
         }
-      }
+      },
+      "claimInvalidAmount": "Inserisci un importo USD non negativo con al massimo due decimali."
     },
     "status": {
       "pending_review": "In revisione",
@@ -20361,7 +20374,22 @@
       "dispatched": "Spedito",
       "delivered": "Consegnato",
       "failed": "Fallito",
-      "accepted": "Accettato"
+      "accepted": "Accettato",
+      "active": "Attivo",
+      "private_label": "Marchio privato",
+      "procurement": "Approvvigionamento",
+      "pooled": "Raggruppato",
+      "direct_order": "Ordine diretto",
+      "converting": "In conversione",
+      "quoting": "In preventivo",
+      "distributing": "In distribuzione",
+      "receiving": "In ricezione",
+      "refunding": "In rimborso",
+      "allocated": "Assegnato",
+      "ready_for_pickup": "Pronto per il ritiro",
+      "production_complete": "Produzione completata",
+      "deposit_collected": "Acconto riscosso",
+      "awaiting_deposit": "In attesa dell'acconto"
     },
     "sections": {
       "sourcing": "Approvvigionamento",
@@ -21410,7 +21438,8 @@
         "duplicate": "Questo pagamento è già stato inviato. Controlla lo stato del pagamento invece di pagare di nuovo.",
         "generic": "Qualcosa è andato storto. Riprova.",
         "quoteChanged": "Il preventivo è cambiato durante il checkout. Esamina la nuova versione prima di pagare.",
-        "paymentsDisabled": "I pagamenti online non sono ancora attivi. Riprova più tardi."
+        "paymentsDisabled": "I pagamenti online non sono ancora attivi. Riprova più tardi.",
+        "cardConfirmation": "La conferma della carta non è stata completata. Controlla lo stato di questo tentativo prima di riprovare."
       },
       "loadError": "Impossibile caricare questo checkout. Riprova.",
       "loading": "Caricamento del pagamento…",
@@ -21457,7 +21486,8 @@
           "superseded": "Addebito duplicato da verificare"
         },
         "subtitle": "Ogni tentativo di pagamento, con regolamento confermato da OxSteed.",
-        "title": "I miei pagamenti logistici"
+        "title": "I miei pagamenti logistici",
+        "pageCount": "Visualizzati {{from}}–{{to}} di {{total}} tentativi di pagamento."
       },
       "quote": {
         "acceptedOn": "Accettato il {{date}}",
@@ -21481,7 +21511,8 @@
         "payNow": "Paga {{installment}}",
         "processing": "Pagamento in elaborazione",
         "settled": "Regolato",
-        "unpaid": "In attesa di pagamento"
+        "unpaid": "In attesa di pagamento",
+        "chooseInstallment": "Scegli esplicitamente una rata non pagata."
       },
       "sections": {
         "confirm": "Conferma pagamento",
@@ -21539,7 +21570,8 @@
         "saving": "Salvataggio…",
         "error": "Non è stato possibile salvare il tuo Paese. Scegli un Paese e riprova.",
         "required": "Scegli un Paese per continuare."
-      }
+      },
+      "invalidSubject": "Scegli esattamente un ordine o un partecipante alla campagna prima di continuare."
     },
     "quotes": {
       "accept": {
@@ -21701,7 +21733,15 @@
       "resume": "Riprendi pagamento",
       "reconciled": "Addebito duplicato da verificare",
       "empty": "Nessuna voce aperta",
-      "reviewHint": "Registrare una revisione non sposta denaro né autorizza il rilascio delle merci."
+      "reviewHint": "Registrare una revisione non sposta denaro né autorizza il rilascio delle merci.",
+      "poStepup": "Inserisci un nuovo codice di autenticazione per autorizzare questa transizione dell'ordine di acquisto.",
+      "selfReviewBlocked": "L'organizzatore non può revisionare la propria campagna.",
+      "totalRecords": "{{count}} record totali",
+      "actionRecorded": "Azione registrata.",
+      "loadedRecords": "{{count}} record caricati",
+      "exceptions": "Revisiona eccezioni",
+      "reconciliation": "Riconciliazione pagamenti",
+      "quoteHistory": "Versioni del preventivo per questo record"
     },
     "marketplace": {
       "createRoute": "Crea rotta",
@@ -21724,7 +21764,45 @@
       "startReturn": "Avvia un reso",
       "subtitle": "Annunci approvati dei fornitori, resi in stazione con rifornimento dopo l'ispezione e modelli di rotte ricorrenti.",
       "title": "Marketplace all'ingrosso, resi e rotte ricorrenti",
-      "weekday": "Giorno della settimana (0-6)"
+      "weekday": "Giorno della settimana (0-6)",
+      "inactiveRules": "Regole inattive o non confermate",
+      "publishedRulesHint": "Le regole pubblicate possono applicarsi insieme ai controlli specifici per prodotto, categoria e account. Questo elenco non è un'approvazione.",
+      "scopeUnavailable": "I dati dell'area di lavoro attuale non sono disponibili.",
+      "businessSelectionRequired": "Scegli un'azienda idonea prima di creare un programma.",
+      "casesEmptyNote": "Nessun reclamo o caso di rimborso registrato.",
+      "casesRecordedNote": "Tutti i reclami e i casi di rimborso registrati, indipendentemente dallo stato.",
+      "claimsRecorded": "{{count}} reclami registrati",
+      "loadedRecords": "Record caricati"
+    },
+    "operatorOverview": {
+      "resellerApproval": "Approvazione rivenditore",
+      "reviewScope": "Regole e istantanee delle rotte sono informative, non approvazioni. I conteggi della coda riflettono l'ambito attuale delle spedizioni autorizzate.",
+      "visibleQueue": "Spedizioni visibili in stati di revisione",
+      "unknownRisk": "Rotte a rischio sconosciuto",
+      "adminScope": "Accesso amministrativo in lettura a livello di piattaforma",
+      "hidden": "Non visibile",
+      "purchasable": "Acquistabile",
+      "notPurchasable": "Non acquistabile",
+      "previewCount": "Visualizzati {{shown}} di {{total}} record",
+      "viewAll": "Vedi tutto"
+    },
+    "fulfillment": {
+      "viewAllocation": "Vedi assegnazione",
+      "activeReceipts": "Ricevute attive",
+      "location": "Posizione",
+      "tracking": "Numero di tracciamento",
+      "carrier": "Corriere",
+      "deliveryMethod": "Metodo di consegna",
+      "destination": "Destinazione",
+      "products": "Prodotti",
+      "quality": "Punteggio di qualità",
+      "previous": "Precedente",
+      "pagination": "Pagine dei risultati",
+      "limitedRecords": "Vengono mostrati solo i record restituiti da questa vista.",
+      "loadedRecords": "{{count}} record caricati.",
+      "listRange": "Visualizzati {{from}}–{{to}} di {{total}} record.",
+      "receiptAccess": "Le ricevute di inventario sono disponibili per il personale operativo di magazzino.",
+      "accessUnavailable": "Questa sezione non è disponibile per il tuo accesso attuale."
     }
   },
   "investorLogin": {
@@ -57827,5 +57905,74 @@
     "loadError": "Impossibile caricare i dati dell'Assistente di scrittura.",
     "updated": "Impostazione dell'Assistente di scrittura salvata.",
     "none": "Nessun utilizzo finora."
+  },
+  "logisticsFulfillment": {
+    "freight": {
+      "express": "Espresso",
+      "courier": "Corriere",
+      "multimodal": "Trasporto multimodale",
+      "rail": "Trasporto ferroviario",
+      "road": "Trasporto su strada",
+      "sea_lcl": "Trasporto marittimo (LCL)",
+      "sea_fcl": "Trasporto marittimo (FCL)",
+      "air": "Trasporto aereo"
+    },
+    "noMatchingListings": "Nessun annuncio approvato corrisponde a questa ricerca.",
+    "volume": "Volume (m³)",
+    "status": {
+      "refund_pending": "Rimborso in attesa",
+      "restocked": "Riassortito",
+      "inspected": "Ispezionato",
+      "in_custody": "In custodia",
+      "dropped_off": "Consegnato",
+      "requested": "Richiesto",
+      "archived": "Archiviato",
+      "paused": "In pausa",
+      "active": "Attivo",
+      "distributed": "Distribuito",
+      "allocation_ready": "Pronto per l'assegnazione",
+      "receiving": "In ricezione",
+      "delivered_to_warehouse": "Consegnato al magazzino",
+      "transshipment": "Trasbordo",
+      "consolidating": "In consolidamento",
+      "origin_received": "Ricevuto all'origine"
+    },
+    "cadenceValue": {
+      "monthly": "Mensile",
+      "biweekly": "Ogni due settimane",
+      "weekly": "Settimanale",
+      "daily": "Giornaliero"
+    },
+    "dispositionValue": {
+      "return_to_seller": "Restituisci al venditore",
+      "dispose": "Smaltisci",
+      "resale": "Rivendita",
+      "restock": "Riassortisci"
+    },
+    "reason": {
+      "other": "Altro",
+      "changed_mind": "Cambiato idea",
+      "quality": "Problema di qualità",
+      "wrong_item": "Articolo errato",
+      "damaged": "Danneggiato"
+    },
+    "documentError": "Impossibile aprire questo documento. Riprova.",
+    "downloadDocument": "Scarica",
+    "documents": "Documenti",
+    "weekday": "Giorno della settimana",
+    "cadence": "Frequenza",
+    "disposition": "Destinazione",
+    "conditionNotes": "Note sulle condizioni (facoltativo)",
+    "productId": "ID prodotto fornitore (facoltativo)",
+    "orderId": "ID ordine di acquisto (facoltativo)",
+    "optionalReferences": "I riferimenti a ordine e prodotto sono facoltativi.",
+    "quantity": "Quantità",
+    "latest100": "Visualizzati fino ai 100 record più recenti.",
+    "invalidValues": "Controlla i campi obbligatori e inserisci valori validi.",
+    "saved": "Salvato correttamente.",
+    "category": "Categoria",
+    "searchTitle": "Cerca nei titoli dei prodotti",
+    "listingCount": "{{count}} annunci approvati",
+    "shipmentCount": "{{count}} spedizioni"
   }
 }

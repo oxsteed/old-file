@@ -20082,7 +20082,11 @@
       "manualApprovalRequired": "Cần phê duyệt thủ công",
       "noLanes": "Chưa công bố dữ liệu rủi ro tuyến.",
       "riskTiers": {
-        "title": "Mức rủi ro"
+        "title": "Mức rủi ro",
+        "prohibited": "Không được phép trên tuyến này",
+        "restricted": "Xem xét tuân thủ thủ công",
+        "managed": "Thẩm định nâng cao",
+        "low": "Xử lý tiêu chuẩn"
       }
     },
     "finance": {
@@ -20103,7 +20107,10 @@
         "calculate": "Tính giá Landed",
         "perUnit": "/ đơn vị landed",
         "totalFor": "Tổng cho {{qty}} đơn vị",
-        "markupApplied": "Đã áp biên lợi nhuận"
+        "markupApplied": "Đã áp biên lợi nhuận",
+        "splitFulfillment": "Thực hiện đơn hàng tách",
+        "estimateNote": "Chỉ là ước tính; không phải báo giá hay yêu cầu thanh toán.",
+        "unavailable": "Không có ước tính chi phí landed đầy đủ. Hãy thử lại."
       },
       "simulatorSubtitle": "Xem trước toàn bộ chi tiết chi phí trước khi đặt hàng.",
       "unitCost": "Chi phí sản phẩm mỗi đơn vị (USD)",
@@ -20137,7 +20144,8 @@
         "totalCommitted": "Tổng đã cam kết",
         "depositsPaid": "Tiền cọc đã trả",
         "orders": "Đơn hàng",
-        "inTransit": "Đang vận chuyển"
+        "inTransit": "Đang vận chuyển",
+        "landedValue": "Giá trị landed của đơn hàng đã tải"
       },
       "noSpend": "Chưa ghi nhận chi tiêu đơn hàng.",
       "refundForm": {
@@ -20149,8 +20157,11 @@
         "amount": "Số tiền yêu cầu (USD)",
         "notes": "Ghi chú",
         "submitting": "Đang gửi…",
-        "submit": "Gửi vụ hoàn tiền"
-      }
+        "submit": "Gửi vụ hoàn tiền",
+        "invalid": "Chọn một đơn hàng khả dụng, nhập lý do và nhập số tiền USD dương với tối đa hai chữ số thập phân."
+      },
+      "loadedScopeUnknown": "Hiển thị {{loaded}} đơn hàng. Tổng số không khả dụng; số liệu chỉ dành cho các đơn hàng đã tải.",
+      "loadedScope": "Hiển thị {{loaded}} trong số {{total}} đơn hàng. Số liệu chỉ dành cho các đơn hàng đã tải này."
     },
     "admin": {
       "title": "Vận hành hậu cần",
@@ -20189,7 +20200,8 @@
         "title": "Kho",
         "warehouse": "Kho",
         "activeReceipts": "Phiếu nhập đang hoạt động",
-        "totalUnits": "Tổng số đơn vị đã nhận"
+        "totalUnits": "Tổng số đơn vị đã nhận",
+        "totalReceipts": "Tổng số biên nhận"
       },
       "shipmentOps": {
         "title": "Không gian làm việc vận hành lô hàng",
@@ -20310,7 +20322,8 @@
           "insurance_cert": "Giấy chứng nhận bảo hiểm",
           "other": "Khác"
         }
-      }
+      },
+      "claimInvalidAmount": "Nhập số tiền USD không âm với tối đa hai chữ số thập phân."
     },
     "status": {
       "pending_review": "Đang xem xét",
@@ -20361,7 +20374,22 @@
       "dispatched": "Đã điều phối",
       "delivered": "Đã giao",
       "failed": "Thất bại",
-      "accepted": "Đã chấp nhận"
+      "accepted": "Đã chấp nhận",
+      "active": "Đang hoạt động",
+      "private_label": "Nhãn riêng",
+      "procurement": "Thu mua",
+      "pooled": "Gom chung",
+      "direct_order": "Đơn hàng trực tiếp",
+      "converting": "Đang chuyển đổi",
+      "quoting": "Đang báo giá",
+      "distributing": "Đang phân phối",
+      "receiving": "Đang nhận hàng",
+      "refunding": "Đang hoàn tiền",
+      "allocated": "Đã phân bổ",
+      "ready_for_pickup": "Sẵn sàng để lấy hàng",
+      "production_complete": "Hoàn thành sản xuất",
+      "deposit_collected": "Đã thu tiền đặt cọc",
+      "awaiting_deposit": "Đang chờ đặt cọc"
     },
     "sections": {
       "sourcing": "Tìm nguồn hàng",
@@ -21410,7 +21438,8 @@
         "duplicate": "Khoản thanh toán này đã được gửi. Hãy kiểm tra trạng thái thanh toán thay vì thanh toán lại.",
         "generic": "Đã xảy ra lỗi. Vui lòng thử lại.",
         "quoteChanged": "Báo giá đã thay đổi trong lúc bạn thanh toán. Hãy xem phiên bản mới trước khi thanh toán.",
-        "paymentsDisabled": "Thanh toán trực tuyến chưa được bật. Vui lòng thử lại sau."
+        "paymentsDisabled": "Thanh toán trực tuyến chưa được bật. Vui lòng thử lại sau.",
+        "cardConfirmation": "Không thể hoàn tất xác nhận thẻ. Hãy kiểm tra trạng thái của lần thử này trước khi thử lại."
       },
       "loadError": "Không thể tải lần thanh toán này. Vui lòng thử lại.",
       "loading": "Đang tải thanh toán…",
@@ -21457,7 +21486,8 @@
           "superseded": "Khoản thu trùng cần xét duyệt"
         },
         "subtitle": "Mọi lần thanh toán, với quyết toán do OxSteed xác nhận.",
-        "title": "Thanh toán logistics của tôi"
+        "title": "Thanh toán logistics của tôi",
+        "pageCount": "Hiển thị {{from}}–{{to}} trong số {{total}} lần thử thanh toán."
       },
       "quote": {
         "acceptedOn": "Đã chấp nhận {{date}}",
@@ -21481,7 +21511,8 @@
         "payNow": "Thanh toán {{installment}}",
         "processing": "Đang xử lý thanh toán",
         "settled": "Đã quyết toán",
-        "unpaid": "Chờ thanh toán"
+        "unpaid": "Chờ thanh toán",
+        "chooseInstallment": "Chọn rõ một đợt trả góp chưa thanh toán."
       },
       "sections": {
         "confirm": "Xác nhận thanh toán",
@@ -21539,7 +21570,8 @@
         "saving": "Đang lưu…",
         "error": "Không thể lưu quốc gia của bạn. Hãy chọn một quốc gia và thử lại.",
         "required": "Chọn một quốc gia để tiếp tục."
-      }
+      },
+      "invalidSubject": "Chọn đúng một đơn hàng hoặc một người tham gia chiến dịch trước khi tiếp tục."
     },
     "quotes": {
       "accept": {
@@ -21701,7 +21733,15 @@
       "resume": "Tiếp tục thanh toán",
       "reconciled": "Khoản thu trùng cần xét duyệt",
       "empty": "Không có mục đang mở",
-      "reviewHint": "Ghi nhận xét duyệt không chuyển tiền hoặc xuất hàng."
+      "reviewHint": "Ghi nhận xét duyệt không chuyển tiền hoặc xuất hàng.",
+      "poStepup": "Nhập mã xác thực mới để ủy quyền cho quá trình chuyển đổi đơn đặt hàng này.",
+      "selfReviewBlocked": "Người tổ chức không thể tự xem xét chiến dịch của mình.",
+      "totalRecords": "Tổng cộng {{count}} bản ghi",
+      "actionRecorded": "Đã ghi nhận hành động.",
+      "loadedRecords": "{{count}} bản ghi đã tải",
+      "exceptions": "Xem xét các ngoại lệ",
+      "reconciliation": "Đối soát thanh toán",
+      "quoteHistory": "Các phiên bản báo giá cho bản ghi này"
     },
     "marketplace": {
       "createRoute": "Tạo tuyến",
@@ -21724,7 +21764,45 @@
       "startReturn": "Bắt đầu trả hàng",
       "subtitle": "Danh sách nhà cung cấp đã duyệt, trả hàng tại trạm với nhập kho sau kiểm tra, và các mẫu tuyến định kỳ.",
       "title": "Chợ bán sỉ, trả hàng và tuyến định kỳ",
-      "weekday": "Ngày trong tuần (0-6)"
+      "weekday": "Ngày trong tuần (0-6)",
+      "inactiveRules": "Quy tắc không hoạt động hoặc chưa xác nhận",
+      "publishedRulesHint": "Các quy tắc đã công bố có thể áp dụng cùng với các kiểm tra theo sản phẩm, danh mục và tài khoản. Danh sách này không phải là phê duyệt.",
+      "scopeUnavailable": "Dữ liệu không gian làm việc hiện tại không khả dụng.",
+      "businessSelectionRequired": "Chọn một doanh nghiệp đủ điều kiện trước khi tạo chương trình.",
+      "casesEmptyNote": "Chưa ghi nhận khiếu nại hoặc trường hợp hoàn tiền nào.",
+      "casesRecordedNote": "Tất cả khiếu nại và trường hợp hoàn tiền đã ghi nhận, bất kể trạng thái.",
+      "claimsRecorded": "{{count}} khiếu nại đã ghi nhận",
+      "loadedRecords": "Các bản ghi đã tải"
+    },
+    "operatorOverview": {
+      "resellerApproval": "Phê duyệt người bán lại",
+      "reviewScope": "Các quy tắc và ảnh chụp tuyến đường chỉ mang tính thông tin, không phải phê duyệt. Số lượng trong hàng đợi phản ánh phạm vi lô hàng được ủy quyền hiện tại.",
+      "visibleQueue": "Các lô hàng hiển thị đang ở trạng thái xem xét",
+      "unknownRisk": "Các tuyến có rủi ro chưa xác định",
+      "adminScope": "Quyền truy cập đọc quản trị trên toàn nền tảng",
+      "hidden": "Không hiển thị",
+      "purchasable": "Có thể mua",
+      "notPurchasable": "Không thể mua",
+      "previewCount": "Hiển thị {{shown}} trong số {{total}} bản ghi",
+      "viewAll": "Xem tất cả"
+    },
+    "fulfillment": {
+      "viewAllocation": "Xem phân bổ",
+      "activeReceipts": "Biên nhận đang hoạt động",
+      "location": "Vị trí",
+      "tracking": "Mã theo dõi",
+      "carrier": "Hãng vận chuyển",
+      "deliveryMethod": "Phương thức giao hàng",
+      "destination": "Điểm đến",
+      "products": "Sản phẩm",
+      "quality": "Điểm chất lượng",
+      "previous": "Trước",
+      "pagination": "Các trang kết quả",
+      "limitedRecords": "Chỉ các bản ghi được trả về bởi chế độ xem này mới được hiển thị.",
+      "loadedRecords": "{{count}} bản ghi đã tải.",
+      "listRange": "Hiển thị {{from}}–{{to}} trong số {{total}} bản ghi.",
+      "receiptAccess": "Biên nhận hàng tồn kho chỉ dành cho nhân viên vận hành kho.",
+      "accessUnavailable": "Phần này không khả dụng với quyền truy cập hiện tại của bạn."
     }
   },
   "investorLogin": {
@@ -57827,5 +57905,74 @@
     "updated": "Đã lưu cài đặt Trợ lý viết lách.",
     "users": "Người dùng",
     "window": "30 ngày qua"
+  },
+  "logisticsFulfillment": {
+    "freight": {
+      "express": "Hỏa tốc",
+      "courier": "Chuyển phát nhanh",
+      "multimodal": "Vận tải đa phương thức",
+      "rail": "Vận tải đường sắt",
+      "road": "Vận tải đường bộ",
+      "sea_lcl": "Vận tải đường biển (LCL)",
+      "sea_fcl": "Vận tải đường biển (FCL)",
+      "air": "Vận tải hàng không"
+    },
+    "noMatchingListings": "Không có danh sách đã phê duyệt nào khớp với tìm kiếm này.",
+    "volume": "Thể tích (m³)",
+    "status": {
+      "refund_pending": "Đang chờ hoàn tiền",
+      "restocked": "Đã nhập lại kho",
+      "inspected": "Đã kiểm tra",
+      "in_custody": "Đang lưu giữ",
+      "dropped_off": "Đã bàn giao",
+      "requested": "Đã yêu cầu",
+      "archived": "Đã lưu trữ",
+      "paused": "Đã tạm dừng",
+      "active": "Đang hoạt động",
+      "distributed": "Đã phân phối",
+      "allocation_ready": "Sẵn sàng phân bổ",
+      "receiving": "Đang nhận hàng",
+      "delivered_to_warehouse": "Đã giao đến kho",
+      "transshipment": "Trung chuyển",
+      "consolidating": "Đang gom hàng",
+      "origin_received": "Đã nhận tại điểm gốc"
+    },
+    "cadenceValue": {
+      "monthly": "Hàng tháng",
+      "biweekly": "Hai tuần một lần",
+      "weekly": "Hàng tuần",
+      "daily": "Hàng ngày"
+    },
+    "dispositionValue": {
+      "return_to_seller": "Trả lại cho người bán",
+      "dispose": "Tiêu hủy",
+      "resale": "Bán lại",
+      "restock": "Nhập lại kho"
+    },
+    "reason": {
+      "other": "Khác",
+      "changed_mind": "Đổi ý",
+      "quality": "Vấn đề chất lượng",
+      "wrong_item": "Sai mặt hàng",
+      "damaged": "Bị hư hỏng"
+    },
+    "documentError": "Không thể mở tài liệu này. Hãy thử lại.",
+    "downloadDocument": "Tải xuống",
+    "documents": "Tài liệu",
+    "weekday": "Ngày trong tuần",
+    "cadence": "Tần suất",
+    "disposition": "Cách xử lý",
+    "conditionNotes": "Ghi chú tình trạng (tùy chọn)",
+    "productId": "ID sản phẩm của nhà cung cấp (tùy chọn)",
+    "orderId": "ID đơn đặt hàng (tùy chọn)",
+    "optionalReferences": "Tham chiếu đơn hàng và sản phẩm là tùy chọn.",
+    "quantity": "Số lượng",
+    "latest100": "Hiển thị tối đa 100 bản ghi gần nhất.",
+    "invalidValues": "Kiểm tra các trường bắt buộc và nhập giá trị hợp lệ.",
+    "saved": "Đã lưu thành công.",
+    "category": "Danh mục",
+    "searchTitle": "Tìm kiếm tiêu đề sản phẩm",
+    "listingCount": "{{count}} danh sách đã phê duyệt",
+    "shipmentCount": "{{count}} lô hàng"
   }
 }

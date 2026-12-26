@@ -20082,7 +20082,11 @@
       "manualApprovalRequired": "Persetujuan manual diperlukan",
       "noLanes": "Belum ada data risiko jalur yang dipublikasikan.",
       "riskTiers": {
-        "title": "Tingkatan Risiko"
+        "title": "Tingkatan Risiko",
+        "prohibited": "Tidak diizinkan di jalur ini",
+        "restricted": "Peninjauan kepatuhan manual",
+        "managed": "Uji tuntas yang ditingkatkan",
+        "low": "Pemrosesan standar"
       }
     },
     "finance": {
@@ -20103,7 +20107,10 @@
         "quantity": "Jumlah",
         "selectLane": "— Pilih Jalur —",
         "title": "Simulator Biaya Landed",
-        "totalFor": "Total untuk {{qty}} unit"
+        "totalFor": "Total untuk {{qty}} unit",
+        "splitFulfillment": "Pemenuhan terpisah",
+        "estimateNote": "Hanya perkiraan; bukan penawaran atau permintaan pembayaran.",
+        "unavailable": "Perkiraan landed cost lengkap tidak tersedia. Coba lagi."
       },
       "simulatorSubtitle": "Pratinjau rincian biaya penuh sebelum membuat pesanan.",
       "unitCost": "Biaya Produk per Unit (USD)",
@@ -20131,7 +20138,8 @@
         "depositsPaid": "Deposit Dibayar",
         "inTransit": "Dalam Transit",
         "orders": "Pesanan",
-        "totalCommitted": "Total Dikomitmen"
+        "totalCommitted": "Total Dikomitmen",
+        "landedValue": "Nilai landed pesanan yang dimuat"
       },
       "noSpend": "Belum ada pengeluaran pesanan tercatat.",
       "refund": {
@@ -20149,8 +20157,11 @@
         "selectOrder": "— Pilih pesanan —",
         "submit": "Ajukan Kasus Refund",
         "submitting": "Mengajukan…",
-        "title": "Minta Tinjauan Refund"
-      }
+        "title": "Minta Tinjauan Refund",
+        "invalid": "Pilih pesanan yang tersedia, masukkan alasan, dan masukkan jumlah USD positif dengan maksimal dua angka desimal."
+      },
+      "loadedScopeUnknown": "Menampilkan {{loaded}} pesanan. Total tidak tersedia; angka hanya untuk pesanan yang dimuat.",
+      "loadedScope": "Menampilkan {{loaded}} dari {{total}} pesanan. Angka hanya untuk pesanan yang dimuat ini."
     },
     "admin": {
       "title": "Operasi Logistik",
@@ -20189,7 +20200,8 @@
         "title": "Gudang",
         "warehouse": "Gudang",
         "activeReceipts": "Tanda Terima Aktif",
-        "totalUnits": "Total Unit Diterima"
+        "totalUnits": "Total Unit Diterima",
+        "totalReceipts": "Total penerimaan"
       },
       "shipmentOps": {
         "title": "Ruang Kerja Operasi Pengiriman",
@@ -20310,7 +20322,8 @@
           "insurance_cert": "Sertifikat asuransi",
           "other": "Lainnya"
         }
-      }
+      },
+      "claimInvalidAmount": "Masukkan jumlah USD non-negatif dengan maksimal dua angka desimal."
     },
     "status": {
       "pending_review": "Dalam peninjauan",
@@ -20361,7 +20374,22 @@
       "dispatched": "Diberangkatkan",
       "delivered": "Terkirim",
       "failed": "Gagal",
-      "accepted": "Diterima"
+      "accepted": "Diterima",
+      "active": "Aktif",
+      "private_label": "Label pribadi",
+      "procurement": "Pengadaan",
+      "pooled": "Gabungan",
+      "direct_order": "Pesanan langsung",
+      "converting": "Mengonversi",
+      "quoting": "Penawaran harga",
+      "distributing": "Mendistribusikan",
+      "receiving": "Menerima",
+      "refunding": "Mengembalikan dana",
+      "allocated": "Dialokasikan",
+      "ready_for_pickup": "Siap diambil",
+      "production_complete": "Produksi selesai",
+      "deposit_collected": "Deposit diterima",
+      "awaiting_deposit": "Menunggu deposit"
     },
     "sections": {
       "sourcing": "Pengadaan",
@@ -21410,7 +21438,8 @@
         "duplicate": "Pembayaran ini sudah dikirim. Periksa status pembayaran alih-alih membayar lagi.",
         "generic": "Terjadi kesalahan. Silakan coba lagi.",
         "quoteChanged": "Penawaran berubah saat Anda checkout. Tinjau versi baru sebelum membayar.",
-        "paymentsDisabled": "Pembayaran online belum diaktifkan. Silakan coba lagi nanti."
+        "paymentsDisabled": "Pembayaran online belum diaktifkan. Silakan coba lagi nanti.",
+        "cardConfirmation": "Konfirmasi kartu tidak dapat diselesaikan. Periksa status percobaan ini sebelum mencoba lagi."
       },
       "loadError": "Checkout ini tidak dapat dimuat. Silakan coba lagi.",
       "loading": "Memuat checkout…",
@@ -21457,7 +21486,8 @@
           "superseded": "Tagihan ganda perlu ditinjau"
         },
         "subtitle": "Setiap upaya pembayaran, dengan pelunasan yang dikonfirmasi OxSteed.",
-        "title": "Pembayaran logistik saya"
+        "title": "Pembayaran logistik saya",
+        "pageCount": "Menampilkan {{from}}–{{to}} dari {{total}} percobaan pembayaran."
       },
       "quote": {
         "acceptedOn": "Diterima {{date}}",
@@ -21481,7 +21511,8 @@
         "payNow": "Bayar {{installment}}",
         "processing": "Pembayaran diproses",
         "settled": "Lunas",
-        "unpaid": "Menunggu pembayaran"
+        "unpaid": "Menunggu pembayaran",
+        "chooseInstallment": "Pilih secara eksplisit cicilan yang belum dibayar."
       },
       "sections": {
         "confirm": "Konfirmasi pembayaran",
@@ -21539,7 +21570,8 @@
         "saving": "Menyimpan…",
         "error": "Negara Anda tidak dapat disimpan. Pilih negara dan coba lagi.",
         "required": "Pilih negara untuk melanjutkan."
-      }
+      },
+      "invalidSubject": "Pilih tepat satu pesanan atau peserta kampanye sebelum melanjutkan."
     },
     "quotes": {
       "accept": {
@@ -21701,7 +21733,15 @@
       "resume": "Lanjutkan pembayaran",
       "reconciled": "Tagihan ganda perlu ditinjau",
       "empty": "Tidak ada item terbuka",
-      "reviewHint": "Mencatat tinjauan tidak memindahkan dana atau melepas barang."
+      "reviewHint": "Mencatat tinjauan tidak memindahkan dana atau melepas barang.",
+      "poStepup": "Masukkan kode autentikator baru untuk mengotorisasi transisi pesanan pembelian ini.",
+      "selfReviewBlocked": "Penyelenggara tidak dapat meninjau kampanye mereka sendiri.",
+      "totalRecords": "{{count}} total catatan",
+      "actionRecorded": "Tindakan dicatat.",
+      "loadedRecords": "{{count}} catatan dimuat",
+      "exceptions": "Tinjau pengecualian",
+      "reconciliation": "Rekonsiliasi pembayaran",
+      "quoteHistory": "Versi penawaran untuk catatan ini"
     },
     "marketplace": {
       "createRoute": "Buat rute",
@@ -21724,7 +21764,45 @@
       "startReturn": "Mulai pengembalian",
       "subtitle": "Daftar pemasok yang disetujui, pengembalian di stasiun dengan restok setelah pemeriksaan, dan templat rute berulang.",
       "title": "Pasar grosir, pengembalian, dan rute berulang",
-      "weekday": "Hari kerja (0-6)"
+      "weekday": "Hari kerja (0-6)",
+      "inactiveRules": "Aturan tidak aktif atau belum dikonfirmasi",
+      "publishedRulesHint": "Aturan yang diterbitkan dapat berlaku bersamaan dengan pemeriksaan produk, kategori, dan khusus akun. Daftar ini bukan merupakan persetujuan.",
+      "scopeUnavailable": "Data ruang kerja saat ini tidak tersedia.",
+      "businessSelectionRequired": "Pilih bisnis yang memenuhi syarat sebelum membuat program.",
+      "casesEmptyNote": "Tidak ada klaim atau kasus pengembalian dana yang tercatat.",
+      "casesRecordedNote": "Semua klaim dan kasus pengembalian dana yang tercatat, apa pun statusnya.",
+      "claimsRecorded": "{{count}} klaim tercatat",
+      "loadedRecords": "Catatan yang dimuat"
+    },
+    "operatorOverview": {
+      "resellerApproval": "Persetujuan reseller",
+      "reviewScope": "Aturan dan cuplikan jalur bersifat informasional, bukan persetujuan. Jumlah antrean mencerminkan cakupan pengiriman resmi saat ini.",
+      "visibleQueue": "Pengiriman yang terlihat dalam status peninjauan",
+      "unknownRisk": "Jalur risiko tidak diketahui",
+      "adminScope": "Akses baca administratif seluruh platform",
+      "hidden": "Tidak terlihat",
+      "purchasable": "Dapat dibeli",
+      "notPurchasable": "Tidak dapat dibeli",
+      "previewCount": "Menampilkan {{shown}} dari {{total}} catatan",
+      "viewAll": "Lihat semua"
+    },
+    "fulfillment": {
+      "viewAllocation": "Lihat alokasi",
+      "activeReceipts": "Penerimaan aktif",
+      "location": "Lokasi",
+      "tracking": "Nomor pelacakan",
+      "carrier": "Operator pengiriman",
+      "deliveryMethod": "Metode pengiriman",
+      "destination": "Tujuan",
+      "products": "Produk",
+      "quality": "Skor kualitas",
+      "previous": "Sebelumnya",
+      "pagination": "Halaman hasil",
+      "limitedRecords": "Hanya catatan yang dikembalikan oleh tampilan ini yang ditampilkan.",
+      "loadedRecords": "{{count}} catatan dimuat.",
+      "listRange": "Menampilkan {{from}}–{{to}} dari {{total}} catatan.",
+      "receiptAccess": "Tanda terima inventaris tersedia untuk staf operasional gudang.",
+      "accessUnavailable": "Bagian ini tidak tersedia untuk akses Anda saat ini."
     }
   },
   "investorLogin": {
@@ -57852,5 +57930,74 @@
     "updated": "Pengaturan Asisten Menulis disimpan.",
     "users": "Orang",
     "window": "30 hari terakhir"
+  },
+  "logisticsFulfillment": {
+    "freight": {
+      "express": "Ekspres",
+      "courier": "Kurir",
+      "multimodal": "Angkutan multimoda",
+      "rail": "Angkutan kereta api",
+      "road": "Angkutan darat",
+      "sea_lcl": "Angkutan laut (LCL)",
+      "sea_fcl": "Angkutan laut (FCL)",
+      "air": "Angkutan udara"
+    },
+    "noMatchingListings": "Tidak ada listing yang disetujui cocok dengan pencarian ini.",
+    "volume": "Volume (m³)",
+    "status": {
+      "refund_pending": "Pengembalian dana tertunda",
+      "restocked": "Stok diisi kembali",
+      "inspected": "Sudah diperiksa",
+      "in_custody": "Dalam penguasaan",
+      "dropped_off": "Sudah diserahkan",
+      "requested": "Diminta",
+      "archived": "Diarsipkan",
+      "paused": "Dijeda",
+      "active": "Aktif",
+      "distributed": "Didistribusikan",
+      "allocation_ready": "Siap dialokasikan",
+      "receiving": "Menerima",
+      "delivered_to_warehouse": "Terkirim ke gudang",
+      "transshipment": "Alih muatan",
+      "consolidating": "Mengonsolidasikan",
+      "origin_received": "Diterima di asal"
+    },
+    "cadenceValue": {
+      "monthly": "Bulanan",
+      "biweekly": "Setiap dua minggu",
+      "weekly": "Mingguan",
+      "daily": "Harian"
+    },
+    "dispositionValue": {
+      "return_to_seller": "Kembalikan ke penjual",
+      "dispose": "Buang",
+      "resale": "Jual kembali",
+      "restock": "Isi ulang stok"
+    },
+    "reason": {
+      "other": "Lainnya",
+      "changed_mind": "Berubah pikiran",
+      "quality": "Masalah kualitas",
+      "wrong_item": "Barang salah",
+      "damaged": "Rusak"
+    },
+    "documentError": "Tidak dapat membuka dokumen ini. Coba lagi.",
+    "downloadDocument": "Unduh",
+    "documents": "Dokumen",
+    "weekday": "Hari dalam seminggu",
+    "cadence": "Frekuensi",
+    "disposition": "Disposisi",
+    "conditionNotes": "Catatan kondisi (opsional)",
+    "productId": "ID produk pemasok (opsional)",
+    "orderId": "ID pesanan pembelian (opsional)",
+    "optionalReferences": "Referensi pesanan dan produk bersifat opsional.",
+    "quantity": "Kuantitas",
+    "latest100": "Menampilkan hingga 100 catatan terbaru.",
+    "invalidValues": "Periksa kolom wajib dan masukkan nilai yang valid.",
+    "saved": "Berhasil disimpan.",
+    "category": "Kategori",
+    "searchTitle": "Cari judul produk",
+    "listingCount": "{{count}} listing yang disetujui",
+    "shipmentCount": "{{count}} pengiriman"
   }
 }
