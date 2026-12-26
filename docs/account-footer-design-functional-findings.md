@@ -1,0 +1,29 @@
+# Account footer design & functional acceptance
+
+## Scope and decisions
+
+Five remaining Account destinations: guest /login and /join; authenticated /post-job, /dashboard and /careers/me. Also the existing Join with a Code dialog, post-login handoff and owner booking deep link. Previously reviewed Business Workspace and Credit journeys are retained. The footer link registry, global Navbar and Footer are unchanged. The existing login-local handoff defers the footer during explicit pending team-code login and returns the normal content on completion or recovery. This is not a new global shell rule.
+
+| Journey | Design and functional result |
+| --- | --- |
+| Sign in / registration | Consistent touch-sized inputs and states, mobile support-launcher clearance, actual MFA backup-code contract, safe signup/resume and current-session request handling. |
+| Join with Code | Explicit review before joining; short team-code survives signed-out login; valid pending vs active state, modal focus/keyboard and bounded viewport controls. |
+| Post a Job | Compact responsive quick and detailed workflows; current draft scope and recoverable state, exact source-currency budget/open bid, valid coordinate pairs, private notes, mixed media, safe immutable retry and server actor-bound replay. |
+| Dashboard | Existing persona routing, named/authorized workspaces, native-currency exact known zero vs unknown, truthful loading/error and membership states, modal focus and responsive quick actions. |
+| My Careers | Shared read sources for all eight tabs and badges; existing actions update actual state, no premature zero/empty, real résumé upload target, permission and offer expiry affordances. |
+
+Detailed evidence and limitations: [Authentication](account-auth-experience-acceptance.md), [Post Job](post-job-account-ux-audit.md), [Dashboard](account-dashboard-ux-audit.md), [My Careers](account-my-careers-ux-audit.md).
+
+The underlying job creation contract uses an optional, actor/fingerprint-bound request ID, atomic job and replay ledger creation, safe same-request replay, and conflict on changed payload. Existing unkeyed clients retain legacy behavior. The migration adds a classified ledger; account erasure/export scope covers its actor history without exporting the internal hash as raw request content. The job currency validation uses exact canonical minor units and preserves supported legacy two-decimal postings without guessing non-two-decimal legacy values. This does not change provider settlement support or introduce FX conversion. Best-effort external side effects are not represented as a globally exactly-once outbox.
+
+## Integrated verification
+
+Exact runtime source 4c7e5e94978aefd946a928752c1674a0ac877ca2 (before this documentation):
+- Full client build:ci passed, including existing gates and verification of 1,597 emitted assets.
+- Full client smoke: 1,734/1,734.
+- 17/17 combined actual browser checks: account authentication, built App/footer team handoff, dashboard personas, career marketplace and My Careers, and Post Job. Includes synthetic local HTTP fixtures, desktop, small mobile, Arabic RTL, keyboard focus and representative error/empty/loading, retry and scope changes. Some source-bundled fixtures substitute chrome; the built handoff checks actual App and Footer.
+- 175/175 focused server job, money, replay, classification, migration, privacy, erase/export and related regression tests. Isolated PostgreSQL-compatible rehearsal verifies ledger, concurrency, migration reapplication and precise money behavior.
+- Growth instrumentation: 4,503/4,503 named interactive elements. Locale split regenerated from the merged five-language legacy catalogs; existing locale validation passed.
+- Product code does not edit the global Navbar or Footer.
+
+No real registration, offer acceptance, job posting, payment, identity verification, external notification or account erasure was performed. Prior specialized dashboards were not exhaustively re-tested; this group checks their dispatcher selection and compatible content slots, and tests the new Account workflow independently. Protected GitHub release gates and live deployment are separate from local verification.
