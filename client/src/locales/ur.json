@@ -16897,7 +16897,11 @@
     "viewReportedJob": "رپورٹ شدہ کام دیکھیں",
     "viewReportedUser": "رپورٹ شدہ صارف دیکھیں",
     "total": "کل",
-    "pageOf": "صفحہ {{page}} از {{total}}"
+    "pageOf": "صفحہ {{page}} از {{total}}",
+    "viewDetails": "تفصیلات دیکھیں",
+    "reviewedBy": "جائزہ لینے والا",
+    "detailBack": "رپورٹس پر واپس",
+    "detailNotFound": "یہ رپورٹ اب موجود نہیں ہے۔"
   },
   "adminEnforcement": {
     "title": "نفاذ کی کارروائیاں",
@@ -25933,7 +25937,8 @@
       "approved": "منظور شدہ",
       "declined": "مسترد",
       "expired": "ختم شدہ",
-      "converted": "تبدیل شدہ"
+      "converted": "تبدیل شدہ",
+      "declinedInternally": "اندرونی طور پر مسترد"
     },
     "form": {
       "clientName": "کلائنٹ کا نام",
@@ -25962,8 +25967,11 @@
       "edit": "ترمیم کریں",
       "send": "بھیجیں",
       "delete": "حذف کریں",
-      "convertToInvoice": "انوائس میں تبدیل کریں"
-    }
+      "convertToInvoice": "انوائس میں تبدیل کریں",
+      "copyLink": "نیا عوامی لنک کاپی کریں"
+    },
+    "toastSentLinkCopied": "کوٹیشن بھیج دی گئی۔ لنک کاپی ہو گیا۔",
+    "toastLinkRotated": "نیا لنک کاپی ہو گیا۔ پرانا لنک اب کام نہیں کرتا۔"
   },
   "investorDashboard": {
     "header": {

@@ -16897,7 +16897,11 @@
     "viewReportedJob": "通報された仕事を表示する",
     "viewReportedUser": "通報されたユーザーを表示する",
     "total": "合計",
-    "pageOf": "ページ {{page}}/{{total}}"
+    "pageOf": "ページ {{page}}/{{total}}",
+    "viewDetails": "詳細を表示",
+    "reviewedBy": "審査者",
+    "detailBack": "通報一覧に戻る",
+    "detailNotFound": "この通報はもう存在しません。"
   },
   "adminEnforcement": {
     "title": "執行措置",
@@ -25933,7 +25937,8 @@
       "approved": "承認済み",
       "declined": "辞退済み",
       "expired": "期限切れ",
-      "converted": "変換済み"
+      "converted": "変換済み",
+      "declinedInternally": "内部で却下"
     },
     "form": {
       "clientName": "顧客名",
@@ -25962,8 +25967,11 @@
       "edit": "編集",
       "send": "送信",
       "delete": "削除",
-      "convertToInvoice": "請求書に変換"
-    }
+      "convertToInvoice": "請求書に変換",
+      "copyLink": "新しい公開リンクをコピー"
+    },
+    "toastSentLinkCopied": "見積もりを送信しました。リンクをコピーしました。",
+    "toastLinkRotated": "新しいリンクをコピーしました。古いリンクは使えなくなりました。"
   },
   "investorDashboard": {
     "header": {

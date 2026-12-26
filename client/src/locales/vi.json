@@ -16897,7 +16897,11 @@
     "viewReportedJob": "Xem việc bị báo cáo",
     "viewReportedUser": "Xem người dùng bị báo cáo",
     "total": "tổng cộng",
-    "pageOf": "Trang {{page}} / {{total}}"
+    "pageOf": "Trang {{page}} / {{total}}",
+    "viewDetails": "Xem chi tiết",
+    "reviewedBy": "Được xem xét bởi",
+    "detailBack": "Quay lại báo cáo",
+    "detailNotFound": "Báo cáo này không còn tồn tại."
   },
   "adminEnforcement": {
     "title": "Hành động cưỡng chế",
@@ -25934,7 +25938,8 @@
       "approved": "Đã được phê duyệt",
       "declined": "Bị từ chối",
       "expired": "Đã hết hạn",
-      "converted": "Đã chuyển đổi"
+      "converted": "Đã chuyển đổi",
+      "declinedInternally": "Bị từ chối nội bộ"
     },
     "form": {
       "clientName": "Tên khách hàng",
@@ -25963,8 +25968,11 @@
       "edit": "Chỉnh sửa",
       "send": "Gửi",
       "delete": "Xóa",
-      "convertToInvoice": "Chuyển thành hóa đơn"
-    }
+      "convertToInvoice": "Chuyển thành hóa đơn",
+      "copyLink": "Sao chép liên kết công khai mới"
+    },
+    "toastSentLinkCopied": "Đã gửi báo giá. Đã sao chép liên kết.",
+    "toastLinkRotated": "Đã sao chép liên kết mới. Liên kết cũ không còn hoạt động."
   },
   "investorDashboard": {
     "header": {

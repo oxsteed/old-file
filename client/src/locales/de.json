@@ -16897,7 +16897,11 @@
     "viewReportedJob": "Gemeldeten Auftrag ansehen",
     "viewReportedUser": "Gemeldeten Benutzer ansehen",
     "total": "insgesamt",
-    "pageOf": "Seite {{page}} von {{total}}"
+    "pageOf": "Seite {{page}} von {{total}}",
+    "viewDetails": "Details anzeigen",
+    "reviewedBy": "Geprüft von",
+    "detailBack": "Zurück zu den Berichten",
+    "detailNotFound": "Dieser Bericht existiert nicht mehr."
   },
   "adminEnforcement": {
     "title": "Durchsetzungsmaßnahmen",
@@ -25933,7 +25937,8 @@
       "approved": "Genehmigt",
       "declined": "Abgelehnt",
       "expired": "Abgelaufen",
-      "converted": "Umgewandelt"
+      "converted": "Umgewandelt",
+      "declinedInternally": "Intern abgelehnt"
     },
     "form": {
       "clientName": "Kundenname",
@@ -25962,8 +25967,11 @@
       "edit": "Bearbeiten",
       "send": "Senden",
       "delete": "Löschen",
-      "convertToInvoice": "In Rechnung umwandeln"
-    }
+      "convertToInvoice": "In Rechnung umwandeln",
+      "copyLink": "Neuen öffentlichen Link kopieren"
+    },
+    "toastSentLinkCopied": "Angebot gesendet. Link kopiert.",
+    "toastLinkRotated": "Neuer Link kopiert. Der alte Link funktioniert nicht mehr."
   },
   "investorDashboard": {
     "header": {

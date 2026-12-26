@@ -16897,7 +16897,11 @@
     "viewReportedJob": "Bildirilen işi görüntüle",
     "viewReportedUser": "Bildirilen kullanıcıyı görüntüle",
     "total": "toplam",
-    "pageOf": "Sayfa {{page}} / {{total}}"
+    "pageOf": "Sayfa {{page}} / {{total}}",
+    "viewDetails": "Ayrıntıları görüntüle",
+    "reviewedBy": "İnceleyen",
+    "detailBack": "Raporlara geri dön",
+    "detailNotFound": "Bu rapor artık mevcut değil."
   },
   "adminEnforcement": {
     "title": "Yaptırım İşlemleri",
@@ -25934,7 +25938,8 @@
       "approved": "Onaylandı",
       "declined": "Reddedildi",
       "expired": "Süresi Doldu",
-      "converted": "Dönüştürüldü"
+      "converted": "Dönüştürüldü",
+      "declinedInternally": "Dahili olarak reddedildi"
     },
     "form": {
       "clientName": "Müşteri Adı",
@@ -25963,8 +25968,11 @@
       "edit": "Düzenle",
       "send": "Gönder",
       "delete": "Sil",
-      "convertToInvoice": "Faturaya Dönüştür"
-    }
+      "convertToInvoice": "Faturaya Dönüştür",
+      "copyLink": "Yeni bir herkese açık bağlantı kopyala"
+    },
+    "toastSentLinkCopied": "Teklif gönderildi. Bağlantı kopyalandı.",
+    "toastLinkRotated": "Yeni bağlantı kopyalandı. Eski bağlantı artık çalışmıyor."
   },
   "investorDashboard": {
     "header": {

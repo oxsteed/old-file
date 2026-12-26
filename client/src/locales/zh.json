@@ -16897,7 +16897,11 @@
     "viewReportedJob": "查看报告的作业",
     "viewReportedUser": "查看举报用户",
     "total": "总计",
-    "pageOf": "{{total}} 页 {{page}}"
+    "pageOf": "{{total}} 页 {{page}}",
+    "viewDetails": "查看详情",
+    "reviewedBy": "审核人",
+    "detailBack": "返回报告",
+    "detailNotFound": "此报告已不存在。"
   },
   "adminEnforcement": {
     "title": "执法行动",
@@ -25934,7 +25938,8 @@
       "approved": "得到正式认可的",
       "declined": "拒绝",
       "expired": "已到期",
-      "converted": "已转换"
+      "converted": "已转换",
+      "declinedInternally": "内部已拒绝"
     },
     "form": {
       "clientName": "客户名称",
@@ -25963,8 +25968,11 @@
       "edit": "编辑",
       "send": "发送",
       "delete": "删除",
-      "convertToInvoice": "转换为发票"
-    }
+      "convertToInvoice": "转换为发票",
+      "copyLink": "复制新的公开链接"
+    },
+    "toastSentLinkCopied": "报价已发送。链接已复制。",
+    "toastLinkRotated": "新链接已复制。旧链接已失效。"
   },
   "investorDashboard": {
     "header": {

@@ -16897,7 +16897,11 @@
     "viewReportedJob": "রিপোর্টকৃত কাজ দেখুন",
     "viewReportedUser": "রিপোর্টকৃত ব্যবহারকারী দেখুন",
     "total": "মোট",
-    "pageOf": "পৃষ্ঠা {{page}} / {{total}}"
+    "pageOf": "পৃষ্ঠা {{page}} / {{total}}",
+    "viewDetails": "বিবরণ দেখুন",
+    "reviewedBy": "পর্যালোচনা করেছেন",
+    "detailBack": "প্রতিবেদনে ফিরে যান",
+    "detailNotFound": "এই প্রতিবেদনটি আর নেই।"
   },
   "adminEnforcement": {
     "title": "প্রয়োগকারী পদক্ষেপ",
@@ -25934,7 +25938,8 @@
       "approved": "অনুমোদিত",
       "declined": "প্রত্যাখ্যাত",
       "expired": "মেয়াদোত্তীর্ণ",
-      "converted": "রূপান্তরিত"
+      "converted": "রূপান্তরিত",
+      "declinedInternally": "অভ্যন্তরীণভাবে প্রত্যাখ্যাত"
     },
     "form": {
       "clientName": "গ্রাহকের নাম",
@@ -25963,8 +25968,11 @@
       "edit": "সম্পাদনা করুন",
       "send": "পাঠান",
       "delete": "মুছুন",
-      "convertToInvoice": "চালানে রূপান্তর করুন"
-    }
+      "convertToInvoice": "চালানে রূপান্তর করুন",
+      "copyLink": "নতুন পাবলিক লিংক কপি করুন"
+    },
+    "toastSentLinkCopied": "কোটেশন পাঠানো হয়েছে। লিংক কপি করা হয়েছে।",
+    "toastLinkRotated": "নতুন লিংক কপি করা হয়েছে। পুরোনো লিংকটি আর কাজ করবে না।"
   },
   "investorDashboard": {
     "header": {

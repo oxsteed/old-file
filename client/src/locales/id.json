@@ -16897,7 +16897,11 @@
     "viewReportedJob": "Lihat pekerjaan yang dilaporkan",
     "viewReportedUser": "Lihat pengguna yang dilaporkan",
     "total": "total",
-    "pageOf": "Halaman {{page}} dari {{total}}"
+    "pageOf": "Halaman {{page}} dari {{total}}",
+    "viewDetails": "Lihat detail",
+    "reviewedBy": "Ditinjau oleh",
+    "detailBack": "Kembali ke laporan",
+    "detailNotFound": "Laporan ini sudah tidak ada lagi."
   },
   "adminEnforcement": {
     "title": "Tindakan Penegakan",
@@ -25934,7 +25938,8 @@
       "approved": "Disetujui",
       "declined": "Ditolak",
       "expired": "Kedaluwarsa",
-      "converted": "Dikonversi"
+      "converted": "Dikonversi",
+      "declinedInternally": "Ditolak secara internal"
     },
     "form": {
       "clientName": "Nama Klien",
@@ -25963,8 +25968,11 @@
       "edit": "Ubah",
       "send": "Kirim",
       "delete": "Hapus",
-      "convertToInvoice": "Konversi ke Faktur"
-    }
+      "convertToInvoice": "Konversi ke Faktur",
+      "copyLink": "Salin tautan publik baru"
+    },
+    "toastSentLinkCopied": "Penawaran terkirim. Tautan disalin.",
+    "toastLinkRotated": "Tautan baru disalin. Tautan lama tidak lagi berfungsi."
   },
   "investorDashboard": {
     "header": {

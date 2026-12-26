@@ -16897,7 +16897,11 @@
     "viewReportedJob": "Ver trabalho denunciado",
     "viewReportedUser": "Ver usuário denunciado",
     "total": "total",
-    "pageOf": "Página {{page}} de {{total}}"
+    "pageOf": "Página {{page}} de {{total}}",
+    "viewDetails": "Ver detalhes",
+    "reviewedBy": "Revisado por",
+    "detailBack": "Voltar aos relatórios",
+    "detailNotFound": "Este relatório não existe mais."
   },
   "adminEnforcement": {
     "title": "Ações de fiscalização",
@@ -25934,7 +25938,8 @@
       "approved": "Aprovado",
       "declined": "Recusado",
       "expired": "Expirado",
-      "converted": "Convertido"
+      "converted": "Convertido",
+      "declinedInternally": "Recusado internamente"
     },
     "form": {
       "clientName": "Nome do cliente",
@@ -25963,8 +25968,11 @@
       "edit": "Editar",
       "send": "Enviar",
       "delete": "Excluir",
-      "convertToInvoice": "Converter em fatura"
-    }
+      "convertToInvoice": "Converter em fatura",
+      "copyLink": "Copiar um novo link público"
+    },
+    "toastSentLinkCopied": "Orçamento enviado. Link copiado.",
+    "toastLinkRotated": "Novo link copiado. O link antigo não funciona mais."
   },
   "investorDashboard": {
     "header": {

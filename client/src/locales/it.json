@@ -16897,7 +16897,11 @@
     "viewReportedJob": "Vedi il lavoro segnalato",
     "viewReportedUser": "Vedi l'utente segnalato",
     "total": "totale",
-    "pageOf": "Pagina {{page}} di {{total}}"
+    "pageOf": "Pagina {{page}} di {{total}}",
+    "viewDetails": "Visualizza i dettagli",
+    "reviewedBy": "Esaminata da",
+    "detailBack": "Torna alle segnalazioni",
+    "detailNotFound": "Questa segnalazione non esiste più."
   },
   "adminEnforcement": {
     "title": "Azioni di enforcement",
@@ -25934,7 +25938,8 @@
       "approved": "Approvato",
       "declined": "Rifiutato",
       "expired": "Scaduto",
-      "converted": "Convertito"
+      "converted": "Convertito",
+      "declinedInternally": "Rifiutato internamente"
     },
     "form": {
       "clientName": "Nome del cliente",
@@ -25963,8 +25968,11 @@
       "edit": "Modifica",
       "send": "Invia",
       "delete": "Elimini",
-      "convertToInvoice": "Converta in fattura"
-    }
+      "convertToInvoice": "Converta in fattura",
+      "copyLink": "Copia un nuovo link pubblico"
+    },
+    "toastSentLinkCopied": "Preventivo inviato. Link copiato.",
+    "toastLinkRotated": "Nuovo link copiato. Il vecchio link non funziona più."
   },
   "investorDashboard": {
     "header": {

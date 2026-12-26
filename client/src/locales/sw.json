@@ -16759,7 +16759,11 @@
     "total": "jumla",
     "pageOf": "Ukurasa wa {{page}} wa {{total}}",
     "detailLoadFailed": "Imeshindwa kupakia ripoti kamili. Inaonyesha data ya orodha.",
-    "detailLoading": "Inapakia maelezo ya ripoti…"
+    "detailLoading": "Inapakia maelezo ya ripoti…",
+    "viewDetails": "Tazama maelezo",
+    "reviewedBy": "Imekaguliwa na",
+    "detailBack": "Rudi kwa ripoti",
+    "detailNotFound": "Ripoti hii haipo tena."
   },
   "adminEnforcement": {
     "title": "Hatua za Utekelezaji",
@@ -25795,7 +25799,8 @@
       "approved": "Imeidhinishwa",
       "declined": "Imekataliwa",
       "expired": "Muda wake umeisha",
-      "converted": "Imegeuzwa"
+      "converted": "Imegeuzwa",
+      "declinedInternally": "Imekataliwa ndani"
     },
     "form": {
       "clientName": "Jina la Mteja",
@@ -25824,8 +25829,11 @@
       "edit": "Hariri",
       "send": "Tuma",
       "delete": "Futa",
-      "convertToInvoice": "Badilisha kuwa ankara"
-    }
+      "convertToInvoice": "Badilisha kuwa ankara",
+      "copyLink": "Nakili kiungo kipya cha umma"
+    },
+    "toastSentLinkCopied": "Nukuu imetumwa. Kiungo kimenakiliwa.",
+    "toastLinkRotated": "Kiungo kipya kimenakiliwa. Kiungo cha zamani hakifanyi kazi tena."
   },
   "investorDashboard": {
     "header": {

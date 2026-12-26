@@ -16897,7 +16897,11 @@
     "viewReportedJob": "रिपोर्ट किया गया कार्य देखें",
     "viewReportedUser": "रिपोर्ट किया गया उपयोगकर्ता देखें",
     "total": "कुल",
-    "pageOf": "पृष्ठ {{page}} का {{total}}"
+    "pageOf": "पृष्ठ {{page}} का {{total}}",
+    "viewDetails": "विवरण देखें",
+    "reviewedBy": "द्वारा समीक्षा की गई",
+    "detailBack": "रिपोर्ट पर वापस जाएं",
+    "detailNotFound": "यह रिपोर्ट अब मौजूद नहीं है।"
   },
   "adminEnforcement": {
     "title": "प्रवर्तन क्रियाएँ",
@@ -25934,7 +25938,8 @@
       "approved": "स्वीकृत",
       "declined": "अस्वीकृत",
       "expired": "समाप्त",
-      "converted": "परिवर्तित"
+      "converted": "परिवर्तित",
+      "declinedInternally": "आंतरिक रूप से अस्वीकृत"
     },
     "form": {
       "clientName": "ग्राहक का नाम",
@@ -25963,8 +25968,11 @@
       "edit": "संपादित करें",
       "send": "भेजें",
       "delete": "हटाएं",
-      "convertToInvoice": "चालान में बदलें"
-    }
+      "convertToInvoice": "चालान में बदलें",
+      "copyLink": "नया सार्वजनिक लिंक कॉपी करें"
+    },
+    "toastSentLinkCopied": "कोटेशन भेज दिया गया। लिंक कॉपी हो गया।",
+    "toastLinkRotated": "नया लिंक कॉपी हो गया। पुराना लिंक अब काम नहीं करता।"
   },
   "investorDashboard": {
     "header": {

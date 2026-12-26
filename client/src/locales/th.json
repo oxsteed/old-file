@@ -16897,7 +16897,11 @@
     "viewReportedJob": "ดูงานที่ถูกรายงาน",
     "viewReportedUser": "ดูผู้ใช้ที่ถูกรายงาน",
     "total": "ทั้งหมด",
-    "pageOf": "หน้า {{page}} จาก {{total}}"
+    "pageOf": "หน้า {{page}} จาก {{total}}",
+    "viewDetails": "ดูรายละเอียด",
+    "reviewedBy": "ตรวจสอบโดย",
+    "detailBack": "กลับไปยังรายงาน",
+    "detailNotFound": "รายงานนี้ไม่มีอยู่อีกต่อไป"
   },
   "adminEnforcement": {
     "title": "มาตรการบังคับใช้",
@@ -25934,7 +25938,8 @@
       "approved": "อนุมัติแล้ว",
       "declined": "ปฏิเสธแล้ว",
       "expired": "หมดอายุ",
-      "converted": "แปลงแล้ว"
+      "converted": "แปลงแล้ว",
+      "declinedInternally": "ปฏิเสธภายใน"
     },
     "form": {
       "clientName": "ชื่อลูกค้า",
@@ -25963,8 +25968,11 @@
       "edit": "แก้ไข",
       "send": "ส่ง",
       "delete": "ลบ",
-      "convertToInvoice": "แปลงเป็นใบแจ้งหนี้"
-    }
+      "convertToInvoice": "แปลงเป็นใบแจ้งหนี้",
+      "copyLink": "คัดลอกลิงก์สาธารณะใหม่"
+    },
+    "toastSentLinkCopied": "ส่งใบเสนอราคาแล้ว คัดลอกลิงก์แล้ว",
+    "toastLinkRotated": "คัดลอกลิงก์ใหม่แล้ว ลิงก์เก่าใช้ไม่ได้อีกต่อไป"
   },
   "investorDashboard": {
     "header": {

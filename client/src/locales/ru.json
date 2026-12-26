@@ -16897,7 +16897,11 @@
     "viewReportedJob": "Смотреть работу, на которую жалуются",
     "viewReportedUser": "Смотреть пользователя, на которого жалуются",
     "total": "всего",
-    "pageOf": "Страница {{page}} из {{total}}"
+    "pageOf": "Страница {{page}} из {{total}}",
+    "viewDetails": "Подробнее",
+    "reviewedBy": "Проверил",
+    "detailBack": "Назад к жалобам",
+    "detailNotFound": "Этот отчёт больше не существует."
   },
   "adminEnforcement": {
     "title": "Меры принуждения",
@@ -25933,7 +25937,8 @@
       "approved": "Утверждено",
       "declined": "Отклонено",
       "expired": "Срок действия истек",
-      "converted": "Преобразовано"
+      "converted": "Преобразовано",
+      "declinedInternally": "Отклонено внутри компании"
     },
     "form": {
       "clientName": "Имя клиента",
@@ -25962,8 +25967,11 @@
       "edit": "Редактировать",
       "send": "Отправить",
       "delete": "Удалить",
-      "convertToInvoice": "Преобразовать в счет-фактуру"
-    }
+      "convertToInvoice": "Преобразовать в счет-фактуру",
+      "copyLink": "Скопировать новую публичную ссылку"
+    },
+    "toastSentLinkCopied": "Цитата отправлена. Ссылка скопирована.",
+    "toastLinkRotated": "Новая ссылка скопирована. Старая ссылка больше не работает."
   },
   "investorDashboard": {
     "header": {

@@ -16897,7 +16897,11 @@
     "viewReportedJob": "보고된 채용정보 보기",
     "viewReportedUser": "신고된 사용자 보기",
     "total": "합계",
-    "pageOf": "{{total}}의 페이지 {{page}}"
+    "pageOf": "{{total}}의 페이지 {{page}}",
+    "viewDetails": "자세히 보기",
+    "reviewedBy": "검토자",
+    "detailBack": "보고서로 돌아가기",
+    "detailNotFound": "이 보고서는 더 이상 존재하지 않습니다."
   },
   "adminEnforcement": {
     "title": "집행 조치",
@@ -25934,7 +25938,8 @@
       "approved": "승인됨",
       "declined": "거절됨",
       "expired": "만료됨",
-      "converted": "변환됨"
+      "converted": "변환됨",
+      "declinedInternally": "내부적으로 거절됨"
     },
     "form": {
       "clientName": "클라이언트 이름",
@@ -25963,8 +25968,11 @@
       "edit": "편집하다",
       "send": "보내다",
       "delete": "삭제",
-      "convertToInvoice": "송장으로 변환"
-    }
+      "convertToInvoice": "송장으로 변환",
+      "copyLink": "새 공개 링크 복사"
+    },
+    "toastSentLinkCopied": "견적을 보냈습니다. 링크가 복사되었습니다.",
+    "toastLinkRotated": "새 링크가 복사되었습니다. 이전 링크는 더 이상 사용할 수 없습니다."
   },
   "investorDashboard": {
     "header": {
