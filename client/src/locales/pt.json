@@ -39233,7 +39233,13 @@
       "resolution": "Resolução"
     },
     "failedTitle": "Falha ao carregar dados de SLA",
-    "failedMessage": "Não foi possível carregar os dados do SLA."
+    "failedMessage": "Não foi possível carregar os dados do SLA.",
+    "governedWindow": "Últimos 30 dias: {{met}} de {{eligible}} primeiras respostas dentro do prazo (métrica governada)",
+    "legacyAllTime": "Definição anterior (todo o período): {{value}}",
+    "viewEvidence": "Ver conversas subjacentes",
+    "last30Days": "Últimos 30 dias (violações da primeira resposta)",
+    "legacyViolations_one": "Definição anterior (todo o período): {{count}} violação",
+    "legacyViolations_other": "Definição anterior (todo o período): {{count}} violações"
   },
   "adminJobs": {
     "title": "Trabalhos",
@@ -51647,7 +51653,8 @@
       "submitted": "Sua solicitação foi enviada.",
       "title": "Solicitar acesso de investidor",
       "withdraw": "Retirar solicitação",
-      "withdrawn": "Sua solicitação foi retirada."
+      "withdrawn": "Sua solicitação foi retirada.",
+      "reapply": "Iniciar uma nova solicitação"
     },
     "commit": {
       "amount": {
@@ -51729,7 +51736,12 @@
       "structure": {
         "revenueShare": "Participação na receita"
       },
-      "yes": "Sim"
+      "yes": "Sim",
+      "draftOutcomeUnknown": "Não foi possível confirmar o resultado do rascunho. Verifique suas captações antes de tentar criá-lo novamente.",
+      "agreementReapply": "Uma solicitação aprovada não pode aceitar um novo acordo aqui. Se você não tiver nenhum compromisso ativo, pode retirá-la e iniciar uma nova solicitação.",
+      "agreementRead": "Li o acordo vigente mostrado acima.",
+      "agreementUnavailable": "O acordo atual não pode ser revisado ou verificado aqui. O aceite e as ações de investimento que o exigem ficam indisponíveis até que o acordo vigente esteja acessível.",
+      "sectionLoadFailed": "Não foi possível carregar estas informações. Tente novamente antes de continuar."
     },
     "detail": {
       "actions": {

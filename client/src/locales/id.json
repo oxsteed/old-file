@@ -39233,7 +39233,13 @@
       "resolution": "Penyelesaian"
     },
     "failedTitle": "Gagal memuat data SLA",
-    "failedMessage": "Data SLA tidak dapat dimuat."
+    "failedMessage": "Data SLA tidak dapat dimuat.",
+    "governedWindow": "30 hari terakhir: {{met}} dari {{eligible}} respons pertama tepat waktu (metrik yang diatur)",
+    "legacyAllTime": "Definisi sebelumnya (sepanjang waktu): {{value}}",
+    "viewEvidence": "Lihat percakapan yang mendasari",
+    "last30Days": "30 hari terakhir (pelanggaran respons pertama)",
+    "legacyViolations_one": "Definisi sebelumnya (sepanjang waktu): {{count}} pelanggaran",
+    "legacyViolations_other": "Definisi sebelumnya (sepanjang waktu): {{count}} pelanggaran"
   },
   "adminJobs": {
     "title": "Pekerjaan",
@@ -51740,7 +51746,8 @@
       "submitted": "Permohonan Anda telah diajukan.",
       "title": "Minta akses investor",
       "withdraw": "Tarik permohonan",
-      "withdrawn": "Permohonan Anda telah ditarik."
+      "withdrawn": "Permohonan Anda telah ditarik.",
+      "reapply": "Mulai permohonan baru"
     },
     "commit": {
       "amount": {
@@ -51822,7 +51829,12 @@
       "structure": {
         "revenueShare": "Bagi hasil pendapatan"
       },
-      "yes": "Ya"
+      "yes": "Ya",
+      "draftOutcomeUnknown": "Hasil draf tidak dapat dikonfirmasi. Periksa penggalangan dana Anda sebelum mencoba membuatnya lagi.",
+      "agreementReapply": "Permohonan yang telah disetujui tidak dapat menerima perjanjian baru di sini. Jika Anda tidak memiliki komitmen aktif, Anda dapat menariknya dan memulai permohonan baru.",
+      "agreementRead": "Saya telah membaca perjanjian yang berlaku yang ditampilkan di atas.",
+      "agreementUnavailable": "Perjanjian saat ini tidak dapat ditinjau atau diverifikasi di sini. Tindakan penerimaan dan investasi yang memerlukannya tidak tersedia sampai perjanjian yang berlaku dapat diakses.",
+      "sectionLoadFailed": "Informasi ini tidak dapat dimuat. Coba lagi sebelum melanjutkan."
     },
     "detail": {
       "actions": {

@@ -39094,7 +39094,13 @@
       "resolution": "Usuluhishi"
     },
     "failedTitle": "Imeshindwa kupakia data ya SLA",
-    "failedMessage": "Haikuweza kupakia data ya SLA."
+    "failedMessage": "Haikuweza kupakia data ya SLA.",
+    "governedWindow": "Siku 30 zilizopita: majibu ya kwanza {{met}} kati ya {{eligible}} yalikuwa kwa wakati (kipimo kinachosimamiwa)",
+    "legacyAllTime": "Ufafanuzi wa awali (wakati wote): {{value}}",
+    "viewEvidence": "Tazama mazungumzo ya msingi",
+    "last30Days": "Siku 30 zilizopita (ukiukaji wa majibu ya kwanza)",
+    "legacyViolations_one": "Ufafanuzi wa awali (wakati wote): ukiukaji {{count}}",
+    "legacyViolations_other": "Ufafanuzi wa awali (wakati wote): ukiukaji {{count}}"
   },
   "adminJobs": {
     "title": "Kazi",
@@ -51646,7 +51652,8 @@
       "submitted": "Ombi lako limewasilishwa.",
       "title": "Omba ufikiaji wa mwekezaji",
       "withdraw": "Ondoa ombi",
-      "withdrawn": "Ombi lako limeondolewa."
+      "withdrawn": "Ombi lako limeondolewa.",
+      "reapply": "Anza maombi mapya"
     },
     "commit": {
       "amount": {
@@ -51728,7 +51735,12 @@
       "structure": {
         "revenueShare": "Mgawo wa mapato"
       },
-      "yes": "Ndiyo"
+      "yes": "Ndiyo",
+      "draftOutcomeUnknown": "Matokeo ya rasimu hayakuweza kuthibitishwa. Pitia kampeni zako za kukusanya fedha kabla ya kujaribu kuunda tena.",
+      "agreementReapply": "Maombi yaliyoidhinishwa hayawezi kukubali mkataba mpya hapa. Ikiwa huna ahadi hai, unaweza kuyaondoa na kuanza maombi mapya.",
+      "agreementRead": "Nimesoma mkataba unaotawala ulioonyeshwa hapo juu.",
+      "agreementUnavailable": "Mkataba wa sasa hauwezi kupitiwa au kuthibitishwa hapa. Vitendo vya kukubali na kuwekeza vinavyouhitaji havipatikani hadi mkataba unaotawala upatikane.",
+      "sectionLoadFailed": "Taarifa hii haikuweza kupakiwa. Jaribu tena kabla ya kuendelea."
     },
     "detail": {
       "actions": {

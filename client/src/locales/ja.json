@@ -39232,7 +39232,13 @@
       "resolution": "解決"
     },
     "failedTitle": "SLAデータの読み込みに失敗しました",
-    "failedMessage": "SLAデータを読み込めませんでした。"
+    "failedMessage": "SLAデータを読み込めませんでした。",
+    "governedWindow": "過去30日間：対象 {{eligible}} 件中 {{met}} 件の初回応答が期限内（管理指標）",
+    "legacyAllTime": "従来の定義（全期間）：{{value}}",
+    "viewEvidence": "根拠となる会話を表示",
+    "last30Days": "過去30日間（初回応答の違反）",
+    "legacyViolations_one": "従来の定義（全期間）：違反 {{count}} 件",
+    "legacyViolations_other": "従来の定義（全期間）：違反 {{count}} 件"
   },
   "adminJobs": {
     "title": "仕事",
@@ -51646,7 +51652,8 @@
       "submitted": "申請が提出されました。",
       "title": "投資家アクセスをリクエスト",
       "withdraw": "申請を取り下げる",
-      "withdrawn": "申請が取り下げられました。"
+      "withdrawn": "申請が取り下げられました。",
+      "reapply": "新しい申請を開始"
     },
     "commit": {
       "amount": {
@@ -51728,7 +51735,12 @@
       "structure": {
         "revenueShare": "収益分配"
       },
-      "yes": "はい"
+      "yes": "はい",
+      "draftOutcomeUnknown": "下書きの結果を確認できませんでした。再度作成する前に、ご自身の資金調達をご確認ください。",
+      "agreementReapply": "承認済みの申請では、ここで新しい契約を受け入れることはできません。有効なコミットメントがない場合は、申請を取り下げて新しい申請を開始できます。",
+      "agreementRead": "上記の正式な契約書を読みました。",
+      "agreementUnavailable": "現在の契約はここで確認または検証できません。正式な契約にアクセスできるようになるまで、それを必要とする承諾および投資アクションは利用できません。",
+      "sectionLoadFailed": "この情報を読み込めませんでした。続行する前に、もう一度お試しください。"
     },
     "detail": {
       "actions": {

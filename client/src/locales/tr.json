@@ -39233,7 +39233,13 @@
       "resolution": "Çözüm"
     },
     "failedTitle": "SLA verileri yüklenemedi",
-    "failedMessage": "SLA verileri yüklenemedi."
+    "failedMessage": "SLA verileri yüklenemedi.",
+    "governedWindow": "Son 30 gün: {{eligible}} ilk yanıttan {{met}} tanesi zamanında (yönetilen ölçüt)",
+    "legacyAllTime": "Önceki tanım (tüm zamanlar): {{value}}",
+    "viewEvidence": "Dayanak konuşmaları görüntüle",
+    "last30Days": "Son 30 gün (ilk yanıt ihlalleri)",
+    "legacyViolations_one": "Önceki tanım (tüm zamanlar): {{count}} ihlal",
+    "legacyViolations_other": "Önceki tanım (tüm zamanlar): {{count}} ihlal"
   },
   "adminJobs": {
     "title": "İşler",
@@ -51740,7 +51746,8 @@
       "submitted": "Başvurunuz gönderildi.",
       "title": "Yatırımcı erişimi iste",
       "withdraw": "Başvuruyu geri çek",
-      "withdrawn": "Başvurunuz geri çekildi."
+      "withdrawn": "Başvurunuz geri çekildi.",
+      "reapply": "Yeni bir başvuru başlatın"
     },
     "commit": {
       "amount": {
@@ -51822,7 +51829,12 @@
       "structure": {
         "revenueShare": "Gelir paylaşımı"
       },
-      "yes": "Evet"
+      "yes": "Evet",
+      "draftOutcomeUnknown": "Taslak sonucu doğrulanamadı. Yeniden oluşturmayı denemeden önce sermaye toplamalarınızı kontrol edin.",
+      "agreementReapply": "Onaylanmış bir başvuru burada yeni bir sözleşme kabul edemez. Aktif bir taahhüdünüz yoksa başvuruyu geri çekip yeni bir başvuru başlatabilirsiniz.",
+      "agreementRead": "Yukarıda gösterilen bağlayıcı sözleşmeyi okudum.",
+      "agreementUnavailable": "Geçerli sözleşme burada incelenemez veya doğrulanamaz. Bağlayıcı sözleşmeye erişilene kadar, onu gerektiren kabul ve yatırım işlemleri kullanılamaz.",
+      "sectionLoadFailed": "Bu bilgiler yüklenemedi. Devam etmeden önce tekrar deneyin."
     },
     "detail": {
       "actions": {

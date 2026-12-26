@@ -39233,7 +39233,13 @@
       "resolution": "Risoluzione"
     },
     "failedTitle": "Caricamento dati SLA non riuscito",
-    "failedMessage": "Impossibile caricare i dati SLA."
+    "failedMessage": "Impossibile caricare i dati SLA.",
+    "governedWindow": "Ultimi 30 giorni: {{met}} di {{eligible}} prime risposte entro i tempi (metrica ufficiale)",
+    "legacyAllTime": "Definizione precedente (intero periodo): {{value}}",
+    "viewEvidence": "Visualizza le conversazioni sottostanti",
+    "last30Days": "Ultimi 30 giorni (violazioni della prima risposta)",
+    "legacyViolations_one": "Definizione precedente (intero periodo): {{count}} violazione",
+    "legacyViolations_other": "Definizione precedente (intero periodo): {{count}} violazioni"
   },
   "adminJobs": {
     "title": "Lavori",
@@ -51647,7 +51653,8 @@
       "submitted": "La tua richiesta è stata inviata.",
       "title": "Richiedi l'accesso come investitore",
       "withdraw": "Ritira richiesta",
-      "withdrawn": "La tua richiesta è stata ritirata."
+      "withdrawn": "La tua richiesta è stata ritirata.",
+      "reapply": "Avvia una nuova richiesta"
     },
     "commit": {
       "amount": {
@@ -51729,7 +51736,12 @@
       "structure": {
         "revenueShare": "Revenue share"
       },
-      "yes": "Sì"
+      "yes": "Sì",
+      "draftOutcomeUnknown": "Non è stato possibile confermare l'esito della bozza. Controlla le tue raccolte prima di provare a crearla di nuovo.",
+      "agreementReapply": "Una richiesta approvata non può accettare un nuovo accordo qui. Se non hai un impegno attivo, puoi ritirarla e avviare una nuova richiesta.",
+      "agreementRead": "Ho letto l'accordo vincolante mostrato sopra.",
+      "agreementUnavailable": "L'accordo corrente non può essere esaminato o verificato qui. L'accettazione e le azioni di investimento che lo richiedono non sono disponibili finché l'accordo vincolante non è accessibile.",
+      "sectionLoadFailed": "Non è stato possibile caricare queste informazioni. Riprova prima di continuare."
     },
     "detail": {
       "actions": {

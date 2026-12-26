@@ -39233,7 +39233,13 @@
       "resolution": "Giải quyết"
     },
     "failedTitle": "Không tải được dữ liệu SLA",
-    "failedMessage": "Không thể tải dữ liệu SLA."
+    "failedMessage": "Không thể tải dữ liệu SLA.",
+    "governedWindow": "30 ngày qua: {{met}} trong số {{eligible}} phản hồi đầu tiên đúng hạn (chỉ số được quản trị)",
+    "legacyAllTime": "Định nghĩa trước (toàn thời gian): {{value}}",
+    "viewEvidence": "Xem các cuộc trò chuyện liên quan",
+    "last30Days": "30 ngày qua (vi phạm phản hồi đầu tiên)",
+    "legacyViolations_one": "Định nghĩa trước (toàn thời gian): {{count}} vi phạm",
+    "legacyViolations_other": "Định nghĩa trước (toàn thời gian): {{count}} vi phạm"
   },
   "adminJobs": {
     "title": "Việc làm",
@@ -51647,7 +51653,8 @@
       "submitted": "Đơn đăng ký của bạn đã được gửi.",
       "title": "Yêu cầu quyền truy cập nhà đầu tư",
       "withdraw": "Rút đơn đăng ký",
-      "withdrawn": "Đơn đăng ký của bạn đã được rút."
+      "withdrawn": "Đơn đăng ký của bạn đã được rút.",
+      "reapply": "Bắt đầu đơn đăng ký mới"
     },
     "commit": {
       "amount": {
@@ -51729,7 +51736,12 @@
       "structure": {
         "revenueShare": "Chia sẻ doanh thu"
       },
-      "yes": "Có"
+      "yes": "Có",
+      "draftOutcomeUnknown": "Không thể xác nhận kết quả của bản nháp. Hãy kiểm tra các đợt huy động của bạn trước khi thử tạo lại.",
+      "agreementReapply": "Đơn đăng ký đã được phê duyệt không thể chấp nhận thỏa thuận mới tại đây. Nếu bạn không có cam kết đang hoạt động, bạn có thể rút đơn và bắt đầu đơn đăng ký mới.",
+      "agreementRead": "Tôi đã đọc thỏa thuận điều chỉnh được hiển thị ở trên.",
+      "agreementUnavailable": "Thỏa thuận hiện tại không thể được xem xét hoặc xác minh tại đây. Các thao tác chấp nhận và đầu tư yêu cầu thỏa thuận này sẽ không khả dụng cho đến khi có thể truy cập thỏa thuận điều chỉnh.",
+      "sectionLoadFailed": "Không thể tải thông tin này. Hãy thử lại trước khi tiếp tục."
     },
     "detail": {
       "actions": {

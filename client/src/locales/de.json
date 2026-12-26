@@ -39232,7 +39232,13 @@
       "resolution": "Lösung"
     },
     "failedTitle": "SLA-Daten konnten nicht geladen werden",
-    "failedMessage": "SLA-Daten konnten nicht geladen werden."
+    "failedMessage": "SLA-Daten konnten nicht geladen werden.",
+    "governedWindow": "Letzte 30 Tage: {{met}} von {{eligible}} Erstantworten pünktlich (verbindliche Kennzahl)",
+    "legacyAllTime": "Frühere Definition (gesamter Zeitraum): {{value}}",
+    "viewEvidence": "Zugrunde liegende Konversationen ansehen",
+    "last30Days": "Letzte 30 Tage (Verstöße bei der Erstantwort)",
+    "legacyViolations_one": "Frühere Definition (gesamter Zeitraum): {{count}} Verstoß",
+    "legacyViolations_other": "Frühere Definition (gesamter Zeitraum): {{count}} Verstöße"
   },
   "adminJobs": {
     "title": "Aufträge",
@@ -51739,7 +51745,8 @@
       "submitted": "Ihr Antrag wurde eingereicht.",
       "title": "Investorenzugang beantragen",
       "withdraw": "Antrag zurückziehen",
-      "withdrawn": "Ihr Antrag wurde zurückgezogen."
+      "withdrawn": "Ihr Antrag wurde zurückgezogen.",
+      "reapply": "Neuen Antrag starten"
     },
     "commit": {
       "amount": {
@@ -51821,7 +51828,12 @@
       "structure": {
         "revenueShare": "Umsatzbeteiligung"
       },
-      "yes": "Ja"
+      "yes": "Ja",
+      "draftOutcomeUnknown": "Das Ergebnis des Entwurfs konnte nicht bestätigt werden. Prüfen Sie Ihre Kapitalbeschaffungen, bevor Sie versuchen, ihn erneut zu erstellen.",
+      "agreementReapply": "Ein genehmigter Antrag kann hier keine neue Vereinbarung annehmen. Wenn Sie keine aktive Zusage haben, können Sie ihn zurückziehen und einen neuen Antrag starten.",
+      "agreementRead": "Ich habe die oben gezeigte maßgebliche Vereinbarung gelesen.",
+      "agreementUnavailable": "Die aktuelle Vereinbarung kann hier nicht geprüft oder verifiziert werden. Annahme- und Investitionsaktionen, die sie erfordern, sind nicht verfügbar, bis die maßgebliche Vereinbarung zugänglich ist.",
+      "sectionLoadFailed": "Diese Informationen konnten nicht geladen werden. Versuchen Sie es erneut, bevor Sie fortfahren."
     },
     "detail": {
       "actions": {

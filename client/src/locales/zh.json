@@ -39233,7 +39233,13 @@
       "resolution": "分辨率"
     },
     "failedTitle": "加载数据失败",
-    "failedMessage": "无法加载SLA数据。"
+    "failedMessage": "无法加载SLA数据。",
+    "governedWindow": "过去30天：{{eligible}} 次首次响应中有 {{met}} 次按时完成（受治理指标）",
+    "legacyAllTime": "旧定义（全部时间）：{{value}}",
+    "viewEvidence": "查看相关对话",
+    "last30Days": "过去30天（首次响应未达标）",
+    "legacyViolations_one": "旧定义（全部时间）：{{count}} 次未达标",
+    "legacyViolations_other": "旧定义（全部时间）：{{count}} 次未达标"
   },
   "adminJobs": {
     "title": "工作",
@@ -51647,7 +51653,8 @@
       "submitted": "您的申请已提交。",
       "title": "申请投资者访问权限",
       "withdraw": "撤回申请",
-      "withdrawn": "您的申请已撤回。"
+      "withdrawn": "您的申请已撤回。",
+      "reapply": "开始新的申请"
     },
     "commit": {
       "amount": {
@@ -51729,7 +51736,12 @@
       "structure": {
         "revenueShare": "收入分成"
       },
-      "yes": "是"
+      "yes": "是",
+      "draftOutcomeUnknown": "无法确认草稿的结果。在再次尝试创建之前，请先检查您的融资项目。",
+      "agreementReapply": "已获批准的申请无法在此处接受新协议。如果您没有有效的承诺，可以撤回该申请并开始新的申请。",
+      "agreementRead": "我已阅读上方所示的管辖协议。",
+      "agreementUnavailable": "当前协议无法在此处查看或验证。在管辖协议可供访问之前，需要该协议的接受和投资操作将不可用。",
+      "sectionLoadFailed": "无法加载此信息。请重试后再继续。"
     },
     "detail": {
       "actions": {
