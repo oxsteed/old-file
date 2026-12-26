@@ -86,6 +86,8 @@ function serializeSupplierOrder(row) {
     // whole order's totals leak another program's revenue when a cart
     // mixes programs (D-833). Only the program's own share is exposed.
     program_total_cents: Number(row.program_total_cents || 0),
+    // The order stores the actual charged currency; legacy null stays unknown.
+    currency_code: row.currency_code ?? null,
     status: row.status,
     payment_method: row.payment_method || null,
     item_count: Number(row.item_count || 0),
@@ -274,6 +276,9 @@ async function getSupplierOrderDetail(pool, program, orderId) {
       status: line.status || 'pending',
       unit_price_cents: Number(line.unit_price_cents || 0),
       total_price_cents: Number(line.total_price_cents || 0),
+      // Item prices are stored on the same parent order, in its single
+      // order currency. No independent line currency exists in the schema.
+      currency_code: order.currency_code,
     })),
     commissions: commissions.map((c) => ({
       id: String(c.id),
