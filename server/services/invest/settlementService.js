@@ -194,6 +194,12 @@ async function createCommitment(input, dbPool = pool) {
     if (String(application.agreement_version_id) !== String(agreementVersionId)) {
       fail('The application accepted a different agreement version', 'invest_commitment_application_agreement_mismatch', 409);
     }
+    // A draft is seeded with the opportunity's current version id,
+    // even before the applicant has explicitly accepted it. Approval
+    // alone is not evidence of agreement acceptance.
+    if (!application.agreement_accepted_at) {
+      fail('The application has not accepted this agreement version', 'invest_commitment_application_agreement_not_accepted', 409);
+    }
 
     const { rows: versionRows } = await client.query(
       `SELECT * FROM investment_agreement_versions WHERE id = $1`, [agreementVersionId],

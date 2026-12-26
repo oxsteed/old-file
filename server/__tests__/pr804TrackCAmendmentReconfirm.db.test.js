@@ -50,6 +50,7 @@ const {
   closeOpportunity,
 } = require('../services/invest/settlementService');
 const {
+  acceptApplicationAgreement,
   createAmendment,
   proposeAmendment,
   reviewAmendment,
@@ -136,6 +137,7 @@ describe('R-5 amendment reconfirmation fail-closed', () => {
       agreementVersionId: version1Id,
       idempotencyKey: `r5-app-${crypto.randomUUID()}`,
     });
+    await acceptApplicationAgreement(userId, application.id, version1Id);
     await submitParticipationApplication({ applicationId: application.id, userId });
     await reviewParticipationApplication({
       applicationId: application.id,
@@ -163,6 +165,7 @@ describe('R-5 amendment reconfirmation fail-closed', () => {
       agreementVersionId: version2Id,
       idempotencyKey: `r5-app-${crypto.randomUUID()}`,
     });
+    await acceptApplicationAgreement(userId, application.id, version2Id);
     await submitParticipationApplication({ applicationId: application.id, userId });
     await reviewParticipationApplication({
       applicationId: application.id,
@@ -449,6 +452,7 @@ describe('R-5 amendment reconfirmation fail-closed', () => {
       userId: investorDId, opportunityId: opp2, agreementVersionId: v1.id,
       idempotencyKey: `r5-late-app-${crypto.randomUUID()}`,
     });
+    await acceptApplicationAgreement(investorDId, application.id, v1.id);
     await submitParticipationApplication({ applicationId: application.id, userId: investorDId });
     await reviewParticipationApplication({
       applicationId: application.id, reviewerUserId: reviewerId, decision: 'approved',
