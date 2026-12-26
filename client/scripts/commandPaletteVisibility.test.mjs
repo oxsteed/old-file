@@ -72,7 +72,7 @@ const paletteIndexSource = () => readFile(
   'utf8',
 );
 const paletteSource = () => readFile(
-  new URL('../src/components/CommandPalette.jsx', import.meta.url),
+  new URL('../src/components/CommandPaletteExperience.jsx', import.meta.url),
   'utf8',
 );
 

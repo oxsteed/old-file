@@ -12,7 +12,7 @@ import {
   usePaletteHotkey,
   usePaletteItemsModule,
   usePaletteOpenEvent,
-} from './CommandPalette';
+} from './CommandPaletteExperience';
 
 export default function AdminCommandPalette({ initialOpen = false }) {
   const { t } = useTranslation();

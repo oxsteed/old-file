@@ -27,7 +27,7 @@ function useDeferredModule(load, enabled) {
   };
 }
 const loadSupport = () => import('./SupportWidget'),
-  loadPalette = () => import('./CommandPalette');
+  loadPalette = () => import('./CommandPaletteExperience');
 
 export function DeferredSupportWidget() {
   const { t } = useTranslation();
