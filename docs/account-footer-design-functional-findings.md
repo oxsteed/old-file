@@ -27,3 +27,5 @@ Exact runtime source 4c7e5e94978aefd946a928752c1674a0ac877ca2 (before this docum
 - Product code does not edit the global Navbar or Footer.
 
 No real registration, offer acceptance, job posting, payment, identity verification, external notification or account erasure was performed. Prior specialized dashboards were not exhaustively re-tested; this group checks their dispatcher selection and compatible content slots, and tests the new Account workflow independently. Protected GitHub release gates and live deployment are separate from local verification.
+
+A subsequent integration check restored the same seven dashboard additions to the named common catalogs (the legacy display catalog already contained them); the exact five-language parity assertion and full locale validation passed. No layout or behavior changed.
