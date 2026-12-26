@@ -38993,7 +38993,20 @@
     "resolve": "紛争を解決",
     "resolutionRequired": "解決の種類を選択してください。",
     "notesRequired": "解決のメモは必須です。",
-    "refundRequired": "部分返金の返金額を入力してください。"
+    "refundRequired": "部分返金の返金額を入力してください。",
+    "summary": "双方への概要",
+    "summaryPlaceholder": "判断をわかりやすい言葉で説明してください。双方がこれを読みます。",
+    "summaryHelp": "紛争ページで双方に表示されます。上記の内部メモは非公開のままです。",
+    "summaryRequired": "双方への概要は必須です。",
+    "evidenceShared": "共有済み",
+    "evidenceAdminOnly": "管理者のみ",
+    "shareEvidence": "共有",
+    "unshareEvidence": "共有解除",
+    "reopenTitle": "この紛争を再開",
+    "reopenBody": "再開すると、紛争は新たな判断のため未解決に戻ります。まず返金の状態が確認され、このステップでは金銭は移動しません。",
+    "reopenReasonPh": "この紛争を再開する理由は？（10文字以上）",
+    "reopenReasonRequired": "再開の理由（10文字以上）は必須です。",
+    "reopenConfirm": "紛争を再開"
   },
   "adminSupportMetrics": {
     "title": "指標ダッシュボード",
@@ -59025,5 +59038,20 @@
     "errorTitle": "リンクが無効または期限切れです",
     "errorInvalidLink": "この確認リンクは無効か、期限が切れています。設定画面から再度メールアドレスの変更をリクエストしてください。",
     "goToSettings": "設定へ移動"
+  },
+  "adminDiditStalled": {
+    "title": "停滞している本人確認",
+    "subtitle": "{{hours}}時間経過しても保留中または審査中のDidit確認（古い順）。",
+    "loading": "停滞している確認を読み込み中...",
+    "loadFailed": "停滞している確認を読み込めませんでした。",
+    "empty": "しきい値を超えて停滞している本人確認はありません。",
+    "statusPending": "保留中",
+    "statusInReview": "審査中",
+    "ageHours": "{{count}}時間待機中",
+    "ageDays": "{{count}}日待機中",
+    "ageUnknown": "待機時間不明",
+    "startedAt": "{{date}}に開始",
+    "enforcementRequired": "確認が必要",
+    "showing": "{{total}}件中{{shown}}件を表示中"
   }
 }

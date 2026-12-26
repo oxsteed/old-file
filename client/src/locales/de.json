@@ -38993,7 +38993,20 @@
     "resolve": "Streitfall lösen",
     "resolutionRequired": "Bitte wählen Sie eine Lösungsart.",
     "notesRequired": "Anmerkungen zur Lösung sind erforderlich.",
-    "refundRequired": "Geben Sie den Erstattungsbetrag für eine Teilerstattung ein."
+    "refundRequired": "Geben Sie den Erstattungsbetrag für eine Teilerstattung ein.",
+    "summary": "Zusammenfassung für beide Parteien",
+    "summaryPlaceholder": "Erklären Sie die Entscheidung in einfacher Sprache. Beide Parteien werden dies lesen.",
+    "summaryHelp": "Wird beiden Parteien auf der Streitfallseite angezeigt. Die internen Anmerkungen oben bleiben privat.",
+    "summaryRequired": "Eine Zusammenfassung für beide Parteien ist erforderlich.",
+    "evidenceShared": "Geteilt",
+    "evidenceAdminOnly": "Nur für Admins",
+    "shareEvidence": "Teilen",
+    "unshareEvidence": "Freigabe aufheben",
+    "reopenTitle": "Diesen Streitfall erneut öffnen",
+    "reopenBody": "Durch das erneute Öffnen wird der Streitfall für eine neue Entscheidung wieder auf „offen“ gesetzt. Der Erstattungsstatus wird zuerst bestätigt, und in diesem Schritt wird kein Geld bewegt.",
+    "reopenReasonPh": "Warum soll dieser Streitfall erneut geöffnet werden? (mindestens 10 Zeichen)",
+    "reopenReasonRequired": "Ein Grund für die erneute Öffnung (mindestens 10 Zeichen) ist erforderlich.",
+    "reopenConfirm": "Streitfall erneut öffnen"
   },
   "adminSupportMetrics": {
     "title": "Kennzahlen-Dashboard",
@@ -59050,5 +59063,20 @@
     "errorTitle": "Link ungültig oder abgelaufen",
     "errorInvalidLink": "Dieser Bestätigungslink ist ungültig oder abgelaufen. Fordern Sie in den Einstellungen eine neue E-Mail-Änderung an.",
     "goToSettings": "Zu den Einstellungen"
+  },
+  "adminDiditStalled": {
+    "title": "Hängende Identitätsprüfungen",
+    "subtitle": "Didit-Prüfungen, die nach {{hours}} Stunden noch ausstehend oder in Prüfung sind, älteste zuerst.",
+    "loading": "Hängende Prüfungen werden geladen …",
+    "loadFailed": "Die hängenden Prüfungen konnten nicht geladen werden.",
+    "empty": "Keine Identitätsprüfung ist über den Schwellenwert hinaus hängen geblieben.",
+    "statusPending": "Ausstehend",
+    "statusInReview": "In Prüfung",
+    "ageHours": "Wartet seit {{count}} Stunden",
+    "ageDays": "Wartet seit {{count}} Tagen",
+    "ageUnknown": "Wartezeit unbekannt",
+    "startedAt": "Gestartet {{date}}",
+    "enforcementRequired": "Identitätsprüfung erforderlich",
+    "showing": "{{shown}} von {{total}} angezeigt"
   }
 }

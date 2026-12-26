@@ -38994,7 +38994,20 @@
     "resolve": "Resolver disputa",
     "resolutionRequired": "Por favor, selecione um tipo de resolução.",
     "notesRequired": "As notas da resolução são obrigatórias.",
-    "refundRequired": "Insira o valor do reembolso para um reembolso parcial."
+    "refundRequired": "Insira o valor do reembolso para um reembolso parcial.",
+    "summary": "Resumo para ambas as partes",
+    "summaryPlaceholder": "Explique a decisão em linguagem simples. Ambas as partes lerão isto.",
+    "summaryHelp": "Exibido para ambas as partes na página da disputa. As notas internas acima permanecem privadas.",
+    "summaryRequired": "Um resumo para ambas as partes é obrigatório.",
+    "evidenceShared": "Compartilhada",
+    "evidenceAdminOnly": "Somente admin",
+    "shareEvidence": "Compartilhar",
+    "unshareEvidence": "Descompartilhar",
+    "reopenTitle": "Reabrir esta disputa",
+    "reopenBody": "Reabrir envia a disputa de volta para aberta para uma nova decisão. O estado do reembolso é confirmado primeiro e nenhum dinheiro se move nesta etapa.",
+    "reopenReasonPh": "Por que reabrir esta disputa? (pelo menos 10 caracteres)",
+    "reopenReasonRequired": "Um motivo de reabertura (pelo menos 10 caracteres) é obrigatório.",
+    "reopenConfirm": "Reabrir disputa"
   },
   "adminSupportMetrics": {
     "title": "Painel de métricas",
@@ -59026,5 +59039,20 @@
     "errorTitle": "Link inválido ou expirado",
     "errorInvalidLink": "Este link de confirmação é inválido ou expirou. Solicite uma nova alteração de e-mail nas configurações.",
     "goToSettings": "Ir para Configurações"
+  },
+  "adminDiditStalled": {
+    "title": "Verificações de identidade travadas",
+    "subtitle": "Verificações Didit ainda pendentes ou em análise após {{hours}} horas, as mais antigas primeiro.",
+    "loading": "Carregando verificações travadas...",
+    "loadFailed": "Não foi possível carregar as verificações travadas.",
+    "empty": "Nenhuma verificação de identidade está travada além do limite.",
+    "statusPending": "Pendente",
+    "statusInReview": "Em análise",
+    "ageHours": "Aguardando há {{count}} horas",
+    "ageDays": "Aguardando há {{count}} dias",
+    "ageUnknown": "Tempo de espera desconhecido",
+    "startedAt": "Iniciada em {{date}}",
+    "enforcementRequired": "Verificação obrigatória",
+    "showing": "Mostrando {{shown}} de {{total}}"
   }
 }

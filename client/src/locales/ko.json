@@ -38994,7 +38994,20 @@
     "resolve": "분쟁 해결",
     "resolutionRequired": "해결 유형을 선택하세요.",
     "notesRequired": "해결 방법 메모가 필요합니다.",
-    "refundRequired": "부분 환불 시 환불 금액을 입력하세요."
+    "refundRequired": "부분 환불 시 환불 금액을 입력하세요.",
+    "summary": "양측 모두를 위한 요약",
+    "summaryPlaceholder": "결정을 쉬운 말로 설명해 주세요. 양측 모두 이 내용을 읽게 됩니다.",
+    "summaryHelp": "분쟁 페이지에서 양측 모두에게 표시됩니다. 위의 내부 메모는 비공개로 유지됩니다.",
+    "summaryRequired": "양측 모두를 위한 요약이 필요합니다.",
+    "evidenceShared": "공유됨",
+    "evidenceAdminOnly": "관리자 전용",
+    "shareEvidence": "공유",
+    "unshareEvidence": "공유 취소",
+    "reopenTitle": "이 분쟁 다시 열기",
+    "reopenBody": "다시 열면 분쟁이 새로운 결정을 위해 열린 상태로 돌아갑니다. 환불 상태가 먼저 확인되며, 이 단계에서는 돈이 이동하지 않습니다.",
+    "reopenReasonPh": "이 분쟁을 다시 여는 이유는 무엇인가요? (최소 10자)",
+    "reopenReasonRequired": "다시 여는 사유(최소 10자)가 필요합니다.",
+    "reopenConfirm": "분쟁 다시 열기"
   },
   "adminSupportMetrics": {
     "title": "지표 대시보드",
@@ -59026,5 +59039,20 @@
     "errorTitle": "링크가 유효하지 않거나 만료됨",
     "errorInvalidLink": "이 확인 링크는 유효하지 않거나 만료되었습니다. 설정에서 새 이메일 변경을 요청하세요.",
     "goToSettings": "설정으로 이동"
+  },
+  "adminDiditStalled": {
+    "title": "지연된 본인 인증",
+    "subtitle": "{{hours}}시간이 지나도 대기 중이거나 검토 중인 Didit 인증을 오래된 순으로 표시합니다.",
+    "loading": "지연된 인증을 불러오는 중...",
+    "loadFailed": "지연된 인증을 불러오지 못했습니다.",
+    "empty": "기준 시간을 초과해 지연된 본인 인증이 없습니다.",
+    "statusPending": "대기 중",
+    "statusInReview": "검토 중",
+    "ageHours": "{{count}}시간 대기 중",
+    "ageDays": "{{count}}일 대기 중",
+    "ageUnknown": "대기 시간 알 수 없음",
+    "startedAt": "{{date}}에 시작됨",
+    "enforcementRequired": "인증 필요",
+    "showing": "{{total}}개 중 {{shown}}개 표시 중"
   }
 }

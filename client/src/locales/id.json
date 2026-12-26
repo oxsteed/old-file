@@ -38994,7 +38994,20 @@
     "resolve": "Selesaikan sengketa",
     "resolutionRequired": "Silakan pilih jenis penyelesaian.",
     "notesRequired": "Catatan penyelesaian wajib diisi.",
-    "refundRequired": "Masukkan jumlah pengembalian dana untuk pengembalian sebagian."
+    "refundRequired": "Masukkan jumlah pengembalian dana untuk pengembalian sebagian.",
+    "summary": "Ringkasan untuk kedua pihak",
+    "summaryPlaceholder": "Jelaskan keputusan dengan bahasa sederhana. Kedua pihak akan membaca ini.",
+    "summaryHelp": "Ditampilkan ke kedua pihak di halaman sengketa. Catatan internal di atas tetap bersifat pribadi.",
+    "summaryRequired": "Ringkasan untuk kedua pihak wajib diisi.",
+    "evidenceShared": "Dibagikan",
+    "evidenceAdminOnly": "Khusus admin",
+    "shareEvidence": "Bagikan",
+    "unshareEvidence": "Batalkan berbagi",
+    "reopenTitle": "Buka kembali sengketa ini",
+    "reopenBody": "Membuka kembali akan mengembalikan sengketa ke status terbuka untuk keputusan baru. Status pengembalian dana dikonfirmasi terlebih dahulu dan tidak ada uang yang berpindah pada langkah ini.",
+    "reopenReasonPh": "Mengapa sengketa ini dibuka kembali? (minimal 10 karakter)",
+    "reopenReasonRequired": "Alasan membuka kembali (minimal 10 karakter) wajib diisi.",
+    "reopenConfirm": "Buka kembali sengketa"
   },
   "adminSupportMetrics": {
     "title": "Dasbor Metrik",
@@ -59051,5 +59064,20 @@
     "errorTitle": "Tautan Tidak Valid atau Kedaluwarsa",
     "errorInvalidLink": "Tautan konfirmasi ini tidak valid atau telah kedaluwarsa. Minta perubahan email baru dari pengaturan.",
     "goToSettings": "Buka Pengaturan"
+  },
+  "adminDiditStalled": {
+    "title": "Verifikasi identitas yang terhenti",
+    "subtitle": "Verifikasi Didit yang masih menunggu atau sedang ditinjau setelah {{hours}} jam, yang terlama terlebih dahulu.",
+    "loading": "Memuat verifikasi yang terhenti...",
+    "loadFailed": "Kami tidak dapat memuat verifikasi yang terhenti.",
+    "empty": "Tidak ada verifikasi identitas yang terhenti melewati batas waktu.",
+    "statusPending": "Menunggu",
+    "statusInReview": "Sedang ditinjau",
+    "ageHours": "Menunggu {{count}} jam",
+    "ageDays": "Menunggu {{count}} hari",
+    "ageUnknown": "Waktu tunggu tidak diketahui",
+    "startedAt": "Dimulai {{date}}",
+    "enforcementRequired": "Verifikasi diperlukan",
+    "showing": "Menampilkan {{shown}} dari {{total}}"
   }
 }

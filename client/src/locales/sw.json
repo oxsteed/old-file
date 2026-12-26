@@ -38855,7 +38855,20 @@
     "resolve": "Suluhisha mzozo",
     "resolutionRequired": "Tafadhali chagua aina ya azimio.",
     "notesRequired": "Vidokezo vya azimio vinahitajika.",
-    "refundRequired": "Weka kiasi cha pesa utakazorejeshewa kwa sehemu."
+    "refundRequired": "Weka kiasi cha pesa utakazorejeshewa kwa sehemu.",
+    "summary": "Muhtasari kwa pande zote mbili",
+    "summaryPlaceholder": "Eleza uamuzi kwa lugha rahisi. Pande zote mbili zitasoma hii.",
+    "summaryHelp": "Inaonyeshwa kwa pande zote mbili kwenye ukurasa wa mzozo. Vidokezo vya ndani hapo juu hubaki kuwa vya faragha.",
+    "summaryRequired": "Muhtasari kwa pande zote mbili unahitajika.",
+    "evidenceShared": "Imeshirikiwa",
+    "evidenceAdminOnly": "Msimamizi pekee",
+    "shareEvidence": "Shiriki",
+    "unshareEvidence": "Ondoa ushiriki",
+    "reopenTitle": "Fungua tena mzozo huu",
+    "reopenBody": "Kufungua tena hurudisha mzozo kuwa wazi kwa uamuzi mpya. Hali ya marejesho huthibitishwa kwanza na hakuna pesa inayosogea katika hatua hii.",
+    "reopenReasonPh": "Kwa nini ufungue tena mzozo huu? (angalau herufi 10)",
+    "reopenReasonRequired": "Sababu ya kufungua tena (angalau herufi 10) inahitajika.",
+    "reopenConfirm": "Fungua tena mzozo"
   },
   "adminSupportMetrics": {
     "title": "Dashibodi ya Metriki",
@@ -59025,5 +59038,20 @@
     "errorTitle": "Kiungo Si Halali au Kimeisha Muda",
     "errorInvalidLink": "Kiungo hiki cha uthibitishaji si halali au kimeisha muda. Omba mabadiliko mapya ya barua pepe kutoka mipangilio.",
     "goToSettings": "Nenda kwenye Mipangilio"
+  },
+  "adminDiditStalled": {
+    "title": "Uthibitishaji wa utambulisho uliokwama",
+    "subtitle": "Uthibitishaji wa Didit ambao bado unasubiri au uko katika ukaguzi baada ya saa {{hours}}, wa zamani zaidi kwanza.",
+    "loading": "Inapakia uthibitishaji uliokwama...",
+    "loadFailed": "Imeshindwa kupakia uthibitishaji uliokwama.",
+    "empty": "Hakuna uthibitishaji wa utambulisho uliokwama zaidi ya kiwango.",
+    "statusPending": "Inasubiri",
+    "statusInReview": "Katika ukaguzi",
+    "ageHours": "Inasubiri saa {{count}}",
+    "ageDays": "Inasubiri siku {{count}}",
+    "ageUnknown": "Muda wa kusubiri haujulikani",
+    "startedAt": "Ilianza {{date}}",
+    "enforcementRequired": "Uthibitishaji unahitajika",
+    "showing": "Inaonyesha {{shown}} kati ya {{total}}"
   }
 }

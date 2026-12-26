@@ -38994,7 +38994,20 @@
     "resolve": "解决争议",
     "resolutionRequired": "请选择分辨率类型。",
     "notesRequired": "需要决议说明。",
-    "refundRequired": "输入部分退款的退款金额。"
+    "refundRequired": "输入部分退款的退款金额。",
+    "summary": "面向双方的摘要",
+    "summaryPlaceholder": "用通俗易懂的语言解释这一决定。双方都会阅读此内容。",
+    "summaryHelp": "在争议页面向双方显示。上方的内部备注保持私密。",
+    "summaryRequired": "需要填写面向双方的摘要。",
+    "evidenceShared": "已共享",
+    "evidenceAdminOnly": "仅管理员可见",
+    "shareEvidence": "共享",
+    "unshareEvidence": "取消共享",
+    "reopenTitle": "重新打开此争议",
+    "reopenBody": "重新打开会将争议恢复为开放状态，以便重新作出决定。会先确认退款状态，此步骤不会移动任何资金。",
+    "reopenReasonPh": "为什么重新打开此争议？（至少 10 个字符）",
+    "reopenReasonRequired": "需要填写重新打开的原因（至少 10 个字符）。",
+    "reopenConfirm": "重新打开争议"
   },
   "adminSupportMetrics": {
     "title": "指标仪表板",
@@ -59026,5 +59039,20 @@
     "errorTitle": "链接无效或已过期",
     "errorInvalidLink": "此确认链接无效或已过期。请在设置中重新请求变更邮箱。",
     "goToSettings": "前往设置"
+  },
+  "adminDiditStalled": {
+    "title": "停滞的身份验证",
+    "subtitle": "超过 {{hours}} 小时仍处于待处理或审核中的 Didit 验证，最旧的在前。",
+    "loading": "正在加载停滞的验证...",
+    "loadFailed": "无法加载停滞的验证。",
+    "empty": "没有身份验证停滞超过阈值。",
+    "statusPending": "待处理",
+    "statusInReview": "审核中",
+    "ageHours": "已等待 {{count}} 小时",
+    "ageDays": "已等待 {{count}} 天",
+    "ageUnknown": "等待时间未知",
+    "startedAt": "开始于 {{date}}",
+    "enforcementRequired": "需要验证",
+    "showing": "显示 {{shown}} / {{total}}"
   }
 }

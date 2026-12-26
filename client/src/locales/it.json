@@ -38994,7 +38994,20 @@
     "resolve": "Risolvere la controversia",
     "resolutionRequired": "Seleziona un tipo di risoluzione.",
     "notesRequired": "Sono necessarie note di risoluzione.",
-    "refundRequired": "Inserisci l'importo del rimborso per un rimborso parziale."
+    "refundRequired": "Inserisci l'importo del rimborso per un rimborso parziale.",
+    "summary": "Riepilogo per entrambe le parti",
+    "summaryPlaceholder": "Spiega la decisione in linguaggio semplice. Entrambe le parti la leggeranno.",
+    "summaryHelp": "Mostrato a entrambe le parti nella pagina della controversia. Le note interne qui sopra restano private.",
+    "summaryRequired": "È richiesto un riepilogo per entrambe le parti.",
+    "evidenceShared": "Condivisa",
+    "evidenceAdminOnly": "Solo admin",
+    "shareEvidence": "Condividi",
+    "unshareEvidence": "Rimuovi condivisione",
+    "reopenTitle": "Riapri questa controversia",
+    "reopenBody": "La riapertura riporta la controversia allo stato aperto per una nuova decisione. Lo stato del rimborso viene confermato prima e in questo passaggio non si muove denaro.",
+    "reopenReasonPh": "Perché riaprire questa controversia? (almeno 10 caratteri)",
+    "reopenReasonRequired": "È richiesto un motivo di riapertura (almeno 10 caratteri).",
+    "reopenConfirm": "Riapri controversia"
   },
   "adminSupportMetrics": {
     "title": "Dashboard delle metriche",
@@ -59026,5 +59039,20 @@
     "errorTitle": "Link non valido o scaduto",
     "errorInvalidLink": "Questo link di conferma non è valido o è scaduto. Richiedi una nuova modifica dell'email dalle impostazioni.",
     "goToSettings": "Vai alle impostazioni"
+  },
+  "adminDiditStalled": {
+    "title": "Verifiche di identità bloccate",
+    "subtitle": "Verifiche Didit ancora in attesa o in revisione dopo {{hours}} ore, dalle più vecchie.",
+    "loading": "Caricamento verifiche bloccate...",
+    "loadFailed": "Impossibile caricare le verifiche bloccate.",
+    "empty": "Nessuna verifica di identità è bloccata oltre la soglia.",
+    "statusPending": "In attesa",
+    "statusInReview": "In revisione",
+    "ageHours": "In attesa da {{count}} ore",
+    "ageDays": "In attesa da {{count}} giorni",
+    "ageUnknown": "Tempo di attesa sconosciuto",
+    "startedAt": "Avviata il {{date}}",
+    "enforcementRequired": "Verifica richiesta",
+    "showing": "Visualizzazione di {{shown}} di {{total}}"
   }
 }

@@ -38994,7 +38994,20 @@
     "resolve": "Giải quyết tranh chấp",
     "resolutionRequired": "Vui lòng chọn loại giải quyết.",
     "notesRequired": "Ghi chú giải quyết là bắt buộc.",
-    "refundRequired": "Nhập số tiền hoàn cho hoàn tiền một phần."
+    "refundRequired": "Nhập số tiền hoàn cho hoàn tiền một phần.",
+    "summary": "Tóm tắt cho cả hai bên",
+    "summaryPlaceholder": "Giải thích quyết định bằng ngôn ngữ dễ hiểu. Cả hai bên sẽ đọc nội dung này.",
+    "summaryHelp": "Hiển thị cho cả hai bên trên trang tranh chấp. Ghi chú nội bộ ở trên vẫn được giữ riêng tư.",
+    "summaryRequired": "Cần có tóm tắt cho cả hai bên.",
+    "evidenceShared": "Đã chia sẻ",
+    "evidenceAdminOnly": "Chỉ quản trị viên",
+    "shareEvidence": "Chia sẻ",
+    "unshareEvidence": "Hủy chia sẻ",
+    "reopenTitle": "Mở lại tranh chấp này",
+    "reopenBody": "Mở lại sẽ đưa tranh chấp về trạng thái đang mở để đưa ra quyết định mới. Tình trạng hoàn tiền sẽ được xác nhận trước và không có tiền nào bị chuyển trong bước này.",
+    "reopenReasonPh": "Tại sao mở lại tranh chấp này? (ít nhất 10 ký tự)",
+    "reopenReasonRequired": "Cần có lý do mở lại (ít nhất 10 ký tự).",
+    "reopenConfirm": "Mở lại tranh chấp"
   },
   "adminSupportMetrics": {
     "title": "Bảng điều khiển Chỉ số",
@@ -59026,5 +59039,20 @@
     "errorTitle": "Liên kết không hợp lệ hoặc đã hết hạn",
     "errorInvalidLink": "Liên kết xác nhận này không hợp lệ hoặc đã hết hạn. Hãy yêu cầu thay đổi email mới từ cài đặt.",
     "goToSettings": "Đến Cài đặt"
+  },
+  "adminDiditStalled": {
+    "title": "Xác minh danh tính bị đình trệ",
+    "subtitle": "Các xác minh Didit vẫn đang chờ hoặc đang được xem xét sau {{hours}} giờ, cũ nhất trước.",
+    "loading": "Đang tải các xác minh bị đình trệ...",
+    "loadFailed": "Không thể tải các xác minh bị đình trệ.",
+    "empty": "Không có xác minh danh tính nào bị đình trệ quá ngưỡng.",
+    "statusPending": "Đang chờ",
+    "statusInReview": "Đang xem xét",
+    "ageHours": "Đã chờ {{count}} giờ",
+    "ageDays": "Đã chờ {{count}} ngày",
+    "ageUnknown": "Không rõ thời gian chờ",
+    "startedAt": "Bắt đầu {{date}}",
+    "enforcementRequired": "Yêu cầu xác minh",
+    "showing": "Hiển thị {{shown}} trong {{total}}"
   }
 }

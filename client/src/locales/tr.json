@@ -38994,7 +38994,20 @@
     "resolve": "Anlaşmazlığı çöz",
     "resolutionRequired": "Lütfen bir çözüm türü seçin.",
     "notesRequired": "Çözüm notları zorunludur.",
-    "refundRequired": "Kısmi iade için iade tutarını girin."
+    "refundRequired": "Kısmi iade için iade tutarını girin.",
+    "summary": "Her iki taraf için özet",
+    "summaryPlaceholder": "Kararı sade bir dille açıklayın. Her iki taraf da bunu okuyacak.",
+    "summaryHelp": "Anlaşmazlık sayfasında her iki tarafa da gösterilir. Yukarıdaki dahili notlar gizli kalır.",
+    "summaryRequired": "Her iki taraf için bir özet zorunludur.",
+    "evidenceShared": "Paylaşıldı",
+    "evidenceAdminOnly": "Yalnızca yönetici",
+    "shareEvidence": "Paylaş",
+    "unshareEvidence": "Paylaşımı kaldır",
+    "reopenTitle": "Bu anlaşmazlığı yeniden aç",
+    "reopenBody": "Yeniden açmak, anlaşmazlığı yeni bir karar için tekrar açık duruma gönderir. İade durumu önce doğrulanır ve bu adımda para hareketi olmaz.",
+    "reopenReasonPh": "Bu anlaşmazlık neden yeniden açılıyor? (en az 10 karakter)",
+    "reopenReasonRequired": "Yeniden açma nedeni (en az 10 karakter) zorunludur.",
+    "reopenConfirm": "Anlaşmazlığı yeniden aç"
   },
   "adminSupportMetrics": {
     "title": "Ölçüt Paneli",
@@ -59051,5 +59064,20 @@
     "errorTitle": "Bağlantı Geçersiz veya Süresi Dolmuş",
     "errorInvalidLink": "Bu onay bağlantısı geçersiz veya süresi dolmuş. Ayarlardan yeni bir e-posta değişikliği isteyin.",
     "goToSettings": "Ayarlara Git"
+  },
+  "adminDiditStalled": {
+    "title": "Takılı kalan kimlik doğrulamaları",
+    "subtitle": "{{hours}} saat sonra hâlâ beklemede veya incelemede olan Didit doğrulamaları, en eskisi önce.",
+    "loading": "Takılı kalan doğrulamalar yükleniyor...",
+    "loadFailed": "Takılı kalan doğrulamalar yüklenemedi.",
+    "empty": "Eşiği aşan takılı kalmış kimlik doğrulaması yok.",
+    "statusPending": "Beklemede",
+    "statusInReview": "İncelemede",
+    "ageHours": "{{count}} saattir bekliyor",
+    "ageDays": "{{count}} gündür bekliyor",
+    "ageUnknown": "Bekleme süresi bilinmiyor",
+    "startedAt": "{{date}} tarihinde başladı",
+    "enforcementRequired": "Doğrulama gerekli",
+    "showing": "{{total}} kayıttan {{shown}} tanesi gösteriliyor"
   }
 }
