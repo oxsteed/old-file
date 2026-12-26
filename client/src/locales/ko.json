@@ -40864,7 +40864,25 @@
       "type": "유형"
     },
     "title": "인시던트 관리",
-    "updated": "{{time}}에 업데이트됨"
+    "updated": "{{time}}에 업데이트됨",
+    "confirmVerify": "검증 확인",
+    "filterWindow": "기간",
+    "moneyAccountedFor": "고객 자금이 모두 회계 처리되었습니다",
+    "resolveHint": "종료하려면 최소 10자 이상의 메모, 근본 원인, 자금이 관련된 경우 자금 회계, 그리고 제2자에 의한 검증이 필요합니다. 인시던트 지휘자는 본인의 인시던트를 종료할 수 없습니다.",
+    "rootCauseLabel": "근본 원인",
+    "rootCausePlaceholder": "이 인시던트의 원인은 무엇인가요?",
+    "summaryWindow": "선택 기간({{hours}}시간) 내 인시던트 및 모든 미해결 인시던트",
+    "truncatedNote": "인시던트 {{total}}개 중 {{shown}}개 표시 중 (미해결 {{unresolvedTotal}}개 중 {{unresolvedShown}}개). 나머지는 불러오지 않았습니다.",
+    "unresolvedNote": "미해결 인시던트는 마지막으로 발견된 시점이 선택한 기간 이전이더라도 항상 표시됩니다.",
+    "verified": "인시던트가 검증되었습니다",
+    "verifiedBy": "{{id}}님이 검증",
+    "verify": "검증",
+    "verifyFailed": "인시던트를 검증할 수 없습니다",
+    "verifyHint": "검증은 인시던트 지휘자가 아닌 제2자가 수행합니다. 근본 원인을 기록하고, 고객 자금이 관련된 경우 자금 회계를 확인하세요.",
+    "verifying": "검증 중...",
+    "window168h": "지난 7일",
+    "window24h": "지난 24시간",
+    "window72h": "지난 3일"
   },
   "adminOpsActions": {
     "attempts": "{{count}} 시도",
@@ -58242,5 +58260,25 @@
     "schedule_conflict": "명시된 시간이 일정, 일일 한도 또는 이동 간격과 충돌합니다. 수락하기 전에 다른 시간에 합의하세요.",
     "schedule_unknown": "일정을 확인하려면 향후 시작 시간과 소요 시간이 필요합니다.",
     "title": "견적 제출 전 확인"
+  },
+  "adminFranchiseRoyaltyFailures": {
+    "next": "다음",
+    "noEntries": "이 상태의 로열티 실패가 없습니다.",
+    "pagination": "{{total}}개 중 {{from}}–{{to}} 표시",
+    "previous": "이전",
+    "statusAll": "전체",
+    "statusFilterLabel": "상태",
+    "statusOpen": "열림",
+    "statusParked": "보류됨",
+    "statusResolved": "해결됨",
+    "subtitle": "재처리를 기다리고 있거나 반복 실패 후 보류된, 실패한 프랜차이즈 로열티 발생 내역입니다.",
+    "thAmount": "금액",
+    "thAttempts": "시도 횟수",
+    "thCreatedAt": "생성일",
+    "thError": "오류",
+    "thNextRetry": "다음 재시도",
+    "thParkedAt": "보류 일시",
+    "thSource": "출처",
+    "title": "프랜차이즈 로열티 실패"
   }
 }

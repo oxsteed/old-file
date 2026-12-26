@@ -40884,7 +40884,25 @@
       "type": "Tür"
     },
     "title": "Olay Yönetimi",
-    "updated": "Son güncelleme: {{time}}"
+    "updated": "Son güncelleme: {{time}}",
+    "confirmVerify": "Doğrulamayı onayla",
+    "filterWindow": "Zaman aralığı",
+    "moneyAccountedFor": "Müşteri parasının hesabı verildi",
+    "resolveHint": "Kapatmak için en az 10 karakterlik bir not, bir kök neden, para söz konusuysa para muhasebesi ve ikinci bir kişi tarafından doğrulama gerekir. Olay komutanı kendi olayını kapatamaz.",
+    "rootCauseLabel": "Kök neden",
+    "rootCausePlaceholder": "Bu olaya ne sebep oldu?",
+    "summaryWindow": "Aralıktaki olaylar ({{hours}} sa) artı çözülmemiş tüm olaylar",
+    "truncatedNote": "{{total}} olaydan {{shown}} tanesi gösteriliyor ({{unresolvedTotal}} çözülmemiş olaydan {{unresolvedShown}} tanesi). Geri kalanı yüklenmedi.",
+    "unresolvedNote": "Çözülmemiş olaylar, en son seçilen aralıktan önce görülmüş olsalar bile her zaman gösterilir.",
+    "verified": "Olay doğrulandı",
+    "verifiedBy": "{{id}} tarafından doğrulandı",
+    "verify": "Doğrula",
+    "verifyFailed": "Olay doğrulanamadı",
+    "verifyHint": "Doğrulama, olay komutanı değil, ikinci bir kişi tarafından yapılır. Kök nedeni kaydedin ve müşteri parası söz konusuysa para muhasebesini onaylayın.",
+    "verifying": "Doğrulanıyor...",
+    "window168h": "Son 7 gün",
+    "window24h": "Son 24 saat",
+    "window72h": "Son 3 gün"
   },
   "adminOpsActions": {
     "attempts": "{{count}} deneme",
@@ -58267,5 +58285,25 @@
     "schedule_conflict": "Belirtilen saat takviminiz, günlük limitiniz veya seyahat aralığınızla çakışıyor. Kabul etmeden önce başka bir saat üzerinde anlaşın.",
     "schedule_unknown": "Takviminizi kontrol etmek için gelecekte bir başlangıç saati ve süre gereklidir.",
     "title": "Teklif vermeden önce"
+  },
+  "adminFranchiseRoyaltyFailures": {
+    "next": "Sonraki",
+    "noEntries": "Bu durumda royalty hatası yok.",
+    "pagination": "Toplam {{total}} kayıttan {{from}} ile {{to}} arası gösteriliyor",
+    "previous": "Önceki",
+    "statusAll": "Tümü",
+    "statusFilterLabel": "Durum",
+    "statusOpen": "Açık",
+    "statusParked": "Park Edildi",
+    "statusResolved": "Çözüldü",
+    "subtitle": "Yeniden işlenmeyi bekleyen veya tekrarlanan hatalardan sonra park edilmiş başarısız franchise royalty tahakkukları.",
+    "thAmount": "Tutar",
+    "thAttempts": "Denemeler",
+    "thCreatedAt": "Oluşturuldu",
+    "thError": "Hata",
+    "thNextRetry": "Sonraki yeniden deneme",
+    "thParkedAt": "Park edilme",
+    "thSource": "Kaynak",
+    "title": "Franchise Royalty Hataları"
   }
 }

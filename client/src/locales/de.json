@@ -40883,7 +40883,25 @@
       "type": "Typ"
     },
     "title": "Vorfallsmanagement",
-    "updated": "Aktualisiert {{time}}"
+    "updated": "Aktualisiert {{time}}",
+    "confirmVerify": "Verifizierung bestätigen",
+    "filterWindow": "Zeitfenster",
+    "moneyAccountedFor": "Kundengeld ist vollständig nachgewiesen",
+    "resolveHint": "Zum Schließen sind eine Notiz mit mindestens 10 Zeichen, eine Ursache, eine Geldabrechnung, wenn Geld beteiligt ist, und eine Verifizierung durch eine zweite Person erforderlich. Der Incident Commander kann seinen eigenen Vorfall nicht schließen.",
+    "rootCauseLabel": "Ursache",
+    "rootCausePlaceholder": "Was hat diesen Vorfall verursacht?",
+    "summaryWindow": "Vorfälle im Zeitfenster ({{hours}} Std.) plus alle ungelösten",
+    "truncatedNote": "Es werden {{shown}} von {{total}} Vorfällen angezeigt ({{unresolvedShown}} von {{unresolvedTotal}} ungelösten). Der Rest wird nicht geladen.",
+    "unresolvedNote": "Ungelöste Vorfälle werden immer angezeigt, auch wenn sie zuletzt vor dem ausgewählten Zeitfenster gesehen wurden.",
+    "verified": "Vorfall verifiziert",
+    "verifiedBy": "Verifiziert von {{id}}",
+    "verify": "Verifizieren",
+    "verifyFailed": "Vorfall konnte nicht verifiziert werden",
+    "verifyHint": "Die Verifizierung erfolgt durch eine zweite Person, nicht durch den Incident Commander. Halten Sie die Ursache fest und bestätigen Sie die Geldabrechnung, wenn Kundengeld beteiligt ist.",
+    "verifying": "Wird verifiziert…",
+    "window168h": "Letzte 7 Tage",
+    "window24h": "Letzte 24 Stunden",
+    "window72h": "Letzte 3 Tage"
   },
   "adminOpsActions": {
     "attempts": "{{count}}-Versuche",
@@ -58266,5 +58284,25 @@
     "budgetUpTo": "Budget: bis zu {{max}}.",
     "budgetUnknown": "Für diesen Auftrag ist kein Budgetbereich angegeben.",
     "distanceKm": "Etwa {{km}} km entfernt."
+  },
+  "adminFranchiseRoyaltyFailures": {
+    "next": "Weiter",
+    "noEntries": "Keine Lizenzgebühren-Fehler in diesem Status.",
+    "pagination": "Einträge {{from}} bis {{to}} von {{total}}",
+    "previous": "Zurück",
+    "statusAll": "Alle",
+    "statusFilterLabel": "Status",
+    "statusOpen": "Offen",
+    "statusParked": "Geparkt",
+    "statusResolved": "Gelöst",
+    "subtitle": "Fehlgeschlagene Franchise-Lizenzgebühren, die auf eine erneute Verarbeitung warten oder nach wiederholten Fehlern geparkt wurden.",
+    "thAmount": "Betrag",
+    "thAttempts": "Versuche",
+    "thCreatedAt": "Erstellt",
+    "thError": "Fehler",
+    "thNextRetry": "Nächste Wiederholung",
+    "thParkedAt": "Geparkt am",
+    "thSource": "Quelle",
+    "title": "Fehlgeschlagene Franchise-Lizenzgebühren"
   }
 }

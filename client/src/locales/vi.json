@@ -40864,7 +40864,25 @@
       "type": "Loại"
     },
     "title": "Quản lý sự cố",
-    "updated": "Đã cập nhật: {{time}}"
+    "updated": "Đã cập nhật: {{time}}",
+    "confirmVerify": "Xác nhận xác minh",
+    "filterWindow": "Khoảng thời gian",
+    "moneyAccountedFor": "Tiền của khách hàng đã được hạch toán đầy đủ",
+    "resolveHint": "Để đóng sự cố cần có ghi chú ít nhất 10 ký tự, nguyên nhân gốc rễ, hạch toán tiền khi có liên quan đến tiền, và xác minh bởi người thứ hai. Chỉ huy sự cố không thể tự đóng sự cố của mình.",
+    "rootCauseLabel": "Nguyên nhân gốc rễ",
+    "rootCausePlaceholder": "Nguyên nhân gây ra sự cố này là gì?",
+    "summaryWindow": "Các sự cố trong khoảng thời gian ({{hours}} giờ) cùng mọi sự cố chưa giải quyết",
+    "truncatedNote": "Đang hiển thị {{shown}} trong {{total}} sự cố ({{unresolvedShown}} trong {{unresolvedTotal}} sự cố chưa giải quyết). Phần còn lại chưa được tải.",
+    "unresolvedNote": "Các sự cố chưa giải quyết luôn được hiển thị, ngay cả khi lần cuối chúng xuất hiện trước khoảng thời gian đã chọn.",
+    "verified": "Đã xác minh sự cố",
+    "verifiedBy": "Được xác minh bởi {{id}}",
+    "verify": "Xác minh",
+    "verifyFailed": "Không thể xác minh sự cố",
+    "verifyHint": "Việc xác minh do người thứ hai thực hiện, không phải chỉ huy sự cố. Hãy ghi lại nguyên nhân gốc rễ và xác nhận hạch toán tiền khi có liên quan đến tiền của khách hàng.",
+    "verifying": "Đang xác minh...",
+    "window168h": "7 ngày qua",
+    "window24h": "24 giờ qua",
+    "window72h": "3 ngày qua"
   },
   "adminOpsActions": {
     "attempts": "{{count}} lần thử",
@@ -58242,5 +58260,25 @@
     "schedule_conflict": "Thời gian đã nêu xung đột với lịch, giới hạn hàng ngày hoặc khoảng trống di chuyển của bạn. Hãy thống nhất thời gian khác trước khi chấp nhận.",
     "schedule_unknown": "Cần có thời gian bắt đầu và thời lượng trong tương lai để kiểm tra lịch của bạn.",
     "title": "Trước khi báo giá"
+  },
+  "adminFranchiseRoyaltyFailures": {
+    "next": "Tiếp theo",
+    "noEntries": "Không có lỗi bản quyền nào ở trạng thái này.",
+    "pagination": "Hiển thị {{from}} đến {{to}} trong tổng số {{total}} mục",
+    "previous": "Trước",
+    "statusAll": "Tất cả",
+    "statusFilterLabel": "Trạng thái",
+    "statusOpen": "Đang mở",
+    "statusParked": "Đã tạm dừng",
+    "statusResolved": "Đã giải quyết",
+    "subtitle": "Các khoản tích lũy phí bản quyền nhượng quyền bị lỗi đang chờ chạy lại, hoặc đã tạm dừng sau nhiều lần thất bại.",
+    "thAmount": "Số tiền",
+    "thAttempts": "Số lần thử",
+    "thCreatedAt": "Đã tạo",
+    "thError": "Lỗi",
+    "thNextRetry": "Lần thử lại tiếp theo",
+    "thParkedAt": "Tạm dừng lúc",
+    "thSource": "Nguồn",
+    "title": "Lỗi bản quyền nhượng quyền"
   }
 }

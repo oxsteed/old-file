@@ -40864,7 +40864,25 @@
       "type": "Tipo"
     },
     "title": "Gerenciamento de incidentes",
-    "updated": "Atualizado {{time}}"
+    "updated": "Atualizado {{time}}",
+    "confirmVerify": "Confirmar verificação",
+    "filterWindow": "Janela de tempo",
+    "moneyAccountedFor": "O dinheiro do cliente foi contabilizado",
+    "resolveHint": "O encerramento exige uma nota de pelo menos 10 caracteres, uma causa raiz, a contabilização do dinheiro quando houver dinheiro envolvido e a verificação por uma segunda pessoa. O comandante do incidente não pode encerrar o próprio incidente.",
+    "rootCauseLabel": "Causa raiz",
+    "rootCausePlaceholder": "O que causou este incidente?",
+    "summaryWindow": "Incidentes na janela ({{hours}}h) mais todos os não resolvidos",
+    "truncatedNote": "Mostrando {{shown}} de {{total}} incidentes ({{unresolvedShown}} de {{unresolvedTotal}} não resolvidos). Os demais não foram carregados.",
+    "unresolvedNote": "Incidentes não resolvidos são sempre exibidos, mesmo quando foram vistos pela última vez antes da janela selecionada.",
+    "verified": "Incidente verificado",
+    "verifiedBy": "Verificado por {{id}}",
+    "verify": "Verificar",
+    "verifyFailed": "Não foi possível verificar o incidente",
+    "verifyHint": "A verificação é feita por uma segunda pessoa, não pelo comandante do incidente. Registre a causa raiz e confirme a contabilização do dinheiro quando houver dinheiro do cliente envolvido.",
+    "verifying": "Verificando...",
+    "window168h": "Últimos 7 dias",
+    "window24h": "Últimas 24 horas",
+    "window72h": "Últimos 3 dias"
   },
   "adminOpsActions": {
     "attempts": "{{count}} tentativas",
@@ -58242,5 +58260,25 @@
     "schedule_conflict": "O horário informado entra em conflito com sua agenda, limite diário ou intervalo de deslocamento. Combine outro horário antes de aceitar.",
     "schedule_unknown": "É necessário informar um horário de início futuro e uma duração para verificar sua agenda.",
     "title": "Antes de dar seu lance"
+  },
+  "adminFranchiseRoyaltyFailures": {
+    "next": "Próximo",
+    "noEntries": "Nenhuma falha de royalties neste status.",
+    "pagination": "Mostrando {{from}} a {{to}} de {{total}} registros",
+    "previous": "Anterior",
+    "statusAll": "Todos",
+    "statusFilterLabel": "Status",
+    "statusOpen": "Aberto",
+    "statusParked": "Estacionado",
+    "statusResolved": "Resolvido",
+    "subtitle": "Apurações de royalties de franquia que falharam e aguardam reprocessamento, ou foram estacionadas após falhas repetidas.",
+    "thAmount": "Valor",
+    "thAttempts": "Tentativas",
+    "thCreatedAt": "Criado",
+    "thError": "Erro",
+    "thNextRetry": "Próxima tentativa",
+    "thParkedAt": "Estacionado em",
+    "thSource": "Origem",
+    "title": "Falhas de royalties de franquia"
   }
 }
