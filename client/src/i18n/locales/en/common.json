@@ -8823,5 +8823,10 @@
     "thStatus": "Status"
   },
   "adminFranchiseMetricScope": "Status counts reflect records on this page. Total leads reflects all matches to the applied filters.",
-  "adminFranchiseMatchingLeadsHint": "All leads matching the applied filters."
+  "adminFranchiseMatchingLeadsHint": "All leads matching the applied filters.",
+  "restaurantSupport": {
+    "amountPlaceholder": "Amount in minor units (optional)",
+    "amountMinorInvalid": "Enter a nonnegative whole number of minor units in the recorded currency.",
+    "noRestaurants": "No accessible restaurants."
+  }
 }

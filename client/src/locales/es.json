@@ -53489,7 +53489,7 @@
     "assign": "Asignar",
     "assigned": "Caso asignado.",
     "offerPlaceholder": "Ofrecer una resolución",
-    "amountPlaceholder": "Monto en centavos",
+    "amountPlaceholder": "Importe en unidades menores (opcional)",
     "offer": "Ofrecer resolución",
     "offered": "Resolución ofrecida.",
     "resolveNotePlaceholder": "Nota de resolución",
@@ -53510,7 +53510,9 @@
     "accepted": "Resolución aceptada.",
     "reopen": "Reabrir caso",
     "reopened": "Caso reabierto.",
-    "confirmAccept": "¿Aceptar esta resolución? Esto cierra el caso como resuelto."
+    "confirmAccept": "¿Aceptar esta resolución? Esto cierra el caso como resuelto.",
+    "amountMinorInvalid": "Introduce un número entero no negativo de unidades menores en la moneda registrada.",
+    "noRestaurants": "No hay restaurantes accesibles."
   },
   "seoRoute": {
     "home": {

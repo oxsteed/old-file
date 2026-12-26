@@ -53647,7 +53647,7 @@
     "assign": "تعيين",
     "assigned": "تم تعيين الحالة.",
     "offerPlaceholder": "اقتراح حل",
-    "amountPlaceholder": "المبلغ بالسنت",
+    "amountPlaceholder": "المبلغ بالوحدات الصغرى (اختياري)",
     "offer": "اقتراح الحل",
     "offered": "تم اقتراح الحل.",
     "resolveNotePlaceholder": "ملاحظة الحل",
@@ -53668,7 +53668,9 @@
     "accepted": "تم قبول الحل.",
     "reopen": "إعادة فتح الحالة",
     "reopened": "تمت إعادة فتح الحالة.",
-    "confirmAccept": "قبول هذا الحل؟ سيغلق هذا الحالة كمحلولة."
+    "confirmAccept": "قبول هذا الحل؟ سيغلق هذا الحالة كمحلولة.",
+    "amountMinorInvalid": "أدخل عددًا صحيحًا غير سالب من الوحدات الصغرى بالعملة المسجلة.",
+    "noRestaurants": "لا توجد مطاعم متاحة لك."
   },
   "seoRoute": {
     "home": {

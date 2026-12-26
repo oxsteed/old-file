@@ -648,7 +648,10 @@ test('restaurant panels, switcher, palette, support: secondary reads fail named 
     assert.match(owned.agentPortal, new RegExp(`sectionErrors\\.${section}`), section);
   }
   assert.match(owned.agentPortal, /sectionErrors\.employments && employments\.length === 0 \? '—'/);
-  assert.match(owned.merchantSupport, /restaurantsError/);
+  assert.match(owned.merchantSupport,/restaurantsRead==="error"/);
+  assert.match(owned.merchantSupport,/listRead\.scope===currentListScope&&listRead\.state==='ready'/);
+  assert.match(owned.merchantSupport,/detailReady=selected&&validCaseId&&detailRead==='ready'/);
+  assert.match(owned.merchantSupport,/actionLock\.current\|\|!active\(\)\|\|!detailReady/);
   assert.doesNotMatch(owned.supportCases, /setCases\(\[\]\)/);
 });
 

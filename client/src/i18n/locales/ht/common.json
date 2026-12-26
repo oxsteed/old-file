@@ -8823,5 +8823,10 @@
     "thStatus": "Estati"
   },
   "adminFranchiseMetricScope": "Kantite pa estati yo se pou dosye ki nan paj sa a. Kantite total la gen ladan tout rezilta ki koresponn ak filtè yo aplike yo.",
-  "adminFranchiseMatchingLeadsHint": "Tout kliyan potansyèl ki koresponn ak filtè yo aplike yo."
+  "adminFranchiseMatchingLeadsHint": "Tout kliyan potansyèl ki koresponn ak filtè yo aplike yo.",
+  "restaurantSupport": {
+    "amountPlaceholder": "Montan an inite minè (opsyonèl)",
+    "amountMinorInvalid": "Antre yon kantite antye ki pa negatif an inite minè nan lajan ki anrejistre a.",
+    "noRestaurants": "Pa gen restoran aksesib."
+  }
 }

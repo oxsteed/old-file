@@ -8823,5 +8823,10 @@
     "thStatus": "الحالة"
   },
   "adminFranchiseMetricScope": "تعكس أعداد الحالات السجلات في هذه الصفحة. ويشمل الإجمالي جميع النتائج المطابقة للفلاتر المطبقة.",
-  "adminFranchiseMatchingLeadsHint": "جميع العملاء المحتملين المطابقين للفلاتر المطبقة."
+  "adminFranchiseMatchingLeadsHint": "جميع العملاء المحتملين المطابقين للفلاتر المطبقة.",
+  "restaurantSupport": {
+    "amountPlaceholder": "المبلغ بالوحدات الصغرى (اختياري)",
+    "amountMinorInvalid": "أدخل عددًا صحيحًا غير سالب من الوحدات الصغرى بالعملة المسجلة.",
+    "noRestaurants": "لا توجد مطاعم متاحة لك."
+  }
 }

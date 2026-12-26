@@ -53489,7 +53489,7 @@
     "assign": "Assign",
     "assigned": "Case assigned.",
     "offerPlaceholder": "Offer a resolution",
-    "amountPlaceholder": "Amount in cents",
+    "amountPlaceholder": "Amount in minor units (optional)",
     "offer": "Offer resolution",
     "offered": "Resolution offered.",
     "resolveNotePlaceholder": "Resolution note",
@@ -53510,7 +53510,9 @@
     "accepted": "Resolution accepted.",
     "reopen": "Reopen case",
     "reopened": "Case reopened.",
-    "confirmAccept": "Accept this resolution? This closes the case as resolved."
+    "confirmAccept": "Accept this resolution? This closes the case as resolved.",
+    "amountMinorInvalid": "Enter a nonnegative whole number of minor units in the recorded currency.",
+    "noRestaurants": "No accessible restaurants."
   },
   "seoRoute": {
     "home": {

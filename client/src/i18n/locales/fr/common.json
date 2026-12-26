@@ -8823,5 +8823,10 @@
     "thStatus": "Statut"
   },
   "adminFranchiseMetricScope": "Les nombres par statut concernent les dossiers de cette page. Le total inclut tous les résultats correspondant aux filtres appliqués.",
-  "adminFranchiseMatchingLeadsHint": "Tous les prospects correspondant aux filtres appliqués."
+  "adminFranchiseMatchingLeadsHint": "Tous les prospects correspondant aux filtres appliqués.",
+  "restaurantSupport": {
+    "amountPlaceholder": "Montant en unités mineures (facultatif)",
+    "amountMinorInvalid": "Saisissez un nombre entier non négatif d’unités mineures dans la devise enregistrée.",
+    "noRestaurants": "Aucun restaurant accessible."
+  }
 }

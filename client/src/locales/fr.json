@@ -53489,7 +53489,7 @@
     "assign": "Attribuer",
     "assigned": "Cas attribué.",
     "offerPlaceholder": "Proposer une résolution",
-    "amountPlaceholder": "Montant en centimes",
+    "amountPlaceholder": "Montant en unités mineures (facultatif)",
     "offer": "Proposer la résolution",
     "offered": "Résolution proposée.",
     "resolveNotePlaceholder": "Note de résolution",
@@ -53510,7 +53510,9 @@
     "accepted": "Résolution acceptée.",
     "reopen": "Rouvrir le cas",
     "reopened": "Cas rouvert.",
-    "confirmAccept": "Accepter cette résolution ? Cela clôt le cas comme résolu."
+    "confirmAccept": "Accepter cette résolution ? Cela clôt le cas comme résolu.",
+    "amountMinorInvalid": "Saisissez un nombre entier non négatif d’unités mineures dans la devise enregistrée.",
+    "noRestaurants": "Aucun restaurant accessible."
   },
   "seoRoute": {
     "home": {
