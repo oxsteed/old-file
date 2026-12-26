@@ -1,18 +1,12 @@
+import { franchiseDate,useFranchiseApi,franchiseList } from './FranchiseExperience';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BookOpen } from 'lucide-react';
-import api from '../api/axios';
+
 import SignaturePad from '../components/SignaturePad';
 import './FranchiseApplicationDetail.css';
 
-function formatDate(value) {
-  if (!value) return '—';
-  return new Date(value).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
-}
+const formatDate=value=>franchiseDate(value);
 
 // Group 12 Slice 3e (622, D-323): the drawn-signature acknowledgment
 // form for one standard — the member signs the standard's current
@@ -51,7 +45,7 @@ function StandardAckForm({ standard, disabled = false, onAcknowledge }) {
         <span className="fr-detail-list-label">{copy('standardsSignatureLabel')}</span>
         <SignaturePad onChange={setSignature} disabled={disabled || busy} />
       </div>
-      {formError && <p className="fr-detail-empty">{formError}</p>}
+      {formError && <p role="alert" className="fr-detail-error">{formError}</p>}
       <div>
         <button type="submit" className="fr-btn-primary" disabled={disabled || busy || !signature} data-track="ui.38c01b89e3.2">
           {copy('standardsAcknowledge', { version: standard.version })}
@@ -86,6 +80,9 @@ export default function FranchiseStandards({
   const [guideId, setGuideId] = useState('');
   const [scope, setScope] = useState('territory');
   const [guides, setGuides] = useState(null);
+  const [guidesFailed,setGuidesFailed]=useState(false);
+  const [guideReload,setGuideReload]=useState(0);
+  const api=useFranchiseApi('standards-catalog',canCurate);
   const [formError, setFormError] = useState('');
 
   // HQ curates from the published Learn guide catalog; the picker lists
@@ -93,14 +90,14 @@ export default function FranchiseStandards({
   // catalog cannot be loaded the form falls back to a typed guide id.
   useEffect(() => {
     if (!canCurate) return undefined;
-    let cancelled = false;
+    let cancelled = false;setGuides(null);setGuidesFailed(false);
     api.get('/learn/guides')
       .then((res) => {
-        if (!cancelled) setGuides(Array.isArray(res.data?.guides) ? res.data.guides : []);
+        if (!cancelled) setGuides(franchiseList(res.data?.guides));
       })
-      .catch(() => { if (!cancelled) setGuides([]); });
+      .catch(() => { if (!cancelled) {setGuides([]);setGuidesFailed(true);} });
     return () => { cancelled = true; };
-  }, [canCurate]);
+  }, [canCurate,api,guideReload]);
 
   const curatedForScope = new Set(
     standards.filter((standard) => standard.scope === scope).map((standard) => standard.guide_id),
@@ -120,7 +117,7 @@ export default function FranchiseStandards({
   }
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="Standards">
       <div className="fr-detail-heading">
         <BookOpen size={16} className="fr-detail-heading-icon" />
         <div>
@@ -129,6 +126,8 @@ export default function FranchiseStandards({
         </div>
       </div>
 
+      {canCurate&&guidesFailed&&<div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} <button className="fr-btn-ghost" type="button" onClick={()=>setGuideReload(n=>n+1)}>{copy("sharedRetry")}</button></div>}
+      {canCurate&&guides===null&&<p role="status" className="fr-detail-empty">{copy("sharedLoading")}</p>}
       {canCurate && onCurate && (
         <form onSubmit={submit} className="fr-doc-list" data-track="ui.38c01b89e3.3">
           <div>
@@ -176,7 +175,7 @@ export default function FranchiseStandards({
               <option value="franchise">{copy('standardsCurateScopeFranchise')}</option>
             </select>
           </div>
-          {formError && <p className="fr-detail-empty">{formError}</p>}
+          {formError && <p role="alert" className="fr-detail-error">{formError}</p>}
           <div>
             <button type="submit" className="fr-btn-primary" disabled={disabled || !guideId.trim()} data-track="ui.38c01b89e3.4">
               {copy('standardsCurateSubmit')}
@@ -208,7 +207,7 @@ export default function FranchiseStandards({
                   {typeof standard.member_count === 'number' && standard.member_count > 0 && (
                     <>
                       {' · '}
-                      {copy('standardsAckCount', { count: standard.acknowledged_count ?? 0, total: standard.member_count })}
+                      {copy('standardsAckCount', { count: standard.acknowledged_count ?? '—', total: standard.member_count })}
                     </>
                   )}
                 </div>

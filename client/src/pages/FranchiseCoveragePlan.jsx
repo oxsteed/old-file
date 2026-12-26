@@ -1,14 +1,8 @@
+import { franchiseDate } from './FranchiseExperience';
 import { useTranslation } from 'react-i18next';
 import { CalendarDays } from 'lucide-react';
 
-function formatDate(value) {
-  if (!value) return '—';
-  return new Date(`${value}T00:00:00`).toLocaleDateString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  });
-}
+const formatDate=value=>franchiseDate(value);
 
 // Group 12 Slice 3d (619, D-319): territory coverage planning — a
 // read-only rollup of the linked business's staff shifts for the next
@@ -16,14 +10,14 @@ function formatDate(value) {
 // coverage is the manager + opening-team presence, not per-location
 // shifts: shifts are business-scoped and a franchise location has no
 // separate business id.
-export default function FranchiseCoveragePlan({ coverage = null }) {
+export default function FranchiseCoveragePlan({ coverage = null,readState="ready",onRetry=null }) {
   const { t } = useTranslation();
   const copy = (key, options) => t(`dashboards.franchise.${key}`, options);
 
   const gapCount = (coverage?.days || []).filter((day) => day.gap).length;
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="CoveragePlan">
       <div className="fr-detail-heading">
         <CalendarDays size={16} className="fr-detail-heading-icon" />
         <div>
@@ -31,9 +25,10 @@ export default function FranchiseCoveragePlan({ coverage = null }) {
           <p className="fr-detail-subtitle">{copy('coverageSubtitle')}</p>
         </div>
       </div>
+      {readState==="loading"?<p role="status" className="fr-detail-empty">{copy("sharedLoading")}</p>:(!coverage||readState==="error")&&<div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} {onRetry&&<button className="fr-btn-ghost" type="button" onClick={onRetry}>{copy("sharedRetry")}</button>}</div>}
 
       {!coverage ? (
-        <p className="fr-detail-empty">{copy('coverageEmpty')}</p>
+        (coverage&&<p className="fr-detail-empty">{copy('coverageEmpty')}</p>)
       ) : !coverage.linked_business_id ? (
         <p className="fr-detail-empty">{copy('coverageNoBusiness')}</p>
       ) : (
@@ -71,7 +66,7 @@ export default function FranchiseCoveragePlan({ coverage = null }) {
                     <div className="fr-doc-file-meta">
                       {copy('coverageManager')}: {location.manager ? location.manager.name : copy('coverageNoManager')}
                       {' · '}
-                      {copy('coverageTeam', { count: location.opening_team_count ?? 0 })}
+                      {copy('coverageTeam', { count: location.opening_team_count ?? '—' })}
                       {' · '}
                       {location.launch_complete ? copy('coverageLaunchComplete') : copy('coverageLaunchPending')}
                     </div>

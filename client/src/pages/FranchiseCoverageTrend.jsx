@@ -1,15 +1,9 @@
+import { franchiseDate } from './FranchiseExperience';
 import { useTranslation } from 'react-i18next';
 import { TrendingUp } from 'lucide-react';
 import './FranchiseApplicationDetail.css';
 
-function formatDate(value) {
-  if (!value) return '—';
-  return new Date(`${value}T00:00:00`).toLocaleDateString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  });
-}
+const formatDate=value=>franchiseDate(value);
 
 function formatRange(start, end) {
   if (!start) return '—';
@@ -21,12 +15,12 @@ function formatRange(start, end) {
 // coverage % by day and by week over time, derived from the linked
 // business's staff shifts. Territory-level only: shifts are
 // business-scoped and a franchise location has no separate business id.
-export default function FranchiseCoverageTrend({ trend = null }) {
+export default function FranchiseCoverageTrend({ trend = null,readState="ready",onRetry=null }) {
   const { t } = useTranslation();
   const copy = (key, options) => t(`dashboards.franchise.${key}`, options);
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="CoverageTrend">
       <div className="fr-detail-heading">
         <TrendingUp size={16} className="fr-detail-heading-icon" />
         <div>
@@ -34,15 +28,16 @@ export default function FranchiseCoverageTrend({ trend = null }) {
           <p className="fr-detail-subtitle">{copy('trendSubtitle')}</p>
         </div>
       </div>
+      {readState==="loading"?<p role="status" className="fr-detail-empty">{copy("sharedLoading")}</p>:(!trend||readState==="error")&&<div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} {onRetry&&<button className="fr-btn-ghost" type="button" onClick={onRetry}>{copy("sharedRetry")}</button>}</div>}
 
       {!trend ? (
-        <p className="fr-detail-empty">{copy('trendEmpty')}</p>
+        (trend&&<p className="fr-detail-empty">{copy('trendEmpty')}</p>)
       ) : !trend.linked_business_id ? (
         <p className="fr-detail-empty">{copy('trendNoBusiness')}</p>
       ) : (
         <>
           <p className="fr-doc-file-meta">
-            {copy('trendOverall', { pct: trend.coverage_pct ?? 0 })}
+            {copy('trendOverall', { pct: trend.coverage_pct ?? '—' })}
             {' · '}
             {formatRange(trend.from, trend.to)}
           </p>
@@ -54,7 +49,7 @@ export default function FranchiseCoverageTrend({ trend = null }) {
                 <div>
                   <div className="fr-doc-file-name">{formatRange(week.week_start, week.week_end)}</div>
                   <div className="fr-doc-file-meta">
-                    {copy('trendCoveredDays', { covered: week.covered_days ?? 0, days: week.days ?? 0 })}
+                    {copy('trendCoveredDays', { covered: week.covered_days ?? '—', days: week.days ?? '—' })}
                   </div>
                 </div>
                 <span className={`fr-status-badge ${week.coverage_pct >= 80 ? 'fr-status-accepted' : week.coverage_pct >= 50 ? 'fr-status-pending' : 'fr-status-rejected'}`}>

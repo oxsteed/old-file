@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
@@ -14,6 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import { SuggestDropdown } from '../../../components/SuggestDropdown';
+import { currentAuthEpoch, isCurrentAuthEpoch } from '../../../api/authSessionEpoch';
 import { AuthContext } from '../../../context/AuthContext';
 import FranchiseLocationServices from '../../../pages/FranchiseLocationServices';
 import FranchiseOpeningConfirmation from '../../../pages/FranchiseOpeningConfirmation';
@@ -67,42 +68,38 @@ const RESPONSIBILITY_LABEL_KEYS = {
   resolve_customer_issues: 'respResolveCustomerIssues',
 };
 
-const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+
 // D-2443 (A3): capital in its own stamped currency; legacy unstamped
 // rows show the plain amount, never hardcoded dollars.
+// These legacy franchise fields use fixed hundredths in the API, not
+// ISO currency-specific minor units. Preserve stored cents exactly.
+function centsInput(cents) {
+  if (cents === null || cents === undefined || cents === '' || !/^\d+$/.test(String(cents)) || (typeof cents === 'number' && !Number.isSafeInteger(cents))) return '';
+  const exact = BigInt(cents);
+  return `${exact / 100n}.${String(exact % 100n).padStart(2, '0')}`;
+}
 function formatCapital(cents, currencyCode) {
-  if (!/^[A-Za-z]{3}$/.test(String(currencyCode || ''))) {
-    return new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(Number(cents) / 100);
-  }
-  return new Intl.NumberFormat(undefined, {
-    style: 'currency', currency: String(currencyCode).toUpperCase(), maximumFractionDigits: 0,
-  }).format(Number(cents) / 100);
+  const raw = centsInput(cents);
+  if (!raw) return '—';
+  const [whole, fraction] = raw.split('.');
+  const locale = typeof document !== 'undefined' && document.documentElement.lang || 'en';
+  const amount = new Intl.NumberFormat(locale).format(BigInt(whole));
+  const decimal = new Intl.NumberFormat(locale, { minimumFractionDigits: 2 }).formatToParts(1.01).find(part => part.type === 'decimal')?.value || '.';
+  const digits = new Intl.NumberFormat(locale, { useGrouping: false, minimumIntegerDigits: 2 }).format(Number(fraction));
+  return `${amount}${decimal}${digits}${/^[A-Za-z]{3}$/.test(String(currencyCode || '')) ? ' ' + String(currencyCode).toUpperCase() : ''}`;
+}
+function validMoney(value) {
+  if (value === '') return true;
+  if (!/^\d+(?:\.\d{1,2})?$/.test(String(value))) return false;
+  const [whole, fraction = ''] = String(value).split('.');
+  const exact = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
+  const parsed = Math.round(Number(value) * 100);
+  return Number.isSafeInteger(parsed) && BigInt(parsed) === exact;
 }
 
-const pageShell = {
-  minHeight: '100%',
-  background: 'linear-gradient(180deg, #030712 0%, #0f172a 42%, #111827 100%)',
-  color: '#e5e7eb',
-  padding: '24px',
-};
-
-const panel = {
-  background: 'rgba(15, 23, 42, 0.88)',
-  border: '1px solid rgba(148, 163, 184, 0.16)',
-  borderRadius: '24px',
-  boxShadow: '0 24px 70px rgba(2, 6, 23, 0.42)',
-  backdropFilter: 'blur(16px)',
-};
-
-const fieldStyle = {
-  width: '100%',
-  padding: '11px 13px',
-  borderRadius: '14px',
-  border: '1px solid rgba(148, 163, 184, 0.18)',
-  background: 'rgba(15, 23, 42, 0.75)',
-  color: '#f8fafc',
-  fontSize: '0.92rem',
-};
+const pageShell = { minHeight: '100%', background: 'var(--frhq-bg)', color: 'var(--frhq-ink)', padding: 'var(--frhq-pad)' };
+const panel = { background: 'var(--frhq-surface)', border: '1px solid var(--frhq-border)', borderRadius: '14px', boxShadow: 'var(--frhq-shadow)', minWidth: 0 };
+const fieldStyle = { width: '100%', minWidth: 0, padding: '11px 13px', borderRadius: '8px', border: '1px solid var(--frhq-border)', background: 'var(--frhq-surface)', color: 'var(--frhq-ink)', fontSize: '0.94rem' };
 
 const OPTION_LABEL_KEYS = {
   inquiry: 'adminFranchiseStatusInquiry',
@@ -148,30 +145,32 @@ function MetricCard({ icon: Icon, label, value, sublabel, accent }) {
         <span style={{ width: 38, height: 38, borderRadius: 12, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: accent }}>
           <Icon size={18} />
         </span>
-        <span style={{ color: '#94a3b8', fontSize: '0.8rem', letterSpacing: '0.08em', textTransform: 'uppercase' }}>{label}</span>
+        <span style={{ color: 'var(--frhq-muted)', fontSize: '0.8rem', letterSpacing: '0.08em', textTransform: 'uppercase' }}>{label}</span>
       </div>
-      <div style={{ fontSize: '1.8rem', fontWeight: 700, color: '#f8fafc' }}>{value}</div>
-      <div style={{ color: '#94a3b8', fontSize: '0.88rem' }}>{sublabel}</div>
+      <div style={{ fontSize: '1.8rem', fontWeight: 700, color: 'var(--frhq-ink)' }}>{value}</div>
+      <div style={{ color: 'var(--frhq-muted)', fontSize: '0.88rem' }}>{sublabel}</div>
     </div>
   );
 }
 
-function FranchiseRow({ item, isActive, onClick }) {
+function FranchiseRow({ item, isActive, onClick, disabled }) {
   const { t } = useTranslation();
-  const readinessPct = item.checklist_total ? Math.round((item.checklist_completed / item.checklist_total) * 100) : 0;
+  const readinessPct = Number(item.checklist_total) > 0 && item.checklist_completed != null ? Math.min(100, Math.max(0, Math.round((item.checklist_completed / item.checklist_total) * 100))) : null;
 
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
+      aria-pressed={isActive}
       style={{
         width: '100%',
-        textAlign: 'left',
+        textAlign: 'start',
         borderRadius: '20px',
         padding: '16px',
-        border: isActive ? '1px solid rgba(249, 115, 22, 0.7)' : '1px solid rgba(148, 163, 184, 0.12)',
-        background: isActive ? 'linear-gradient(135deg, rgba(249, 115, 22, 0.18), rgba(15, 23, 42, 0.96))' : 'rgba(2, 6, 23, 0.62)',
-        color: '#e5e7eb',
+        border: isActive ? '1px solid rgba(249, 115, 22, 0.7)' : '1px solid var(--frhq-border)',
+        background: isActive ? 'var(--frhq-accent-bg)' : 'var(--frhq-soft)',
+        color: 'var(--frhq-ink)',
         display: 'grid',
         gap: '10px',
         cursor: 'pointer',
@@ -179,24 +178,24 @@ function FranchiseRow({ item, isActive, onClick }) {
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
         <div>
-          <div style={{ fontSize: '1rem', fontWeight: 700, color: '#f8fafc' }}>
+          <div style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--frhq-ink)' }}>
             {item.desired_brand_name || item.current_company_name || `${item.first_name} ${item.last_name}`}
           </div>
-          <div style={{ color: '#94a3b8', fontSize: '0.86rem' }}>{item.first_name} {item.last_name} · {item.email}</div>
+          <div style={{ color: 'var(--frhq-muted)', fontSize: '0.86rem' }}>{item.first_name} {item.last_name} · {item.email}</div>
         </div>
-        <div style={{ color: '#fb923c', fontSize: '0.8rem', fontWeight: 700 }}>{formatLabel(item.status, t)}</div>
+        <div className="frhq-queue-status" style={{ color: 'var(--frhq-accent)', fontSize: '0.8rem', fontWeight: 700 }}>{formatLabel(item.status, t)}</div>
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        <span style={{ padding: '4px 10px', borderRadius: 999, background: 'rgba(59, 130, 246, 0.15)', color: '#93c5fd', fontSize: '0.78rem' }}>
+        <span style={{ padding: '4px 10px', borderRadius: 999, background: 'rgba(59, 130, 246, 0.15)', color: 'var(--frhq-info)', fontSize: '0.78rem' }}>
           {item.desired_country}{item.desired_region ? ` · ${item.desired_region}` : ''}
         </span>
-        <span style={{ padding: '4px 10px', borderRadius: 999, background: 'rgba(16, 185, 129, 0.15)', color: '#86efac', fontSize: '0.78rem' }}>
+        <span style={{ padding: '4px 10px', borderRadius: 999, background: 'rgba(16, 185, 129, 0.15)', color: 'var(--frhq-success)', fontSize: '0.78rem' }}>
           {t('adminFranchiseAgreementLabel', { status: formatLabel(item.agreement_status, t) })}
         </span>
-        <span style={{ padding: '4px 10px', borderRadius: 999, background: 'rgba(250, 204, 21, 0.12)', color: '#fde68a', fontSize: '0.78rem' }}>
+        {item.preferred_store_count != null && <span style={{ padding: '4px 10px', borderRadius: 999, background: 'rgba(250, 204, 21, 0.12)', color: 'var(--frhq-accent)', fontSize: '0.78rem' }}>
           {t('adminFranchiseStores', { count: item.preferred_store_count })}
-        </span>
+        </span>}
         {/* G12-C1 (D-1921): a pending maker-checker launch request is
             visible in the queue, not only on the detail workspace. */}
         {item.launch_requested_by && item.status !== 'launched' && (
@@ -207,19 +206,33 @@ function FranchiseRow({ item, isActive, onClick }) {
       </div>
 
       <div style={{ display: 'grid', gap: 6 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', color: '#94a3b8', fontSize: '0.78rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--frhq-muted)', fontSize: '0.78rem' }}>
           <span>{t('adminFranchiseLaunchReadiness')}</span>
-          <span>{readinessPct}%</span>
+          <span>{readinessPct == null ? '—' : `${readinessPct}%`}</span>
         </div>
-        <div style={{ height: 8, borderRadius: 999, background: 'rgba(148, 163, 184, 0.14)', overflow: 'hidden' }}>
-          <div style={{ width: `${readinessPct}%`, height: '100%', background: 'linear-gradient(90deg, #f97316, #22c55e)' }} />
+        <div style={{ height: 8, borderRadius: 999, background: 'var(--frhq-border)', overflow: 'hidden' }}>
+          <div style={{ width: `${readinessPct ?? 0}%`, height: '100%', background: 'var(--frhq-primary)' }} />
         </div>
       </div>
     </button>
   );
 }
 
+function FranchiseReadLane({ name, errors, loading, onRetry, children }) {
+  const { t } = useTranslation();
+  const labels = {coverage:'coverageTitle',trend:'trendTitle',modules:'trainingTasksTitle',tickets:'ticketsTitle',cases:'casesTitle',escalations:'escalationTitle',actions:'resolutionTitle',removals:'accessRemovalTitle'};
+  const label = t(`dashboards.franchise.${labels[name]}`);
+  if (loading[name] || errors[name] === undefined) return <div className="frhq-panel" role="status"><h2 className="frhq-panel-title">{label}</h2>{t('adminFranchiseLoadingWorkspace')}</div>;
+  if (errors[name]) return <div className="frhq-panel" role="alert"><h2 className="frhq-panel-title">{label}</h2><p>{t('adminFranchiseSectionUnavailable')}</p><button type="button" className="frhq-btn-primary" onClick={onRetry}>{t('common.refresh')}</button></div>;
+  return children;
+}
+
 export default function FranchiseHQPage() {
+  const { user } = useContext(AuthContext) || {};
+  return <FranchiseHQWorkspace key={`${user?.id ?? "anonymous"}:${currentAuthEpoch()}`} />;
+}
+
+function FranchiseHQWorkspace() {
   const { t } = useTranslation();
   // G12-C1 (D-1925): the current user id only decides requester-vs-second-admin
   // display in the launch banner. The page renders standalone in fixtures
@@ -229,6 +242,18 @@ export default function FranchiseHQPage() {
   // requester; nothing here is a permission check.
   const { user: me } = useContext(AuthContext) || {};
   const [applications, setApplications] = useState([]);
+  const [pageInfo, setPageInfo] = useState({ page: 1, total: null, pages: null, limit: 50 });
+  const appliedFilters = useRef({status:'',country:'',agreement_status:'',search:''});
+  const epoch = currentAuthEpoch();
+  const alive = useRef(true);
+  const listSequence = useRef(0), detailSequence = useRef(0), selectedRef = useRef(null), mutationLock = useRef(false);
+  const [listError, setListError] = useState(false);
+  const [detailError, setDetailError] = useState(false);
+  const [ancillaryErrors, setAncillaryErrors] = useState({});
+  const [ancillaryLoading, setAncillaryLoading] = useState({});
+  const [selectedSection, setSelectedSection] = useState('review');
+  const current = () => alive.current && isCurrentAuthEpoch(epoch);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; listSequence.current++; detailSequence.current++; }; }, []);
 
   // Typeahead suggestions from the latest loaded franchise-application rows.
   const franchiseSuggestItems = useMemo(() => {
@@ -306,72 +331,99 @@ export default function FranchiseHQPage() {
   const [agreementForm, setAgreementForm] = useState(null);
   const [activationForm, setActivationForm] = useState({ business_name: '', business_type: 'corp', website: '', description: '' });
 
-  const selectedApplication = selectedBundle?.application || null;
+  const selectedApplication = selectedBundle?.application && String(selectedBundle.application.id) === String(selectedId) ? selectedBundle.application : null;
+  function startMutation(create = false) {
+    if (!current() || mutationLock.current || loading || (!create && (!selectedApplication || detailLoading || detailError || String(selectedApplication.id) !== String(selectedRef.current)))) return false;
+    mutationLock.current = true;
+    setSaving(true);
+    return true;
+  }
+  function endMutation() {
+    mutationLock.current = false;
+    if (current()) setSaving(false);
+  }
+  function setSelection(id) {
+    if (String(id ?? '') !== String(selectedRef.current ?? '')) {
+      detailSequence.current++;
+      setSelectedBundle(null); setCoverage(null); setCoverageTrend(null); setAccessRemovals(null);
+      setEditForm(null); setAgreementForm(null); setRestoreReason(''); setNoteText(''); setNoteVisibility('internal');
+      setInterviewForm({ starts_at:'',ends_at:'',interviewer_name:'',note:'' }); setDocReasons({}); setFollowupText('');
+      setAreaForm({country:'',region:'',city:'',area_type:'included'}); setPlanForm({title:'',description:'',due_date:'',owner_role:'operator'});
+      setLocationForm({name:'',city:'',region:'',country:''}); setMilestoneForm({location_id:'',title:'',due_date:'',owner_role:'operator',launch_plan_step_id:''});
+      setReviewForm({outcome:'passed',notes:''}); setManagerPick({}); setHqTicketStatus('open'); setHqTicketLocationId(''); setHqCaseStatus('open'); setHqCaseType('all'); setHqCaseLocationId('');
+      setAncillaryErrors({}); setAncillaryLoading({}); setSelectedSection('review');
+      setTerritoryTickets([]); setHqTrainingModules([]); setHqCases([]); setHqEscalations([]); setHqCorrectiveActions([]);
+    }
+    selectedRef.current = id;
+    setSelectedId(id);
+  }
+
 
   const metrics = useMemo(() => {
-    const total = applications.length;
     const active = applications.filter((item) => !['rejected', 'archived'].includes(item.status)).length;
     const approved = applications.filter((item) => ['approved', 'launched'].includes(item.status)).length;
     const launched = applications.filter((item) => item.status === 'launched' || item.linked_business_id).length;
-    return { total, active, approved, launched };
+    return { active, approved, launched };
   }, [applications]);
 
-  async function loadApplications(preferredId) {
+  async function loadApplications(preferredId, requestedPage = pageInfo.page, applyDraft = false) {
+    if (!current()) return;
+    const token = ++listSequence.current;
     try {
-      setLoading(true);
-      const params = new URLSearchParams();
-      if (filters.status) params.set('status', filters.status);
-      if (filters.country) params.set('country', filters.country.trim().toUpperCase());
-      if (filters.agreement_status) params.set('agreement_status', filters.agreement_status);
-      if (search.trim()) params.set('search', search.trim());
+      setLoading(true); setListError(false); setSelectedBundle(null); detailSequence.current++;
+      if (applyDraft) appliedFilters.current = {...filters, country:filters.country.trim().toUpperCase(), search:search.trim()};
+      const applied = appliedFilters.current;
+      const params = new URLSearchParams({page:String(requestedPage),limit:'50'});
+      if (applied.status) params.set('status', applied.status);
+      if (applied.country) params.set('country', applied.country);
+      if (applied.agreement_status) params.set('agreement_status', applied.agreement_status);
+      if (applied.search) params.set('search', applied.search);
       const res = await axios.get(`/franchise/applications?${params.toString()}`);
-      const list = res.data?.data || [];
+      if (!current() || listSequence.current !== token) return;
+      const list = res.data?.data;
+      if (!Array.isArray(list)) throw new Error('Unexpected franchise list response');
       setApplications(list);
-      const nextId = preferredId || selectedId || list[0]?.id || null;
-      setSelectedId(nextId);
+      const pagination = res.data?.pagination;
+      if (pagination && pagination.page === requestedPage && pagination.limit === 50 && Number.isSafeInteger(pagination.total) && pagination.total >= 0 && Number.isSafeInteger(pagination.pages) && pagination.pages >= 0) {
+        setPageInfo(pagination);
+      } else {
+        setPageInfo({page: requestedPage,total:null,pages:null,limit:50});
+      }
+      const nextId = [preferredId, selectedRef.current].find(id => id != null && list.some(item => String(item.id) === String(id))) ?? list[0]?.id ?? null;
+      setSelection(nextId);
       if (nextId) {
         await loadDetail(nextId);
       } else {
         setSelectedBundle(null);
       }
     } catch (err) {
-      toast.error(t('adminFranchiseLoadFailed'));
+      if (current() && listSequence.current === token) { setListError(true); setApplications([]); setPageInfo({page:requestedPage,total:null,pages:null,limit:50}); setSelection(null); toast.error(t('adminFranchiseLoadFailed')); }
     } finally {
-      setLoading(false);
+      if (current() && listSequence.current === token) setLoading(false);
     }
   }
 
   async function loadDetail(id) {
-    if (!id) return;
+    if (!id || !current() || String(id) !== String(selectedRef.current)) return;
+    const token = ++detailSequence.current;
+    const valid = () => current() && detailSequence.current === token && String(id) === String(selectedRef.current);
     try {
-      setDetailLoading(true);
+      setDetailLoading(true); setDetailError(false); setSelectedBundle(null); setCoverage(null); setCoverageTrend(null); setAccessRemovals(null);
       const res = await axios.get(`/franchise/applications/${id}`);
       const bundle = res.data;
+      if (!valid()) return;
+      if (String(bundle?.application?.id) !== String(id) || !Array.isArray(bundle.checklist) || !Array.isArray(bundle.notes)) throw new Error('Unexpected franchise detail');
+      // Core application stays independently available while each
+      // read-only lane is loading or unavailable.
+      const lanes = [['coverage','coverage',setCoverage], ['trend','coverage-trend',setCoverageTrend], ['removals','access-removals',setAccessRemovals]];
+      setAncillaryLoading(previous => ({...previous, coverage:true, trend:true, removals:true}));
+      for (const [key, endpoint, setter] of lanes) {
+        axios.get(`/franchise/applications/${id}/${endpoint}`)
+          .then(response => { if (valid()) { if (!response.data) throw new Error('Missing section'); setter(response.data); setAncillaryErrors(p => ({...p,[key]:false})); } })
+          .catch(() => { if (valid()) setAncillaryErrors(p => ({...p,[key]:true})); })
+          .finally(() => { if (valid()) setAncillaryLoading(p => ({...p,[key]:false})); });
+      }
       setSelectedBundle(bundle);
-      // Group 12 Slice 3d (619): the territory coverage rollup for the
-      // selected application — read-only in HQ.
-      try {
-        const coverageRes = await axios.get(`/franchise/applications/${id}/coverage`);
-        setCoverage(coverageRes.data);
-      } catch {
-        setCoverage(null);
-      }
-      // Group 12 Slice 3f (630): the territory coverage trend for the
-      // selected application — read-only in HQ.
-      try {
-        const trendRes = await axios.get(`/franchise/applications/${id}/coverage-trend`);
-        setCoverageTrend(trendRes.data);
-      } catch {
-        setCoverageTrend(null);
-      }
-      // Group 12 Slice 3i (645): the explicit access-removal audit list
-      // for the selected application — read-only in HQ.
-      try {
-        const removalsRes = await axios.get(`/franchise/applications/${id}/access-removals`);
-        setAccessRemovals(removalsRes.data);
-      } catch {
-        setAccessRemovals(null);
-      }
       setEditForm({
         status: bundle.application.status || 'inquiry',
         agreement_status: bundle.application.agreement_status || 'draft',
@@ -393,7 +445,7 @@ export default function FranchiseHQPage() {
       setAgreementForm({
         agreement_version: bundle.agreement?.agreement_version || 'v1',
         document_url: bundle.agreement?.document_url || '',
-        initial_fee: bundle.agreement?.initial_fee_cents ? (bundle.agreement.initial_fee_cents / 100).toFixed(0) : '',
+        initial_fee: centsInput(bundle.agreement?.initial_fee_cents),
         royalty_bps: bundle.agreement?.royalty_bps ?? '',
         marketing_fee_bps: bundle.agreement?.marketing_fee_bps ?? '',
         term_years: bundle.agreement?.term_years ?? '',
@@ -410,9 +462,9 @@ export default function FranchiseHQPage() {
         description: bundle.application.local_market_overview || '',
       });
     } catch (err) {
-      toast.error(t('adminFranchiseDetailFailed'));
+      if (valid()) { setDetailError(true); setSelectedBundle(null); setEditForm(null); setAgreementForm(null); toast.error(t('adminFranchiseDetailFailed')); }
     } finally {
-      setDetailLoading(false);
+      if (valid()) setDetailLoading(false);
     }
   }
 
@@ -427,9 +479,11 @@ export default function FranchiseHQPage() {
     let cancelled = false;
     const params = new URLSearchParams({ status: hqTicketStatus });
     if (hqTicketLocationId) params.set('location_id', hqTicketLocationId);
+    setTerritoryTickets([]); setAncillaryLoading(p => ({ ...p, tickets: true })); setAncillaryErrors(p => ({...p, tickets: false}));
     axios.get(`/franchise/applications/${applicationId}/support-tickets?${params.toString()}`)
-      .then((res) => { if (!cancelled) setTerritoryTickets(res.data?.tickets ?? []); })
-      .catch(() => { if (!cancelled) setTerritoryTickets([]); });
+      .then(res => { if (!cancelled && current()) { if (!Array.isArray(res.data?.tickets)) throw new Error('Unexpected response'); setTerritoryTickets(res.data.tickets); } })
+      .catch(() => { if (!cancelled && current()) setAncillaryErrors(p => ({...p, tickets: true})); })
+      .finally(() => { if (!cancelled && current()) setAncillaryLoading(p => ({ ...p, tickets: false })); });
     return () => { cancelled = true; };
   }, [selectedBundle, hqTicketStatus, hqTicketLocationId, hqTicketRefresh]);
 
@@ -443,9 +497,11 @@ export default function FranchiseHQPage() {
       return undefined;
     }
     let cancelled = false;
+    setHqTrainingModules([]); setAncillaryLoading(p => ({ ...p, modules: true })); setAncillaryErrors(p => ({...p, modules: false}));
     axios.get(`/franchise/applications/${applicationId}/training-modules`)
-      .then((res) => { if (!cancelled) setHqTrainingModules(res.data?.training_modules ?? []); })
-      .catch(() => { if (!cancelled) setHqTrainingModules([]); });
+      .then(res => { if (!cancelled && current()) { if (!Array.isArray(res.data?.training_modules)) throw new Error('Unexpected response'); setHqTrainingModules(res.data.training_modules); } })
+      .catch(() => { if (!cancelled && current()) setAncillaryErrors(p => ({...p, modules: true})); })
+      .finally(() => { if (!cancelled && current()) setAncillaryLoading(p => ({ ...p, modules: false })); });
     return () => { cancelled = true; };
   }, [selectedBundle]);
 
@@ -465,9 +521,11 @@ export default function FranchiseHQPage() {
     let cancelled = false;
     const params = new URLSearchParams({ status: hqCaseStatus, type: hqCaseType });
     if (hqCaseLocationId) params.set('location_id', hqCaseLocationId);
+    setHqCases([]); setAncillaryLoading(p => ({ ...p, cases: true })); setAncillaryErrors(p => ({...p, cases: false}));
     axios.get(`/franchise/applications/${applicationId}/cases?${params.toString()}`)
-      .then((res) => { if (!cancelled) setHqCases(res.data?.cases ?? []); })
-      .catch(() => { if (!cancelled) setHqCases([]); });
+      .then(res => { if (!cancelled && current()) { if (!Array.isArray(res.data?.cases)) throw new Error('Unexpected response'); setHqCases(res.data.cases); } })
+      .catch(() => { if (!cancelled && current()) setAncillaryErrors(p => ({...p, cases: true})); })
+      .finally(() => { if (!cancelled && current()) setAncillaryLoading(p => ({ ...p, cases: false })); });
     return () => { cancelled = true; };
   }, [selectedBundle, hqCaseStatus, hqCaseType, hqCaseLocationId]);
 
@@ -485,12 +543,16 @@ export default function FranchiseHQPage() {
       return undefined;
     }
     let cancelled = false;
+    setHqEscalations([]); setAncillaryLoading(p => ({ ...p, escalations: true })); setAncillaryErrors(p => ({...p, escalations: false}));
     axios.get(`/franchise/applications/${applicationId}/escalations`)
-      .then((res) => { if (!cancelled) setHqEscalations(res.data?.escalations ?? []); })
-      .catch(() => { if (!cancelled) setHqEscalations([]); });
+      .then(res => { if (!cancelled && current()) { if (!Array.isArray(res.data?.escalations)) throw new Error('Unexpected response'); setHqEscalations(res.data.escalations); } })
+      .catch(() => { if (!cancelled && current()) setAncillaryErrors(p => ({...p, escalations: true})); })
+      .finally(() => { if (!cancelled && current()) setAncillaryLoading(p => ({ ...p, escalations: false })); });
+    setHqCorrectiveActions([]); setAncillaryLoading(p => ({ ...p, actions: true })); setAncillaryErrors(p => ({...p, actions: false}));
     axios.get(`/franchise/applications/${applicationId}/corrective-actions`)
-      .then((res) => { if (!cancelled) setHqCorrectiveActions(res.data?.corrective_actions ?? []); })
-      .catch(() => { if (!cancelled) setHqCorrectiveActions([]); });
+      .then(res => { if (!cancelled && current()) { if (!Array.isArray(res.data?.corrective_actions)) throw new Error('Unexpected response'); setHqCorrectiveActions(res.data.corrective_actions); } })
+      .catch(() => { if (!cancelled && current()) setAncillaryErrors(p => ({...p, actions: true})); })
+      .finally(() => { if (!cancelled && current()) setAncillaryLoading(p => ({ ...p, actions: false })); });
     return () => { cancelled = true; };
   }, [selectedBundle, hqResolutionRefresh]);
 
@@ -499,7 +561,7 @@ export default function FranchiseHQPage() {
   async function resolveTrainingEscalation(escalationId, body) {
     const applicationId = selectedBundle?.application?.id;
     if (!applicationId) return;
-    setSaving(true);
+    if (!startMutation()) return;
     try {
       await axios.post(`/franchise/applications/${applicationId}/training-escalations/${escalationId}/resolve`, body);
       await loadDetail(applicationId);
@@ -507,7 +569,7 @@ export default function FranchiseHQPage() {
       toast.error(t('dashboards.franchise.trainingEscResolveFailed'));
       throw new Error(t('dashboards.franchise.trainingEscResolveFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -516,7 +578,7 @@ export default function FranchiseHQPage() {
   async function publishOpsSlot(body) {
     const applicationId = selectedBundle?.application?.id;
     if (!applicationId) return;
-    setSaving(true);
+    if (!startMutation()) return;
     try {
       await axios.post(`/franchise/applications/${applicationId}/ops-appointments`, body);
       await loadDetail(applicationId);
@@ -524,14 +586,14 @@ export default function FranchiseHQPage() {
       toast.error(t('dashboards.franchise.opsPublishFailed'));
       throw new Error(t('dashboards.franchise.opsPublishFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function updateOpsSlot(slotId, transition) {
     const applicationId = selectedBundle?.application?.id;
     if (!applicationId) return;
-    setSaving(true);
+    if (!startMutation()) return;
     try {
       await axios.post(`/franchise/applications/${applicationId}/ops-appointments/${slotId}/${transition}`);
       await loadDetail(applicationId);
@@ -539,7 +601,7 @@ export default function FranchiseHQPage() {
       toast.error(t('dashboards.franchise.opsUpdateFailed'));
       throw new Error(t('dashboards.franchise.opsUpdateFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -560,7 +622,7 @@ export default function FranchiseHQPage() {
   async function escalateTerritoryTicket(ticketNumber, reason) {
     const applicationId = selectedBundle?.application?.id;
     if (!applicationId) return;
-    setSaving(true);
+    if (!startMutation()) return;
     try {
       await axios.post(`/franchise/applications/${applicationId}/support-tickets/${ticketNumber}/escalate`, { reason });
       setHqResolutionRefresh((v) => v + 1);
@@ -569,7 +631,7 @@ export default function FranchiseHQPage() {
       toast.error(t('dashboards.franchise.escalationFailed'));
       throw new Error(t('dashboards.franchise.escalationFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -578,7 +640,7 @@ export default function FranchiseHQPage() {
   async function assignTerritoryRemediation(ticketId, body) {
     const applicationId = selectedBundle?.application?.id;
     if (!applicationId) return;
-    setSaving(true);
+    if (!startMutation()) return;
     try {
       await axios.post(`/franchise/applications/${applicationId}/support-tickets/${ticketId}/remediation`, body);
       setHqResolutionRefresh((v) => v + 1);
@@ -587,7 +649,7 @@ export default function FranchiseHQPage() {
       toast.error(t('dashboards.franchise.remediationFailed'));
       throw new Error(t('dashboards.franchise.remediationFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -596,7 +658,7 @@ export default function FranchiseHQPage() {
   async function createTerritoryCorrectiveAction(ticketId, body) {
     const applicationId = selectedBundle?.application?.id;
     if (!applicationId) return;
-    setSaving(true);
+    if (!startMutation()) return;
     try {
       await axios.post(`/franchise/applications/${applicationId}/support-tickets/${ticketId}/corrective-actions`, body);
       setHqResolutionRefresh((v) => v + 1);
@@ -605,14 +667,14 @@ export default function FranchiseHQPage() {
       toast.error(t('dashboards.franchise.actionAddFailed'));
       throw new Error(t('dashboards.franchise.actionAddFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function updateTerritoryCorrectiveActionStatus(actionId, status) {
     const applicationId = selectedBundle?.application?.id;
     if (!applicationId) return;
-    setSaving(true);
+    if (!startMutation()) return;
     try {
       await axios.post(`/franchise/applications/${applicationId}/corrective-actions/${actionId}/status`, { status });
       setHqResolutionRefresh((v) => v + 1);
@@ -621,7 +683,7 @@ export default function FranchiseHQPage() {
       toast.error(t('dashboards.franchise.actionUpdateFailed'));
       throw new Error(t('dashboards.franchise.actionUpdateFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -630,7 +692,7 @@ export default function FranchiseHQPage() {
   async function uploadTerritoryEvidence(actionId, formData) {
     const applicationId = selectedBundle?.application?.id;
     if (!applicationId) return;
-    setSaving(true);
+    if (!startMutation()) return;
     try {
       await axios.post(`/franchise/applications/${applicationId}/corrective-actions/${actionId}/evidence`, formData);
       setHqResolutionRefresh((v) => v + 1);
@@ -639,7 +701,7 @@ export default function FranchiseHQPage() {
       toast.error(t('dashboards.franchise.evidenceUploadFailed'));
       throw new Error(t('dashboards.franchise.evidenceUploadFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -655,7 +717,7 @@ export default function FranchiseHQPage() {
   async function reviewTerritoryCorrectiveAction(actionId, { decision, reason }) {
     const applicationId = selectedBundle?.application?.id;
     if (!applicationId) return;
-    setSaving(true);
+    if (!startMutation()) return;
     try {
       await axios.post(`/franchise/applications/${applicationId}/corrective-actions/${actionId}/review`, { decision, reason });
       setHqResolutionRefresh((v) => v + 1);
@@ -664,7 +726,7 @@ export default function FranchiseHQPage() {
       toast.error(t('dashboards.franchise.actionReviewFailed'));
       throw new Error(t('dashboards.franchise.actionReviewFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -673,7 +735,7 @@ export default function FranchiseHQPage() {
   async function proposeTerritoryCandidate(body) {
     const applicationId = selectedBundle?.application?.id;
     if (!applicationId) return;
-    setSaving(true);
+    if (!startMutation()) return;
     try {
       await axios.post(`/franchise/applications/${applicationId}/candidate-locations`, body);
       await loadDetail(applicationId);
@@ -681,14 +743,14 @@ export default function FranchiseHQPage() {
       toast.error(t('dashboards.franchise.candidateProposeFailed'));
       throw new Error(t('dashboards.franchise.candidateProposeFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function updateTerritoryCandidateStatus(candidateId, status) {
     const applicationId = selectedBundle?.application?.id;
     if (!applicationId) return;
-    setSaving(true);
+    if (!startMutation()) return;
     try {
       await axios.patch(`/franchise/applications/${applicationId}/candidate-locations/${candidateId}`, { status });
       await loadDetail(applicationId);
@@ -696,14 +758,14 @@ export default function FranchiseHQPage() {
       toast.error(t('dashboards.franchise.candidateUpdateFailed'));
       throw new Error(t('dashboards.franchise.candidateUpdateFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function removeTerritoryCandidate(candidateId) {
     const applicationId = selectedBundle?.application?.id;
     if (!applicationId) return;
-    setSaving(true);
+    if (!startMutation()) return;
     try {
       await axios.delete(`/franchise/applications/${applicationId}/candidate-locations/${candidateId}`);
       await loadDetail(applicationId);
@@ -711,14 +773,14 @@ export default function FranchiseHQPage() {
       toast.error(t('dashboards.franchise.candidateRemoveFailed'));
       throw new Error(t('dashboards.franchise.candidateRemoveFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function promoteTerritoryCandidate(candidateId) {
     const applicationId = selectedBundle?.application?.id;
     if (!applicationId) return;
-    setSaving(true);
+    if (!startMutation()) return;
     try {
       await axios.post(`/franchise/applications/${applicationId}/candidate-locations/${candidateId}/promote`);
       await loadDetail(applicationId);
@@ -726,7 +788,7 @@ export default function FranchiseHQPage() {
       toast.error(t('dashboards.franchise.candidatePromoteFailed'));
       throw new Error(t('dashboards.franchise.candidatePromoteFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -736,7 +798,7 @@ export default function FranchiseHQPage() {
   async function reviewTerritoryHandoff(handoffId, { decision, reason }) {
     const applicationId = selectedBundle?.application?.id;
     if (!applicationId) return;
-    setSaving(true);
+    if (!startMutation()) return;
     try {
       await axios.post(`/franchise/applications/${applicationId}/handoffs/${handoffId}/review`, { decision, reason });
       await loadDetail(applicationId);
@@ -744,14 +806,14 @@ export default function FranchiseHQPage() {
       toast.error(t('dashboards.franchise.handoffReviewFailed'));
       throw new Error(t('dashboards.franchise.handoffReviewFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function cancelTerritoryHandoff(handoffId) {
     const applicationId = selectedBundle?.application?.id;
     if (!applicationId) return;
-    setSaving(true);
+    if (!startMutation()) return;
     try {
       await axios.post(`/franchise/applications/${applicationId}/handoffs/${handoffId}/cancel`);
       await loadDetail(applicationId);
@@ -759,7 +821,7 @@ export default function FranchiseHQPage() {
       toast.error(t('dashboards.franchise.handoffCancelFailed'));
       throw new Error(t('dashboards.franchise.handoffCancelFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -775,7 +837,7 @@ export default function FranchiseHQPage() {
   async function removeTerritoryAccess(body) {
     const applicationId = selectedBundle?.application?.id;
     if (!applicationId) return;
-    setSaving(true);
+    if (!startMutation()) return;
     try {
       await axios.post(`/franchise/applications/${applicationId}/access-removals`, body);
       await loadDetail(applicationId);
@@ -783,7 +845,7 @@ export default function FranchiseHQPage() {
       toast.error(t('dashboards.franchise.accessRemovalFailed'));
       throw new Error(t('dashboards.franchise.accessRemovalFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -792,7 +854,7 @@ export default function FranchiseHQPage() {
   async function setTerritoryCapacityTarget(areaId, targetLocations) {
     const applicationId = selectedBundle?.application?.id;
     if (!applicationId) return;
-    setSaving(true);
+    if (!startMutation()) return;
     try {
       await axios.post(`/franchise/applications/${applicationId}/capacity-targets`, { area_id: areaId, target_locations: targetLocations });
       await loadDetail(applicationId);
@@ -800,7 +862,7 @@ export default function FranchiseHQPage() {
       toast.error(t('dashboards.franchise.capacityTargetFailed'));
       throw new Error(t('dashboards.franchise.capacityTargetFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -809,7 +871,7 @@ export default function FranchiseHQPage() {
   async function unlinkTerritoryTicket(ticketId) {
     const applicationId = selectedBundle?.application?.id;
     if (!applicationId) return;
-    setSaving(true);
+    if (!startMutation()) return;
     try {
       await axios.post(`/franchise/applications/${applicationId}/support-tickets/${ticketId}/unlink`);
       setHqTicketRefresh((v) => v + 1);
@@ -817,7 +879,7 @@ export default function FranchiseHQPage() {
     } catch {
       toast.error(t('dashboards.franchise.exceptionUnlinkFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -834,20 +896,23 @@ export default function FranchiseHQPage() {
       toast.error(t('adminFranchiseRestoreReasonRequired'));
       return;
     }
+    if (!startMutation()) return;
     try {
-      setSaving(true);
+      // Reviewer form does not edit the applicant's agreement status.
+      const { agreement_status: ignoredAgreementStatus, ...reviewFields } = editForm;
       const payload = restoring
-        ? { ...editForm, restore_territory: true, restore_reason: restoreReason.trim() }
-        : editForm;
+        ? { ...reviewFields, restore_territory: true, restore_reason: restoreReason.trim() }
+        : reviewFields;
       const res = await axios.patch(`/franchise/applications/${selectedApplication.id}`, payload);
       setRestoreReason('');
+      if (!current()) return;
       setSelectedBundle(res.data);
       toast.success(t('adminFranchiseUpdated'));
       await loadApplications(selectedApplication.id);
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseUpdateFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -858,39 +923,45 @@ export default function FranchiseHQPage() {
   // button is hidden for the requester, and the server still 409s if
   // they somehow reach it.
   async function approveLaunch() {
-    if (!selectedApplication || !editForm) return;
+    if (!selectedApplication || !editForm || !me?.id || String(me.id) === String(selectedApplication.launch_requested_by) || !selectedApplication.launch_requested_by) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
-      const res = await axios.patch(`/franchise/applications/${selectedApplication.id}`, { ...editForm, status: 'launched' });
+      const res = await axios.patch(`/franchise/applications/${selectedApplication.id}`, { status: 'launched' });
+      if (!current()) return;
       setSelectedBundle(res.data);
       toast.success(t('adminFranchiseUpdated'));
       await loadApplications(selectedApplication.id);
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseUpdateFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function saveAgreement() {
     if (!selectedApplication || !agreementForm) return;
+    if (!validMoney(agreementForm.initial_fee)) { toast.error(t('adminFranchiseInvalidMoney')); return; }
+    if (!startMutation()) return;
     try {
-      setSaving(true);
-      const res = await axios.put(`/franchise/applications/${selectedApplication.id}/agreement`, agreementForm);
+      const { signed_by_name, signed_by_email, application_agreement_status, ...payload } = agreementForm;
+      if (application_agreement_status !== 'signed' && application_agreement_status !== selectedApplication.agreement_status) payload.application_agreement_status = application_agreement_status;
+      const res = await axios.put(`/franchise/applications/${selectedApplication.id}/agreement`, payload);
+      if (!current()) return;
       setSelectedBundle(res.data);
       toast.success(t('adminFranchiseAgreementUpdated'));
       await loadApplications(selectedApplication.id);
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseAgreementFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function createApplication(e) {
     e.preventDefault();
+    if (!validMoney(createForm.available_capital) || !validMoney(createForm.liquid_capital)) { toast.error(t('adminFranchiseInvalidMoney')); return; }
+    if (!startMutation(true)) return;
     try {
-      setSaving(true);
       const res = await axios.post('/franchise/applications', createForm);
       toast.success(t('adminFranchiseLeadCreated'));
       setShowCreate(false);
@@ -916,56 +987,59 @@ export default function FranchiseHQPage() {
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseLeadFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function addNote() {
     if (!selectedApplication || !noteText.trim()) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.post(`/franchise/applications/${selectedApplication.id}/notes`, { note_text: noteText, visibility: noteVisibility });
+      if (!current()) return;
       setSelectedBundle(res.data);
       setNoteText('');
       toast.success(t('adminFranchiseNoteAdded'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseNoteFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function proposeInterview() {
     if (!selectedApplication || !interviewForm.starts_at) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.post(`/franchise/applications/${selectedApplication.id}/interviews`, {
         starts_at: new Date(interviewForm.starts_at).toISOString(),
         ends_at: interviewForm.ends_at ? new Date(interviewForm.ends_at).toISOString() : undefined,
         interviewer_name: interviewForm.interviewer_name,
         note: interviewForm.note,
       });
+      if (!current()) return;
       setSelectedBundle(res.data);
       setInterviewForm({ starts_at: '', ends_at: '', interviewer_name: '', note: '' });
       toast.success(t('adminFranchiseInterviewProposed'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseInterviewFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function updateInterview(slotId, status) {
     if (!selectedApplication) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.patch(`/franchise/applications/${selectedApplication.id}/interviews/${slotId}`, { status });
+      if (!current()) return;
       setSelectedBundle(res.data);
       toast.success(t('adminFranchiseInterviewUpdated'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseInterviewFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -976,16 +1050,17 @@ export default function FranchiseHQPage() {
       toast.error(t('adminFranchiseReviewReasonPlaceholder'));
       return;
     }
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.patch(`/franchise/applications/${selectedApplication.id}/documents/${docId}`, { status, reason });
+      if (!current()) return;
       setSelectedBundle(res.data);
       setDocReasons((value) => ({ ...value, [docId]: '' }));
       toast.success(t('adminFranchiseDocumentReviewed'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseDocumentReviewFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -998,6 +1073,7 @@ export default function FranchiseHQPage() {
     const win = window.open('', '_blank', 'noopener');
     try {
       const res = await axios.get(`/franchise/applications/${selectedApplication.id}/documents/${doc.id}/download-url`);
+      if (!current() || String(selectedApplication.id) !== String(selectedRef.current)) { if (win) win.close(); return; }
       const url = res.data?.download_url;
       if (!url) throw new Error('no download url');
       if (win) win.location.href = url;
@@ -1010,16 +1086,17 @@ export default function FranchiseHQPage() {
 
   async function sendFollowup() {
     if (!selectedApplication || !followupText.trim()) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.post(`/franchise/applications/${selectedApplication.id}/followup`, { body: followupText.trim() });
+      if (!current()) return;
       setSelectedBundle(res.data);
       setFollowupText('');
       toast.success(t('adminFranchiseFollowupSent'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseNoteFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -1027,153 +1104,162 @@ export default function FranchiseHQPage() {
   // exclusivity flag stays on the agreement form; areas are the list.
   async function addArea() {
     if (!selectedApplication || !areaForm.country.trim()) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.post(`/franchise/applications/${selectedApplication.id}/areas`, {
         country: areaForm.country.trim().toUpperCase(),
         region: areaForm.region.trim(),
         city: areaForm.city.trim(),
         area_type: areaForm.area_type,
       });
+      if (!current()) return;
       setSelectedBundle(res.data);
       setAreaForm({ country: '', region: '', city: '', area_type: 'included' });
       toast.success(t('adminFranchiseAreaAdded'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseAreaFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function removeArea(areaId) {
     if (!selectedApplication) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.delete(`/franchise/applications/${selectedApplication.id}/areas/${areaId}`);
+      if (!current()) return;
       setSelectedBundle(res.data);
       toast.success(t('adminFranchiseAreaRemoved'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseAreaFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   // Group 12 Slice 3b (609): HQ manages the launch plan steps.
   async function addPlanStep() {
     if (!selectedApplication || !planForm.title.trim()) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.post(`/franchise/applications/${selectedApplication.id}/launch-plan`, {
         title: planForm.title.trim(),
         description: planForm.description.trim(),
         due_date: planForm.due_date || undefined,
         owner_role: planForm.owner_role,
       });
+      if (!current()) return;
       setSelectedBundle(res.data);
       setPlanForm({ title: '', description: '', due_date: '', owner_role: 'operator' });
       toast.success(t('adminFranchiseLaunchPlanAdded'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseLaunchPlanFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function updatePlanStep(stepId, payload) {
     if (!selectedApplication) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.patch(`/franchise/applications/${selectedApplication.id}/launch-plan/${stepId}`, payload);
+      if (!current()) return;
       setSelectedBundle(res.data);
       toast.success(t('adminFranchiseLaunchPlanUpdated'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseLaunchPlanFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function removePlanStep(stepId) {
     if (!selectedApplication) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.delete(`/franchise/applications/${selectedApplication.id}/launch-plan/${stepId}`);
+      if (!current()) return;
       setSelectedBundle(res.data);
       toast.success(t('adminFranchiseLaunchPlanRemoved'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseLaunchPlanFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   // Group 12 Slice 3c (611): HQ adds locations and their launch milestones.
   async function addLocation() {
     if (!selectedApplication || !locationForm.name.trim()) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.post(`/franchise/applications/${selectedApplication.id}/locations`, {
         name: locationForm.name.trim(),
         city: locationForm.city.trim(),
         region: locationForm.region.trim(),
         country: locationForm.country.trim().toUpperCase() || undefined,
       });
+      if (!current()) return;
       setSelectedBundle(res.data);
       setLocationForm({ name: '', city: '', region: '', country: '' });
       toast.success(t('adminFranchiseLocationAdded'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseLocationFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function addMilestone() {
     if (!selectedApplication || !milestoneForm.location_id || !milestoneForm.title.trim()) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.post(`/franchise/applications/${selectedApplication.id}/locations/${milestoneForm.location_id}/milestones`, {
         title: milestoneForm.title.trim(),
         due_date: milestoneForm.due_date || undefined,
         owner_role: milestoneForm.owner_role,
         launch_plan_step_id: milestoneForm.launch_plan_step_id || undefined,
       });
+      if (!current()) return;
       setSelectedBundle(res.data);
       setMilestoneForm({ location_id: '', title: '', due_date: '', owner_role: 'operator', launch_plan_step_id: '' });
       toast.success(t('adminFranchiseMilestoneAdded'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseMilestoneFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function updateMilestone(locationId, milestoneId, payload) {
     if (!selectedApplication) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.patch(`/franchise/applications/${selectedApplication.id}/locations/${locationId}/milestones/${milestoneId}`, payload);
+      if (!current()) return;
       setSelectedBundle(res.data);
       toast.success(t('adminFranchiseMilestoneUpdated'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseMilestoneFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function removeMilestone(locationId, milestoneId) {
     if (!selectedApplication) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.delete(`/franchise/applications/${selectedApplication.id}/locations/${locationId}/milestones/${milestoneId}`);
+      if (!current()) return;
       setSelectedBundle(res.data);
       toast.success(t('adminFranchiseMilestoneRemoved'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseMilestoneFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -1185,19 +1271,20 @@ export default function FranchiseHQPage() {
       toast.error(t('adminFranchiseReadinessReviewNotesRequired'));
       return;
     }
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.post(`/franchise/applications/${selectedApplication.id}/readiness-review`, {
         outcome: reviewForm.outcome,
         notes: reviewForm.notes.trim() || undefined,
       });
+      if (!current()) return;
       setSelectedBundle(res.data);
       setReviewForm({ outcome: 'passed', notes: '' });
       toast.success(t('adminFranchiseReadinessReviewRecorded'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseReadinessReviewFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -1205,30 +1292,32 @@ export default function FranchiseHQPage() {
   // availability checklist and launches a location.
   async function saveLocationService(locationId, body) {
     if (!selectedApplication) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.post(`/franchise/applications/${selectedApplication.id}/locations/${locationId}/services`, body);
+      if (!current()) return;
       setSelectedBundle(res.data);
       toast.success(t('adminFranchiseServiceSaved'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseServiceFailed'));
       throw err;
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function launchLocation(locationId) {
     if (!selectedApplication) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.post(`/franchise/applications/${selectedApplication.id}/locations/${locationId}/launch`);
+      if (!current()) return;
       setSelectedBundle(res.data);
       toast.success(t('adminFranchiseLocationLaunched'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseLocationLaunchFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -1236,9 +1325,10 @@ export default function FranchiseHQPage() {
   // email, and cancels an outstanding invite.
   async function inviteTerritoryMember(body) {
     if (!selectedApplication) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.post(`/franchise/applications/${selectedApplication.id}/invitations`, body);
+      if (!current()) return;
       setSelectedBundle(res.data);
       toast.success(t('adminFranchiseTerritoryInviteSent'));
       return { token: res.data.new_invite_token, email: body.email };
@@ -1246,21 +1336,22 @@ export default function FranchiseHQPage() {
       toast.error(err?.response?.data?.error || t('adminFranchiseTerritoryInviteFailed'));
       throw err;
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function cancelTerritoryInvite(inviteId) {
     if (!selectedApplication) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.post(`/franchise/applications/${selectedApplication.id}/invitations/${inviteId}/cancel`);
+      if (!current()) return;
       setSelectedBundle(res.data);
       toast.success(t('adminFranchiseTerritoryInviteCancelled'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseTerritoryInviteFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -1306,29 +1397,31 @@ export default function FranchiseHQPage() {
     if (!selectedApplication) return;
     const managerUserId = managerPick[locationId];
     if (!managerUserId) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.post(`/franchise/applications/${selectedApplication.id}/locations/${locationId}/manager`, { manager_user_id: managerUserId });
+      if (!current()) return;
       setSelectedBundle(res.data);
       toast.success(t('adminFranchiseLocationManagerAssigned'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseLocationManagerFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function removeLocationManager(locationId) {
     if (!selectedApplication) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.delete(`/franchise/applications/${selectedApplication.id}/locations/${locationId}/manager`);
+      if (!current()) return;
       setSelectedBundle(res.data);
       toast.success(t('adminFranchiseLocationManagerRemoved'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseLocationManagerFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -1336,74 +1429,79 @@ export default function FranchiseHQPage() {
   // marks it complete, and removes assignments.
   async function assignTraining(body) {
     if (!selectedApplication) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.post(`/franchise/applications/${selectedApplication.id}/training`, body);
+      if (!current()) return;
       setSelectedBundle(res.data);
       toast.success(t('adminFranchiseTrainingAssigned'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseTrainingFailed'));
       throw err;
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function completeTraining(assignmentId) {
     if (!selectedApplication) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.post(`/franchise/applications/${selectedApplication.id}/training/${assignmentId}/complete`);
+      if (!current()) return;
       setSelectedBundle(res.data);
       toast.success(t('adminFranchiseTrainingCompleted'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseTrainingFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function removeTraining(assignmentId) {
     if (!selectedApplication) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.delete(`/franchise/applications/${selectedApplication.id}/training/${assignmentId}`);
+      if (!current()) return;
       setSelectedBundle(res.data);
       toast.success(t('adminFranchiseTrainingRemoved'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseTrainingFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   // Group 12 Slice 3d (620): HQ posts and removes territory announcements.
   async function postAnnouncement(body) {
     if (!selectedApplication) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.post(`/franchise/applications/${selectedApplication.id}/announcements`, body);
+      if (!current()) return;
       setSelectedBundle(res.data);
       toast.success(t('adminFranchiseAnnouncementPosted'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseAnnouncementFailed'));
       throw err;
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function deleteAnnouncement(announcementId) {
     if (!selectedApplication) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.delete(`/franchise/applications/${selectedApplication.id}/announcements/${announcementId}`);
+      if (!current()) return;
       setSelectedBundle(res.data);
       toast.success(t('adminFranchiseAnnouncementRemoved'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseAnnouncementFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -1413,38 +1511,40 @@ export default function FranchiseHQPage() {
   // the bundle is reloaded to show it.
   async function curateStandard(body) {
     if (!selectedApplication) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       if (body.scope === 'franchise') {
         await axios.post('/franchise/standards', { guide_id: body.guide_id });
         await loadDetail(selectedApplication.id);
       } else {
         const res = await axios.post(`/franchise/applications/${selectedApplication.id}/standards`, { guide_id: body.guide_id });
-        setSelectedBundle(res.data);
+        if (!current()) return;
+      setSelectedBundle(res.data);
       }
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseLoadFailed'));
       throw err;
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function removeStandard(standard) {
     if (!selectedApplication) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       if (standard.scope === 'franchise') {
         await axios.delete(`/franchise/standards/${standard.id}`);
         await loadDetail(selectedApplication.id);
       } else {
         const res = await axios.delete(`/franchise/applications/${selectedApplication.id}/standards/${standard.id}`);
-        setSelectedBundle(res.data);
+        if (!current()) return;
+      setSelectedBundle(res.data);
       }
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseLoadFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -1454,19 +1554,20 @@ export default function FranchiseHQPage() {
   // bundle is reloaded to show it.
   async function publishStandardVersion(standard) {
     if (!selectedApplication) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       if (standard.scope === 'franchise') {
         await axios.post(`/franchise/standards/${standard.id}/version`);
         await loadDetail(selectedApplication.id);
       } else {
         const res = await axios.post(`/franchise/applications/${selectedApplication.id}/standards/${standard.id}/version`);
-        setSelectedBundle(res.data);
+        if (!current()) return;
+      setSelectedBundle(res.data);
       }
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseLoadFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -1476,19 +1577,20 @@ export default function FranchiseHQPage() {
   // bundle is reloaded to show it.
   async function remindStandard(standard) {
     if (!selectedApplication) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       if (standard.scope === 'franchise') {
         await axios.post(`/franchise/standards/${standard.id}/remind`);
         await loadDetail(selectedApplication.id);
       } else {
         const res = await axios.post(`/franchise/applications/${selectedApplication.id}/standards/${standard.id}/remind`);
-        setSelectedBundle(res.data);
+        if (!current()) return;
+      setSelectedBundle(res.data);
       }
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseLoadFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
@@ -1498,43 +1600,45 @@ export default function FranchiseHQPage() {
   // reloaded to show it.
   async function uploadBrandAsset({ formData, scope }) {
     if (!selectedApplication) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       if (scope === 'franchise') {
         await axios.post('/franchise/brand-assets', formData);
         await loadDetail(selectedApplication.id);
       } else {
         const res = await axios.post(`/franchise/applications/${selectedApplication.id}/brand-assets`, formData);
-        setSelectedBundle(res.data);
+        if (!current()) return;
+      setSelectedBundle(res.data);
       }
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseLoadFailed'));
       throw err;
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function deleteBrandAsset(asset) {
     if (!selectedApplication) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       if (asset.scope === 'franchise') {
         await axios.delete(`/franchise/brand-assets/${asset.id}`);
         await loadDetail(selectedApplication.id);
       } else {
         const res = await axios.delete(`/franchise/applications/${selectedApplication.id}/brand-assets/${asset.id}`);
-        setSelectedBundle(res.data);
+        if (!current()) return;
+      setSelectedBundle(res.data);
       }
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseLoadFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   async function updateChecklist(itemId, payload) {
-    if (!selectedApplication) return;
+    if (!selectedApplication || !startMutation()) return;
     try {
       const res = await axios.patch(`/franchise/applications/${selectedApplication.id}/checklist/${itemId}`, payload);
       setSelectedBundle(res.data);
@@ -1542,38 +1646,39 @@ export default function FranchiseHQPage() {
       await loadApplications(selectedApplication.id);
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseChecklistFailed'));
-    }
+    } finally { endMutation(); }
   }
 
   async function activateStore() {
     if (!selectedApplication) return;
+    if (!startMutation()) return;
     try {
-      setSaving(true);
       const res = await axios.post(`/franchise/applications/${selectedApplication.id}/activate-store`, activationForm);
+      if (!current()) return;
       setSelectedBundle(res.data);
       toast.success(t('adminFranchiseStoreActivated'));
       await loadApplications(selectedApplication.id);
     } catch (err) {
       toast.error(err?.response?.data?.error || t('adminFranchiseActivateFailed'));
     } finally {
-      setSaving(false);
+      endMutation();
     }
   }
 
   return (
-    <div style={pageShell}>
+    <div className="frhq-workspace" style={pageShell}>
       <div style={{ maxWidth: 1500, margin: '0 auto', display: 'grid', gap: 22 }}>
         <section style={{ ...panel, padding: '28px 28px 24px', display: 'grid', gap: 20 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 20, flexWrap: 'wrap' }}>
             <div style={{ maxWidth: 760 }}>
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '7px 12px', borderRadius: 999, background: 'rgba(249, 115, 22, 0.13)', color: '#fdba74', fontSize: '0.82rem', fontWeight: 700 }}>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '7px 12px', borderRadius: 999, background: 'rgba(249, 115, 22, 0.13)', color: 'var(--frhq-accent)', fontSize: '0.82rem', fontWeight: 700 }}>
                 <Globe size={14} />
                 {t('adminFranchiseEyebrow')}
               </div>
-              <h1 style={{ margin: '14px 0 10px', fontSize: '2.6rem', lineHeight: 1.05, color: '#f8fafc' }}>
+              <h1 style={{ margin: '14px 0 10px', fontSize: 'clamp(1.6rem, 3vw, 2.3rem)', lineHeight: 1.05, color: 'var(--frhq-ink)' }}>
                 {t('adminFranchiseTitle')}
               </h1>
-              <p style={{ margin: 0, color: '#94a3b8', fontSize: '1rem', lineHeight: 1.6 }}>
+              <p style={{ margin: 0, color: 'var(--frhq-muted)', fontSize: '1rem', lineHeight: 1.6 }}>
                 {t('adminFranchiseSubtitle')}
               </p>
             </div>
@@ -1581,16 +1686,16 @@ export default function FranchiseHQPage() {
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <button
                 type="button"
-                onClick={() => setShowCreate((value) => !value)}
-                style={{ border: 'none', borderRadius: 14, background: 'linear-gradient(135deg, #f97316, #fb7185)', color: 'white', padding: '12px 18px', fontWeight: 700, display: 'inline-flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}
+                disabled={saving} onClick={() => setShowCreate((value) => !value)}
+                style={{ border: 'none', borderRadius: 8, background: 'var(--frhq-primary)', color: 'white', padding: '12px 18px', fontWeight: 700, display: 'inline-flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}
               >
                 <Plus size={16} />
                 {t('adminFranchiseNewLead')}
               </button>
               <button
                 type="button"
-                onClick={() => loadApplications(selectedId)}
-                style={{ border: '1px solid rgba(148, 163, 184, 0.18)', borderRadius: 14, background: 'rgba(15, 23, 42, 0.72)', color: '#e5e7eb', padding: '12px 16px', fontWeight: 700, display: 'inline-flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}
+                disabled={saving || loading} onClick={() => loadApplications(selectedId)}
+                style={{ border: '1px solid var(--frhq-border)', borderRadius: 8, background: 'var(--frhq-soft)', color: 'var(--frhq-ink)', padding: '12px 16px', fontWeight: 700, display: 'inline-flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}
               >
                 <RefreshCcw size={16} />
                 {t('common.refresh')}
@@ -1598,42 +1703,43 @@ export default function FranchiseHQPage() {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
-            <MetricCard icon={Users} label={t('adminFranchiseLivePipeline')} value={metrics.active} sublabel={t('adminFranchiseLivePipelineHint')} accent="rgba(59, 130, 246, 0.22)" />
-            <MetricCard icon={Briefcase} label={t('adminFranchiseApproved')} value={metrics.approved} sublabel={t('adminFranchiseApprovedHint')} accent="rgba(34, 197, 94, 0.2)" />
-            <MetricCard icon={Building2} label={t('adminFranchiseLaunchedStores')} value={metrics.launched} sublabel={t('adminFranchiseLaunchedStoresHint')} accent="rgba(16, 185, 129, 0.22)" />
-            <MetricCard icon={ClipboardList} label={t('adminFranchiseTotalLeads')} value={metrics.total} sublabel={t('adminFranchiseTotalLeadsHint')} accent="rgba(249, 115, 22, 0.2)" />
+          <p className="frhq-row-meta">{t('adminFranchiseMetricScope')}</p>
+          <div className="frhq-metric-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 14 }}>
+            <MetricCard icon={Users} label={t('adminFranchiseLivePipeline')} value={loading || listError ? '—' : metrics.active} sublabel={t('adminFranchiseLivePipelineHint')} accent="rgba(59, 130, 246, 0.22)" />
+            <MetricCard icon={Briefcase} label={t('adminFranchiseApproved')} value={loading || listError ? '—' : metrics.approved} sublabel={t('adminFranchiseApprovedHint')} accent="rgba(34, 197, 94, 0.2)" />
+            <MetricCard icon={Building2} label={t('adminFranchiseLaunchedStores')} value={loading || listError ? '—' : metrics.launched} sublabel={t('adminFranchiseLaunchedStoresHint')} accent="rgba(16, 185, 129, 0.22)" />
+            <MetricCard icon={ClipboardList} label={t('adminFranchiseTotalLeads')} value={loading || listError || pageInfo.total == null ? '—' : pageInfo.total} sublabel={t('adminFranchiseMatchingLeadsHint')} accent="rgba(249, 115, 22, 0.2)" />
           </div>
 
           {showCreate && (
-            <form onSubmit={createApplication} style={{ ...panel, padding: 20, display: 'grid', gap: 14, borderRadius: 20 }}>
-              <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#f8fafc' }}>{t('adminFranchiseCreateLead')}</div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
-                <input style={fieldStyle} placeholder={t('adminFranchiseFirstName')} value={createForm.first_name} onChange={(e) => setCreateForm((v) => ({ ...v, first_name: e.target.value }))} />
-                <input style={fieldStyle} placeholder={t('adminFranchiseLastName')} value={createForm.last_name} onChange={(e) => setCreateForm((v) => ({ ...v, last_name: e.target.value }))} />
-                <input style={fieldStyle} placeholder={t('adminFranchiseEmail')} value={createForm.email} onChange={(e) => setCreateForm((v) => ({ ...v, email: e.target.value }))} />
-                <input style={fieldStyle} placeholder={t('adminFranchisePhone')} value={createForm.phone} onChange={(e) => setCreateForm((v) => ({ ...v, phone: e.target.value }))} />
-                <input style={fieldStyle} placeholder={t('adminFranchiseCountryCode')} value={createForm.desired_country} onChange={(e) => setCreateForm((v) => ({ ...v, desired_country: e.target.value.toUpperCase() }))} />
-                <input style={fieldStyle} placeholder={t('adminFranchiseRegion')} value={createForm.desired_region} onChange={(e) => setCreateForm((v) => ({ ...v, desired_region: e.target.value }))} />
-                <input style={fieldStyle} placeholder={t('adminFranchiseCity')} value={createForm.desired_city} onChange={(e) => setCreateForm((v) => ({ ...v, desired_city: e.target.value }))} />
-                <input style={fieldStyle} placeholder={t('adminFranchiseLeadSource')} value={createForm.lead_source} onChange={(e) => setCreateForm((v) => ({ ...v, lead_source: e.target.value }))} />
-                <input style={fieldStyle} placeholder={t('adminFranchiseCurrentCompany')} value={createForm.current_company_name} onChange={(e) => setCreateForm((v) => ({ ...v, current_company_name: e.target.value }))} />
-                <input style={fieldStyle} placeholder={t('adminFranchiseDesiredBrand')} value={createForm.desired_brand_name} onChange={(e) => setCreateForm((v) => ({ ...v, desired_brand_name: e.target.value }))} />
-                <input style={fieldStyle} placeholder={t('adminFranchiseAvailableCapital')} value={createForm.available_capital} onChange={(e) => setCreateForm((v) => ({ ...v, available_capital: e.target.value }))} />
-                <input style={fieldStyle} placeholder={t('adminFranchiseLiquidCapital')} value={createForm.liquid_capital} onChange={(e) => setCreateForm((v) => ({ ...v, liquid_capital: e.target.value }))} />
+            <form onSubmit={createApplication} style={{ ...panel, padding: 20, display: 'grid', gap: 14, borderRadius: 14 }}>
+              <div style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--frhq-ink)' }}>{t('adminFranchiseCreateLead')}</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 12 }}>
+                <input style={fieldStyle} placeholder={t('adminFranchiseFirstName')} aria-label={t('adminFranchiseFirstName')} value={createForm.first_name} onChange={(e) => setCreateForm((v) => ({ ...v, first_name: e.target.value }))} />
+                <input style={fieldStyle} placeholder={t('adminFranchiseLastName')} aria-label={t('adminFranchiseLastName')} value={createForm.last_name} onChange={(e) => setCreateForm((v) => ({ ...v, last_name: e.target.value }))} />
+                <input style={fieldStyle} placeholder={t('adminFranchiseEmail')} aria-label={t('adminFranchiseEmail')} value={createForm.email} onChange={(e) => setCreateForm((v) => ({ ...v, email: e.target.value }))} />
+                <input style={fieldStyle} placeholder={t('adminFranchisePhone')} aria-label={t('adminFranchisePhone')} value={createForm.phone} onChange={(e) => setCreateForm((v) => ({ ...v, phone: e.target.value }))} />
+                <input style={fieldStyle} placeholder={t('adminFranchiseCountryCode')} aria-label={t('adminFranchiseCountryCode')} value={createForm.desired_country} onChange={(e) => setCreateForm((v) => ({ ...v, desired_country: e.target.value.toUpperCase() }))} />
+                <input style={fieldStyle} placeholder={t('adminFranchiseRegion')} aria-label={t('adminFranchiseRegion')} value={createForm.desired_region} onChange={(e) => setCreateForm((v) => ({ ...v, desired_region: e.target.value }))} />
+                <input style={fieldStyle} placeholder={t('adminFranchiseCity')} aria-label={t('adminFranchiseCity')} value={createForm.desired_city} onChange={(e) => setCreateForm((v) => ({ ...v, desired_city: e.target.value }))} />
+                <input style={fieldStyle} placeholder={t('adminFranchiseLeadSource')} aria-label={t('adminFranchiseLeadSource')} value={createForm.lead_source} onChange={(e) => setCreateForm((v) => ({ ...v, lead_source: e.target.value }))} />
+                <input style={fieldStyle} placeholder={t('adminFranchiseCurrentCompany')} aria-label={t('adminFranchiseCurrentCompany')} value={createForm.current_company_name} onChange={(e) => setCreateForm((v) => ({ ...v, current_company_name: e.target.value }))} />
+                <input style={fieldStyle} placeholder={t('adminFranchiseDesiredBrand')} aria-label={t('adminFranchiseDesiredBrand')} value={createForm.desired_brand_name} onChange={(e) => setCreateForm((v) => ({ ...v, desired_brand_name: e.target.value }))} />
+                <input style={fieldStyle} placeholder={t('adminFranchiseAvailableCapital')} aria-label={t('adminFranchiseAvailableCapital')} value={createForm.available_capital} onChange={(e) => setCreateForm((v) => ({ ...v, available_capital: e.target.value }))} />
+                <input style={fieldStyle} placeholder={t('adminFranchiseLiquidCapital')} aria-label={t('adminFranchiseLiquidCapital')} value={createForm.liquid_capital} onChange={(e) => setCreateForm((v) => ({ ...v, liquid_capital: e.target.value }))} />
               </div>
-              <textarea style={{ ...fieldStyle, minHeight: 90 }} placeholder={t('adminFranchiseTerritorySummary')} value={createForm.territory_summary} onChange={(e) => setCreateForm((v) => ({ ...v, territory_summary: e.target.value }))} />
-              <textarea style={{ ...fieldStyle, minHeight: 90 }} placeholder={t('adminFranchiseBusinessBackground')} value={createForm.business_background} onChange={(e) => setCreateForm((v) => ({ ...v, business_background: e.target.value }))} />
+              <textarea style={{ ...fieldStyle, minHeight: 90 }} placeholder={t('adminFranchiseTerritorySummary')} aria-label={t('adminFranchiseTerritorySummary')} value={createForm.territory_summary} onChange={(e) => setCreateForm((v) => ({ ...v, territory_summary: e.target.value }))} />
+              <textarea style={{ ...fieldStyle, minHeight: 90 }} placeholder={t('adminFranchiseBusinessBackground')} aria-label={t('adminFranchiseBusinessBackground')} value={createForm.business_background} onChange={(e) => setCreateForm((v) => ({ ...v, business_background: e.target.value }))} />
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-                <button type="button" onClick={() => setShowCreate(false)} style={{ border: '1px solid rgba(148, 163, 184, 0.18)', borderRadius: 14, background: 'transparent', color: '#cbd5e1', padding: '11px 16px', cursor: 'pointer' }}>{t('common.close')}</button>
-                <button type="submit" style={{ border: 'none', borderRadius: 14, background: 'linear-gradient(135deg, #f97316, #fb7185)', color: 'white', padding: '11px 18px', fontWeight: 700, cursor: 'pointer' }}>{t('adminFranchiseCreateLeadButton')}</button>
+                <button type="button" onClick={() => setShowCreate(false)} style={{ border: '1px solid var(--frhq-border)', borderRadius: 8, background: 'transparent', color: 'var(--frhq-muted)', padding: '11px 16px', cursor: 'pointer' }}>{t('common.close')}</button>
+                <button type="submit" disabled={saving} style={{ border: 'none', borderRadius: 8, background: 'var(--frhq-primary)', color: 'white', padding: '11px 18px', fontWeight: 700, cursor: 'pointer' }}>{t('adminFranchiseCreateLeadButton')}</button>
               </div>
             </form>
           )}
         </section>
 
-        <section style={{ display: 'grid', gridTemplateColumns: '420px minmax(0, 1fr)', gap: 18, alignItems: 'start' }}>
-          <div style={{ ...panel, padding: 18, display: 'grid', gap: 14, position: 'sticky', top: 24 }}>
+        <section className="frhq-workspace-grid">
+          <div className="frhq-queue" style={{ ...panel, padding: 18, display: 'grid', gap: 14 }}>
             <div style={{ display: 'grid', gap: 12 }}>
               <SuggestDropdown
                 id="franchise-hq-search"
@@ -1642,80 +1748,91 @@ export default function FranchiseHQPage() {
                 onQueryChange={setSearch}
                 onSelect={(item) => setSearch(item.title || '')}
                 recentsKey="oxsteed_admin_franchise_hq_search_recents"
-                placeholder={t('adminFranchiseSearchPlaceholder')}
+                placeholder={t('adminFranchiseSearchPlaceholder')} aria-label={t('adminFranchiseSearchPlaceholder')}
                 ariaLabel={t('adminFranchiseSearchPlaceholder')}
                 className="sd-admin-adaptive"
               />
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 10 }}>
                 <select style={fieldStyle} value={filters.status} onChange={(e) => setFilters((v) => ({ ...v, status: e.target.value }))}>
                   <option value="">{t('adminFranchiseAllStatuses')}</option>
                   {STATUS_OPTIONS.map((value) => <option key={value} value={value}>{formatLabel(value, t)}</option>)}
                 </select>
-                <input style={fieldStyle} placeholder={t('adminFranchiseCountry')} value={filters.country} onChange={(e) => setFilters((v) => ({ ...v, country: e.target.value.toUpperCase() }))} />
+                <input style={fieldStyle} placeholder={t('adminFranchiseCountry')} aria-label={t('adminFranchiseCountry')} value={filters.country} onChange={(e) => setFilters((v) => ({ ...v, country: e.target.value.toUpperCase() }))} />
                 <select style={fieldStyle} value={filters.agreement_status} onChange={(e) => setFilters((v) => ({ ...v, agreement_status: e.target.value }))}>
                   <option value="">{t('adminFranchiseAllAgreements')}</option>
                   {AGREEMENT_OPTIONS.map((value) => <option key={value} value={value}>{formatLabel(value, t)}</option>)}
                 </select>
               </div>
-              <button type="button" onClick={() => loadApplications()} style={{ border: 'none', borderRadius: 14, background: 'rgba(59, 130, 246, 0.16)', color: '#bfdbfe', padding: '11px 14px', fontWeight: 700, cursor: 'pointer' }}>
+              <button type="button" disabled={saving || loading} onClick={() => loadApplications(undefined, 1, true)} style={{ border: 'none', borderRadius: 8, background: 'rgba(59, 130, 246, 0.16)', color: 'var(--frhq-info)', padding: '11px 14px', fontWeight: 700, cursor: 'pointer' }}>
                 {t('adminFranchiseApplyFilters')}
               </button>
             </div>
 
-            <div style={{ display: 'grid', gap: 12, maxHeight: '68vh', overflowY: 'auto', paddingRight: 4 }}>
+            <div className="frhq-queue-list" style={{ display: 'grid', gap: 12 }}>
               {loading ? (
-                <div style={{ color: '#94a3b8' }}>{t('adminFranchiseLoadingPipeline')}</div>
+                <div role="status" style={{ color: 'var(--frhq-muted)' }}>{t('adminFranchiseLoadingPipeline')}</div>
+              ) : listError ? (
+                <div className="frhq-panel" role="alert">{t('adminFranchiseLoadFailed')} <button type="button" className="frhq-btn-primary" onClick={() => loadApplications()}>{t('common.refresh')}</button></div>
               ) : applications.length ? (
                 applications.map((item) => (
-                  <FranchiseRow key={item.id} item={item} isActive={item.id === selectedId} onClick={() => { setSelectedId(item.id); loadDetail(item.id); }} />
+                  <FranchiseRow key={item.id} item={item} isActive={item.id === selectedId} disabled={saving} onClick={() => { if (mutationLock.current) return; setSelection(item.id); loadDetail(item.id); }} />
                 ))
               ) : (
-                <div style={{ ...panel, padding: 20, textAlign: 'center', color: '#94a3b8' }}>
+                <div style={{ ...panel, padding: 20, textAlign: 'center', color: 'var(--frhq-muted)' }}>
                   {t('adminFranchiseNoMatches')}
                 </div>
               )}
             </div>
+            {!loading && !listError && pageInfo.total != null && (
+              <div className="frhq-queue-pagination">
+                <p className="frhq-row-meta">{t('adminFranchiseRoyaltyFailures.pagination', {from: applications.length ? (pageInfo.page - 1) * pageInfo.limit + 1 : 0, to: applications.length ? (pageInfo.page - 1) * pageInfo.limit + applications.length : 0, total:pageInfo.total})}</p>
+                <div className="frhq-row-actions">
+                  <button type="button" className="frhq-secondary" disabled={saving || pageInfo.page <= 1} onClick={() => loadApplications(undefined,pageInfo.page-1)}>{t('adminFranchiseRoyaltyFailures.previous')}</button>
+                  <button type="button" className="frhq-secondary" disabled={saving || pageInfo.page >= pageInfo.pages} onClick={() => loadApplications(undefined,pageInfo.page+1)}>{t('adminFranchiseRoyaltyFailures.next')}</button>
+                </div>
+              </div>
+            )}
           </div>
 
-          <div style={{ display: 'grid', gap: 18 }}>
-            {!selectedApplication ? (
-              <div style={{ ...panel, padding: 36, textAlign: 'center', color: '#94a3b8' }}>
+          <div className="frhq-detail" style={{ display: 'grid', gap: 18 }}>
+            {detailError ? <div className="frhq-panel" role="alert"><p>{t('adminFranchiseDetailFailed')}</p><button type="button" className="frhq-btn-primary" onClick={() => loadDetail(selectedId)}>{t('common.refresh')}</button></div> : detailLoading ? <div className="frhq-panel" role="status">{t('adminFranchiseLoadingWorkspace')}</div> : !selectedApplication ? (
+              <div style={{ ...panel, padding: 36, textAlign: 'center', color: 'var(--frhq-muted)' }}>
                 {t('adminFranchiseSelectPrompt')}
               </div>
             ) : detailLoading || !editForm || !agreementForm ? (
-              <div style={{ ...panel, padding: 36, color: '#94a3b8' }}>{t('adminFranchiseLoadingWorkspace')}</div>
+              <div style={{ ...panel, padding: 36, color: 'var(--frhq-muted)' }}>{t('adminFranchiseLoadingWorkspace')}</div>
             ) : (
-              <>
+              <div key={selectedApplication.id} className="frhq-detail-sections">
                 <section style={{ ...panel, padding: 24, display: 'grid', gap: 18 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 20, flexWrap: 'wrap' }}>
                     <div style={{ display: 'grid', gap: 8 }}>
                       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                        <span style={{ padding: '6px 11px', borderRadius: 999, background: 'rgba(249, 115, 22, 0.14)', color: '#fdba74', fontSize: '0.78rem', fontWeight: 700 }}>{formatLabel(selectedApplication.status, t)}</span>
-                        <span style={{ padding: '6px 11px', borderRadius: 999, background: 'rgba(16, 185, 129, 0.14)', color: '#86efac', fontSize: '0.78rem', fontWeight: 700 }}>{t('adminFranchiseAgreementBadge', { status: formatLabel(selectedApplication.agreement_status, t) })}</span>
-                        <span style={{ padding: '6px 11px', borderRadius: 999, background: 'rgba(59, 130, 246, 0.16)', color: '#bfdbfe', fontSize: '0.78rem', fontWeight: 700 }}>{selectedApplication.desired_country}{selectedApplication.desired_region ? ` · ${selectedApplication.desired_region}` : ''}</span>
+                        <span style={{ padding: '6px 11px', borderRadius: 999, background: 'rgba(249, 115, 22, 0.14)', color: 'var(--frhq-accent)', fontSize: '0.78rem', fontWeight: 700 }}>{formatLabel(selectedApplication.status, t)}</span>
+                        <span style={{ padding: '6px 11px', borderRadius: 999, background: 'rgba(16, 185, 129, 0.14)', color: 'var(--frhq-success)', fontSize: '0.78rem', fontWeight: 700 }}>{t('adminFranchiseAgreementBadge', { status: formatLabel(selectedApplication.agreement_status, t) })}</span>
+                        <span style={{ padding: '6px 11px', borderRadius: 999, background: 'rgba(59, 130, 246, 0.16)', color: 'var(--frhq-info)', fontSize: '0.78rem', fontWeight: 700 }}>{selectedApplication.desired_country}{selectedApplication.desired_region ? ` · ${selectedApplication.desired_region}` : ''}</span>
                       </div>
-                      <h2 style={{ margin: 0, fontSize: '2rem', color: '#f8fafc' }}>
+                      <h2 style={{ margin: 0, fontSize: 'clamp(1.35rem, 2.5vw, 1.8rem)', color: 'var(--frhq-ink)' }}>
                         {selectedApplication.desired_brand_name || selectedApplication.current_company_name || `${selectedApplication.first_name} ${selectedApplication.last_name}`}
                       </h2>
-                      <div style={{ color: '#94a3b8', fontSize: '0.95rem' }}>
+                      <div style={{ color: 'var(--frhq-muted)', fontSize: '0.95rem' }}>
                         {selectedApplication.first_name} {selectedApplication.last_name} · {selectedApplication.email}{selectedApplication.phone ? ` · ${selectedApplication.phone}` : ''}
                       </div>
                     </div>
 
-                    <div style={{ ...panel, padding: 16, borderRadius: 18, minWidth: 240 }}>
-                      <div style={{ color: '#94a3b8', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.08em' }}>{t('adminFranchiseLaunchProgress')}</div>
-                      <div style={{ marginTop: 6, fontSize: '1.9rem', fontWeight: 700 }}>{selectedApplication.checklist_total ? Math.round((selectedApplication.checklist_completed / selectedApplication.checklist_total) * 100) : 0}%</div>
-                      <div style={{ color: '#94a3b8', fontSize: '0.88rem', marginTop: 4 }}>
-                        {t('adminFranchiseStepsComplete', { completed: selectedApplication.checklist_completed, total: selectedApplication.checklist_total })}
+                    <div style={{ ...panel, padding: 16, borderRadius: 12, minWidth: 'min(100%, 200px)' }}>
+                      <div style={{ color: 'var(--frhq-muted)', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.08em' }}>{t('adminFranchiseLaunchProgress')}</div>
+                      <div style={{ marginTop: 6, fontSize: '1.9rem', fontWeight: 700 }}>{Number(selectedApplication.checklist_total) > 0 && selectedApplication.checklist_completed != null ? `${Math.min(100, Math.max(0, Math.round((selectedApplication.checklist_completed / selectedApplication.checklist_total) * 100)))}%` : '—'}</div>
+                      <div style={{ color: 'var(--frhq-muted)', fontSize: '0.88rem', marginTop: 4 }}>
+                        {selectedApplication.checklist_completed != null && selectedApplication.checklist_total != null ? t('adminFranchiseStepsComplete', { completed: selectedApplication.checklist_completed, total: selectedApplication.checklist_total }) : '—'}
                       </div>
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: 12 }}>
                     <MetricCard icon={MapPin} label={t('adminFranchiseTerritory')} value={selectedApplication.desired_city || selectedApplication.desired_region || selectedApplication.desired_country} sublabel={selectedApplication.territory_summary || t('adminFranchiseTerritoryFallback')} accent="rgba(59, 130, 246, 0.18)" />
-                    <MetricCard icon={DollarSign} label={t('adminFranchiseCapital')} value={selectedApplication.available_capital_cents ? formatCapital(selectedApplication.available_capital_cents, selectedApplication.capital_currency) : t('adminFranchiseTbd')} sublabel={selectedApplication.liquid_capital_cents ? t('adminFranchiseLiquidAmount', { amount: formatCapital(selectedApplication.liquid_capital_cents, selectedApplication.capital_currency) }) : t('adminFranchiseLiquidityMissing')} accent="rgba(16, 185, 129, 0.18)" />
-                    <MetricCard icon={Users} label={t('adminFranchiseOwner')} value={selectedApplication.owner_email || t('adminFranchiseUnassigned')} sublabel={selectedApplication.owner_user_id ? t('adminFranchiseOwnerLinked') : t('adminFranchiseAssignOwner')} accent="rgba(168, 85, 247, 0.18)" />
-                    <MetricCard icon={Building2} label={t('adminFranchiseStoreLink')} value={selectedApplication.linked_business_name || t('adminFranchiseNotLaunched')} sublabel={selectedApplication.linked_business_id ? t('adminFranchiseBusinessRef', { id: selectedApplication.linked_business_id }) : t('adminFranchiseNoStore')} accent="rgba(249, 115, 22, 0.18)" />
+                    <MetricCard icon={DollarSign} label={t('adminFranchiseCapital')} value={selectedApplication.available_capital_cents != null ? formatCapital(selectedApplication.available_capital_cents, selectedApplication.capital_currency) : t('adminFranchiseTbd')} sublabel={selectedApplication.liquid_capital_cents != null ? t('adminFranchiseLiquidAmount', { amount: formatCapital(selectedApplication.liquid_capital_cents, selectedApplication.capital_currency) }) : t('adminFranchiseLiquidityMissing')} accent="rgba(16, 185, 129, 0.18)" />
+                    <MetricCard icon={Users} label={t('adminFranchiseOwner')} value={selectedApplication.owner_email || selectedApplication.owner_user_id || t('adminFranchiseUnassigned')} sublabel={selectedApplication.owner_user_id ? t('adminFranchiseOwnerLinked') : t('adminFranchiseAssignOwner')} accent="rgba(168, 85, 247, 0.18)" />
+                    <MetricCard icon={Building2} label={t('adminFranchiseStoreLink')} value={selectedApplication.linked_business_name || selectedApplication.linked_business_id || t('adminFranchiseNotLaunched')} sublabel={selectedApplication.linked_business_id ? t('adminFranchiseBusinessRef', { id: selectedApplication.linked_business_id }) : t('adminFranchiseNoStore')} accent="rgba(249, 115, 22, 0.18)" />
                   </div>
                 </section>
 
@@ -1738,7 +1855,7 @@ export default function FranchiseHQPage() {
                         <div className="frhq-launch-banner-note">{t('adminFranchiseLaunchAwaitingSecond')}</div>
                       )}
                     </div>
-                    {String(me?.id || '') !== String(selectedApplication.launch_requested_by) && (
+                    {me?.id && String(me.id) !== String(selectedApplication.launch_requested_by) && (
                       <button type="button" disabled={saving} onClick={approveLaunch} className="frhq-btn-primary">
                         {t('adminFranchiseApproveLaunch')}
                       </button>
@@ -1746,17 +1863,22 @@ export default function FranchiseHQPage() {
                   </section>
                 )}
 
-                <section style={{ display: 'grid', gridTemplateColumns: '1.08fr 0.92fr', gap: 18 }}>
+                <nav className="frhq-section-nav" aria-label={t('adminFranchiseWorkspaceNavigation')}>
+                  {[['review','adminFranchiseHqReview'],['checklist','adminFranchiseLaunchChecklist'],['operations','adminFranchiseInterviewTitle'],['territory','adminFranchiseTerritory']].map(([key,label]) => (
+                    <button key={key} type="button" aria-current={selectedSection === key ? 'location' : undefined} onClick={() => { setSelectedSection(key); document.getElementById(`frhq-${key}`)?.scrollIntoView({ block: 'start' }); }}>{t(label)}</button>
+                  ))}
+                </nav>
+                <section className="frhq-two-column" id="frhq-review">
                   <div style={{ ...panel, padding: 22, display: 'grid', gap: 14 }}>
-                    <div style={{ fontSize: '1.08rem', fontWeight: 700, color: '#f8fafc' }}>{t('adminFranchiseHqReview')}</div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
+                    <div style={{ fontSize: '1.08rem', fontWeight: 700, color: 'var(--frhq-ink)' }}>{t('adminFranchiseHqReview')}</div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: 12 }}>
                       <select style={fieldStyle} value={editForm.status} onChange={(e) => setEditForm((v) => ({ ...v, status: e.target.value }))}>
                         {STATUS_OPTIONS
                           .filter((value) => !['rejected', 'archived'].includes(selectedApplication.status)
                             || !['approved', 'launched'].includes(value))
                           .map((value) => <option key={value} value={value}>{formatLabel(value, t)}</option>)}
                       </select>
-                      <input style={fieldStyle} placeholder={t('adminFranchiseOwnerUuid')} value={editForm.owner_user_id} onChange={(e) => setEditForm((v) => ({ ...v, owner_user_id: e.target.value }))} />
+                      <input style={fieldStyle} placeholder={t('adminFranchiseOwnerUuid')} aria-label={t('adminFranchiseOwnerUuid')} value={editForm.owner_user_id} onChange={(e) => setEditForm((v) => ({ ...v, owner_user_id: e.target.value }))} />
                       <select style={fieldStyle} value={editForm.training_status} onChange={(e) => setEditForm((v) => ({ ...v, training_status: e.target.value }))}>
                         {TRAINING_OPTIONS.map((value) => <option key={value} value={value}>{formatLabel(value, t)}</option>)}
                       </select>
@@ -1766,12 +1888,12 @@ export default function FranchiseHQPage() {
                         )}
                         {READINESS_OPTIONS.map((value) => <option key={value} value={value}>{formatLabel(value, t)}</option>)}
                       </select>
-                      <input style={fieldStyle} placeholder={t('adminFranchiseCountry')} value={editForm.desired_country} onChange={(e) => setEditForm((v) => ({ ...v, desired_country: e.target.value.toUpperCase() }))} />
-                      <input style={fieldStyle} placeholder={t('adminFranchiseRegion')} value={editForm.desired_region} onChange={(e) => setEditForm((v) => ({ ...v, desired_region: e.target.value }))} />
-                      <input style={fieldStyle} placeholder={t('adminFranchiseCity')} value={editForm.desired_city} onChange={(e) => setEditForm((v) => ({ ...v, desired_city: e.target.value }))} />
-                      <input style={fieldStyle} placeholder={t('adminFranchisePreferredStoreCount')} value={editForm.preferred_store_count} onChange={(e) => setEditForm((v) => ({ ...v, preferred_store_count: e.target.value }))} />
-                      <input style={{ ...fieldStyle, gridColumn: '1 / -1' }} placeholder={t('adminFranchiseDesiredBrandName')} value={editForm.desired_brand_name} onChange={(e) => setEditForm((v) => ({ ...v, desired_brand_name: e.target.value }))} />
-                      <input style={{ ...fieldStyle, gridColumn: '1 / -1' }} placeholder={t('adminFranchiseCurrentCompanyName')} value={editForm.current_company_name} onChange={(e) => setEditForm((v) => ({ ...v, current_company_name: e.target.value }))} />
+                      <input style={fieldStyle} placeholder={t('adminFranchiseCountry')} aria-label={t('adminFranchiseCountry')} value={editForm.desired_country} onChange={(e) => setEditForm((v) => ({ ...v, desired_country: e.target.value.toUpperCase() }))} />
+                      <input style={fieldStyle} placeholder={t('adminFranchiseRegion')} aria-label={t('adminFranchiseRegion')} value={editForm.desired_region} onChange={(e) => setEditForm((v) => ({ ...v, desired_region: e.target.value }))} />
+                      <input style={fieldStyle} placeholder={t('adminFranchiseCity')} aria-label={t('adminFranchiseCity')} value={editForm.desired_city} onChange={(e) => setEditForm((v) => ({ ...v, desired_city: e.target.value }))} />
+                      <input style={fieldStyle} placeholder={t('adminFranchisePreferredStoreCount')} aria-label={t('adminFranchisePreferredStoreCount')} value={editForm.preferred_store_count} onChange={(e) => setEditForm((v) => ({ ...v, preferred_store_count: e.target.value }))} />
+                      <input style={{ ...fieldStyle, gridColumn: '1 / -1' }} placeholder={t('adminFranchiseDesiredBrandName')} aria-label={t('adminFranchiseDesiredBrandName')} value={editForm.desired_brand_name} onChange={(e) => setEditForm((v) => ({ ...v, desired_brand_name: e.target.value }))} />
+                      <input style={{ ...fieldStyle, gridColumn: '1 / -1' }} placeholder={t('adminFranchiseCurrentCompanyName')} aria-label={t('adminFranchiseCurrentCompanyName')} value={editForm.current_company_name} onChange={(e) => setEditForm((v) => ({ ...v, current_company_name: e.target.value }))} />
                     </div>
                     {/* Group 12 Slice 3c (613): `ready` is set by a passed
                         readiness review, not from this form. */}
@@ -1780,69 +1902,69 @@ export default function FranchiseHQPage() {
                       && !['rejected', 'archived'].includes(editForm.status) && (
                       <>
                         <div className="frhq-row-meta">{t('adminFranchiseRestoreHint')}</div>
-                        <input style={fieldStyle} placeholder={t('adminFranchiseRestoreReasonPlaceholder')} value={restoreReason} onChange={(e) => setRestoreReason(e.target.value)} />
+                        <input style={fieldStyle} placeholder={t('adminFranchiseRestoreReasonPlaceholder')} aria-label={t('adminFranchiseRestoreReasonPlaceholder')} value={restoreReason} onChange={(e) => setRestoreReason(e.target.value)} />
                       </>
                     )}
-                    <textarea style={{ ...fieldStyle, minHeight: 90 }} placeholder={t('adminFranchiseTerritorySummary')} value={editForm.territory_summary} onChange={(e) => setEditForm((v) => ({ ...v, territory_summary: e.target.value }))} />
-                    <textarea style={{ ...fieldStyle, minHeight: 90 }} placeholder={t('adminFranchiseMarketAssessment')} value={editForm.market_assessment} onChange={(e) => setEditForm((v) => ({ ...v, market_assessment: e.target.value }))} />
-                    <textarea style={{ ...fieldStyle, minHeight: 90 }} placeholder={t('adminFranchiseHqRecommendation')} value={editForm.hq_recommendation} onChange={(e) => setEditForm((v) => ({ ...v, hq_recommendation: e.target.value }))} />
-                    <textarea style={{ ...fieldStyle, minHeight: 90 }} placeholder={t('adminFranchiseRiskNotes')} value={editForm.risk_notes} onChange={(e) => setEditForm((v) => ({ ...v, risk_notes: e.target.value }))} />
+                    <textarea style={{ ...fieldStyle, minHeight: 90 }} placeholder={t('adminFranchiseTerritorySummary')} aria-label={t('adminFranchiseTerritorySummary')} value={editForm.territory_summary} onChange={(e) => setEditForm((v) => ({ ...v, territory_summary: e.target.value }))} />
+                    <textarea style={{ ...fieldStyle, minHeight: 90 }} placeholder={t('adminFranchiseMarketAssessment')} aria-label={t('adminFranchiseMarketAssessment')} value={editForm.market_assessment} onChange={(e) => setEditForm((v) => ({ ...v, market_assessment: e.target.value }))} />
+                    <textarea style={{ ...fieldStyle, minHeight: 90 }} placeholder={t('adminFranchiseHqRecommendation')} aria-label={t('adminFranchiseHqRecommendation')} value={editForm.hq_recommendation} onChange={(e) => setEditForm((v) => ({ ...v, hq_recommendation: e.target.value }))} />
+                    <textarea style={{ ...fieldStyle, minHeight: 90 }} placeholder={t('adminFranchiseRiskNotes')} aria-label={t('adminFranchiseRiskNotes')} value={editForm.risk_notes} onChange={(e) => setEditForm((v) => ({ ...v, risk_notes: e.target.value }))} />
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                      <div style={{ color: '#94a3b8', fontSize: '0.86rem' }}>
+                      <div style={{ color: 'var(--frhq-muted)', fontSize: '0.86rem' }}>
                         {t('adminFranchiseLastContact', { value: selectedApplication.last_contacted_at ? new Date(selectedApplication.last_contacted_at).toLocaleString() : t('adminFranchiseNotRecorded') })}
                       </div>
                       <div style={{ display: 'flex', gap: 10 }}>
-                        <button type="button" onClick={() => setEditForm((v) => ({ ...v, touch_contacted_at: true }))} style={{ border: '1px solid rgba(148, 163, 184, 0.18)', borderRadius: 14, background: 'transparent', color: '#cbd5e1', padding: '10px 14px', cursor: 'pointer' }}>{t('adminFranchiseMarkContacted')}</button>
-                        <button type="button" disabled={saving} onClick={saveApplication} style={{ border: 'none', borderRadius: 14, background: 'linear-gradient(135deg, #2563eb, #14b8a6)', color: 'white', padding: '10px 16px', fontWeight: 700, cursor: 'pointer' }}>{t('adminFranchiseSaveReview')}</button>
+                        <button type="button" onClick={() => setEditForm((v) => ({ ...v, touch_contacted_at: true }))} style={{ border: '1px solid var(--frhq-border)', borderRadius: 8, background: 'transparent', color: 'var(--frhq-muted)', padding: '10px 14px', cursor: 'pointer' }}>{t('adminFranchiseMarkContacted')}</button>
+                        <button type="button" disabled={saving} onClick={saveApplication} style={{ border: 'none', borderRadius: 8, background: 'var(--frhq-primary)', color: 'white', padding: '10px 16px', fontWeight: 700, cursor: 'pointer' }}>{t('adminFranchiseSaveReview')}</button>
                       </div>
                     </div>
                   </div>
 
                   <div style={{ display: 'grid', gap: 18 }}>
                     <div style={{ ...panel, padding: 22, display: 'grid', gap: 12 }}>
-                      <div style={{ fontSize: '1.08rem', fontWeight: 700, color: '#f8fafc' }}>{t('adminFranchiseAgreementPackage')}</div>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
+                      <div style={{ fontSize: '1.08rem', fontWeight: 700, color: 'var(--frhq-ink)' }}>{t('adminFranchiseAgreementPackage')}</div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: 12 }}>
                         <select style={fieldStyle} value={agreementForm.application_agreement_status} onChange={(e) => setAgreementForm((v) => ({ ...v, application_agreement_status: e.target.value }))}>
-                          {AGREEMENT_OPTIONS.map((value) => <option key={value} value={value}>{formatLabel(value, t)}</option>)}
+                          {AGREEMENT_OPTIONS.filter(value => value !== 'signed' || agreementForm.application_agreement_status === 'signed').map((value) => <option key={value} value={value} disabled={value === 'signed'}>{formatLabel(value, t)}</option>)}
                         </select>
-                        <input style={fieldStyle} placeholder={t('adminFranchiseAgreementVersion')} value={agreementForm.agreement_version} onChange={(e) => setAgreementForm((v) => ({ ...v, agreement_version: e.target.value }))} />
-                        <input style={fieldStyle} placeholder={t('adminFranchiseInitialFee')} value={agreementForm.initial_fee} onChange={(e) => setAgreementForm((v) => ({ ...v, initial_fee: e.target.value }))} />
-                        <input style={fieldStyle} type="number" min="0" max="10000" step="1" placeholder={t('adminFranchiseRoyalty')} value={agreementForm.royalty_bps} onChange={(e) => setAgreementForm((v) => ({ ...v, royalty_bps: e.target.value }))} />
-                        <input style={fieldStyle} type="number" min="0" max="10000" step="1" placeholder={t('adminFranchiseMarketingFee')} value={agreementForm.marketing_fee_bps} onChange={(e) => setAgreementForm((v) => ({ ...v, marketing_fee_bps: e.target.value }))} />
-                        <input style={fieldStyle} placeholder={t('adminFranchiseTermYears')} value={agreementForm.term_years} onChange={(e) => setAgreementForm((v) => ({ ...v, term_years: e.target.value }))} />
-                        <input style={{ ...fieldStyle, gridColumn: '1 / -1' }} placeholder={t('adminFranchiseAgreementUrl')} value={agreementForm.document_url} onChange={(e) => setAgreementForm((v) => ({ ...v, document_url: e.target.value }))} />
-                        <input style={fieldStyle} placeholder={t('adminFranchiseSignedByName')} value={agreementForm.signed_by_name} onChange={(e) => setAgreementForm((v) => ({ ...v, signed_by_name: e.target.value }))} />
-                        <input style={fieldStyle} placeholder={t('adminFranchiseSignedByEmail')} value={agreementForm.signed_by_email} onChange={(e) => setAgreementForm((v) => ({ ...v, signed_by_email: e.target.value }))} />
+                        <input style={fieldStyle} placeholder={t('adminFranchiseAgreementVersion')} aria-label={t('adminFranchiseAgreementVersion')} value={agreementForm.agreement_version} onChange={(e) => setAgreementForm((v) => ({ ...v, agreement_version: e.target.value }))} />
+                        <input style={fieldStyle} placeholder={t('adminFranchiseInitialFeeCurrency', { currency: selectedBundle.agreement?.currency || t('adminFranchiseNotRecorded') })} inputMode="decimal" value={agreementForm.initial_fee} onChange={(e) => setAgreementForm((v) => ({ ...v, initial_fee: e.target.value }))} />
+                        <input style={fieldStyle} type="number" min="0" max="10000" step="1" placeholder={t('adminFranchiseRoyalty')} aria-label={t('adminFranchiseRoyalty')} value={agreementForm.royalty_bps} onChange={(e) => setAgreementForm((v) => ({ ...v, royalty_bps: e.target.value }))} />
+                        <input style={fieldStyle} type="number" min="0" max="10000" step="1" placeholder={t('adminFranchiseMarketingFee')} aria-label={t('adminFranchiseMarketingFee')} value={agreementForm.marketing_fee_bps} onChange={(e) => setAgreementForm((v) => ({ ...v, marketing_fee_bps: e.target.value }))} />
+                        <input style={fieldStyle} placeholder={t('adminFranchiseTermYears')} aria-label={t('adminFranchiseTermYears')} value={agreementForm.term_years} onChange={(e) => setAgreementForm((v) => ({ ...v, term_years: e.target.value }))} />
+                        <input style={{ ...fieldStyle, gridColumn: '1 / -1' }} placeholder={t('adminFranchiseAgreementUrl')} aria-label={t('adminFranchiseAgreementUrl')} value={agreementForm.document_url} onChange={(e) => setAgreementForm((v) => ({ ...v, document_url: e.target.value }))} />
+                        <input style={fieldStyle} placeholder={t('adminFranchiseSignedByName')} aria-label={t('adminFranchiseSignedByName')} value={agreementForm.signed_by_name} readOnly />
+                        <input style={fieldStyle} placeholder={t('adminFranchiseSignedByEmail')} aria-label={t('adminFranchiseSignedByEmail')} value={agreementForm.signed_by_email} readOnly />
                       </div>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#cbd5e1', fontSize: '0.9rem' }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--frhq-muted)', fontSize: '0.9rem' }}>
                         <input type="checkbox" checked={agreementForm.territory_exclusive} onChange={(e) => setAgreementForm((v) => ({ ...v, territory_exclusive: e.target.checked }))} />
                         {t('adminFranchiseExclusiveTerritory')}
                       </label>
-                      <textarea style={{ ...fieldStyle, minHeight: 90 }} placeholder={t('adminFranchiseAgreementNotes')} value={agreementForm.notes} onChange={(e) => setAgreementForm((v) => ({ ...v, notes: e.target.value }))} />
-                      <button type="button" disabled={saving} onClick={saveAgreement} style={{ border: 'none', borderRadius: 14, background: 'linear-gradient(135deg, #8b5cf6, #ec4899)', color: 'white', padding: '10px 16px', fontWeight: 700, cursor: 'pointer' }}>
+                      <textarea style={{ ...fieldStyle, minHeight: 90 }} placeholder={t('adminFranchiseAgreementNotes')} aria-label={t('adminFranchiseAgreementNotes')} value={agreementForm.notes} onChange={(e) => setAgreementForm((v) => ({ ...v, notes: e.target.value }))} />
+                      <button type="button" disabled={saving} onClick={saveAgreement} style={{ border: 'none', borderRadius: 8, background: 'var(--frhq-primary)', color: 'white', padding: '10px 16px', fontWeight: 700, cursor: 'pointer' }}>
                         {t('adminFranchiseSaveAgreement')}
                       </button>
                     </div>
 
                     <div style={{ ...panel, padding: 22, display: 'grid', gap: 12 }}>
-                      <div style={{ fontSize: '1.08rem', fontWeight: 700, color: '#f8fafc' }}>{t('adminFranchiseActivateStore')}</div>
-                      <div style={{ color: '#94a3b8', fontSize: '0.9rem', lineHeight: 1.6 }}>
+                      <div style={{ fontSize: '1.08rem', fontWeight: 700, color: 'var(--frhq-ink)' }}>{t('adminFranchiseActivateStore')}</div>
+                      <div style={{ color: 'var(--frhq-muted)', fontSize: '0.9rem', lineHeight: 1.6 }}>
                         {t('adminFranchiseActivateText')}
                       </div>
-                      <input style={fieldStyle} placeholder={t('adminFranchiseBusinessName')} value={activationForm.business_name} onChange={(e) => setActivationForm((v) => ({ ...v, business_name: e.target.value }))} />
-                      <input style={fieldStyle} placeholder={t('adminFranchiseBusinessType')} value={activationForm.business_type} onChange={(e) => setActivationForm((v) => ({ ...v, business_type: e.target.value }))} />
-                      <input style={fieldStyle} placeholder={t('adminFranchiseWebsite')} value={activationForm.website} onChange={(e) => setActivationForm((v) => ({ ...v, website: e.target.value }))} />
-                      <textarea style={{ ...fieldStyle, minHeight: 84 }} placeholder={t('adminFranchiseOpeningDescription')} value={activationForm.description} onChange={(e) => setActivationForm((v) => ({ ...v, description: e.target.value }))} />
+                      <input style={fieldStyle} placeholder={t('adminFranchiseBusinessName')} aria-label={t('adminFranchiseBusinessName')} value={activationForm.business_name} onChange={(e) => setActivationForm((v) => ({ ...v, business_name: e.target.value }))} />
+                      <input style={fieldStyle} placeholder={t('adminFranchiseBusinessType')} aria-label={t('adminFranchiseBusinessType')} value={activationForm.business_type} onChange={(e) => setActivationForm((v) => ({ ...v, business_type: e.target.value }))} />
+                      <input style={fieldStyle} placeholder={t('adminFranchiseWebsite')} aria-label={t('adminFranchiseWebsite')} value={activationForm.website} onChange={(e) => setActivationForm((v) => ({ ...v, website: e.target.value }))} />
+                      <textarea style={{ ...fieldStyle, minHeight: 84 }} placeholder={t('adminFranchiseOpeningDescription')} aria-label={t('adminFranchiseOpeningDescription')} value={activationForm.description} onChange={(e) => setActivationForm((v) => ({ ...v, description: e.target.value }))} />
                       <button
                         type="button"
                         disabled={saving || !selectedApplication.owner_user_id || !!selectedApplication.linked_business_id}
                         onClick={activateStore}
-                        style={{ border: 'none', borderRadius: 14, background: selectedApplication.linked_business_id ? 'rgba(34, 197, 94, 0.25)' : 'linear-gradient(135deg, #10b981, #22c55e)', color: 'white', padding: '10px 16px', fontWeight: 700, cursor: selectedApplication.linked_business_id ? 'default' : 'pointer' }}
+                        style={{ border: 'none', borderRadius: 8, background: selectedApplication.linked_business_id ? 'rgba(34, 197, 94, 0.25)' : 'var(--frhq-primary)', color: 'white', padding: '10px 16px', fontWeight: 700, cursor: selectedApplication.linked_business_id ? 'default' : 'pointer' }}
                       >
                         {selectedApplication.linked_business_id ? t('adminFranchiseAlreadyActivated') : t('adminFranchiseActivateButton')}
                       </button>
                       {!selectedApplication.owner_user_id && (
-                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', color: '#fca5a5', fontSize: '0.86rem' }}>
+                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', color: 'var(--frhq-danger)', fontSize: '0.86rem' }}>
                           <AlertTriangle size={15} />
                           {t('adminFranchiseAssignOwnerNote')}
                         </div>
@@ -1851,21 +1973,21 @@ export default function FranchiseHQPage() {
                   </div>
                 </section>
 
-                <section style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18 }}>
+                <section className="frhq-two-column" id="frhq-checklist">
                   <div style={{ ...panel, padding: 22, display: 'grid', gap: 14 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div style={{ fontSize: '1.08rem', fontWeight: 700, color: '#f8fafc' }}>{t('adminFranchiseLaunchChecklist')}</div>
-                      <div style={{ color: '#94a3b8', fontSize: '0.84rem' }}>{t('adminFranchiseItems', { count: selectedBundle.checklist.length })}</div>
+                      <div style={{ fontSize: '1.08rem', fontWeight: 700, color: 'var(--frhq-ink)' }}>{t('adminFranchiseLaunchChecklist')}</div>
+                      <div style={{ color: 'var(--frhq-muted)', fontSize: '0.84rem' }}>{t('adminFranchiseItems', { count: selectedBundle.checklist.length })}</div>
                     </div>
                     <div style={{ display: 'grid', gap: 10 }}>
                       {selectedBundle.checklist.map((item) => (
-                        <div key={item.id} style={{ border: '1px solid rgba(148, 163, 184, 0.14)', borderRadius: 18, padding: 14, display: 'grid', gap: 10, background: 'rgba(2, 6, 23, 0.48)' }}>
+                        <div key={item.id} style={{ border: '1px solid var(--frhq-border)', borderRadius: 12, padding: 14, display: 'grid', gap: 10, background: 'var(--frhq-soft)' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
                             <div>
-                              <div style={{ fontWeight: 700, color: '#f8fafc' }}>{item.label}</div>
-                              <div style={{ color: '#94a3b8', fontSize: '0.84rem' }}>{item.owner_role || t('adminFranchiseUnassignedOwner')}</div>
+                              <div style={{ fontWeight: 700, color: 'var(--frhq-ink)' }}>{item.label}</div>
+                              <div style={{ color: 'var(--frhq-muted)', fontSize: '0.84rem' }}>{item.owner_role || t('adminFranchiseUnassignedOwner')}</div>
                             </div>
-                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: item.status === 'completed' ? '#86efac' : '#fcd34d', fontSize: '0.84rem', fontWeight: 700 }}>
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: item.status === 'completed' ? 'var(--frhq-success)' : 'var(--frhq-accent)', fontSize: '0.84rem', fontWeight: 700 }}>
                               {item.status === 'completed' ? <CheckCircle2 size={15} /> : <ClipboardList size={15} />}
                               {formatLabel(item.status, t)}
                             </div>
@@ -1875,13 +1997,13 @@ export default function FranchiseHQPage() {
                               <button
                                 key={status}
                                 type="button"
-                                onClick={() => updateChecklist(item.id, { status })}
+                                disabled={saving} onClick={() => updateChecklist(item.id, { status })}
                                 style={{
-                                  border: item.status === status ? '1px solid rgba(249, 115, 22, 0.65)' : '1px solid rgba(148, 163, 184, 0.12)',
+                                  border: item.status === status ? '1px solid rgba(249, 115, 22, 0.65)' : '1px solid var(--frhq-border)',
                                   borderRadius: 999,
                                   padding: '6px 10px',
                                   background: item.status === status ? 'rgba(249, 115, 22, 0.16)' : 'transparent',
-                                  color: '#e5e7eb',
+                                  color: 'var(--frhq-ink)',
                                   fontSize: '0.75rem',
                                   cursor: 'pointer',
                                 }}
@@ -1890,7 +2012,7 @@ export default function FranchiseHQPage() {
                               </button>
                             ))}
                           </div>
-                          {item.notes ? <div style={{ color: '#cbd5e1', fontSize: '0.84rem' }}>{item.notes}</div> : null}
+                          {item.notes ? <div style={{ color: 'var(--frhq-muted)', fontSize: '0.84rem' }}>{item.notes}</div> : null}
                         </div>
                       ))}
                     </div>
@@ -1898,8 +2020,8 @@ export default function FranchiseHQPage() {
 
                   <div style={{ display: 'grid', gap: 18 }}>
                     <div style={{ ...panel, padding: 22, display: 'grid', gap: 12 }}>
-                      <div style={{ fontSize: '1.08rem', fontWeight: 700, color: '#f8fafc' }}>{t('adminFranchiseInternalNotes')}</div>
-                      <textarea style={{ ...fieldStyle, minHeight: 92 }} placeholder={t('adminFranchiseNotesPlaceholder')} value={noteText} onChange={(e) => setNoteText(e.target.value)} />
+                      <div style={{ fontSize: '1.08rem', fontWeight: 700, color: 'var(--frhq-ink)' }}>{t('adminFranchiseInternalNotes')}</div>
+                      <textarea style={{ ...fieldStyle, minHeight: 92 }} placeholder={t('adminFranchiseNotesPlaceholder')} aria-label={t('adminFranchiseNotesPlaceholder')} value={noteText} onChange={(e) => setNoteText(e.target.value)} />
                       <div className="frhq-note-visibility">
                         <span>{t('adminFranchiseNoteVisibility')}</span>
                         <select className="frhq-field" value={noteVisibility} onChange={(e) => setNoteVisibility(e.target.value)}>
@@ -1907,42 +2029,42 @@ export default function FranchiseHQPage() {
                           <option value="shared">{t('adminFranchiseNoteShared')}</option>
                         </select>
                       </div>
-                      <button type="button" disabled={saving || !noteText.trim()} onClick={addNote} style={{ border: 'none', borderRadius: 14, background: 'linear-gradient(135deg, #0ea5e9, #2563eb)', color: 'white', padding: '10px 16px', fontWeight: 700, cursor: 'pointer' }}>{t('adminFranchiseAddNote')}</button>
+                      <button type="button" disabled={saving || !noteText.trim()} onClick={addNote} style={{ border: 'none', borderRadius: 8, background: 'var(--frhq-primary)', color: 'white', padding: '10px 16px', fontWeight: 700, cursor: 'pointer' }}>{t('adminFranchiseAddNote')}</button>
                       <div style={{ display: 'grid', gap: 10, maxHeight: 260, overflowY: 'auto' }}>
                         {selectedBundle.notes.length ? selectedBundle.notes.map((note) => (
-                          <div key={note.id} style={{ borderRadius: 16, padding: 14, background: 'rgba(2, 6, 23, 0.56)', border: '1px solid rgba(148, 163, 184, 0.12)' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 8, color: '#94a3b8', fontSize: '0.78rem' }}>
+                          <div key={note.id} style={{ borderRadius: 16, padding: 14, background: 'var(--frhq-soft)', border: '1px solid var(--frhq-border)' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 8, color: 'var(--frhq-muted)', fontSize: '0.78rem' }}>
                               <span>{note.admin_email || t('adminFranchiseSystem')} · {note.visibility === 'shared' ? t('adminFranchiseNoteShared') : t('adminFranchiseNoteInternal')}</span>
                               <span>{new Date(note.created_at).toLocaleString()}</span>
                             </div>
-                            <div style={{ color: '#e5e7eb', fontSize: '0.9rem', lineHeight: 1.55 }}>{note.note_text}</div>
+                            <div style={{ color: 'var(--frhq-ink)', fontSize: '0.9rem', lineHeight: 1.55 }}>{note.note_text}</div>
                           </div>
                         )) : (
-                          <div style={{ color: '#94a3b8', fontSize: '0.88rem' }}>{t('adminFranchiseNoNotes')}</div>
+                          <div style={{ color: 'var(--frhq-muted)', fontSize: '0.88rem' }}>{t('adminFranchiseNoNotes')}</div>
                         )}
                       </div>
                     </div>
 
                     <div style={{ ...panel, padding: 22, display: 'grid', gap: 12 }}>
-                      <div style={{ fontSize: '1.08rem', fontWeight: 700, color: '#f8fafc' }}>{t('adminFranchiseRecentActivity')}</div>
+                      <div style={{ fontSize: '1.08rem', fontWeight: 700, color: 'var(--frhq-ink)' }}>{t('adminFranchiseRecentActivity')}</div>
                       <div style={{ display: 'grid', gap: 10, maxHeight: 240, overflowY: 'auto' }}>
                         {selectedBundle.activity.length ? selectedBundle.activity.map((event) => (
-                          <div key={event.id} style={{ borderRadius: 16, padding: 14, background: 'rgba(2, 6, 23, 0.56)', border: '1px solid rgba(148, 163, 184, 0.12)' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 8, color: '#94a3b8', fontSize: '0.78rem' }}>
+                          <div key={event.id} style={{ borderRadius: 16, padding: 14, background: 'var(--frhq-soft)', border: '1px solid var(--frhq-border)' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 8, color: 'var(--frhq-muted)', fontSize: '0.78rem' }}>
                               <span>{formatLabel(event.event_type, t)}</span>
                               <span>{new Date(event.created_at).toLocaleString()}</span>
                             </div>
-                            <div style={{ color: '#e5e7eb', fontSize: '0.9rem', lineHeight: 1.55 }}>{event.event_summary}</div>
+                            <div style={{ color: 'var(--frhq-ink)', fontSize: '0.9rem', lineHeight: 1.55 }}>{event.event_summary}</div>
                           </div>
                         )) : (
-                          <div style={{ color: '#94a3b8', fontSize: '0.88rem' }}>{t('adminFranchiseNoActivity')}</div>
+                          <div style={{ color: 'var(--frhq-muted)', fontSize: '0.88rem' }}>{t('adminFranchiseNoActivity')}</div>
                         )}
                       </div>
                     </div>
                   </div>
                 </section>
 
-                <section className="frhq-sections">
+                <section className="frhq-sections" id="frhq-operations">
                   <div className="frhq-panel">
                     <div className="frhq-panel-title">{t('adminFranchiseInterviewTitle')}</div>
                     <div className="frhq-form-grid">
@@ -1954,8 +2076,8 @@ export default function FranchiseHQPage() {
                         {t('adminFranchiseEndsAt')}
                         <input type="datetime-local" className="frhq-field" value={interviewForm.ends_at} onChange={(e) => setInterviewForm((v) => ({ ...v, ends_at: e.target.value }))} />
                       </label>
-                      <input className="frhq-field frhq-field-full" placeholder={t('adminFranchiseInterviewerName')} value={interviewForm.interviewer_name} onChange={(e) => setInterviewForm((v) => ({ ...v, interviewer_name: e.target.value }))} />
-                      <textarea className="frhq-field frhq-field-full" placeholder={t('adminFranchiseInterviewNote')} value={interviewForm.note} onChange={(e) => setInterviewForm((v) => ({ ...v, note: e.target.value }))} />
+                      <input className="frhq-field frhq-field-full" placeholder={t('adminFranchiseInterviewerName')} aria-label={t('adminFranchiseInterviewerName')} value={interviewForm.interviewer_name} onChange={(e) => setInterviewForm((v) => ({ ...v, interviewer_name: e.target.value }))} />
+                      <textarea className="frhq-field frhq-field-full" placeholder={t('adminFranchiseInterviewNote')} aria-label={t('adminFranchiseInterviewNote')} value={interviewForm.note} onChange={(e) => setInterviewForm((v) => ({ ...v, note: e.target.value }))} />
                     </div>
                     <button type="button" className="frhq-btn-primary" disabled={saving || !interviewForm.starts_at} onClick={proposeInterview}>
                       {t('adminFranchiseProposeButton')}
@@ -2012,7 +2134,7 @@ export default function FranchiseHQPage() {
                           <div className="frhq-doc-review">
                             <input
                               className="frhq-field"
-                              placeholder={t('adminFranchiseReviewReasonPlaceholder')}
+                              placeholder={t('adminFranchiseReviewReasonPlaceholder')} aria-label={t('adminFranchiseReviewReasonPlaceholder')}
                               value={docReasons[doc.id] || ''}
                               onChange={(e) => setDocReasons((v) => ({ ...v, [doc.id]: e.target.value }))}
                             />
@@ -2050,7 +2172,7 @@ export default function FranchiseHQPage() {
                     </div>
                     <textarea
                       className="frhq-field"
-                      placeholder={t('adminFranchiseFollowupPlaceholder')}
+                      placeholder={t('adminFranchiseFollowupPlaceholder')} aria-label={t('adminFranchiseFollowupPlaceholder')}
                       value={followupText}
                       onChange={(e) => setFollowupText(e.target.value)}
                     />
@@ -2093,19 +2215,19 @@ export default function FranchiseHQPage() {
                     <div className="frhq-form-grid">
                       <input
                         className="frhq-field"
-                        placeholder={t('adminFranchiseAreaCountry')}
+                        placeholder={t('adminFranchiseAreaCountry')} aria-label={t('adminFranchiseAreaCountry')}
                         value={areaForm.country}
                         onChange={(e) => setAreaForm((v) => ({ ...v, country: e.target.value.toUpperCase() }))}
                       />
                       <input
                         className="frhq-field"
-                        placeholder={t('adminFranchiseAreaRegion')}
+                        placeholder={t('adminFranchiseAreaRegion')} aria-label={t('adminFranchiseAreaRegion')}
                         value={areaForm.region}
                         onChange={(e) => setAreaForm((v) => ({ ...v, region: e.target.value }))}
                       />
                       <input
                         className="frhq-field"
-                        placeholder={t('adminFranchiseAreaCity')}
+                        placeholder={t('adminFranchiseAreaCity')} aria-label={t('adminFranchiseAreaCity')}
                         value={areaForm.city}
                         onChange={(e) => setAreaForm((v) => ({ ...v, city: e.target.value }))}
                       />
@@ -2166,13 +2288,13 @@ export default function FranchiseHQPage() {
                     <div className="frhq-form-grid">
                       <input
                         className="frhq-field frhq-field-full"
-                        placeholder={t('adminFranchiseLaunchPlanAddTitle')}
+                        placeholder={t('adminFranchiseLaunchPlanAddTitle')} aria-label={t('adminFranchiseLaunchPlanAddTitle')}
                         value={planForm.title}
                         onChange={(e) => setPlanForm((v) => ({ ...v, title: e.target.value }))}
                       />
                       <textarea
                         className="frhq-field frhq-field-full"
-                        placeholder={t('adminFranchiseLaunchPlanDescription')}
+                        placeholder={t('adminFranchiseLaunchPlanDescription')} aria-label={t('adminFranchiseLaunchPlanDescription')}
                         value={planForm.description}
                         onChange={(e) => setPlanForm((v) => ({ ...v, description: e.target.value }))}
                       />
@@ -2319,25 +2441,25 @@ export default function FranchiseHQPage() {
                     <div className="frhq-form-grid">
                       <input
                         className="frhq-field frhq-field-full"
-                        placeholder={t('adminFranchiseLocationName')}
+                        placeholder={t('adminFranchiseLocationName')} aria-label={t('adminFranchiseLocationName')}
                         value={locationForm.name}
                         onChange={(e) => setLocationForm((v) => ({ ...v, name: e.target.value }))}
                       />
                       <input
                         className="frhq-field"
-                        placeholder={t('adminFranchiseLocationCity')}
+                        placeholder={t('adminFranchiseLocationCity')} aria-label={t('adminFranchiseLocationCity')}
                         value={locationForm.city}
                         onChange={(e) => setLocationForm((v) => ({ ...v, city: e.target.value }))}
                       />
                       <input
                         className="frhq-field"
-                        placeholder={t('adminFranchiseLocationRegion')}
+                        placeholder={t('adminFranchiseLocationRegion')} aria-label={t('adminFranchiseLocationRegion')}
                         value={locationForm.region}
                         onChange={(e) => setLocationForm((v) => ({ ...v, region: e.target.value }))}
                       />
                       <input
                         className="frhq-field"
-                        placeholder={t('adminFranchiseLocationCountry')}
+                        placeholder={t('adminFranchiseLocationCountry')} aria-label={t('adminFranchiseLocationCountry')}
                         value={locationForm.country}
                         onChange={(e) => setLocationForm((v) => ({ ...v, country: e.target.value.toUpperCase() }))}
                       />
@@ -2361,7 +2483,7 @@ export default function FranchiseHQPage() {
                       </label>
                       <input
                         className="frhq-field"
-                        placeholder={t('adminFranchiseMilestoneTitle')}
+                        placeholder={t('adminFranchiseMilestoneTitle')} aria-label={t('adminFranchiseMilestoneTitle')}
                         value={milestoneForm.title}
                         onChange={(e) => setMilestoneForm((v) => ({ ...v, title: e.target.value }))}
                       />
@@ -2407,17 +2529,17 @@ export default function FranchiseHQPage() {
 
                   {/* Group 12 Slice 3d (616): territory invitations — HQ
                       invites by email and cancels outstanding invites. */}
-                  <FranchiseTerritoryInvitations
+                  <div id="frhq-territory"><FranchiseTerritoryInvitations
                     invitations={selectedBundle.territory_invitations || []}
                     canInvite
                     onInvite={inviteTerritoryMember}
                     onCancel={cancelTerritoryInvite}
                     disabled={saving}
-                  />
+                  /></div>
 
                   {/* Group 12 Slice 3d (618): territory training
                       distribution — HQ assigns, completes, and removes. */}
-                  <FranchiseTrainingTasks
+                  <FranchiseReadLane name="modules" errors={ancillaryErrors} loading={ancillaryLoading} onRetry={() => loadDetail(selectedId)}><FranchiseTrainingTasks
                     assignments={selectedBundle.training_assignments || []}
                     members={territoryMembers()}
                     locations={selectedBundle.locations || []}
@@ -2428,16 +2550,16 @@ export default function FranchiseHQPage() {
                     onComplete={completeTraining}
                     onRemove={removeTraining}
                     disabled={saving}
-                  />
+                  /></FranchiseReadLane>
 
                   {/* Group 12 Slice 3d (619): territory coverage planning
                       — read-only rollup in HQ. */}
-                  <FranchiseCoveragePlan coverage={coverage} />
+                  <FranchiseReadLane name="coverage" errors={ancillaryErrors} loading={ancillaryLoading} onRetry={() => loadDetail(selectedId)}><FranchiseCoveragePlan coverage={coverage} /></FranchiseReadLane>
 
                   {/* Group 12 Slice 3f (630, D-330): the territory coverage
                       trend — coverage % by day and by week over time,
                       read-only in HQ. */}
-                  <FranchiseCoverageTrend trend={coverageTrend} />
+                  <FranchiseReadLane name="trend" errors={ancillaryErrors} loading={ancillaryLoading} onRetry={() => loadDetail(selectedId)}><FranchiseCoverageTrend trend={coverageTrend} /></FranchiseReadLane>
 
                   {/* Group 12 Slice 3f (628, D-327): the service exception
                       summary — the territory's support tickets aggregated,
@@ -2453,7 +2575,7 @@ export default function FranchiseHQPage() {
 
                   {/* Group 12 Slice 3f (629, D-329): the per-territory ticket
                       queue — HQ sees this territory's open requests. */}
-                  <FranchiseTerritoryTickets
+                  <FranchiseReadLane name="tickets" errors={ancillaryErrors} loading={ancillaryLoading} onRetry={() => loadDetail(selectedId)}><FranchiseTerritoryTickets
                     tickets={territoryTickets}
                     locations={selectedBundle.locations || []}
                     status={hqTicketStatus}
@@ -2463,7 +2585,7 @@ export default function FranchiseHQPage() {
                     canUnlink
                     onUnlink={unlinkTerritoryTicket}
                     busy={saving}
-                  />
+                  /></FranchiseReadLane>
 
                   {/* Group 12 Slice 3j (648, D-349): the per-territory
                       training-escalation queue — HQ resolves each one
@@ -2500,7 +2622,7 @@ export default function FranchiseHQPage() {
                   {/* Group 12 Slice 3j (649, D-350): the per-territory
                       case tracker — tickets, policy questions, training
                       escalations, and handoffs in one view. */}
-                  <FranchiseTerritoryCases
+                  <FranchiseReadLane name="cases" errors={ancillaryErrors} loading={ancillaryLoading} onRetry={() => loadDetail(selectedId)}><FranchiseTerritoryCases
                     cases={hqCases}
                     locations={selectedBundle.locations || []}
                     status={hqCaseStatus}
@@ -2510,7 +2632,7 @@ export default function FranchiseHQPage() {
                     onTypeChange={setHqCaseType}
                     onLocationChange={setHqCaseLocationId}
                     busy={saving}
-                  />
+                  /></FranchiseReadLane>
 
                   {/* Group 12 Slice 3j (646, D-347): the per-territory
                       policy-question queue — HQ answers in-thread on the
@@ -2524,18 +2646,18 @@ export default function FranchiseHQPage() {
                   {/* Group 12 Slice 3g (631, D-331): the per-territory
                       escalation queue — HQ escalates a linked exception
                       and reads the queue. */}
-                  <FranchiseExceptionEscalations
+                  <FranchiseReadLane name="escalations" errors={ancillaryErrors} loading={ancillaryLoading} onRetry={() => loadDetail(selectedId)}><FranchiseExceptionEscalations
                     escalations={hqEscalations}
                     canEscalate
                     onEscalate={escalateTerritoryTicket}
                     busy={saving}
-                  />
+                  /></FranchiseReadLane>
 
                   {/* Group 12 Slice 3g (632-635, D-332/D-333/D-334/D-335):
                       resolve exceptions — HQ assigns remediation, adds
                       and moves corrective actions, uploads evidence, and
                       reviews resolved actions. */}
-                  <FranchiseExceptionResolution
+                  <FranchiseReadLane name="actions" errors={ancillaryErrors} loading={ancillaryLoading} onRetry={() => loadDetail(selectedId)}><FranchiseExceptionResolution
                     resolution={selectedBundle.exception_resolution || null}
                     correctiveActions={hqCorrectiveActions}
                     members={selectedBundle.territory_members || []}
@@ -2551,7 +2673,7 @@ export default function FranchiseHQPage() {
                     onLoadEvidence={loadTerritoryEvidence}
                     onReview={reviewTerritoryCorrectiveAction}
                     busy={saving}
-                  />
+                  /></FranchiseReadLane>
 
                   {/* Group 12 Slice 3h (636, D-336): the candidate location
                       tracker — HQ proposes and reviews locations inside
@@ -2622,13 +2744,13 @@ export default function FranchiseHQPage() {
                       of a territory member's access, with the audit list.
                       The operator is never listed: operator access ends
                       only through a completed handoff. */}
-                  <FranchiseAccessRemoval
+                  <FranchiseReadLane name="removals" errors={ancillaryErrors} loading={ancillaryLoading} onRetry={() => loadDetail(selectedId)}><FranchiseAccessRemoval
                     members={selectedBundle.territory_members || []}
                     ownerUserId={selectedBundle.application?.owner_user_id || null}
                     removals={accessRemovals}
                     onRemove={removeTerritoryAccess}
                     busy={saving}
-                  />
+                  /></FranchiseReadLane>
 
                   {/* Group 12 Slice 3d (620): the HQ announcement feed —
                       HQ posts and removes, operators read. */}
@@ -2780,7 +2902,7 @@ export default function FranchiseHQPage() {
                     </div>
                   </div>
                 </section>
-              </>
+              </div>
             )}
           </div>
         </section>

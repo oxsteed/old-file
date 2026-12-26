@@ -1,3 +1,4 @@
+import { franchiseDate } from './FranchiseExperience';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -17,14 +18,7 @@ const ACTION_BADGE = {
   verified: 'fr-status-accepted',
 };
 
-function formatDate(value) {
-  if (!value) return '—';
-  return new Date(value).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
+const formatDate=value=>franchiseDate(value);
 
 // Group 12 Slice 3g (632-635, D-332/D-333/D-334/D-335): resolve
 // exceptions — per linked exception: the remediation assignment, the
@@ -48,6 +42,8 @@ export default function FranchiseExceptionResolution({
   onLoadEvidence = null,
   onReview = null,
   busy = false,
+  readState = "ready",
+  onRetry = null,
 }) {
   const { t } = useTranslation();
   const copy = (key, options) => t(`dashboards.franchise.${key}`, options);
@@ -169,8 +165,9 @@ export default function FranchiseExceptionResolution({
     }
   }
 
+  if(readState!=="ready")return <section className="fr-detail-card" data-franchise-section="ExceptionResolution"><h2 className="fr-detail-title">{copy("resolutionTitle")}</h2>{readState==="loading"?<p role="status">{copy("sharedLoading")}</p>:<div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} {onRetry&&<button className="fr-btn-ghost" type="button" onClick={onRetry}>{copy("sharedRetry")}</button>}</div>}</section>;
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="ExceptionResolution">
       <div className="fr-detail-heading">
         <CheckCircle2 size={16} className="fr-detail-heading-icon" />
         <div>
@@ -178,19 +175,20 @@ export default function FranchiseExceptionResolution({
           <p className="fr-detail-subtitle">{copy('resolutionSubtitle')}</p>
         </div>
       </div>
+      {!resolution&&<p role="status" className="fr-detail-error">{copy("sharedLoadFailed")}</p>}
 
       {!resolution || resolution.total === 0 ? (
-        <p className="fr-detail-empty">{copy('resolutionEmpty')}</p>
+        (resolution&&<p className="fr-detail-empty">{copy('resolutionEmpty')}</p>)
       ) : (
         <>
           <ul className="fr-doc-files">
             <li className="fr-doc-file">
               <div>
-                <div className="fr-doc-file-name">{copy('resolutionOpen', { count: resolution.open ?? 0 })}</div>
+                <div className="fr-doc-file-name">{copy('resolutionOpen', { count: resolution.open ?? '—' })}</div>
                 <div className="fr-doc-file-meta">
-                  {copy('resolutionAwaiting', { count: resolution.awaiting_verification ?? 0 })}
+                  {copy('resolutionAwaiting', { count: resolution.awaiting_verification ?? '—' })}
                   {' · '}
-                  {copy('resolutionResolved', { count: resolution.resolved ?? 0 })}
+                  {copy('resolutionResolved', { count: resolution.resolved ?? '—' })}
                 </div>
               </div>
             </li>

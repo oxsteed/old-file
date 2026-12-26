@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import api from '../api/axios';
+import { useAuth } from '../hooks/useAuth';
+import { FranchiseSession,useFranchiseApi,franchiseList } from './FranchiseExperience';
 import TenantIdentity, { PoweredByOxSteed } from '../components/TenantIdentity';
 import './FranchiseApplicationDetail.css';
 
@@ -25,27 +26,34 @@ const HEALTH_REASON_KEYS = {
 // and its open support requests. Own locations only; the endpoint is
 // the membership proof, so nothing outside them ever reaches this page.
 export default function FranchiseMyLocations() {
+  return <FranchiseSession Component={FranchiseLocationsContent}/>;
+}
+function FranchiseLocationsContent() {
+  const {user}=useAuth();
+  const api=useFranchiseApi(user?.id??null,!!user);
   const { t } = useTranslation();
   const copy = (key, options) => t(`dashboards.franchise.${key}`, options);
   const [locations, setLocations] = useState(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [reload,setReload]=useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setLocations(null);setLoadFailed(false);
     api.get('/franchise/my-locations')
       .then((res) => {
-        if (!cancelled) setLocations(res.data?.locations || []);
+        if (!cancelled) setLocations(franchiseList(res.data?.locations));
       })
       .catch(() => {
         if (!cancelled) setLoadFailed(true);
       });
     return () => { cancelled = true; };
-  }, []);
+  }, [api,reload]);
 
   const loading = locations === null && !loadFailed;
 
   return (
-    <div className="fr-my-locations-page min-h-screen flex flex-col">
+    <div className="franchise-experience fr-my-locations-page min-h-screen flex flex-col">
       <main className="flex-1 mx-auto w-full max-w-5xl px-4 py-8">
         <section className="fr-detail-card">
           <div className="flex items-start justify-between gap-4 flex-wrap">
@@ -56,9 +64,9 @@ export default function FranchiseMyLocations() {
           </div>
 
           {loading ? (
-            <p className="fr-detail-empty">{copy('myLocationsLoading')}</p>
+            <p role="status" className="fr-detail-empty">{copy('myLocationsLoading')}</p>
           ) : loadFailed ? (
-            <p className="fr-detail-empty">{copy('myLocationsLoadFailed')}</p>
+            <div role="alert" className="fr-detail-error">{copy('myLocationsLoadFailed')} <button type="button" className="fr-secondary" onClick={()=>setReload(n=>n+1)}>{copy('sharedRetry')}</button></div>
           ) : locations.length === 0 ? (
             <p className="fr-detail-empty">{copy('myLocationsEmpty')}</p>
           ) : (
@@ -70,21 +78,21 @@ export default function FranchiseMyLocations() {
                     <div className="fr-doc-file-meta">
                       {[location.city, location.region].filter(Boolean).join(', ') || '—'}
                       {' · '}
-                      {copy(HEALTH_STATUS_KEYS[location.health] || 'healthStatus_attention')}
+                      {HEALTH_STATUS_KEYS[location.health] ? copy(HEALTH_STATUS_KEYS[location.health]) : '—'}
                       {' · '}
                       {copy('healthMilestones', {
-                        done: location.milestones?.done ?? 0,
-                        total: location.milestones?.total ?? 0,
+                        done: location.milestones?.done ?? '—',
+                        total: location.milestones?.total ?? '—',
                       })}
                       {' · '}
                       {copy('healthServices', {
-                        available: location.services?.available ?? 0,
-                        total: location.services?.total ?? 0,
+                        available: location.services?.available ?? '—',
+                        total: location.services?.total ?? '—',
                       })}
                       {' · '}
-                      {location.launch_complete ? copy('healthLaunchComplete') : copy('healthLaunchPending')}
+                      {location.launch_complete === true ? copy('healthLaunchComplete') : location.launch_complete === false ? copy('healthLaunchPending') : '—'}
                       {' · '}
-                      {copy('healthExceptions', { count: location.exceptions?.open ?? 0 })}
+                      {copy('healthExceptions', { count: location.exceptions?.open ?? '—' })}
                     </div>
                     {(location.reasons || []).length > 0 && (
                       <div className="fr-doc-file-meta">
@@ -94,7 +102,7 @@ export default function FranchiseMyLocations() {
                     <div className="fr-doc-file-meta mt-2">
                       <span className="font-semibold">{copy('myLocationsTicketsTitle')}</span>
                     </div>
-                    {(location.open_tickets || []).length === 0 ? (
+                    {!Array.isArray(location.open_tickets) ? <p className="fr-detail-empty">{copy('sharedLoadFailed')}</p> : location.open_tickets.length === 0 ? (
                       <p className="fr-doc-file-meta">{copy('myLocationsTicketsEmpty')}</p>
                     ) : (
                       <ul className="mt-1">

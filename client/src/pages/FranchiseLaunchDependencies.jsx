@@ -50,7 +50,7 @@ export default function FranchiseLaunchDependencies({ dependencies = null }) {
   const locations = dependencies?.locations || [];
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="LaunchDependencies">
       <div className="fr-detail-heading">
         <ListChecks size={16} className="fr-detail-heading-icon" />
         <div>
@@ -58,17 +58,18 @@ export default function FranchiseLaunchDependencies({ dependencies = null }) {
           <p className="fr-detail-subtitle">{copy('dependenciesSubtitle')}</p>
         </div>
       </div>
+      {!dependencies&&<p role="status" className="fr-detail-error">{copy("sharedLoadFailed")}</p>}
 
       {locations.length === 0 ? (
-        <p className="fr-detail-empty">{copy('dependenciesEmpty')}</p>
+        (dependencies&&<p className="fr-detail-empty">{copy('dependenciesEmpty')}</p>)
       ) : (
         <>
           <p className="fr-doc-file-meta">
-            {copy('dependenciesReady', { count: dependencies?.ready ?? 0 })}
+            {copy('dependenciesReady', { count: dependencies?.ready ?? '—' })}
             {' · '}
-            {copy('dependenciesPending', { count: dependencies?.pending ?? 0 })}
+            {copy('dependenciesPending', { count: dependencies?.pending ?? '—' })}
             {' · '}
-            {copy('dependenciesBlocked', { count: dependencies?.blocked ?? 0 })}
+            {copy('dependenciesBlocked', { count: dependencies?.blocked ?? '—' })}
           </p>
           <ul className="fr-doc-files">
             {locations.map((location) => (

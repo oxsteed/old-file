@@ -1,16 +1,10 @@
+import { franchiseDate } from './FranchiseExperience';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowRightLeft } from 'lucide-react';
 import './FranchiseApplicationDetail.css';
 
-function formatDate(value) {
-  if (!value) return '—';
-  return new Date(value).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
+const formatDate=value=>franchiseDate(value);
 
 // Group 12 Slice 3i (641/642/644, D-341/D-342/D-344): operator handoff —
 // the outgoing operator initiates a handoff to a named incoming operator
@@ -148,7 +142,7 @@ export default function FranchiseHandoff({
   }
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="Handoff">
       <div className="fr-detail-heading">
         <ArrowRightLeft size={16} className="fr-detail-heading-icon" />
         <div>
@@ -156,6 +150,7 @@ export default function FranchiseHandoff({
           <p className="fr-detail-subtitle">{copy('handoffSubtitle')}</p>
         </div>
       </div>
+      {!handoffs&&<p role="status" className="fr-detail-error">{copy("sharedLoadFailed")}</p>}
 
       {checklist && (
         <div>
@@ -169,7 +164,7 @@ export default function FranchiseHandoff({
       )}
 
       {list.length === 0 ? (
-        <p className="fr-detail-empty">{copy('handoffEmpty')}</p>
+        (handoffs&&<p className="fr-detail-empty">{copy('handoffEmpty')}</p>)
       ) : (
         <ul className="fr-doc-files">
           {list.map((handoff) => (

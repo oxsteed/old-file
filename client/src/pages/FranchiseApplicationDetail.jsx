@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,7 +10,7 @@ import {
   MessageSquare,
   ShieldCheck,
 } from 'lucide-react';
-import api from '../api/axios';
+import { FranchiseSectionNavigation,FranchiseSession,useFranchiseApi,franchiseDetail,franchiseList,franchiseDate } from './FranchiseExperience';
 import './FranchiseApplicationDetail.css';
 import FranchiseBoundarySummary from './FranchiseBoundarySummary';
 import FranchiseLaunchPlan from './FranchiseLaunchPlan';
@@ -72,31 +72,24 @@ const RESPONSIBILITY_KEYS = {
   resolve_customer_issues: 'respResolveCustomerIssues',
 };
 
-function formatDateTime(value) {
-  if (!value) return '—';
-  return new Date(value).toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-}
-
-function formatDate(value) {
-  if (!value) return '—';
-  return new Date(value).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-}
+const formatDateTime=value=>franchiseDate(value,undefined,true);
+const formatDate=value=>franchiseDate(value);
 
 // Group 12 Slice 3a (604/603/605): the applicant-facing detail sections for
 // one franchise application — interview booking, the document checklist
 // with uploads, and the decision follow-up thread. Loads the applicant
 // detail endpoint, which never carries internal notes.
-export default function FranchiseApplicationDetail({ applicationId }) {
+export default function FranchiseApplicationDetail({applicationId}) {
+  return <FranchiseSession Component={ApplicationDetailContent} scope={applicationId} applicationId={applicationId}/>;
+}
+function ApplicationDetailContent({ applicationId }) {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const api=useFranchiseApi(applicationId,!!user);
   const copy = (key, options) => t(`dashboards.franchise.${key}`, options);
   const [detail, setDetail] = useState(null);
+  const [detailFailed,setDetailFailed]=useState(false);
+  const [detailReload,setDetailReload]=useState(0);
   // G12-A10 (D-655): older assignment-history pages, appended below the
   // bundle's first 50 events.
   const [extraActivity, setExtraActivity] = useState([]);
@@ -121,36 +114,43 @@ export default function FranchiseApplicationDetail({ applicationId }) {
   const [ticketTotal, setTicketTotal] = useState(null);
   const [ticketLoadingMore, setTicketLoadingMore] = useState(false);
   const [ticketRefresh, setTicketRefresh] = useState(0);
+  const [ticketRetry,setTicketRetry]=useState(0);
+  const [ticketRead,setTicketRead]=useState({signature:null,state:"loading"});
+  const ticketSignature=JSON.stringify([applicationId,ticketStatus,ticketLocationId,ticketRefresh]);
+  const ticketCurrent=useRef(ticketSignature);ticketCurrent.current=ticketSignature;
+  const ticketReady=ticketRead.signature===ticketSignature&&ticketRead.state==="ready";
   useEffect(() => {
     if (!detail || detail.application?.is_operator !== true) {
       setTerritoryTickets([]);
       setTicketTotal(null);
       return undefined;
     }
-    let cancelled = false;
+    let cancelled = false;setTerritoryTickets([]);setTicketTotal(null);setTicketRead({signature:ticketSignature,state:"loading"});
     const params = new URLSearchParams({ status: ticketStatus });
     if (ticketLocationId) params.set('location_id', ticketLocationId);
     api.get(`/franchise/my-applications/${applicationId}/support-tickets?${params.toString()}`)
       .then((response) => {
         if (cancelled) return;
-        setTerritoryTickets(response.data?.tickets ?? []);
+        setTerritoryTickets(franchiseList(response.data?.tickets));setTicketRead({signature:ticketSignature,state:"ready"});
         setTicketTotal(typeof response.data?.total === 'number' ? response.data.total : null);
       })
-      .catch(() => { if (!cancelled) { setTerritoryTickets([]); setTicketTotal(null); } });
+      .catch(() => { if (!cancelled) { setTerritoryTickets([]);setTicketTotal(null);setTicketRead({signature:ticketSignature,state:"error"}); } });
     return () => { cancelled = true; };
-  }, [detail, applicationId, ticketStatus, ticketLocationId, ticketRefresh]);
+  }, [detail, applicationId, ticketStatus, ticketLocationId, ticketRefresh, ticketRetry, ticketSignature]);
 
   // G12-B6 (D-660): append the next ticket page, cursoring from the
   // last shown ticket's id.
   async function loadMoreTickets() {
     const last = territoryTickets[territoryTickets.length - 1];
-    if (!last || ticketLoadingMore) return;
+    if (!ticketReady || !last || ticketLoadingMore) return;
     setTicketLoadingMore(true);
     try {
       const params = new URLSearchParams({ status: ticketStatus, before: last.id });
       if (ticketLocationId) params.set('location_id', ticketLocationId);
       const response = await api.get(`/franchise/my-applications/${applicationId}/support-tickets?${params.toString()}`);
-      setTerritoryTickets((prev) => [...prev, ...(response.data?.tickets ?? [])]);
+      if(ticketCurrent.current!==ticketSignature)return;
+      const rows=franchiseList(response.data?.tickets);
+      setTerritoryTickets(prev=>[...prev,...rows.filter(row=>!prev.some(old=>String(old.id)===String(row.id)))]);
       if (typeof response.data?.total === 'number') setTicketTotal(response.data.total);
     } catch {
       setError(copy('ticketsLoadFailed'));
@@ -167,36 +167,43 @@ export default function FranchiseApplicationDetail({ applicationId }) {
   const [territoryCases, setTerritoryCases] = useState([]);
   const [caseTotal, setCaseTotal] = useState(null);
   const [caseLoadingMore, setCaseLoadingMore] = useState(false);
+  const [caseRetry,setCaseRetry]=useState(0);
+  const [caseRead,setCaseRead]=useState({signature:null,state:"loading"});
+  const caseSignature=JSON.stringify([applicationId,caseStatus,caseLocationId,caseType]);
+  const caseCurrent=useRef(caseSignature);caseCurrent.current=caseSignature;
+  const caseReady=caseRead.signature===caseSignature&&caseRead.state==="ready";
   useEffect(() => {
     if (!detail || detail.application?.is_operator !== true) {
       setTerritoryCases([]);
       setCaseTotal(null);
       return undefined;
     }
-    let cancelled = false;
+    let cancelled = false;setTerritoryCases([]);setCaseTotal(null);setCaseRead({signature:caseSignature,state:"loading"});
     const params = new URLSearchParams({ status: caseStatus, type: caseType });
     if (caseLocationId) params.set('location_id', caseLocationId);
     api.get(`/franchise/my-applications/${applicationId}/cases?${params.toString()}`)
       .then((response) => {
         if (cancelled) return;
-        setTerritoryCases(response.data?.cases ?? []);
+        setTerritoryCases(franchiseList(response.data?.cases));setCaseRead({signature:caseSignature,state:"ready"});
         setCaseTotal(typeof response.data?.total === 'number' ? response.data.total : null);
       })
-      .catch(() => { if (!cancelled) { setTerritoryCases([]); setCaseTotal(null); } });
+      .catch(() => { if (!cancelled) { setTerritoryCases([]);setCaseTotal(null);setCaseRead({signature:caseSignature,state:"error"}); } });
     return () => { cancelled = true; };
-  }, [detail, applicationId, caseStatus, caseType, caseLocationId]);
+  }, [detail, applicationId, caseStatus, caseType, caseLocationId, caseRetry, caseSignature]);
 
   // G12-B6 (D-660): append the next case page, cursoring from the last
   // shown case's id.
   async function loadMoreCases() {
     const last = territoryCases[territoryCases.length - 1];
-    if (!last || caseLoadingMore) return;
+    if (!caseReady || !last || caseLoadingMore) return;
     setCaseLoadingMore(true);
     try {
       const params = new URLSearchParams({ status: caseStatus, type: caseType, before: last.id });
       if (caseLocationId) params.set('location_id', caseLocationId);
       const response = await api.get(`/franchise/my-applications/${applicationId}/cases?${params.toString()}`);
-      setTerritoryCases((prev) => [...prev, ...(response.data?.cases ?? [])]);
+      if(caseCurrent.current!==caseSignature)return;
+      const rows=franchiseList(response.data?.cases);
+      setTerritoryCases(prev=>[...prev,...rows.filter(row=>!prev.some(old=>String(old.id)===String(row.id)&&old.kind===row.kind))]);
       if (typeof response.data?.total === 'number') setCaseTotal(response.data.total);
     } catch {
       setError(copy('casesLoadFailed'));
@@ -230,21 +237,21 @@ export default function FranchiseApplicationDetail({ applicationId }) {
     let cancelled = false;
     // G12-A10 (D-655): older history pages append below the bundle's
     // first 50; a new application resets them.
-    setExtraActivity([]);
+    setDetail(null);setDetailFailed(false);setExtraActivity([]);
     // G12-B6 (D-660): older support-history pages append below the
     // bundle's first 50; a new application resets them.
     setExtraHistory([]);
     api.get(`/franchise/my-applications/${applicationId}`)
       .then((response) => {
-        if (!cancelled) setDetail(response.data);
+        if (!cancelled) setDetail(franchiseDetail(response.data,applicationId));
       })
       .catch(() => {
-        if (!cancelled) setDetail(null);
+        if (!cancelled) setDetailFailed(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [applicationId]);
+  }, [applicationId,api,detailReload]);
 
   async function loadMoreActivity() {
     const shown = [...(detail?.activity || []), ...extraActivity];
@@ -287,7 +294,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
     setError('');
     try {
       const response = await api.post(`/franchise/my-applications/${applicationId}/interviews/${slotId}/book`);
-      setDetail(response.data);
+      setDetail(franchiseDetail(response.data,applicationId));
     } catch {
       setError(copy('interviewActionFailed'));
     } finally {
@@ -300,7 +307,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
     setError('');
     try {
       const response = await api.post(`/franchise/my-applications/${applicationId}/interviews/${slotId}/cancel`);
-      setDetail(response.data);
+      setDetail(franchiseDetail(response.data,applicationId));
     } catch {
       setError(copy('interviewActionFailed'));
     } finally {
@@ -317,7 +324,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
     form.append('file', file);
     try {
       const response = await api.post(`/franchise/my-applications/${applicationId}/documents`, form);
-      setDetail(response.data);
+      setDetail(franchiseDetail(response.data,applicationId));
     } catch {
       setError(copy('docUploadFailed'));
     } finally {
@@ -331,7 +338,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
     setError('');
     try {
       const response = await api.post(`/franchise/my-applications/${applicationId}/followup`, { body: reply.trim() });
-      setDetail(response.data);
+      setDetail(franchiseDetail(response.data,applicationId));
       setReply('');
     } catch {
       setError(copy('followupSendFailed'));
@@ -354,7 +361,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
         decision,
         reason: decision === 'declined' ? declineReason.trim() : undefined,
       });
-      setDetail(response.data);
+      setDetail(franchiseDetail(response.data,applicationId));
       setShowDecline(false);
       setDeclineReason('');
     } catch (err) {
@@ -377,7 +384,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
     setError('');
     try {
       const response = await api.post(`/franchise/my-applications/${applicationId}/launch-plan/${stepId}/status`, { status });
-      setDetail(response.data);
+      setDetail(franchiseDetail(response.data,applicationId));
     } catch {
       setError(copy('launchPlanStatusFailed'));
     } finally {
@@ -391,7 +398,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
     setError('');
     try {
       const response = await api.post(`/franchise/my-applications/${applicationId}/locations/${locationId}/milestones/${milestoneId}/status`, { status });
-      setDetail(response.data);
+      setDetail(franchiseDetail(response.data,applicationId));
     } catch {
       setError(copy('milestoneStatusFailed'));
     } finally {
@@ -406,7 +413,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
     setError('');
     try {
       const response = await api.post(`/franchise/my-applications/${applicationId}/locations/${locationId}/services`, body);
-      setDetail(response.data);
+      setDetail(franchiseDetail(response.data,applicationId));
     } catch (err) {
       setError(err?.response?.data?.error || copy('servicesSaveFailed'));
       throw err;
@@ -420,7 +427,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
     setError('');
     try {
       const response = await api.post(`/franchise/my-applications/${applicationId}/locations/${locationId}/launch`);
-      setDetail(response.data);
+      setDetail(franchiseDetail(response.data,applicationId));
     } catch (err) {
       setError(err?.response?.data?.error || copy('servicesLaunchFailed'));
     } finally {
@@ -435,7 +442,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
     setError('');
     try {
       const response = await api.post(`/franchise/my-applications/${applicationId}/locations/${locationId}/confirm-opening`, body);
-      setDetail(response.data);
+      setDetail(franchiseDetail(response.data,applicationId));
     } catch (err) {
       setError(err?.response?.data?.error || copy('openingConfirmationFailed'));
       throw err;
@@ -453,7 +460,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
     setError('');
     try {
       const response = await api.post(`/franchise/my-applications/${applicationId}/invitations`, body);
-      setDetail(response.data);
+      setDetail(franchiseDetail(response.data,applicationId));
       return { token: response.data.new_invite_token, email: body.email };
     } catch (err) {
       setError(err?.response?.data?.error || copy('territoryInvitesFailed'));
@@ -468,7 +475,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
     setError('');
     try {
       const response = await api.post(`/franchise/my-applications/${applicationId}/invitations/${inviteId}/cancel`);
-      setDetail(response.data);
+      setDetail(franchiseDetail(response.data,applicationId));
     } catch (err) {
       setError(err?.response?.data?.error || copy('territoryInvitesFailed'));
     } finally {
@@ -518,7 +525,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
     setError('');
     try {
       const response = await api.post(`/franchise/my-applications/${applicationId}/training`, body);
-      setDetail(response.data);
+      setDetail(franchiseDetail(response.data,applicationId));
     } catch (err) {
       setError(err?.response?.data?.error || copy('trainingTasksAssignFailed'));
       throw err;
@@ -532,7 +539,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
     setError('');
     try {
       const response = await api.post(`/franchise/my-applications/${applicationId}/training/${assignmentId}/complete`);
-      setDetail(response.data);
+      setDetail(franchiseDetail(response.data,applicationId));
     } catch (err) {
       setError(err?.response?.data?.error || copy('trainingTasksAssignFailed'));
     } finally {
@@ -545,7 +552,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
     setError('');
     try {
       const response = await api.delete(`/franchise/my-applications/${applicationId}/training/${assignmentId}`);
-      setDetail(response.data);
+      setDetail(franchiseDetail(response.data,applicationId));
     } catch (err) {
       setError(err?.response?.data?.error || copy('trainingTasksAssignFailed'));
     } finally {
@@ -559,7 +566,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
     setError('');
     try {
       const response = await api.post(`/franchise/my-applications/${applicationId}/announcements/${announcementId}/read`);
-      setDetail(response.data);
+      setDetail(franchiseDetail(response.data,applicationId));
     } catch (err) {
       setError(err?.response?.data?.error || copy('announcementsPostFailed'));
     } finally {
@@ -573,7 +580,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
     setError('');
     try {
       const response = await api.post(`/franchise/my-applications/${applicationId}/responsibilities/${itemId}/acknowledge`);
-      setDetail(response.data);
+      setDetail(franchiseDetail(response.data,applicationId));
     } catch {
       setError(copy('responsibilityAcknowledgeFailed'));
     } finally {
@@ -618,29 +625,29 @@ export default function FranchiseApplicationDetail({ applicationId }) {
   // escalation queue and the corrective-action checklist. The resolution
   // state itself rides the detail payload; these lists are the working
   // surface on top of it.
-  const [escalations, setEscalations] = useState([]);
-  const [correctiveActions, setCorrectiveActions] = useState([]);
+  const [escalations, setEscalations] = useState(null);
+  const [correctiveActions, setCorrectiveActions] = useState(null);
   const [resolutionRefresh, setResolutionRefresh] = useState(0);
   useEffect(() => {
     if (!detail || detail.application?.is_operator !== true) {
-      setEscalations([]);
-      setCorrectiveActions([]);
+      setEscalations(null);
+      setCorrectiveActions(null);
       return undefined;
     }
-    let cancelled = false;
+    let cancelled = false;setEscalations(null);setCorrectiveActions(null);
     api.get(`/franchise/my-applications/${applicationId}/escalations`)
-      .then((response) => { if (!cancelled) setEscalations(response.data?.escalations ?? []); })
-      .catch(() => { if (!cancelled) setEscalations([]); });
+      .then((response) => { if (!cancelled) setEscalations(franchiseList(response.data?.escalations)); })
+      .catch(() => { if (!cancelled) setEscalations(undefined); });
     api.get(`/franchise/my-applications/${applicationId}/corrective-actions`)
-      .then((response) => { if (!cancelled) setCorrectiveActions(response.data?.corrective_actions ?? []); })
-      .catch(() => { if (!cancelled) setCorrectiveActions([]); });
+      .then((response) => { if (!cancelled) setCorrectiveActions(franchiseList(response.data?.corrective_actions)); })
+      .catch(() => { if (!cancelled) setCorrectiveActions(undefined); });
     return () => { cancelled = true; };
   }, [detail, applicationId, resolutionRefresh]);
 
   async function reloadDetail() {
     try {
       const response = await api.get(`/franchise/my-applications/${applicationId}`);
-      setDetail(response.data);
+      setDetail(franchiseDetail(response.data,applicationId));
     } catch {
       // The list refresh still runs; the bundle reload is best-effort.
     }
@@ -884,7 +891,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
     setError('');
     try {
       const response = await api.post(`/franchise/my-applications/${applicationId}/standards/${standardId}/acknowledge`, formData);
-      setDetail(response.data);
+      setDetail(franchiseDetail(response.data,applicationId));
     } catch (err) {
       setError(err?.response?.data?.error || copy('standardsAcknowledgeFailed'));
       throw err;
@@ -893,7 +900,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
     }
   }
 
-  if (!detail) return null;
+  if (!detail) return <section className="fr-detail-card">{detailFailed ? <div role="alert" className="fr-detail-error">{copy("sharedLoadFailed")} <button type="button" className="fr-secondary" onClick={()=>setDetailReload(n=>n+1)}>{copy("sharedRetry")}</button></div> : <p role="status" className="fr-detail-empty">{copy("sharedLoading")}</p>}</section>;
 
   const interviews = detail.interviews || [];
   const booked = interviews.find((slot) => slot.status === 'booked');
@@ -916,6 +923,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
 
   return (
     <div className="fr-detail">
+      <FranchiseSectionNavigation sections={[["BoundarySummary","boundaryTitle"],["LaunchPlan","launchPlanTitle"],["OpenLocations","openLocationsTitle"],["TerritoryInvitations","territoryInvitesTitle"],["Standards","standardsTitle"],["SupportHistory","supportHistoryTitle"]]}/>
       {error && <div className="fr-detail-error" role="alert">{error}</div>}
 
       {/* Group 12 Slice 3b (606): the territory accept/decline step. The
@@ -1007,7 +1015,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
       {/* Group 12 Slice 3b (607): the structured boundary summary. */}
       <FranchiseBoundarySummary
         areas={detail.territory_areas || []}
-        territoryExclusive={detail.application?.territory_exclusive === true}
+        territoryExclusive={detail.application?.territory_exclusive ?? null}
         territorySummary={detail.application?.territory_summary || null}
       />
 
@@ -1295,8 +1303,10 @@ export default function FranchiseApplicationDetail({ applicationId }) {
       <FranchiseLocationHealth health={detail.location_health || null} />
 
       {/* Group 12 Slice 3f (629, D-329): the territory ticket queue. */}
-      <FranchiseTerritoryTickets
-        tickets={territoryTickets}
+      {detail.application?.is_operator===true&&<FranchiseTerritoryTickets
+        tickets={ticketReady?territoryTickets:[]}
+              readState={ticketRead.signature===ticketSignature?ticketRead.state:"loading"}
+              onRetry={()=>setTicketRetry(n=>n+1)}
         locations={detail.locations || []}
         status={ticketStatus}
         locationId={ticketLocationId}
@@ -1308,7 +1318,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
         total={ticketTotal}
         onLoadMore={loadMoreTickets}
         loadingMore={ticketLoadingMore}
-      />
+      />}
 
       {/* Group 12 Slice 3j (648, D-349): training escalation — a training
           issue/gap raised to HQ with the training context attached. */}
@@ -1344,8 +1354,10 @@ export default function FranchiseApplicationDetail({ applicationId }) {
       {/* Group 12 Slice 3j (649, D-350): the territory case tracker —
           tickets, policy questions, training escalations, and handoffs
           in one view. */}
-      <FranchiseTerritoryCases
-        cases={territoryCases}
+      {detail.application?.is_operator===true&&<FranchiseTerritoryCases
+        cases={caseReady?territoryCases:[]}
+              readState={caseRead.signature===caseSignature?caseRead.state:"loading"}
+              onRetry={()=>setCaseRetry(n=>n+1)}
         locations={detail.locations || []}
         status={caseStatus}
         type={caseType}
@@ -1357,7 +1369,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
         total={caseTotal}
         onLoadMore={loadMoreCases}
         loadingMore={caseLoadingMore}
-      />
+      />}
 
       {/* Group 12 Slice 3j (646, D-347): franchise-scoped policy
           questions — the operator asks, HQ answers in-thread. */}
@@ -1371,19 +1383,23 @@ export default function FranchiseApplicationDetail({ applicationId }) {
       />
 
       {/* Group 12 Slice 3g (631, D-331): the per-territory escalation queue. */}
-      <FranchiseExceptionEscalations
-        escalations={escalations}
+      {detail.application?.is_operator===true&&<FranchiseExceptionEscalations
+        escalations={Array.isArray(escalations)?escalations:[]}
+              readState={escalations===null?"loading":Array.isArray(escalations)?"ready":"error"}
+              onRetry={()=>setResolutionRefresh(n=>n+1)}
         canEscalate={detail.application?.is_operator === true}
         onEscalate={escalateTicket}
         busy={busy}
-      />
+      />}
 
       {/* Group 12 Slice 3g (632-635, D-332/D-333/D-334/D-335): resolve
           exceptions — remediation, corrective actions, evidence, and the
           derived resolution state. HQ review happens from the HQ page. */}
-      <FranchiseExceptionResolution
+      {detail.application?.is_operator===true&&<FranchiseExceptionResolution
         resolution={detail.exception_resolution || null}
-        correctiveActions={correctiveActions}
+        correctiveActions={Array.isArray(correctiveActions)?correctiveActions:[]}
+              readState={correctiveActions===null?"loading":Array.isArray(correctiveActions)?"ready":"error"}
+              onRetry={()=>setResolutionRefresh(n=>n+1)}
         members={detail.territory_members || []}
         canAssign={detail.application?.is_operator === true}
         canCreateAction={detail.application?.is_operator === true}
@@ -1395,7 +1411,7 @@ export default function FranchiseApplicationDetail({ applicationId }) {
         onUploadEvidence={uploadEvidence}
         onLoadEvidence={loadEvidence}
         busy={busy}
-      />
+      />}
 
       {/* Group 12 Slice 3h (636, D-336): the candidate location tracker. */}
       <FranchiseCandidateLocations

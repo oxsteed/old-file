@@ -23318,7 +23318,11 @@
       "announcementsUnread": "غير مقروء",
       "announcementsExpired": "منتهي الصلاحية",
       "announcementsReadCount": "{{count}} قرأوه",
-      "announcementsExpires": "ينتهي في {{date}}"
+      "announcementsExpires": "ينتهي في {{date}}",
+      "sharedLoading": "جارٍ التحميل…",
+      "sharedLoadFailed": "تعذر تحميل هذه المعلومات.",
+      "sharedRetry": "حاول مرة أخرى",
+      "territoryInvitePageUnavailable": "لم تعد هذه الدعوة متاحة."
     },
     "businessOwner": {
       "newMessages": "رسائل جديدة",
@@ -28494,7 +28498,11 @@
       "timeline": "الجدول الزمني المستهدف"
     },
     "labels": {
-      "territoryAndState": "المنطقة / الولاية"
+      "territoryAndState": "المنطقة / الولاية",
+      "capitalCurrency": "عملة رأس المال",
+      "capitalCurrencyHint": "استخدم عملة رأس مالك. اترك الحقل فارغًا لاستخدام العملة الافتراضية للبرنامج.",
+      "availableCapital": "رأس المال المتاح",
+      "liquidCapital": "رأس المال السائل"
     },
     "leadSources": [
       "منصة OxSteed",
@@ -28521,13 +28529,16 @@
     },
     "validation": {
       "missingRequired": "الاسم الأول واسم العائلة والبريد الإلكتروني والدولة مطلوبة.",
-      "missingContext": "يرجى تزويدنا بمعلومات عن منطقتك وخبرتك وجدول الإطلاق."
+      "missingContext": "يرجى تزويدنا بمعلومات عن منطقتك وخبرتك وجدول الإطلاق.",
+      "invalidAmounts": "أدخل مبالغ غير سالبة بحد أقصى منزلتين عشريتين ورمز عملة من ثلاثة أحرف إن وجد وعدد متاجر صحيحًا موجبًا."
     },
     "messages": {
       "success": "تم استلام طلب الفرع.",
       "submitFailed": "تعذر إرسال طلب الفرع.",
       "identityBlocked": "أكمل التحقق من الهوية قبل تقديم طلب امتياز.",
-      "verifyIdentity": "إكمال التحقق من الهوية"
+      "verifyIdentity": "إكمال التحقق من الهوية",
+      "loading": "جارٍ تحميل حسابك…",
+      "unknownOutcome": "تعذر تأكيد إنشاء الطلب. تحقق من حالته قبل إعادة الإرسال."
     },
     "heroCardsFallback": [
       "مراجعة حسب الإقليم",
@@ -46695,7 +46706,10 @@
     "noEntries": "لا توجد إخفاقات رسوم في هذه الحالة.",
     "pagination": "عرض {{from}} إلى {{to}} من {{total}} إدخال",
     "previous": "السابق",
-    "next": "التالي"
+    "next": "التالي",
+    "thAmountUnits": "المبلغ المسجل (بالوحدات الصغرى)",
+    "currencyUnavailable": "العملة غير مسجلة",
+    "thStatus": "الحالة"
   },
   "adminLogisticsLanes": {
     "invalidPricingFields": "أدخل هامشًا عشريًا غير سالب ودرجة تعقيد جمركي من 1 إلى 5.",
@@ -60001,5 +60015,11 @@
     "timeChoices": "هذه خيارات وقت وليست تحققًا مباشرًا من التوفر.",
     "usdGrossRevenue": "الإيرادات الإجمالية المسجلة (USD)",
     "weekOf": "أسبوع {{date}}"
-  }
+  },
+  "adminFranchiseInvalidMoney": "أدخل مبلغًا غير سالب يحتوي على منزلتين عشريتين كحد أقصى.",
+  "adminFranchiseInitialFeeCurrency": "الرسوم الأولية ({{currency}})",
+  "adminFranchiseWorkspaceNavigation": "أقسام مساحة العمل",
+  "adminFranchiseSectionUnavailable": "تعذر تحميل هذا القسم. حدّث الصفحة قبل المتابعة.",
+  "adminFranchiseMetricScope": "تعكس أعداد الحالات السجلات في هذه الصفحة. ويشمل الإجمالي جميع النتائج المطابقة للفلاتر المطبقة.",
+  "adminFranchiseMatchingLeadsHint": "جميع العملاء المحتملين المطابقين للفلاتر المطبقة."
 }
