@@ -1,6 +1,8 @@
 import './MerchantToolPanels.css';
+import './MerchantHubAcceptance.css';
+import { currentAuthEpoch,isCurrentAuthEpoch } from '../../api/authSessionEpoch';
 import i18nInstance from 'i18next';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { Building2, Coins, FileText, Layers, Network, RefreshCw, Send, ShieldCheck, TrendingUp, Wallet } from 'lucide-react';
@@ -54,7 +56,53 @@ function percent(value) {
   return formatPercentPoints(value, i18nInstance.language);
 }
 
-export default function BrandHQPanel({ t, restaurant }) {
+export default function BrandHQPanel(props) {
+  return <BrandChooser key={`${props.restaurant.id}:${currentAuthEpoch()}`} {...props}/>;
+}
+function BrandChooser({t,restaurant}) {
+  const [brands,setBrands]=useState([]), [brandId,setBrandId]=useState(''), [loading,setLoading]=useState(true), [error,setError]=useState(false), [busy,setBusy]=useState(false);
+  const active=useRef(true), seq=useRef(0), epoch=currentAuthEpoch();
+  const load=useCallback(async()=>{
+    const token=++seq.current;
+    setLoading(true);setError(false);
+    try {
+      const rows=await listRestaurantBrands();
+      if(!active.current || token!==seq.current || !isCurrentAuthEpoch(epoch))return;
+      if(!Array.isArray(rows)) throw new Error('Invalid brand list');
+      setBrands(rows);
+      setBrandId(previous=>rows.some(row=>String(row.id)===previous)?previous:String(rows[0]?.id || ''));
+    } catch {
+      if(active.current && token===seq.current && isCurrentAuthEpoch(epoch)){setError(true);setBrands([]);setBrandId('');}
+    } finally {
+      if(active.current && token===seq.current && isCurrentAuthEpoch(epoch))setLoading(false);
+    }
+  },[epoch]);
+  useEffect(()=>{active.current=true;load();return()=>{active.current=false;seq.current++;};},[load]);
+  return <div className="merchant-tool merchant-tool--brand-hq merchant-hub-acceptance">
+    <header className="fd-row merchant-tool__header">
+      <div><h3 className="fd-ops-subhead">{t('restaurants.ops.brandHq.title')}</h3><p className="fd-card-meta">{t('restaurants.ops.brandHq.subtitle')}</p></div>
+    </header>
+    {loading ? <p role="status">{t('restaurants.ops.brandHq.loading')}</p> : error ? <div role="alert" className="merchant-hub-error">{t('restaurants.ops.brandHq.loadError')}<button type="button" className="fd-btn fd-btn-secondary" onClick={load} data-track="ui.eb078cc8b5.25">{t('common.retry')}</button></div> : !brands.length ? <p className="fd-empty">{t('restaurants.ops.brandHq.noBrands')}</p> :
+      <>
+        <div className="fd-field merchant-hub-scope"><label htmlFor="brand-hq-brand">{t('restaurants.ops.brandHq.selectBrand')}</label><select id="brand-hq-brand" value={brandId} disabled={busy} onChange={event=>setBrandId(event.target.value)}>{brands.map(brand=><option key={brand.id} value={brand.id}>{brand.name}</option>)}</select></div>
+        {brandId && <BrandHQWorkspace key={brandId} brandId={brandId} t={t} restaurant={restaurant} onBusy={setBusy}/>}
+      </>}
+  </div>;
+}
+
+function BrandHQWorkspace({ t, restaurant, brandId, onBusy }) {
+  const epoch=currentAuthEpoch();
+  const mounted=useRef(true), seq=useRef(0), writeLock=useRef(false), detailSeq=useRef(0), replayKeys=useRef({});
+  const replayKey=(kind,payload)=>{const key=JSON.stringify([kind,payload]);return replayKeys.current[key] ||= crypto.randomUUID();};
+  const current=()=>mounted.current && isCurrentAuthEpoch(epoch);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;seq.current++;detailSeq.current++;};},[]);
+  const [sectionErrors,setSectionErrors]=useState({});
+  const [detailError,setDetailError]=useState(false);
+  const begin=(attach=false)=>{
+    if(!current() || writeLock.current || loading || error || !overview)return false;
+    writeLock.current=true;onBusy(true);attach?setAttaching(true):setPublishing(true);return true;
+  };
+  const finish=()=>{writeLock.current=false;if(current()){setAttaching(false);setPublishing(false);onBusy(false);}};
   const { i18n } = useTranslation();
   // Finding 20: money renders in the currency's own precision via
   // the shared helper (JPY has no decimals, BHD has three), never
@@ -64,8 +112,6 @@ export default function BrandHQPanel({ t, restaurant }) {
     if (cents == null || !currency) return '—';
     return moneyMinor(cents, currency, i18n.language);
   };
-  const [brands, setBrands] = useState([]);
-  const [brandId, setBrandId] = useState('');
   const [overview, setOverview] = useState(null);
   const [comparison, setComparison] = useState(null);
   const [compliance, setCompliance] = useState(null);
@@ -101,85 +147,49 @@ export default function BrandHQPanel({ t, restaurant }) {
   const [mappingSelection, setMappingSelection] = useState({});
 
   const load = useCallback(async (id) => {
-    if (!id) return;
-    setLoading(true);
-    setError('');
-    try {
-      const params = { from: isoDate(-30), to: isoDate(1) };
-      const [ov, comp, compl] = await Promise.all([
-        getBrandOverview(id),
-        getBrandStoreComparison(id, params),
-        getBrandCompliance(id, params),
-      ]);
-      setOverview(ov);
-      setComparison(comp);
-      setCompliance(compl);
-      const restaurants = ov?.restaurants || [];
-      setSourceRestaurantId((current) => current || (restaurants[0] ? String(restaurants[0].id) : ''));
-      setTargetRestaurantIds((current) => current.filter((rid) => restaurants.some((r) => String(r.id) === String(rid))));
-      // Phase 8 sections load independently: a 403 or empty result
-      // hides one section without breaking the rest of the console.
-      try {
-        const policy = await getBrandFxPolicy(id);
-        setFxPolicy(policy);
-        setFxForm({
-          reportingCurrency: policy?.reportingCurrency || '',
-          rateSource: policy?.rateSource || 'stored',
-          rateDateMode: policy?.rateDateMode || 'period_end',
-          rateDate: policy?.rateDate || '',
-        });
-        setFxRates(await listBrandFxRates(id, { limit: 20 }));
-      } catch { setFxPolicy(null); setFxRates([]); }
-      try { setRollouts(await listMenuRollouts(id)); } catch { setRollouts([]); }
-      try { setBrandPayRuns(await listBrandPayRuns(id, { from: params.from, to: params.to, limit: 100 })); } catch { setBrandPayRuns([]); }
-      try { setConsolidations(await listPayRunConsolidations(id)); } catch { setConsolidations([]); }
-      try {
-        setFranchiseError('');
-        setFranchiseReport(await getBrandFranchiseReport(id, params));
-      } catch (err) {
-        setFranchiseReport(null);
-        setFranchiseError(apiErrorMessage(err, t('restaurants.ops.brandHq.franchise.loadError')));
-      }
-      try {
-        setFranchiseMappings(await listBrandFranchiseMappings(id));
-      } catch { setFranchiseMappings(null); }
-    } catch (err) {
-      setError(apiErrorMessage(err, t('restaurants.ops.brandHq.loadError')));
-    } finally {
-      setLoading(false);
-    }
-  }, [t]);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const rows = await listRestaurantBrands();
-        if (cancelled) return;
-        setBrands(rows);
-        const first = rows[0];
-        if (first) {
-          setBrandId(String(first.id));
-          await load(String(first.id));
-        } else {
-          setLoading(false);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(apiErrorMessage(err, t('restaurants.ops.brandHq.loadError')));
-          setLoading(false);
-        }
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [load, t]);
-
-  const selectBrand = (id) => {
-    setBrandId(id);
-    setSourceRestaurantId('');
-    setTargetRestaurantIds([]);
-    load(id);
-  };
+    if (!id || !current()) return;
+    const token=++seq.current;
+    detailSeq.current++;
+    setLoading(true);setError('');setSectionErrors({});setConsolidationDetail(null);setDetailError(false);setDetailLoading(false);
+    const params={from:isoDate(-30),to:isoDate(1)};
+    const lanes=await Promise.allSettled([
+      getBrandOverview(id), getBrandStoreComparison(id,params), getBrandCompliance(id,params),
+      getBrandFxPolicy(id),listBrandFxRates(id,{limit:20}),listMenuRollouts(id),
+      listBrandPayRuns(id,{from:params.from,to:params.to,limit:100}),listPayRunConsolidations(id),
+      getBrandFranchiseReport(id,params),listBrandFranchiseMappings(id)
+    ]);
+    if(!current() || token!==seq.current)return;
+    const errors={};
+    const value=(index,key,fallback,valid=(v)=>v!=null)=>{
+      const result=lanes[index];
+      if(result.status==='fulfilled' && valid(result.value))return result.value;
+      errors[key]=true;return fallback;
+    };
+    const ov=value(0,'overview',null,v=>String(v?.brand?.id)===String(id)&&Array.isArray(v.restaurants));
+    setOverview(ov);setComparison(value(1,'comparison',null,v=>Array.isArray(v?.ranked)));
+    setCompliance(value(2,'compliance',null));
+    const stores=ov?.restaurants || [];
+    setSourceRestaurantId(previous=>stores.some(r=>String(r.id)===previous)?previous:String(stores[0]?.id || ''));
+    const available=new Set(stores.map(r=>String(r.id)));
+    setTargetRestaurantIds(previous=>previous.filter(r=>available.has(r)));
+    setPilotRestaurantIds(previous=>previous.filter(r=>available.has(r)));
+    setRolloutTargets(previous=>previous.filter(r=>available.has(r)));
+    const policy=value(3,'fxPolicy',null);
+    setFxPolicy(policy);
+    if(policy)setFxForm({reportingCurrency:policy.reportingCurrency || '',rateSource:policy.rateSource || 'stored',rateDateMode:policy.rateDateMode || 'period_end',rateDate:policy.rateDate || ''});
+    setFxRates(value(4,'fxRates',[],Array.isArray));
+    setRollouts(value(5,'rollouts',[],Array.isArray));
+    const runs=value(6,'payRuns',[],Array.isArray);setBrandPayRuns(runs);
+    setSelectedRunIds(previous=>previous.filter(run=>runs.some(r=>Number(r.payRunId)===run)));
+    setConsolidations(value(7,'consolidations',[],Array.isArray));
+    const franchise=value(8,'franchise',null);setFranchiseReport(franchise);
+    setFranchiseError(errors.franchise?t('restaurants.ops.brandHq.franchise.loadError'):'');
+    setFranchiseMappings(value(9,'mappings',null));
+    setSectionErrors(errors);
+    if(!ov)setError(t('restaurants.ops.brandHq.loadError'));
+    setLoading(false);
+  }, [t,brandId,epoch]);
+  useEffect(()=>{load(brandId);return()=>{seq.current++;};},[load,brandId]);
 
   const restaurants = useMemo(() => overview?.restaurants || [], [overview]);
   const toggleTarget = (id) => {
@@ -188,47 +198,51 @@ export default function BrandHQPanel({ t, restaurant }) {
   };
 
   const publish = async () => {
-    if (!brandId || !sourceRestaurantId || targetRestaurantIds.length === 0) return;
-    setPublishing(true);
+    if (!brandId || !sourceRestaurantId || targetRestaurantIds.length === 0 || !restaurants.some(r=>String(r.id)===sourceRestaurantId) || targetRestaurantIds.some(id=>id===sourceRestaurantId || !restaurants.some(r=>String(r.id)===id))) return;
+    if (priceOverride.trim()!=='' && !/^\d+$/.test(priceOverride.trim()) || (priceOverride.trim()!=='' && (!Number.isSafeInteger(Number(priceOverride)) || Number(priceOverride)>2147483647))) {toast.error(t('restaurants.ops.brandHq.priceOverrideInvalid'));return;}
+    if (!begin()) return;
     try {
       const payload = {
         sourceRestaurantId: Number(sourceRestaurantId),
         targetRestaurantIds: targetRestaurantIds.map(Number),
-        idempotencyKey: (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `brand-${Date.now()}`),
+
       };
-      if (priceOverride.trim() !== '') payload.priceCents = Math.round(Number(priceOverride) * 100);
+      if (priceOverride.trim() !== '') payload.priceCents = Number(priceOverride.trim());
       if (availabilityOverride !== '') payload.isAvailable = availabilityOverride === 'true';
-      const result = await publishBrandMenu(brandId, payload);
-      toast.success(t('restaurants.ops.brandHq.publishSuccess'));
+      const key=JSON.stringify(['publish',payload]);
+      const result = await publishBrandMenu(brandId,{...payload,idempotencyKey:replayKey('publish',payload)});
+      if(!current())return;
+      delete replayKeys.current[key];
       if (result?.failed > 0) toast.error(t('restaurants.ops.brandHq.publishPartial', { count: result.failed }));
-      await load(brandId);
+      else toast.success(t('restaurants.ops.brandHq.publishSuccess'));
+      if (current()) await load(brandId);
     } catch (err) {
       toast.error(apiErrorMessage(err, t('restaurants.ops.brandHq.publishError')));
     } finally {
-      setPublishing(false);
+      finish();
     }
   };
 
   const attach = async (event) => {
     event.preventDefault();
-    if (!brandId || !attachRestaurantId.trim()) return;
-    setAttaching(true);
+    if (!brandId || !/^\d+$/.test(attachRestaurantId.trim()) || !Number.isSafeInteger(Number(attachRestaurantId)) || Number(attachRestaurantId)<=0) return;
+    if (!begin(true)) return;
     try {
       await attachBrandRestaurant(brandId, { restaurantId: Number(attachRestaurantId) });
       toast.success(t('restaurants.ops.brandHq.attachSuccess'));
       setAttachRestaurantId('');
-      await load(brandId);
+      if (current()) await load(brandId);
     } catch (err) {
       toast.error(apiErrorMessage(err, t('restaurants.ops.brandHq.attachError')));
     } finally {
-      setAttaching(false);
+      finish();
     }
   };
 
   // ── Phase 8 handlers ──────────────────────────────────────────
   const saveBrandFxPolicy = async (event) => {
     event.preventDefault();
-    setPublishing(true);
+    if (sectionErrors.fxPolicy || !begin()) return;
     try {
       const saved = await updateBrandFxPolicy(brandId, {
         reportingCurrency: fxForm.reportingCurrency.trim().toUpperCase() || undefined,
@@ -238,18 +252,18 @@ export default function BrandHQPanel({ t, restaurant }) {
       });
       setFxPolicy(saved);
       toast.success(t('restaurants.ops.brandHq.fx.policySaved'));
-      await load(brandId);
+      if (current()) await load(brandId);
     } catch (err) {
       toast.error(apiErrorMessage(err, t('restaurants.ops.brandHq.fx.policyError')));
     } finally {
-      setPublishing(false);
+      finish();
     }
   };
 
   const saveBrandFxRate = async (event) => {
     event.preventDefault();
     if (!rateForm.baseCurrency.trim() || !rateForm.quoteCurrency.trim() || !rateForm.rate || !rateForm.rateDate) return;
-    setPublishing(true);
+    if (sectionErrors.fxRates || !begin()) return;
     try {
       await createBrandFxRate(brandId, {
         baseCurrency: rateForm.baseCurrency.trim().toUpperCase(),
@@ -259,11 +273,11 @@ export default function BrandHQPanel({ t, restaurant }) {
       });
       setRateForm({ baseCurrency: '', quoteCurrency: '', rate: '', rateDate: '' });
       toast.success(t('restaurants.ops.brandHq.fx.rateSaved'));
-      await load(brandId);
+      if (current()) await load(brandId);
     } catch (err) {
       toast.error(apiErrorMessage(err, t('restaurants.ops.brandHq.fx.rateError')));
     } finally {
-      setPublishing(false);
+      finish();
     }
   };
 
@@ -280,49 +294,50 @@ export default function BrandHQPanel({ t, restaurant }) {
   };
 
   const createRollout = async () => {
-    if (!brandId || !sourceRestaurantId || pilotRestaurantIds.length === 0 || rolloutTargets.length === 0) return;
-    setPublishing(true);
+    if (!brandId || sectionErrors.rollouts || !sourceRestaurantId || pilotRestaurantIds.length === 0 || rolloutTargets.length === 0 || [...pilotRestaurantIds,...rolloutTargets].some(id=>id===sourceRestaurantId||!restaurants.some(r=>String(r.id)===id)) || pilotRestaurantIds.some(id=>!rolloutTargets.includes(id))) return;
+    if (!begin()) return;
     try {
-      await createMenuRollout(brandId, {
+      const payload={
         sourceRestaurantId: Number(sourceRestaurantId),
         pilotRestaurantIds: pilotRestaurantIds.map(Number),
         targetRestaurantIds: rolloutTargets.map(Number),
-        idempotencyKey: (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `rollout-${Date.now()}`),
-      });
+      };
+      await createMenuRollout(brandId,{...payload,idempotencyKey:replayKey('rollout',payload)});
+      if(!current())return;delete replayKeys.current[JSON.stringify(['rollout',payload])];
       toast.success(t('restaurants.ops.brandHq.rollouts.created'));
       setPilotRestaurantIds([]);
       setRolloutTargets([]);
-      await load(brandId);
+      if (current()) await load(brandId);
     } catch (err) {
       toast.error(apiErrorMessage(err, t('restaurants.ops.brandHq.rollouts.createError')));
     } finally {
-      setPublishing(false);
+      finish();
     }
   };
 
   const advanceRollout = async (rolloutId) => {
-    setPublishing(true);
+    if (sectionErrors.rollouts || !rollouts.some(r=>String(r.id)===String(rolloutId)) || !begin()) return;
     try {
       await advanceMenuRollout(brandId, rolloutId);
       toast.success(t('restaurants.ops.brandHq.rollouts.advanced'));
-      await load(brandId);
+      if (current()) await load(brandId);
     } catch (err) {
       toast.error(apiErrorMessage(err, t('restaurants.ops.brandHq.rollouts.advanceError')));
     } finally {
-      setPublishing(false);
+      finish();
     }
   };
 
   const cancelRollout = async (rolloutId) => {
-    setPublishing(true);
+    if (sectionErrors.rollouts || !rollouts.some(r=>String(r.id)===String(rolloutId)) || !begin()) return;
     try {
       await cancelMenuRollout(brandId, rolloutId);
       toast.success(t('restaurants.ops.brandHq.rollouts.cancelled'));
-      await load(brandId);
+      if (current()) await load(brandId);
     } catch (err) {
       toast.error(apiErrorMessage(err, t('restaurants.ops.brandHq.rollouts.cancelError')));
     } finally {
-      setPublishing(false);
+      finish();
     }
   };
 
@@ -332,9 +347,10 @@ export default function BrandHQPanel({ t, restaurant }) {
   };
 
   const createConsolidation = async () => {
-    const members = brandPayRuns.filter((run) => selectedRunIds.includes(Number(run.payRunId)));
-    if (members.length < 2) return;
-    setPublishing(true);
+    const members = brandPayRuns.filter((run) => run.status==='finalized' && selectedRunIds.includes(Number(run.payRunId)));
+    if (members.length < 2 || sectionErrors.payRuns || sectionErrors.consolidations) return;
+    if(members.some(r=>r.periodFrom!==members[0].periodFrom || r.periodTo!==members[0].periodTo)){toast.error(t('restaurants.ops.brandHq.consolidations.createError'));return;}
+    if (!begin()) return;
     try {
       await createPayRunConsolidation(brandId, {
         anchorRestaurantId: Number(members[0].restaurantId),
@@ -344,16 +360,16 @@ export default function BrandHQPanel({ t, restaurant }) {
       });
       toast.success(t('restaurants.ops.brandHq.consolidations.created'));
       setSelectedRunIds([]);
-      await load(brandId);
+      if (current()) await load(brandId);
     } catch (err) {
       toast.error(apiErrorMessage(err, t('restaurants.ops.brandHq.consolidations.createError')));
     } finally {
-      setPublishing(false);
+      finish();
     }
   };
 
   const consolidationAction = async (consolidationId, action) => {
-    setPublishing(true);
+    if (sectionErrors.consolidations || !consolidations.some(c=>String(c.id)===String(consolidationId)) || !begin()) return;
     try {
       // Money-flows R8: voiding a finalized/approved consolidation is
       // two-step. The maker step answers 202 with the group still
@@ -370,11 +386,11 @@ export default function BrandHQPanel({ t, restaurant }) {
         if (action === 'voidApprove') await approveVoidPayRunConsolidation(brandId, consolidationId);
         toast.success(t(`restaurants.ops.brandHq.consolidations.${action}d`));
       }
-      await load(brandId);
+      if (current()) await load(brandId);
     } catch (err) {
       toast.error(apiErrorMessage(err, t('restaurants.ops.brandHq.consolidations.actionError')));
     } finally {
-      setPublishing(false);
+      finish();
     }
   };
 
@@ -383,14 +399,16 @@ export default function BrandHQPanel({ t, restaurant }) {
   // totals). The list alone shows only the period, status and member
   // count; the detail is what a payroll manager files and reconciles.
   const viewConsolidation = async (consolidationId) => {
-    setDetailLoading(true);
+    if(!current()||loading||writeLock.current||sectionErrors.consolidations||!consolidations.some(c=>String(c.id)===String(consolidationId)))return;
+    const token=++detailSeq.current;
+    setDetailLoading(true);setDetailError(false);setConsolidationDetail(null);
     try {
-      setConsolidationDetail(await getPayRunConsolidation(brandId, consolidationId));
-    } catch (err) {
-      toast.error(apiErrorMessage(err, t('restaurants.ops.brandHq.consolidations.detailError')));
-    } finally {
-      setDetailLoading(false);
-    }
+      const next=await getPayRunConsolidation(brandId,consolidationId);
+      if(!current()||token!==detailSeq.current)return;
+      if(String(next?.id)!==String(consolidationId))throw new Error('Unexpected consolidation detail');
+      setConsolidationDetail(next);
+    }catch(err){if(current()&&token===detailSeq.current)setDetailError(true);}
+    finally{if(current()&&token===detailSeq.current)setDetailLoading(false);}
   };
 
   const finalizedRuns = brandPayRuns.filter((run) => run.status === 'finalized');
@@ -403,61 +421,77 @@ export default function BrandHQPanel({ t, restaurant }) {
     return territory ? `${territory} · ${terms}` : terms;
   };
 
+  // Viewing scoped records does not confer mutation authority. The
+  // backend supplies the exact settings.manage write scope separately.
+  // An old/malformed response must never enable a write.
+  const mappingScope = franchiseMappings?.scope;
+  const mappingWriteScopeReady = mappingScope?.locationsScoped === true
+    && Array.isArray(mappingScope.writableLocationIds)
+    && Array.isArray(mappingScope.writableAgreementIds);
+  const writableLocationIds = new Set(mappingWriteScopeReady
+    ? mappingScope.writableLocationIds.filter(id => Number.isSafeInteger(id) && id > 0).map(String) : []);
+  const writableAgreementIds = new Set(mappingWriteScopeReady
+    ? mappingScope.writableAgreementIds.filter(id => typeof id === 'string' && id.length > 0) : []);
+  const writableAgreements = (franchiseMappings?.agreements || []).filter(
+    agreement => writableAgreementIds.has(String(agreement.agreementId))
+  );
+  const canWriteMappingLocation = (locationId) => mappingWriteScopeReady
+    && !sectionErrors.mappings
+    && writableLocationIds.has(String(locationId))
+    && restaurants.some(restaurant => restaurant.stores?.some(store => String(store.id) === String(locationId)));
+  const canWriteMappingAgreement = (agreementId) => writableAgreementIds.has(String(agreementId))
+    && writableAgreements.some(agreement => String(agreement.agreementId) === String(agreementId));
+  const selectMappingAgreement = (locationId, agreementId) => {
+    if (!canWriteMappingLocation(locationId) || publishing || attaching || !canWriteMappingAgreement(agreementId)) {
+      setMappingSelection(previous => ({...previous, [locationId]: ''}));
+      return;
+    }
+    setMappingSelection(previous => ({...previous, [locationId]: agreementId}));
+  };
+  const selectedMappingAgreement = (locationId, currentAgreement = '') => {
+    const agreementId = mappingSelection[locationId] ?? currentAgreement;
+    return canWriteMappingLocation(locationId) && canWriteMappingAgreement(agreementId) ? agreementId : '';
+  };
+
   const assignMapping = async (locationId) => {
     const agreementId = mappingSelection[locationId];
-    if (!brandId || !agreementId) return;
-    setPublishing(true);
+    if (!brandId || !agreementId || !canWriteMappingLocation(locationId) || !canWriteMappingAgreement(agreementId) || ![...(franchiseMappings?.unmappedStores || []), ...(franchiseMappings?.mappings || [])].some(store => String(store.locationId) === String(locationId))) return;
+    if (!begin()) return;
     try {
       await assignBrandFranchiseMapping(brandId, { locationId: Number(locationId), agreementId });
       toast.success(t('restaurants.ops.brandHq.franchise.mappings.assigned'));
-      await load(brandId);
+      if (current()) await load(brandId);
     } catch (err) {
       toast.error(apiErrorMessage(err, t('restaurants.ops.brandHq.franchise.mappings.assignError')));
     } finally {
-      setPublishing(false);
+      finish();
     }
   };
 
   const removeMapping = async (locationId) => {
-    if (!brandId) return;
-    setPublishing(true);
+    if (!brandId || !canWriteMappingLocation(locationId) || !franchiseMappings?.mappings?.some(mapping => String(mapping.locationId) === String(locationId))) return;
+    if (!begin()) return;
     try {
       await removeBrandFranchiseMapping(brandId, locationId);
       toast.success(t('restaurants.ops.brandHq.franchise.mappings.removed'));
-      await load(brandId);
+      if (current()) await load(brandId);
     } catch (err) {
       toast.error(apiErrorMessage(err, t('restaurants.ops.brandHq.franchise.mappings.removeError')));
     } finally {
-      setPublishing(false);
+      finish();
     }
   };
 
   if (loading) return <div className="fd-empty" role="status">{t('restaurants.ops.brandHq.loading')}</div>;
-  if (error) return <div className="fd-empty" role="alert">{error}</div>;
-  if (!brands.length) return <div className="fd-empty">{t('restaurants.ops.brandHq.noBrands')}</div>;
-
-  const ranked = comparison?.ranked || [];
-
+  if (error) return <div className="merchant-hub-error" role="alert">{error}<button type="button" className="fd-btn fd-btn-secondary" onClick={()=>load(brandId)} data-track="ui.eb078cc8b5.26">{t('common.retry')}</button></div>;
+  const allowedStores=new Set(restaurants.flatMap(r=>(r.stores || []).map(store=>`${r.id}:${store.id}`)));
+  const ranked=(comparison?.ranked || []).filter(store=>allowedStores.has(`${store.restaurantId}:${store.id}`));
+  const retry=()=>load(brandId);
+  const unavailable=(label)=> <div className="merchant-hub-error" role="alert"><span>{label}: {t('common.sectionLoadFailed')}</span><button type="button" className="fd-btn fd-btn-secondary" onClick={retry} disabled={publishing || attaching} data-track="ui.eb078cc8b5.27">{t('common.retry')}</button></div>;
   return (
-    <div className="merchant-tool merchant-tool--brand-hq">
-      <div className="fd-row merchant-tool__header" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <h3 className="fd-ops-subhead">{t('restaurants.ops.brandHq.title')}</h3>
-          <p className="fd-card-meta">{t('restaurants.ops.brandHq.subtitle')}</p>
-        </div>
-        <button type="button" className="fd-btn fd-btn-sm" onClick={() => load(brandId)} disabled={publishing} data-track="ui.eb078cc8b5.1">
-          <RefreshCw size={14} /> {t('restaurants.ops.brandHq.refresh')}
-        </button>
-      </div>
-
-      {brands.length > 1 && (
-        <div className="fd-field" style={{ maxWidth: '24rem' }}>
-          <label htmlFor="brand-hq-brand">{t('restaurants.ops.brandHq.selectBrand')}</label>
-          <select id="brand-hq-brand" value={brandId} onChange={(event) => selectBrand(event.target.value)}>
-            {brands.map((brand) => <option key={brand.id} value={brand.id}>{brand.name}</option>)}
-          </select>
-        </div>
-      )}
+    <div className="merchant-hub-brand-body">
+      {Object.entries(sectionErrors).filter(([key])=>!['overview','comparison','compliance','franchise'].includes(key)).map(([key])=><React.Fragment key={key}>{unavailable(t(`restaurants.ops.brandHq.${({fxPolicy:'fx.title',fxRates:'fx.title',rollouts:'rollouts.title',payRuns:'consolidations.title',consolidations:'consolidations.title',mappings:'franchise.mappings.title'})[key]}`))}</React.Fragment>)}
+      <button type="button" className="fd-btn fd-btn-secondary" onClick={retry} disabled={publishing || attaching} data-track="ui.eb078cc8b5.1"><RefreshCw size={16}/>{t('restaurants.ops.brandHq.refresh')}</button>
 
       <div className="fd-settings-note" style={{ marginTop: '1rem' }}>
         <h4 className="fd-settings-subhead fd-settings-subhead--flush"><Network size={15} /> {t('restaurants.ops.brandHq.hierarchyTitle')}</h4>
@@ -484,7 +518,7 @@ export default function BrandHQPanel({ t, restaurant }) {
 
       <div className="fd-settings-note" style={{ marginTop: '1rem' }}>
         <h4 className="fd-settings-subhead fd-settings-subhead--flush"><TrendingUp size={15} /> {t('restaurants.ops.brandHq.comparisonTitle')}</h4>
-        <div style={{ overflowX: 'auto' }}>
+        {sectionErrors.comparison ? unavailable(t('restaurants.ops.brandHq.comparisonTitle')) : ranked.length === 0 ? <p className="fd-empty">{t('restaurants.ops.shared.noStores')}</p> : <div className="merchant-tool__table" tabIndex={0} role="region" aria-label={t('restaurants.ops.brandHq.comparisonTitle')}>
           <table className="fd-table">
             <thead>
               <tr>
@@ -498,14 +532,14 @@ export default function BrandHQPanel({ t, restaurant }) {
             </thead>
             <tbody>
               {ranked.map((store) => {
-                const orders = (store.sales || []).reduce((sum, s) => sum + (s.orderCount || 0), 0);
-                const sales = (store.sales || [])[0];
+                const orders = Array.isArray(store.sales) && store.sales.length && store.sales.every(s=>Number.isSafeInteger(Number(s.orderCount))&&s.orderCount!=null) ? store.sales.reduce((sum,s)=>sum+Number(s.orderCount),0) : '—';
+                const sales = store.sales || [];
                 return (
                   <tr key={`${store.restaurantId}-${store.id}`}>
                     <td><strong>{store.name}</strong></td>
                     <td>{store.restaurantName}</td>
                     <td>{orders}</td>
-                    <td>{sales ? money(sales.netCollectedCents, sales.currencyCode) : '—'}</td>
+                    <td>{sales.length ? sales.map((sale,index)=><div key={sale.currencyCode || index}>{money(sale.netCollectedCents,sale.currencyCode)}</div>) : '—'}</td>
                     <td>{percent(store.health?.latestAuditScorePercent)}</td>
                     <td>{percent(store.compliance?.trainingCompletionPercent)}</td>
                   </tr>
@@ -513,8 +547,9 @@ export default function BrandHQPanel({ t, restaurant }) {
               })}
             </tbody>
           </table>
-        </div>
-        {comparison?.converted && (
+        </div>}
+        {comparison && (!comparison.converted || comparison.scope?.totalsScoped !== true) && ranked.length>0 && unavailable(t('restaurants.ops.brandHq.fx.convertedTitle'))}
+        {comparison?.converted && comparison?.scope?.totalsScoped === true && (
           <div className="fd-stack-sm">
             <p className="fd-card-meta">
               {t('restaurants.ops.brandHq.fx.reportingCurrency', { currency: comparison.converted.reportingCurrency })}
@@ -545,17 +580,18 @@ export default function BrandHQPanel({ t, restaurant }) {
 
       <div className="fd-settings-note" style={{ marginTop: '1rem' }}>
         <h4 className="fd-settings-subhead fd-settings-subhead--flush"><ShieldCheck size={15} /> {t('restaurants.ops.brandHq.complianceTitle')}</h4>
+        {sectionErrors.compliance || compliance?.scope?.totalsScoped !== true ? unavailable(t('restaurants.ops.brandHq.complianceTitle')) : <>
         <p className="fd-card-meta">
-          {t('restaurants.ops.brandHq.checklistRuns', { count: compliance?.checklistRuns ?? 0 })} ·{' '}
-          {t('restaurants.ops.brandHq.trainingAssignments', { count: compliance?.trainingAssignments ?? 0 })} ·{' '}
-          {t('restaurants.ops.brandHq.overdueTraining', { count: compliance?.overdueTraining ?? 0 })} ·{' '}
-          {t('restaurants.ops.brandHq.openFindings', { count: compliance?.openFindings ?? 0 })}
+          {t('restaurants.ops.brandHq.checklistRuns', { count: compliance?.checklistRuns ?? '—' })} ·{' '}
+          {t('restaurants.ops.brandHq.trainingAssignments', { count: compliance?.trainingAssignments ?? '—' })} ·{' '}
+          {t('restaurants.ops.brandHq.overdueTraining', { count: compliance?.overdueTraining ?? '—' })} ·{' '}
+          {t('restaurants.ops.brandHq.openFindings', { count: compliance?.openFindings ?? '—' })}
         </p>
         <p className="fd-card-meta">
           {t('restaurants.ops.brandHq.checklistPct')}: {percent(compliance?.checklistCompletionPercent)} ·{' '}
           {t('restaurants.ops.brandHq.trainingPct')}: {percent(compliance?.trainingCompletionPercent)} ·{' '}
           {t('restaurants.ops.brandHq.auditAvg')}: {percent(compliance?.averageAuditScorePercent)}
-        </p>
+        </p></>}
       </div>
 
       <div className="fd-settings-note" style={{ marginTop: '1rem' }}>
@@ -563,7 +599,7 @@ export default function BrandHQPanel({ t, restaurant }) {
         <p className="fd-card-meta">{t('restaurants.ops.brandHq.publishHint')}</p>
         <div className="fd-field">
           <label htmlFor="brand-hq-source">{t('restaurants.ops.brandHq.sourceRestaurant')}</label>
-          <select id="brand-hq-source" value={sourceRestaurantId} onChange={(event) => { setSourceRestaurantId(event.target.value); setTargetRestaurantIds([]); }}>
+          <select id="brand-hq-source" value={sourceRestaurantId} onChange={(event) => { setSourceRestaurantId(event.target.value); setTargetRestaurantIds([]); setPilotRestaurantIds([]); setRolloutTargets([]);setPriceOverride('');setAvailabilityOverride(''); }}>
             {restaurants.map((entry) => <option key={entry.id} value={entry.id}>{entry.displayName}</option>)}
           </select>
         </div>
@@ -578,8 +614,9 @@ export default function BrandHQPanel({ t, restaurant }) {
         </fieldset>
         <div className="fd-row" style={{ gap: '0.75rem', flexWrap: 'wrap' }}>
           <div className="fd-field">
-            <label htmlFor="brand-hq-price">{t('restaurants.ops.brandHq.priceOverride')}</label>
-            <input id="brand-hq-price" inputMode="decimal" placeholder="19.99" value={priceOverride} onChange={(event) => setPriceOverride(event.target.value)} />
+            <label htmlFor="brand-hq-price">{t('restaurants.ops.brandHq.priceOverrideMinorUnits')}</label>
+            <input id="brand-hq-price" inputMode="numeric" placeholder="1999" aria-describedby="brand-hq-price-hint" value={priceOverride} onChange={(event) => setPriceOverride(event.target.value)} />
+            <p className="fd-card-meta" id="brand-hq-price-hint">{t('restaurants.ops.brandHq.priceOverrideMinorHint')}</p>
           </div>
           <div className="fd-field">
             <label htmlFor="brand-hq-avail">{t('restaurants.ops.brandHq.availabilityOverride')}</label>
@@ -602,7 +639,7 @@ export default function BrandHQPanel({ t, restaurant }) {
         <form onSubmit={saveBrandFxPolicy} className="fd-row fd-form-row-end" data-track="ui.eb078cc8b5.6">
           <div className="fd-field">
             <label htmlFor="brand-hq-fx-currency">{t('restaurants.ops.brandHq.fx.reportingCurrencyLabel')}</label>
-            <input id="brand-hq-fx-currency" value={fxForm.reportingCurrency} placeholder={fxPolicy?.reportingCurrency || 'USD'} onChange={(event) => setFxForm((f) => ({ ...f, reportingCurrency: event.target.value }))} className="fd-input-currency" />
+            <input id="brand-hq-fx-currency" value={fxForm.reportingCurrency} placeholder={fxPolicy?.reportingCurrency || ''} onChange={(event) => setFxForm((f) => ({ ...f, reportingCurrency: event.target.value }))} className="fd-input-currency" />
           </div>
           <div className="fd-field">
             <label htmlFor="brand-hq-fx-source">{t('restaurants.ops.brandHq.fx.rateSourceLabel')}</label>
@@ -625,7 +662,7 @@ export default function BrandHQPanel({ t, restaurant }) {
               <input id="brand-hq-fx-date" type="date" value={fxForm.rateDate} onChange={(event) => setFxForm((f) => ({ ...f, rateDate: event.target.value }))} />
             </div>
           )}
-          <button type="submit" className="fd-btn fd-btn-sm" disabled={publishing} data-track="ui.eb078cc8b5.7">{t('restaurants.ops.brandHq.fx.savePolicy')}</button>
+          <button type="submit" className="fd-btn fd-btn-sm" disabled={publishing || sectionErrors.fxPolicy} data-track="ui.eb078cc8b5.7">{t('restaurants.ops.brandHq.fx.savePolicy')}</button>
         </form>
         <form onSubmit={saveBrandFxRate} className="fd-row fd-form-row-end fd-stack-sm" data-track="ui.eb078cc8b5.8">
           <div className="fd-field">
@@ -644,7 +681,7 @@ export default function BrandHQPanel({ t, restaurant }) {
             <label htmlFor="brand-hq-rate-date">{t('restaurants.ops.brandHq.fx.rateDateLabel')}</label>
             <input id="brand-hq-rate-date" type="date" value={rateForm.rateDate} onChange={(event) => setRateForm((f) => ({ ...f, rateDate: event.target.value }))} />
           </div>
-          <button type="submit" className="fd-btn fd-btn-sm" disabled={publishing} data-track="ui.eb078cc8b5.9">{t('restaurants.ops.brandHq.fx.addRate')}</button>
+          <button type="submit" className="fd-btn fd-btn-sm" disabled={publishing || sectionErrors.fxRates} data-track="ui.eb078cc8b5.9">{t('restaurants.ops.brandHq.fx.addRate')}</button>
         </form>
         {fxRates.length > 0 && (
           <ul className="fd-card-meta">
@@ -719,7 +756,7 @@ export default function BrandHQPanel({ t, restaurant }) {
       <div className="fd-settings-note fd-stack">
         <h4 className="fd-settings-subhead fd-settings-subhead--flush"><Wallet size={15} /> {t('restaurants.ops.brandHq.consolidations.title')}</h4>
         <p className="fd-card-meta">{t('restaurants.ops.brandHq.consolidations.hint')}</p>
-        {finalizedRuns.length === 0 ? (
+        {sectionErrors.payRuns ? null : finalizedRuns.length === 0 ? (
           <p className="fd-card-meta">{t('restaurants.ops.brandHq.consolidations.noFinalized')}</p>
         ) : (
           <>
@@ -732,7 +769,7 @@ export default function BrandHQPanel({ t, restaurant }) {
                 </label>
               ))}
             </fieldset>
-            <button type="button" className="fd-btn fd-btn-sm" onClick={createConsolidation} disabled={publishing || selectedRunIds.length < 2} data-track="ui.eb078cc8b5.17">
+            <button type="button" className="fd-btn fd-btn-sm" onClick={createConsolidation} disabled={publishing || sectionErrors.payRuns || sectionErrors.consolidations || selectedRunIds.length < 2} data-track="ui.eb078cc8b5.17">
               {t('restaurants.ops.brandHq.consolidations.create')}
             </button>
           </>
@@ -777,6 +814,8 @@ export default function BrandHQPanel({ t, restaurant }) {
             ))}
           </ul>
         )}
+        {detailLoading && <p role="status">{t('restaurants.ops.brandHq.loading')}</p>}
+        {detailError && <p role="alert">{t('restaurants.ops.brandHq.consolidations.detailError')}</p>}
         {consolidationDetail && (
           <div className="fd-stack-sm">
             <h5 className="fd-settings-subhead fd-settings-subhead--flush">
@@ -818,7 +857,7 @@ export default function BrandHQPanel({ t, restaurant }) {
               {franchiseReport.isDefaultPolicy ? ` · ${t('restaurants.ops.brandHq.franchise.defaultPolicy')}` : ''}
               {franchiseReport.missingCurrencies?.length > 0 && ` · ${t('restaurants.ops.brandHq.franchise.missingRates', { currencies: franchiseReport.missingCurrencies.join(', ') })}`}
             </p>
-            <div className="fd-scroll-x merchant-tool__table">
+            <div className="fd-scroll-x merchant-tool__table" tabIndex={0} role="region" aria-label={t('restaurants.ops.brandHq.franchise.title')}>
               <table className="fd-table">
                 <thead>
                   <tr>
@@ -831,18 +870,17 @@ export default function BrandHQPanel({ t, restaurant }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {(franchiseReport.stores || []).map((store) => {
-                    const salesCents = (store.sales || []).reduce((sum, s) => sum + (s.netCollectedCents || 0), 0);
-                    const royaltyCents = (store.royalty || []).reduce((sum, s) => sum + (s.royaltyCents || 0), 0);
-                    const marketingCents = (store.royalty || []).reduce((sum, s) => sum + (s.marketingCents || 0), 0);
+                  {(franchiseReport.stores || []).filter(store=>allowedStores.has(`${store.restaurantId}:${store.locationId}`) || (franchiseReport.scope?.totalsScoped===true && franchiseReport.view==='franchisee')).map((store) => {
+                    const sales=store.sales || [];
+                    const royalties=store.royalty || [];
                     return (
                       <tr key={`${store.restaurantId}-${store.locationId}`}>
                         <td><strong>{store.locationName}</strong> · {store.restaurantName}</td>
-                        <td>{money(salesCents, store.currencyCode)}</td>
-                        <td>{store.noAgreement ? '—' : money(royaltyCents, store.currencyCode)}</td>
-                        <td>{store.noAgreement ? '—' : money(marketingCents, store.currencyCode)}</td>
+                        <td>{sales.length ? sales.map((line,index)=><div key={line.currencyCode || index}>{money(line.netCollectedCents,line.currencyCode)}</div>) : '—'}</td>
+                        <td>{store.noAgreement || !royalties.length ? '—' : royalties.map((line,index)=><div key={line.currencyCode || index}>{money(line.royaltyCents,line.currencyCode)}</div>)}</td>
+                        <td>{store.noAgreement || !royalties.length ? '—' : royalties.map((line,index)=><div key={line.currencyCode || index}>{money(line.marketingCents,line.currencyCode)}</div>)}</td>
                         <td>
-                          {store.noAgreement
+                          {store.noAgreement || !store.agreement
                             ? t('restaurants.ops.brandHq.franchise.noAgreement')
                             : `${t('restaurants.ops.brandHq.franchise.royaltyBps', { bps: store.agreement.royaltyBps })} · ${t('restaurants.ops.brandHq.franchise.marketingBps', { bps: store.agreement.marketingFeeBps })}`}
                         </td>
@@ -862,18 +900,18 @@ export default function BrandHQPanel({ t, restaurant }) {
                 </tbody>
               </table>
             </div>
-            <p className="fd-card-meta">
+            {franchiseReport.scope?.totalsScoped===true && franchiseReport.totals ? <p className="fd-card-meta">
               {t('restaurants.ops.brandHq.franchise.totalsSales')}: {franchiseReport.totals.salesConvertedCents == null ? '—' : money(franchiseReport.totals.salesConvertedCents, franchiseReport.reportingCurrency)}
               {' · '}{t('restaurants.ops.brandHq.franchise.totalsRoyalty')}: {franchiseReport.totals.royaltyConvertedCents == null ? '—' : money(franchiseReport.totals.royaltyConvertedCents, franchiseReport.reportingCurrency)}
               {' · '}{t('restaurants.ops.brandHq.franchise.totalsMarketing')}: {franchiseReport.totals.marketingFeeConvertedCents == null ? '—' : money(franchiseReport.totals.marketingFeeConvertedCents, franchiseReport.reportingCurrency)}
               {' · '}{t('restaurants.ops.brandHq.franchise.totalsInitial')}: {franchiseReport.totals.initialFeesConvertedCents == null ? '—' : money(franchiseReport.totals.initialFeesConvertedCents, franchiseReport.reportingCurrency)}
-            </p>
-            {(franchiseReport.ambiguousStores || []).length > 0 && (
+            </p> : unavailable(t('restaurants.ops.brandHq.franchise.title'))}
+            {(franchiseReport.ambiguousStores || []).some(store=>allowedStores.has(`${store.restaurantId}:${store.locationId}`)) && (
               <div className="fd-stack-sm">
                 <p role="alert"><strong>{t('restaurants.ops.brandHq.franchise.mappings.ambiguousTitle')}</strong></p>
                 <p className="fd-card-meta">{t('restaurants.ops.brandHq.franchise.mappings.ambiguousHint')}</p>
                 <ul className="fd-card-meta fd-list-disc-sm">
-                  {(franchiseReport.ambiguousStores || []).map((store) => (
+                  {(franchiseReport.ambiguousStores || []).filter(store=>allowedStores.has(`${store.restaurantId}:${store.locationId}`)).map((store) => (
                     <li key={store.locationId}>
                       {store.locationName} · {store.restaurantName} · {t('restaurants.ops.brandHq.franchise.mappings.ambiguousCount', { count: store.ambiguousCandidateCount })}
                     </li>
@@ -883,7 +921,8 @@ export default function BrandHQPanel({ t, restaurant }) {
             )}
           </>
         )}
-        {franchiseMappings && (
+        {franchiseMappings && franchiseMappings.scope?.locationsScoped!==true && unavailable(t('restaurants.ops.brandHq.franchise.mappings.title'))}
+        {franchiseMappings?.scope?.locationsScoped===true && (
           <div className="fd-stack-sm">
             <h5 className="fd-settings-subhead fd-settings-subhead--flush">{t('restaurants.ops.brandHq.franchise.mappings.title')}</h5>
             <p className="fd-card-meta">{t('restaurants.ops.brandHq.franchise.mappings.hint')}</p>
@@ -891,24 +930,25 @@ export default function BrandHQPanel({ t, restaurant }) {
               <div className="fd-stack-sm">
                 <p><strong>{t('restaurants.ops.brandHq.franchise.mappings.unmappedTitle')}</strong></p>
                 <ul className="fd-card-meta fd-list-disc-sm">
-                  {(franchiseMappings.unmappedStores || []).map((store) => (
+                  {(franchiseMappings.unmappedStores || []).filter(store=>allowedStores.has(`${store.restaurantId}:${store.locationId}`)).map((store) => (
                     <li key={store.locationId}>
                       {store.locationName} · {store.restaurantName}
-                      <span className="fd-row">
+                      {canWriteMappingLocation(store.locationId) && writableAgreements.length > 0 && <span className="fd-row">
                         <select
                           aria-label={t('restaurants.ops.brandHq.franchise.mappings.selectAgreement')}
-                          value={mappingSelection[store.locationId] || ''}
-                          onChange={(event) => setMappingSelection((current) => ({ ...current, [store.locationId]: event.target.value }))}
+                          value={selectedMappingAgreement(store.locationId)}
+                          disabled={publishing || attaching}
+                          onChange={(event) => selectMappingAgreement(store.locationId, event.target.value)}
                         >
                           <option value="">{t('restaurants.ops.brandHq.franchise.mappings.selectAgreement')}</option>
-                          {(franchiseMappings.agreements || []).map((agreement) => (
+                          {writableAgreements.map((agreement) => (
                             <option key={agreement.agreementId} value={agreement.agreementId}>{agreementLabel(agreement)}</option>
                           ))}
                         </select>
-                        <button type="button" className="fd-btn fd-btn-sm" disabled={publishing || !mappingSelection[store.locationId]} onClick={() => assignMapping(store.locationId)} data-track="ui.eb078cc8b5.21">
+                        <button type="button" className="fd-btn fd-btn-sm" disabled={publishing || attaching || !selectedMappingAgreement(store.locationId)} onClick={() => assignMapping(store.locationId)} data-track="ui.eb078cc8b5.21">
                           {t('restaurants.ops.brandHq.franchise.mappings.assign')}
                         </button>
-                      </span>
+                      </span>}
                     </li>
                   ))}
                 </ul>
@@ -916,33 +956,35 @@ export default function BrandHQPanel({ t, restaurant }) {
             )}
             {(franchiseMappings.mappings || []).length > 0 && (
               <ul className="fd-card-meta fd-list-disc-sm">
-                {(franchiseMappings.mappings || []).map((mapping) => (
+                {(franchiseMappings.mappings || []).filter(mapping=>allowedStores.has(`${mapping.restaurantId}:${mapping.locationId}`)).map((mapping) => (
                   <li key={mapping.locationId}>
                     {mapping.locationName} · {mapping.restaurantName} · {agreementLabel(mapping.agreement)}
                     {mapping.agreement.mappingAmbiguous && ` · ${t('restaurants.ops.brandHq.franchise.mappings.ambiguousTitle')}`}
-                    <span className="fd-row">
-                      <select
+                    {canWriteMappingLocation(mapping.locationId) && <span className="fd-row">
+                      {writableAgreements.length > 0 && <><select
                         aria-label={t('restaurants.ops.brandHq.franchise.mappings.selectAgreement')}
-                        value={mappingSelection[mapping.locationId] ?? mapping.agreement.agreementId}
-                        onChange={(event) => setMappingSelection((current) => ({ ...current, [mapping.locationId]: event.target.value }))}
+                        value={selectedMappingAgreement(mapping.locationId, mapping.agreement.agreementId)}
+                        disabled={publishing || attaching}
+                        onChange={(event) => selectMappingAgreement(mapping.locationId, event.target.value)}
                       >
-                        {(franchiseMappings.agreements || []).map((agreement) => (
+                        <option value="">{t('restaurants.ops.brandHq.franchise.mappings.selectAgreement')}</option>
+                        {writableAgreements.map((agreement) => (
                           <option key={agreement.agreementId} value={agreement.agreementId}>{agreementLabel(agreement)}</option>
                         ))}
                       </select>
                       <button
                         type="button"
                         className="fd-btn fd-btn-sm"
-                        disabled={publishing || (mappingSelection[mapping.locationId] ?? mapping.agreement.agreementId) === mapping.agreement.agreementId}
+                        disabled={publishing || attaching || !selectedMappingAgreement(mapping.locationId) || selectedMappingAgreement(mapping.locationId) === String(mapping.agreement.agreementId)}
                         onClick={() => assignMapping(mapping.locationId)}
                         data-track="ui.eb078cc8b5.22"
                       >
                         {t('restaurants.ops.brandHq.franchise.mappings.change')}
-                      </button>
-                      <button type="button" className="fd-btn fd-btn-sm" disabled={publishing} onClick={() => removeMapping(mapping.locationId)} data-track="ui.eb078cc8b5.23">
+                      </button></>}
+                      <button type="button" className="fd-btn fd-btn-sm" disabled={publishing || attaching} onClick={() => removeMapping(mapping.locationId)} data-track="ui.eb078cc8b5.23">
                         {t('restaurants.ops.brandHq.franchise.mappings.unassign')}
                       </button>
-                    </span>
+                    </span>}
                   </li>
                 ))}
               </ul>

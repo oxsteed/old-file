@@ -2,14 +2,17 @@
 // readiness, settings, special hours, menu changes, ops reports, downtime,
 // transfers, and emergency closure. Server enforces every permission; the
 // panel only renders what the API returns.
-import { useState } from 'react';
-import { useBizG56, moneyFmt, parseAmountInput } from './useBizG56';
+import {useState,useRef,Fragment} from 'react';
+import {isValidCurrencyCode,parseMoneyInput} from '../../../pages/food/foodShared';
+import {moneyMinor} from '../../../lib/moneyExact';
+import { useBizG56, parseAmountInput } from './useBizG56';
 import './g56.css';
 
 const SUBSTITUTION = ['contact_customer', 'substitute_similar', 'refund_item', 'cancel_order'];
 const REOPEN_KEYS = ['equipment_checked', 'food_safety_checked', 'staff_ready', 'systems_online'];
 const CLOSURE_REASONS = ['power', 'water', 'weather', 'equipment', 'staffing', 'safety', 'other'];
 
+const exactPrice=(value,currency)=>isValidCurrencyCode(currency)?moneyMinor(value,currency,document.documentElement.lang||'en'):'—';
 const orderLabel = (o) => `#${o.queue_number || o.id} · ${o.status}${o.customer ? ` · ${o.customer}` : ''}`;
 
 function Notice({ p }) {
@@ -24,11 +27,11 @@ function Notice({ p }) {
 export default function RestaurantOpsPanel({ restaurantId }) {
   const locs = useBizG56(`/food/restaurants/${restaurantId}/locations`, 'ops');
   const [locationId, setLocationId] = useState('');
-  const locations = locs.data?.locations || [];
-  const selected = locationId || (locations[0] ? String(locations[0].id) : '');
+  const locations=Array.isArray(locs.data?.locations)?locs.data.locations:[];
+  const selected=locations.some(row=>String(row.id)===locationId)?locationId:locations[0]?String(locations[0].id):'';
   const base = `/restaurants/${restaurantId}/ops`;
   return (
-    <section className="g56-panel food-operator-persona-ops" aria-label="operations console">
+    <section className="g56-panel food-operator-persona-ops" aria-label={locs.tr("title")}>
       <h3>{locs.tr('title')}</h3>
       <p className="g56-muted">{locs.tr('subtitle')}</p>
       {locs.errorText && <p role="alert" className="g56-error">{locs.errorText}</p>}
@@ -42,7 +45,7 @@ export default function RestaurantOpsPanel({ restaurantId }) {
         </label>
       )}
       {selected && (
-        <>
+        <Fragment key={JSON.stringify([restaurantId,selected])}>
           <ReadinessSection base={base} locationId={selected} locations={locations} />
           <MenuSection base={base} locationId={selected} restaurantId={restaurantId} />
           <MenuImportSection base={base} />
@@ -53,7 +56,7 @@ export default function RestaurantOpsPanel({ restaurantId }) {
           <PackageLabelSection restaurantId={restaurantId} locationId={selected} />
           <DriverArrivalsSection restaurantId={restaurantId} locationId={selected} />
           <KitchenTicketsSection base={base} restaurantId={restaurantId} locationId={selected} />
-        </>
+        </Fragment>
       )}
       <ReportsSection base={base} locationId={selected} />
     </section>
@@ -172,10 +175,10 @@ function ReadinessSection({ base, locationId, locations }) {
 
 function useMenuItems(restaurantId) {
   const q = useBizG56(restaurantId ? `/food/restaurants/${restaurantId}/menu/manage` : null, 'ops');
-  const items = [...(q.data?.menu || []).flatMap((cat) => cat.items || []), ...(q.data?.uncategorizedItems || [])]
-    .filter((i) => !i.archived_at)
+  const allItems=[...(q.data?.menu || []).flatMap((cat) => cat.items || []), ...(q.data?.uncategorizedItems || [])];
+  const items=allItems.filter((i) => !i.archived_at)
     .sort((a, b) => String(a.name).localeCompare(String(b.name)));
-  return { items, errorText: q.errorText };
+  return {items,allItems,errorText:q.errorText};
 }
 
 function MenuSection({ base, locationId, restaurantId }) {
@@ -183,19 +186,29 @@ function MenuSection({ base, locationId, restaurantId }) {
   const m = useBizG56(`${base}/menu/scheduled`, 'ops');
   const hist = useBizG56(`${base}/menu/history?location_id=${locationId}`, 'ops');
   const [form, setForm] = useState({ menu_item_id: '', price: '', is_available: '', effective_at: '' });
-  const schedule = async (e) => {
-    e.preventDefault();
-    const itemId = Number(form.menu_item_id);
-    if (!itemId || !form.effective_at) return;
-    const body = { menu_item_id: itemId, location_id: Number(locationId), effective_at: new Date(form.effective_at).toISOString() };
-    if (form.price !== '') {
-      const amount = parseAmountInput(form.price);
-      if (amount == null) return;
-      body.price_cents = Math.round(amount * 100);
+  const [priceError,setPriceError]=useState(false);const scheduleLock=useRef(false);
+  const selectedItem=menuItems.items.find(item=>String(item.id)===String(form.menu_item_id));
+  const itemCurrency=selectedItem?.currency_code;
+  const schedule=async e=>{
+    e.preventDefault();setPriceError(false);
+    const itemId=Number(form.menu_item_id),at=new Date(form.effective_at);
+    if(scheduleLock.current||m.busy||!selectedItem||!itemId||!Number.isFinite(at.getTime())||at.getTime()<=Date.now())return;
+    const body={menu_item_id:itemId,location_id:Number(locationId),effective_at:at.toISOString()};
+    if(form.price!==''){
+      let amount=parseMoneyInput(form.price,itemCurrency);
+      if(amount===null&&isValidCurrencyCode(itemCurrency)){
+        const raw=form.price.trim();
+        if(/^\d+,\d+$/.test(raw))amount=parseMoneyInput(raw.replace(',','.'),itemCurrency);
+        else if(!/^\d+(?:\.\d+)?$/.test(raw)){const parsed=parseAmountInput(raw);if(parsed!=null)amount=parseMoneyInput(String(parsed),itemCurrency);}
+      }
+      if(amount===null||amount>10000000){setPriceError(true);return;}
+      body.price_cents=amount;
     }
-    if (form.is_available !== '') body.is_available = form.is_available === 'true';
-    const created = await m.send('post', `${base}/menu/scheduled`, body);
-    if (created) setForm({ menu_item_id: '', price: '', is_available: '', effective_at: '' });
+    if(form.is_available!=='')body.is_available=form.is_available==='true';
+    if(body.price_cents==null&&body.is_available==null)return;
+    scheduleLock.current=true;
+    try{const created=await m.send('post',`${base}/menu/scheduled`,body);if(created)setForm({menu_item_id:'',price:'',is_available:'',effective_at:''});}
+    finally{scheduleLock.current=false;}
   };
   return (
     <div>
@@ -208,7 +221,7 @@ function MenuSection({ base, locationId, restaurantId }) {
           <tbody>{m.data.changes.map((c) => (
             <tr key={c.id}>
               <td>{c.item_name}</td><td>{c.location_name || '—'}</td>
-              <td>{c.price_cents != null ? moneyFmt(c.price_cents, c.currency_code || m.data.currency_code) : ''}{c.is_available != null ? ` · ${c.is_available ? m.tr('ready') : m.tr('closed')}` : ''}</td>
+              <td>{c.price_cents != null ? exactPrice(c.price_cents,menuItems.allItems.find(item=>String(item.id)===String(c.menu_item_id))?.currency_code) : ''}{c.is_available != null ? ` · ${c.is_available ? m.tr('ready') : m.tr('closed')}` : ''}</td>
               <td>{m.time(c.effective_at)}</td><td>{c.status}</td>
               <td>{c.status === 'pending' && <button className="food-button food-button--danger" type="button" disabled={m.busy} onClick={() => m.send('delete', `${base}/menu/scheduled/${c.id}`)} data-track="ui.f17c022f60.11">{m.tr('cancelChange')}</button>}</td>
             </tr>
@@ -222,11 +235,12 @@ function MenuSection({ base, locationId, restaurantId }) {
             {menuItems.items.map((i) => <option key={i.id} value={String(i.id)}>{i.name}</option>)}
           </select>
         </label>
-        <label>{m.common('amount')}<input inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} dir="ltr" /></label>
+        <label>{m.common('amount')}{isValidCurrencyCode(itemCurrency)?` (${itemCurrency})`:' —'}<input inputMode="decimal" disabled={!isValidCurrencyCode(itemCurrency)} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} dir="ltr" /></label>
         <label>{m.tr('changeType')}<select value={form.is_available} onChange={(e) => setForm({ ...form, is_available: e.target.value })}><option value="">—</option><option value="true">{m.tr('ready')}</option><option value="false">{m.tr('closed')}</option></select></label>
         <label>{m.tr('effectiveAt')}<input type="datetime-local" value={form.effective_at} onChange={(e) => setForm({ ...form, effective_at: e.target.value })} /></label>
         <button className="food-button food-button--primary" type="submit" disabled={m.busy} data-track="ui.f17c022f60.13">{m.tr('scheduleChange')}</button>
       </form>
+      {priceError&&<p role="alert" className="g56-error">{m.tr('priceCurrencyInvalid')}</p>}
       {menuItems.errorText && <p className="g56-error">{menuItems.errorText}</p>}
       <h5>{hist.tr('menuHistory')}</h5>
       {!hist.data ? (hist.errorText && <p className="g56-error">{hist.errorText}</p>) : hist.data.changes.length === 0 ? <p>{hist.common('empty')}</p> : (
@@ -240,22 +254,25 @@ function MenuImportSection({ base }) {
   const m = useBizG56(null, 'ops');
   const [csv, setCsv] = useState('');
   const [preview, setPreview] = useState(null);
+  const reviewedCsv=useRef(null),csvCurrent=useRef(csv),previewLock=useRef(false),fileSeq=useRef(0);csvCurrent.current=csv;
+  const editCsv=value=>{csvCurrent.current=value;setCsv(value);setPreview(null);reviewedCsv.current=null;};
   const readFile = (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    const r = new FileReader();
-    r.onload = () => setCsv(String(r.result || ''));
+    const r = new FileReader();const seq=++fileSeq.current;
+    r.onload = () => {if(seq===fileSeq.current)editCsv(String(r.result||''));};
     r.readAsText(f);
   };
   const doPreview = async (e) => {
     e.preventDefault();
-    if (!csv.trim()) return;
-    const v = await m.send('post', `${base}/menu/import`, { csv });
-    if (v) setPreview(v);
+    if(!csv.trim()||previewLock.current||m.busy)return;
+    const reviewed=csv;previewLock.current=true;setPreview(null);reviewedCsv.current=null;
+    try{const v=await m.send('post',`${base}/menu/import`,{csv:reviewed});if(v&&csvCurrent.current===reviewed){reviewedCsv.current=reviewed;setPreview(v);}}finally{previewLock.current=false;}
   };
   const confirm = async () => {
-    const v = await m.send('post', `${base}/menu/import`, { csv, dry_run: false });
-    if (v) setPreview(v);
+    if(previewLock.current||m.busy||!preview?.dry_run||reviewedCsv.current!==csv||csvCurrent.current!==csv)return;
+    previewLock.current=true;const reviewed=csv;
+    try{const v=await m.send('post',`${base}/menu/import`,{csv:reviewed,dry_run:false});if(v&&csvCurrent.current===reviewed){reviewedCsv.current=null;setPreview(v);}}finally{previewLock.current=false;}
   };
   return (
     <div>
@@ -264,7 +281,7 @@ function MenuImportSection({ base }) {
       <p className="g56-muted">{m.tr('importDrafts')}</p>
       <form onSubmit={doPreview} className="g56-row" data-track="ui.f17c022f60.28">
         <label>{m.tr('importUpload')}<input type="file" accept=".csv,text/csv" onChange={readFile} /></label>
-        <label>{m.tr('importPaste')}<textarea value={csv} rows={4} maxLength={500000} onChange={(e) => setCsv(e.target.value)} dir="ltr" /></label>
+        <label>{m.tr('importPaste')}<textarea value={csv} rows={4} maxLength={500000} onChange={(e) => {fileSeq.current++;editCsv(e.target.value);}} dir="ltr" /></label>
         <button className="food-button food-button--primary" type="submit" disabled={m.busy || !csv.trim()} data-track="ui.f17c022f60.35">{m.tr('importPreview')}</button>
       </form>
       {preview && (
@@ -278,7 +295,7 @@ function MenuImportSection({ base }) {
               <tbody>{preview.rows.map((row) => (
                 <tr key={row.line}>
                   <td>{row.name || '—'}{row.category ? ` · ${row.category}` : ''}</td>
-                  <td>{row.price_cents != null ? moneyFmt(row.price_cents, preview.currency_code) : '—'}</td>
+                  <td>{row.price_cents != null ? exactPrice(row.price_cents, preview.currency_code) : '—'}</td>
                   <td>{row.status}{row.errors?.length > 0 ? ` · ${row.errors.join(', ')}` : ''}</td>
                 </tr>
               ))}</tbody>

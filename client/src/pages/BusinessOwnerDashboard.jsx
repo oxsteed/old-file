@@ -18,6 +18,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
+import {useAuth} from '../context/AuthContext';
+import {currentAuthEpoch} from '../api/authSessionEpoch';
+import '../styles/BusinessOperatorAcceptance.css';
 import { getMyBusinesses } from '../api/vortex';
 import { getAttention } from '../api/businesses';
 import TenantIdentity, { PoweredByOxSteed } from '../components/TenantIdentity';
@@ -60,26 +63,19 @@ function hasPermission(biz, requested) {
 }
 
 function getRestaurantReadiness(biz) {
-  if (biz.setup_status === 'draft' || biz.restaurant_status === 'draft') {
-    return { key: 'draft', color: '#f59e0b' };
-  }
-  if (biz.setup_status !== 'active' || !biz.restaurant_id) {
-    return { key: 'setupNeeded', color: '#f59e0b' };
-  }
-  if (biz.restaurant_status === 'paused') return { key: 'paused', color: '#f97316' };
-  if (biz.restaurant_status !== 'active') return { key: 'setupNeeded', color: '#f59e0b' };
-  if (!biz.is_listed || biz.restaurant_discovery_status !== 'visible') {
-    return { key: 'hidden', color: '#94a3b8' };
-  }
-  if (biz.restaurant_accepts_online_orders === false || biz.restaurant_is_accepting_orders_now === false) {
-    return { key: 'ordersPaused', color: '#38bdf8' };
-  }
-  return { key: 'live', color: '#34d399' };
+  if (biz.setup_status === 'draft' || biz.restaurant_status === 'draft') return {key:'draft'};
+  if (biz.setup_status != null && biz.setup_status !== 'active' || biz.restaurant_id == null && biz.setup_status==='active') return {key:'setupNeeded'};
+  if (biz.restaurant_status === 'paused') return {key:'paused'};
+  if (biz.restaurant_status != null && biz.restaurant_status !== 'active') return {key:'setupNeeded'};
+  if (biz.is_listed === false || (biz.restaurant_discovery_status != null && biz.restaurant_discovery_status !== 'visible')) return {key:'hidden'};
+  if (biz.restaurant_accepts_online_orders === false || biz.restaurant_is_accepting_orders_now === false) return {key:'ordersPaused'};
+  const known=biz.setup_status==='active'&&biz.restaurant_status==='active'&&biz.restaurant_id!=null&&biz.is_listed===true&&biz.restaurant_discovery_status==='visible'&&biz.restaurant_accepts_online_orders===true&&biz.restaurant_is_accepting_orders_now===true;
+  return {key:known?'live':'unknown'};
 }
 
-function signalCount(signals, key) {
-  return Number(signals?.[key] || 0);
-}
+function knownCount(value){if(typeof value!=='number'&&(typeof value!=='string'||!/^\d+$/.test(value)))return null;const n=Number(value);return Number.isSafeInteger(n)&&n>=0?n:null;}
+function signalCount(signals,key){return knownCount(signals?.[key]);}
+function messageCount(data){if(!Array.isArray(data?.conversations))return null;const counts=data.conversations.map(row=>knownCount(row.unread_count));return counts.some(n=>n===null)?null:counts.reduce((a,b)=>a+b,0);}
 
 function BusinessCard({ biz, currency, signals, t }) {
   const accent = colorFromName(biz.business_name);
@@ -136,7 +132,7 @@ function BusinessCard({ biz, currency, signals, t }) {
         )}
         <div className="min-w-0 mt-2">
           <div className="flex items-center gap-2 text-[11px] flex-wrap" style={{ color: 'var(--color-text-muted)' }}>
-            <span className="inline-flex items-center gap-1 font-semibold" style={{ color: accent }}>
+            <span className="inline-flex items-center gap-1 font-semibold bo-category">
               {isRestaurant ? <UtensilsCrossed size={11} /> : <Wrench size={11} />}
               {isRestaurant
                 ? t('dashboards.businessOwner.restaurant')
@@ -157,7 +153,7 @@ function BusinessCard({ biz, currency, signals, t }) {
                 title={activeSignals.map((item) => `${item.label}: ${signalCount(signals, item.key)}`).join(' · ')}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-orange-400" aria-hidden="true" />
-                {activeSignals.reduce((total, item) => total + signalCount(signals, item.key), 0)}
+                {activeSignals.reduce((total, item) => total + signalCount(signals, item.key), 0)}{signals?.partial?'+':''}
               </span>
             )}
             {(biz.setup_status === 'draft' || biz.restaurant_status === 'draft') && (
@@ -177,8 +173,8 @@ function BusinessCard({ biz, currency, signals, t }) {
           <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
             <AlertCircle size={11} /> {t('dashboards.businessOwner.readiness')}
           </div>
-          <div className="text-sm font-semibold mt-1" style={{ color: readiness.color }}>
-            {t(`dashboards.businessOwner.${readiness.key}`)}
+          <div className="text-sm font-semibold mt-1 bo-readiness" data-tone={readiness.key==="live"?"ok":readiness.key==="draft"||readiness.key==="setupNeeded"?"pending":"muted"}>
+            {readiness.key==='unknown'?t('food.merchantHome.unknown'):t(`dashboards.businessOwner.${readiness.key}`)}
           </div>
         </div>
         <div>
@@ -196,8 +192,8 @@ function BusinessCard({ biz, currency, signals, t }) {
               : t('dashboards.businessOwner.unread')}
           </div>
           {isRestaurant ? (
-            <div className="text-sm font-semibold mt-1" style={{ color: readiness.color }}>
-              {t(`dashboards.businessOwner.${readiness.key}`)}
+            <div className="text-sm font-semibold mt-1 bo-readiness" data-tone={readiness.key==="live"?"ok":readiness.key==="draft"||readiness.key==="setupNeeded"?"pending":"muted"}>
+              {readiness.key==='unknown'?t('food.merchantHome.unknown'):t(`dashboards.businessOwner.${readiness.key}`)}
             </div>
           ) : (
             <div className="text-lg font-semibold mt-0.5">
@@ -214,7 +210,8 @@ function BusinessCard({ biz, currency, signals, t }) {
         </div>
       </div>
 
-      <div className="px-5 py-4 grid grid-cols-2 gap-2 flex-1">
+      {signals?.partial&&<p className="bo-partial" role="status">{t('attention:list.partialFailure')}</p>}
+      <div className="px-5 py-4 grid grid-cols-2 gap-2 flex-1 bo-action-grid">
         {actionLinks.map(([to, Icon, label, , signalKey]) => (
           <Link
             key={label}
@@ -222,7 +219,7 @@ function BusinessCard({ biz, currency, signals, t }) {
             className="min-h-11 rounded-lg border px-3 py-2 text-xs font-semibold inline-flex items-center gap-2 transition hover:bg-orange-500/5"
             style={{ borderColor: 'var(--color-border)' }}
           >
-            <Icon size={14} style={{ color: accent }} />
+            <Icon size={16} className="bo-category-icon" />
             <span className="flex-1">{label}</span>
             {signalKey && signalCount(signals, signalKey) > 0 && (
               <span
@@ -246,8 +243,7 @@ function BusinessCard({ biz, currency, signals, t }) {
         {actionLinks.length > 0 ? (
           <Link
             to={workspaceHref}
-            className="text-xs font-semibold inline-flex items-center gap-1 hover:text-fg-orange-muted transition"
-            style={{ color: accent }}
+            className="text-xs font-semibold inline-flex items-center gap-1 hover:text-fg-orange-muted transition bo-workspace-action"
           >
             {isRestaurant
               ? t('dashboards.businessOwner.manageRestaurant')
@@ -275,11 +271,17 @@ function BusinessCard({ biz, currency, signals, t }) {
   );
 }
 
-export default function BusinessOwnerDashboard() {
+export default function BusinessOwnerDashboard(){
+  const auth=useAuth();
+  return <BusinessPortfolio key={JSON.stringify([auth?.user?.id??null,currentAuthEpoch()])} authPending={Boolean(auth&&(auth.loading||!auth.user))}/>;
+}
+function BusinessPortfolio({authPending}) {
   const { t } = useTranslation();
 
   const [businesses, setBusinesses] = useState([]);
   const [loaded, setLoaded] = useState(false);
+  const [listError,setListError]=useState(false);
+  const [reload,setReload]=useState(0);
   const [workspaceSignals, setWorkspaceSignals] = useState({});
   const [attentionSummary, setAttentionSummary] = useState(null);
   const [attentionStatus, setAttentionStatus] = useState('idle');
@@ -298,9 +300,10 @@ export default function BusinessOwnerDashboard() {
     try {
       const data = await getAttention({ limit: 1 }, controller.signal);
       if (controller.signal.aborted) return;
+      const total=knownCount(data?.totals?.total),affectedBusinesses=knownCount(data?.totals?.affectedBusinesses);
+      if(total===null||affectedBusinesses===null)throw new Error('Invalid attention totals');
       setAttentionSummary({
-        total: Number(data?.totals?.total || 0),
-        affectedBusinesses: Number(data?.totals?.affectedBusinesses || 0),
+        total, affectedBusinesses,
         partial: Array.isArray(data?.partialFailures) && data.partialFailures.length > 0,
       });
       setAttentionStatus('ready');
@@ -312,6 +315,7 @@ export default function BusinessOwnerDashboard() {
   };
 
   useEffect(() => {
+    if(authPending)return;
     refreshAttention();
     const interval = setInterval(() => {
       if (!document.hidden) refreshAttention();
@@ -327,15 +331,17 @@ export default function BusinessOwnerDashboard() {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
     };
-  }, []);
+  }, [authPending]);
 
   // 1. Load the unified business list (cheap — one round-trip).
   useEffect(() => {
-    let cancelled = false;
+    let cancelled = false;setLoaded(false);setListError(false);setBusinesses([]);
+    if(authPending)return;
     getMyBusinesses()
       .then((data) => {
         if (cancelled) return;
-        const items = Array.isArray(data?.items) ? data.items : [];
+        if(!Array.isArray(data?.items))throw new Error("Invalid business list");
+        const items=data.items;
         // Include active memberships and owned draft/in-progress workspaces (Hub keeps drafts).
         setBusinesses(items.filter((b) => (
           b.status === 'active'
@@ -346,11 +352,11 @@ export default function BusinessOwnerDashboard() {
       })
       .catch(() => {
         if (cancelled) return;
-        setBusinesses([]);
+        setBusinesses([]);setListError(true);
         setLoaded(true);
       });
     return () => { cancelled = true; };
-  }, []);
+  }, [authPending,reload]);
 
   // 2. Lazy-enrich each business with its analytics snapshot. Fail silent
   //    per business so one bad workspace doesn't poison the portfolio view.
@@ -399,7 +405,7 @@ export default function BusinessOwnerDashboard() {
       const entries = await Promise.all(businesses.map(async (biz) => {
         const id = getBusinessId(biz);
         const kind = getBusinessKind(biz);
-        const empty = { messages: 0, orders: 0, queue: 0, schedule: 0 };
+        const empty = { messages:null, orders:null, queue:null, schedule:null,partial:true };
         try {
           if (kind === 'restaurant' && biz.restaurant_id) {
             const [ordersResult, queueResult, messagesResult] = await Promise.allSettled([
@@ -407,35 +413,21 @@ export default function BusinessOwnerDashboard() {
               api.get(`/food/restaurants/${biz.restaurant_id}/queue-board`),
               api.get(`/businesses/${id}/messages`, { params: { limit: 100, offset: 0 } }),
             ]);
-            const summary = ordersResult.status === 'fulfilled' ? ordersResult.value.data?.summary || {} : {};
-            const queue = queueResult.status === 'fulfilled' ? queueResult.value.data || {} : {};
-            const conversations = messagesResult.status === 'fulfilled'
-              ? messagesResult.value.data?.conversations || []
-              : [];
-            return [String(id), {
-              ...empty,
-              messages: conversations.reduce((total, conversation) => total + Number(conversation.unread_count || 0), 0),
-              orders: Number(summary.new_orders || 0),
-              queue: (Array.isArray(queue.preparing) ? queue.preparing.length : 0)
-                + (Array.isArray(queue.ready) ? queue.ready.length : 0),
-            }];
+            const summary=ordersResult.status==='fulfilled'?ordersResult.value.data?.summary:null;
+            const queue=queueResult.status==='fulfilled'?queueResult.value.data:null;
+            const messages=messagesResult.status==='fulfilled'?messageCount(messagesResult.value.data):null;
+            const orders=knownCount(summary?.new_orders);
+            const queueCount=Array.isArray(queue?.preparing)&&Array.isArray(queue?.ready)?queue.preparing.length+queue.ready.length:null;
+            return [String(id), {...empty,messages,orders,queue:queueCount,partial:[messages,orders,queueCount].some(v=>v===null)}];
           }
 
           const [messagesResult, appointmentsResult] = await Promise.allSettled([
             api.get(`/businesses/${id}/messages`, { params: { limit: 100, offset: 0 } }),
             api.get(`/businesses/${id}/appointments`, { params: { status: 'pending', limit: 1, offset: 0 } }),
           ]);
-          const conversations = messagesResult.status === 'fulfilled'
-            ? messagesResult.value.data?.conversations || []
-            : [];
-          const pendingAppointments = appointmentsResult.status === 'fulfilled'
-            ? Number(appointmentsResult.value.data?.total || 0)
-            : 0;
-          return [String(id), {
-            ...empty,
-            messages: conversations.reduce((total, conversation) => total + Number(conversation.unread_count || 0), 0),
-            schedule: pendingAppointments,
-          }];
+          const messages=messagesResult.status==='fulfilled'?messageCount(messagesResult.value.data):null;
+          const schedule=appointmentsResult.status==='fulfilled'?knownCount(appointmentsResult.value.data?.total):null;
+          return [String(id),{...empty,messages,schedule,partial:messages===null||schedule===null}];
         } catch {
           return [String(id), empty];
         }
@@ -452,9 +444,9 @@ export default function BusinessOwnerDashboard() {
     return { restaurants, services, count: businesses.length };
   }, [businesses]);
 
-  if (!loaded) {
+  if (!loaded||authPending) {
     return (
-      <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg, #030712)' }}>
+      <div className="business-owner-experience min-h-screen flex flex-col" style={{ background: 'var(--color-bg, #030712)' }}>
         <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8">
           <SkeletonList count={6} />
         </main>
@@ -463,10 +455,12 @@ export default function BusinessOwnerDashboard() {
     );
   }
 
+  if(listError)return <div className="business-owner-experience min-h-screen flex flex-col"><main className="bo-state" role="alert"><TenantIdentity workspaceLabel={t("dashboards.businessOwner.title")} size="lg"/><p>{t("businessHub.toastLoadBizFail")}</p><button type="button" className="bo-primary" onClick={()=>setReload(n=>n+1)} data-track="ui.5b334e1ca4.2">{t("businessHub.tryAgain")}</button></main><PoweredByOxSteed/></div>;
+
   // Empty state — owner hasn't created their first business yet.
   if (businesses.length === 0) {
     return (
-      <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg, #030712)', color: 'var(--color-text, #f3f4f6)' }}>
+      <div className="business-owner-experience min-h-screen flex flex-col" style={{ background: 'var(--color-bg, #030712)', color: 'var(--color-text, #f3f4f6)' }}>
         <main className="flex-1 max-w-3xl w-full mx-auto px-4 py-16 flex flex-col gap-6 text-center">
           <TenantIdentity
             workspaceLabel={t('dashboards.businessOwner.emptyTitle')}
@@ -501,7 +495,7 @@ export default function BusinessOwnerDashboard() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg, #030712)', color: 'var(--color-text, #f3f4f6)' }}>
+    <div className="business-owner-experience min-h-screen flex flex-col" style={{ background: 'var(--color-bg, #030712)', color: 'var(--color-text, #f3f4f6)' }}>
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8 flex flex-col gap-6">
         <section className="flex items-start justify-between gap-4 flex-wrap">
           <TenantIdentity workspaceLabel={t('dashboards.businessOwner.title')} size="lg">
@@ -554,11 +548,12 @@ export default function BusinessOwnerDashboard() {
             </div>
             <div className="text-2xl font-bold mt-1">
               {attentionStatus === 'ready'
-                ? attentionSummary.total
+                ? `${attentionSummary.total}${attentionSummary.partial?'+':''}`
                 : attentionStatus === 'loading' || attentionStatus === 'idle'
                   ? '…'
                   : '—'}
             </div>
+            {attentionStatus==='ready'&&attentionSummary.partial&&<p className="bo-partial">{t('attention:list.partialFailure')}</p>}
             {attentionStatus === 'ready' && attentionSummary.affectedBusinesses > 0 && (
               <div className="text-xs mt-1" style={{ color: 'var(--color-text-muted)' }}>
                 {t('attention:list.affectedBusinesses', { count: attentionSummary.affectedBusinesses })}
@@ -573,7 +568,7 @@ export default function BusinessOwnerDashboard() {
             <BusinessCard
               key={b.business_id || b.id}
               biz={b}
-              currency={b.currency_code || 'USD'}
+              currency={/^[A-Z]{3}$/i.test(String(b.currency_code||''))?String(b.currency_code).toUpperCase():'—'}
               signals={workspaceSignals[String(getBusinessId(b))]}
               t={t}
             />

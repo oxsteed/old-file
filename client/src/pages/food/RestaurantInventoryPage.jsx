@@ -11,6 +11,8 @@ import { useCatalogDialog } from './RestaurantCatalogDialog';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import {useAuth} from '../../context/AuthContext';
+import {currentAuthEpoch} from '../../api/authSessionEpoch';
 import toast from 'react-hot-toast';
 import { Package, FileText, AlertTriangle } from 'lucide-react';
 import EmptyState from '../../components/EmptyState';
@@ -1470,7 +1472,7 @@ function RestaurantInventoryPageInner() {
             accentHex={restaurant?.brand_accent_hex}
           />
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            <Link className="fd-btn-secondary fd-btn-sm" to="/restaurants/merchant">{t('food.common.back')}</Link>
+            <Link className="fd-btn-secondary fd-btn-sm" to={restaurant?.business_id?"/restaurants/merchant?business="+encodeURIComponent(restaurant.business_id):"/restaurants/merchant"}>{t('food.common.back')}</Link>
           </div>
           {identityError && !restaurantName && (
             <SectionLoadError compact onRetry={loadIdentity} />
@@ -2158,5 +2160,6 @@ function RestaurantInventoryPageInner() {
 
 export default function RestaurantInventoryPage() {
   const { restaurantId } = useParams();
-  return <RestaurantInventoryPageInner key={restaurantId} />;
+  const {user}=useAuth();
+  return <RestaurantInventoryPageInner key={JSON.stringify([user?.id,currentAuthEpoch(),restaurantId])} />;
 }

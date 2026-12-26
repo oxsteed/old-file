@@ -853,3 +853,15 @@
 .food-experience--operator .mh-channel-summary-item { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 7px; padding: 10px 14px; background: var(--mh-surface); border: 1px solid var(--mh-line); border-radius: 10px; min-width: 0; font-size: 13px; }
 .food-experience--operator .mh-channel-summary-item strong { min-width: 0; overflow-wrap: anywhere; color: var(--mh-ink); }
 @media(max-width: 640px) { .food-experience--operator .mh-channel-summary { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; } .food-experience--operator .mh-channel-summary-item { padding: 8px 6px; font-size: 11px; } .food-experience--operator .mh-channel-summary-item .mh-badge { font-size: 10px; padding: 3px 5px; } }
+/* Numeric minor-unit truth: keep visible currency digits together at common
+   desktop widths, with responsive type and safe wrapping for very long values. */
+.food-experience--operator .mh-kpi strong {
+  font-size:clamp(1.05rem,1.9vw,1.5rem);
+  font-variant-numeric:tabular-nums;
+  line-height:1.24;
+  overflow-wrap:break-word;
+  word-break:normal;
+}
+@media(max-width:480px){
+ .food-experience--operator .mh-kpi strong{font-size:1.05rem}
+}

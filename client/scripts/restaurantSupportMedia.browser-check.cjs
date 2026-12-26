@@ -42,6 +42,7 @@ const mocks = {
   'react-i18next': `export const useTranslation = () => ({
     t: window.t, i18n: { resolvedLanguage: 'en' },
   });`,
+  '../context/AuthContext': `export const useAuth=()=>({user:{id:'synthetic-owner'},loading:false});`,
   '../api/axios': `export default {
     get: async (url) => {
       if (url === '/restaurants/3/support/cases') {
@@ -73,6 +74,7 @@ const mocks = {
 
 const sampleCase = {
   id: 5,
+  restaurant_id:3, currency_code:"USD",
   public_case_number: 'CASE-5',
   title: 'Missing side',
   status: 'awaiting_restaurant',

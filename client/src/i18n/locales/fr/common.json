@@ -5995,6 +5995,11 @@
           "replayed": "Enregistrée",
           "voided": "Annulée"
         }
+      },
+      "brandHq": {
+        "priceOverrideMinorUnits": "Prix personnalisé (unités mineures)",
+        "priceOverrideMinorHint": "Entier facultatif dans la devise enregistrée de chaque article source (par ex., 1999 cents correspondent à 19,99 USD). Aucune conversion de devise n’est appliquée.",
+        "priceOverrideInvalid": "Saisissez un nombre entier non négatif d’unités mineures."
       }
     }
   },
@@ -6368,7 +6373,10 @@
       "suspendedNotice": "Ce restaurant est suspendu. Les commandes sont désactivées jusqu'à sa réactivation.",
       "posShiftCloseError": "Impossible de clôturer le service de caisse.",
       "csvFailedSummary": "{{count}} lignes en échec : {{rows}}",
-      "csvImportedPartial": "{{count}} articles importés et publiés.{{failed}}{{skipped}}{{truncated}}"
+      "csvImportedPartial": "{{count}} articles importés et publiés.{{failed}}{{skipped}}{{truncated}}",
+      "locationAccessEmpty": "Aucun membre de l’équipe ni magasin à attribuer.",
+      "locationAccessMixedRoles": "Plusieurs rôles de magasin sont présents ; choisissez un rôle pour les remplacer.",
+      "locationWorkspaceEmpty": "Aucun emplacement pour le moment. Ajoutez un magasin pour commencer."
     },
     "creditCenter": {
       "recentFallback": "Récemment",
@@ -8824,6 +8832,117 @@
   },
   "adminFranchiseMetricScope": "Les nombres par statut concernent les dossiers de cette page. Le total inclut tous les résultats correspondant aux filtres appliqués.",
   "adminFranchiseMatchingLeadsHint": "Tous les prospects correspondant aux filtres appliqués.",
+  "bizG56": {
+    "ops": {
+      "priceCurrencyInvalid": "Saisissez un montant valide selon la précision de la devise de l’article."
+    }
+  },
+  "restaurantSupport": {
+    "createIntro": "Choisissez la commande ou le restaurant, expliquez ce qui s’est passé et suivez votre dossier ici.",
+    "subject": "Pour quoi avez-vous besoin d’aide ?",
+    "subject_order": "Une commande de repas",
+    "subject_restaurant": "Un restaurant (sans commande)",
+    "recentOrders": "Commandes de repas récentes",
+    "recentRestaurants": "Restaurants de vos commandes récentes",
+    "chooseOrder": "Choisir une commande",
+    "chooseRestaurant": "Choisir un restaurant",
+    "ordersLoading": "Chargement de vos commandes récentes…",
+    "ordersFailed": "Impossible de charger les commandes récentes.",
+    "orderChecking": "Vérification de la commande liée…",
+    "linkUnavailable": "La commande liée n’a pas pu être vérifiée pour ce restaurant. Sélectionnez-la parmi vos commandes ou saisissez sa référence séparément.",
+    "noRecentOrders": "Aucune commande récente disponible. Vous pouvez saisir une référence.",
+    "orderOption": "{{restaurant}} · Commande n° {{order}} · {{date}}",
+    "restaurantReference": "Restaurant n° {{id}}",
+    "enterReference": "Saisir une référence",
+    "backToRecent": "Choisir parmi les commandes récentes",
+    "manualOrderHelp": "Saisissez le numéro de commande figurant sur votre reçu. Nous vérifions votre commande et retrouvons le restaurant lors de l’envoi.",
+    "manualRestaurantHelp": "Saisissez la référence du restaurant si vous l’avez. Aucun numéro de commande n’est requis.",
+    "selectRequired": "Choisissez une commande ou un restaurant valide et décrivez le problème.",
+    "emptyHelp": "Vos dossiers d’assistance ouverts et précédents apparaîtront ici.",
+    "viewCase": "Voir le dossier",
+    "unknown": "Indisponible",
+    "offeredResolution": "Solution proposée : {{resolution}}",
+    "labels": {
+      "issue": {
+        "missing_item": "Article manquant",
+        "wrong_item": "Mauvais article",
+        "food_quality": "Qualité du repas",
+        "late_order": "Commande en retard",
+        "payment_problem": "Problème de paiement",
+        "restaurant_closed": "Restaurant fermé",
+        "delivery_issue": "Problème de livraison",
+        "other": "Autre"
+      },
+      "resolution": {
+        "refund": "Remboursement",
+        "partial_refund": "Remboursement partiel",
+        "store_credit": "Avoir en magasin",
+        "replacement_item": "Article de remplacement",
+        "remake_order": "Refaire la commande",
+        "discount_code": "Code de réduction",
+        "apology_only": "Excuses",
+        "no_action": "Aucune action",
+        "escalate_to_oxsteed": "Transmettre à OxSteed"
+      },
+      "status": {
+        "new": "Nouveau",
+        "awaiting_restaurant": "En attente du restaurant",
+        "awaiting_customer": "En attente de votre réponse",
+        "awaiting_oxsteed": "En attente d’OxSteed",
+        "awaiting_runner": "En attente du livreur",
+        "investigating": "En cours d’enquête",
+        "resolution_offered": "Solution proposée",
+        "resolved": "Résolu",
+        "closed": "Fermé",
+        "reopened": "Rouvert",
+        "escalated": "Transmis",
+        "canceled": "Annulé"
+      },
+      "priority": {
+        "low": "Faible",
+        "normal": "Normale",
+        "high": "Élevée",
+        "urgent": "Urgente"
+      },
+      "sender": {
+        "customer": "Client",
+        "restaurant": "Restaurant",
+        "oxsteed": "OxSteed",
+        "runner": "Livreur",
+        "system": "Système",
+        "admin": "Administrateur"
+      },
+      "attachment": {
+        "proof": "Justificatif",
+        "receipt": "Reçu",
+        "photo": "Photo",
+        "other": "Autre"
+      },
+      "event": {
+        "case_created": "Dossier ouvert",
+        "message_added": "Message ajouté",
+        "internal_note_added": "Note ajoutée",
+        "attachment_added": "Pièce jointe ajoutée",
+        "case_reopened": "Dossier rouvert",
+        "resolution_accepted": "Solution acceptée",
+        "restaurant_responded": "Réponse du restaurant",
+        "case_assigned": "Dossier attribué",
+        "resolution_offered": "Solution proposée",
+        "case_resolved": "Dossier résolu",
+        "escalated": "Transmis",
+        "oxsteed_replied": "Réponse d’OxSteed",
+        "deescalated": "Transmission annulée",
+        "refund_approved": "Remboursement approuvé"
+      }
+    },
+    "previousPage": "Précédent",
+    "nextPage": "Suivant",
+    "caseSummary": "Résumé du dossier",
+    "chooseFile": "Choisir un fichier",
+    "amountPlaceholder": "Montant en unités mineures (facultatif)",
+    "amountMinorInvalid": "Saisissez un nombre entier non négatif d’unités mineures dans la devise enregistrée.",
+    "noRestaurants": "Aucun restaurant accessible."
+  },
   "foodAcceptance": {
     "quoteUnavailable": "Impossible de vérifier le total. Modifiez votre commande ou réessayez.",
     "modifierRange": "Choisissez de {{min}} à {{max}}",

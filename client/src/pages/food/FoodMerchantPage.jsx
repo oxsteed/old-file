@@ -7,6 +7,8 @@ import toast from 'react-hot-toast';
 import { Home, Receipt, UtensilsCrossed, Wallet, Settings, ClipboardList, ShoppingBag, Clock, ChefHat, Palette, UserCheck, MapPin, Tag, ClipboardCheck, Package, BookOpen, GraduationCap, ShieldCheck, BarChart3, HelpingHand, Tv, CalendarDays, CreditCard, Building2, Network, WifiOff, Monitor, Thermometer } from 'lucide-react';
 import { subscribeRestaurantDisplay } from '../../api/restaurantDisplaySocket';
 import api from '../../api/axios';
+import {useAuth} from '../../context/AuthContext';
+import {currentAuthEpoch,isCurrentAuthEpoch} from '../../api/authSessionEpoch';
 import RestaurantOfflineCardQueue from './RestaurantOfflineCardQueue';
 import {
   listMyFoodRestaurants,
@@ -51,6 +53,7 @@ import MerchantHomeV2 from './MerchantHomeV2';
 import RestaurantOperatorShell from './RestaurantOperatorShell';
 import { localDate, storeInstant } from './restaurantOperationsContext';
 import '../../styles/FoodPages.css';
+import '../../styles/BusinessOperatorAcceptance.css';
 
 const NEXT_STATUS = {
   received: 'preparing',
@@ -2239,6 +2242,10 @@ function hasRestaurantPermission(restaurant, requested) {
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 export default function FoodMerchantPage() {
+  const auth=useAuth();
+  return <MerchantWorkspace key={JSON.stringify([auth?.user?.id??null,currentAuthEpoch()])} authPending={Boolean(auth&&(auth.loading||!auth.user))}/>;
+}
+function MerchantWorkspace({authPending}) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -2248,6 +2255,9 @@ export default function FoodMerchantPage() {
   const [restaurants, setRestaurants] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [loadedScope,setLoadedScope]=useState(null);
+  const listGeneration=useRef(0);
+  const epoch=currentAuthEpoch();
   const [selectedId, setSelectedId] = useState(null);
   const [tab, setTab] = useState('home');
   const [setupKey, setSetupKey] = useState(0);
@@ -2264,22 +2274,29 @@ export default function FoodMerchantPage() {
     }
   }, [requestedTab]);
 
+  const scope=requestedBusinessId||'';
   const load = useCallback(() => {
+    const request=++listGeneration.current;
+    setLoading(true);setLoadError(false);
+    if(authPending)return;
     listMyFoodRestaurants()
       .then((rows) => {
-        setRestaurants(rows);
-        setLoadError(false);
+        if(request!==listGeneration.current||!isCurrentAuthEpoch(epoch))return;
+        if(!Array.isArray(rows))throw new Error('Invalid restaurant list');
+        setRestaurants(rows);setLoadError(false);
         const requested = requestedBusinessId
           ? rows.find((restaurant) => String(restaurant.business_id || restaurant.businessId) === String(requestedBusinessId))
           : null;
-        setSelectedId((prev) => requested?.id || prev || rows[0]?.id || null);
+        setSelectedId(prev=>requestedBusinessId ? requested?.id??null : rows.find(r=>String(r.id)===String(prev))?.id??rows[0]?.id??null);
       })
-      .catch(() => { setLoadError(true); })
-      .finally(() => setLoading(false));
-  }, [requestedBusinessId]);
-  useEffect(() => { load(); }, [load]);
+      .catch(() => {if(request===listGeneration.current&&isCurrentAuthEpoch(epoch)){setRestaurants([]);setSelectedId(null);setLoadError(true);}})
+      .finally(() => {if(request===listGeneration.current&&isCurrentAuthEpoch(epoch)){setLoadedScope(scope);setLoading(false);}});
+  }, [requestedBusinessId,scope,epoch,authPending]);
+  useEffect(() => { load();return()=>{listGeneration.current++;}; }, [load]);
 
-  const selected = restaurants.find((r) => r.id === selectedId) || restaurants[0] || null;
+  const currentList=loadedScope===scope&&!loading&&!loadError&&!authPending;
+  const selected = currentList ? restaurants.find((r)=>String(r.id)===String(selectedId)) || null : null;
+  const requestedUnavailable=currentList&&!!requestedBusinessId&&!selected;
   const canManageRestaurant = hasRestaurantPermission(selected, ['restaurant.manage', 'settings.manage']);
   const canManageCredit = hasRestaurantPermission(selected, ['credit.manage']);
   const canViewSettings = hasRestaurantPermission(selected, ['settings.view', 'settings.manage', 'restaurant.manage']);
@@ -2306,6 +2323,8 @@ export default function FoodMerchantPage() {
     return tabs;
   }, [canManageCredit, canManageDisplays, canManagePayouts, canManageRestaurant, canReadPayouts, canViewSettings, selected]);
 
+  const requestedTabKey=requestedTab==='store'?'settings':requestedTab;
+  const effectiveTab=availableTabs.includes(requestedTabKey)?requestedTabKey:availableTabs.includes(tab)?tab:availableTabs[0]||null;
   const goToTab = useCallback((nextTab, params) => {
     if (!availableTabs.includes(nextTab)) return;
     setTab(nextTab);
@@ -2359,10 +2378,10 @@ export default function FoodMerchantPage() {
     setSetupKey((k) => k + 1);
   }, [load]);
 
-  if (loading) {
+  if (loading||loadedScope!==scope||authPending) {
     return (
       <PageShell>
-        <div className="fd-empty fd-merchant-loading">
+        <div className="fd-empty fd-merchant-loading" role="status" aria-label={t('businessHub.loadingBusinesses')}>
           <span className="fd-merchant-loading-dot" />
           <span className="fd-merchant-loading-dot" />
           <span className="fd-merchant-loading-dot" />
@@ -2373,8 +2392,9 @@ export default function FoodMerchantPage() {
 
   const hasDashboard = restaurants.length > 0 && selected;
 
-  const onboarding = showOnboarding && (
+  const onboarding = showOnboarding && !loadError && !requestedUnavailable && (
     <RestaurantSetupGuide
+      key={String(selected?.id??"new")}
       t={t}
       restaurants={restaurants}
       selected={setupForNew ? null : selected}
@@ -2409,7 +2429,7 @@ export default function FoodMerchantPage() {
           </div>
         </div>
         <div className="fd-merchant-body food-experience food-experience--operator">
-          {loadError ? (
+          {requestedUnavailable ? <section className="fd-section" role="alert"><h2>{t("businessHub.workspaceUnavailableTitle")}</h2><p>{t("businessHub.workspaceUnavailableBody")}</p><div className="fd-merchant-recovery"><button type="button" className="fd-btn" onClick={load} data-track="ui.17b0c32a57.72">{t("food.common.retry")}</button><Link className="fd-btn fd-btn-secondary" to="/business-hub">{t("businessHub.openBusinessHub")}</Link></div></section> : loadError ? (
             <div className="fd-section" role="alert">
               <div className="fd-order-feed-error" style={{ marginBottom: '1rem' }}>
                 {t('food.merchant.restaurantListError')}
@@ -2438,13 +2458,13 @@ export default function FoodMerchantPage() {
       <RestaurantOperatorShell
         restaurant={selected}
         tabs={shellTabs}
-        activeTab={tab}
+        activeTab={effectiveTab}
         onTabChange={goToTab}
         scopeControl={(
           <>
             <select
-              value={selectedId || ''}
-              onChange={(e) => setSelectedId(Number(e.target.value))}
+              value={String(selected.id)}
+              onChange={(e) => {const target=restaurants.find(r=>String(r.id)===e.target.value);if(!target)return;setShowOnboarding(false);setSelectedId(target.id);const next=new URLSearchParams(searchParams);const business=target.business_id||target.businessId;if(business)next.set('business',String(business));else next.delete('business');next.delete('setup');next.delete('ops');setSearchParams(next,{replace:true});}}
               aria-label={t('food.merchant.selectRestaurant')}
             >
               {restaurants.map((r) => (
@@ -2484,10 +2504,11 @@ export default function FoodMerchantPage() {
       >
         <div
           role="tabpanel"
-          id={`merchant-panel-${tab}`}
-          aria-labelledby={`merchant-tab-${tab}`}
+          key={String(selected.id)}
+          id={`merchant-panel-${effectiveTab}`}
+          aria-labelledby={`merchant-tab-${effectiveTab}`}
         >
-          {tab === 'home' && (
+          {effectiveTab === 'home' && (
             <MerchantHomeV2
               key={selected.id}
               t={t}
@@ -2501,21 +2522,21 @@ export default function FoodMerchantPage() {
               } : null}
             />
           )}
-          {tab === 'myshift' && (
+          {effectiveTab === 'myshift' && (
             <RestaurantMyShiftPanel
               restaurant={selected}
               canManageRestaurant={canManageRestaurant}
             />
           )}
-          {tab === 'orders' && <OrdersTab t={t} restaurant={selected} />}
-          {tab === 'menu' && <RestaurantMenuManager t={t} restaurant={selected} />}
-          {tab === 'payouts' && (
+          {effectiveTab === 'orders' && <OrdersTab t={t} restaurant={selected} />}
+          {effectiveTab === 'menu' && <RestaurantMenuManager t={t} restaurant={selected} />}
+          {effectiveTab === 'payouts' && (
             <>
               <RestaurantFinanceWorkspace key={selected.id} restaurant={selected} canManagePayouts={canManagePayouts} canReadPayouts={canReadPayouts} canManageCredit={canManageCredit} />
               {canManageRestaurant && <RestaurantOfflineCardQueue key={`offline-${selected.id}`} restaurant={selected} />}
             </>
           )}
-          {tab === 'settings' && canViewSettings && (
+          {effectiveTab === 'settings' && canViewSettings && (
             <SettingsTab
               t={t}
               i18n={i18n}
@@ -2526,12 +2547,12 @@ export default function FoodMerchantPage() {
               onSetupChanged={() => setSetupKey((k) => k + 1)}
             />
           )}
-          {tab === 'schedule' && canManageRestaurant && selected.business_id && (
+          {effectiveTab === 'schedule' && canManageRestaurant && selected.business_id && (
             <div className="fd-section">
               <StaffScheduler businessId={selected.business_id} isManager={canManageRestaurant} restaurantExperience />
             </div>
           )}
-          {tab === 'operations' && (
+          {effectiveTab === 'operations' && (
             <OperationsView
               key={selected.id}
               t={t}
@@ -2539,7 +2560,7 @@ export default function FoodMerchantPage() {
               canManageRestaurant={canManageRestaurant}
             />
           )}
-          {tab === 'displays' && (
+          {effectiveTab === 'displays' && (
             <DisplayFleetPanel t={t} restaurant={selected} />
           )}
         </div>

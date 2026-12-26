@@ -34201,7 +34201,10 @@
       "pickupOverridePrompt": "Manager override: why is this pickup completing without the code?",
       "refundHintCurrency": "Order total: {{total}}. Leave the amount blank to refund the full remaining amount.",
       "refundAmountInvalid": "Enter a valid refund amount greater than zero, using the currency's decimal places.",
-      "refundExceedsTotal": "The refund amount is more than the order total. Enter a smaller amount."
+      "refundExceedsTotal": "The refund amount is more than the order total. Enter a smaller amount.",
+      "locationAccessEmpty": "No team members or stores are available to assign.",
+      "locationAccessMixedRoles": "Mixed store roles; choose a role to replace them.",
+      "locationWorkspaceEmpty": "No locations yet. Add a store to get started."
     },
     "onboarding": {
       "eyebrow": "Opening Night",
@@ -37156,7 +37159,10 @@
             "removeError": "Could not remove the agreement.",
             "noStores": "No stores in this brand yet."
           }
-        }
+        },
+        "priceOverrideMinorUnits": "Price override (minor units)",
+        "priceOverrideMinorHint": "Optional integer in each source item’s recorded currency (e.g. 1999 cents means $19.99 in USD). No currency conversion is applied.",
+        "priceOverrideInvalid": "Enter a nonnegative whole number of minor units."
       },
       "storeHub": {
         "title": "In-store hub",
@@ -53489,7 +53495,7 @@
     "assign": "Assign",
     "assigned": "Case assigned.",
     "offerPlaceholder": "Offer a resolution",
-    "amountPlaceholder": "Amount in cents",
+    "amountPlaceholder": "Amount in minor units (optional)",
     "offer": "Offer resolution",
     "offered": "Resolution offered.",
     "resolveNotePlaceholder": "Resolution note",
@@ -53510,7 +53516,110 @@
     "accepted": "Resolution accepted.",
     "reopen": "Reopen case",
     "reopened": "Case reopened.",
-    "confirmAccept": "Accept this resolution? This closes the case as resolved."
+    "confirmAccept": "Accept this resolution? This closes the case as resolved.",
+    "createIntro": "Choose the order or restaurant, tell us what happened, and follow your case here.",
+    "subject": "What do you need help with?",
+    "subject_order": "A food order",
+    "subject_restaurant": "A restaurant (without an order)",
+    "recentOrders": "Recent food orders",
+    "recentRestaurants": "Restaurants from your recent orders",
+    "chooseOrder": "Choose an order",
+    "chooseRestaurant": "Choose a restaurant",
+    "ordersLoading": "Loading your recent orders…",
+    "ordersFailed": "Recent orders could not be loaded.",
+    "orderChecking": "Checking the linked order…",
+    "linkUnavailable": "The linked order could not be verified for this restaurant. Choose it from your orders or enter its reference separately.",
+    "noRecentOrders": "No recent orders are available. You can enter a reference instead.",
+    "orderOption": "{{restaurant}} · Order #{{order}} · {{date}}",
+    "restaurantReference": "Restaurant #{{id}}",
+    "enterReference": "Enter a reference instead",
+    "backToRecent": "Choose from recent orders",
+    "manualOrderHelp": "Enter the order number from your receipt. We verify your order and find the restaurant when you submit.",
+    "manualRestaurantHelp": "Enter the restaurant reference if you have it. No order number is required.",
+    "selectRequired": "Choose a valid order or restaurant and describe the issue.",
+    "emptyHelp": "Your open and previous restaurant support cases will appear here.",
+    "viewCase": "View case",
+    "unknown": "Unavailable",
+    "offeredResolution": "Offered resolution: {{resolution}}",
+    "labels": {
+      "issue": {
+        "missing_item": "Missing item",
+        "wrong_item": "Wrong item",
+        "food_quality": "Food quality",
+        "late_order": "Late order",
+        "payment_problem": "Payment problem",
+        "restaurant_closed": "Restaurant closed",
+        "delivery_issue": "Delivery issue",
+        "other": "Other"
+      },
+      "resolution": {
+        "refund": "Refund",
+        "partial_refund": "Partial refund",
+        "store_credit": "Store credit",
+        "replacement_item": "Replacement item",
+        "remake_order": "Remake order",
+        "discount_code": "Discount code",
+        "apology_only": "Apology",
+        "no_action": "No action",
+        "escalate_to_oxsteed": "Escalate to OxSteed"
+      },
+      "status": {
+        "new": "New",
+        "awaiting_restaurant": "Waiting for restaurant",
+        "awaiting_customer": "Waiting for you",
+        "awaiting_oxsteed": "Waiting for OxSteed",
+        "awaiting_runner": "Waiting for delivery partner",
+        "investigating": "Under investigation",
+        "resolution_offered": "Resolution offered",
+        "resolved": "Resolved",
+        "closed": "Closed",
+        "reopened": "Reopened",
+        "escalated": "Escalated",
+        "canceled": "Canceled"
+      },
+      "priority": {
+        "low": "Low",
+        "normal": "Normal",
+        "high": "High",
+        "urgent": "Urgent"
+      },
+      "sender": {
+        "customer": "Customer",
+        "restaurant": "Restaurant",
+        "oxsteed": "OxSteed",
+        "runner": "Delivery partner",
+        "system": "System",
+        "admin": "Administrator"
+      },
+      "attachment": {
+        "proof": "Evidence",
+        "receipt": "Receipt",
+        "photo": "Photo",
+        "other": "Other"
+      },
+      "event": {
+        "case_created": "Case opened",
+        "message_added": "Message added",
+        "internal_note_added": "Note added",
+        "attachment_added": "Attachment added",
+        "case_reopened": "Case reopened",
+        "resolution_accepted": "Resolution accepted",
+        "restaurant_responded": "Restaurant replied",
+        "case_assigned": "Case assigned",
+        "resolution_offered": "Resolution offered",
+        "case_resolved": "Case resolved",
+        "escalated": "Escalated",
+        "oxsteed_replied": "OxSteed replied",
+        "deescalated": "Escalation removed",
+        "refund_approved": "Refund approved"
+      }
+    },
+    "previousPage": "Previous",
+    "nextPage": "Next",
+    "caseSummary": "Case summary",
+    "chooseFile": "Choose file",
+    "amountMinorInvalid": "Enter a nonnegative whole number of minor units in the recorded currency.",
+    "noRestaurants": "No accessible restaurants."
   },
   "seoRoute": {
     "home": {
@@ -56229,7 +56338,8 @@
       "ticketItems": "Items",
       "packProgress": "Packed",
       "batchPrintVisible": "Print visible tickets",
-      "ticketDetail": "Ticket detail"
+      "ticketDetail": "Ticket detail",
+      "priceCurrencyInvalid": "Enter a valid amount using the item's currency precision."
     },
     "shift": {
       "title": "My shift",

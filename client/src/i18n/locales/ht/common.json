@@ -5995,6 +5995,11 @@
           "replayed": "Anrejistre",
           "voided": "Anile"
         }
+      },
+      "brandHq": {
+        "priceOverrideMinorUnits": "Pri ranplasman (inite minè)",
+        "priceOverrideMinorHint": "Yon nonb antye opsyonèl nan lajan ki anrejistre pou chak atik sous (pa egzanp, 1999 santim egal 19,99 USD). Pa gen konvèsyon lajan.",
+        "priceOverrideInvalid": "Antre yon nonb antye ki pa negatif an inite minè."
       }
     }
   },
@@ -6368,7 +6373,10 @@
       "suspendedNotice": "Restoran sa a sispann. Kòmann yo dezaktive jiskaske li reaktive.",
       "posShiftCloseError": "Pa t ka fèmen chif kes la.",
       "csvFailedSummary": "{{count}} ranje echwe: {{rows}}",
-      "csvImportedPartial": "{{count}} atik enpòte epi pibliye.{{failed}}{{skipped}}{{truncated}}"
+      "csvImportedPartial": "{{count}} atik enpòte epi pibliye.{{failed}}{{skipped}}{{truncated}}",
+      "locationAccessEmpty": "Pa gen manm ekip oswa magazen pou bay aksè.",
+      "locationAccessMixedRoles": "Gen plizyè wòl magazen; chwazi yon wòl pou ranplase yo.",
+      "locationWorkspaceEmpty": "Poko gen lokal. Ajoute yon magazen pou kòmanse."
     },
     "creditCenter": {
       "recentFallback": "Dènyèman",
@@ -8824,6 +8832,117 @@
   },
   "adminFranchiseMetricScope": "Kantite pa estati yo se pou dosye ki nan paj sa a. Kantite total la gen ladan tout rezilta ki koresponn ak filtè yo aplike yo.",
   "adminFranchiseMatchingLeadsHint": "Tout kliyan potansyèl ki koresponn ak filtè yo aplike yo.",
+  "bizG56": {
+    "ops": {
+      "priceCurrencyInvalid": "Antre yon montan valab selon presizyon lajan atik la."
+    }
+  },
+  "restaurantSupport": {
+    "createIntro": "Chwazi kòmann nan oswa restoran an, eksplike sa ki pase, epi suiv dosye w la isit la.",
+    "subject": "Ki sa ou bezwen èd pou li?",
+    "subject_order": "Yon kòmann manje",
+    "subject_restaurant": "Yon restoran (san kòmann)",
+    "recentOrders": "Kòmann manje resan",
+    "recentRestaurants": "Restoran nan kòmann resan ou yo",
+    "chooseOrder": "Chwazi yon kòmann",
+    "chooseRestaurant": "Chwazi yon restoran",
+    "ordersLoading": "N ap chaje kòmann resan ou yo…",
+    "ordersFailed": "Nou pa t kapab chaje kòmann resan yo.",
+    "orderChecking": "N ap verifye kòmann ki lye a…",
+    "linkUnavailable": "Nou pa t kapab verifye kòmann ki lye a pou restoran sa a. Chwazi li nan kòmann ou yo oswa antre referans li apa.",
+    "noRecentOrders": "Pa gen kòmann resan ki disponib. Ou ka antre yon referans.",
+    "orderOption": "{{restaurant}} · Kòmann #{{order}} · {{date}}",
+    "restaurantReference": "Restoran #{{id}}",
+    "enterReference": "Antre yon referans pito",
+    "backToRecent": "Chwazi nan kòmann resan yo",
+    "manualOrderHelp": "Antre nimewo kòmann ki sou resi w la. N ap verifye kòmann nan epi jwenn restoran an lè ou voye li.",
+    "manualRestaurantHelp": "Antre referans restoran an si ou genyen li. Ou pa bezwen nimewo kòmann.",
+    "selectRequired": "Chwazi yon kòmann oswa restoran ki valab epi dekri pwoblèm nan.",
+    "emptyHelp": "Dosye asistans restoran ou yo, sa ki ouvè ak sa ki pase, ap parèt isit la.",
+    "viewCase": "Gade dosye a",
+    "unknown": "Pa disponib",
+    "offeredResolution": "Solisyon yo ofri: {{resolution}}",
+    "labels": {
+      "issue": {
+        "missing_item": "Atik ki manke",
+        "wrong_item": "Move atik",
+        "food_quality": "Kalite manje",
+        "late_order": "Kòmann anreta",
+        "payment_problem": "Pwoblèm peman",
+        "restaurant_closed": "Restoran fèmen",
+        "delivery_issue": "Pwoblèm livrezon",
+        "other": "Lòt"
+      },
+      "resolution": {
+        "refund": "Ranbousman",
+        "partial_refund": "Ranbousman pasyèl",
+        "store_credit": "Kredi nan restoran",
+        "replacement_item": "Atik ranplasman",
+        "remake_order": "Refè kòmann nan",
+        "discount_code": "Kòd rabè",
+        "apology_only": "Eskiz",
+        "no_action": "Pa gen aksyon",
+        "escalate_to_oxsteed": "Transmèt bay OxSteed"
+      },
+      "status": {
+        "new": "Nouvo",
+        "awaiting_restaurant": "Ap tann restoran an",
+        "awaiting_customer": "Ap tann ou",
+        "awaiting_oxsteed": "Ap tann OxSteed",
+        "awaiting_runner": "Ap tann livrezonè a",
+        "investigating": "Anba ankèt",
+        "resolution_offered": "Solisyon ofri",
+        "resolved": "Rezoud",
+        "closed": "Fèmen",
+        "reopened": "Louvri ankò",
+        "escalated": "Transmèt",
+        "canceled": "Anile"
+      },
+      "priority": {
+        "low": "Ba",
+        "normal": "Nòmal",
+        "high": "Wo",
+        "urgent": "Ijan"
+      },
+      "sender": {
+        "customer": "Kliyan",
+        "restaurant": "Restoran",
+        "oxsteed": "OxSteed",
+        "runner": "Livrezonè",
+        "system": "Sistèm",
+        "admin": "Administratè"
+      },
+      "attachment": {
+        "proof": "Prèv",
+        "receipt": "Resi",
+        "photo": "Foto",
+        "other": "Lòt"
+      },
+      "event": {
+        "case_created": "Dosye louvri",
+        "message_added": "Mesaj ajoute",
+        "internal_note_added": "Nòt ajoute",
+        "attachment_added": "Fichye ajoute",
+        "case_reopened": "Dosye louvri ankò",
+        "resolution_accepted": "Solisyon aksepte",
+        "restaurant_responded": "Restoran an reponn",
+        "case_assigned": "Dosye asiyen",
+        "resolution_offered": "Solisyon ofri",
+        "case_resolved": "Dosye rezoud",
+        "escalated": "Transmèt",
+        "oxsteed_replied": "OxSteed reponn",
+        "deescalated": "Transmisyon anile",
+        "refund_approved": "Ranbousman apwouve"
+      }
+    },
+    "previousPage": "Anvan",
+    "nextPage": "Pwochen",
+    "caseSummary": "Rezime dosye a",
+    "chooseFile": "Chwazi fichye",
+    "amountPlaceholder": "Montan an inite minè (opsyonèl)",
+    "amountMinorInvalid": "Antre yon kantite antye ki pa negatif an inite minè nan lajan ki anrejistre a.",
+    "noRestaurants": "Pa gen restoran aksesib."
+  },
   "foodAcceptance": {
     "quoteUnavailable": "Nou pa t kapab verifye total ou. Modifye kòmann nan oswa eseye ankò.",
     "modifierRange": "Chwazi {{min}}–{{max}}",

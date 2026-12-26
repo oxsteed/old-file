@@ -9,6 +9,8 @@ import LanguageSelector from '../components/LanguageSelector';
 import ThemeToggle from '../components/ThemeToggle';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
+import {currentAuthEpoch,isCurrentAuthEpoch} from '../api/authSessionEpoch';
+import '../styles/BusinessOperatorAcceptance.css';
 import { ACCESS_CHANGED_EVENT } from '../hooks/useAccessProjection';
 import { useCapabilities } from '../hooks/useCapabilities';
 const ROLE_LABEL_KEYS = {
@@ -377,6 +379,7 @@ export default function BusinessHubPage() {
   const { user } = useAuth();
   const { t } = useTranslation();
   const { businessId: workspaceBusinessId } = useParams();
+  const [workspaceQuery]=useSearchParams();
   const projection = useAccessProjection(user);
 
   // WP-104: the hub opens from the access projection only. While the
@@ -384,6 +387,8 @@ export default function BusinessHubPage() {
   // the projection is on by default and cached, so this is a first-load
   // flash, not a steady state.
   if (!hasBusinessHubAccess(projection)) {
+    if(!projection||['loading','refreshing'].includes(projection.status))return <PageShell hideNav hideFooter><div className="bh-page"><p className="bh-loading" role="status">{t('businessHub.loadingBusinesses')}</p></div></PageShell>;
+    if(projection.status==='temporary_failure')return <PageShell hideNav hideFooter><div className="bh-page"><div role="alert" className="bh-empty"><p>{t('businessHub.toastLoadBizFail')}</p><button className="bh-btn" onClick={()=>window.dispatchEvent(new Event(ACCESS_CHANGED_EVENT))} data-track="ui.83b215c0c9.124">{t('businessHub.tryAgain')}</button></div></div></PageShell>;
     return (
       <PageShell hideNav hideFooter>
         <PageMeta title={t('businessHub.metaTitle')} description={t('businessHub.metaDesc')} />
@@ -397,7 +402,7 @@ export default function BusinessHubPage() {
     );
   }
 
-  return <BusinessHubInner key={JSON.stringify([user.id, workspaceBusinessId || ''])} />;
+  return <BusinessHubInner key={JSON.stringify([user.id,currentAuthEpoch(),workspaceBusinessId||workspaceQuery.get('biz')||''])} />;
 }
 
 function BusinessHubInner() {
@@ -421,24 +426,24 @@ function BusinessHubInner() {
   // /business/:businessId/workspace or /business/:businessId/workspace/:tab
   const routeParams = useParams();
   const location = useLocation();
-  const createdFromNav = useMemo(
-    () => tagOwnedBusiness(location.state?.createdBusiness),
-    [location.state?.createdBusiness],
-  );
+  const createdFromNav = useMemo(()=>{const row=location.state?.createdBusiness;return row?.user_id!=null&&String(row.user_id)===String(user.id)?tagOwnedBusiness(row):null;},[location.state?.createdBusiness,user.id]);
   const routeBusinessId = routeParams.businessId ? String(routeParams.businessId) : null;
+  const requestedWorkspaceId=routeBusinessId||searchParams.get('biz')||null;
+  const epoch=currentAuthEpoch();const listGeneration=useRef(0);
   const routeTab = routeParams.tab ? String(routeParams.tab) : null;
   const navigate = useNavigate();
-  const [businesses, setBusinesses]   = useState(() => createdFromNav ? [createdFromNav] : []);
-  const [bizId, setBizId]             = useState(() => routeBusinessId || (createdFromNav ? String(createdFromNav.id) : '') || localStorage.getItem(storageKey) || '');
+  const [businesses, setBusinesses]   = useState([]);
+  const [bizId, setBizId]             = useState(() => requestedWorkspaceId || (createdFromNav ? String(createdFromNav.id) : '') || localStorage.getItem(storageKey) || '');
   const [calendarFocus, setCalendarFocus] = useState('all');
   const [requestedTab, setTab]                 = useState(() => routeTab || searchParams.get('tab') || 'overview');
-  const [loadingBiz, setLoadingBiz]   = useState(!createdFromNav);
+  const [loadingBiz, setLoadingBiz]   = useState(true);
+  const [ownedListError,setOwnedListError]=useState(false);
 
   const currentBiz  = businesses.find(b => String(b.id) === String(bizId));
   const workspaceMissing = Boolean(
-    routeBusinessId
+    requestedWorkspaceId
     && !loadingBiz
-    && !businesses.some((b) => String(b.id) === routeBusinessId)
+    && !businesses.some((b) => String(b.id) === requestedWorkspaceId)
   );
   const currentRole = currentBiz?._role || null;
   const hasPermission = code => currentRole === 'owner' || currentBiz?.permissions?.includes(code) === true;
@@ -638,6 +643,7 @@ function BusinessHubInner() {
   const [members, setMembers]             = useState([]);
   const [permissionsMember, setPermissionsMember] = useState(null); // S-08 overrides editor
   const [membersLoading, setMembersLoading] = useState(false);
+  const [membersRead,setMembersRead]=useState("idle");
   const [invitations, setInvitations]     = useState([]);
   const [managedBiz, setManagedBiz]       = useState([]);
   // S-11: offboarding history + rehire.
@@ -694,86 +700,59 @@ function BusinessHubInner() {
   const seedBusinessFromId = useCallback(async (id) => {
     if (!id) return null;
     try {
-      return businessFromEditorResponse(await getBusiness(id));
+      const result=await getBusiness(id);
+      const row=result?.business||result;
+      if(String(row?.id)!==String(id)||row?.user_id==null||String(row.user_id)!==String(user.id))return null;
+      return businessFromEditorResponse(result);
     } catch {
       return null;
     }
-  }, []);
+  }, [user.id]);
 
   // ── load businesses (owned + managed) ───────────────────────────────────
   // /business-hub has no route id — seed from oxs:bh:lastBusinessId the same
   // way /business/:id/workspace seeds from routeBusinessId, so a list 500
   // (e.g. food_restaurants join lag) does not dead-end the hub.
   const loadBusinesses = useCallback(async () => {
-    setLoadingBiz(true);
+    const request=++listGeneration.current;
+    const current=()=>request===listGeneration.current&&isCurrentAuthEpoch(epoch);
+    setLoadingBiz(true);setOwnedListError(false);setManagedListError(false);
     try {
-      let listFailed = false;
-      let owned = [];
-      let managed = [];
-      let managedFailed = false;
-      try {
-        [owned, managed] = await Promise.all([
-          listBusinesses(),
-          listManagedBusinesses().catch(() => { managedFailed = true; return []; }),
-        ]);
-      } catch {
-        listFailed = true;
+      const [ownedResult,managedResult]=await Promise.allSettled([listBusinesses(),listManagedBusinesses()]);
+      if(!current())return;
+      const listFailed=ownedResult.status!=='fulfilled'||!Array.isArray(ownedResult.value);
+      const managedFailed=managedResult.status!=='fulfilled'||!Array.isArray(managedResult.value);
+      const owned=listFailed?[]:ownedResult.value,managed=managedFailed?[]:managedResult.value;
+      setOwnedListError(listFailed);setManagedListError(managedFailed);
+      const ownedTagged=owned.map(row=>({...row,_role:'owner'}));
+      const seen=new Set(ownedTagged.map(row=>String(row.id)));
+      let merged=mergeBusinessList([], [...ownedTagged,...managed.filter(row=>!seen.has(String(row.id))).map(row=>({...row,_role:row.role}))]);
+      const savedLs=localStorage.getItem(storageKey);
+      const seedId=resolveBusinessHubSeedId({routeBusinessId:requestedWorkspaceId,lastBusinessId:savedLs});
+      if(seedId&&!merged.some(row=>String(row.id)===String(seedId))){
+        const fetched=await seedBusinessFromId(seedId);
+        if(!current())return;
+        if(fetched)merged=mergeBusinessList(merged,[fetched]);
       }
-      // A failed managed read is named, never rendered as "no managed
-      // businesses" in the switcher (D-3000).
-      setManagedListError(managedFailed);
-      const ownedTagged   = owned.map(b   => ({ ...b, _role: 'owner'    }));
-      const managedTagged = managed.map(b => ({ ...b, _role: b.role }));
-      const seen = new Set(ownedTagged.map(b => String(b.id)));
-      let merged = mergeBusinessList(
-        createdFromNav ? [createdFromNav] : [],
-        [
-          ...ownedTagged,
-          ...managedTagged.filter(b => !seen.has(String(b.id))),
-        ],
-      );
-      const savedLs = localStorage.getItem(storageKey);
-      const seedId = resolveBusinessHubSeedId({
-        routeBusinessId,
-        lastBusinessId: savedLs,
-      });
-      // Workspace URL or stored last id: seed via getBusiness when list misses/fails.
-      if (seedId && !merged.some((b) => String(b.id) === String(seedId))) {
-        const fetched = await seedBusinessFromId(seedId);
-        if (fetched) merged = mergeBusinessList(merged, [fetched]);
-      }
+      if(!current())return;
       setBusinesses(merged);
-      if (merged.length === 0) {
-        // Stale oxs:bh:lastBusinessId would otherwise keep tab effects calling /api/businesses/:id/* → 404
-        setBizId('');
-        localStorage.removeItem(storageKey);
-        setAnalytics(null);
-        setAnalyticsError(false);
-        setInvoiceData(null);
-        setTaxData(null);
-        setGoals([]);
-        setMaintenanceData({ requests: [], stats: null });
-        setMembers([]);
-        setVortexTokens([]);
-        setAccessCodes([]);
-        // Fatal toast only when nothing is seedable / list empty after seed attempt.
-        if (listFailed && !createdFromNav) toast.error(t('businessHub.toastLoadBizFail'));
-      } else {
-        // URL param (routeBusinessId) wins; fall back to localStorage, then first owned.
-        const fromUrl = routeBusinessId && merged.find(b => String(b.id) === routeBusinessId) ? routeBusinessId : null;
-        const fromLs = savedLs && merged.find(b => String(b.id) === String(savedLs)) ? String(savedLs) : null;
-        const chosen = fromUrl || fromLs || String(merged[0].id);
-        setBizId(chosen);
-        localStorage.setItem(storageKey, chosen);
-        // List failed but seed/LS kept hub usable — no fatal toast.
+      if(requestedWorkspaceId&&!merged.some(row=>String(row.id)===String(requestedWorkspaceId))){
+        setBizId(''); // explicit URL never silently switches to a different tenant
+      }else if(!merged.length){
+        setBizId('');if(!listFailed&&!managedFailed)localStorage.removeItem(storageKey);
+        setAnalytics(null);setAnalyticsError(false);setInvoiceData(null);setTaxData(null);
+        setGoals([]);setMaintenanceData({requests:[],stats:null});setMembers([]);setVortexTokens([]);setAccessCodes([]);
+      }else{
+        const fromLs=savedLs&&merged.some(row=>String(row.id)===String(savedLs))?String(savedLs):null;
+        const chosen=requestedWorkspaceId||fromLs||String(merged[0].id);
+        setBizId(chosen);localStorage.setItem(storageKey,chosen);
       }
-    } catch {
-      if (!createdFromNav) toast.error(t('businessHub.toastLoadBizFail'));
-    }
-    finally { setLoadingBiz(false); }
-  }, [t, routeBusinessId, createdFromNav, seedBusinessFromId, storageKey]);
+    }catch{
+      if(current()){setOwnedListError(true);setBusinesses([]);setBizId('');}
+    }finally{if(current())setLoadingBiz(false);}
+  }, [t,requestedWorkspaceId,seedBusinessFromId,storageKey,epoch]);
 
-  useEffect(() => { loadBusinesses(); }, [loadBusinesses]);
+  useEffect(() => {loadBusinesses();return()=>{listGeneration.current++;};},[loadBusinesses]);
 
   // G5-31 (299): the member's access can change while the hub is open
   // (removed elsewhere, role changed, re-added). Refetch on focus and
@@ -791,12 +770,12 @@ function BusinessHubInner() {
 
   useEffect(() => {
     const b = searchParams.get('biz');
-    if (!b || !businesses.length) return;
+    if (routeBusinessId||!b||!businesses.length||loadingBiz) return;
     if (!businesses.some(x => String(x.id) === String(b))) return;
     if (String(bizId) === String(b)) return;
     setBizId(String(b));
     localStorage.setItem(storageKey, String(b));
-  }, [searchParams, businesses, bizId, storageKey]);
+  }, [searchParams,businesses,bizId,storageKey,routeBusinessId,loadingBiz]);
 
   useEffect(() => {
     // D-1288 (#888-4): on the legacy /business-hub route the ?tab= param
@@ -991,7 +970,7 @@ function BusinessHubInner() {
 
   const loadTeam = useCallback(async () => {
     if (!bizId) return;
-    setMembersLoading(true);
+    setMembersLoading(true);setMembersRead("loading");
     try {
       // D-3000: each secondary read settles on its own. A failure keeps
       // the stale rows and raises a named section error with retry; it
@@ -1016,7 +995,8 @@ function BusinessHubInner() {
       if (managed) setManagedBiz(managed);
       if (tokens) setVortexTokens(tokens);
       if (codes) setAccessCodes(codes);
-    } catch { toast.error(t('businessHub.toastLoadTeamFail')); }
+      setMembersRead("ready");
+    } catch { setMembers([]);setMembersRead("error");toast.error(t('businessHub.toastLoadTeamFail')); }
     finally { setMembersLoading(false); }
   }, [bizId, t]);
 
@@ -1220,7 +1200,7 @@ function BusinessHubInner() {
 
   // ── switcher ──────────────────────────────────────────────────────────────
   function handleSwitchBiz(id) {
-    setBizId(id);
+    if(!businesses.some(row=>String(row.id)===String(id)))return;
     localStorage.setItem(storageKey, id);
     setAnalyticsLoading(true);
     setAnalytics(null); setAnalyticsError(false); setInvoiceData(null); setTaxData(null); setGoals([]); setMaintenanceData({ requests: [], stats: null }); setPropertyOpsData(null); setTradesOpsData(null); setBeautyOpsData(null); setCreativeOpsData(null); setProfessionalOpsData(null); setContinuityOpsData(null);
@@ -1977,6 +1957,7 @@ function BusinessHubInner() {
 
         {/* Header: tenant identity leads, workspace label second. */}
         <div className="bh-header">
+          {loadingBiz||workspaceMissing?<TenantIdentity workspaceLabel={t("tenantIdentity.businessHub")} size="lg"/>:(
           <TenantIdentity
             name={currentBiz?.business_name}
             logoUrl={currentBiz?.logo_url}
@@ -1988,7 +1969,7 @@ function BusinessHubInner() {
             <p className="bh-header-desc">{isRestaurantBusiness
               ? t('businessHub.restaurantHeaderDesc')
               : t('businessHub.serviceHeaderDesc')}</p>
-          </TenantIdentity>
+          </TenantIdentity>)}
           <div className="bh-header-actions">
             <Link className="bh-btn" to="/">{t('tenantIdentity.exitHome')}</Link>
             <LanguageSelector />
@@ -2000,9 +1981,8 @@ function BusinessHubInner() {
         </div>
 
         {/* Business switcher */}
-        {currentBiz?.id && <Suspense fallback={null}><TeamReadiness businessId={currentBiz.id}/></Suspense>}
         {loadingBiz ? (
-          <p className="bh-loading">{t('businessHub.loadingBusinesses')}</p>
+          <p className="bh-loading" role="status">{t('businessHub.loadingBusinesses')}</p>
         ) : workspaceMissing ? (
           <div className="bh-empty" role="alert">
             <p style={{ fontWeight: 700 }}>{t('businessHub.workspaceUnavailableTitle')}</p>
@@ -2013,6 +1993,8 @@ function BusinessHubInner() {
             <Link className="bh-btn primary" to="/business-hub">{t('businessHub.openBusinessHub')}</Link>
             <Link className="bh-btn" to="/">{t('tenantIdentity.exitHome')}</Link>
           </div>
+        ) : (ownedListError||managedListError)&&businesses.length===0 ? (
+          <div role="alert" className="bh-empty"><p>{t("businessHub.toastLoadBizFail")}</p><button className="bh-btn" onClick={loadBusinesses} data-track="ui.83b215c0c9.125">{t("businessHub.tryAgain")}</button></div>
         ) : businesses.length === 0 ? (
           <div className="bh-empty">
             <p style={{ fontWeight: 700 }}>{t('businessHub.noBiz')}</p>
@@ -2023,10 +2005,10 @@ function BusinessHubInner() {
           </div>
         ) : (
           <>
-            {managedListError && <SectionLoadError compact onRetry={() => loadBusinesses()} />}
+            {(managedListError||ownedListError) && <SectionLoadError compact onRetry={() => loadBusinesses()} />}
             <div className="bh-switcher">
-              <span className="bh-switcher-label">{t('businessHub.switcherLabel')}</span>
-              <select value={bizId} onChange={e => handleSwitchBiz(e.target.value)}>
+              <label className="bh-switcher-label" htmlFor="bh-workspace-scope">{t('businessHub.switcherLabel')}</label>
+              <select id="bh-workspace-scope" value={bizId} onChange={e => handleSwitchBiz(e.target.value)}>
                 {businesses.map(b => (
                   <option key={b.id} value={b.id}>
                     {b.business_name}
@@ -2121,7 +2103,7 @@ function BusinessHubInner() {
                     : t('businessHub.serviceCenterHint')}</p>
                 </div>
 
-                <div className="bh-mode-actions" aria-label={isRestaurantBusiness ? 'Restaurant shortcuts' : 'Service business shortcuts'}>
+                <div className="bh-mode-actions" aria-label={t(isRestaurantBusiness?"businessHub.restaurantCenterTitle":"businessHub.serviceCenterTitle")}>
                   {isRestaurantBusiness ? (
                     <>
                       <Link className="bh-mode-action primary" to={`/restaurants/merchant?business=${encodeURIComponent(currentBiz.id)}&tab=orders`}>
@@ -2195,6 +2177,7 @@ function BusinessHubInner() {
             )}
 
             {/* Tabs */}
+            <label className="bh-mobile-tab-select"><span>{t("businessHub.menu.aria")}</span><select value={tab} onChange={e=>setTab(e.target.value)}>{visibleTabs.map(tb=><option key={tb} value={tb}>{tabLabel(tb)}</option>)}</select></label>
             <div className="bh-tabs" role="group" aria-label={t('businessHub.menu.aria')}>
               {visibleTabs.map(tb => (
                 <button key={tb} type="button" aria-pressed={tab === tb} className={`bh-tab${tab === tb ? ' active' : ''}`} onClick={() => setTab(tb)} data-track="ui.83b215c0c9.12">
@@ -2657,7 +2640,7 @@ function BusinessHubInner() {
 
             {/* ── Team tab ─────────────────────────────────────────── */}
             {tab === 'team' && (
-              membersLoading ? <p className="bh-loading">{t('businessHub.loadingTeam')}</p> :
+              membersLoading||membersRead==="idle"||membersRead==="loading" ? <p className="bh-loading" role="status">{t('businessHub.loadingTeam')}</p> : membersRead==="error"?<SectionLoadError onRetry={loadTeam}/>:
               <TeamTab
                 members={members}
                 invitations={invitations}
@@ -3264,6 +3247,7 @@ function BusinessHubInner() {
           </div>
         )}
 
+        {!loadingBiz&&!workspaceMissing&&currentBiz?.id && <Suspense fallback={null}><TeamReadiness key={String(currentBiz.id)} businessId={currentBiz.id}/></Suspense>}
         <PoweredByOxSteed />
       </div>
     </PageShell>
@@ -4337,7 +4321,7 @@ function TeamTab({
             <tbody>
               {members.map(m => (
                 <tr key={m.id}>
-                  <td>
+                  <td data-label={t("businessHub.colNameEmail")}>
                     <div className="bh-team-member-name">
                       {m.first_name ? `${m.first_name} ${m.last_name}` : '-'}
                     </div>
@@ -4346,7 +4330,7 @@ function TeamTab({
                       <div className="bh-team-member-email">{t('businessHub.subcontractorBadge')}{m.company_name ? ` · ${m.company_name}` : ''}</div>
                     )}
                   </td>
-                  <td>
+                  <td data-label={t("businessHub.colRole")}>
                     {isOwner && m.status === 'active' ? (
                       <select
                         className="bh-select"
@@ -4363,20 +4347,20 @@ function TeamTab({
                       <span className={`bh-role-badge bh-role-${m.role}`}>{roleLabel(m.role)}</span>
                     )}
                   </td>
-                  <td>
+                  <td data-label={t("businessHub.colStatus")}>
                     <span className={`bh-status-badge bh-status-${m.status}`}>
                       {m.status === 'pending'
                         ? (m.member_id ? t('businessHub.statusAwaitingApproval') : t('businessHub.statusInviteSent'))
-                        : t('businessHub.statusActive')}
+                        : m.status==='active'?t('businessHub.statusActive'):'—'}
                     </span>
                   </td>
-                  <td style={{ fontSize: '0.82rem', color: 'var(--muted-text)' }}>
+                  <td data-label={t("businessHub.colSince")} style={{ fontSize: '0.82rem', color: 'var(--muted-text)' }}>
                     {formatDate(m.accepted_at || m.invited_at, { month: 'short', day: 'numeric', year: 'numeric' })}
                     {m.status === 'pending' && m.expires_at && (
                       <div>{t('businessHub.inviteExpires', { date: formatDate(m.expires_at, { month: 'short', day: 'numeric', year: 'numeric' }) })}</div>
                     )}
                   </td>
-                  <td>
+                  <td className="bh-team-row-actions">
                     {m.status === 'pending' && m.member_id ? (
                       // Code-join approvals are a Vortex code flow: the
                       // approve/deny APIs 503 while VORTEX_ENABLED is off, so
@@ -4490,25 +4474,25 @@ function TeamTab({
                 <tbody>
                   {offboardingRecords.map(r => (
                     <tr key={r.id}>
-                      <td>
+                      <td data-label={t("businessHub.colNameEmail")}>
                         <div className="bh-team-member-name">{r.user_name || '-'}</div>
                         <div className="bh-team-member-email">{r.user_email || ''}</div>
                         {r.reason && <div style={{ fontSize: '0.75rem', color: 'var(--muted-text)' }}>{r.reason}</div>}
                       </td>
-                      <td style={{ fontSize: '0.82rem' }}>
+                      <td data-label={t("businessHub.offboardingRemoved")} style={{ fontSize: '0.82rem' }}>
                         {formatDate(r.removed_at, { month: 'short', day: 'numeric', year: 'numeric' })}
                         {r.rehired_at && <div style={{ color: '#4ade80' }}>{t('businessHub.offboardingRehired')}</div>}
                       </td>
-                      <td style={{ fontSize: '0.82rem' }}>
+                      <td data-label={t("businessHub.offboardingReassigned")} style={{ fontSize: '0.82rem' }}>
                         {t('businessHub.offboardingReassignedDetail', {
                           tasks: (r.crew_tasks_reassigned || 0) + (r.corrective_actions_reassigned || 0),
                           pins: r.pins_deactivated || 0,
                         })}
                       </td>
-                      <td style={{ fontSize: '0.82rem' }}>
+                      <td data-label={t("businessHub.offboardingRetainUntil")} style={{ fontSize: '0.82rem' }}>
                         {formatDate(r.retain_until, { month: 'short', day: 'numeric', year: 'numeric' })}
                       </td>
-                      <td>
+                      <td className="bh-team-row-actions">
                         {r.rehired_membership_id && !r.rehired_at ? (
                           <span>
                             {t('businessHub.offboardingRehirePending')}

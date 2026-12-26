@@ -127,7 +127,8 @@ describe('inventory re-review client contract', () => {
     expect(page).toContain("loadIssues(0, 'open')");
     expect(page).toContain('const canUpdateItems = canUpdate && !itemsError;');
     expect(page).toContain('showAddItem && canManageItems && !dashboardError');
-    expect(page).toContain('<RestaurantInventoryPageInner key={restaurantId} />');
+    // The remount key now also includes the actor and auth epoch, preventing stale cross-account state.
+    expect(page).toContain('<RestaurantInventoryPageInner key={JSON.stringify([user?.id,currentAuthEpoch(),restaurantId])} />');
     expect(page).toContain('check.done === false && check.action');
     expect(page).toContain('permissions.can_update !== true');
     expect(page).toContain('restaurantIdRef.current = restaurantId;');
