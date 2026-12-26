@@ -23,6 +23,9 @@ import {
 import { submitTrainingQuizOffline } from '../../api/restaurantsOffline';
 import { ConfirmDialog } from './foodShared';
 import SignaturePad from '../../components/SignaturePad';
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodWorkforceExperience.css';
+import './PersonalWorkforcePanels.css';
 
 // D-3150: translated fallback only; raw server English never renders.
 function apiErr(_err, fallback) {
@@ -73,8 +76,15 @@ function staffName(row) {
 }
 
 // ── Training panel ────────────────────────────────────────────────────────────
-export function TrainingPanel({ t, restaurant, bare, onStats }) {
-  const isManager=permits(restaurant,'crew.manage');
+export function TrainingPanel(props) {
+  return <TrainingPanelContent key={`${props.restaurant.id}:${props.isManager === false ? 'personal' : 'merchant'}:${permits(props.restaurant, 'crew.manage')}:${permits(props.restaurant, 'restaurant.manage')}`} {...props} />;
+}
+
+function TrainingPanelContent({ t, restaurant, bare, onStats, isManager: managerContext }) {
+  // A personal portal may narrow an owner's normal merchant access. The
+  // caller cannot grant manager privileges that the restaurant does not have.
+  const isManager = managerContext !== false && permits(restaurant, 'crew.manage');
+  const managesDocuments = permits(restaurant, 'restaurant.manage');
   const [myTraining,setMyTraining]=useState(false);
   const restaurantId = restaurant.id;
   const [modules, setModules] = useState([]);
@@ -90,19 +100,20 @@ export function TrainingPanel({ t, restaurant, bare, onStats }) {
     setLoading(true);
     setLoadError(false);
     const fetches = [
-      listTrainingModules(restaurantId),
+      isManager ? listTrainingModules(restaurantId) : Promise.resolve([]),
       listTrainingAssignments(restaurantId, isManager ? {} : { mine: '1' }),
     ];
     if (isManager) fetches.push(listTrainingCompletions(restaurantId));
     Promise.all(fetches)
       .then(([mods, asg, comp]) => {
         setModules(mods);
-        setAssignments(asg);
+        const scopedAssignments = isManager ? asg : asg.filter((assignment) => assignment.is_mine !== false);
+        setAssignments(scopedAssignments);
         setCompletions(comp || []);
         const completed = isManager
           ? new Set((comp || []).filter(c=>c.passed && (!c.expires_at || new Date(c.expires_at)>new Date())).map(c=>c.assignment_id)).size
-          : asg.filter((a) => a.status === 'completed').length;
-        onStats?.({ trainingModules: mods.length, trainingAssigned: asg.length, trainingCompleted: completed });
+          : scopedAssignments.filter((a) => a.status === 'completed').length;
+        onStats?.({ trainingModules: isManager ? mods.length : new Set(scopedAssignments.map((a) => a.module_id)).size, trainingAssigned: scopedAssignments.length, trainingCompleted: completed });
       })
       .catch((err) => { setLoadError(true); toast.error(apiErr(err, t('restaurants.ops.training.loadError', 'Could not load training'))); })
       .finally(() => setLoading(false));
@@ -132,38 +143,43 @@ export function TrainingPanel({ t, restaurant, bare, onStats }) {
 
   const beginTraining = async (assignment) => {
     const module = modules.find((m) => m.id === assignment.module_id);
-    if (!module) {
-      toast.error(t('restaurants.ops.training.noContent', 'This module has no lesson content yet.'));
-      return;
-    }
     try {
+      // Starting the caller's own assignment returns the authorized, pinned
+      // lesson version. Personal contexts never request the authoring catalog.
       const updated = await startTrainingAssignment(restaurantId, assignment.id);
-      setTaking({ assignment: updated || assignment, module:updated?.module||module, step: 'lesson', result: null });
+      const lesson = updated?.module || module;
+      if (!lesson) {
+        toast.error(t('restaurants.ops.training.noContent', 'This module has no lesson content yet.'));
+        return;
+      }
+      setTaking({ assignment: updated || assignment, module: lesson, step: 'lesson', result: null });
     } catch (err) {
       toast.error(apiErr(err, t('restaurants.ops.training.startError', 'Could not start training')));
     }
   };
 
-  if (loading) return <div className="fd-empty">{t('food.common.loading', 'Loading…')}</div>;
+  if (loading) return <div className="fd-empty" role="status">{t('food.common.loading', 'Loading…')}</div>;
 
   if (taking) {
     return (
-      <TrainingFlow
-        t={t}
-        restaurantId={restaurantId}
-        taking={taking}
-        setTaking={setTaking}
-        onDone={load}
-      />
+      <div className="food-experience food-experience--workforce personal-training">
+        <TrainingFlow
+          t={t}
+          restaurantId={restaurantId}
+          taking={taking}
+          setTaking={setTaking}
+          onDone={load}
+        />
+      </div>
     );
   }
 
   if (isManager && editing) {
-    return <ModuleForm t={t} module={editing === 'new' ? null : editing} onCancel={() => setEditing(null)} onSave={save} />;
+    return <div className="food-experience food-experience--workforce personal-training personal-training--manager"><ModuleForm t={t} module={editing === 'new' ? null : editing} onCancel={() => setEditing(null)} onSave={save} /></div>;
   }
 
   return (
-    <div>
+    <div className={`food-experience food-experience--workforce personal-training${isManager ? ' personal-training--manager' : ''}`}>
       <div className={`fd-ops-toolbar${bare ? ' fd-ops-toolbar--end' : ''}`}>
         {!bare && <h3 className="fd-ops-panel-title">{t('restaurants.ops.training.title', 'Staff training')}</h3>}
         {isManager && (
@@ -184,8 +200,8 @@ export function TrainingPanel({ t, restaurant, bare, onStats }) {
         />
       )}
 
-      {isManager && <button type="button" className="fd-btn" onClick={()=>setMyTraining(value=>!value)} data-track="ui.2265f208ce.40">{t('restaurants.ops.shared.myTraining')}</button>}
-      {isManager && !myTraining ? (
+      {isManager && <button type="button" className="fd-btn fd-btn-secondary" aria-pressed={myTraining} onClick={()=>setMyTraining(value=>!value)} data-track="ui.2265f208ce.40">{t('restaurants.ops.shared.myTraining')}</button>}
+      {!loadError && (isManager && !myTraining ? (
         <ManagerTraining
           t={t}
           restaurantId={restaurantId}
@@ -199,9 +215,14 @@ export function TrainingPanel({ t, restaurant, bare, onStats }) {
         />
       ) : (
         <StaffTraining t={t} assignments={assignments.filter(a=>!isManager || a.is_mine)} onStart={beginTraining} />
+      ))}
+      {/* Manager compliance APIs can return coworkers' signed records. A
+          personal context cannot narrow the acknowledgement API on the server,
+          so never request those records here for a document manager. Their
+          management view remains available in the merchant workspace. */}
+      {(isManager || !managesDocuments) && (
+        <ComplianceSection t={t} restaurantId={restaurantId} isManager={isManager && managesDocuments} />
       )}
-
-      <ComplianceSection t={t} restaurantId={restaurantId} isManager={isManager} />
     </div>
   );
 }
@@ -209,7 +230,7 @@ export function TrainingPanel({ t, restaurant, bare, onStats }) {
 // ── Manager view ──────────────────────────────────────────────────────────────
 function ManagerTraining({ t, restaurantId, restaurantTimezone, modules, assignments, completions, onEdit, onDelete, onAssigned }) {
   return (
-    <div>
+    <div className="training-manager-content">
       {modules.length === 0 ? (
         <EmptyState
           icon={GraduationCap}
@@ -816,7 +837,7 @@ function ComplianceSection({ t, restaurantId, isManager }) {
   const myAckFor = (sop) => acks.find((a) => a.is_mine && Number(a.sop_id) === Number(sop.id) && a.is_current);
 
   return (
-    <div>
+    <div className="training-compliance food-workforce-panel">
       <h3 className="fd-ops-subhead">{t('restaurants.ops.documents.title')}</h3>
       {loadError&&<p role="alert">{t('restaurants.ops.shared.loadError')} <button type="button" className="fd-btn" onClick={load} data-track="ui.2265f208ce.41">{t('restaurants.ops.shared.retry')}</button></p>}
       <div className="fd-row"><button type="button" className="fd-btn" disabled={!documentOffset} onClick={()=>setDocumentOffset(n=>Math.max(0,n-25))} data-track="ui.2265f208ce.42">{t('restaurants.ops.shared.previous')}</button><button type="button" className="fd-btn" disabled={!documentMore} onClick={()=>setDocumentOffset(n=>n+25)} data-track="ui.2265f208ce.43">{t('restaurants.ops.shared.next')}</button></div>
@@ -824,7 +845,7 @@ function ComplianceSection({ t, restaurantId, isManager }) {
       {acks.map(ack=><details key={ack.id}><summary>{ack.signed_title||ack.sop_title} · {ack.first_name} {ack.last_name} · v{ack.sop_version}</summary><p style={{whiteSpace:'pre-wrap'}}>{ack.signed_body}</p>{ack.signature_url&&<a href={ack.signature_url} target="_blank" rel="noreferrer" data-track="ui.2265f208ce.44">{t('restaurants.ops.shared.signedVersion')}</a>}</details>)}
       <div className="fd-row"><button type="button" className="fd-btn" disabled={!ackOffset} onClick={()=>setAckOffset(n=>Math.max(0,n-25))} data-track="ui.2265f208ce.45">{t('restaurants.ops.shared.previous')}</button><button type="button" className="fd-btn" disabled={!ackMore} onClick={()=>setAckOffset(n=>n+25)} data-track="ui.2265f208ce.46">{t('restaurants.ops.shared.next')}</button></div>
 
-      {documents.length === 0 ? (
+      {documents.length === 0 && !loadError ? (
         <p className="fd-card-meta">{t('restaurants.ops.documents.empty')}</p>
       ) : (
         <div className="fd-ops-run-list">
@@ -915,7 +936,7 @@ function ComplianceSection({ t, restaurantId, isManager }) {
       </form>
 
       <h3 className="fd-ops-subhead">{t('restaurants.ops.documents.sopTitle')}</h3>
-      {sops.length === 0 ? (
+      {sops.length === 0 && !loadError ? (
         <p className="fd-card-meta">{t('restaurants.ops.documents.sopEmpty')}</p>
       ) : (
         <div className="fd-ops-run-list">
@@ -990,31 +1011,31 @@ function StaffTraining({ t, assignments, onStart }) {
     );
   }
   return (
-    <div className="fd-ops-run-list">
+    <div className="training-assignment-list">
       {assignments.map((a) => (
-        <div key={a.id} className="fd-ops-run-row">
-          <div>
-            <strong>{a.module_title}</strong>
-            <div className="fd-card-meta">
-              <span className="fd-tag">{t(`restaurants.ops.training.status.${a.status}`, a.status)}</span>
-              {' '}
-              {fmtDate(a.due_at)
-                ? t('restaurants.ops.training.dueOn', 'Due {{date}}', { date: fmtDate(a.due_at) })
-                : t('restaurants.ops.training.dueNone', 'No due date')}
-              {a.score_pct != null && ` · ${a.score_pct}%`}
-              {a.max_attempts != null && (a.attempts_used || 0) > 0 && ` · ${t('restaurants.ops.training.attemptsUsed', { used: a.attempts_used || 0, max: a.max_attempts })}`}
-              {a.completion_expires_at && ` · ${t('restaurants.ops.training.validUntil', { date: fmtDate(a.completion_expires_at) })}`}
+        <article key={a.id} className="training-assignment food-workforce-panel">
+          <header>
+            <GraduationCap aria-hidden="true" size={22} />
+            <div className="training-assignment-main">
+              <h3>{a.module_title}</h3>
+              <span className="food-workforce-status" data-tone={a.status === 'completed' && a.passed ? 'ok' : a.status === 'overdue' ? 'warn' : 'info'}>
+                {t(`restaurants.ops.training.status.${a.status}`, a.status)}
+              </span>
             </div>
-          </div>
-          <button
-            type="button"
-            className="fd-btn fd-btn-sm"
-            onClick={() => onStart(a)}
-            disabled={a.status === 'completed' && a.passed} data-track="ui.2265f208ce.18"
-          >
+          </header>
+          <ul className="training-metadata">
+            <li>{fmtDate(a.due_at)
+              ? t('restaurants.ops.training.dueOn', 'Due {{date}}', { date: fmtDate(a.due_at) })
+              : t('restaurants.ops.training.dueNone', 'No due date')}</li>
+            {a.score_pct != null && <li>{t('restaurants.ops.training.yourScore', { score: a.score_pct })}</li>}
+            {a.max_attempts != null && a.attempts_used != null && <li>{t('restaurants.ops.training.attemptsUsed', { used: a.attempts_used, max: a.max_attempts })}</li>}
+            {a.completion_expires_at && <li>{t('restaurants.ops.training.validUntil', { date: fmtDate(a.completion_expires_at) })}</li>}
+          </ul>
+          <button type="button" className="fd-btn fd-btn-sm" onClick={() => onStart(a)}
+            disabled={a.status === 'completed' && a.passed} data-track="ui.2265f208ce.18">
             {t('restaurants.ops.training.start', 'Start')}
           </button>
-        </div>
+        </article>
       ))}
     </div>
   );
@@ -1066,7 +1087,7 @@ function TrainingFlow({ t, restaurantId, taking, setTaking, onDone }) {
     const threshold = module?.pass_score_pct ?? assignment.pass_score_pct;
     if (queued) {
       return (
-        <div>
+        <div className="training-result food-workforce-panel">
           <h3 className="fd-ops-form-title">{t('restaurants.ops.training.resultTitle', 'Quiz result')}</h3>
           <p className="fd-ops-notice" role="status" aria-live="polite">
             {t('restaurants.ops.offline.queued', 'Saved offline. Will sync when back online.')}
@@ -1080,7 +1101,7 @@ function TrainingFlow({ t, restaurantId, taking, setTaking, onDone }) {
       );
     }
     return (
-      <div>
+      <div className="training-result food-workforce-panel">
         <h3 className="fd-ops-form-title">{t('restaurants.ops.training.resultTitle', 'Quiz result')}</h3>
 <div role="status" aria-live="polite">
           <p className={`fd-ops-notice${passed ? '' : ' fd-ops-notice--warn'}`}>
@@ -1089,9 +1110,9 @@ function TrainingFlow({ t, restaurantId, taking, setTaking, onDone }) {
               : t('restaurants.ops.training.resultFailed', 'Not quite. Review the lesson and try again.')}
           </p>
           <p className="fd-card-meta">
-            {t('restaurants.ops.training.yourScore', 'Your score: {{score}}%', { score: scorePct ?? 0 })}
-            {' · '}
-            {t('restaurants.ops.training.passNeeded', 'Pass mark: {{pct}}%', { pct: threshold ?? 0 })}
+            {scorePct != null && t('restaurants.ops.training.yourScore', 'Your score: {{score}}%', { score: scorePct })}
+            {scorePct != null && threshold != null && ' · '}
+            {threshold != null && t('restaurants.ops.training.passNeeded', 'Pass mark: {{pct}}%', { pct: threshold })}
             {!passed && taking.result?.attemptsRemaining != null && ` · ${t('restaurants.ops.training.attemptsRemaining', { count: taking.result.attemptsRemaining })}`}
             {passed && taking.result?.expiresAt && ` · ${t('restaurants.ops.training.validUntil', { date: fmtDate(taking.result.expiresAt) })}`}
           </p>
@@ -1109,7 +1130,7 @@ function TrainingFlow({ t, restaurantId, taking, setTaking, onDone }) {
     const questions = module?.questions || [];
     const answered = questions.filter((_, i) => Number.isInteger(answers[i])).length;
     return (
-      <form onSubmit={submit} data-track="ui.2265f208ce.21">
+      <form className="training-quiz food-workforce-panel" onSubmit={submit} data-track="ui.2265f208ce.21" data-track-private>
         <div className="fd-ops-toolbar">
           <h3 className="fd-ops-panel-title">
             {t('restaurants.ops.training.quizTitle', 'Quiz')}: {module?.title || assignment.module_title}
@@ -1117,6 +1138,10 @@ function TrainingFlow({ t, restaurantId, taking, setTaking, onDone }) {
           <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" onClick={() => setTaking((prev) => ({ ...prev, step: 'lesson' }))} data-track="ui.2265f208ce.22">
             {t('food.common.back', 'Back')}
           </button>
+        </div>
+        <div className="training-progress">
+          <span>{t('restaurants.ops.training.answeredCount', '{{done}} of {{total}} answered', { done: answered, total: questions.length })}</span>
+          <progress aria-label={t('restaurants.ops.training.answeredCount', { done: answered, total: questions.length })} max={questions.length || 1} value={answered} />
         </div>
         {questions.map((q, i) => (
           <div key={q.id || i} className="fd-ops-form">
@@ -1136,9 +1161,6 @@ function TrainingFlow({ t, restaurantId, taking, setTaking, onDone }) {
             </div>
           </div>
         ))}
-        <p className="fd-card-meta">
-          {t('restaurants.ops.training.answeredCount', '{{done}} of {{total}} answered', { done: answered, total: questions.length })}
-        </p>
         <div className="fd-settings-actions">
           <button type="submit" className="fd-btn fd-btn-sm" disabled={busy || questions.length === 0} data-track="ui.2265f208ce.24">
             {busy
@@ -1156,7 +1178,7 @@ function TrainingFlow({ t, restaurantId, taking, setTaking, onDone }) {
   // Lesson step.
   const paragraphs = (module?.content || '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
   return (
-    <div>
+    <div className="training-lesson food-workforce-panel">
       <div className="fd-ops-toolbar">
         <h3 className="fd-ops-panel-title">{module?.title || assignment.module_title}</h3>
         <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" onClick={close} data-track="ui.2265f208ce.26">

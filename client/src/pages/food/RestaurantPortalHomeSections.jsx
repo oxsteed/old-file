@@ -17,6 +17,7 @@
 // only on success, and lists carry honest counts with show-all.
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ClipboardCheck, Megaphone, BookOpen, GraduationCap, ShieldAlert, CheckSquare } from 'lucide-react';
 import api from '../../api/axios';
 import { ChecklistsPanel, SopsPanel } from './RestaurantOpsPanels';
 import { TrainingPanel } from './RestaurantTrainingPanels';
@@ -24,12 +25,12 @@ import { formatInTimeZone } from './RestaurantEmployeePortalShared';
 
 const PAGE_SIZE = 5;
 
-function Section({ title, count, state, onRetry, children, always = false }) {
+function Section({ title, count, state, onRetry, children, icon: Icon, always = false }) {
   const { t } = useTranslation();
   if (!always && state === 'ready' && count === 0) return null;
   return (
     <section className="ep-section ep-home-section" aria-label={title}>
-      <h2>{title}{state === 'ready' && count != null ? ` (${count})` : ''}</h2>
+      <h2 className="ep-home-heading">{Icon && <Icon size={21} aria-hidden="true" />}{title}{state === 'ready' && count != null ? ` (${count})` : ''}</h2>
       {state === 'loading' && <p className="ep-empty" role="status">{t('food.common.loading')}</p>}
       {state === 'error' && (
         <p className="ep-empty" role="alert">
@@ -265,11 +266,11 @@ export default function RestaurantPortalHomeSections({ restaurant }) {
 
   const panelSection = (key, title, count, node) => (
     <section
-      className="ep-section ep-home-section"
+      className="ep-section ep-home-section ep-home-panel"
       aria-label={title}
       hidden={count === 0}
     >
-      <h2>{title}</h2>
+      <h2 className="ep-home-heading">{key === 'checklists' ? <ClipboardCheck size={21} aria-hidden="true" /> : key === 'training' ? <GraduationCap size={21} aria-hidden="true" /> : <BookOpen size={21} aria-hidden="true" />}{title}</h2>
       {node}
     </section>
   );
@@ -280,6 +281,7 @@ export default function RestaurantPortalHomeSections({ restaurant }) {
         <p className="ep-empty" role="alert">{t('food.employeePortal.home.actionError')}</p>
       )}
       <Section
+        icon={ClipboardCheck}
         title={t('food.employeePortal.home.tasksTitle')}
         count={tasks.length}
         state={tasksState}
@@ -362,6 +364,7 @@ export default function RestaurantPortalHomeSections({ restaurant }) {
 
       {isManager && (
         <Section
+          icon={CheckSquare}
           title={t('food.employeePortal.home.reviewTitle')}
           count={reviewTasks.length}
           state={reviewState}
@@ -397,6 +400,7 @@ export default function RestaurantPortalHomeSections({ restaurant }) {
       )}
 
       <Section
+        icon={Megaphone}
         title={t('food.employeePortal.home.announcementsTitle')}
         count={announcements.length}
         state={annState}
@@ -448,6 +452,7 @@ export default function RestaurantPortalHomeSections({ restaurant }) {
           t={t}
           restaurant={restaurant}
           bare
+          isManager={false}
           onStats={(stats) => setPanelCounts((prev) => (
             prev.training === stats.trainingAssigned ? prev : { ...prev, training: stats.trainingAssigned }
           ))}
@@ -508,6 +513,7 @@ export default function RestaurantPortalHomeSections({ restaurant }) {
       </Section>
 
       <Section
+        icon={ShieldAlert}
         title={t('food.employeePortal.home.safetyTitle')}
         count={incidentState === 'ready' ? incidents.length : null}
         state={incidentState}

@@ -6089,6 +6089,24 @@
     }
   },
   "food": {
+    "employeePortal": {
+      "myTips": {
+        "declareReviewHint": "Una declaración cuenta para tu pago solo después de que un gerente la confirme."
+      },
+      "scheduleRedesign": {
+        "noSwapTargets": "No hay compañeros elegibles disponibles para un intercambio.",
+        "disputesLoadError": "No se pudieron cargar tus reclamaciones. Vuelve a intentarlo antes de abrir otra.",
+        "weekView": "Vista semanal",
+        "noPublishedShift": "No hay turno publicado",
+        "today": "Hoy",
+        "nextWeek": "Semana siguiente",
+        "previousWeek": "Semana anterior",
+        "week": "Semana",
+        "thisWeek": "Esta semana",
+        "allPublished": "Todos los turnos publicados",
+        "upcoming": "Próximo turno"
+      }
+    },
     "posDevice": {
       "customTable": "Etiqueta de mesa personalizada",
       "moreQty": "Aumentar cantidad de {{name}}",

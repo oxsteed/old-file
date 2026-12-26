@@ -20,6 +20,9 @@ import { apiErrorMessage } from './foodShared';
 import { ChecklistsPanel, SopsPanel } from './RestaurantOpsPanels';
 import { TrainingPanel } from './RestaurantTrainingPanels';
 import RestaurantTimeClockCard from './RestaurantTimeClockCard';
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodWorkforceExperience.css';
+import './RestaurantEmployeePortalPage.css';
 import ShiftPanel from '../../components/businessHub/g56/ShiftPanel';
 
 export default function RestaurantMyShiftPanel({ restaurant, canManageRestaurant }) {
@@ -209,7 +212,7 @@ export default function RestaurantMyShiftPanel({ restaurant, canManageRestaurant
   const authorName = (row) => [row.author_first_name, row.author_last_name].filter(Boolean).join(' ');
 
   return (
-    <div className="fd-section">
+    <div className="fd-section food-experience food-experience--workforce ep-mixed-shift">
       <h2>{t('food.myShift.title')}</h2>
       <p className="fd-card-meta">{t('food.myShift.subtitle')}</p>
 
@@ -220,6 +223,7 @@ export default function RestaurantMyShiftPanel({ restaurant, canManageRestaurant
         <Link to={`/restaurants/${restaurantId}/portal`} className="fd-btn fd-btn-secondary fd-btn-sm">{t('food.merchant.openEmployeePortal')}</Link>
       </p>
 
+      <RestaurantTimeClockCard restaurant={restaurant} afterSummary={<>
       {/* Groups 7-8 shift console (402-450): brief, start, station, readiness,
           late orders, stock notices, issues, breaks, incidents, tickets, end. */}
       <ShiftPanel restaurantId={restaurantId} />
@@ -289,8 +293,6 @@ export default function RestaurantMyShiftPanel({ restaurant, canManageRestaurant
 
       {/* My schedule */}
       {/* S-04: time clock, my published shifts and time off */}
-      <RestaurantTimeClockCard restaurant={restaurant} />
-
       <section className="fd-card fd-myshift-section" aria-label={t('food.myShift.schedule')}>
         <h3>{t('food.myShift.schedule')}</h3>
         <p className="fd-card-meta">{t('food.myShift.scheduleCount', { count: shifts.length })}</p>
@@ -458,6 +460,7 @@ export default function RestaurantMyShiftPanel({ restaurant, canManageRestaurant
           </div>
         )}
       </section>
+      </>} />
     </div>
   );
 }

@@ -6089,6 +6089,24 @@
     }
   },
   "food": {
+    "employeePortal": {
+      "myTips": {
+        "declareReviewHint": "A declaration counts toward pay only after a manager confirms it."
+      },
+      "scheduleRedesign": {
+        "noSwapTargets": "No eligible coworkers are available for a swap.",
+        "disputesLoadError": "Could not load your disputes. Retry before opening a new dispute.",
+        "weekView": "Week view",
+        "noPublishedShift": "No published shift",
+        "today": "Today",
+        "nextWeek": "Next week",
+        "previousWeek": "Previous week",
+        "week": "Week",
+        "thisWeek": "This week",
+        "allPublished": "All published shifts",
+        "upcoming": "Upcoming shift"
+      }
+    },
     "posDevice": {
       "customTable": "Custom table label",
       "moreQty": "Increase quantity of {{name}}",

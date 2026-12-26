@@ -46,14 +46,14 @@ test('manager time tab reviews punch corrections and runs close-of-day', { timeo
       window.fixtureCalls=[];
       window.fixtureEntries=[{id:11,user_id:'emp-1',user_name:'Ana Alvarez',clock_in:'2026-11-04T09:00:00.000Z',clock_out:'2026-11-04T17:00:00.000Z',clock_in_at:'2026-11-04T09:00:00.000Z',clock_out_at:'2026-11-04T17:00:00.000Z',hours:8,system_closed:true,system_closed_reason:'auto_close_shift_end',entry_date:'2026-11-04'}];
       window.fixtureCorrections=[{id:7,entry_id:11,business_id:1,requester_user_id:'emp-1',requester_name:'Ana Alvarez',user_name:'Ana Alvarez',entry_date:'2026-11-04',current_clock_in_at:'2026-11-04T09:00:00.000Z',current_clock_out_at:'2026-11-04T17:00:00.000Z',requested_clock_in_at:null,requested_clock_out_at:'2026-11-04T18:00:00.000Z',requested_description:null,reason:'Forgot to clock out at close',status:'pending',decided_by:null,decided_at:null,decision_reason:null,created_at:'2026-11-04T18:30:00.000Z',updated_at:'2026-11-04T18:30:00.000Z'}];
-      createRoot(document.getElementById('root')).render(<I18nextProvider i18n={i18n}><StaffScheduler businessId={1} isManager={true} /></I18nextProvider>);`, resolveDir: root, loader: 'jsx' },
+      const root=createRoot(document.getElementById('root')); window.fixtureRender=(restaurantExperience=false)=>root.render(<I18nextProvider i18n={i18n}><StaffScheduler key={String(restaurantExperience)} businessId={1} isManager={true} restaurantExperience={restaurantExperience} /></I18nextProvider>);window.fixtureRender();`, resolveDir: root, loader: 'jsx' },
     bundle: true, write: false, jsx: 'automatic', format: 'esm', loader: { '.css': 'empty' }, define: { 'import.meta.env': '{}' },
     plugins: [{ name: 'phase2-corrections-fixture', setup(plugin) {
       plugin.onResolve({ filter: /.*/ }, args => mocks[args.path] ? { path: args.path, namespace: 'phase2-corrections-fixture' } : undefined);
       plugin.onLoad({ filter: /.*/, namespace: 'phase2-corrections-fixture' }, args => ({ contents: mocks[args.path], loader: 'jsx', resolveDir: root }));
     }}],
   });
-  const css = '*{box-sizing:border-box}body{margin:0}button{font:inherit}' + fs.readFileSync(path.join(root, 'src/index.css'), 'utf8').replace(/^@(?:import|config).*$/gm, '');
+  const css = '*{box-sizing:border-box}body{margin:0}button{font:inherit}' + fs.readFileSync(path.join(root, 'src/index.css'), 'utf8').replace(/^@(?:import|config).*$/gm, '') + ['src/styles/FoodExperience.css','src/styles/FoodWorkforceExperience.css','src/components/businessHub/StaffScheduler.css'].map(file=>fs.readFileSync(path.join(root,file),'utf8')).join('\n');
   const server = http.createServer((req, res) => {
     if (req.url === '/app.js') { res.setHeader('Content-Type', 'application/javascript'); res.end(bundle.outputFiles[0].contents); }
     else if (req.url === '/style.css') { res.setHeader('Content-Type', 'text/css'); res.end(css); }
@@ -80,6 +80,18 @@ test('manager time tab reviews punch corrections and runs close-of-day', { timeo
     // The close-of-day button posts close-stale.
     await page.getByRole('button', { name: 'Run close-of-day check' }).click();
     await page.waitForFunction(() => window.fixtureCalls.some(c => String(c.path).includes('/time-entries/close-stale')));
+    // The same scheduler, opted in by restaurant callers, shares touch and
+    // surface rules without changing the non-restaurant default above.
+    assert.equal(await page.locator('.food-restaurant-scheduler').count(),0);
+    await page.setViewportSize({width:390,height:844});
+    await page.evaluate(()=>{document.documentElement.dir='rtl';document.documentElement.classList.add('dark');window.fixtureRender(true);});
+    await page.locator('.food-restaurant-scheduler').waitFor();
+    const clock=page.locator('[data-track="ui.34ed3b0a4c.1"]');
+    assert.equal(await clock.evaluate(el=>el.getBoundingClientRect().height>=44),true);
+    await page.getByRole('tab',{name:'Time Entries'}).click();
+    await page.getByText('Punch corrections').waitFor();
+    assert.equal(await page.getByRole('button',{name:'Approve'}).evaluate(el=>el.getBoundingClientRect().height>=44),true);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     assert.deepEqual(errors, []);
   } finally {
     if (browser) await browser.close();
