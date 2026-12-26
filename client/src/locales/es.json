@@ -38367,6 +38367,9 @@
       "useOtherCategory": "Usar “Otro / describir” sin un servicio del catálogo"
     },
     "thanks": {
+      "bookedTitle": "Reserva confirmada",
+      "bookedSubtitle": "Tu visita de Direct está programada. Consulta los detalles y los próximos pasos.",
+      "bookingUnconfirmed": "No se pudo confirmar la reserva aquí. Consulta tu historial de Direct antes de reservar otra vez.",
       "title": "Solicitud recibida",
       "subtitle": "Gracias. Su solicitud de cotización Direct está en la cola.",
       "body": "Hemos recibido su solicitud y la revisaremos pronto.",
@@ -38487,6 +38490,8 @@
       "cancelled": "Cancelado"
     },
     "paymentStatus": {
+      "proofSubmitted": "Comprobante enviado",
+      "confirmed": "Confirmado",
       "unpaid": "No pagado",
       "pending": "Pendiente",
       "submitted": "Enviado",

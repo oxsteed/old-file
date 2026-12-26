@@ -38367,6 +38367,9 @@
       "useOtherCategory": "Use “Other / describe” without a catalog service"
     },
     "thanks": {
+      "bookedTitle": "Booking confirmed",
+      "bookedSubtitle": "Your Direct visit is scheduled. Check the details and next steps below.",
+      "bookingUnconfirmed": "The booking could not be confirmed here. Check your Direct history before booking again.",
       "title": "Request received",
       "subtitle": "Thanks. Your Direct quote request is in the queue.",
       "body": "We’ve got your request and we’ll review it soon.",
@@ -38487,6 +38490,8 @@
       "cancelled": "Cancelled"
     },
     "paymentStatus": {
+      "proofSubmitted": "Proof submitted",
+      "confirmed": "Confirmed",
       "unpaid": "Unpaid",
       "pending": "Pending",
       "submitted": "Submitted",

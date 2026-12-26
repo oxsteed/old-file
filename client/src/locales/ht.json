@@ -38367,6 +38367,9 @@
       "useOtherCategory": "Itilize “Lòt / dekri” san yon sèvis katalòg"
     },
     "thanks": {
+      "bookedTitle": "Rezèvasyon konfime",
+      "bookedSubtitle": "Vizit Direct ou a pwograme. Gade detay yo ak pwochen etap yo anba a.",
+      "bookingUnconfirmed": "Nou pa t kapab konfime rezèvasyon an isit la. Tcheke istorik Direct ou an anvan ou rezève ankò.",
       "title": "Demann lan resevwa",
       "subtitle": "Mèsi. Demann quote Direct ou a nan ke a.",
       "body": "Nou resevwa demann ou an epi nou pral revize l byento.",
@@ -38487,6 +38490,8 @@
       "cancelled": "Anile"
     },
     "paymentStatus": {
+      "proofSubmitted": "Prèv soumèt",
+      "confirmed": "Konfime",
       "unpaid": "Poko peye",
       "pending": "An atant",
       "submitted": "Soumèt",

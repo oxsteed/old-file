@@ -38367,6 +38367,9 @@
       "useOtherCategory": "Utiliser « Autre / décrire » sans service du catalogue"
     },
     "thanks": {
+      "bookedTitle": "Réservation confirmée",
+      "bookedSubtitle": "Votre visite Direct est planifiée. Consultez les détails et les prochaines étapes ci-dessous.",
+      "bookingUnconfirmed": "La réservation n’a pas pu être confirmée ici. Consultez votre historique Direct avant de réserver à nouveau.",
       "title": "Demande reçue",
       "subtitle": "Merci. Votre demande de devis Direct est en file d’attente.",
       "body": "Nous avons bien reçu votre demande et nous la reverrons bientôt.",
@@ -38487,6 +38490,8 @@
       "cancelled": "Annulé"
     },
     "paymentStatus": {
+      "proofSubmitted": "Justificatif envoyé",
+      "confirmed": "Confirmé",
       "unpaid": "Non payé",
       "pending": "En attente",
       "submitted": "Soumis",
