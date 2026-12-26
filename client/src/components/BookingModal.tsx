@@ -314,8 +314,8 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose, init
             </div>
           )}
 
-          {identityState==='error'&&<p role="status">{t('toolRentalsDir.identityUnknown')} <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>setIdentityRetry(n=>n+1)}>{t('common.retry')}</button></p>}
-          {uncertain&&<div className="ox-explore-state" role="alert">{t('toolRentalsDir.bookingUncertain')} <Link to="/my-bookings" className="ox-explore-action ox-explore-action--primary">{t('toolRentals.myBookings')}</Link><button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>{mark(false);setUncertain(false);setAgreementAccepted(false);setAvailabilityRetry(n=>n+1);}}>{t('toolRentalsDir.checkedBookings')}</button></div>}
+          {identityState==='error'&&<p role="status">{t('toolRentalsDir.identityUnknown')} <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>setIdentityRetry(n=>n+1)} data-track="ui.043dee9378.10">{t('common.retry')}</button></p>}
+          {uncertain&&<div className="ox-explore-state" role="alert">{t('toolRentalsDir.bookingUncertain')} <Link to="/my-bookings" className="ox-explore-action ox-explore-action--primary">{t('toolRentals.myBookings')}</Link><button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>{mark(false);setUncertain(false);setAgreementAccepted(false);setAvailabilityRetry(n=>n+1);}} data-track="ui.043dee9378.11">{t('toolRentalsDir.checkedBookings')}</button></div>}
           {submitError&&<p role="alert">{submitError}</p>}
           <form onSubmit={handleSubmit} ref={formRef} aria-busy={loading} className="booking-form" data-track="ui.043dee9378.2">
             {/* 566: month-view availability calendar. Booked days are
@@ -323,13 +323,13 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose, init
                 day cannot be picked. */}
             <div className="booking-form-group">
               <label id="booking-calendar-label">{t('toolRentals.calendarTitle')}</label>
-              {overdue?<p role="alert">{t('toolRentals.previousRentalOverdue')}</p>:availabilityState==='loading'?<p role="status">{t('common.loading')}</p>:availabilityState==='error'?<div role="alert">{t('toolRentalsDir.availabilityLoadError')} <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>setAvailabilityRetry(n=>n+1)}>{t('common.retry')}</button></div>:<>
+              {overdue?<p role="alert">{t('toolRentals.previousRentalOverdue')}</p>:availabilityState==='loading'?<p role="status">{t('common.loading')}</p>:availabilityState==='error'?<div role="alert">{t('toolRentalsDir.availabilityLoadError')} <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>setAvailabilityRetry(n=>n+1)} data-track="ui.043dee9378.12">{t('common.retry')}</button></div>:<>
                 <div className="booking-native-dates">
                   <label htmlFor="booking-native-start">{t('toolRentalsDir.startDateLabel')}</label>
                   <input id="booking-native-start" type="date" min={new Date().toISOString().slice(0,10)} value={startDate} onChange={e=>handleCalendarChange(e.target.value,endDate)} />
                   <label htmlFor="booking-native-end">{t('toolRentalsDir.endDateLabel')}</label>
                   <input id="booking-native-end" type="date" min={startDate||new Date().toISOString().slice(0,10)} value={endDate} onChange={e=>handleCalendarChange(startDate,e.target.value)} />
-                  <button type="button" className="ox-explore-action ox-explore-action--secondary" aria-expanded={showCalendarOnMobile} onClick={()=>setShowCalendarOnMobile(v=>!v)}>{t('toolRentals.calendarTitle')}</button>
+                  <button type="button" className="ox-explore-action ox-explore-action--secondary" aria-expanded={showCalendarOnMobile} onClick={()=>setShowCalendarOnMobile(v=>!v)} data-track="ui.043dee9378.13">{t('toolRentals.calendarTitle')}</button>
                 </div>
                 <div className={"booking-calendar-view"+(showCalendarOnMobile?" show-calendar":"")}>
                 <ToolRentalCalendar
@@ -339,7 +339,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose, init
                 onChange={handleCalendarChange}
                 disabled={loading}
               /></div></>}
-              {hasConflict&&<div role="alert">{t('toolRentals.dateConflict')} <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={loadAlternatives}>{t('toolRentalsDir.findAlternatives')}</button></div>}
+              {hasConflict&&<div role="alert">{t('toolRentals.dateConflict')} <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={loadAlternatives} data-track="ui.043dee9378.14">{t('toolRentalsDir.findAlternatives')}</button></div>}
               <p className="booking-calendar-selection" aria-live="polite">
                 {startDate && endDate
                   ? t('toolRentals.calendarSelectedRange', {
@@ -485,7 +485,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose, init
             {alternativesLoading && (
               <p className="booking-fulfillment-hint" role="status">{t('common.loading')}</p>
             )}
-            {alternativesError&&<p role="alert">{t('toolRentalsDir.loadError')} <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={loadAlternatives}>{t('common.retry')}</button></p>}
+            {alternativesError&&<p role="alert">{t('toolRentalsDir.loadError')} <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={loadAlternatives} data-track="ui.043dee9378.15">{t('common.retry')}</button></p>}
             {estimate && days > 0 && (
               <div className="booking-price-summary">
                 <div className="booking-price-row">
@@ -534,7 +534,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ tool, isOpen, onClose, init
               )}
               {/* Group 11 item 594: safety documents for this listing. */}
               {safetyState==='loading'&&<p role="status">{t('common.loading')}</p>}
-              {safetyState==='error'&&<p role="alert">{t('toolRentalsDir.safetyLoadError')} <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>setSafetyRetry(n=>n+1)}>{t('common.retry')}</button></p>}
+              {safetyState==='error'&&<p role="alert">{t('toolRentalsDir.safetyLoadError')} <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>setSafetyRetry(n=>n+1)} data-track="ui.043dee9378.16">{t('common.retry')}</button></p>}
               {safetyDocs.length > 0 && (
                 <div className="booking-peer-tool-snapshot">
                   <p><strong>{t('toolRentals.safetyDocsTitle')}:</strong></p>

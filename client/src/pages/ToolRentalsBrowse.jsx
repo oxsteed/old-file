@@ -97,7 +97,7 @@ const ToolTileGrid = ({ tiles, selectedId, onSelect }) => {
         <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-widest mb-4">
           {t('toolRentalsDir.browseByCategory')}
         </p>
-        <button type="button" className="ox-directory-category-toggle ox-explore-action ox-explore-action--secondary" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{t('toolRentalsDir.browseByCategory')} <ChevronDown size={16} aria-hidden="true"/></button>
+        <button type="button" className="ox-directory-category-toggle ox-explore-action ox-explore-action--secondary" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)} data-track="ui.654f39ee89.12">{t('toolRentalsDir.browseByCategory')} <ChevronDown size={16} aria-hidden="true"/></button>
         <div className={"ox-directory-tiles grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2 "+(expanded?"ox-directory-tiles-expanded":"")}>
           {tiles.map((tile) => {
             const active = selectedId === tile.id;
@@ -314,8 +314,8 @@ function DetailReadDialog({failed,onRetry,onClose}){
   const {t}=useTranslation();const panel=useRef(null);const viewport=useToolDialog(true,onClose,panel);
   return <div className="tool-modal-overlay ox-tools-dialog" style={viewport||undefined} onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
     <div ref={panel} tabIndex={-1} className="ox-tools-detail-state ox-explore-panel" role="dialog" aria-modal="true" aria-label={t('toolRentalsDir.toolDetails')}>
-      {failed?<><p role="alert">{t('toolRentalsDir.detailUnavailable')}</p><button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={onRetry}>{t('common.retry')}</button></>:<p role="status">{t('common.loading')}</p>}
-      <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={onClose}>{t('common.close')}</button>
+      {failed?<><p role="alert">{t('toolRentalsDir.detailUnavailable')}</p><button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={onRetry} data-track="ui.654f39ee89.13">{t('common.retry')}</button></>:<p role="status">{t('common.loading')}</p>}
+      <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={onClose} data-track="ui.654f39ee89.14">{t('common.close')}</button>
     </div>
   </div>;
 }

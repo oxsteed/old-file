@@ -146,7 +146,7 @@ const ToolCompareModal: React.FC<ToolCompareModalProps> = ({
         <div className="overflow-auto flex-1 p-5">
           {loading ? (
             <p className="text-sm text-fg-gray-muted">{t('common.loading')}</p>
-          ) : error ? <div className="ox-explore-state" role="alert">{t('toolRentalsDir.loadError')} <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={onRetry}>{t('common.retry')}</button></div> : tools.length < 2 ? (
+          ) : error ? <div className="ox-explore-state" role="alert">{t('toolRentalsDir.loadError')} <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={onRetry} data-track="ui.851163e1a5.1">{t('common.retry')}</button></div> : tools.length < 2 ? (
             <p className="text-sm text-fg-gray-muted">{t('toolRentalsDir.compareEmpty')}</p>
           ) : (
             <>

@@ -74,7 +74,7 @@ const ToolReviewsList: React.FC<ToolReviewsListProps> = ({ toolId, avgRating = 0
 
       {loading ? (
         <p>{t('common.loading')}</p>
-      ) : error?<p role="alert">{t('toolRentalsDir.loadError')} <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={loadReviews}>{t('common.retry')}</button></p> : reviews.length > 0 ? (
+      ) : error?<p role="alert">{t('toolRentalsDir.loadError')} <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={loadReviews} data-track="ui.0947142a1e.2">{t('common.retry')}</button></p> : reviews.length > 0 ? (
         <div className="tool-reviews-items">
           {reviews.map((review) => {
             const reviewerName = review.reviewer_name || review.first_name || 'Anonymous';

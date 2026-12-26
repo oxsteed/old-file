@@ -194,7 +194,7 @@ const ToolDetailModal: React.FC<ToolDetailModalProps> = ({
                 </span>
                 {getConditionTooltip(tool.condition) && (
                   <div className="tool-modal-condition-tooltip-trigger">
-                    <button type="button" aria-expanded={showConditionTooltip} aria-label={getConditionTooltip(tool.condition)} onClick={()=>setShowConditionTooltip(v=>!v)}>
+                    <button type="button" aria-expanded={showConditionTooltip} aria-label={getConditionTooltip(tool.condition)} onClick={()=>setShowConditionTooltip(v=>!v)} data-track="ui.4e0d6dfc95.8">
                       <HelpCircle className="w-3.5 h-3.5 text-fg-gray-muted" aria-hidden="true" />
                     </button>
                     {showConditionTooltip && <p className="tool-modal-condition-tooltip" role="note">{getConditionTooltip(tool.condition)}</p>}
