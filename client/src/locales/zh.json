@@ -54130,5 +54130,145 @@
       "clarity": "清晰度",
       "translate": "翻译"
     }
+  },
+  "consultantPractice": {
+    "deliverables": {
+      "awaitingAcceptance": "等待客户验收：{{count}}",
+      "empty": "没有未完成的事项。每个里程碑都已验收。",
+      "label": "未完成的交付成果",
+      "noDueDate": "无截止日期",
+      "overdueBy": "{{count}}d 已逾期",
+      "title": "各项目中仍未完成的工作"
+    },
+    "description": "咨询管道、利用率、未完成工作、收入和业务支持，集中在一处。",
+    "earnings": {
+      "empty": "尚无已完成的付款。",
+      "gross": "总额",
+      "label": "可查看的收入",
+      "note": "仅包括已完成的付款，按每个项目约定的分成拆分。这是报告，不是付款。",
+      "oxsteedShare": "OxSteed 份额",
+      "refunded": "已退款：{{amount}}，共 {{count}} 笔付款。",
+      "title": "已完成工作的收入",
+      "yourShare": "您的份额",
+      "mixedCurrencies": "这些总额混合了多种货币（{{currencies}}），因此不适用单一货币。"
+    },
+    "hint": "报告仅涵盖您自己的项目。收入为按约定分成拆分的已完成付款。",
+    "label": "经营您的业务",
+    "loading": "正在加载业务报告…",
+    "pipeline": {
+      "closedNote": "已流失、已拒绝和已完成的咨询不在开放漏斗中。",
+      "empty": "尚无已分配的咨询。",
+      "label": "咨询管道",
+      "stages": {
+        "assigned": "已分配",
+        "completed": "已完成",
+        "declined": "已拒绝",
+        "discoveryScheduled": "已安排初步沟通",
+        "engaged": "已签约",
+        "introPending": "待介绍",
+        "introSent": "已发送介绍",
+        "lost": "已流失",
+        "paused": "已暂停",
+        "proposalSent": "已发送提案",
+        "won": "已赢单"
+      },
+      "title": "您的咨询进展",
+      "total": "开放管道价值（您的份额）"
+    },
+    "support": {
+      "cancel": "取消",
+      "filed": "业务支持请求已提交。",
+      "label": "业务支持",
+      "message": "消息",
+      "newRequest": "新建支持请求",
+      "priorities": {
+        "high": "高",
+        "low": "低",
+        "normal": "普通",
+        "urgent": "紧急"
+      },
+      "priority": "优先级",
+      "required": "主题和消息为必填项。",
+      "subject": "主题",
+      "submit": "提交请求",
+      "submitting": "正在提交…",
+      "title": "向 OxSteed 寻求业务方面的帮助"
+    },
+    "title": "经营您的业务",
+    "utilization": {
+      "bookedOf": "已预订",
+      "empty": "尚无利用率数据。",
+      "label": "可用时间利用率",
+      "noAvailability": "设置您的定期可用时间以衡量利用率。",
+      "title": "您的日历有多满"
+    }
+  },
+  "wsReliability": {
+    "tabs": {
+      "workers": "工作进程",
+      "encryption": "加密"
+    },
+    "encryption": {
+      "note": "带版本的信封密钥环状态和轮换清理进度。仅显示密钥 ID 和计数。",
+      "mode": "密钥环模式",
+      "kekSource": "KEK 来源",
+      "bootstrapWarning": "引导派生密钥：请设置 OXSTEED_KEK 和 OXSTEED_DEK_KEYRING 以完成密钥分离。",
+      "legacyV1": "旧版 v1",
+      "active": "活跃密钥",
+      "retired": "已停用密钥",
+      "unknown": "未知格式",
+      "zeroV1": "已无旧版 v1 数据块残留。",
+      "v1Remain": "仍有旧版 v1 数据块残留；请运行清理。",
+      "column": "列",
+      "purpose": "用途",
+      "activeKey": "活跃密钥 ID",
+      "dryRun": "试运行",
+      "runSweep": "运行清理",
+      "running": "正在运行...",
+      "converted": "已转换",
+      "errors": "错误",
+      "sweepFailed": "清理失败；请检查服务器日志。",
+      "remainderTitle": "加密剩余阶段",
+      "bearerTokensRemaining": "剩余的明文持有者令牌",
+      "bearerSurfacesRemaining": "按界面划分的剩余明文",
+      "contactBlindIndexesRemaining": "缺少盲索引的待处理联系人",
+      "contactEncryptionRemaining": "仍以明文存储的预订联系人电子邮箱",
+      "userContactBlindIndexesRemaining": "缺少联系人盲索引的账户",
+      "remainderNote": "按阶段划分的明文欠账，源自数据分类注册表。仅显示计数。",
+      "remainderDebt": "明文欠账列",
+      "remainderJsonb": "JSONB 欠账列",
+      "blindIndexKey": "盲索引密钥",
+      "remainderPhase": "阶段",
+      "remainderSpec": "规范章节",
+      "remainderDebtColumns": "欠账列",
+      "remainderAcceptance": "验收标准",
+      "remainderHostSide": "主机端"
+    },
+    "workers": {
+      "note": "仅显示本进程的机群工作进程心跳。状态按进程保存，重启后重置；在专用工作进程模式下，此列表为空，状态由工作进程持有。失败仍会触发事件。",
+      "empty": "此进程中尚无计划工作进程运行过。",
+      "worker": "工作进程",
+      "lastRun": "上次运行",
+      "lastSuccess": "上次成功",
+      "lastOutcome": "上次结果",
+      "skips": "跳过",
+      "failures": "失败",
+      "interval": "间隔"
+    },
+    "currentRelease": {
+      "title": "当前运行的版本",
+      "release": "版本",
+      "gitSha": "提交",
+      "deploymentId": "部署",
+      "lastRecorded": "上次记录的版本",
+      "noneRecorded": "尚无记录的版本。",
+      "mismatch": "上次记录的已部署版本（{{recorded}}）与当前运行的版本（{{running}}）不一致。可能有一次部署被记录了，但从未真正上线。",
+      "match": "当前运行的版本与上次记录的部署一致。"
+    },
+    "releases": {
+      "source": "来源",
+      "sourceAuto": "自动",
+      "sourceManual": "手动"
+    }
   }
 }

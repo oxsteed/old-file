@@ -54130,5 +54130,145 @@
       "clarity": "Độ rõ ràng",
       "translate": "Bản dịch"
     }
+  },
+  "consultantPractice": {
+    "deliverables": {
+      "awaitingAcceptance": "Đang chờ khách hàng chấp nhận: {{count}}",
+      "empty": "Không còn gì tồn đọng. Mọi cột mốc đều đã được chấp nhận.",
+      "label": "Sản phẩm bàn giao còn tồn đọng",
+      "noDueDate": "Không có hạn chót",
+      "overdueBy": "{{count}}d quá hạn",
+      "title": "Công việc còn mở trên các hợp đồng"
+    },
+    "description": "Đường ống, mức độ sử dụng, công việc tồn đọng, thu nhập và hỗ trợ hành nghề, tất cả trong một nơi.",
+    "earnings": {
+      "empty": "Chưa có khoản thanh toán hoàn tất nào.",
+      "gross": "Tổng",
+      "label": "Thu nhập được phép",
+      "note": "Chỉ tính các khoản thanh toán đã hoàn tất, chia theo tỷ lệ đã thỏa thuận trên từng hợp đồng. Đây là báo cáo, không phải khoản chi trả.",
+      "oxsteedShare": "Phần của OxSteed",
+      "refunded": "Đã hoàn tiền: {{amount}} qua {{count}} khoản thanh toán.",
+      "title": "Thu nhập từ công việc đã hoàn tất",
+      "yourShare": "Phần của bạn",
+      "mixedCurrencies": "Các tổng này trộn nhiều loại tiền tệ ({{currencies}}), nên không áp dụng một loại tiền tệ duy nhất."
+    },
+    "hint": "Báo cáo chỉ bao gồm các hợp đồng của riêng bạn. Thu nhập là các khoản thanh toán đã hoàn tất, chia theo tỷ lệ đã thỏa thuận.",
+    "label": "Vận hành hành nghề",
+    "loading": "Đang tải báo cáo hành nghề…",
+    "pipeline": {
+      "closedNote": "Các yêu cầu đã mất, bị từ chối và đã hoàn tất không nằm trong phễu đang mở.",
+      "empty": "Chưa có yêu cầu nào được phân công.",
+      "label": "Đường ống yêu cầu",
+      "stages": {
+        "assigned": "Đã phân công",
+        "completed": "Đã hoàn tất",
+        "declined": "Đã từ chối",
+        "discoveryScheduled": "Đã lên lịch tìm hiểu",
+        "engaged": "Đã tham gia",
+        "introPending": "Đang chờ giới thiệu",
+        "introSent": "Đã gửi giới thiệu",
+        "lost": "Đã mất",
+        "paused": "Đã tạm dừng",
+        "proposalSent": "Đã gửi đề xuất",
+        "won": "Đã thắng"
+      },
+      "title": "Tình trạng các yêu cầu của bạn",
+      "total": "Giá trị đường ống đang mở (phần của bạn)"
+    },
+    "support": {
+      "cancel": "Hủy",
+      "filed": "Đã gửi yêu cầu hỗ trợ hành nghề.",
+      "label": "Hỗ trợ hành nghề",
+      "message": "Tin nhắn",
+      "newRequest": "Yêu cầu hỗ trợ mới",
+      "priorities": {
+        "high": "Cao",
+        "low": "Thấp",
+        "normal": "Bình thường",
+        "urgent": "Khẩn cấp"
+      },
+      "priority": "Mức ưu tiên",
+      "required": "Tiêu đề và tin nhắn là bắt buộc.",
+      "subject": "Tiêu đề",
+      "submit": "Gửi yêu cầu",
+      "submitting": "Đang gửi…",
+      "title": "Nhờ OxSteed hỗ trợ hành nghề của bạn"
+    },
+    "title": "Vận hành hành nghề",
+    "utilization": {
+      "bookedOf": "đã đặt",
+      "empty": "Chưa có dữ liệu sử dụng.",
+      "label": "Mức độ sử dụng thời gian trống",
+      "noAvailability": "Đặt lịch trống định kỳ để đo mức độ sử dụng.",
+      "title": "Lịch của bạn đầy đến mức nào"
+    }
+  },
+  "wsReliability": {
+    "tabs": {
+      "workers": "Worker",
+      "encryption": "Mã hóa"
+    },
+    "encryption": {
+      "note": "Trạng thái vòng khóa phong bì có phiên bản và tiến độ quét luân chuyển. Chỉ hiển thị ID khóa và số lượng.",
+      "mode": "Chế độ vòng khóa",
+      "kekSource": "Nguồn KEK",
+      "bootstrapWarning": "Khóa suy ra từ bootstrap: hãy đặt OXSTEED_KEK và OXSTEED_DEK_KEYRING để hoàn tất việc tách khóa.",
+      "legacyV1": "V1 cũ",
+      "active": "Khóa đang hoạt động",
+      "retired": "Khóa đã ngừng dùng",
+      "unknown": "Định dạng không xác định",
+      "zeroV1": "Không còn blob v1 cũ nào.",
+      "v1Remain": "Vẫn còn blob v1 cũ; hãy chạy quét.",
+      "column": "Cột",
+      "purpose": "Mục đích",
+      "activeKey": "ID khóa đang hoạt động",
+      "dryRun": "Chạy thử",
+      "runSweep": "Chạy quét",
+      "running": "Đang chạy...",
+      "converted": "Đã chuyển đổi",
+      "errors": "Lỗi",
+      "sweepFailed": "Quét thất bại; hãy kiểm tra nhật ký máy chủ.",
+      "remainderTitle": "Các giai đoạn còn lại của mã hóa",
+      "bearerTokensRemaining": "Token bearer dạng rõ còn lại",
+      "bearerSurfacesRemaining": "Dạng rõ còn lại theo bề mặt",
+      "contactBlindIndexesRemaining": "Liên hệ đang chờ thiếu chỉ mục mù",
+      "contactEncryptionRemaining": "Email liên hệ đặt chỗ còn ở dạng rõ",
+      "userContactBlindIndexesRemaining": "Tài khoản thiếu chỉ mục mù cho liên hệ",
+      "remainderNote": "Nợ dạng rõ theo giai đoạn, suy ra từ sổ đăng ký phân loại dữ liệu. Chỉ số lượng.",
+      "remainderDebt": "Cột nợ dạng rõ",
+      "remainderJsonb": "Cột nợ JSONB",
+      "blindIndexKey": "Khóa chỉ mục mù",
+      "remainderPhase": "Giai đoạn",
+      "remainderSpec": "Mục trong đặc tả",
+      "remainderDebtColumns": "Cột nợ",
+      "remainderAcceptance": "Ngưỡng chấp nhận",
+      "remainderHostSide": "Phía máy chủ"
+    },
+    "workers": {
+      "note": "Nhịp tim của worker trong fleet chỉ từ tiến trình này. Trạng thái theo từng tiến trình và đặt lại khi khởi động lại; ở chế độ worker chuyên dụng, danh sách này trống và tiến trình worker giữ trạng thái. Lỗi vẫn tạo sự cố.",
+      "empty": "Chưa có worker theo lịch nào chạy trong tiến trình này.",
+      "worker": "Worker",
+      "lastRun": "Lần chạy gần nhất",
+      "lastSuccess": "Lần thành công gần nhất",
+      "lastOutcome": "Kết quả gần nhất",
+      "skips": "Lần bỏ qua",
+      "failures": "Lần thất bại",
+      "interval": "Khoảng thời gian"
+    },
+    "currentRelease": {
+      "title": "Bản phát hành đang chạy",
+      "release": "Bản phát hành",
+      "gitSha": "Commit",
+      "deploymentId": "Triển khai",
+      "lastRecorded": "Bản phát hành ghi nhận gần nhất",
+      "noneRecorded": "Chưa ghi nhận bản phát hành nào.",
+      "mismatch": "Bản phát hành triển khai ghi nhận gần nhất ({{recorded}}) không phải bản đang chạy ({{running}}). Một lần triển khai có thể đã được ghi nhận nhưng chưa bao giờ đi vào hoạt động.",
+      "match": "Bản phát hành đang chạy khớp với lần triển khai ghi nhận gần nhất."
+    },
+    "releases": {
+      "source": "Nguồn",
+      "sourceAuto": "Tự động",
+      "sourceManual": "Thủ công"
+    }
   }
 }

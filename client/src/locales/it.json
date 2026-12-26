@@ -54130,5 +54130,145 @@
       "clarity": "Chiarezza",
       "translate": "Traduzione"
     }
+  },
+  "consultantPractice": {
+    "deliverables": {
+      "awaitingAcceptance": "In attesa di accettazione da parte del cliente: {{count}}",
+      "empty": "Niente in sospeso. Tutti i traguardi sono stati accettati.",
+      "label": "Consegne in sospeso",
+      "noDueDate": "Nessuna data di scadenza",
+      "overdueBy": "{{count}}d in ritardo",
+      "title": "Lavoro ancora aperto tra gli incarichi"
+    },
+    "description": "Pipeline, utilizzo, lavoro in sospeso, guadagni e supporto per l'attività, tutto in un unico posto.",
+    "earnings": {
+      "empty": "Nessun pagamento completato al momento.",
+      "gross": "Lordo",
+      "label": "Guadagni consentiti",
+      "note": "Solo pagamenti completati, suddivisi in base alla quota concordata per ciascun incarico. Questo è un report, non un pagamento.",
+      "oxsteedShare": "Quota OxSteed",
+      "refunded": "Rimborsati: {{amount}} su {{count}} pagamenti.",
+      "title": "Quanto ha reso il lavoro completato",
+      "yourShare": "La tua quota",
+      "mixedCurrencies": "Questi totali mescolano più valute ({{currencies}}), quindi non si applica un'unica valuta."
+    },
+    "hint": "I report coprono solo i tuoi incarichi. I guadagni sono pagamenti completati suddivisi in base alla quota concordata.",
+    "label": "Gestisci l'attività",
+    "loading": "Caricamento dei report dell'attività…",
+    "pipeline": {
+      "closedNote": "Le richieste perse, rifiutate e completate non rientrano nel funnel aperto.",
+      "empty": "Nessuna richiesta ancora assegnata.",
+      "label": "Pipeline delle richieste",
+      "stages": {
+        "assigned": "Assegnate",
+        "completed": "Completate",
+        "declined": "Rifiutate",
+        "discoveryScheduled": "Discovery programmata",
+        "engaged": "Incarico avviato",
+        "introPending": "Introduzione in attesa",
+        "introSent": "Introduzione inviata",
+        "lost": "Perse",
+        "paused": "In pausa",
+        "proposalSent": "Proposta inviata",
+        "won": "Vinte"
+      },
+      "title": "A che punto sono le tue richieste",
+      "total": "Valore della pipeline aperta (la tua quota)"
+    },
+    "support": {
+      "cancel": "Annulla",
+      "filed": "Richiesta di supporto per l'attività inviata.",
+      "label": "Supporto per l'attività",
+      "message": "Messaggio",
+      "newRequest": "Nuova richiesta di supporto",
+      "priorities": {
+        "high": "Alta",
+        "low": "Bassa",
+        "normal": "Normale",
+        "urgent": "Urgente"
+      },
+      "priority": "Priorità",
+      "required": "Oggetto e messaggio sono obbligatori.",
+      "subject": "Oggetto",
+      "submit": "Invia richiesta",
+      "submitting": "Invio…",
+      "title": "Chiedi aiuto a OxSteed per la tua attività"
+    },
+    "title": "Gestisci l'attività",
+    "utilization": {
+      "bookedOf": "prenotato",
+      "empty": "Nessun dato di utilizzo al momento.",
+      "label": "Utilizzo della disponibilità",
+      "noAvailability": "Imposta la tua disponibilità ricorrente per misurare l'utilizzo.",
+      "title": "Quanto è pieno il tuo calendario"
+    }
+  },
+  "wsReliability": {
+    "tabs": {
+      "workers": "Worker",
+      "encryption": "Crittografia"
+    },
+    "encryption": {
+      "note": "Stato del keyring envelope con versioning e avanzamento della scansione di rotazione. Solo ID delle chiavi e conteggi.",
+      "mode": "Modalità keyring",
+      "kekSource": "Fonte KEK",
+      "bootstrapWarning": "Chiavi derivate da bootstrap: imposta OXSTEED_KEK e OXSTEED_DEK_KEYRING per completare la separazione delle chiavi.",
+      "legacyV1": "Legacy v1",
+      "active": "Chiave attiva",
+      "retired": "Chiave ritirata",
+      "unknown": "Formato sconosciuto",
+      "zeroV1": "Non restano blob legacy v1.",
+      "v1Remain": "Restano blob legacy v1; esegui la scansione.",
+      "column": "Colonna",
+      "purpose": "Scopo",
+      "activeKey": "ID chiave attiva",
+      "dryRun": "Esecuzione di prova",
+      "runSweep": "Esegui scansione",
+      "running": "In esecuzione...",
+      "converted": "Convertiti",
+      "errors": "Errori",
+      "sweepFailed": "Scansione non riuscita; controlla i log del server.",
+      "remainderTitle": "Fasi rimanenti della crittografia",
+      "bearerTokensRemaining": "Token bearer in chiaro rimanenti",
+      "bearerSurfacesRemaining": "Testo in chiaro rimanente per superficie",
+      "contactBlindIndexesRemaining": "Contatti in sospeso senza blind index",
+      "contactEncryptionRemaining": "Email di contatto delle prenotazioni rimaste in chiaro",
+      "userContactBlindIndexesRemaining": "Account senza blind index dei contatti",
+      "remainderNote": "Debito di testo in chiaro per fase, derivato dal registro di classificazione dei dati. Solo conteggi.",
+      "remainderDebt": "Colonne con debito di testo in chiaro",
+      "remainderJsonb": "Colonne con debito JSONB",
+      "blindIndexKey": "Chiave blind index",
+      "remainderPhase": "Fase",
+      "remainderSpec": "Sezione della specifica",
+      "remainderDebtColumns": "Colonne con debito",
+      "remainderAcceptance": "Criterio di accettazione",
+      "remainderHostSide": "Lato host"
+    },
+    "workers": {
+      "note": "Heartbeat dei worker della flotta solo da questo processo. Lo stato è per processo e si azzera al riavvio; in modalità worker dedicato questo elenco è vuoto e lo stato è detenuto dal processo worker. I fallimenti generano comunque incidenti.",
+      "empty": "Nessun worker pianificato ha ancora eseguito un ciclo in questo processo.",
+      "worker": "Worker",
+      "lastRun": "Ultima esecuzione",
+      "lastSuccess": "Ultimo successo",
+      "lastOutcome": "Ultimo esito",
+      "skips": "Salti",
+      "failures": "Fallimenti",
+      "interval": "Intervallo"
+    },
+    "currentRelease": {
+      "title": "Rilascio in esecuzione",
+      "release": "Rilascio",
+      "gitSha": "Commit",
+      "deploymentId": "Deployment",
+      "lastRecorded": "Ultimo rilascio registrato",
+      "noneRecorded": "Nessun rilascio ancora registrato.",
+      "mismatch": "L'ultimo rilascio distribuito registrato ({{recorded}}) non è il rilascio attualmente in esecuzione ({{running}}). Una distribuzione potrebbe essere stata registrata ma non essere mai andata online.",
+      "match": "Il rilascio in esecuzione corrisponde all'ultima distribuzione registrata."
+    },
+    "releases": {
+      "source": "Fonte",
+      "sourceAuto": "Automatica",
+      "sourceManual": "Manuale"
+    }
   }
 }

@@ -44674,7 +44674,71 @@
   "adminCreditApprovalGrandfathered": "Genehmigt (kein Genehmigungsdatensatz)",
   "wsReliability": {
     "releases": {
-      "commitSha": "Commit-SHA"
+      "commitSha": "Commit-SHA",
+      "source": "Quelle",
+      "sourceAuto": "Automatisch",
+      "sourceManual": "Manuell"
+    },
+    "tabs": {
+      "workers": "Worker",
+      "encryption": "Verschlüsselung"
+    },
+    "encryption": {
+      "note": "Status des versionierten Envelope-Schlüsselrings und Fortschritt des Rotationslaufs. Nur Schlüssel-IDs und Zähler.",
+      "mode": "Schlüsselring-Modus",
+      "kekSource": "KEK-Quelle",
+      "bootstrapWarning": "Bootstrap-abgeleitete Schlüssel: Setzen Sie OXSTEED_KEK und OXSTEED_DEK_KEYRING, um die Schlüsseltrennung abzuschließen.",
+      "legacyV1": "Altversion v1",
+      "active": "Aktiver Schlüssel",
+      "retired": "Stillgelegter Schlüssel",
+      "unknown": "Unbekanntes Format",
+      "zeroV1": "Keine Legacy-v1-Blobs mehr vorhanden.",
+      "v1Remain": "Legacy-v1-Blobs vorhanden; führen Sie den Sweep aus.",
+      "column": "Spalte",
+      "purpose": "Zweck",
+      "activeKey": "Aktive Schlüssel-ID",
+      "dryRun": "Probelauf",
+      "runSweep": "Sweep ausführen",
+      "running": "Wird ausgeführt...",
+      "converted": "Konvertiert",
+      "errors": "Fehler",
+      "sweepFailed": "Sweep fehlgeschlagen; prüfen Sie die Serverprotokolle.",
+      "remainderTitle": "Verbleibende Verschlüsselungsphasen",
+      "bearerTokensRemaining": "Verbleibende Klartext-Bearer-Token",
+      "bearerSurfacesRemaining": "Verbleibender Klartext nach Bereich",
+      "contactBlindIndexesRemaining": "Ausstehende Kontakte ohne Blind-Index",
+      "contactEncryptionRemaining": "Buchungs-Kontakt-E-Mails noch im Klartext",
+      "userContactBlindIndexesRemaining": "Konten ohne Kontakt-Blind-Index",
+      "remainderNote": "Klartext-Schulden nach Phase, abgeleitet aus dem Datenklassifizierungsregister. Nur Zähler.",
+      "remainderDebt": "Spalten mit Klartext-Schulden",
+      "remainderJsonb": "JSONB-Schuldenspalten",
+      "blindIndexKey": "Blind-Index-Schlüssel",
+      "remainderPhase": "Phase",
+      "remainderSpec": "Spec-Abschnitt",
+      "remainderDebtColumns": "Schuldenspalten",
+      "remainderAcceptance": "Abnahmeschwelle",
+      "remainderHostSide": "Hostseitig"
+    },
+    "workers": {
+      "note": "Fleet-Worker-Heartbeats nur aus diesem Prozess. Der Zustand ist prozessbezogen und wird beim Neustart zurückgesetzt; im dedizierten Worker-Modus ist diese Liste leer und der Worker-Prozess hält den Zustand. Fehler lösen weiterhin Vorfälle aus.",
+      "empty": "In diesem Prozess wurde noch kein geplanter Worker ausgeführt.",
+      "worker": "Worker",
+      "lastRun": "Letzte Ausführung",
+      "lastSuccess": "Letzter Erfolg",
+      "lastOutcome": "Letztes Ergebnis",
+      "skips": "Übersprungen",
+      "failures": "Fehler",
+      "interval": "Intervall"
+    },
+    "currentRelease": {
+      "title": "Laufendes Release",
+      "release": "Release",
+      "gitSha": "Commit",
+      "deploymentId": "Bereitstellung",
+      "lastRecorded": "Zuletzt aufgezeichnetes Release",
+      "noneRecorded": "Noch kein Release aufgezeichnet.",
+      "mismatch": "Das zuletzt aufgezeichnete bereitgestellte Release ({{recorded}}) ist nicht das aktuell laufende Release ({{running}}). Möglicherweise wurde eine Bereitstellung aufgezeichnet, ging aber nie live.",
+      "match": "Das laufende Release stimmt mit der letzten aufgezeichneten Bereitstellung überein."
     }
   },
   "wsWorkforce": {
@@ -54157,6 +54221,78 @@
       "tone": "Ton",
       "clarity": "Verständlichkeit",
       "translate": "Übersetzung"
+    }
+  },
+  "consultantPractice": {
+    "deliverables": {
+      "awaitingAcceptance": "Warten auf Kundenabnahme: {{count}}",
+      "empty": "Nichts ausstehend. Jeder Meilenstein ist akzeptiert.",
+      "label": "Ausstehende Leistungen",
+      "noDueDate": "Kein Fälligkeitsdatum",
+      "overdueBy": "{{count}}d überfällig",
+      "title": "Über alle Aufträge hinweg noch offene Arbeit"
+    },
+    "description": "Pipeline, Auslastung, ausstehende Arbeit, Einnahmen und Praxis-Support an einem Ort.",
+    "earnings": {
+      "empty": "Noch keine abgeschlossenen Zahlungen.",
+      "gross": "Brutto",
+      "label": "Zulässige Einnahmen",
+      "note": "Nur abgeschlossene Zahlungen, aufgeteilt nach dem vereinbarten Anteil pro Auftrag. Dies ist ein Bericht, keine Auszahlung.",
+      "oxsteedShare": "OxSteed-Anteil",
+      "refunded": "Erstattet: {{amount}} über {{count}} Zahlungen.",
+      "title": "Was abgeschlossene Arbeit eingebracht hat",
+      "yourShare": "Ihr Anteil",
+      "mixedCurrencies": "Diese Summen mischen Währungen ({{currencies}}), daher gilt keine einzelne Währung."
+    },
+    "hint": "Berichte umfassen nur Ihre eigenen Aufträge. Einnahmen sind abgeschlossene Zahlungen, aufgeteilt nach dem vereinbarten Anteil.",
+    "label": "Praxis betreiben",
+    "loading": "Praxisberichte werden geladen …",
+    "pipeline": {
+      "closedNote": "Verlorene, abgelehnte und abgeschlossene Anfragen sind nicht im offenen Trichter.",
+      "empty": "Noch keine Anfragen zugewiesen.",
+      "label": "Anfragen-Pipeline",
+      "stages": {
+        "assigned": "Zugewiesen",
+        "completed": "Abgeschlossen",
+        "declined": "Abgelehnt",
+        "discoveryScheduled": "Erstgespräch geplant",
+        "engaged": "Beauftragt",
+        "introPending": "Vorstellung ausstehend",
+        "introSent": "Vorstellung gesendet",
+        "lost": "Verloren",
+        "paused": "Pausiert",
+        "proposalSent": "Angebot gesendet",
+        "won": "Gewonnen"
+      },
+      "title": "Wo Ihre Anfragen stehen",
+      "total": "Wert der offenen Pipeline (Ihr Anteil)"
+    },
+    "support": {
+      "cancel": "Abbrechen",
+      "filed": "Supportanfrage für die Praxis eingereicht.",
+      "label": "Praxis-Support",
+      "message": "Nachricht",
+      "newRequest": "Neue Supportanfrage",
+      "priorities": {
+        "high": "Hoch",
+        "low": "Niedrig",
+        "normal": "Normal",
+        "urgent": "Dringend"
+      },
+      "priority": "Priorität",
+      "required": "Betreff und Nachricht sind erforderlich.",
+      "subject": "Betreff",
+      "submit": "Anfrage einreichen",
+      "submitting": "Wird eingereicht …",
+      "title": "Bitten Sie OxSteed um Hilfe bei Ihrer Praxis"
+    },
+    "title": "Praxis betreiben",
+    "utilization": {
+      "bookedOf": "gebucht",
+      "empty": "Noch keine Auslastungsdaten.",
+      "label": "Verfügbarkeitsauslastung",
+      "noAvailability": "Legen Sie Ihre wiederkehrende Verfügbarkeit fest, um die Auslastung zu messen.",
+      "title": "Wie voll Ihr Kalender ist"
     }
   }
 }

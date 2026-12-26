@@ -44675,7 +44675,71 @@
   "adminCreditApprovalGrandfathered": "Disetujui (tanpa catatan persetujuan)",
   "wsReliability": {
     "releases": {
-      "commitSha": "SHA Komit"
+      "commitSha": "SHA Komit",
+      "source": "Sumber",
+      "sourceAuto": "Otomatis",
+      "sourceManual": "Manual"
+    },
+    "tabs": {
+      "workers": "Worker",
+      "encryption": "Enkripsi"
+    },
+    "encryption": {
+      "note": "Status keyring amplop berversi dan progres sweep rotasi. Hanya id kunci dan jumlah.",
+      "mode": "Mode keyring",
+      "kekSource": "Sumber KEK",
+      "bootstrapWarning": "Kunci turunan bootstrap: atur OXSTEED_KEK dan OXSTEED_DEK_KEYRING untuk menyelesaikan pemisahan kunci.",
+      "legacyV1": "Legacy v1",
+      "active": "Kunci aktif",
+      "retired": "Kunci pensiun",
+      "unknown": "Format tidak dikenal",
+      "zeroV1": "Tidak ada blob legacy v1 yang tersisa.",
+      "v1Remain": "Masih ada blob legacy v1; jalankan sweep.",
+      "column": "Kolom",
+      "purpose": "Tujuan",
+      "activeKey": "Id kunci aktif",
+      "dryRun": "Dry run",
+      "runSweep": "Jalankan sweep",
+      "running": "Berjalan...",
+      "converted": "Dikonversi",
+      "errors": "Kesalahan",
+      "sweepFailed": "Sweep gagal; periksa log server.",
+      "remainderTitle": "Fase sisa enkripsi",
+      "bearerTokensRemaining": "Token bearer plaintext yang tersisa",
+      "bearerSurfacesRemaining": "Sisa plaintext menurut permukaan",
+      "contactBlindIndexesRemaining": "Kontak tertunda tanpa blind index",
+      "contactEncryptionRemaining": "Email kontak pemesanan yang tersisa dalam plaintext",
+      "userContactBlindIndexesRemaining": "Akun tanpa blind index kontak",
+      "remainderNote": "Utang plaintext menurut fase, diturunkan dari registri klasifikasi data. Hanya jumlah.",
+      "remainderDebt": "Kolom utang plaintext",
+      "remainderJsonb": "Kolom utang JSONB",
+      "blindIndexKey": "Kunci blind index",
+      "remainderPhase": "Fase",
+      "remainderSpec": "Bagian spesifikasi",
+      "remainderDebtColumns": "Kolom utang",
+      "remainderAcceptance": "Standar penerimaan",
+      "remainderHostSide": "Sisi host"
+    },
+    "workers": {
+      "note": "Heartbeat worker armada hanya dari proses ini. Status bersifat per proses dan diatur ulang saat restart; dalam mode worker khusus, daftar ini kosong dan proses worker yang memegang statusnya. Kegagalan tetap memunculkan insiden.",
+      "empty": "Belum ada worker terjadwal yang berjalan dalam proses ini.",
+      "worker": "Worker",
+      "lastRun": "Terakhir dijalankan",
+      "lastSuccess": "Keberhasilan terakhir",
+      "lastOutcome": "Hasil terakhir",
+      "skips": "Dilewati",
+      "failures": "Kegagalan",
+      "interval": "Interval"
+    },
+    "currentRelease": {
+      "title": "Rilis yang berjalan",
+      "release": "Rilis",
+      "gitSha": "Commit",
+      "deploymentId": "Deployment",
+      "lastRecorded": "Rilis terakhir yang tercatat",
+      "noneRecorded": "Belum ada rilis yang tercatat.",
+      "mismatch": "Rilis terpasang terakhir yang tercatat ({{recorded}}) bukan rilis yang sedang berjalan ({{running}}). Sebuah deploy mungkin telah tercatat tetapi tidak pernah benar-benar aktif.",
+      "match": "Rilis yang berjalan cocok dengan deployment terakhir yang tercatat."
     }
   },
   "wsWorkforce": {
@@ -54159,5 +54223,77 @@
     "turnOff": "Matikan",
     "useThis": "Gunakan ini",
     "working": "Sedang diproses"
+  },
+  "consultantPractice": {
+    "deliverables": {
+      "awaitingAcceptance": "Menunggu penerimaan klien: {{count}}",
+      "empty": "Tidak ada yang tertunda. Setiap tonggak telah diterima.",
+      "label": "Hasil Kerja Tertunda",
+      "noDueDate": "Tidak ada tanggal jatuh tempo",
+      "overdueBy": "{{count}}d terlambat",
+      "title": "Pekerjaan yang masih terbuka di seluruh keterlibatan"
+    },
+    "description": "Pipa, pemanfaatan, pekerjaan yang belum selesai, penghasilan, dan dukungan praktik dalam satu tempat.",
+    "earnings": {
+      "empty": "Belum ada pembayaran yang selesai.",
+      "gross": "Bruto",
+      "label": "Penghasilan yang Diizinkan",
+      "note": "Hanya pembayaran yang selesai, dibagi menurut potongan yang disepakati pada setiap keterlibatan. Ini adalah laporan, bukan pembayaran.",
+      "oxsteedShare": "Bagian OxSteed",
+      "refunded": "Pengembalian dana: {{amount}} dari {{count}} pembayaran.",
+      "title": "Penghasilan dari pekerjaan yang selesai",
+      "yourShare": "Bagian Anda",
+      "mixedCurrencies": "Total ini mencampur mata uang ({{currencies}}), jadi tidak ada satu mata uang yang berlaku."
+    },
+    "hint": "Laporan hanya mencakup keterlibatan Anda sendiri. Penghasilan adalah pembayaran yang selesai dibagi menurut potongan yang disepakati.",
+    "label": "Jalankan Praktik",
+    "loading": "Memuat laporan praktik…",
+    "pipeline": {
+      "closedNote": "Pertanyaan yang kalah, ditolak, dan selesai tidak termasuk dalam corong terbuka.",
+      "empty": "Belum ada pertanyaan yang ditetapkan.",
+      "label": "Pipa Pertanyaan",
+      "stages": {
+        "assigned": "Ditetapkan",
+        "completed": "Selesai",
+        "declined": "Ditolak",
+        "discoveryScheduled": "Penemuan dijadwalkan",
+        "engaged": "Terlibat",
+        "introPending": "Perkenalan menunggu",
+        "introSent": "Perkenalan terkirim",
+        "lost": "Kalah",
+        "paused": "Dijeda",
+        "proposalSent": "Proposal terkirim",
+        "won": "Menang"
+      },
+      "title": "Posisi pertanyaan Anda",
+      "total": "Nilai pipa terbuka (bagian Anda)"
+    },
+    "support": {
+      "cancel": "Batal",
+      "filed": "Permintaan dukungan praktik telah diajukan.",
+      "label": "Dukungan Praktik",
+      "message": "Pesan",
+      "newRequest": "Permintaan dukungan baru",
+      "priorities": {
+        "high": "Tinggi",
+        "low": "Rendah",
+        "normal": "Normal",
+        "urgent": "Mendesak"
+      },
+      "priority": "Prioritas",
+      "required": "Subjek dan pesan wajib diisi.",
+      "subject": "Subjek",
+      "submit": "Ajukan permintaan",
+      "submitting": "Mengajukan…",
+      "title": "Minta bantuan OxSteed untuk praktik Anda"
+    },
+    "title": "Jalankan Praktik",
+    "utilization": {
+      "bookedOf": "terpesan",
+      "empty": "Belum ada data pemanfaatan.",
+      "label": "Pemanfaatan Ketersediaan",
+      "noAvailability": "Atur ketersediaan berulang Anda untuk mengukur pemanfaatan.",
+      "title": "Seberapa penuh kalender Anda"
+    }
   }
 }

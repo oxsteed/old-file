@@ -54130,5 +54130,145 @@
     "turnOff": "Desativar",
     "useThis": "Usar isto",
     "working": "Trabalhando nisso"
+  },
+  "consultantPractice": {
+    "deliverables": {
+      "awaitingAcceptance": "Aguardando aceitação do cliente: {{count}}",
+      "empty": "Nada pendente. Todos os marcos foram aceitos.",
+      "label": "Entregas Pendentes",
+      "noDueDate": "Sem prazo",
+      "overdueBy": "{{count}}d em atraso",
+      "title": "Trabalho ainda aberto nos contratos"
+    },
+    "description": "Funil, utilização, trabalho pendente, ganhos e suporte à prática em um só lugar.",
+    "earnings": {
+      "empty": "Nenhum pagamento concluído ainda.",
+      "gross": "Bruto",
+      "label": "Ganhos Permitidos",
+      "note": "Apenas pagamentos concluídos, divididos pela porcentagem acordada em cada contrato. Isto é um relatório, não um pagamento.",
+      "oxsteedShare": "Parte da OxSteed",
+      "refunded": "Reembolsado: {{amount}} em {{count}} pagamentos.",
+      "title": "O que o trabalho concluído rendeu",
+      "yourShare": "Sua parte",
+      "mixedCurrencies": "Estes totais misturam moedas ({{currencies}}), portanto nenhuma moeda única se aplica."
+    },
+    "hint": "Os relatórios abrangem apenas os seus contratos. Os ganhos são pagamentos concluídos divididos pela porcentagem acordada.",
+    "label": "Gerencie a prática",
+    "loading": "Carregando relatórios da prática…",
+    "pipeline": {
+      "closedNote": "Consultas perdidas, recusadas e concluídas não estão no funil aberto.",
+      "empty": "Nenhuma consulta atribuída ainda.",
+      "label": "Funil de Consultas",
+      "stages": {
+        "assigned": "Atribuída",
+        "completed": "Concluída",
+        "declined": "Recusada",
+        "discoveryScheduled": "Descoberta agendada",
+        "engaged": "Contratado",
+        "introPending": "Introdução pendente",
+        "introSent": "Introdução enviada",
+        "lost": "Perdida",
+        "paused": "Pausada",
+        "proposalSent": "Proposta enviada",
+        "won": "Ganha"
+      },
+      "title": "Onde suas consultas estão",
+      "total": "Valor do funil aberto (sua parte)"
+    },
+    "support": {
+      "cancel": "Cancelar",
+      "filed": "Solicitação de suporte à prática registrada.",
+      "label": "Suporte à Prática",
+      "message": "Mensagem",
+      "newRequest": "Nova solicitação de suporte",
+      "priorities": {
+        "high": "Alta",
+        "low": "Baixa",
+        "normal": "Normal",
+        "urgent": "Urgente"
+      },
+      "priority": "Prioridade",
+      "required": "Assunto e mensagem são obrigatórios.",
+      "subject": "Assunto",
+      "submit": "Registrar solicitação",
+      "submitting": "Registrando…",
+      "title": "Peça ajuda à OxSteed com a sua prática"
+    },
+    "title": "Gerencie a prática",
+    "utilization": {
+      "bookedOf": "reservado",
+      "empty": "Nenhum dado de utilização ainda.",
+      "label": "Utilização da Disponibilidade",
+      "noAvailability": "Defina sua disponibilidade recorrente para medir a utilização.",
+      "title": "Quão cheia está a sua agenda"
+    }
+  },
+  "wsReliability": {
+    "tabs": {
+      "workers": "Workers",
+      "encryption": "Criptografia"
+    },
+    "encryption": {
+      "note": "Status do keyring de envelope versionado e progresso da varredura de rotação. Apenas IDs e contagens de chaves.",
+      "mode": "Modo do keyring",
+      "kekSource": "Origem da KEK",
+      "bootstrapWarning": "Chaves derivadas de bootstrap: defina OXSTEED_KEK e OXSTEED_DEK_KEYRING para concluir a separação de chaves.",
+      "legacyV1": "Legado v1",
+      "active": "Chave ativa",
+      "retired": "Chave aposentada",
+      "unknown": "Formato desconhecido",
+      "zeroV1": "Nenhum blob legado v1 restante.",
+      "v1Remain": "Ainda restam blobs legados v1; execute a varredura.",
+      "column": "Coluna",
+      "purpose": "Finalidade",
+      "activeKey": "ID da chave ativa",
+      "dryRun": "Simulação",
+      "runSweep": "Executar varredura",
+      "running": "Executando...",
+      "converted": "Convertidos",
+      "errors": "Erros",
+      "sweepFailed": "A varredura falhou; verifique os logs do servidor.",
+      "remainderTitle": "Fases restantes da criptografia",
+      "bearerTokensRemaining": "Tokens bearer em texto simples restantes",
+      "bearerSurfacesRemaining": "Texto simples restante por superfície",
+      "contactBlindIndexesRemaining": "Contatos pendentes sem índice cego",
+      "contactEncryptionRemaining": "E-mails de contato de reservas ainda em texto simples",
+      "userContactBlindIndexesRemaining": "Contas sem índice cego de contato",
+      "remainderNote": "Dívida de texto simples por fase, derivada do registro de classificação de dados. Apenas contagens.",
+      "remainderDebt": "Colunas com dívida de texto simples",
+      "remainderJsonb": "Colunas com dívida JSONB",
+      "blindIndexKey": "Chave do índice cego",
+      "remainderPhase": "Fase",
+      "remainderSpec": "Seção da especificação",
+      "remainderDebtColumns": "Colunas com dívida",
+      "remainderAcceptance": "Critério de aceitação",
+      "remainderHostSide": "No host"
+    },
+    "workers": {
+      "note": "Heartbeats dos workers da frota somente deste processo. O estado é por processo e é redefinido na reinicialização; no modo de worker dedicado, esta lista fica vazia e o processo worker mantém o estado. Falhas ainda geram incidentes.",
+      "empty": "Nenhum worker agendado executou neste processo ainda.",
+      "worker": "Worker",
+      "lastRun": "Última execução",
+      "lastSuccess": "Último sucesso",
+      "lastOutcome": "Último resultado",
+      "skips": "Ignorados",
+      "failures": "Falhas",
+      "interval": "Intervalo"
+    },
+    "currentRelease": {
+      "title": "Release em execução",
+      "release": "Release",
+      "gitSha": "Commit",
+      "deploymentId": "Implantação",
+      "lastRecorded": "Última release registrada",
+      "noneRecorded": "Nenhuma release registrada ainda.",
+      "mismatch": "A última release implantada registrada ({{recorded}}) não é a release em execução no momento ({{running}}). Uma implantação pode ter sido registrada, mas nunca entrou no ar.",
+      "match": "A release em execução corresponde à última implantação registrada."
+    },
+    "releases": {
+      "source": "Origem",
+      "sourceAuto": "Automática",
+      "sourceManual": "Manual"
+    }
   }
 }

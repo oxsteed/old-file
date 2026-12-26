@@ -54129,5 +54129,145 @@
       "clarity": "明瞭さ",
       "translate": "翻訳"
     }
+  },
+  "consultantPractice": {
+    "deliverables": {
+      "awaitingAcceptance": "クライアントの承認待ち: {{count}}",
+      "empty": "未完了のものはありません。すべてのマイルストーンが承認済みです。",
+      "label": "未完了の成果物",
+      "noDueDate": "期限なし",
+      "overdueBy": "{{count}}d 期限超過",
+      "title": "エンゲージメント全体でまだ完了していない作業"
+    },
+    "description": "パイプライン、稼働率、未完了の作業、収益、プラクティスサポートを1か所にまとめました。",
+    "earnings": {
+      "empty": "まだ完了した支払いがありません。",
+      "gross": "総額",
+      "label": "許可された収益",
+      "note": "完了した支払いのみを対象とし、各エンゲージメントで合意した取り分で分割しています。これはレポートであり、支払いではありません。",
+      "oxsteedShare": "OxSteedの取り分",
+      "refunded": "返金済み: {{amount}}（{{count}}件の支払い）",
+      "title": "完了した作業の収益",
+      "yourShare": "あなたの取り分",
+      "mixedCurrencies": "これらの合計には複数の通貨（{{currencies}}）が混在しているため、単一の通貨は適用されません。"
+    },
+    "hint": "レポートはあなた自身のエンゲージメントのみを対象とします。収益は完了した支払いを合意した取り分で分割したものです。",
+    "label": "プラクティスの運営",
+    "loading": "プラクティスレポートを読み込み中…",
+    "pipeline": {
+      "closedNote": "失注、辞退、完了した問い合わせはオープンファネルに含まれません。",
+      "empty": "まだ割り当てられた問い合わせがありません。",
+      "label": "問い合わせパイプライン",
+      "stages": {
+        "assigned": "割り当て済み",
+        "completed": "完了",
+        "declined": "辞退",
+        "discoveryScheduled": "ディスカバリー予約済み",
+        "engaged": "エンゲージ済み",
+        "introPending": "紹介待ち",
+        "introSent": "紹介送信済み",
+        "lost": "失注",
+        "paused": "一時停止中",
+        "proposalSent": "提案書送信済み",
+        "won": "受注"
+      },
+      "title": "問い合わせの現在の状況",
+      "total": "オープンパイプラインの金額（あなたの取り分）"
+    },
+    "support": {
+      "cancel": "キャンセル",
+      "filed": "プラクティスサポートのリクエストを送信しました。",
+      "label": "プラクティスサポート",
+      "message": "メッセージ",
+      "newRequest": "新しいサポートリクエスト",
+      "priorities": {
+        "high": "高",
+        "low": "低",
+        "normal": "通常",
+        "urgent": "緊急"
+      },
+      "priority": "優先度",
+      "required": "件名とメッセージは必須です。",
+      "subject": "件名",
+      "submit": "リクエストを送信",
+      "submitting": "送信中…",
+      "title": "プラクティスについてOxSteedに相談する"
+    },
+    "title": "プラクティスの運営",
+    "utilization": {
+      "bookedOf": "予約済み",
+      "empty": "まだ稼働率データがありません。",
+      "label": "空き時間の稼働率",
+      "noAvailability": "稼働率を測定するには、定期的な対応可能時間を設定してください。",
+      "title": "カレンダーの埋まり具合"
+    }
+  },
+  "wsReliability": {
+    "tabs": {
+      "workers": "ワーカー",
+      "encryption": "暗号化"
+    },
+    "encryption": {
+      "note": "バージョン管理されたエンベロープキーリングのステータスとローテーションスイープの進捗。キーIDと件数のみ表示します。",
+      "mode": "キーリングモード",
+      "kekSource": "KEKソース",
+      "bootstrapWarning": "ブートストラップ由来のキー: キーの分離を完了するには OXSTEED_KEK と OXSTEED_DEK_KEYRING を設定してください。",
+      "legacyV1": "レガシー v1",
+      "active": "アクティブキー",
+      "retired": "廃止済みキー",
+      "unknown": "不明な形式",
+      "zeroV1": "レガシー v1 blob は残っていません。",
+      "v1Remain": "レガシー v1 blob が残っています。スイープを実行してください。",
+      "column": "列",
+      "purpose": "用途",
+      "activeKey": "アクティブキーID",
+      "dryRun": "ドライラン",
+      "runSweep": "スイープを実行",
+      "running": "実行中...",
+      "converted": "変換済み",
+      "errors": "エラー",
+      "sweepFailed": "スイープに失敗しました。サーバーログを確認してください。",
+      "remainderTitle": "暗号化の残作業フェーズ",
+      "bearerTokensRemaining": "残っている平文のベアラートークン",
+      "bearerSurfacesRemaining": "サーフェス別の平文残数",
+      "contactBlindIndexesRemaining": "ブラインドインデックスが不足している保留中の連絡先",
+      "contactEncryptionRemaining": "平文のまま残っている予約連絡先メール",
+      "userContactBlindIndexesRemaining": "連絡先ブラインドインデックスが不足しているアカウント",
+      "remainderNote": "データ分類レジストリから算出したフェーズ別の平文債務。件数のみ表示します。",
+      "remainderDebt": "平文債務の列",
+      "remainderJsonb": "JSONB債務の列",
+      "blindIndexKey": "ブラインドインデックスキー",
+      "remainderPhase": "フェーズ",
+      "remainderSpec": "仕様セクション",
+      "remainderDebtColumns": "債務の列",
+      "remainderAcceptance": "受け入れ基準",
+      "remainderHostSide": "ホスト側"
+    },
+    "workers": {
+      "note": "このプロセスのみのフリートワーカーのハートビート。状態はプロセスごとで、再起動時にリセットされます。専用ワーカーモードではこのリストは空になり、ワーカープロセスが状態を保持します。障害が発生した場合は引き続きインシデントが発生します。",
+      "empty": "このプロセスではまだスケジュール済みワーカーが実行されていません。",
+      "worker": "ワーカー",
+      "lastRun": "最終実行",
+      "lastSuccess": "最終成功",
+      "lastOutcome": "最終結果",
+      "skips": "スキップ",
+      "failures": "失敗",
+      "interval": "間隔"
+    },
+    "currentRelease": {
+      "title": "実行中のリリース",
+      "release": "リリース",
+      "gitSha": "コミット",
+      "deploymentId": "デプロイメント",
+      "lastRecorded": "最後に記録されたリリース",
+      "noneRecorded": "まだリリースが記録されていません。",
+      "mismatch": "最後に記録されたデプロイ済みリリース（{{recorded}}）は、現在実行中のリリース（{{running}}）と一致しません。デプロイが記録されたものの、実際には公開されなかった可能性があります。",
+      "match": "実行中のリリースは最後に記録されたデプロイメントと一致しています。"
+    },
+    "releases": {
+      "source": "ソース",
+      "sourceAuto": "自動",
+      "sourceManual": "手動"
+    }
   }
 }
