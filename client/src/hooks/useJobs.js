@@ -66,9 +66,9 @@ export default function useJobs() {
     }
   }, []);
 
-  const createJob = async (jobData) => {
+  const createJob = async (jobData, { idempotencyKey } = {}) => {
     return (async () => {
-      const { data } = await api.post('/jobs', jobData);
+      const { data } = await api.post('/jobs', jobData, idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined);
       return data;
     })();
   };

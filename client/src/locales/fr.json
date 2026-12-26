@@ -8127,6 +8127,18 @@
     "assignedMaintenanceScheduled": "Planifié"
   },
   "postJob": {
+    "checkedJobsStartNew": "J’ai vérifié Mes missions ; créer une nouvelle publication",
+    "budgetCurrency": "Devise du budget : {{currency}}",
+    "budgetCurrencyUnavailable": "Les missions à prix fixé ne sont pas encore disponibles dans cette devise. Acceptez les offres ou actualisez la devise de votre compte.",
+    "publishUncertain": "Nous n’avons pas pu confirmer la publication de votre mission. Réessayez la même soumission ou vérifiez Mes missions avant d’en créer une autre.",
+    "retrySamePost": "Réessayer la même publication",
+    "urgencyThisMonth": "Ce mois-ci",
+    "reviewBudgetCurrency": "Vérifiez et confirmez la devise du budget avant de publier.",
+    "confirmBudgetCurrency": "Confirmer la devise",
+    "reviewTiming": "Vérifiez le délai et sélectionnez une option prise en charge.",
+    "prefillFromBookingError": "Impossible de charger la mission d’origine.",
+    "otherDraftPreserved": "Votre brouillon existant a été conservé. Choisissez de le remplacer avant d’enregistrer cette mission.",
+    "replaceDraftConfirm": "Autoriser le remplacement du brouillon",
     "title": "Publier une mission",
     "subtitle": "Décrivez ce dont vous avez besoin et recevez des propositions de prestataires locaux",
     "jobTitle": "Titre de la mission",
@@ -8486,7 +8498,7 @@
     },
     "whatHappensNext": "Prochaine étape",
     "whatHappensNextBody": "Une fois l’annonce publiée, les prestataires correspondant au lieu, à la catégorie et aux exigences peuvent envoyer des offres. Comparez-les, posez des questions et engagez quelqu’un lorsque vous êtes prêt.",
-    "mediaSkipped": "{{dropped}} fichier(s) ignoré(s) : type non pris en charge ou limite par onglet dépassée.",
+    "mediaSkipped": "{{dropped}} fichier(s) ignoré(s) : type non pris en charge, plus de 10 Mo ou limite par onglet dépassée.",
     "reviewFixNeeded": "Corrigez ces informations avant de publier.",
     "draftSaved": "Brouillon enregistré.",
     "draftSaveFailed": "Impossible d'enregistrer le brouillon."

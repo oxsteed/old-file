@@ -8127,6 +8127,18 @@
     "assignedMaintenanceScheduled": "Scheduled"
   },
   "postJob": {
+    "checkedJobsStartNew": "I checked My Jobs; start a new post",
+    "budgetCurrency": "Budget currency: {{currency}}",
+    "budgetCurrencyUnavailable": "Priced jobs are not available in this currency yet. Choose open to bids or update your account currency.",
+    "publishUncertain": "We could not confirm whether your job was posted. Retry the same submission or check My Jobs before starting another.",
+    "retrySamePost": "Retry same post",
+    "urgencyThisMonth": "This month",
+    "reviewBudgetCurrency": "Review and confirm the budget currency before posting.",
+    "confirmBudgetCurrency": "Confirm currency",
+    "reviewTiming": "Review the timing and select a supported option.",
+    "prefillFromBookingError": "Could not load the original job.",
+    "otherDraftPreserved": "Your existing draft has been kept. Choose whether to replace it before saving this separate job.",
+    "replaceDraftConfirm": "Allow replacing existing draft",
     "title": "Post a Job",
     "subtitle": "Describe what you need and get bids from local helpers",
     "jobTitle": "Job Title",
@@ -8486,7 +8498,7 @@
     },
     "whatHappensNext": "What happens next",
     "whatHappensNextBody": "Once your job is live, helpers who match the location, category, and requirements can send bids. You can compare offers, ask follow-up questions, and hire when you are ready.",
-    "mediaSkipped": "{{dropped}} file(s) skipped: unsupported type or over the per-tab limit.",
+    "mediaSkipped": "{{dropped}} file(s) skipped: unsupported type, over 10 MB, or over the per-tab limit.",
     "reviewFixNeeded": "Fix these details before posting.",
     "draftSaved": "Draft saved.",
     "draftSaveFailed": "Could not save the draft."

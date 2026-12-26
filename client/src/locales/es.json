@@ -8127,6 +8127,18 @@
     "assignedMaintenanceScheduled": "Programado"
   },
   "postJob": {
+    "checkedJobsStartNew": "Revisé Mis trabajos; iniciar otra publicación",
+    "budgetCurrency": "Moneda del presupuesto: {{currency}}",
+    "budgetCurrencyUnavailable": "Los trabajos con precio aún no están disponibles en esta moneda. Elige recibir ofertas o actualiza la moneda de tu cuenta.",
+    "publishUncertain": "No pudimos confirmar si se publicó tu trabajo. Reintenta el mismo envío o revisa Mis trabajos antes de iniciar otro.",
+    "retrySamePost": "Reintentar la misma publicación",
+    "urgencyThisMonth": "Este mes",
+    "reviewBudgetCurrency": "Revisa y confirma la moneda del presupuesto antes de publicar.",
+    "confirmBudgetCurrency": "Confirmar moneda",
+    "reviewTiming": "Revisa el plazo y selecciona una opción compatible.",
+    "prefillFromBookingError": "No se pudo cargar el trabajo original.",
+    "otherDraftPreserved": "Se conservó tu borrador existente. Decide si quieres reemplazarlo antes de guardar este trabajo.",
+    "replaceDraftConfirm": "Permitir reemplazar el borrador existente",
     "title": "Publicar un trabajo",
     "subtitle": "Describe lo que necesitas y recibe ofertas de ayudantes locales",
     "jobTitle": "Título del trabajo",
@@ -8486,7 +8498,7 @@
     },
     "whatHappensNext": "Qué sucede después",
     "whatHappensNextBody": "Cuando el trabajo esté activo, los ayudantes que coincidan con la ubicación, categoría y requisitos podrán enviar ofertas. Puedes comparar propuestas, hacer preguntas y contratar cuando estés listo.",
-    "mediaSkipped": "Se omitieron {{dropped}} archivos: tipo no admitido o límite por pestaña superado.",
+    "mediaSkipped": "Se omitieron {{dropped}} archivos: tipo no admitido, más de 10 MB o límite por pestaña superado.",
     "reviewFixNeeded": "Corrige estos datos antes de publicar.",
     "draftSaved": "Borrador guardado.",
     "draftSaveFailed": "No se pudo guardar el borrador."

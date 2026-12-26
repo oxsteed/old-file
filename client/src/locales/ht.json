@@ -8428,6 +8428,18 @@
     "assignedMaintenanceScheduled": "Pwograme"
   },
   "postJob": {
+    "checkedJobsStartNew": "Mwen verifye Travay mwen yo; kòmanse yon nouvo piblikasyon",
+    "budgetCurrency": "Lajan bidjè a: {{currency}}",
+    "budgetCurrencyUnavailable": "Travay ak pri fiks poko disponib nan lajan sa a. Chwazi resevwa òf oswa mete lajan kont ou ajou.",
+    "publishUncertain": "Nou pa t ka konfime si travay ou a te pibliye. Eseye menm soumisyon an ankò oswa verifye Travay mwen yo anvan ou kòmanse yon lòt.",
+    "retrySamePost": "Eseye menm piblikasyon an ankò",
+    "urgencyThisMonth": "Mwa sa a",
+    "reviewBudgetCurrency": "Revize epi konfime lajan bidjè a anvan ou pibliye.",
+    "confirmBudgetCurrency": "Konfime lajan",
+    "reviewTiming": "Revize delè a epi chwazi yon opsyon ki sipòte.",
+    "prefillFromBookingError": "Nou pa t ka chaje travay orijinal la.",
+    "otherDraftPreserved": "Nou kenbe bouyon ou te genyen an. Chwazi si w vle ranplase li anvan ou sove travay sa a.",
+    "replaceDraftConfirm": "Pèmèt ranplase bouyon ki egziste a",
     "title": "Pibliye yon Travay",
     "subtitle": "Dekri sa ou bezwen epi resevwa òf nan men pwofesyonèl lokal",
     "jobTitle": "Tit Travay",
@@ -8787,7 +8799,7 @@
     },
     "whatHappensNext": "Sa k ap pase apre",
     "whatHappensNextBody": "Lè travay la an dirèk, moun ki mache ak kote, kategori, ak kondisyon yo ka voye òf. Ou ka konpare òf, poze lòt kesyon, epi anboche lè ou pare.",
-    "mediaSkipped": "{{dropped}} fichye yo sote: kalite pa sipòte oswa limit pou chak onglet depase.",
+    "mediaSkipped": "{{dropped}} fichye sote: kalite pa sipòte, plis pase 10 MB oswa limit pa onglet depase.",
     "reviewFixNeeded": "Korije enfòmasyon sa yo anvan ou pibliye.",
     "draftSaved": "Bouyon an sove.",
     "draftSaveFailed": "Bouyon an pa t sove."
