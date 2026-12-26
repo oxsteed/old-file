@@ -41975,7 +41975,16 @@
     "prev": "Önceki",
     "next": "Sonraki",
     "pageOf": "Sayfa {{page}} / {{pages}}",
-    "loading": "Yükleniyor…"
+    "loading": "Yükleniyor…",
+    "attachmentsTitle": "Uygulama dosyası ekleri",
+    "attachmentsDesc": "Öğrencilerin uygulama çalışmasına eklediği dosyalar. Bir dosya onaylanana kadar gizli kalır.",
+    "attachmentsEmpty": "Bu durumda uygulama dosyası yok.",
+    "attachmentsUnnamed": "Adsız dosya",
+    "attachmentsDownload": "Dosyayı indir",
+    "attachmentNotePlaceholder": "Öğrenci için not (reddetmek için zorunlu)",
+    "attachmentNoteRequired": "Bir dosyayı reddetmeden önce not ekleyin.",
+    "attachmentReviewError": "Bu dosya incelenemedi.",
+    "attachmentDownloadError": "Bu dosya indirilemedi."
   },
   "adminSupportAgentChat": {
     "liveReady": "Canlı destek hazır",
@@ -59328,5 +59337,16 @@
     "errorInvalidLink": "Bu indirme bağlantısı geçersiz. Yeni bir dışa aktarım için destek ekibine başvurun.",
     "errorExpired": "Bu indirme bağlantısının süresi dolmuş veya zaten kullanılmış (bağlantılar bir kez çalışır ve 24 saat geçerlidir). Yeni bir dışa aktarım için destek ekibine başvurun.",
     "backToPrivacy": "Gizlilik ayarlarına geri dön"
+  },
+  "quickAdd": {
+    "add": "Ekle",
+    "category": "Kategori (isteğe bağlı)",
+    "failed": "Eklenemedi. Ayrıntıları kontrol etmek için tam formu açın.",
+    "generalCategory": "Genel",
+    "name": "Ad",
+    "package": "Hızlı paket ekle",
+    "price": "Fiyat",
+    "product": "Hızlı ürün ekle",
+    "service": "Hızlı hizmet ekle"
   }
 }

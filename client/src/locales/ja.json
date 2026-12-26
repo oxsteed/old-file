@@ -41954,7 +41954,16 @@
     "prev": "前へ",
     "next": "次へ",
     "pageOf": "{{pages}} ページ中 {{page}} ページ目",
-    "loading": "読み込み中…"
+    "loading": "読み込み中…",
+    "attachmentsTitle": "練習ファイルの添付",
+    "attachmentsDesc": "学習者が練習課題に添付したファイルです。ファイルは承認されるまで非公開です。",
+    "attachmentsEmpty": "この状態の練習ファイルはありません。",
+    "attachmentsUnnamed": "名前のないファイル",
+    "attachmentsDownload": "ファイルをダウンロード",
+    "attachmentNotePlaceholder": "学習者へのメモ（却下する場合は必須）",
+    "attachmentNoteRequired": "ファイルを却下する前にメモを追加してください。",
+    "attachmentReviewError": "このファイルを審査できませんでした。",
+    "attachmentDownloadError": "このファイルをダウンロードできませんでした。"
   },
   "adminSupportAgentChat": {
     "liveReady": "ライブサポートの準備完了",
@@ -59302,5 +59311,16 @@
     "errorInvalidLink": "このダウンロードリンクは無効です。サポートに新しいエクスポートを依頼してください。",
     "errorExpired": "このダウンロードリンクは期限切れか、すでに使用されています（リンクは1回のみ有効で、24時間で期限切れになります）。サポートに新しいエクスポートを依頼してください。",
     "backToPrivacy": "プライバシー設定に戻る"
+  },
+  "quickAdd": {
+    "add": "追加",
+    "category": "カテゴリ（任意）",
+    "failed": "追加できませんでした。詳細フォームを開いて内容を確認してください。",
+    "generalCategory": "一般",
+    "name": "名前",
+    "package": "パッケージをクイック追加",
+    "price": "価格",
+    "product": "商品をクイック追加",
+    "service": "サービスをクイック追加"
   }
 }

@@ -41974,7 +41974,16 @@
     "prev": "Zurück",
     "next": "Weiter",
     "pageOf": "Seite {{page}} von {{pages}}",
-    "loading": "Wird geladen…"
+    "loading": "Wird geladen…",
+    "attachmentsTitle": "Übungsdatei-Anhänge",
+    "attachmentsDesc": "Dateien, die Lernende an Übungsarbeiten angehängt haben. Eine Datei bleibt privat, bis sie genehmigt wird.",
+    "attachmentsEmpty": "Keine Übungsdateien in diesem Status.",
+    "attachmentsUnnamed": "Unbenannte Datei",
+    "attachmentsDownload": "Datei herunterladen",
+    "attachmentNotePlaceholder": "Notiz für den Lernenden (zum Ablehnen erforderlich)",
+    "attachmentNoteRequired": "Fügen Sie eine Notiz hinzu, bevor Sie eine Datei ablehnen.",
+    "attachmentReviewError": "Diese Datei konnte nicht geprüft werden.",
+    "attachmentDownloadError": "Diese Datei konnte nicht heruntergeladen werden."
   },
   "adminSupportAgentChat": {
     "liveReady": "Live-Support bereit",
@@ -59327,5 +59336,16 @@
     "errorInvalidLink": "Dieser Download-Link ist ungültig. Fordern Sie beim Support einen neuen Export an.",
     "errorExpired": "Dieser Download-Link ist abgelaufen oder wurde bereits verwendet (Links funktionieren einmal und gelten 24 Stunden). Fordern Sie beim Support einen neuen Export an.",
     "backToPrivacy": "Zurück zu den Datenschutzeinstellungen"
+  },
+  "quickAdd": {
+    "add": "Hinzufügen",
+    "category": "Kategorie (optional)",
+    "failed": "Konnte nicht hinzugefügt werden. Öffnen Sie das vollständige Formular, um die Details zu prüfen.",
+    "generalCategory": "Allgemein",
+    "name": "Name",
+    "package": "Paket schnell hinzufügen",
+    "price": "Preis",
+    "product": "Produkt schnell hinzufügen",
+    "service": "Dienstleistung schnell hinzufügen"
   }
 }

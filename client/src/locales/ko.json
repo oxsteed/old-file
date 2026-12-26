@@ -41955,7 +41955,16 @@
     "prev": "이전",
     "next": "다음",
     "pageOf": "{{pages}}페이지 중 {{page}}페이지",
-    "loading": "로드 중…"
+    "loading": "로드 중…",
+    "attachmentsTitle": "실습 파일 첨부",
+    "attachmentsDesc": "학습자가 실습 작업에 첨부한 파일입니다. 파일은 승인될 때까지 비공개로 유지됩니다.",
+    "attachmentsEmpty": "이 상태의 실습 파일이 없습니다.",
+    "attachmentsUnnamed": "이름 없는 파일",
+    "attachmentsDownload": "파일 다운로드",
+    "attachmentNotePlaceholder": "학습자를 위한 메모 (거부 시 필수)",
+    "attachmentNoteRequired": "파일을 거부하기 전에 메모를 추가하세요.",
+    "attachmentReviewError": "이 파일을 검토할 수 없습니다.",
+    "attachmentDownloadError": "이 파일을 다운로드할 수 없습니다."
   },
   "adminSupportAgentChat": {
     "liveReady": "실시간 지원 준비됨",
@@ -59303,5 +59312,16 @@
     "errorInvalidLink": "이 다운로드 링크는 유효하지 않습니다. 지원팀에 새 내보내기를 요청하세요.",
     "errorExpired": "이 다운로드 링크는 만료되었거나 이미 사용되었습니다(링크는 한 번만 사용할 수 있으며 24시간 동안 유효합니다). 지원팀에 새 내보내기를 요청하세요.",
     "backToPrivacy": "개인정보 설정으로 돌아가기"
+  },
+  "quickAdd": {
+    "add": "추가",
+    "category": "카테고리 (선택 사항)",
+    "failed": "추가하지 못했습니다. 전체 양식을 열어 세부 정보를 확인하세요.",
+    "generalCategory": "일반",
+    "name": "이름",
+    "package": "패키지 빠른 추가",
+    "price": "가격",
+    "product": "제품 빠른 추가",
+    "service": "서비스 빠른 추가"
   }
 }

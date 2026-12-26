@@ -41955,7 +41955,16 @@
     "prev": "Trước",
     "next": "Tiếp",
     "pageOf": "Trang {{page}} trên {{pages}}",
-    "loading": "Đang tải…"
+    "loading": "Đang tải…",
+    "attachmentsTitle": "Tệp thực hành đính kèm",
+    "attachmentsDesc": "Các tệp người học đính kèm vào bài thực hành. Tệp sẽ giữ riêng tư cho đến khi được phê duyệt.",
+    "attachmentsEmpty": "Không có tệp thực hành nào ở trạng thái này.",
+    "attachmentsUnnamed": "Tệp không có tên",
+    "attachmentsDownload": "Tải tệp xuống",
+    "attachmentNotePlaceholder": "Ghi chú cho người học (bắt buộc khi từ chối)",
+    "attachmentNoteRequired": "Thêm ghi chú trước khi từ chối tệp.",
+    "attachmentReviewError": "Không thể xem xét tệp này.",
+    "attachmentDownloadError": "Không thể tải tệp này xuống."
   },
   "adminSupportAgentChat": {
     "liveReady": "Hỗ trợ trực tiếp đã sẵn sàng",
@@ -59303,5 +59312,16 @@
     "errorInvalidLink": "Liên kết tải xuống này không hợp lệ. Hãy liên hệ bộ phận hỗ trợ để xin bản xuất mới.",
     "errorExpired": "Liên kết tải xuống này đã hết hạn hoặc đã được sử dụng (liên kết chỉ hoạt động một lần và có hiệu lực 24 giờ). Hãy liên hệ bộ phận hỗ trợ để xin bản xuất mới.",
     "backToPrivacy": "Quay lại cài đặt quyền riêng tư"
+  },
+  "quickAdd": {
+    "add": "Thêm",
+    "category": "Danh mục (tùy chọn)",
+    "failed": "Không thể thêm. Mở biểu mẫu đầy đủ để kiểm tra chi tiết.",
+    "generalCategory": "Chung",
+    "name": "Tên",
+    "package": "Thêm nhanh gói",
+    "price": "Giá",
+    "product": "Thêm nhanh sản phẩm",
+    "service": "Thêm nhanh dịch vụ"
   }
 }

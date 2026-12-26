@@ -41955,7 +41955,16 @@
     "prev": "Anterior",
     "next": "Próximo",
     "pageOf": "Página {{page}} de {{pages}}",
-    "loading": "Carregando…"
+    "loading": "Carregando…",
+    "attachmentsTitle": "Anexos de arquivos de prática",
+    "attachmentsDesc": "Arquivos que os alunos anexaram ao trabalho de prática. Um arquivo permanece privado até ser aprovado.",
+    "attachmentsEmpty": "Nenhum arquivo de prática neste estado.",
+    "attachmentsUnnamed": "Arquivo sem nome",
+    "attachmentsDownload": "Baixar arquivo",
+    "attachmentNotePlaceholder": "Nota para o aluno (obrigatória para rejeitar)",
+    "attachmentNoteRequired": "Adicione uma nota antes de rejeitar um arquivo.",
+    "attachmentReviewError": "Não foi possível revisar este arquivo.",
+    "attachmentDownloadError": "Não foi possível baixar este arquivo."
   },
   "adminSupportAgentChat": {
     "liveReady": "Suporte ao vivo pronto",
@@ -59303,5 +59312,16 @@
     "errorInvalidLink": "Este link de download é inválido. Peça uma nova exportação ao suporte.",
     "errorExpired": "Este link de download expirou ou já foi usado (os links funcionam uma vez e duram 24 horas). Peça uma nova exportação ao suporte.",
     "backToPrivacy": "Voltar às configurações de privacidade"
+  },
+  "quickAdd": {
+    "add": "Adicionar",
+    "category": "Categoria (opcional)",
+    "failed": "Não foi possível adicionar. Abra o formulário completo para verificar os detalhes.",
+    "generalCategory": "Geral",
+    "name": "Nome",
+    "package": "Adicionar pacote rapidamente",
+    "price": "Preço",
+    "product": "Adicionar produto rapidamente",
+    "service": "Adicionar serviço rapidamente"
   }
 }

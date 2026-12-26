@@ -41955,7 +41955,16 @@
     "prev": "上一页",
     "next": "下一页",
     "pageOf": "第 {{page}} 页，共 {{pages}} 页",
-    "loading": "加载中…"
+    "loading": "加载中…",
+    "attachmentsTitle": "练习文件附件",
+    "attachmentsDesc": "学员为练习作业附加的文件。文件在获批前保持私密。",
+    "attachmentsEmpty": "该状态下没有练习文件。",
+    "attachmentsUnnamed": "未命名文件",
+    "attachmentsDownload": "下载文件",
+    "attachmentNotePlaceholder": "给学员的备注（拒绝时必填）",
+    "attachmentNoteRequired": "拒绝文件前请先添加备注。",
+    "attachmentReviewError": "无法审核此文件。",
+    "attachmentDownloadError": "无法下载此文件。"
   },
   "adminSupportAgentChat": {
     "liveReady": "实时客服已就绪",
@@ -59303,5 +59312,16 @@
     "errorInvalidLink": "此下载链接无效。请联系客服获取新的导出文件。",
     "errorExpired": "此下载链接已过期或已被使用（链接仅可使用一次，有效期为 24 小时）。请联系客服获取新的导出文件。",
     "backToPrivacy": "返回隐私设置"
+  },
+  "quickAdd": {
+    "add": "添加",
+    "category": "分类（选填）",
+    "failed": "无法添加。请打开完整表单检查详情。",
+    "generalCategory": "通用",
+    "name": "名称",
+    "package": "快速添加套餐",
+    "price": "价格",
+    "product": "快速添加产品",
+    "service": "快速添加服务"
   }
 }

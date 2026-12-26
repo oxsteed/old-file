@@ -41955,7 +41955,16 @@
     "prev": "Prec",
     "next": "Succ",
     "pageOf": "Pagina {{page}} di {{pages}}",
-    "loading": "Caricamento…"
+    "loading": "Caricamento…",
+    "attachmentsTitle": "Allegati delle esercitazioni pratiche",
+    "attachmentsDesc": "File allegati dagli studenti alle esercitazioni pratiche. Un file resta privato finché non viene approvato.",
+    "attachmentsEmpty": "Nessun file di esercitazione in questo stato.",
+    "attachmentsUnnamed": "File senza nome",
+    "attachmentsDownload": "Scaricare il file",
+    "attachmentNotePlaceholder": "Nota per lo studente (obbligatoria per rifiutare)",
+    "attachmentNoteRequired": "Aggiungere una nota prima di rifiutare un file.",
+    "attachmentReviewError": "Impossibile esaminare questo file.",
+    "attachmentDownloadError": "Impossibile scaricare questo file."
   },
   "adminSupportAgentChat": {
     "liveReady": "Supporto dal vivo pronto",
@@ -59303,5 +59312,16 @@
     "errorInvalidLink": "Questo link di download non è valido. Chiedi all'assistenza una nuova esportazione.",
     "errorExpired": "Questo link di download è scaduto o è già stato usato (i link funzionano una sola volta e durano 24 ore). Chiedi all'assistenza una nuova esportazione.",
     "backToPrivacy": "Torna alle impostazioni sulla privacy"
+  },
+  "quickAdd": {
+    "add": "Aggiungi",
+    "category": "Categoria (facoltativo)",
+    "failed": "Impossibile aggiungerlo. Apri il modulo completo per controllare i dettagli.",
+    "generalCategory": "Generale",
+    "name": "Nome",
+    "package": "Aggiungi rapidamente un pacchetto",
+    "price": "Prezzo",
+    "product": "Aggiungi rapidamente un prodotto",
+    "service": "Aggiungi rapidamente un servizio"
   }
 }

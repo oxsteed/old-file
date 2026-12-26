@@ -41773,7 +41773,16 @@
     "prev": "Iliyotangulia",
     "next": "Ifuatayo",
     "pageOf": "Ukurasa {{page}} kati ya {{pages}}",
-    "loading": "Inapakia…"
+    "loading": "Inapakia…",
+    "attachmentsTitle": "Viambatisho vya faili za mazoezi",
+    "attachmentsDesc": "Faili ambazo wanafunzi wameambatanisha kwenye kazi za mazoezi. Faili hubaki ya faragha hadi iidhinishwe.",
+    "attachmentsEmpty": "Hakuna faili za mazoezi katika hali hii.",
+    "attachmentsUnnamed": "Faili isiyo na jina",
+    "attachmentsDownload": "Pakua faili",
+    "attachmentNotePlaceholder": "Ujumbe kwa mwanafunzi (unahitajika ili kukataa)",
+    "attachmentNoteRequired": "Ongeza ujumbe kabla ya kukataa faili.",
+    "attachmentReviewError": "Haikuweza kukagua faili hii.",
+    "attachmentDownloadError": "Haikuweza kupakua faili hii."
   },
   "adminSupportAgentChat": {
     "liveReady": "Usaidizi wa moja kwa moja uko tayari",
@@ -59302,5 +59311,16 @@
     "errorInvalidLink": "Kiungo hiki cha kupakua si sahihi. Omba faili mpya ya data kutoka timu ya msaada.",
     "errorExpired": "Kiungo hiki cha kupakua kimeisha muda au tayari kimetumika (viungo hufanya kazi mara moja na hudumu saa 24). Omba faili mpya ya data kutoka timu ya msaada.",
     "backToPrivacy": "Rudi kwenye mipangilio ya faragha"
+  },
+  "quickAdd": {
+    "add": "Ongeza",
+    "category": "Kategoria (hiari)",
+    "failed": "Haikuweza kuiongeza. Fungua fomu kamili ili kuangalia maelezo.",
+    "generalCategory": "Jumla",
+    "name": "Jina",
+    "package": "Ongeza kifurushi haraka",
+    "price": "Bei",
+    "product": "Ongeza bidhaa haraka",
+    "service": "Ongeza huduma haraka"
   }
 }

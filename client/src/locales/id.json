@@ -41975,7 +41975,16 @@
     "prev": "Sebelumnya",
     "next": "Berikutnya",
     "pageOf": "Halaman {{page}} dari {{pages}}",
-    "loading": "Memuat…"
+    "loading": "Memuat…",
+    "attachmentsTitle": "Lampiran berkas latihan",
+    "attachmentsDesc": "Berkas yang dilampirkan peserta belajar pada tugas latihan. Berkas tetap bersifat pribadi hingga disetujui.",
+    "attachmentsEmpty": "Tidak ada berkas latihan dalam status ini.",
+    "attachmentsUnnamed": "Berkas tanpa nama",
+    "attachmentsDownload": "Unduh berkas",
+    "attachmentNotePlaceholder": "Catatan untuk peserta belajar (wajib untuk menolak)",
+    "attachmentNoteRequired": "Tambahkan catatan sebelum menolak berkas.",
+    "attachmentReviewError": "Tidak dapat meninjau berkas ini.",
+    "attachmentDownloadError": "Tidak dapat mengunduh berkas ini."
   },
   "adminSupportAgentChat": {
     "liveReady": "Dukungan langsung siap",
@@ -59328,5 +59337,16 @@
     "errorInvalidLink": "Tautan unduhan ini tidak valid. Minta ekspor baru kepada dukungan.",
     "errorExpired": "Tautan unduhan ini telah kedaluwarsa atau sudah digunakan (tautan hanya berfungsi sekali dan berlaku 24 jam). Minta ekspor baru kepada dukungan.",
     "backToPrivacy": "Kembali ke pengaturan privasi"
+  },
+  "quickAdd": {
+    "add": "Tambah",
+    "category": "Kategori (opsional)",
+    "failed": "Tidak dapat menambahkannya. Buka formulir lengkap untuk memeriksa detailnya.",
+    "generalCategory": "Umum",
+    "name": "Nama",
+    "package": "Tambah cepat paket",
+    "price": "Harga",
+    "product": "Tambah cepat produk",
+    "service": "Tambah cepat layanan"
   }
 }
