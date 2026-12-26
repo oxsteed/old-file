@@ -14708,7 +14708,61 @@
   },
   "templateBehavior": {
     "bestSetup": "Optimale Einrichtung für diesen Modus",
-    "connectedFeatures": "Verbundene OxSteed-Funktionen"
+    "connectedFeatures": "Verbundene OxSteed-Funktionen",
+    "modes": {
+      "property_manager": {
+        "label": "Hausverwalter-Modus",
+        "primaryCta": "Wartungsproblem melden"
+      },
+      "trades_diagnostic": {
+        "label": "Handwerker-Diagnose-Modus",
+        "primaryCta": "Diagnose anfordern"
+      },
+      "field_service": {
+        "label": "Außendienst-Modus",
+        "primaryCta": "Vor-Ort-Besuch anfordern"
+      },
+      "appointment_business": {
+        "label": "Termin-Modus",
+        "primaryCta": "Termin buchen"
+      },
+      "beauty_intake": {
+        "label": "Beauty-Aufnahme-Modus",
+        "primaryCta": "Beauty-Aufnahme starten"
+      },
+      "continuity_intake": {
+        "label": "Fortlaufende-Aufnahme-Modus",
+        "primaryCta": "Geführte Aufnahme starten"
+      },
+      "event": {
+        "label": "Event-Modus",
+        "primaryCta": "Event planen"
+      },
+      "showroom": {
+        "label": "Showroom-Modus",
+        "primaryCta": "Probefahrt buchen"
+      },
+      "creative_intake": {
+        "label": "Kreativprojekt-Modus",
+        "primaryCta": "Kreativ-Entdeckung starten"
+      },
+      "professional_intake": {
+        "label": "Modus für professionelle Beauftragung",
+        "primaryCta": "Auftragsaufnahme starten"
+      },
+      "portfolio_business": {
+        "label": "Portfolio-Modus",
+        "primaryCta": "Beratung anfragen"
+      },
+      "tool_rental": {
+        "label": "Werkzeugverleih-Modus",
+        "primaryCta": "Mietbare Werkzeuge durchsuchen"
+      },
+      "service_business": {
+        "label": "Dienstleistungs-Modus",
+        "primaryCta": "Dienstleistung buchen"
+      }
+    }
   },
   "profileTemplates": {
     "popular": "Beliebt",
@@ -41925,7 +41979,33 @@
     "thOwner": "BESITZER",
     "thRate": "PREIS",
     "thStatus": "STATUS",
-    "thTool": "WERKZEUG"
+    "thTool": "WERKZEUG",
+    "escalationTitle": "Miet-Eskalationen",
+    "escalationSubtitle": "Aus Buchungen eröffnete Threads. Antworten und Statusänderungen benachrichtigen die Beteiligten.",
+    "escalationEmpty": "Keine Eskalationen entsprechen diesem Filter.",
+    "escalationFilterAll": "Alle",
+    "escalationFilterOpen": "Offen",
+    "escalationFilterInReview": "In Prüfung",
+    "escalationFilterResolved": "Geklärt",
+    "escalationReplyPlaceholder": "Antwort an beide Parteien schreiben…",
+    "escalationResolutionPlaceholder": "Schreiben Sie eine Antwort oder die Lösungsnotiz, die die Parteien lesen, bevor sie akzeptieren oder widersprechen…",
+    "escalationSend": "Antwort senden",
+    "escalationResolve": "Als gelöst markieren",
+    "escalationReopen": "Erneut öffnen",
+    "escalationMarkInReview": "Als in Prüfung markieren",
+    "escalationSelectPrompt": "Wählen Sie eine Eskalation aus, um den Thread zu lesen.",
+    "escalationLoadFailedTitle": "Eskalationen konnten nicht geladen werden",
+    "escalationLoadFailedMessage": "Die Eskalation konnte nicht geladen werden.",
+    "safetyDocsTitle": "Sicherheitsdokumente",
+    "safetyDocsSubtitle": "Dokumente, die der Eigentümer für ein Inserat hochgeladen hat. Mieter sehen diese im öffentlichen Inserat.",
+    "safetyDocsButton": "Sicherheitsdokumente ({{count}})",
+    "safetyDocsSelectPrompt": "Wählen Sie ein Inserat aus, um seine Sicherheitsdokumente anzusehen.",
+    "safetyDocsEmpty": "Keine Sicherheitsdokumente für dieses Inserat.",
+    "safetyDocsLoadFailedTitle": "Sicherheitsdokumente konnten nicht geladen werden",
+    "safetyDocsLoadFailedMessage": "Die Sicherheitsdokumente konnten nicht geladen werden.",
+    "safetyDocsOpen": "Öffnen",
+    "safetyDocsTypePdf": "PDF",
+    "safetyDocsTypeImage": "Bild"
   },
   "adminLogin": {
     "tooManyAttempts": "Zu viele fehlgeschlagene Versuche. Versuchen Sie es in {{mins}} Minute(n) erneut.",

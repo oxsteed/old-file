@@ -14708,7 +14708,61 @@
   },
   "templateBehavior": {
     "bestSetup": "此模式的最佳设置",
-    "connectedFeatures": "连接的 OxSteed 功能"
+    "connectedFeatures": "连接的 OxSteed 功能",
+    "modes": {
+      "property_manager": {
+        "label": "物业管理模式",
+        "primaryCta": "报告维修问题"
+      },
+      "trades_diagnostic": {
+        "label": "技工诊断模式",
+        "primaryCta": "申请诊断"
+      },
+      "field_service": {
+        "label": "现场服务模式",
+        "primaryCta": "预约上门服务"
+      },
+      "appointment_business": {
+        "label": "预约模式",
+        "primaryCta": "预约"
+      },
+      "beauty_intake": {
+        "label": "美容咨询模式",
+        "primaryCta": "开始美容咨询"
+      },
+      "continuity_intake": {
+        "label": "持续服务咨询模式",
+        "primaryCta": "开始引导式咨询"
+      },
+      "event": {
+        "label": "活动模式",
+        "primaryCta": "策划您的活动"
+      },
+      "showroom": {
+        "label": "展厅模式",
+        "primaryCta": "预约试驾"
+      },
+      "creative_intake": {
+        "label": "创意项目模式",
+        "primaryCta": "开始创意探索"
+      },
+      "professional_intake": {
+        "label": "专业合作模式",
+        "primaryCta": "开始合作咨询"
+      },
+      "portfolio_business": {
+        "label": "作品集模式",
+        "primaryCta": "申请咨询"
+      },
+      "tool_rental": {
+        "label": "工具租赁模式",
+        "primaryCta": "浏览可租工具"
+      },
+      "service_business": {
+        "label": "服务业务模式",
+        "primaryCta": "预订服务"
+      }
+    }
   },
   "profileTemplates": {
     "popular": "热门",
@@ -41906,7 +41960,33 @@
     "thOwner": "业主",
     "thRate": "速率",
     "thStatus": "状态",
-    "thTool": "工具"
+    "thTool": "工具",
+    "escalationTitle": "租赁升级处理",
+    "escalationSubtitle": "从预订发起的对话。回复和状态变更会通知相关各方。",
+    "escalationEmpty": "没有符合此筛选条件的升级处理。",
+    "escalationFilterAll": "全部",
+    "escalationFilterOpen": "进行中",
+    "escalationFilterInReview": "审核中",
+    "escalationFilterResolved": "已解决",
+    "escalationReplyPlaceholder": "向双方写回复…",
+    "escalationResolutionPlaceholder": "写下回复，或写下解决方案说明，双方会在接受或提出异议前阅读…",
+    "escalationSend": "发送回复",
+    "escalationResolve": "标记为已解决",
+    "escalationReopen": "重新开启",
+    "escalationMarkInReview": "标记为审核中",
+    "escalationSelectPrompt": "选择一个升级处理以查看对话。",
+    "escalationLoadFailedTitle": "无法加载升级处理",
+    "escalationLoadFailedMessage": "无法加载该升级处理。",
+    "safetyDocsTitle": "安全文件",
+    "safetyDocsSubtitle": "所有者为某个工具列表上传的文件。承租人可以在公开列表中看到这些文件。",
+    "safetyDocsButton": "安全文件（{{count}}）",
+    "safetyDocsSelectPrompt": "选择一个列表以查看其安全文件。",
+    "safetyDocsEmpty": "此列表暂无安全文件。",
+    "safetyDocsLoadFailedTitle": "无法加载安全文件",
+    "safetyDocsLoadFailedMessage": "无法加载安全文件。",
+    "safetyDocsOpen": "打开",
+    "safetyDocsTypePdf": "PDF",
+    "safetyDocsTypeImage": "图片"
   },
   "adminLogin": {
     "tooManyAttempts": "失败尝试次数过多。请在 {{mins}} 分钟后重试。",

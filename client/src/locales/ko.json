@@ -14708,7 +14708,61 @@
   },
   "templateBehavior": {
     "bestSetup": "이 모드에 가장 적합한 설정",
-    "connectedFeatures": "연결된 OxSteed 기능"
+    "connectedFeatures": "연결된 OxSteed 기능",
+    "modes": {
+      "property_manager": {
+        "label": "부동산 관리 모드",
+        "primaryCta": "유지보수 문제 신고"
+      },
+      "trades_diagnostic": {
+        "label": "기술 진단 모드",
+        "primaryCta": "진단 요청"
+      },
+      "field_service": {
+        "label": "현장 서비스 모드",
+        "primaryCta": "방문 요청"
+      },
+      "appointment_business": {
+        "label": "예약 모드",
+        "primaryCta": "예약하기"
+      },
+      "beauty_intake": {
+        "label": "뷰티 접수 모드",
+        "primaryCta": "뷰티 접수 시작"
+      },
+      "continuity_intake": {
+        "label": "연속 접수 모드",
+        "primaryCta": "가이드 접수 시작"
+      },
+      "event": {
+        "label": "이벤트 모드",
+        "primaryCta": "이벤트 계획하기"
+      },
+      "showroom": {
+        "label": "쇼룸 모드",
+        "primaryCta": "시승 예약"
+      },
+      "creative_intake": {
+        "label": "크리에이티브 프로젝트 모드",
+        "primaryCta": "크리에이티브 탐색 시작"
+      },
+      "professional_intake": {
+        "label": "전문 서비스 의뢰 모드",
+        "primaryCta": "의뢰 접수 시작"
+      },
+      "portfolio_business": {
+        "label": "포트폴리오 모드",
+        "primaryCta": "상담 요청"
+      },
+      "tool_rental": {
+        "label": "공구 대여 모드",
+        "primaryCta": "대여 가능한 공구 보기"
+      },
+      "service_business": {
+        "label": "서비스 비즈니스 모드",
+        "primaryCta": "서비스 예약"
+      }
+    }
   },
   "profileTemplates": {
     "popular": "인기",
@@ -41906,7 +41960,33 @@
     "thOwner": "소유자",
     "thRate": "요금",
     "thStatus": "상태",
-    "thTool": "도구"
+    "thTool": "도구",
+    "escalationTitle": "대여 에스컬레이션",
+    "escalationSubtitle": "예약에서 시작된 스레드입니다. 답글과 상태 변경은 당사자에게 알림으로 전달됩니다.",
+    "escalationEmpty": "이 필터와 일치하는 에스컬레이션이 없습니다.",
+    "escalationFilterAll": "전체",
+    "escalationFilterOpen": "열림",
+    "escalationFilterInReview": "검토 중",
+    "escalationFilterResolved": "해결됨",
+    "escalationReplyPlaceholder": "양 당사자에게 보낼 답글을 작성하세요…",
+    "escalationResolutionPlaceholder": "답글 또는 당사자가 수락하거나 이의를 제기하기 전에 읽을 해결 메모를 작성하세요…",
+    "escalationSend": "답글 보내기",
+    "escalationResolve": "해결됨으로 표시",
+    "escalationReopen": "다시 열기",
+    "escalationMarkInReview": "검토 중으로 표시",
+    "escalationSelectPrompt": "스레드를 읽을 에스컬레이션을 선택하세요.",
+    "escalationLoadFailedTitle": "에스컬레이션을 불러오지 못했습니다",
+    "escalationLoadFailedMessage": "에스컬레이션을 불러올 수 없습니다.",
+    "safetyDocsTitle": "안전 문서",
+    "safetyDocsSubtitle": "소유자가 리스팅을 위해 업로드한 문서입니다. 대여자는 공개 리스팅에서 이 문서를 볼 수 있습니다.",
+    "safetyDocsButton": "안전 문서 ({{count}})",
+    "safetyDocsSelectPrompt": "안전 문서를 볼 리스팅을 선택하세요.",
+    "safetyDocsEmpty": "이 리스팅에 대한 안전 문서가 없습니다.",
+    "safetyDocsLoadFailedTitle": "안전 문서를 불러오지 못했습니다",
+    "safetyDocsLoadFailedMessage": "안전 문서를 불러올 수 없습니다.",
+    "safetyDocsOpen": "열기",
+    "safetyDocsTypePdf": "PDF",
+    "safetyDocsTypeImage": "이미지"
   },
   "adminLogin": {
     "tooManyAttempts": "실패 시도가 너무 많습니다. {{mins}}분 후에 다시 시도하세요.",

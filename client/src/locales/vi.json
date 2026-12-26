@@ -14708,7 +14708,61 @@
   },
   "templateBehavior": {
     "bestSetup": "Thiết lập tốt nhất cho chế độ này",
-    "connectedFeatures": "Tính năng OxSteed được kết nối"
+    "connectedFeatures": "Tính năng OxSteed được kết nối",
+    "modes": {
+      "property_manager": {
+        "label": "Chế độ quản lý bất động sản",
+        "primaryCta": "Báo cáo sự cố bảo trì"
+      },
+      "trades_diagnostic": {
+        "label": "Chế độ chẩn đoán kỹ thuật",
+        "primaryCta": "Yêu cầu chẩn đoán"
+      },
+      "field_service": {
+        "label": "Chế độ dịch vụ tại hiện trường",
+        "primaryCta": "Yêu cầu chuyến thăm"
+      },
+      "appointment_business": {
+        "label": "Chế độ lịch hẹn",
+        "primaryCta": "Đặt lịch hẹn"
+      },
+      "beauty_intake": {
+        "label": "Chế độ tiếp nhận làm đẹp",
+        "primaryCta": "Bắt đầu tiếp nhận làm đẹp"
+      },
+      "continuity_intake": {
+        "label": "Chế độ tiếp nhận liên tục",
+        "primaryCta": "Bắt đầu tiếp nhận có hướng dẫn"
+      },
+      "event": {
+        "label": "Chế độ sự kiện",
+        "primaryCta": "Lên kế hoạch cho sự kiện của bạn"
+      },
+      "showroom": {
+        "label": "Chế độ phòng trưng bày",
+        "primaryCta": "Đặt lịch lái thử"
+      },
+      "creative_intake": {
+        "label": "Chế độ dự án sáng tạo",
+        "primaryCta": "Bắt đầu khám phá sáng tạo"
+      },
+      "professional_intake": {
+        "label": "Chế độ hợp tác chuyên nghiệp",
+        "primaryCta": "Bắt đầu tiếp nhận hợp tác"
+      },
+      "portfolio_business": {
+        "label": "Chế độ hồ sơ năng lực",
+        "primaryCta": "Yêu cầu tư vấn"
+      },
+      "tool_rental": {
+        "label": "Chế độ cho thuê dụng cụ",
+        "primaryCta": "Xem dụng cụ có thể thuê"
+      },
+      "service_business": {
+        "label": "Chế độ doanh nghiệp dịch vụ",
+        "primaryCta": "Đặt dịch vụ"
+      }
+    }
   },
   "profileTemplates": {
     "popular": "Phổ biến",
@@ -41906,7 +41960,33 @@
     "thOwner": "CHỦ SỞ HỮU",
     "thRate": "TỶ LỆ",
     "thStatus": "TÌNH TRẠNG",
-    "thTool": "CÔNG CỤ"
+    "thTool": "CÔNG CỤ",
+    "escalationTitle": "Các trường hợp leo thang cho thuê",
+    "escalationSubtitle": "Các chuỗi được mở từ các đặt chỗ. Phản hồi và thay đổi trạng thái sẽ thông báo cho các bên.",
+    "escalationEmpty": "Không có trường hợp leo thang nào khớp với bộ lọc này.",
+    "escalationFilterAll": "Tất cả",
+    "escalationFilterOpen": "Đang mở",
+    "escalationFilterInReview": "Đang xem xét",
+    "escalationFilterResolved": "Đã giải quyết",
+    "escalationReplyPlaceholder": "Viết phản hồi cho cả hai bên…",
+    "escalationResolutionPlaceholder": "Viết phản hồi, hoặc ghi chú giải quyết mà các bên sẽ đọc trước khi chấp nhận hoặc tranh chấp…",
+    "escalationSend": "Gửi phản hồi",
+    "escalationResolve": "Đánh dấu đã giải quyết",
+    "escalationReopen": "Mở lại",
+    "escalationMarkInReview": "Đánh dấu đang xem xét",
+    "escalationSelectPrompt": "Chọn một trường hợp leo thang để đọc chuỗi.",
+    "escalationLoadFailedTitle": "Không tải được các trường hợp leo thang",
+    "escalationLoadFailedMessage": "Không thể tải trường hợp leo thang.",
+    "safetyDocsTitle": "Tài liệu an toàn",
+    "safetyDocsSubtitle": "Tài liệu chủ sở hữu đã tải lên cho một danh sách. Người thuê sẽ thấy các tài liệu này trên danh sách công khai.",
+    "safetyDocsButton": "Tài liệu an toàn ({{count}})",
+    "safetyDocsSelectPrompt": "Chọn một danh sách để xem tài liệu an toàn của nó.",
+    "safetyDocsEmpty": "Không có tài liệu an toàn cho danh sách này.",
+    "safetyDocsLoadFailedTitle": "Không tải được tài liệu an toàn",
+    "safetyDocsLoadFailedMessage": "Không thể tải tài liệu an toàn.",
+    "safetyDocsOpen": "Mở",
+    "safetyDocsTypePdf": "PDF",
+    "safetyDocsTypeImage": "Hình ảnh"
   },
   "adminLogin": {
     "tooManyAttempts": "Quá nhiều lần thử thất bại. Thử lại sau {{mins}} phút.",

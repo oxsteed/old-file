@@ -14708,7 +14708,61 @@
   },
   "templateBehavior": {
     "bestSetup": "Melhor configuração para este modo",
-    "connectedFeatures": "Recursos OxSteed conectados"
+    "connectedFeatures": "Recursos OxSteed conectados",
+    "modes": {
+      "appointment_business": {
+        "label": "Modo de agendamento",
+        "primaryCta": "Agendar um compromisso"
+      },
+      "beauty_intake": {
+        "label": "Modo de entrada de beleza",
+        "primaryCta": "Iniciar entrada de beleza"
+      },
+      "continuity_intake": {
+        "label": "Modo de entrada de continuidade",
+        "primaryCta": "Iniciar entrada guiada"
+      },
+      "creative_intake": {
+        "label": "Modo de projeto criativo",
+        "primaryCta": "Iniciar descoberta criativa"
+      },
+      "event": {
+        "label": "Modo de evento",
+        "primaryCta": "Planeje seu evento"
+      },
+      "field_service": {
+        "label": "Modo de serviço de campo",
+        "primaryCta": "Solicitar uma visita"
+      },
+      "portfolio_business": {
+        "label": "Modo de portfólio",
+        "primaryCta": "Solicitar uma consulta"
+      },
+      "professional_intake": {
+        "label": "Modo de contratação profissional",
+        "primaryCta": "Iniciar entrada da contratação"
+      },
+      "property_manager": {
+        "label": "Modo de administrador de imóveis",
+        "primaryCta": "Relatar um problema de manutenção"
+      },
+      "service_business": {
+        "label": "Modo de empresa de serviços",
+        "primaryCta": "Agendar serviço"
+      },
+      "showroom": {
+        "label": "Modo showroom",
+        "primaryCta": "Agendar um test drive"
+      },
+      "tool_rental": {
+        "label": "Modo de aluguel de ferramentas",
+        "primaryCta": "Ver ferramentas para aluguel"
+      },
+      "trades_diagnostic": {
+        "label": "Modo de diagnóstico técnico",
+        "primaryCta": "Solicitar um diagnóstico"
+      }
+    }
   },
   "profileTemplates": {
     "popular": "Populares",
@@ -41906,7 +41960,33 @@
     "thOwner": "PROPRIETÁRIO",
     "thRate": "VALOR",
     "thStatus": "STATUS",
-    "thTool": "FERRAMENTA"
+    "thTool": "FERRAMENTA",
+    "escalationEmpty": "Nenhuma escalação corresponde a este filtro.",
+    "escalationFilterAll": "Todas",
+    "escalationFilterInReview": "Em análise",
+    "escalationFilterOpen": "Abertas",
+    "escalationFilterResolved": "Resolvidas",
+    "escalationLoadFailedMessage": "Não foi possível carregar a escalação.",
+    "escalationLoadFailedTitle": "Falha ao carregar as escalações",
+    "escalationMarkInReview": "Marcar como em análise",
+    "escalationReopen": "Reabrir",
+    "escalationReplyPlaceholder": "Escreva uma resposta para ambas as partes…",
+    "escalationResolutionPlaceholder": "Escreva uma resposta, ou a nota de resolução que as partes lerão antes de aceitar ou contestar…",
+    "escalationResolve": "Marcar como resolvida",
+    "escalationSelectPrompt": "Selecione uma escalação para ler a conversa.",
+    "escalationSend": "Enviar resposta",
+    "escalationSubtitle": "Conversas abertas a partir de reservas. Respostas e mudanças de status notificam as partes.",
+    "escalationTitle": "Escalações de aluguel",
+    "safetyDocsButton": "Documentos de segurança ({{count}})",
+    "safetyDocsEmpty": "Nenhum documento de segurança para este anúncio.",
+    "safetyDocsLoadFailedMessage": "Não foi possível carregar os documentos de segurança.",
+    "safetyDocsLoadFailedTitle": "Falha ao carregar os documentos de segurança",
+    "safetyDocsOpen": "Abrir",
+    "safetyDocsSelectPrompt": "Selecione um anúncio para ver seus documentos de segurança.",
+    "safetyDocsSubtitle": "Documentos que o proprietário enviou para um anúncio. Os locatários os veem no anúncio público.",
+    "safetyDocsTitle": "Documentos de segurança",
+    "safetyDocsTypeImage": "Imagem",
+    "safetyDocsTypePdf": "PDF"
   },
   "adminLogin": {
     "tooManyAttempts": "Muitas tentativas com falha. Tente novamente em {{mins}} minuto(s).",

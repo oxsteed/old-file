@@ -14708,7 +14708,61 @@
   },
   "templateBehavior": {
     "bestSetup": "اس موڈ کے لیے بہترین سیٹ اپ",
-    "connectedFeatures": "منسلک OxSteed خصوصیات"
+    "connectedFeatures": "منسلک OxSteed خصوصیات",
+    "modes": {
+      "property_manager": {
+        "label": "پراپرٹی مینیجر موڈ",
+        "primaryCta": "دیکھ بھال کے مسئلے کی اطلاع دیں"
+      },
+      "trades_diagnostic": {
+        "label": "کاریگر تشخیصی موڈ",
+        "primaryCta": "تشخیص کی درخواست کریں"
+      },
+      "field_service": {
+        "label": "فیلڈ سروس موڈ",
+        "primaryCta": "وزٹ کی درخواست کریں"
+      },
+      "appointment_business": {
+        "label": "اپائنٹمنٹ موڈ",
+        "primaryCta": "اپائنٹمنٹ بک کریں"
+      },
+      "beauty_intake": {
+        "label": "بیوٹی انٹیک موڈ",
+        "primaryCta": "بیوٹی انٹیک شروع کریں"
+      },
+      "continuity_intake": {
+        "label": "تسلسل انٹیک موڈ",
+        "primaryCta": "رہنمائی والا انٹیک شروع کریں"
+      },
+      "event": {
+        "label": "ایونٹ موڈ",
+        "primaryCta": "اپنے ایونٹ کی منصوبہ بندی کریں"
+      },
+      "showroom": {
+        "label": "شو روم موڈ",
+        "primaryCta": "ٹیسٹ ڈرائیو بک کریں"
+      },
+      "creative_intake": {
+        "label": "تخلیقی پروجیکٹ موڈ",
+        "primaryCta": "تخلیقی دریافت شروع کریں"
+      },
+      "professional_intake": {
+        "label": "پیشہ ورانہ مشغولیت موڈ",
+        "primaryCta": "مشغولیت انٹیک شروع کریں"
+      },
+      "portfolio_business": {
+        "label": "پورٹ فولیو موڈ",
+        "primaryCta": "مشاورت کی درخواست کریں"
+      },
+      "tool_rental": {
+        "label": "اوزار کرایہ موڈ",
+        "primaryCta": "کرائے کے اوزار دیکھیں"
+      },
+      "service_business": {
+        "label": "سروس بزنس موڈ",
+        "primaryCta": "سروس بک کریں"
+      }
+    }
   },
   "profileTemplates": {
     "popular": "مقبول",
@@ -41905,7 +41959,33 @@
     "thOwner": "مالک",
     "thRate": "شرح",
     "thStatus": "حیثیت",
-    "thTool": "اوزار"
+    "thTool": "اوزار",
+    "escalationTitle": "کرائے کی تصاعد",
+    "escalationSubtitle": "بکنگز سے کھولے گئے تھریڈز۔ جوابات اور حیثیت کی تبدیلیاں فریقین کو مطلع کرتی ہیں۔",
+    "escalationEmpty": "اس فلٹر سے کوئی تصاعد مماثل نہیں۔",
+    "escalationFilterAll": "تمام",
+    "escalationFilterOpen": "کھلا",
+    "escalationFilterInReview": "زیر جائزہ",
+    "escalationFilterResolved": "حل شدہ",
+    "escalationReplyPlaceholder": "دونوں فریقین کو جواب لکھیں…",
+    "escalationResolutionPlaceholder": "جواب لکھیں، یا حل کا نوٹ جو فریقین قبول یا متنازع کرنے سے پہلے پڑھیں گے…",
+    "escalationSend": "جواب بھیجیں",
+    "escalationResolve": "حل شدہ نشان زد کریں",
+    "escalationReopen": "دوبارہ کھولیں",
+    "escalationMarkInReview": "زیر جائزہ نشان زد کریں",
+    "escalationSelectPrompt": "تھریڈ پڑھنے کے لیے ایک تصاعد منتخب کریں۔",
+    "escalationLoadFailedTitle": "تصاعدات لوڈ کرنے میں ناکامی",
+    "escalationLoadFailedMessage": "تصاعد لوڈ نہیں ہو سکی۔",
+    "safetyDocsTitle": "حفاظتی دستاویزات",
+    "safetyDocsSubtitle": "لسٹنگ کے لیے مالک کی اپ لوڈ کردہ دستاویزات۔ کرایہ دار یہ عوامی لسٹنگ پر دیکھتے ہیں۔",
+    "safetyDocsButton": "حفاظتی دستاویزات ({{count}})",
+    "safetyDocsSelectPrompt": "اس کی حفاظتی دستاویزات دیکھنے کے لیے ایک لسٹنگ منتخب کریں۔",
+    "safetyDocsEmpty": "اس لسٹنگ کے لیے کوئی حفاظتی دستاویزات نہیں۔",
+    "safetyDocsLoadFailedTitle": "حفاظتی دستاویزات لوڈ کرنے میں ناکامی",
+    "safetyDocsLoadFailedMessage": "حفاظتی دستاویزات لوڈ نہیں ہو سکیں۔",
+    "safetyDocsOpen": "کھولیں",
+    "safetyDocsTypePdf": "PDF",
+    "safetyDocsTypeImage": "تصویر"
   },
   "adminLogin": {
     "tooManyAttempts": "بہت سی ناکام کوششیں۔ {{mins}} منٹ میں دوبارہ کوشش کریں۔",

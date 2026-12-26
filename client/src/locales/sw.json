@@ -14570,7 +14570,61 @@
   },
   "templateBehavior": {
     "bestSetup": "Mipangilio bora zaidi ya hali hii",
-    "connectedFeatures": "Vipengee OxSteed vimeunganishwa"
+    "connectedFeatures": "Vipengee OxSteed vimeunganishwa",
+    "modes": {
+      "appointment_business": {
+        "label": "Hali ya miadi",
+        "primaryCta": "Weka miadi"
+      },
+      "beauty_intake": {
+        "label": "Hali ya upokeaji wa urembo",
+        "primaryCta": "Anza upokeaji wa urembo"
+      },
+      "continuity_intake": {
+        "label": "Hali ya upokeaji endelevu",
+        "primaryCta": "Anza upokeaji unaoongozwa"
+      },
+      "creative_intake": {
+        "label": "Hali ya mradi wa ubunifu",
+        "primaryCta": "Anza ugunduzi wa ubunifu"
+      },
+      "event": {
+        "label": "Hali ya tukio",
+        "primaryCta": "Panga tukio lako"
+      },
+      "field_service": {
+        "label": "Hali ya huduma ya uwanjani",
+        "primaryCta": "Omba ziara"
+      },
+      "portfolio_business": {
+        "label": "Hali ya portfolio",
+        "primaryCta": "Omba ushauri"
+      },
+      "professional_intake": {
+        "label": "Hali ya ushiriki wa kitaalamu",
+        "primaryCta": "Anza upokeaji wa ushiriki"
+      },
+      "property_manager": {
+        "label": "Hali ya msimamizi wa mali",
+        "primaryCta": "Ripoti tatizo la matengenezo"
+      },
+      "service_business": {
+        "label": "Hali ya biashara ya huduma",
+        "primaryCta": "Weka nafasi ya huduma"
+      },
+      "showroom": {
+        "label": "Hali ya chumba cha maonyesho",
+        "primaryCta": "Weka nafasi ya kuendesha kwa majaribio"
+      },
+      "tool_rental": {
+        "label": "Hali ya kukodisha zana",
+        "primaryCta": "Vinjari zana za kukodisha"
+      },
+      "trades_diagnostic": {
+        "label": "Hali ya utambuzi wa ufundi",
+        "primaryCta": "Omba utambuzi"
+      }
+    }
   },
   "profileTemplates": {
     "popular": "Maarufu",
@@ -41734,7 +41788,33 @@
     "thOwner": "MMILIKI",
     "thRate": "KIWANGO",
     "thStatus": "HALI",
-    "thTool": "CHOMBO"
+    "thTool": "CHOMBO",
+    "escalationEmpty": "Hakuna eskalesheni zinazolingana na kichujio hiki.",
+    "escalationFilterAll": "Wote",
+    "escalationFilterInReview": "Inakaguliwa",
+    "escalationFilterOpen": "Wazi",
+    "escalationFilterResolved": "Imetatuliwa",
+    "escalationLoadFailedMessage": "Haikuweza kupakia eskalesheni.",
+    "escalationLoadFailedTitle": "Imeshindwa kupakia eskalesheni",
+    "escalationMarkInReview": "Weka kama inakaguliwa",
+    "escalationReopen": "Fungua tena",
+    "escalationReplyPlaceholder": "Andika jibu kwa wahusika wote wawili…",
+    "escalationResolutionPlaceholder": "Andika jibu, au maelezo ya utatuzi ambayo wahusika watasoma kabla ya kukubali au kupinga…",
+    "escalationResolve": "Weka kama imetatuliwa",
+    "escalationSelectPrompt": "Chagua eskalesheni ili kusoma mazungumzo.",
+    "escalationSend": "Tuma jibu",
+    "escalationSubtitle": "Mazungumzo yaliyofunguliwa kutoka kwenye uhifadhi. Majibu na mabadiliko ya hali huwaarifu wahusika.",
+    "escalationTitle": "Eskalesheni za ukodishaji",
+    "safetyDocsButton": "Hati za usalama ({{count}})",
+    "safetyDocsEmpty": "Hakuna hati za usalama za tangazo hili.",
+    "safetyDocsLoadFailedMessage": "Haikuweza kupakia hati za usalama.",
+    "safetyDocsLoadFailedTitle": "Imeshindwa kupakia hati za usalama",
+    "safetyDocsOpen": "Fungua",
+    "safetyDocsSelectPrompt": "Chagua tangazo ili kuona hati zake za usalama.",
+    "safetyDocsSubtitle": "Hati ambazo mmiliki alipakia kwa tangazo. Wakodishaji huona hati hizi kwenye tangazo la umma.",
+    "safetyDocsTitle": "Hati za usalama",
+    "safetyDocsTypeImage": "Picha",
+    "safetyDocsTypePdf": "PDF"
   },
   "adminLogin": {
     "tooManyAttempts": "Majaribio mengi yaliyoshindwa. Jaribu tena baada ya dakika {{mins}}.",

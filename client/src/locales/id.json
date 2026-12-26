@@ -14708,7 +14708,61 @@
   },
   "templateBehavior": {
     "bestSetup": "Penyiapan terbaik untuk mode ini",
-    "connectedFeatures": "Fitur OxSteed yang terhubung"
+    "connectedFeatures": "Fitur OxSteed yang terhubung",
+    "modes": {
+      "appointment_business": {
+        "label": "Mode janji temu",
+        "primaryCta": "Buat janji temu"
+      },
+      "beauty_intake": {
+        "label": "Mode intake kecantikan",
+        "primaryCta": "Mulai intake kecantikan"
+      },
+      "continuity_intake": {
+        "label": "Mode intake kontinuitas",
+        "primaryCta": "Mulai intake terpandu"
+      },
+      "creative_intake": {
+        "label": "Mode proyek kreatif",
+        "primaryCta": "Mulai eksplorasi kreatif"
+      },
+      "event": {
+        "label": "Mode acara",
+        "primaryCta": "Rencanakan acara Anda"
+      },
+      "field_service": {
+        "label": "Mode layanan lapangan",
+        "primaryCta": "Minta kunjungan"
+      },
+      "portfolio_business": {
+        "label": "Mode portofolio",
+        "primaryCta": "Minta konsultasi"
+      },
+      "professional_intake": {
+        "label": "Mode keterlibatan profesional",
+        "primaryCta": "Mulai intake keterlibatan"
+      },
+      "property_manager": {
+        "label": "Mode manajer properti",
+        "primaryCta": "Laporkan masalah pemeliharaan"
+      },
+      "service_business": {
+        "label": "Mode bisnis layanan",
+        "primaryCta": "Pesan layanan"
+      },
+      "showroom": {
+        "label": "Mode showroom",
+        "primaryCta": "Pesan test drive"
+      },
+      "tool_rental": {
+        "label": "Mode penyewaan alat",
+        "primaryCta": "Jelajahi alat yang dapat disewa"
+      },
+      "trades_diagnostic": {
+        "label": "Mode diagnostik tukang",
+        "primaryCta": "Minta diagnostik"
+      }
+    }
   },
   "profileTemplates": {
     "popular": "Populer",
@@ -41926,7 +41980,33 @@
     "thOwner": "PEMILIK",
     "thRate": "TARIF",
     "thStatus": "STATUS",
-    "thTool": "ALAT"
+    "thTool": "ALAT",
+    "escalationEmpty": "Tidak ada eskalasi yang cocok dengan filter ini.",
+    "escalationFilterAll": "Semua",
+    "escalationFilterInReview": "Sedang ditinjau",
+    "escalationFilterOpen": "Terbuka",
+    "escalationFilterResolved": "Terselesaikan",
+    "escalationLoadFailedMessage": "Tidak dapat memuat eskalasi.",
+    "escalationLoadFailedTitle": "Gagal memuat eskalasi",
+    "escalationMarkInReview": "Tandai sedang ditinjau",
+    "escalationReopen": "Buka kembali",
+    "escalationReplyPlaceholder": "Tulis balasan untuk kedua pihak…",
+    "escalationResolutionPlaceholder": "Tulis balasan, atau catatan penyelesaian yang akan dibaca para pihak sebelum mereka menerima atau menyengketakannya…",
+    "escalationResolve": "Tandai terselesaikan",
+    "escalationSelectPrompt": "Pilih eskalasi untuk membaca thread-nya.",
+    "escalationSend": "Kirim balasan",
+    "escalationSubtitle": "Thread yang dibuka dari pemesanan. Balasan dan perubahan status memberi tahu para pihak.",
+    "escalationTitle": "Eskalasi penyewaan",
+    "safetyDocsButton": "Dokumen keselamatan ({{count}})",
+    "safetyDocsEmpty": "Tidak ada dokumen keselamatan untuk listing ini.",
+    "safetyDocsLoadFailedMessage": "Tidak dapat memuat dokumen keselamatan.",
+    "safetyDocsLoadFailedTitle": "Gagal memuat dokumen keselamatan",
+    "safetyDocsOpen": "Buka",
+    "safetyDocsSelectPrompt": "Pilih listing untuk melihat dokumen keselamatannya.",
+    "safetyDocsSubtitle": "Dokumen yang diunggah pemilik untuk sebuah listing. Penyewa melihat dokumen ini di listing publik.",
+    "safetyDocsTitle": "Dokumen keselamatan",
+    "safetyDocsTypeImage": "Gambar",
+    "safetyDocsTypePdf": "PDF"
   },
   "adminLogin": {
     "tooManyAttempts": "Terlalu banyak percobaan gagal. Coba lagi dalam {{mins}} menit.",
