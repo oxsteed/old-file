@@ -193,8 +193,12 @@ exports.createJob = async (req, res, next) => {
         : null;
       const isUrgent           = (urgency === 'asap') || (priority === 'urgent');
 
-      // ── Fuzz public coords ───────────────────────────────────────────────────────────────────────────
-      const approx = fuzzCoords(location_lat, location_lng);
+      // Use the validated canonical pair, not truthiness on the raw
+      // JSON/multipart inputs. Zero is a valid latitude or longitude.
+      const exactLat = canonicalInput.location_lat ?? null;
+      const exactLng = canonicalInput.location_lng ?? null;
+      const hasGeo = Number.isFinite(exactLat) && Number.isFinite(exactLng);
+      const approx = hasGeo ? fuzzCoords(exactLat, exactLng) : { lat: null, lng: null };
 
       // ── Serialise requirements ─────────────────────────────────────────────────────────────────────────
       let reqJson = '[]';
@@ -221,9 +225,6 @@ exports.createJob = async (req, res, next) => {
         skillIds = numericIds.length ? `{${numericIds.map((id) => Math.trunc(Number(id))).join(',')}}` : '{}';
         skillsJson = JSON.stringify(parsedRequiredSkills);
       }
-
-      // ── Build location_point expression ─────────────────────────────────────────────────────────────
-      const hasGeo = location_lat && location_lng;
 
       // ── Schedule: scheduled_start_at is canonical (legacy mirrors via trigger) ──
       const scheduledStartAt = canonicalInput.scheduled_start_at ?? null;
@@ -269,7 +270,7 @@ exports.createJob = async (req, res, next) => {
             urgency || 'flexible', isUrgent,
             site_access || 'easy', job_type_label || job_type || 'one_time', notes || null,
             location_address || null, location_city, location_state || null, location_zip || null, location_country || null,
-            location_lat  || null, location_lng || null,
+            hasGeo ? exactLat : null, hasGeo ? exactLng : null,
             approx.lat, approx.lng,
             reqJson, mediaArr,
             skillsJson, skillIds,
@@ -374,8 +375,9 @@ exports.createJob = async (req, res, next) => {
     if (creationRequest && ledgerInsertAttempted && uploadedMediaKeys.length) {
       // A COMMIT acknowledgement can be lost after the job actually
       // committed. Recheck under the same lock before removing objects.
-      // If the database is unreachable, keep them rather than deleting
-      // media that a committed job may already own.
+      // If another same-key retry committed while we were waiting, or the
+      // database is unreachable, retain the uploads conservatively. An
+      // orphan is safer than deleting media a committed job may own.
       try {
         preserveUploads = await withTransaction(pool, async (client) => {
           await jobCreateReplay.lockCreationRequest(client, creationRequest);

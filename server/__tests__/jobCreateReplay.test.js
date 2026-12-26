@@ -248,3 +248,21 @@ test('rejected commit after ledger staging verifies absence under lock, cleans u
   expect(jobs.size).toBe(1);
   expect(outbox).toHaveLength(1);
 });
+
+
+test('concurrent retry wins after a rejected commit while cleanup waits on the same lock; retain uncertain old media', async () => {
+  failCommitBeforeWrite = true;
+  const [first, second] = await Promise.all([publish(), publish()]);
+  const failed = first.error ? first : second;
+  const succeeded = first.error ? second : first;
+  expect(failed.error).toBeTruthy();
+  expect(succeeded.error).toBeUndefined();
+  expect(jobs.size).toBe(1);
+  expect(ledger.size).toBe(1);
+  expect(outbox).toHaveLength(1);
+  expect(storage.uploadFile).toHaveBeenCalledTimes(2);
+  // First attempt's media is now an orphan, but an uncertain retry must
+  // never delete an object that the committed winner could reference.
+  expect(storage.deleteFile).not.toHaveBeenCalled();
+  expect(scoreAndMatch).toHaveBeenCalledTimes(1);
+});

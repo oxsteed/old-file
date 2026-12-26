@@ -233,6 +233,52 @@ describe('POST /api/jobs', () => {
     expect(res.body.location_approx_lat).toBe(30.12);
   });
 
+  test.each([
+    [0, -73.5, 0, -73.5],
+    [51.5, 0, 51.5, 0],
+    [0, 0, 0, 0],
+    ['0', '-73.5', 0, -73.5],
+    ['51.5', '0', 51.5, 0],
+  ])('valid paired coordinates %p/%p keep exact zero and fuzzed public pair', async (lat, lng, expectedLat, expectedLng) => {
+    const calls = mockCreate({ id: 94, title: validBody.title, status: 'published', client_id: 1, location_lat: expectedLat, location_lng: expectedLng, location_point: 'POINT' });
+    const res = await auth(request(buildApp()).post('/api/jobs').send({ ...validBody, location_lat: lat, location_lng: lng }));
+    expect(res.status).toBe(201);
+    const insert = calls.find((c) => /INSERT INTO jobs/.test(c.sql));
+    expect(insert.sql).toContain('ST_MakePoint($20::float,$19::float)');
+    expect(insert.params.slice(18, 20)).toEqual([expectedLat, expectedLng]);
+    expect(Number.isFinite(insert.params[20])).toBe(true);
+    expect(Number.isFinite(insert.params[21])).toBe(true);
+    expect(Math.abs(insert.params[20] - expectedLat)).toBeLessThan(0.03);
+    expect(Math.abs(insert.params[21] - expectedLng)).toBeLessThan(0.03);
+    expect(res.body.location_lat).toBeUndefined();
+    expect(res.body.location_lng).toBeUndefined();
+  });
+
+  test.each([{}, { location_lat: null, location_lng: null }, { location_lat: '', location_lng: ' ' }])(
+    'missing paired coordinates %p stay absent without inventing a point or fuzzed location', async (coords) => {
+      const calls = mockCreate({ id: 95, title: validBody.title, status: 'published', client_id: 1 });
+      const res = await auth(request(buildApp()).post('/api/jobs').send({ ...validBody, ...coords }));
+      expect(res.status).toBe(201);
+      const insert = calls.find((c) => /INSERT INTO jobs/.test(c.sql));
+      expect(insert.sql).not.toContain('ST_MakePoint');
+      expect(insert.params.slice(18, 22)).toEqual([null, null, null, null]);
+    }
+  );
+
+  test.each([
+    { location_lat: 0 },
+    { location_lng: 0 },
+    { location_lat: 91, location_lng: 0 },
+    { location_lat: 0, location_lng: 'bad' },
+    { location_lat: false, location_lng: 0 },
+    { location_lat: 0, location_lng: null },
+  ])('invalid or lone coordinates %p fail schema before insert', async (coords) => {
+    mockAuth(MOCK_USER_CUSTOMER, { rows: currentConsentRows() });
+    const res = await auth(request(buildApp()).post('/api/jobs').send({ ...validBody, ...coords }));
+    expect(res.status).toBe(422);
+    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO jobs/.test(sql))).toBe(false);
+  });
+
   test('stores app budget payload with currency and canonical cents', async () => {
     const newJob = {
       id: 45,
