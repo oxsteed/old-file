@@ -4723,7 +4723,10 @@
     "addInsuranceBtn": "Adicionar seguro",
     "noLicenses": "Nenhuma licença adicionada.",
     "noInsurance": "Nenhum seguro adicionado.",
-    "listingRequiresIdentity": "Verifique sua identidade antes de publicar seu anúncio."
+    "listingRequiresIdentity": "Verifique sua identidade antes de publicar seu anúncio.",
+    "trialAccessNote": "Todas as contas novas começam com acesso Pro gratuito, incluindo ferramentas de verificação de conta.",
+    "accountRecordsNote": "Seu status de ajudante, verificação e registros de liquidação permanecem visíveis no app sem exigir um fluxo de configuração de conta de pagamento.",
+    "backgroundCheckAccessNote": "Disponível em todas as contas, com ou sem Pro."
   },
   "postJob": {
     "title": "Publicar um trabalho",
@@ -5999,7 +6002,10 @@
     "budgetExact": "{{amount}}",
     "budgetBetween": "{{min}} – {{max}}",
     "bidCount": "{{count}} lance",
-    "jobCount": "{{count}} trabalho encontrado"
+    "jobCount": "{{count}} trabalho encontrado",
+    "loadedCount": "Mostrando {{count}} trabalhos carregados",
+    "noLoadedMatches": "Nenhum trabalho correspondente nas páginas carregadas. Carregue mais para continuar buscando.",
+    "noJobsYet": "Nenhum trabalho publicado ainda. Publique o primeiro."
   },
   "support": {
     "workspace": {

@@ -4723,7 +4723,10 @@
     "addInsuranceBtn": "添加保险",
     "noLicenses": "尚未添加许可证。",
     "noInsurance": "尚未添加保险。",
-    "listingRequiresIdentity": "发布列表前请先验证您的身份。"
+    "listingRequiresIdentity": "发布列表前请先验证您的身份。",
+    "trialAccessNote": "所有新帐户均可免费使用 Pro，包括帐户验证工具。",
+    "accountRecordsNote": "您的帮手状态、验证和结算记录会始终在应用中可见，无需完成支付帐户设置流程。",
+    "backgroundCheckAccessNote": "每个帐户均可使用，无论是否有 Pro。"
   },
   "postJob": {
     "title": "发布工作",
@@ -5999,7 +6002,10 @@
     "budgetExact": "{{amount}}",
     "budgetBetween": "{{min}} – {{max}}",
     "bidCount": "{{count}} 个出价",
-    "jobCount": "找到 {{count}} 个任务"
+    "jobCount": "找到 {{count}} 个任务",
+    "loadedCount": "正在显示 {{count}} 个已加载的任务",
+    "noLoadedMatches": "已加载的页面中没有匹配的任务。加载更多以继续搜索。",
+    "noJobsYet": "尚无发布的任务。发布第一个吧。"
   },
   "support": {
     "workspace": {

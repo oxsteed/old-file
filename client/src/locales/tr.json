@@ -4723,7 +4723,10 @@
     "addInsuranceBtn": "Sigorta ekle",
     "noLicenses": "Lisans eklenmedi.",
     "noInsurance": "Sigorta eklenmedi.",
-    "listingRequiresIdentity": "İlanınızı yayımlamadan önce kimliğinizi doğrulayın."
+    "listingRequiresIdentity": "İlanınızı yayımlamadan önce kimliğinizi doğrulayın.",
+    "trialAccessNote": "Tüm yeni hesaplar, hesap doğrulama araçları dahil olmak üzere ücretsiz Pro erişimiyle başlar.",
+    "accountRecordsNote": "Yardımcı durumunuz, doğrulama ve ödeme kayıtlarınız, bir ödeme hesabı kurulum akışı gerektirmeden uygulamada görünür kalır.",
+    "backgroundCheckAccessNote": "Pro olsun ya da olmasın her hesapta kullanılabilir."
   },
   "postJob": {
     "title": "İş İlanı Ver",
@@ -5999,7 +6002,10 @@
     "budgetExact": "{{amount}}",
     "budgetBetween": "{{min}} – {{max}}",
     "bidCount": "{{count}} teklif",
-    "jobCount": "{{count}} iş bulundu"
+    "jobCount": "{{count}} iş bulundu",
+    "loadedCount": "Yüklenen {{count}} iş gösteriliyor",
+    "noLoadedMatches": "Yüklenen sayfalarda eşleşen iş yok. Aramaya devam etmek için daha fazla yükleyin.",
+    "noJobsYet": "Henüz hiç iş yayınlanmadı. İlkini siz yayınlayın."
   },
   "support": {
     "workspace": {

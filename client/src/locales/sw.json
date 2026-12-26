@@ -4612,7 +4612,10 @@
     "addInsuranceBtn": "Ongeza bima",
     "noLicenses": "Hakuna leseni zilizoongezwa.",
     "noInsurance": "Hakuna bima iliyoongezwa.",
-    "listingRequiresIdentity": "Thibitisha utambulisho wako kabla ya kuchapisha tangazo lako."
+    "listingRequiresIdentity": "Thibitisha utambulisho wako kabla ya kuchapisha tangazo lako.",
+    "trialAccessNote": "Akaunti zote mpya huanza na ufikiaji wa bure wa Pro, pamoja na zana za uthibitishaji wa akaunti.",
+    "accountRecordsNote": "Hali yako ya msaidizi, uthibitishaji, na rekodi za malipo hubaki kuonekana katika programu bila kuhitaji mchakato wa kuanzisha akaunti ya malipo.",
+    "backgroundCheckAccessNote": "Inapatikana kwenye kila akaunti, na Pro au bila Pro."
   },
   "postJob": {
     "title": "Chapisha Kazi",
@@ -5888,7 +5891,10 @@
     "budgetExact": "{{amount}}",
     "budgetBetween": "{{min}} - {{max}}",
     "bidCount": "Ofa {{count}}",
-    "jobCount": "Kazi {{count}} imepatikana"
+    "jobCount": "Kazi {{count}} imepatikana",
+    "loadedCount": "Inaonyesha kazi {{count}} zilizopakiwa",
+    "noLoadedMatches": "Hakuna kazi zinazolingana kwenye kurasa zilizopakiwa. Pakia zaidi ili kuendelea kutafuta.",
+    "noJobsYet": "Hakuna kazi zilizochapishwa bado. Chapisha ya kwanza."
   },
   "support": {
     "workspace": {

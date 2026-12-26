@@ -4723,7 +4723,10 @@
     "addInsuranceBtn": "Tambah asuransi",
     "noLicenses": "Belum ada lisensi yang ditambahkan.",
     "noInsurance": "Belum ada asuransi yang ditambahkan.",
-    "listingRequiresIdentity": "Verifikasi identitas Anda sebelum menerbitkan listing Anda."
+    "listingRequiresIdentity": "Verifikasi identitas Anda sebelum menerbitkan listing Anda.",
+    "trialAccessNote": "Semua akun baru mulai dengan akses Pro gratis, termasuk alat verifikasi akun.",
+    "accountRecordsNote": "Status helper, verifikasi, dan catatan penyelesaian Anda tetap terlihat di aplikasi tanpa memerlukan alur penyiapan akun pembayaran.",
+    "backgroundCheckAccessNote": "Tersedia di setiap akun, dengan atau tanpa Pro."
   },
   "postJob": {
     "title": "Pasang Pekerjaan",
@@ -5999,7 +6002,10 @@
     "budgetExact": "{{amount}}",
     "budgetBetween": "{{min}} – {{max}}",
     "bidCount": "{{count}} penawaran",
-    "jobCount": "{{count}} pekerjaan ditemukan"
+    "jobCount": "{{count}} pekerjaan ditemukan",
+    "loadedCount": "Menampilkan {{count}} pekerjaan yang dimuat",
+    "noLoadedMatches": "Tidak ada pekerjaan yang cocok di halaman yang dimuat. Muat lebih banyak untuk melanjutkan pencarian.",
+    "noJobsYet": "Belum ada pekerjaan yang dipasang. Pasang yang pertama."
   },
   "support": {
     "workspace": {

@@ -4723,7 +4723,10 @@
     "addInsuranceBtn": "보험 추가",
     "noLicenses": "추가된 면허가 없습니다.",
     "noInsurance": "추가된 보험이 없습니다.",
-    "listingRequiresIdentity": "목록을 게시하기 전에 신원을 인증하세요."
+    "listingRequiresIdentity": "목록을 게시하기 전에 신원을 인증하세요.",
+    "trialAccessNote": "모든 신규 계정은 계정 인증 도구를 포함해 무료 Pro 이용 권한으로 시작합니다.",
+    "accountRecordsNote": "도우미 상태, 인증 및 정산 기록은 결제 계정 설정 절차 없이도 앱에서 계속 확인할 수 있습니다.",
+    "backgroundCheckAccessNote": "Pro 유무와 관계없이 모든 계정에서 이용할 수 있습니다."
   },
   "postJob": {
     "title": "구인광고 등록",
@@ -5999,7 +6002,10 @@
     "budgetExact": "{{amount}}",
     "budgetBetween": "{{min}} – {{max}}",
     "bidCount": "{{count}}개의 입찰",
-    "jobCount": "{{count}}개의 작업을 찾았습니다"
+    "jobCount": "{{count}}개의 작업을 찾았습니다",
+    "loadedCount": "불러온 작업 {{count}}개 표시 중",
+    "noLoadedMatches": "불러온 페이지에 일치하는 작업이 없습니다. 더 불러와서 계속 검색하세요.",
+    "noJobsYet": "아직 게시된 작업이 없습니다. 첫 번째 작업을 게시해 보세요."
   },
   "support": {
     "workspace": {

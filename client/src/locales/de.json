@@ -4723,7 +4723,10 @@
     "addInsuranceBtn": "Versicherung hinzufügen",
     "noLicenses": "Keine Lizenzen hinzugefügt.",
     "noInsurance": "Keine Versicherung hinzugefügt.",
-    "listingRequiresIdentity": "Verifizieren Sie Ihre Identität, bevor Sie Ihr Angebot veröffentlichen."
+    "listingRequiresIdentity": "Verifizieren Sie Ihre Identität, bevor Sie Ihr Angebot veröffentlichen.",
+    "trialAccessNote": "Alle neuen Konten starten mit kostenlosem Pro-Zugang, einschließlich der Tools zur Kontoverifizierung.",
+    "accountRecordsNote": "Ihr Helferstatus sowie Ihre Verifizierungs- und Abrechnungsunterlagen bleiben in der App sichtbar, ohne dass ein Zahlungskonto eingerichtet werden muss.",
+    "backgroundCheckAccessNote": "Verfügbar für jedes Konto, mit oder ohne Pro."
   },
   "postJob": {
     "title": "Auftrag ausschreiben",
@@ -5999,7 +6002,10 @@
     "budgetExact": "{{amount}}",
     "budgetBetween": "{{min}} – {{max}}",
     "bidCount": "{{count}} Gebot",
-    "jobCount": "{{count}} Auftrag gefunden"
+    "jobCount": "{{count}} Auftrag gefunden",
+    "loadedCount": "{{count}} geladene Aufträge werden angezeigt",
+    "noLoadedMatches": "Keine übereinstimmenden Aufträge auf den geladenen Seiten. Laden Sie mehr, um die Suche fortzusetzen.",
+    "noJobsYet": "Noch keine Aufträge eingestellt. Stellen Sie den ersten ein."
   },
   "support": {
     "workspace": {

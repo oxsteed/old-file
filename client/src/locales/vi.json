@@ -4723,7 +4723,10 @@
     "statusUnknown": "Không rõ trạng thái",
     "verifyIdentity": "Xác minh danh tính",
     "workPhoto": "Ảnh công việc",
-    "workspaceLabel": "Không gian làm việc của người trợ giúp · Do OxSteed cung cấp"
+    "workspaceLabel": "Không gian làm việc của người trợ giúp · Do OxSteed cung cấp",
+    "trialAccessNote": "Tất cả tài khoản mới đều bắt đầu với quyền truy cập Pro miễn phí, bao gồm các công cụ xác minh tài khoản.",
+    "accountRecordsNote": "Trạng thái người hỗ trợ, hồ sơ xác minh và hồ sơ quyết toán của bạn luôn hiển thị trong ứng dụng mà không cần thực hiện quy trình thiết lập tài khoản thanh toán.",
+    "backgroundCheckAccessNote": "Có sẵn trên mọi tài khoản, dù có Pro hay không."
   },
   "postJob": {
     "title": "Đăng việc",
@@ -5999,7 +6002,10 @@
     "budgetExact": "{{amount}}",
     "budgetBetween": "{{min}} – {{max}}",
     "bidCount": "{{count}} đấu thầu",
-    "jobCount": "Tìm thấy {{count}} công việc"
+    "jobCount": "Tìm thấy {{count}} công việc",
+    "loadedCount": "Đang hiển thị {{count}} công việc đã tải",
+    "noLoadedMatches": "Không có công việc nào phù hợp trên các trang đã tải. Tải thêm để tiếp tục tìm kiếm.",
+    "noJobsYet": "Chưa có công việc nào được đăng. Hãy đăng công việc đầu tiên."
   },
   "support": {
     "workspace": {

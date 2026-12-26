@@ -4723,7 +4723,10 @@
     "statusUnknown": "ステータス不明",
     "verifyIdentity": "本人確認を行う",
     "workPhoto": "作業写真",
-    "workspaceLabel": "ヘルパーワークスペース · Powered by OxSteed"
+    "workspaceLabel": "ヘルパーワークスペース · Powered by OxSteed",
+    "trialAccessNote": "すべての新規アカウントは、アカウント認証ツールを含む無料の Pro アクセスから始まります。",
+    "accountRecordsNote": "ヘルパーステータス、認証、決済記録は、支払いアカウントの設定手続きなしでアプリ内に表示され続けます。",
+    "backgroundCheckAccessNote": "Pro の有無にかかわらず、すべてのアカウントでご利用いただけます。"
   },
   "postJob": {
     "title": "仕事を投稿",
@@ -5999,7 +6002,10 @@
     "budgetExact": "{{amount}}",
     "budgetBetween": "{{min}} – {{max}}",
     "bidCount": "入札 {{count}} 件",
-    "jobCount": "{{count}} 件の仕事が見つかりました"
+    "jobCount": "{{count}} 件の仕事が見つかりました",
+    "loadedCount": "読み込み済みの仕事 {{count}} 件を表示中",
+    "noLoadedMatches": "読み込み済みのページに一致する仕事はありません。さらに読み込んで検索を続けてください。",
+    "noJobsYet": "まだ仕事が投稿されていません。最初の仕事を投稿しましょう。"
   },
   "support": {
     "workspace": {
