@@ -6624,7 +6624,19 @@
       "pastDue": "Quá hạn",
       "cancelled": "Đã hủy",
       "paused": "Đã tạm dừng"
-    }
+    },
+    "inPersonVerification": "Xác minh trực tiếp",
+    "inPersonVerificationHint": "Chỉ chọn một ô khi bạn đã xác minh người này trực tiếp. Việc kiểm tra được lưu cùng tên của bạn, thời gian và giấy tờ tùy thân bạn đã xem.",
+    "idDocumentTypeRequired": "Giấy tờ tùy thân đã xuất trình *",
+    "idDocumentTypeSelect": "Chọn loại giấy tờ tùy thân",
+    "idDocumentTypes": {
+      "passport": "Hộ chiếu",
+      "driversLicense": "Bằng lái xe",
+      "nationalId": "Thẻ định danh quốc gia",
+      "other": "Khác"
+    },
+    "verificationNote": "Ghi chú",
+    "verificationNotePlaceholder": "Nội dung bạn đã kiểm tra (tùy chọn)"
   },
   "activity": {
     "title": "Hoạt động",
@@ -59214,5 +59226,17 @@
     "saveError": "Không thể lưu khoảng cách của bạn. Hãy dùng 1–250 dặm.",
     "conflict": "Khoảng cách đã lưu của bạn đã thay đổi ở nơi khác. Bản nháp của bạn được giữ nguyên; hãy tải lại trước khi lưu.",
     "saved": "Đã lưu khoảng cách. Các cơ hội gần bạn sẽ được làm mới."
+  },
+  "newsletter": {
+    "title": "Cập nhật tin tức về dịch vụ và việc làm tại địa phương",
+    "description": "Tham gia bản tin cộng đồng của chúng tôi để nhận thông báo trợ giúp tại địa phương và cơ hội kinh doanh.",
+    "emailPlaceholder": "Nhập địa chỉ email của bạn",
+    "emailLabel": "Địa chỉ email",
+    "subscribe": "Đăng ký",
+    "subscribing": "Đang đăng ký…",
+    "noSpam": "Không có thư rác. Hủy đăng ký bất kỳ lúc nào.",
+    "privacyLink": "Xem cách chúng tôi xử lý email của bạn.",
+    "success": "Cảm ơn bạn, bạn đã có trong danh sách.",
+    "errorGeneric": "Không thể đăng ký. Vui lòng thử lại."
   }
 }

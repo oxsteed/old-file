@@ -6624,7 +6624,19 @@
       "pastDue": "支払い遅延",
       "cancelled": "キャンセル済み",
       "paused": "一時停止中"
-    }
+    },
+    "inPersonVerification": "対面での本人確認",
+    "inPersonVerificationHint": "本人を対面で確認した場合のみチェックを入れてください。チェックは、あなたの名前、時刻、確認した身分証とともに保存されます。",
+    "idDocumentTypeRequired": "提示された身分証 *",
+    "idDocumentTypeSelect": "身分証の種類を選択",
+    "idDocumentTypes": {
+      "passport": "パスポート",
+      "driversLicense": "運転免許証",
+      "nationalId": "国民身分証",
+      "other": "その他"
+    },
+    "verificationNote": "備考",
+    "verificationNotePlaceholder": "確認した内容（任意）"
   },
   "activity": {
     "title": "アクティビティ",
@@ -59213,5 +59225,17 @@
     "saveError": "距離を保存できませんでした。1–250マイルで入力してください。",
     "conflict": "保存済みの距離が別の場所で変更されました。下書きは保持されています。保存する前に再読み込みしてください。",
     "saved": "距離を保存しました。近くの機会が更新されます。"
+  },
+  "newsletter": {
+    "title": "地域のサービスと仕事の最新情報をチェック",
+    "description": "コミュニティニュースレターに登録して、地域のヘルプ通知やビジネスの機会を受け取りましょう。",
+    "emailPlaceholder": "メールアドレスを入力してください",
+    "emailLabel": "メールアドレス",
+    "subscribe": "登録する",
+    "subscribing": "登録中…",
+    "noSpam": "スパムは送信しません。いつでも配信停止できます。",
+    "privacyLink": "メールアドレスの取り扱いについてはこちらをご覧ください。",
+    "success": "ありがとうございます。登録が完了しました。",
+    "errorGeneric": "登録できませんでした。もう一度お試しください。"
   }
 }

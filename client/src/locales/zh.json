@@ -6624,7 +6624,19 @@
       "pastDue": "逾期",
       "cancelled": "取消",
       "paused": "已暂停"
-    }
+    },
+    "inPersonVerification": "当面核验",
+    "inPersonVerificationHint": "仅当您已当面核验此人时才勾选。该核验记录会与您的姓名、时间和您查看的证件一同保存。",
+    "idDocumentTypeRequired": "出示的证件 *",
+    "idDocumentTypeSelect": "选择证件类型",
+    "idDocumentTypes": {
+      "passport": "护照",
+      "driversLicense": "驾驶执照",
+      "nationalId": "国民身份证",
+      "other": "其他"
+    },
+    "verificationNote": "备注",
+    "verificationNotePlaceholder": "您核查的内容（可选）"
   },
   "activity": {
     "title": "动态",
@@ -59214,5 +59226,17 @@
     "saveError": "无法保存您的距离。请使用 1–250 英里。",
     "conflict": "您保存的距离已在其他地方更改。您的草稿已保留；请在保存前重新加载。",
     "saved": "距离已保存。附近机会将刷新。"
+  },
+  "newsletter": {
+    "title": "及时了解本地服务和工作动态",
+    "description": "订阅我们的社区通讯，获取本地求助提醒和商机。",
+    "emailPlaceholder": "输入您的电子邮件地址",
+    "emailLabel": "电子邮件地址",
+    "subscribe": "订阅",
+    "subscribing": "订阅中…",
+    "noSpam": "无垃圾邮件。随时可取消订阅。",
+    "privacyLink": "查看我们如何处理您的电子邮件。",
+    "success": "谢谢，您已加入名单。",
+    "errorGeneric": "无法订阅。请重试。"
   }
 }

@@ -6624,7 +6624,19 @@
       "pastDue": "Vadesi geçmiş",
       "cancelled": "İptal Edildi",
       "paused": "Duraklatıldı"
-    }
+    },
+    "inPersonVerification": "Yüz yüze doğrulama",
+    "inPersonVerificationHint": "Bir kutuyu yalnızca bu kişiyi yüz yüze doğruladıysanız işaretleyin. Bu kontrol; adınız, saat ve gördüğünüz kimlik belgesiyle birlikte kaydedilir.",
+    "idDocumentTypeRequired": "Gösterilen kimlik *",
+    "idDocumentTypeSelect": "Kimlik türünü seçin",
+    "idDocumentTypes": {
+      "passport": "Pasaport",
+      "driversLicense": "Sürücü belgesi",
+      "nationalId": "Ulusal kimlik",
+      "other": "Diğer"
+    },
+    "verificationNote": "Not",
+    "verificationNotePlaceholder": "Neyi kontrol ettiniz (isteğe bağlı)"
   },
   "activity": {
     "title": "Etkinlik",
@@ -59239,5 +59251,17 @@
     "saveError": "Mesafeniz kaydedilemedi. 1–250 mil kullanın.",
     "conflict": "Kaydedilen mesafeniz başka bir yerde değişti. Taslağınız korundu; kaydetmeden önce yeniden yükleyin.",
     "saved": "Mesafe kaydedildi. Yakındaki fırsatlar yenilenecek."
+  },
+  "newsletter": {
+    "title": "Yerel hizmetler ve işlerden haberdar olun",
+    "description": "Yerel yardım bildirimleri ve iş fırsatları için topluluk bültenimize katılın.",
+    "emailPlaceholder": "E-posta adresinizi girin",
+    "emailLabel": "E-posta adresi",
+    "subscribe": "Abone ol",
+    "subscribing": "Abone olunuyor…",
+    "noSpam": "Spam yok. İstediğiniz zaman abonelikten çıkabilirsiniz.",
+    "privacyLink": "E-postanızı nasıl işlediğimizi görün.",
+    "success": "Teşekkürler, listeye eklendiniz.",
+    "errorGeneric": "Abone olunamadı. Lütfen tekrar deneyin."
   }
 }

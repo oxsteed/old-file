@@ -6624,7 +6624,19 @@
       "pastDue": "Überfällig",
       "cancelled": "Storniert",
       "paused": "Pausiert"
-    }
+    },
+    "inPersonVerification": "Persönliche Verifizierung",
+    "inPersonVerificationHint": "Aktivieren Sie ein Kontrollkästchen nur, wenn Sie diese Person persönlich verifiziert haben. Die Prüfung wird mit Ihrem Namen, der Uhrzeit und dem vorgezeigten Ausweis gespeichert.",
+    "idDocumentTypeRequired": "Vorgezeigter Ausweis *",
+    "idDocumentTypeSelect": "Ausweisart wählen",
+    "idDocumentTypes": {
+      "passport": "Reisepass",
+      "driversLicense": "Führerschein",
+      "nationalId": "Personalausweis",
+      "other": "Sonstiger"
+    },
+    "verificationNote": "Notiz",
+    "verificationNotePlaceholder": "Was Sie geprüft haben (optional)"
   },
   "activity": {
     "title": "Aktivität",
@@ -59238,5 +59250,17 @@
     "saveError": "Ihre Entfernung konnte nicht gespeichert werden. Verwenden Sie 1–250 Meilen.",
     "conflict": "Ihre gespeicherte Entfernung wurde anderswo geändert. Ihr Entwurf bleibt erhalten; laden Sie sie vor dem Speichern neu.",
     "saved": "Entfernung gespeichert. Chancen in Ihrer Nähe werden aktualisiert."
+  },
+  "newsletter": {
+    "title": "Bleiben Sie über lokale Dienstleistungen und Jobs auf dem Laufenden",
+    "description": "Abonnieren Sie unseren Community-Newsletter für Hinweise zu lokaler Hilfe und Geschäftsmöglichkeiten.",
+    "emailPlaceholder": "Geben Sie Ihre E-Mail-Adresse ein",
+    "emailLabel": "E-Mail-Adresse",
+    "subscribe": "Abonnieren",
+    "subscribing": "Wird abonniert …",
+    "noSpam": "Kein Spam. Jederzeit abbestellbar.",
+    "privacyLink": "Erfahren Sie, wie wir mit Ihrer E-Mail umgehen.",
+    "success": "Danke, Sie sind auf der Liste.",
+    "errorGeneric": "Abonnement nicht möglich. Bitte versuchen Sie es erneut."
   }
 }

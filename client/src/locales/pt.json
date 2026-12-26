@@ -6624,7 +6624,19 @@
       "pastDue": "Vencida",
       "cancelled": "Cancelada",
       "paused": "Pausada"
-    }
+    },
+    "inPersonVerification": "Verificação presencial",
+    "inPersonVerificationHint": "Marque uma caixa apenas quando você tiver verificado esta pessoa presencialmente. A marcação é salva com seu nome, o horário e o documento de identidade que você viu.",
+    "idDocumentTypeRequired": "Documento de identidade apresentado *",
+    "idDocumentTypeSelect": "Selecione o tipo de documento",
+    "idDocumentTypes": {
+      "passport": "Passaporte",
+      "driversLicense": "Carteira de motorista",
+      "nationalId": "Documento de identidade nacional",
+      "other": "Outro"
+    },
+    "verificationNote": "Nota",
+    "verificationNotePlaceholder": "O que você verificou (opcional)"
   },
   "activity": {
     "title": "Atividade",
@@ -59214,5 +59226,17 @@
     "saveError": "Não foi possível salvar sua distância. Use 1–250 milhas.",
     "conflict": "Sua distância salva mudou em outro lugar. Seu rascunho foi mantido; recarregue antes de salvar.",
     "saved": "Distância salva. As oportunidades próximas serão atualizadas."
+  },
+  "newsletter": {
+    "title": "Fique por dentro dos serviços e vagas locais",
+    "description": "Participe do boletim da nossa comunidade para receber alertas de ajuda local e oportunidades de negócios.",
+    "emailPlaceholder": "Digite seu endereço de e-mail",
+    "emailLabel": "Endereço de e-mail",
+    "subscribe": "Inscrever-se",
+    "subscribing": "Inscrevendo…",
+    "noSpam": "Sem spam. Cancele a inscrição quando quiser.",
+    "privacyLink": "Veja como tratamos seu e-mail.",
+    "success": "Obrigado, você está na lista.",
+    "errorGeneric": "Não foi possível inscrever. Tente novamente."
   }
 }

@@ -6513,7 +6513,19 @@
       "pastDue": "Iliyopita",
       "cancelled": "Imeghairiwa",
       "paused": "Imesitishwa"
-    }
+    },
+    "inPersonVerification": "Uthibitishaji wa ana kwa ana",
+    "inPersonVerificationHint": "Weka tiki kwenye kisanduku tu wakati umemthibitisha mtu huyu ana kwa ana. Tiki hiyo huhifadhiwa pamoja na jina lako, muda, na kitambulisho ulichokiona.",
+    "idDocumentTypeRequired": "Kitambulisho kilichoonyeshwa *",
+    "idDocumentTypeSelect": "Chagua aina ya kitambulisho",
+    "idDocumentTypes": {
+      "passport": "Pasipoti",
+      "driversLicense": "Leseni ya udereva",
+      "nationalId": "Kitambulisho cha taifa",
+      "other": "Nyingine"
+    },
+    "verificationNote": "Dokezo",
+    "verificationNotePlaceholder": "Ulichokikagua (hiari)"
   },
   "activity": {
     "title": "Shughuli",
@@ -59213,5 +59225,17 @@
     "saveError": "Haikuweza kuhifadhi umbali wako. Tumia maili 1–250.",
     "conflict": "Umbali wako uliohifadhiwa umebadilika mahali pengine. Rasimu yako imehifadhiwa; pakia tena kabla ya kuhifadhi.",
     "saved": "Umbali umehifadhiwa. Fursa za karibu zitasasishwa."
+  },
+  "newsletter": {
+    "title": "Endelea kupata habari za huduma na kazi za karibu",
+    "description": "Jiunge na jarida letu la jamii kwa arifa za msaada wa karibu na fursa za biashara.",
+    "emailPlaceholder": "Weka anwani yako ya barua pepe",
+    "emailLabel": "Anwani ya barua pepe",
+    "subscribe": "Jiandikishe",
+    "subscribing": "Inajiandikisha…",
+    "noSpam": "Hakuna barua taka. Jiondoe wakati wowote.",
+    "privacyLink": "Ona jinsi tunavyoshughulikia barua pepe yako.",
+    "success": "Asante, uko kwenye orodha.",
+    "errorGeneric": "Imeshindwa kujiandikisha. Tafadhali jaribu tena."
   }
 }

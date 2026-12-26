@@ -6624,7 +6624,19 @@
       "pastDue": "Terlambat",
       "cancelled": "Dibatalkan",
       "paused": "Dijeda"
-    }
+    },
+    "inPersonVerification": "Verifikasi tatap muka",
+    "inPersonVerificationHint": "Centang kotak hanya jika Anda telah memverifikasi orang ini secara tatap muka. Centang tersebut disimpan bersama nama Anda, waktu, dan ID yang Anda lihat.",
+    "idDocumentTypeRequired": "ID yang ditunjukkan *",
+    "idDocumentTypeSelect": "Pilih jenis ID",
+    "idDocumentTypes": {
+      "passport": "Paspor",
+      "driversLicense": "Surat izin mengemudi",
+      "nationalId": "Kartu identitas nasional",
+      "other": "Lainnya"
+    },
+    "verificationNote": "Catatan",
+    "verificationNotePlaceholder": "Apa yang Anda periksa (opsional)"
   },
   "activity": {
     "title": "Aktivitas",
@@ -59239,5 +59251,17 @@
     "saveError": "Tidak dapat menyimpan jarak Anda. Gunakan 1–250 mil.",
     "conflict": "Jarak tersimpan Anda berubah di tempat lain. Draf Anda tetap tersimpan; muat ulang sebelum menyimpan.",
     "saved": "Jarak tersimpan. Peluang terdekat akan diperbarui."
+  },
+  "newsletter": {
+    "title": "Tetap dapatkan info terbaru tentang layanan & pekerjaan lokal",
+    "description": "Bergabunglah dengan buletin komunitas kami untuk peringatan bantuan lokal dan peluang bisnis.",
+    "emailPlaceholder": "Masukkan alamat email Anda",
+    "emailLabel": "Alamat email",
+    "subscribe": "Berlangganan",
+    "subscribing": "Berlangganan…",
+    "noSpam": "Tanpa spam. Berhenti berlangganan kapan saja.",
+    "privacyLink": "Lihat cara kami menangani email Anda.",
+    "success": "Terima kasih, Anda sudah masuk daftar.",
+    "errorGeneric": "Tidak dapat berlangganan. Silakan coba lagi."
   }
 }

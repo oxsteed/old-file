@@ -6624,7 +6624,19 @@
       "pastDue": "Scaduto",
       "cancelled": "Annullato",
       "paused": "In pausa"
-    }
+    },
+    "inPersonVerification": "Verifica di persona",
+    "inPersonVerificationHint": "Seleziona una casella solo quando hai verificato questa persona di persona. La verifica viene salvata con il tuo nome, l'orario e il documento che hai visto.",
+    "idDocumentTypeRequired": "Documento mostrato *",
+    "idDocumentTypeSelect": "Seleziona il tipo di documento",
+    "idDocumentTypes": {
+      "passport": "Passaporto",
+      "driversLicense": "Patente di guida",
+      "nationalId": "Documento d'identità nazionale",
+      "other": "Altro"
+    },
+    "verificationNote": "Nota",
+    "verificationNotePlaceholder": "Cosa hai verificato (facoltativo)"
   },
   "activity": {
     "title": "Attività",
@@ -59214,5 +59226,17 @@
     "saveError": "Impossibile salvare la tua distanza. Usa 1–250 miglia.",
     "conflict": "La distanza salvata è cambiata altrove. La tua bozza è conservata; ricarica prima di salvare.",
     "saved": "Distanza salvata. Le opportunità vicine si aggiorneranno."
+  },
+  "newsletter": {
+    "title": "Resta aggiornato su servizi e lavori locali",
+    "description": "Iscriviti alla nostra newsletter della community per avvisi di aiuto locale e opportunità di business.",
+    "emailPlaceholder": "Inserisci il tuo indirizzo e-mail",
+    "emailLabel": "Indirizzo e-mail",
+    "subscribe": "Iscriviti",
+    "subscribing": "Iscrizione in corso…",
+    "noSpam": "Niente spam. Annulla l'iscrizione in qualsiasi momento.",
+    "privacyLink": "Scopri come gestiamo la tua e-mail.",
+    "success": "Grazie, sei nella lista.",
+    "errorGeneric": "Impossibile iscriversi. Riprova."
   }
 }

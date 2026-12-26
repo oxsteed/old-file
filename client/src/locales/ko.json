@@ -6624,7 +6624,19 @@
       "pastDue": "연체",
       "cancelled": "취소됨",
       "paused": "일시중지됨"
-    }
+    },
+    "inPersonVerification": "대면 인증",
+    "inPersonVerificationHint": "이 사람을 직접 대면하여 확인한 경우에만 체크하세요. 체크 내용은 이름, 시간, 확인한 신분증과 함께 저장됩니다.",
+    "idDocumentTypeRequired": "제시한 신분증 *",
+    "idDocumentTypeSelect": "신분증 종류 선택",
+    "idDocumentTypes": {
+      "passport": "여권",
+      "driversLicense": "운전면허증",
+      "nationalId": "국가 신분증",
+      "other": "기타"
+    },
+    "verificationNote": "메모",
+    "verificationNotePlaceholder": "확인한 내용 (선택 사항)"
   },
   "activity": {
     "title": "활동",
@@ -59214,5 +59226,17 @@
     "saveError": "거리를 저장하지 못했습니다. 1–250마일을 입력하세요.",
     "conflict": "저장된 거리가 다른 곳에서 변경되었습니다. 작성 중인 내용은 보존됩니다. 저장하기 전에 다시 불러오세요.",
     "saved": "거리가 저장되었습니다. 근처 기회가 새로 고쳐집니다."
+  },
+  "newsletter": {
+    "title": "지역 서비스와 일자리에 대한 최신 소식을 받아보세요",
+    "description": "지역 도움 알림과 비즈니스 기회를 받아보실 수 있는 커뮤니티 뉴스레터에 가입하세요.",
+    "emailPlaceholder": "이메일 주소를 입력하세요",
+    "emailLabel": "이메일 주소",
+    "subscribe": "구독하기",
+    "subscribing": "구독 중…",
+    "noSpam": "스팸은 없습니다. 언제든지 구독을 취소할 수 있습니다.",
+    "privacyLink": "이메일 처리 방법을 확인하세요.",
+    "success": "감사합니다. 목록에 등록되었습니다.",
+    "errorGeneric": "구독하지 못했습니다. 다시 시도해 주세요."
   }
 }
