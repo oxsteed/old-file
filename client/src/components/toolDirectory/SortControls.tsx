@@ -7,27 +7,27 @@ import { TOOL_SORT_OPTIONS } from '../../types/toolDirectory';
 interface SortControlsProps {
   value: ToolSortOption;
   onChange: (v: ToolSortOption) => void;
-  resultCount: number;
+  resultCount: number|null;
+  hasGeo?: boolean;
 }
 
-const SortControls: React.FC<SortControlsProps> = ({ value, onChange, resultCount }) => {
+const SortControls: React.FC<SortControlsProps> = ({ value, onChange, resultCount,hasGeo=false }) => {
   const { t } = useTranslation();
 
   return (
-    <div className="flex items-center justify-between gap-3">
-      <p className="text-sm text-fg-gray-muted flex-shrink-0">
-        <span className="font-semibold text-fg-white">{resultCount}</span>{' '}
-        {t('toolRentalsDir.toolsLabel', { count: resultCount })}
+    <div className="directory-sort-controls flex min-w-0 items-center justify-between gap-3">
+      <p className="directory-sort-count text-sm text-fg-gray-muted" aria-live="polite">
+        {resultCount!==null?t('toolRentalsDir.loadedTools',{count:resultCount}):''}
       </p>
-      <div className="relative flex items-center gap-2">
+      <div className="directory-sort-field relative flex min-w-0 items-center gap-2">
         <ArrowUpDown className="w-4 h-4 text-fg-gray-muted flex-shrink-0" aria-hidden="true" />
         <select
           value={value}
           onChange={(e) => onChange(e.target.value as ToolSortOption)}
-          className="appearance-none bg-surf-gray-800 border border-line-gray-700 text-fg-white text-sm rounded-xl ps-3 pe-8 py-2 focus:outline-none focus:ring-1 focus:ring-brand-500 cursor-pointer"
+          className="directory-sort-select min-w-0 appearance-none bg-surf-gray-800 border border-line-gray-700 text-fg-white text-sm rounded-xl ps-3 pe-8 py-2 focus:outline-none focus:ring-1 focus:ring-brand-500 cursor-pointer"
           aria-label={t('toolRentalsDir.sortByAria')}
         >
-          {TOOL_SORT_OPTIONS.map((opt) => (
+          {TOOL_SORT_OPTIONS.filter(opt=>opt!=='distance'||hasGeo).map((opt) => (
             <option key={opt} value={opt}>
               {t(`toolRentalsDir.sort.${opt.replace(/-/g, '_')}`)}
             </option>

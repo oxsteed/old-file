@@ -46,7 +46,7 @@ const ToolRentalCalendar: React.FC<ToolRentalCalendarProps> = ({
 }) => {
   const { t, i18n } = useTranslation();
   const locale = i18n.language || 'en';
-  const today = useMemo(() => toDateOnly(new Date()), []);
+  const today = useMemo(() => new Date().toISOString().slice(0,10), []);
   const anchor = parseDateOnly(startDate) || new Date();
   const [viewYear, setViewYear] = useState(anchor.getFullYear());
   const [viewMonth, setViewMonth] = useState(anchor.getMonth());
@@ -162,6 +162,7 @@ const ToolRentalCalendar: React.FC<ToolRentalCalendarProps> = ({
               type="button"
               role="gridcell"
               aria-selected={selected}
+              aria-label={new Date(cell.date+'T12:00:00Z').toLocaleDateString(locale,{dateStyle:'full',timeZone:'UTC'})}
               aria-disabled={past || booked}
               disabled={disabled || past || booked}
               onClick={() => handleDayClick(cell.date)}

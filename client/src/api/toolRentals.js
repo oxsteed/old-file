@@ -18,12 +18,13 @@ export const toolRentalsApi = {
     if (filters.category) params.category = filters.category;
     if (filters.city) params.city = filters.city;
     if (filters.name) params.name = filters.name;
-    if (filters.priceMin) params.priceMin = filters.priceMin;
-    if (filters.priceMax) params.priceMax = filters.priceMax;
+    if (filters.priceMin !== undefined && filters.priceMin !== null) params.priceMin = filters.priceMin;
+    if (filters.priceMax !== undefined && filters.priceMax !== null) params.priceMax = filters.priceMax;
     if (filters.currency) params.currency = filters.currency;
     if (filters.subTypes) params.subTypes = filters.subTypes;
     // G11R-A8: conditions/delivery/deposit filter server-side.
     if (filters.conditions) params.conditions = filters.conditions;
+    if (filters.availableNow === true) params.availableNow = true;
     if (filters.deliveryAvailable !== undefined && filters.deliveryAvailable !== null) params.deliveryAvailable = filters.deliveryAvailable;
     if (filters.requiresDeposit !== undefined && filters.requiresDeposit !== null) params.requiresDeposit = filters.requiresDeposit;
     if (filters.startDate) params.startDate = filters.startDate;
@@ -43,7 +44,8 @@ export const toolRentalsApi = {
     if (filters.offset) params.offset = filters.offset;
 
     const response = await api.get('/tool-rentals/browse', { params });
-    return response.data.tools || [];
+    if (!Array.isArray(response.data?.tools)) throw Error("Invalid tool browse response");
+    return response.data.tools;
   },
 
   // Get user's own tools (authenticated). G11-A12 (D-624): paged
