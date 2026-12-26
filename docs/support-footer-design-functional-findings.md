@@ -22,3 +22,7 @@ Exact runtime source 14e42ea8a1dc536354a07e534fb7f6c81d26d370:
 - All six combined actual browser checks passed: support-case and information journeys, shared support full-page chat, and support-launcher clearance; representative desktop and small mobile Arabic/RTL and keyboard interactions, actual React trees with synthetic local APIs.
 - Five core locales, all affected common and legacy deltas verified, growth instrumentation 4,521/4,521.
 - No real case, reply, assignment, application, email, purchase, recovery request, credential, PIN, identity action, external provider or production read was performed. Protected GitHub checks and actual deployment are separate from local verification.
+
+## Protected CI fixture follow-up
+
+The prior footer matrix omitted the new page-local Explore/Support styles and support translations; it now renders the actual styles and synchronously commits fixture configuration, preserving every overflow, accordion, duplicate-link and contrast assertion. The W11 keyboard case/warranty fixture now intercepts the extracted case body’s nested API import, supplies the current locale, and blocks non-local network traffic. Verify source contracts now assert the server-provided exact currency price, required station for paid reissues, unknown-price refusal, due-order token withholding and station collection confirmation instead of checking the retired hardcoded price string. Both browser matrices passed locally, as did all 17 Verify server contract checks. No production source changes.
