@@ -39,6 +39,7 @@ const {
   submitParticipationApplication,
   reviewParticipationApplication,
 } = require('../services/invest/participation');
+const { acceptApplicationAgreement } = require('../services/invest/investApi');
 const {
   createCommitment,
   approveClosingConditions,
@@ -184,6 +185,7 @@ describe('R-1 invest distributions through dual approval', () => {
       agreementVersionId: version.id,
       idempotencyKey: `r1-app-${crypto.randomUUID()}`,
     });
+    await acceptApplicationAgreement(investorId, application.id, version.id);
     await submitParticipationApplication({ applicationId: application.id, userId: investorId });
     await reviewParticipationApplication({
       applicationId: application.id,

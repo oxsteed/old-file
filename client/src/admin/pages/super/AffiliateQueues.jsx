@@ -1,9 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import adminApi from '../../../lib/adminApi';
 import { useAbortableFetch } from '../../lib/useAbortableFetch';
 import AdminErrorState from '../../lib/AdminErrorState';
 import ConfirmDialog from '../../lib/ConfirmDialog';
+import { useAuth } from '../../../hooks/useAuth';
+import { useHasGrant } from '../../lib/GrantGuard';
+import { formatAdminMinor } from '../../lib/creditAdminAmounts';
+import { adminLocale, adminDateTime } from '../../lib/formatters';
+import '../../../styles/CreditAdminExperience.css';
+import './AffiliateQueues.css';
 
 // G15-A6 + G15-B2 (D-904): one admin queue page for the three affiliate
 // queues (correction requests, statement disputes, supplier escalations,
@@ -37,17 +43,18 @@ const QUEUES = {
   },
 };
 
-function formatDate(value) {
-  if (!value) return '';
-  try {
-    return new Date(value).toLocaleString();
-  } catch {
-    return String(value);
-  }
-}
-
 export default function AffiliateQueues() {
-  const { t } = useTranslation();
+  const { user } = useAuth();
+  return <AffiliateQueueWorkspace key={JSON.stringify([user?.id,user?.role])} />;
+}
+function AffiliateQueueWorkspace() {
+  const { t, i18n } = useTranslation();
+  const { user } = useAuth();
+  const grant = useHasGrant('manage_financials');
+  const canWrite = grant.allowed === true && !grant.loading && !!user?.id;
+  const currentPermission = useRef(false);
+  currentPermission.current = canWrite;
+  const lock = useRef(false);
   const [queue, setQueue] = useState('corrections');
   const [status, setStatus] = useState('pending');
   const [confirm, setConfirm] = useState(null);
@@ -58,58 +65,66 @@ export default function AffiliateQueues() {
 
   const queueDef = QUEUES[queue];
 
-  const { data, loading, error: loadError, reload } = useAbortableFetch(async (signal) => {
+  const { data, loading: fetching, error: loadError, reload } = useAbortableFetch(async (signal) => {
     const { data: body } = await adminApi.get(queueDef.list, {
       signal,
       params: status !== 'all' ? { status } : {},
     });
-    return body?.data || [];
+    if (body?.success !== true || !Array.isArray(body.data)) throw new Error(t('affiliateQueues.loadFailed'));
+    return { scope: queue + ":" + status, rows: body.data };
   }, [queue, status]);
 
-  const rows = Array.isArray(data) ? data : [];
-
-  useEffect(() => {
-    setStatus(QUEUES[queue].openStatus);
-  }, [queue]);
-
+  const scope = queue + ':' + status;
+  const current = data?.scope === scope;
+  const loading = fetching || (!current && !loadError);
+  const rows = current && !loading && !loadError ? data.rows : [];
+  const ownHeld = row => queue === 'held' && String(row.partnerId) === String(user?.id);
+  const confirmed = confirm && canWrite && confirm.scope === scope && rows.some(row => row.status === queueDef.openStatus && !ownHeld(row) && JSON.stringify(row) === JSON.stringify(confirm.row));
   const switchQueue = useCallback((next) => {
+    if (lock.current) return;
     setQueue(next);
     setStatus(QUEUES[next].openStatus);
     setNotice('');
     setActionError('');
     setConfirm(null);
+    setNotes({});
   }, []);
 
   const setNote = useCallback((id, value) => {
     setNotes((prev) => ({ ...prev, [`${queue}:${id}`]: value }));
   }, [queue]);
 
-  const runAction = useCallback(async (action) => {
-    if (!action) return;
+  const runAction = async action => {
+    if (!action || !confirmed || lock.current || !currentPermission.current || action.queue !== queue) return;
+    lock.current = true;
     setBusyId(action.row.id);
     setNotice('');
     setActionError('');
     try {
+      let result;
       if (action.queue === 'corrections') {
-        await adminApi.post(`/affiliate/correction-requests/${action.row.id}/decide`, {
+        result = await adminApi.post(`/affiliate/correction-requests/${action.row.id}/decide`, {
           decision: action.decision,
           note: action.note || undefined,
         });
       } else if (action.queue === 'disputes') {
-        await adminApi.post(`/affiliate/statement-disputes/${action.row.id}/decide`, {
+        result = await adminApi.post(`/affiliate/statement-disputes/${action.row.id}/decide`, {
           decision: action.decision,
           note: action.note || undefined,
         });
       } else if (action.queue === 'held') {
-        await adminApi.post(`/affiliate/disputed-commissions/${action.row.id}/decide`, {
+        result = await adminApi.post(`/affiliate/disputed-commissions/${action.row.id}/decide`, {
           decision: action.decision,
           note: action.note,
         });
       } else {
-        await adminApi.post(`/affiliate/supplier-order-escalations/${action.row.id}/resolve`, {
+        result = await adminApi.post(`/affiliate/supplier-order-escalations/${action.row.id}/resolve`, {
           decision_note: action.note || undefined,
         });
       }
+      const returned = result?.data?.data;
+      const expected = action.queue === 'held' ? returned?.decision : returned?.status;
+      if (result?.data?.success !== true || String(returned?.id) !== String(action.row.id) || expected !== action.decision) throw new Error(t('affiliateQueues.actionFailed'));
       setConfirm(null);
       setNotice(t(action.queue === 'escalations' ? 'affiliateQueues.resolvedNotice' : 'affiliateQueues.decidedNotice'));
       setNotes((prev) => {
@@ -121,12 +136,14 @@ export default function AffiliateQueues() {
     } catch (err) {
       setActionError(err?.response?.data?.error?.message || err?.message || t('affiliateQueues.actionFailed'));
     } finally {
+      lock.current = false;
       setBusyId(null);
     }
-  }, [reload, t]);
+  };
 
   const actionsFor = (row) => {
-    if (row.status !== queueDef.openStatus) return null;
+    if (!canWrite || row.status !== queueDef.openStatus) return null;
+    if (ownHeld(row)) return <p className="ca-muted">{t('affiliateQueues.ownCommission')}</p>;
     const note = notes[`${queue}:${row.id}`] || '';
     const buttons = [];
     if (queue === 'corrections') {
@@ -144,19 +161,20 @@ export default function AffiliateQueues() {
     return (
       <div className="mt-3 flex flex-col gap-2">
         <input
+          aria-label={t('affiliateQueues.notePlaceholder')+' #'+row.id} disabled={busyId !== null}
           value={note}
           onChange={(e) => setNote(row.id, e.target.value)}
           maxLength={500}
           placeholder={t('affiliateQueues.notePlaceholder')}
-          className="w-full bg-surf-slate-800 border border-line-slate-700 rounded-lg px-3 py-1.5 text-sm text-fg-white placeholder:text-fg-gray-muted"
+          className="ca-input"
         />
-        <div className="flex gap-2">
+        <div className="ca-actions">
           {buttons.map((b) => (
             <button
               key={b.decision}
-              onClick={() => setConfirm({ queue, row, decision: b.decision, note })}
-              disabled={busyId === row.id || (queue === 'held' && !note.trim())}
-              className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-solid-orange text-on-solid disabled:opacity-85"
+              onClick={() => setConfirm({ queue, scope, row, decision: b.decision, note: note.trim() })}
+              disabled={busyId !== null || (queue === 'held' && !note.trim())}
+              className={b.decision==='voided' || b.decision==='declined' ? 'ca-danger' : 'ca-primary'}
             >
               {b.label}
             </button>
@@ -177,24 +195,24 @@ export default function AffiliateQueues() {
       detail = `${t('affiliateQueues.field.reason')}: ${row.reason || ''} · ${row.description || ''}`;
     } else if (queue === 'held') {
       title = `#${row.id} · ${t('affiliateQueues.field.partner')}: ${row.partnerFirstName || row.partnerId || ''}`;
-      detail = `${t('affiliateQueues.field.commission')}: ${(Number(row.commissionCents || 0) / 100).toFixed(2)} · ${t('affiliateQueues.field.order')}: ${row.orderId}`;
+      detail = `${t('affiliateQueues.field.commission')}: ${formatAdminMinor(row.commissionCents, 'USD', adminLocale(i18n.language))} · ${t('affiliateQueues.field.order')}: ${row.orderId}`;
     } else {
       title = `#${row.id} · ${t('affiliateQueues.field.order')}: ${row.order_id}`;
       detail = `${t('affiliateQueues.field.reason')}: ${row.reason || ''} · ${row.description || ''}`;
     }
     const raisedBy = row.raised_by_first_name || row.raisedBy || null;
     return (
-      <div key={row.id} className="bg-surf-slate-900 border border-line-slate-700 rounded-xl p-4">
-        <div className="flex items-start justify-between gap-4">
+      <div key={row.id} className="ca-card affiliate-queue-record">
+        <div className="affiliate-queue-record-head">
           <div>
-            <p className="text-fg-white font-semibold">{title}</p>
+            <p className="ca-section-heading">{title}</p>
             <p className="text-fg-gray-muted text-sm">{detail}</p>
             <p className="text-fg-gray-muted text-xs mt-1">
               {queue === 'held' && row.decision
                 ? t(`affiliateQueues.status.${row.decision}`)
                 : t(`affiliateQueues.status.${row.status}`)}
               {' · '}
-              {formatDate(row.createdAt || row.created_at)}
+              {adminDateTime(row.createdAt || row.created_at)}
               {raisedBy ? ` · ${t('affiliateQueues.field.raisedBy')}: ${raisedBy}` : ''}
               {row.decisionNote ? ` · ${row.decisionNote}` : ''}
               {row.decision_note ? ` · ${row.decision_note}` : ''}
@@ -207,37 +225,37 @@ export default function AffiliateQueues() {
   };
 
   return (
-    <div className="p-6">
-      <h1 className="text-fg-white text-xl font-bold mb-1">
+    <div className="credit-admin-experience affiliate-admin-queues">
+      <h1 className="ca-heading">
         {t('affiliateQueues.title')}
       </h1>
-      <p className="text-fg-gray-muted text-sm mb-4">
+      <p className="ca-muted">
         {t('affiliateQueues.subtitle')}
       </p>
 
-      <div className="flex gap-2 mb-4 flex-wrap">
+      <div className="affiliate-queue-tabs">
         {Object.keys(QUEUES).map((key) => (
           <button
             key={key}
-            onClick={() => switchQueue(key)}
-            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${queue === key ? 'bg-solid-orange text-on-solid' : 'bg-surf-slate-800 text-fg-gray hover:bg-surf-slate-700'}`}
+            onClick={() => switchQueue(key)} disabled={busyId !== null} aria-pressed={queue === key}
+            className="ca-secondary"
           >
             {t(`affiliateQueues.tab.${key}`)}
           </button>
         ))}
         <select
           value={status}
-          onChange={(e) => setStatus(e.target.value)}
-          className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-surf-slate-800 text-fg-gray"
+          aria-label={t('affiliateQueues.filter.all')} disabled={busyId !== null} onChange={e=>{setConfirm(null);setNotes({});setStatus(e.target.value);}}
+          className="ca-input affiliate-queue-filter"
         >
-          <option value="all">{t('affiliateQueues.filter.all')}</option>
+          {queue !== 'held' && <option value="all">{t('affiliateQueues.filter.all')}</option>}
           {queueDef.statuses.map((s) => (
             <option key={s} value={s}>{t(`affiliateQueues.status.${s}`)}</option>
           ))}
         </select>
       </div>
 
-      {loading && <p className="text-fg-gray-muted">{t('common.loading')}</p>}
+      {loading && <p className="ca-loading" role="status">{t('common.loading')}</p>}
       {loadError && !loading && (
         <AdminErrorState message={loadError?.message || t('affiliateQueues.loadFailed')} onRetry={reload} />
       )}
@@ -252,22 +270,22 @@ export default function AffiliateQueues() {
         </div>
       )}
       {!loading && !loadError && rows.length === 0 && (
-        <p className="text-fg-gray-muted">{t('affiliateQueues.empty')}</p>
+        <p className="ca-card ca-muted affiliate-queue-empty">{t('affiliateQueues.empty')}</p>
       )}
 
       {!loading && !loadError && rows.length > 0 && (
         <div className="space-y-2">
-          {rows.map(renderRow)}
+          <p className="ca-muted">{t('affiliateQueues.loadedRecords',{count:rows.length})}</p>{rows.map(renderRow)}
         </div>
       )}
 
       <ConfirmDialog
-        open={!!confirm}
+        open={!!confirmed}
         title={t('affiliateQueues.confirmTitle')}
-        message={t('affiliateQueues.confirmBody')}
+        message={confirm ? <div><p>{t('affiliateQueues.confirmBody')}</p><p>#{confirm.row.id} · {t('affiliateQueues.tab.'+confirm.queue)} · {t('affiliateQueues.status.'+confirm.decision)}</p>{confirm.queue==='held'&&<p>{formatAdminMinor(confirm.row.commissionCents,'USD',adminLocale(i18n.language))}</p>}{confirm.note&&<p>{confirm.note}</p>}</div> : ''}
         confirmLabel={confirm ? t(`affiliateQueues.${confirm.decision === 'approved' ? 'approve' : confirm.decision === 'resolved' ? 'resolve' : confirm.decision === 'released' ? 'release' : confirm.decision === 'voided' ? 'void' : 'decline'}`) : ''}
         onConfirm={() => runAction(confirm)}
-        onClose={() => setConfirm(null)}
+        onClose={() => {if(!lock.current)setConfirm(null);}}
       />
     </div>
   );

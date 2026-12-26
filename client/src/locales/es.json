@@ -28714,6 +28714,22 @@
     }
   },
   "affiliateDashboard": {
+    "workspace": {
+      "periodPreview": "Período UTC: {{from}} a {{to}} (fin exclusivo, o la hora actual para este mes).",
+      "grossCommission": "Comisión bruta",
+      "recentPayouts": "Pagos recientes · todos los programas",
+      "invalidPeriod": "Seleccione un mes pasado o el mes actual válido.",
+      "pendingNotGuaranteed": "Sujeto a los requisitos de solicitud",
+      "allPrograms": "Resumen de la cuenta · todos los programas",
+      "selectProgram": "Seleccione un programa",
+      "settings": "Cierre del programa",
+      "catalog": "Kits y catálogo",
+      "fulfillment": "Pedidos y devoluciones",
+      "earnings": "Ganancias y estados de cuenta",
+      "referrals": "Enlaces y resultados de referidos",
+      "overview": "Resumen",
+      "sections": "Espacio del socio"
+    },
     "loading": "Cargando el panel de afiliados…",
     "loadingAnalytics": "Cargando analíticas…",
     "partner": {
@@ -30179,6 +30195,7 @@
       }
     },
     "application": {
+      "reapply": "Iniciar una nueva solicitud",
       "agreementAccepted": "La versión del acuerdo fue aceptada y registrada.",
       "choose": {
         "title": "Elija una oportunidad para solicitar"
@@ -30307,6 +30324,11 @@
       "title": "Hacer un compromiso de inversión"
     },
     "common": {
+      "draftOutcomeUnknown": "No se pudo confirmar el resultado del borrador. Revisa tus campañas antes de intentar crearlo nuevamente.",
+      "agreementReapply": "Una solicitud aprobada no puede aceptar un nuevo acuerdo aquí. Si no tienes un compromiso vigente, puedes retirarla e iniciar una nueva solicitud.",
+      "agreementRead": "He leído el acuerdo aplicable que se muestra arriba.",
+      "agreementUnavailable": "No se puede revisar ni verificar aquí el acuerdo vigente. La aceptación y las acciones de inversión que lo requieren no estarán disponibles hasta que se pueda acceder al acuerdo aplicable.",
+      "sectionLoadFailed": "No se pudo cargar esta información. Inténtalo de nuevo antes de continuar.",
       "country": {
         "usOnly": "Solo Estados Unidos"
       },
@@ -30689,10 +30711,12 @@
       "position_other": "Limitado a sus posiciones ({{count}} entidades)."
     },
     "freshness": {
+      "recordsUnverified": "No se devolvieron registros. No se ha confirmado que los datos estén completos.",
       "current": "Cifras a {{date}}.",
       "partialTitle": "Algunas cifras pueden estar incompletas",
       "partialCopy": "No se pudo cargar {{sources}}, por lo que las cifras que aparecen como cero pueden no ser valores reales.",
       "sources": {
+        "franchise_applications": "Solicitudes de franquicia",
         "users": "Totales de usuarios",
         "helper_profiles": "Perfiles de ayudantes",
         "jobs": "Trabajos",
@@ -50325,6 +50349,8 @@
     }
   },
   "affiliateQueues": {
+    "loadedRecords": "{{count}} registros cargados",
+    "ownCommission": "Otro administrador debe decidir sobre su propia comisión.",
     "title": "Colas de afiliados",
     "subtitle": "Solicitudes de corrección, disputas de estados de cuenta y escalaciones de proveedores en un solo lugar. Las decisiones notifican al solicitante.",
     "empty": "Nada aquí.",
@@ -56275,12 +56301,22 @@
     }
   },
   "lender": {
+    "raises": {
+      "empty": "No hay rondas de financiación abiertas ahora.",
+      "intro": "Revisa las rondas disponibles y sus condiciones antes de estimar los rendimientos."
+    },
     "common": {
+      "actionFailed": "No se pudo confirmar la acción.",
+      "loadFailed": "No se pudo cargar esta información.",
+      "cancel": "Cancelar",
+      "retry": "Reintentar",
       "loading": "Cargando…",
       "notAvailable": "El sector Prestamista aún no está disponible para su cuenta.",
       "inviteRequired": "El acceso como prestamista es solo por invitación. Necesita una invitación aprobada antes de ver fondos o financiar participaciones."
     },
     "calculator": {
+      "invalidTerms": "No se pueden calcular con precisión las condiciones o la capacidad restante.",
+      "illustrationNotice": "Solo una ilustración. Los rendimientos y las fechas presuponen las condiciones indicadas y el reembolso íntegro; no están garantizados.",
       "interestStartNotice": "El interés comienza cuando OxSteed confirma sus fondos, no cuando reserva una participación.",
       "withdrawalNotice": "Cada retiro requiere un aviso de 30 días y la aprobación de dos administradores distintos antes de liberar fondos a su cuenta bancaria.",
       "amountLabel": "Su monto de préstamo",
@@ -56318,6 +56354,10 @@
       }
     },
     "dashboard": {
+      "noTax": "Todavía no hay declaraciones fiscales registradas.",
+      "noWithdrawals": "No hay solicitudes de retiro registradas.",
+      "noPayout": "No hay pagos próximos registrados.",
+      "noPositions": "Todavía no hay posiciones registradas.",
       "title": "Panel de prestamista",
       "intro": "Revise sus posiciones, pagos programados, retiros y exportaciones fiscales.",
       "balanceTitle": "Saldo de capital activo",
@@ -56345,6 +56385,24 @@
       }
     },
     "raise": {
+      "fundingResumeUnavailable": "No hay más acciones de pago o comprobante disponibles aquí. Consulta tu panel para conocer la posición actual.",
+      "commitmentStatus": "Compromiso {{id}} · estado registrado: {{status}}",
+      "status": {
+        "pending_open_approval": "Pendiente de aprobación",
+        "draft": "Borrador",
+        "closed": "Cerrada",
+        "fully_funded": "Financiada por completo",
+        "open": "Abierta"
+      },
+      "paymentSubmitted": "Pago enviado. Consulta tu posición para confirmar; los intereses solo comienzan cuando se confirman los fondos.",
+      "retryReservation": "Reintentar la misma reserva",
+      "fundingUnknown": "No pudimos confirmar el resultado de la reserva. Reintenta la misma solicitud o consulta tu panel antes de crear otra.",
+      "confirmReservation": "Confirmar reserva",
+      "reviewDetails": "Reserva {{amount}} con un intervalo de pago de {{interval}} meses mediante {{method}}.",
+      "reviewTitle": "Revisar reserva",
+      "reserved": "Reservado",
+      "funded": "Ya financiado",
+      "remaining": "Capacidad restante",
       "terms": "{{rate}}% TAE · {{term}} meses · meta {{goal}}",
       "fundTitle": "Financiar una participación",
       "fundNotice": "Su participación permanece reservada hasta que se confirme el pago. Las participaciones con comprobante requieren dos confirmaciones de administrador.",
@@ -56374,6 +56432,25 @@
       "submitted": "Comprobante enviado. Los administradores revisarán su participación."
     },
     "setup": {
+      "withdrawalStatus": {
+        "cancelled": "Cancelado",
+        "rejected": "Rechazado",
+        "released": "Liberado",
+        "pending_second_approval": "Pendiente de segunda aprobación",
+        "pending_first_approval": "Pendiente de primera aprobación",
+        "notice_period": "Periodo de preaviso"
+      },
+      "retryWithdrawal": "Reintentar el mismo retiro",
+      "withdrawalUnknown": "No se pudo confirmar el resultado del retiro. Reintenta la misma solicitud en lugar de crear otra.",
+      "withdrawalConfirm": "Confirmar solicitud de retiro",
+      "withdrawalReviewDetails": "Solicitar {{amount}} de {{position}} ({{kind}}).",
+      "withdrawalReview": "Revisar solicitud de retiro",
+      "withdrawalInvalid": "Introduce un importe válido en USD dentro de la posición seleccionada.",
+      "noActivePosition": "No hay una posición activa disponible para retirar.",
+      "bankLinked": "Cuenta bancaria vinculada · termina en {{lastFour}}",
+      "reviewAgreement": "Revisar acuerdo",
+      "agreementVersion": "Versión actual del acuerdo {{version}}",
+      "agreementSigned": "Versión {{version}} firmada",
       "agreementTitle": "Acuerdo de prestamista",
       "agreementIntro": "Firme el acuerdo de participación para completar la activación.",
       "agreementSign": "Firmar acuerdo",
@@ -56431,6 +56508,23 @@
         "empty": "Nada en esta cola."
       },
       "ov": {
+        "identityStatus": {
+          "required": "Requerido",
+          "pending": "Pendiente",
+          "verified": "Verificado"
+        },
+        "noLoadedSweepFailures": "No se devolvieron errores abiertos de procesamiento.",
+        "directoryScope": "{{count}} perfiles de prestamistas cargados; hasta 500 recientes.",
+        "queueScope": "{{count}} registros cargados; hasta 100 por cola.",
+        "loadedDue": "Pagos vencidos cargados aún sin poner en cola",
+        "loadedPending": "Registros de cola cargados, no total global",
+        "permissionRequired": "No tienes el permiso necesario para esta acción o consulta.",
+        "closeCheck": "¿Solicitar cierre anticipado de la ronda {{id}}? El servidor comprueba su estado actual antes de permitirlo.",
+        "invalidRaise": "Introduce un título, objetivo positivo exacto en USD, tasa y plazo válidos.",
+        "confirmRaise": "¿Crear borrador {{title}} con objetivo {{goal}}, tasa anual de {{rate}} puntos básicos y plazo de {{term}} meses?",
+        "confirmInvite": "¿Proponer invitación para {{email}}? Otro administrador debe aprobar su envío.",
+        "confirmAction": "{{action}} para {{record}}. Importe: {{amount}}.",
+        "confirmTitle": "Confirmar acción administrativa",
         "intro": "Colas maker-checker para invitaciones, rondas, confirmaciones de fondos, pagos y retiros. Un segundo administrador distinto debe completar cada aprobación de dos personas.",
         "kpi": {
           "label": "Cifras clave",
@@ -56551,6 +56645,12 @@
       }
     },
     "invite": {
+      "restart": "Reiniciar verificación de invitación",
+      "steps": {
+        "done": "Completo",
+        "email": "Verificar y crear",
+        "invite": "Invitación"
+      },
       "eyebrow": "Invitación privada",
       "title": "OxSteed Prestamista",
       "inviteStepIntro": "Ingrese el correo que el administrador invitó y el código de un solo uso del correo de invitación.",

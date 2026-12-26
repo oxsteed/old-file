@@ -28714,6 +28714,22 @@
     }
   },
   "affiliateDashboard": {
+    "workspace": {
+      "periodPreview": "Période UTC : du {{from}} au {{to}} (fin exclue, ou heure actuelle pour ce mois).",
+      "grossCommission": "Commission brute",
+      "recentPayouts": "Versements récents · tous les programmes",
+      "invalidPeriod": "Choisissez un mois passé ou le mois en cours valide.",
+      "pendingNotGuaranteed": "Sous réserve des conditions de demande",
+      "allPrograms": "Vue du compte · tous les programmes",
+      "selectProgram": "Sélectionner un programme",
+      "settings": "Clôture du programme",
+      "catalog": "Kits et catalogue",
+      "fulfillment": "Commandes et retours",
+      "earnings": "Gains et relevés",
+      "referrals": "Liens et résultats de parrainage",
+      "overview": "Vue d’ensemble",
+      "sections": "Espace partenaire"
+    },
     "loading": "Chargement du tableau de bord d’affiliation…",
     "loadingAnalytics": "Chargement des statistiques…",
     "partner": {
@@ -30179,6 +30195,7 @@
       }
     },
     "application": {
+      "reapply": "Commencer une nouvelle demande",
       "agreementAccepted": "La version de l'accord a été acceptée et enregistrée.",
       "choose": {
         "title": "Choisissez une opportunité pour votre demande"
@@ -30307,6 +30324,11 @@
       "title": "Prendre un engagement d'investissement"
     },
     "common": {
+      "draftOutcomeUnknown": "La création du brouillon n’a pas pu être confirmée. Vérifiez vos levées de fonds avant de réessayer.",
+      "agreementReapply": "Une demande approuvée ne peut pas accepter un nouvel accord ici. Si vous n’avez aucun engagement en cours, vous pouvez la retirer et commencer une nouvelle demande.",
+      "agreementRead": "J’ai lu l’accord applicable présenté ci-dessus.",
+      "agreementUnavailable": "L’accord en vigueur ne peut pas être consulté ni vérifié ici. L’acceptation et les opérations d’investissement qui en dépendent sont indisponibles tant que l’accord applicable n’est pas accessible.",
+      "sectionLoadFailed": "Ces informations n’ont pas pu être chargées. Réessayez avant de continuer.",
       "country": {
         "usOnly": "États-Unis uniquement"
       },
@@ -30689,10 +30711,12 @@
       "position_other": "Limité à vos positions ({{count}} entités)."
     },
     "freshness": {
+      "recordsUnverified": "Aucun dossier renvoyé. L’exhaustivité des données n’est pas confirmée.",
       "current": "Chiffres au {{date}}.",
       "partialTitle": "Certains chiffres peuvent être incomplets",
       "partialCopy": "{{sources}} n’ont pas pu être chargés, donc les chiffres affichés à zéro peuvent ne pas être des valeurs réelles.",
       "sources": {
+        "franchise_applications": "Demandes de franchise",
         "users": "Totaux des utilisateurs",
         "helper_profiles": "Profils des aides",
         "jobs": "Missions",
@@ -50325,6 +50349,8 @@
     }
   },
   "affiliateQueues": {
+    "loadedRecords": "{{count}} dossiers chargés",
+    "ownCommission": "Un autre administrateur doit statuer sur votre propre commission.",
     "title": "Files des affiliés",
     "subtitle": "Demandes de correction, litiges de relevés et escalades fournisseurs au même endroit. Les décisions notifient le demandeur.",
     "empty": "Rien ici.",
@@ -56275,12 +56301,22 @@
     }
   },
   "lender": {
+    "raises": {
+      "empty": "Aucune levée n’est ouverte actuellement.",
+      "intro": "Consultez les levées disponibles et leurs conditions avant d’estimer les rendements."
+    },
     "common": {
+      "actionFailed": "L’action n’a pas pu être confirmée.",
+      "loadFailed": "Impossible de charger ces informations.",
+      "cancel": "Annuler",
+      "retry": "Réessayer",
       "loading": "Chargement…",
       "notAvailable": "Le secteur Prêteur n’est pas encore disponible pour votre compte.",
       "inviteRequired": "L’accès prêteur est sur invitation uniquement. Vous avez besoin d’une invitation approuvée avant de voir les levées ou de financer des parts."
     },
     "calculator": {
+      "invalidTerms": "Les conditions ou la capacité restante ne peuvent pas être calculées avec précision.",
+      "illustrationNotice": "Illustration uniquement. Les rendements et dates supposent les conditions indiquées et le remboursement intégral ; ils ne sont pas garantis.",
       "interestStartNotice": "Les intérêts commencent lorsque OxSteed confirme vos fonds, et non lorsque vous réservez une part.",
       "withdrawalNotice": "Tout retrait exige un préavis de 30 jours et l’approbation de deux administrateurs distincts avant le versement sur votre compte bancaire.",
       "amountLabel": "Votre montant de prêt",
@@ -56318,6 +56354,10 @@
       }
     },
     "dashboard": {
+      "noTax": "Aucun relevé fiscal enregistré pour le moment.",
+      "noWithdrawals": "Aucune demande de retrait enregistrée.",
+      "noPayout": "Aucun versement à venir n’est enregistré.",
+      "noPositions": "Aucune position enregistrée pour le moment.",
       "title": "Tableau de bord prêteur",
       "intro": "Consultez vos positions, versements programmés, retraits et exports fiscaux.",
       "balanceTitle": "Solde de capital actif",
@@ -56345,6 +56385,24 @@
       }
     },
     "raise": {
+      "fundingResumeUnavailable": "Aucune autre action de paiement ou de justificatif n’est disponible ici. Consultez votre tableau de bord pour voir la position actuelle.",
+      "commitmentStatus": "Engagement {{id}} · statut enregistré : {{status}}",
+      "status": {
+        "pending_open_approval": "En attente d’approbation",
+        "draft": "Brouillon",
+        "closed": "Fermée",
+        "fully_funded": "Entièrement financée",
+        "open": "Ouverte"
+      },
+      "paymentSubmitted": "Paiement transmis. Consultez votre position pour confirmation ; les intérêts commencent uniquement après confirmation des fonds.",
+      "retryReservation": "Réessayer la même réservation",
+      "fundingUnknown": "Nous n’avons pas pu confirmer le résultat de la réservation. Réessayez la même demande ou consultez votre tableau de bord avant d’en créer une autre.",
+      "confirmReservation": "Confirmer la réservation",
+      "reviewDetails": "Réserver {{amount}} avec un intervalle de versement de {{interval}} mois via {{method}}.",
+      "reviewTitle": "Vérifier la réservation",
+      "reserved": "Réservé",
+      "funded": "Déjà financé",
+      "remaining": "Capacité restante",
       "terms": "{{rate}}% TAEG · {{term}} mois · objectif {{goal}}",
       "fundTitle": "Financer une part",
       "fundNotice": "Votre part reste réservée jusqu’à confirmation du paiement. Les parts avec preuve exigent deux validations administrateur.",
@@ -56374,6 +56432,25 @@
       "submitted": "Preuve envoyée. Les administrateurs examinent votre part."
     },
     "setup": {
+      "withdrawalStatus": {
+        "cancelled": "Annulé",
+        "rejected": "Rejeté",
+        "released": "Libéré",
+        "pending_second_approval": "En attente de deuxième approbation",
+        "pending_first_approval": "En attente de première approbation",
+        "notice_period": "Période de préavis"
+      },
+      "retryWithdrawal": "Réessayer le même retrait",
+      "withdrawalUnknown": "Le résultat de la demande de retrait n’a pas pu être confirmé. Réessayez la même demande plutôt que d’en créer une autre.",
+      "withdrawalConfirm": "Confirmer la demande de retrait",
+      "withdrawalReviewDetails": "Demander {{amount}} de {{position}} ({{kind}}).",
+      "withdrawalReview": "Vérifier la demande de retrait",
+      "withdrawalInvalid": "Saisissez un montant valide en USD dans les limites de la position sélectionnée.",
+      "noActivePosition": "Aucune position active n’est disponible pour un retrait.",
+      "bankLinked": "Compte bancaire lié · se termine par {{lastFour}}",
+      "reviewAgreement": "Vérifier l’accord",
+      "agreementVersion": "Version actuelle de l’accord {{version}}",
+      "agreementSigned": "Version {{version}} signée",
       "agreementTitle": "Contrat prêteur",
       "agreementIntro": "Signez le contrat de participation prêteur pour terminer l’activation.",
       "agreementSign": "Signer le contrat",
@@ -56431,6 +56508,23 @@
         "empty": "Rien dans cette file."
       },
       "ov": {
+        "identityStatus": {
+          "required": "Requis",
+          "pending": "En attente",
+          "verified": "Vérifié"
+        },
+        "noLoadedSweepFailures": "Aucun échec de traitement ouvert n’a été renvoyé.",
+        "directoryScope": "{{count}} profils de prêteurs chargés ; jusqu’à 500 profils récents.",
+        "queueScope": "{{count}} enregistrements chargés ; jusqu’à 100 par file.",
+        "loadedDue": "Versements dus chargés non encore mis en file",
+        "loadedPending": "Éléments de file chargés, pas un total global",
+        "permissionRequired": "Vous ne disposez pas de l’autorisation requise pour cette action ou consultation.",
+        "closeCheck": "Demander la clôture anticipée de la levée {{id}} ? Le serveur vérifie son état actuel avant d’autoriser la clôture.",
+        "invalidRaise": "Saisissez un titre, un objectif positif exact en USD, un taux et une durée valides.",
+        "confirmRaise": "Créer le brouillon {{title}} avec un objectif de {{goal}}, un taux annuel de {{rate}} points de base et une durée de {{term}} mois ?",
+        "confirmInvite": "Proposer une invitation pour {{email}} ? Un autre administrateur doit approuver son envoi.",
+        "confirmAction": "{{action}} pour {{record}}. Montant : {{amount}}.",
+        "confirmTitle": "Confirmer l’action administrative",
         "intro": "Files maker-checker pour les invitations, levées, confirmations de financement, paiements et retraits. Un second administrateur, différent du premier, doit finaliser chaque approbation à deux personnes.",
         "kpi": {
           "label": "Chiffres clés",
@@ -56551,6 +56645,12 @@
       }
     },
     "invite": {
+      "restart": "Recommencer la vérification de l’invitation",
+      "steps": {
+        "done": "Terminé",
+        "email": "Vérifier et créer",
+        "invite": "Invitation"
+      },
       "eyebrow": "Invitation privée",
       "title": "OxSteed Prêteur",
       "inviteStepIntro": "Saisissez l’adresse invitée par l’administrateur et le code à usage unique reçu par e-mail.",

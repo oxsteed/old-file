@@ -1,0 +1,59 @@
+/* Investor entry and reporting surfaces; never style global navbar/footer. */
+.investor-experience{--iv-bg:var(--color-bg,#f7f7f8);--iv-panel:var(--color-surface,#fff);--iv-ink:var(--color-text,#172033);--iv-muted:var(--color-text-muted,#657084);--iv-line:var(--color-border,#d8dde5);--iv-accent:#E65100;min-width:0;max-width:100%;background:var(--iv-bg);color:var(--iv-ink);overflow-wrap:anywhere}
+.dark .investor-experience,[data-theme=dark] .investor-experience{--iv-bg:#101216;--iv-panel:#191c22;--iv-ink:#f2f4f7;--iv-muted:#a6afbc;--iv-line:#373d47;--iv-accent:#fb864d}
+.investor-experience h1{font-size:clamp(1.65rem,3vw,2.4rem);letter-spacing:-.035em;line-height:1.18;font-weight:750;color:var(--iv-ink)}
+.investor-experience h2{font-size:clamp(1.08rem,1.6vw,1.3rem);line-height:1.35;font-weight:700;color:var(--iv-ink)}
+.investor-auth{min-height:100dvh;display:grid;place-items:center;padding:clamp(16px,5vw,64px)}
+.investor-auth-card{width:min(100%,460px);background:var(--iv-panel);border:1px solid var(--iv-line);border-radius:16px;padding:clamp(20px,4vw,32px);box-shadow:0 8px 24px #1823380a}
+.investor-auth-brand{display:flex;justify-content:space-between;align-items:center;margin-block-end:24px}
+.investor-auth-brand a{display:inline-flex;align-items:center;gap:8px;font-size:1.13rem;font-weight:800;min-height:44px}
+.investor-auth-mark{color:var(--iv-accent);background:color-mix(in srgb,var(--iv-accent) 10%,transparent);border-radius:12px;width:44px;height:44px;display:grid;place-items:center}
+.investor-auth header{display:grid;gap:5px;margin-block-end:22px}
+.investor-auth header p{font-size:.85rem;color:var(--iv-muted)}
+.investor-eyebrow{color:var(--iv-accent)!important;font-size:.78rem;font-weight:700}
+.investor-auth-form{display:grid;gap:9px}
+.investor-auth-form>label{font-size:.89rem;font-weight:650}
+.investor-auth-form>input:not([type=checkbox]){width:100%;min-height:48px;background:var(--iv-bg);border:1px solid var(--iv-line);border-radius:8px;color:var(--iv-ink);font-size:16px;padding:10px 13px;margin-block-end:8px}
+.investor-consent{min-height:44px;display:flex;align-items:center;gap:12px;margin-block:4px 12px;font-size:.86rem;line-height:1.55;color:var(--iv-muted)}
+.investor-consent input{width:22px;height:22px;flex:0 0 auto;accent-color:#E65100}
+.investor-consent a,.investor-auth-links a{color:var(--iv-accent);font-weight:650;text-decoration:underline;text-underline-offset:3px}
+.investor-primary,.investor-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;font-weight:700;padding:10px 16px;border-radius:8px;text-align:center}
+.investor-primary{background:#E65100;color:white;border:1px solid #E65100}
+.investor-primary:hover:not(:disabled){background:#CE4800}
+.investor-secondary{background:var(--iv-panel);color:var(--iv-ink);border:1px solid var(--iv-line)}
+.investor-secondary:hover:not(:disabled){background:var(--iv-bg)}
+.investor-experience button:disabled{opacity:.6;cursor:not-allowed}
+.investor-experience :is(button,a,input,select,textarea):focus-visible{outline:2px solid var(--iv-accent);outline-offset:3px}
+.investor-auth-links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-block-start:14px;font-size:.82rem}
+.investor-auth-links a{display:flex;align-items:center;min-height:44px}
+.investor-error{padding:12px;border:1px solid #b91c1c;border-radius:8px;background:#b91c1c12;color:var(--iv-ink);font-size:.9rem;margin-block:0 16px}
+.investor-note{display:flex;align-items:flex-start;gap:8px;background:var(--iv-bg);border-radius:8px;padding:12px;font-size:.85rem;color:var(--iv-muted)}
+.investor-invite-card{width:min(100%,520px)}
+.investor-invite :is(input:not([type=checkbox]),select){min-height:48px;font-size:16px;border-radius:8px;background:var(--iv-bg);color:var(--iv-ink);border-color:var(--iv-line)}
+.investor-invite :is(a,button){min-height:44px}
+.investor-invite input[type=checkbox]{width:22px;height:22px;flex:0 0 auto;accent-color:#E65100}
+.investor-invite label{min-block-size:24px}
+.investor-invite .investor-auth-card>a{display:inline-flex;align-items:center}
+.investor-workspace{min-height:70vh;padding-block:clamp(24px,4vw,48px)}
+.investor-panel{border:1px solid var(--iv-line);background:var(--iv-panel);border-radius:14px;box-shadow:0 2px 10px #17203306;min-width:0}
+.investor-workspace-card{min-height:240px}
+.investor-badge{font-size:.78rem;line-height:1.35;font-weight:650;border-radius:999px;padding:6px 10px;display:inline-flex;align-items:center;text-align:center}
+.investor-periods{flex-wrap:wrap;gap:4px;max-width:100%;border:1px solid var(--iv-line);background:var(--iv-panel);border-radius:10px;padding:4px}
+.investor-periods button{min-height:44px;min-width:44px;white-space:normal;border-radius:8px;padding:8px 12px}
+.investor-period-active{background:#E65100;color:white}
+.investor-reporting button{min-height:44px;min-width:44px;border-radius:8px}
+.investor-reporting .investor-kpi{color:var(--iv-ink);background:var(--iv-panel);min-height:128px;border-color:var(--iv-line)}
+.investor-kpi p:first-child{color:var(--iv-muted);font-weight:650;font-size:.79rem;letter-spacing:0;text-transform:none}
+.investor-kpi p:nth-child(2){font-variant-numeric:tabular-nums}
+.investor-reporting .investor-panel table{min-width:440px}
+.investor-reporting .investor-panel td,.investor-reporting .investor-panel th{padding:10px;text-align:start}
+.investor-review-admin :is(button,a){min-height:44px;min-width:44px}
+.investor-review-admin :is(input:not([type=checkbox]),select,textarea){min-height:44px;font-size:16px;background:var(--iv-panel);color:var(--iv-ink);border:1px solid var(--iv-line);border-radius:8px;max-width:100%}
+.investor-review-admin input[type=checkbox]{width:22px;height:22px;accent-color:#E65100;flex:0 0 auto}
+.investor-review-admin label:has(input[type=checkbox]){min-height:44px}
+.investor-review-admin dd,.investor-review-admin dt{overflow-wrap:anywhere}
+.investor-review-admin .investor-panel{align-self:start}
+.investor-reporting .investor-periods{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;min-width:0}
+.investor-reporting .investor-periods button{flex:0 0 auto;white-space:nowrap}
+.investor-reporting .investor-periods+button{flex:0 0 44px}
+@media(max-width:480px){.investor-reporting .investor-periods{width:100%}.investor-reporting .investor-periods+button{margin-inline-start:auto}}

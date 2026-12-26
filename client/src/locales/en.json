@@ -28714,6 +28714,22 @@
     }
   },
   "affiliateDashboard": {
+    "workspace": {
+      "periodPreview": "UTC period: {{from}} to {{to}} (end exclusive, or current time for this month).",
+      "grossCommission": "Gross commission",
+      "recentPayouts": "Recent payouts · all programs",
+      "invalidPeriod": "Choose a valid past or current month.",
+      "pendingNotGuaranteed": "Subject to claim eligibility",
+      "allPrograms": "Account overview · all programs",
+      "selectProgram": "Select a program",
+      "settings": "Program closure",
+      "catalog": "Kits & catalog",
+      "fulfillment": "Orders & returns",
+      "earnings": "Earnings & statements",
+      "referrals": "Referral links & outcomes",
+      "overview": "Overview",
+      "sections": "Partner workspace"
+    },
     "loading": "Loading affiliate dashboard…",
     "loadingAnalytics": "Loading analytics…",
     "partner": {
@@ -30179,6 +30195,7 @@
       }
     },
     "application": {
+      "reapply": "Start a new application",
       "agreementAccepted": "The agreement version was accepted and recorded.",
       "choose": {
         "title": "Choose an opportunity to apply for"
@@ -30307,6 +30324,11 @@
       "title": "Make an investment commitment"
     },
     "common": {
+      "draftOutcomeUnknown": "The draft outcome could not be confirmed. Check your raises before trying to create it again.",
+      "agreementReapply": "An approved application cannot accept a new agreement here. If you have no live commitment, you can withdraw it and start a new application.",
+      "agreementRead": "I have read the controlling agreement shown above.",
+      "agreementUnavailable": "The current agreement cannot be reviewed or verified here. Acceptance and investment actions that require it are unavailable until the controlling agreement is accessible.",
+      "sectionLoadFailed": "This information could not be loaded. Try again before continuing.",
       "country": {
         "usOnly": "United States only"
       },
@@ -30689,10 +30711,12 @@
       "position_other": "Scoped to your positions ({{count}} entities)."
     },
     "freshness": {
+      "recordsUnverified": "No records returned. Data completeness has not been confirmed.",
       "current": "Figures as of {{date}}.",
       "partialTitle": "Some figures may be incomplete",
       "partialCopy": "{{sources}} could not be loaded, so figures shown as zero may not be real values.",
       "sources": {
+        "franchise_applications": "Franchise applications",
         "users": "User totals",
         "helper_profiles": "Helper profiles",
         "jobs": "Jobs",
@@ -50325,6 +50349,8 @@
     }
   },
   "affiliateQueues": {
+    "loadedRecords": "{{count}} records loaded",
+    "ownCommission": "A different administrator must decide your own commission.",
     "title": "Affiliate queues",
     "subtitle": "Correction requests, statement disputes, and supplier escalations in one place. Decisions notify the requester.",
     "empty": "Nothing here.",
@@ -56275,12 +56301,22 @@
     }
   },
   "lender": {
+    "raises": {
+      "empty": "No open raises are available right now.",
+      "intro": "Review available raises and their terms before estimating returns."
+    },
     "common": {
+      "actionFailed": "The action could not be confirmed.",
+      "loadFailed": "Unable to load this information.",
+      "cancel": "Cancel",
+      "retry": "Retry",
       "loading": "Loading…",
       "notAvailable": "The Lender sector is not available for your account yet.",
       "inviteRequired": "Lender access is invite-only. You need an approved lender invitation before you can view raises or fund slices."
     },
     "calculator": {
+      "invalidTerms": "The terms or remaining capacity cannot be calculated precisely.",
+      "illustrationNotice": "Illustration only. Returns and dates assume the stated terms and full repayment; they are not guaranteed.",
       "interestStartNotice": "Interest starts when your funds are confirmed by OxSteed, not when you reserve a slice.",
       "withdrawalNotice": "Any withdrawal requires 30 days’ notice and approval from two distinct administrators before release to your bank account.",
       "amountLabel": "Your lending amount",
@@ -56318,6 +56354,10 @@
       }
     },
     "dashboard": {
+      "noTax": "No tax statements recorded yet.",
+      "noWithdrawals": "No withdrawal requests recorded.",
+      "noPayout": "No upcoming payout is recorded.",
+      "noPositions": "No positions recorded yet.",
       "title": "Lender dashboard",
       "intro": "Review your positions, scheduled payouts, withdrawals, and tax exports.",
       "balanceTitle": "Active principal balance",
@@ -56345,6 +56385,24 @@
       }
     },
     "raise": {
+      "fundingResumeUnavailable": "No further payment or proof action is available here. Check your dashboard for the current position.",
+      "commitmentStatus": "Commitment {{id}} · recorded status: {{status}}",
+      "status": {
+        "pending_open_approval": "Awaiting approval",
+        "draft": "Draft",
+        "closed": "Closed",
+        "fully_funded": "Fully funded",
+        "open": "Open"
+      },
+      "paymentSubmitted": "Payment submitted. Check your position for confirmation; interest begins only after funds are confirmed.",
+      "retryReservation": "Retry same reservation",
+      "fundingUnknown": "We could not confirm the reservation outcome. Retry the same request or check your dashboard before creating another.",
+      "confirmReservation": "Confirm reservation",
+      "reviewDetails": "Reserve {{amount}} with a {{interval}}-month payout interval using {{method}}.",
+      "reviewTitle": "Review reservation",
+      "reserved": "Reserved",
+      "funded": "Already funded",
+      "remaining": "Remaining capacity",
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
       "fundTitle": "Fund a slice",
       "fundNotice": "Your slice stays reserved until payment is confirmed. Proof-of-payment slices require two administrator confirmations.",
@@ -56374,6 +56432,25 @@
       "submitted": "Proof submitted. Administrators will review your slice."
     },
     "setup": {
+      "withdrawalStatus": {
+        "cancelled": "Cancelled",
+        "rejected": "Rejected",
+        "released": "Released",
+        "pending_second_approval": "Awaiting second approval",
+        "pending_first_approval": "Awaiting first approval",
+        "notice_period": "Notice period"
+      },
+      "retryWithdrawal": "Retry same withdrawal",
+      "withdrawalUnknown": "The withdrawal request outcome could not be confirmed. Retry the same request rather than create another.",
+      "withdrawalConfirm": "Confirm withdrawal request",
+      "withdrawalReviewDetails": "Request {{amount}} from {{position}} ({{kind}}).",
+      "withdrawalReview": "Review withdrawal request",
+      "withdrawalInvalid": "Enter a valid USD amount within the selected position.",
+      "noActivePosition": "No active position is available for withdrawal.",
+      "bankLinked": "Bank account linked · ending {{lastFour}}",
+      "reviewAgreement": "Review agreement",
+      "agreementVersion": "Current agreement version {{version}}",
+      "agreementSigned": "Signed version {{version}}",
       "agreementTitle": "Lender agreement",
       "agreementIntro": "Sign the lender participation agreement to finish activation.",
       "agreementSign": "Sign agreement",
@@ -56431,6 +56508,23 @@
         "empty": "Nothing in this queue."
       },
       "ov": {
+        "identityStatus": {
+          "required": "Required",
+          "pending": "Pending",
+          "verified": "Verified"
+        },
+        "noLoadedSweepFailures": "No open sweep failures were returned.",
+        "directoryScope": "{{count}} lender profiles loaded; up to 500 recent profiles.",
+        "queueScope": "Loaded {{count}} records; up to 100 per queue.",
+        "loadedDue": "Loaded due payouts not yet queued",
+        "loadedPending": "Loaded queue items, not a global total",
+        "permissionRequired": "You do not have the permission required for this action or read.",
+        "closeCheck": "Request early closure of raise {{id}}? The server checks its current status before allowing closure.",
+        "invalidRaise": "Enter a title, exact positive USD goal, valid rate and term.",
+        "confirmRaise": "Create draft {{title}} with goal {{goal}}, annual rate {{rate}} basis points and term {{term}} months?",
+        "confirmInvite": "Propose an invitation for {{email}}? A different administrator must approve sending it.",
+        "confirmAction": "{{action}} for {{record}}. Amount: {{amount}}.",
+        "confirmTitle": "Confirm administrative action",
         "intro": "Maker-checker queues for invites, raises, funding confirmations, payouts, and withdrawals. A second, different administrator must complete every two-person approval.",
         "kpi": {
           "label": "Key numbers",
@@ -56551,6 +56645,12 @@
       }
     },
     "invite": {
+      "restart": "Start invitation verification again",
+      "steps": {
+        "done": "Complete",
+        "email": "Verify and create",
+        "invite": "Invitation"
+      },
       "eyebrow": "Private invitation",
       "title": "OxSteed Lender",
       "inviteStepIntro": "Enter the email address the administrator invited and the one-time code from the invitation email.",
