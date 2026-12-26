@@ -8149,5 +8149,18 @@
     "customerRequired": "Enter a customer ID or email for the integrity check.",
     "reconciliationScope": "Reconciliation covers the entire restaurant. Customer filters apply only to customer integrity checks and statements.",
     "integrityConfirm": "This check may lock the selected customer’s wallet if integrity verification fails. Continue?"
+  },
+  "delivery": {
+    "driverPayoutHistory": {
+      "adjustmentsPageEmpty": "No payout adjustments on this page.",
+      "adjustmentsPageOnly": "Adjustments on this page"
+    }
+  },
+  "oxsteedParcels": {
+    "updateDriverBond": "Update driver bond",
+    "offersEmpty": "No available parcel runs right now.",
+    "driverNotRegistered": "Register as a driver to see available runs.",
+    "quoteRequired": "Get an up-to-date price before sending. Choose both stations and confirm the contents declaration.",
+    "quoteEstimate": "Estimated total: {{total}}. The server recalculates the price when you send the parcel."
   }
 }

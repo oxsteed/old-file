@@ -8149,5 +8149,18 @@
     "customerRequired": "Antre idantifyan oswa imèl kliyan an pou verifikasyon an.",
     "reconciliationScope": "Rekonsilyasyon an kouvri tout restoran an. Filtè kliyan yo aplike sèlman pou verifikasyon entegrite ak relve kliyan.",
     "integrityConfirm": "Verifikasyon sa a ka bloke bous kliyan ou chwazi a si verifikasyon entegrite a echwe. Kontinye?"
+  },
+  "delivery": {
+    "driverPayoutHistory": {
+      "adjustmentsPageEmpty": "Pa gen ajisteman peman sou paj sa a.",
+      "adjustmentsPageOnly": "Ajisteman sou paj sa a"
+    }
+  },
+  "oxsteedParcels": {
+    "updateDriverBond": "Mete garanti chofè a ajou",
+    "offersEmpty": "Pa gen wout pakè ki disponib kounye a.",
+    "driverNotRegistered": "Enskri kòm chofè pou wè wout ki disponib yo.",
+    "quoteRequired": "Jwenn yon pri ki ajou anvan ou voye pakè a. Chwazi toude estasyon yo epi konfime deklarasyon sa ki nan pakè a.",
+    "quoteEstimate": "Total estimasyon: {{total}}. Sèvè a rekalkile pri a lè ou voye pakè a."
   }
 }
