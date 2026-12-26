@@ -4218,7 +4218,8 @@
       "saveFailed": "ツールの保存に失敗しました",
       "removed": "ツールが削除されました",
       "removeConfirm": "このツールのリストを削除しますか?",
-      "removeFailed": "ツールの削除に失敗しました"
+      "removeFailed": "ツールの削除に失敗しました",
+      "removeActiveBookings": "このリスティングには進行中の予約があるため、まだ削除できません。"
     },
     "invoices": {
       "title": "請求書",
@@ -4350,7 +4351,65 @@
     "assignedMaintenanceEmpty": "現在、割り当てられたメンテナンスリクエストはありません。",
     "assignedMaintenanceDetails": "詳細を表示",
     "assignedMaintenanceContact": "連絡先",
-    "assignedMaintenanceScheduled": "予定済み"
+    "assignedMaintenanceScheduled": "予定済み",
+    "addInsuranceBtn": "保険を追加",
+    "addLicenseBtn": "免許を追加",
+    "addSkillBtn": "スキルを追加",
+    "addSkillHeader": "スキルを追加",
+    "galleryCount": "{{max}}枚中{{count}}枚の写真",
+    "galleryFull": "ギャラリーがいっぱいです。別の写真を追加する前に、写真を削除してください。",
+    "identity": "本人確認",
+    "identityLoading": "本人確認のステータスを確認しています…",
+    "identityPendingHint": "本人確認を完了すると、入札と支払いが利用できるようになります。",
+    "identityVerified": "本人確認済み",
+    "insuranceTitle": "保険",
+    "insuredLabel": "保険加入（自己申告）",
+    "jobEarnings": {
+      "available": "利用可能",
+      "completedJobs": "完了した仕事",
+      "lifetime": "累計収益",
+      "loadFailed": "収益を読み込めませんでした。もう一度お試しください。",
+      "loading": "収益を読み込んでいます…",
+      "noJobs": "完了した仕事はまだありません。仕事が完了すると、ここに仕事の収益が表示されます。",
+      "paidOut": "支払い済み",
+      "payouts": "支払い",
+      "pendingPayout": "支払い待ち",
+      "recentJobs": "最近の仕事",
+      "retry": "再試行",
+      "statusEarned": "獲得済み",
+      "statusNotReady": "準備中",
+      "statusPaid": "支払い済み",
+      "statusPending": "保留中",
+      "statusProcessing": "処理中",
+      "thisMonth": "今月",
+      "thisWeek": "今週",
+      "title": "仕事の収益",
+      "weeklyTrend": "週間収益"
+    },
+    "licenseExpires": "有効期限",
+    "licenseIssuer": "発行機関",
+    "licenseName": "免許名",
+    "licenseNumber": "免許番号",
+    "licensedLabel": "免許あり（自己申告）",
+    "licensesTitle": "免許・資格",
+    "listingRequiresIdentity": "リスティングを公開する前に本人確認を行ってください。",
+    "noInsurance": "保険は追加されていません。",
+    "noLicenses": "免許は追加されていません。",
+    "noSkills": "スキルはまだありません。提供するスキルを追加してください。",
+    "removePhoto": "写真を削除",
+    "skillAddFailed": "スキルを追加できませんでした。",
+    "skillAdded": "スキルを追加しました。",
+    "skillCategory": "カテゴリ",
+    "skillCategoryPlaceholder": "カテゴリを選択",
+    "skillName": "スキル",
+    "skillNamePlaceholder": "例：石膏ボードの補修",
+    "skillYears": "経験年数",
+    "skillYearsUnit": "年",
+    "statusCheckFailed": "このステータスを確認できませんでした。何も変更されていません。",
+    "statusUnknown": "ステータス不明",
+    "verifyIdentity": "本人確認を行う",
+    "workPhoto": "作業写真",
+    "workspaceLabel": "ヘルパーワークスペース · Powered by OxSteed"
   },
   "postJob": {
     "title": "仕事を投稿",
@@ -43057,7 +43116,8 @@
       "api-keys": "APIキー",
       "tabs": "タブ",
       "title": "必須タブ",
-      "hint": "不要なタブのチェックを外してください。サイドバーから非表示になります。"
+      "hint": "不要なタブのチェックを外してください。サイドバーから非表示になります。",
+      "metric-alerts": "指標アラート"
     },
     "profile": {
       "title": "プロフィール",
@@ -43083,7 +43143,8 @@
       "notify_new_admins": "新しい管理者の登録",
       "notify_disputes": "紛争",
       "email_notifications": "メール通知",
-      "sms_notifications": "SMS通知"
+      "sms_notifications": "SMS通知",
+      "notify_metric_alerts": "指標のしきい値アラート"
     },
     "apiKeys": {
       "title": "APIキー",
@@ -43095,6 +43156,73 @@
       "created": "作成日",
       "lastUsed": "最終利用日",
       "confirmRevoke": "このAPIキーを無効にしますか？"
+    },
+    "allowlist": {
+      "title": "セッション許可リスト"
+    },
+    "metricAlerts": {
+      "title": "指標しきい値アラート",
+      "hint": "ルールは、管理対象の指標レジストリに対して毎分評価されます。アラートはクールダウン期間ごとに最大1回のみ、有効にしたチャネルでのみ発報されます。",
+      "empty": "アラートルールはまだありません。指標を監視するルールを作成しましょう。",
+      "newRule": "新しいアラートルール",
+      "editRule": "アラートルールを編集",
+      "metric": "指標",
+      "operator": "条件",
+      "threshold": "しきい値",
+      "period": "期間",
+      "days": "遡及日数",
+      "cooldownMinutes": "クールダウン（分）",
+      "cooldownHint": "発報後、この分数の間はルールが再び発報しません。",
+      "channels": "配信チャネル",
+      "channelInApp": "アプリ内",
+      "channelEmail": "メール",
+      "channelSms": "SMS",
+      "active": "ルール有効",
+      "edit": "編集",
+      "cancel": "キャンセル",
+      "confirmDelete": "このアラートルールを削除しますか？",
+      "saveFailed": "アラートルールを保存できませんでした。",
+      "lastFired": "最終発報",
+      "never": "未発報",
+      "currentValue": "現在の値",
+      "paused": "一時停止中",
+      "noValue": "N/A",
+      "thresholdHint": {
+        "cents": "しきい値をセント単位で入力してください（例：500000 = $5,000.00）。",
+        "pct": "しきい値をパーセントポイントで入力してください（例：5 = 5%）。",
+        "count": "しきい値を整数で入力してください。",
+        "index": "しきい値を指数値で入力してください（例：50）。"
+      },
+      "operators": {
+        "gt": "より大きい（>）",
+        "lt": "より小さい（<）",
+        "eq": "等しい（==）"
+      },
+      "periods": {
+        "1d": "過去24時間",
+        "7d": "過去7日間",
+        "30d": "過去30日間",
+        "90d": "過去90日間",
+        "1y": "過去12か月"
+      },
+      "metrics": {
+        "dispute_rate_pct": "紛争ジョブ率",
+        "job_completion_rate_pct": "ジョブ完了率",
+        "refund_rate_pct": "返金済み支払い率",
+        "payout_failure_count": "メインアプリの支払い失敗数",
+        "investor_gmv_cents": "記録済みジョブ金額",
+        "consulting_cancel_rate_pct": "コンサルティングキャンセル率",
+        "sla_first_response_compliance_pct": "初回応答SLA遵守率",
+        "open_disputes": "未解決の紛争",
+        "platform_revenue_cents": "プラットフォーム収益",
+        "investor_take_rate_pct": "投資家テイクレート",
+        "cancel_rate_pct": "キャンセル率",
+        "support_nps_index": "サポートNPS",
+        "consulting_avg_nps": "コンサルティング平均NPS",
+        "mrr_cents": "月次経常収益",
+        "escrow_held_cents": "エスクロー預かり金",
+        "promo_discount_cents": "プロモ割引"
+      }
     }
   },
   "adminFoodOrderDetail": {
@@ -53815,5 +53943,191 @@
     "history": "履歴",
     "hideHistory": "履歴を非表示",
     "noHistory": "オーナーの変更はまだ記録されていません。"
+  },
+  "faqs": {
+    "contactSupport": "サポートに連絡",
+    "groups": {
+      "credit": {
+        "items": {
+          "cashback": {
+            "a": "OxSteedを通じて支払われた完了済みの仕事、フード、買い物注文に対して、OxSteedが得た手数料の最大3分の1まで、5%がBonus Creditとして還元されます。Bonus CreditはOxSteed内でのみ使用でき、チェックアウト時に最初に適用され、12か月間利用がないと失効します。",
+            "q": "OxSteedのキャッシュバックはどのように機能しますか？"
+          },
+          "creditBalance": {
+            "a": "Creditページには残高が表示され、明細書にはすべてのCreditの動きが表示されます。どちらもサインインが必要です。",
+            "q": "Creditの残高と明細書はどこで確認できますか？"
+          },
+          "stations": {
+            "a": "ステーションは、現金を等価でOxSteed Creditに入金できる（現金100で100 Credit）、または公表された範囲内で出金できる地元の代理店です。代理店がコードを読み上げ、あなたがウェブページでPINを入力して確認し、レシートを受け取ります。PINを代理店に決して教えないでください。",
+            "q": "OxSteed Stationとは何ですか？"
+          },
+          "whatIsCredit": {
+            "a": "OxSteed Creditは、OxSteedでの支払いと受け取りのために保有する残高です。サインインすると、Creditページで確認できます。",
+            "q": "OxSteed Creditとは何ですか？"
+          }
+        },
+        "title": "OxSteed Credit"
+      },
+      "food": {
+        "items": {
+          "howToOrder": {
+            "a": "フードディレクトリを閲覧し、レストランを開いて、料理をカートに追加して、チェックアウトしてください。チェックアウトでは、そのレストランが対応している支払い方法のみが表示されます。",
+            "q": "フードはどのように注文しますか？"
+          },
+          "paymentMethods": {
+            "a": "レストランによって異なります。チェックアウトでは、そのレストランが設定し、その注文で利用できる方法のみが表示されます。",
+            "q": "どの支払い方法が使えますか？"
+          },
+          "pickupOrDelivery": {
+            "a": "レストランによって異なります。各レストランのページには、受け取り、配達、店内飲食のいずれに対応しているか、現在注文を受け付けているかが表示されます。",
+            "q": "受け取りや配達はできますか？"
+          },
+          "trackOrder": {
+            "a": "注文確認には追跡リンクが含まれています。いつでも開いて注文のステータスを確認できます。表示するためにサインインする必要はありません。",
+            "q": "フードの注文はどのように追跡できますか？"
+          }
+        },
+        "title": "フードと注文"
+      },
+      "jobs": {
+        "items": {
+          "findWork": {
+            "a": "募集中の仕事を閲覧して、自分のスキルに合うものに応募するか、地元の事業者の求人を閲覧してください。完了した仕事は、雇用主が重視する認証済みの実績として蓄積されます。",
+            "q": "OxSteedで仕事はどのように探しますか？"
+          },
+          "hireHelper": {
+            "a": "詳しい内容を記入して仕事を投稿し、地元のヘルパーからの入札を確認して、1人を選んでください。作業開始前にヘルパーにメッセージを送ることもできます。",
+            "q": "ヘルパーはどのように雇いますか？"
+          },
+          "postJob": {
+            "a": "「仕事を投稿する」を選び、作業内容、場所、予算を記入してください。先にサインインが必要です。その後、ヘルパーが入札し、希望する人を選ぶことができます。",
+            "q": "仕事はどのように投稿しますか？"
+          }
+        },
+        "title": "仕事と雇用"
+      },
+      "start": {
+        "items": {
+          "cantSignIn": {
+            "a": "登録したメールアドレスを使用しているか確認し、サインインページのパスワードを忘れた場合のリンクからパスワードをリセットしてください。それでも解決しない場合は、サポートにお問い合わせください。",
+            "q": "サインインできません。どうすればよいですか？"
+          },
+          "createAccount": {
+            "a": "「参加する」を選び、メールアドレスで登録してください。アカウントの準備ができたら、同じ場所から仕事の投稿、フードの注文、仕事への応募ができるようになります。",
+            "q": "アカウントはどのように作成しますか？"
+          },
+          "whatIs": {
+            "a": "OxSteedは、ご近所同士のためのサービスマーケットプレイスです。お客様は地元のヘルパーや事業者を探したり、近くのレストランからフードを注文したり、仕事や求人のために雇用したりできます。すべて1つのアカウントで利用できます。",
+            "q": "OxSteedとは何ですか？"
+          }
+        },
+        "title": "はじめに"
+      },
+      "support": {
+        "items": {
+          "accountSettings": {
+            "a": "アカウントから「設定」を開いてください。そこでパスワードの変更、二要素認証とパスキーの有効化、セッションの確認、通知の管理ができます。",
+            "q": "アカウント設定はどのように変更しますか？"
+          },
+          "getHelp": {
+            "a": "サポートエスカレーションを使って詳細をチームに送るか、support@oxsteed.com にメールしてください。注文番号や仕事番号があれば含めてください。",
+            "q": "ヘルプを受けたり、問題を報告したりするにはどうすればよいですか？"
+          },
+          "privacy": {
+            "a": "収集される情報、その理由、そして「販売または共有しない」を含むあなたが持つ管理権限の全体像については、プライバシーポリシーをお読みください。",
+            "q": "私の情報はどのように取り扱われますか？"
+          }
+        },
+        "title": "安全とサポート"
+      }
+    },
+    "howItWorks": "仕組み",
+    "kicker": "ヘルプ",
+    "lead": "OxSteedの仕組みについての簡単な回答です。ご質問が見つからない場合は、サポートがすぐに対応します。",
+    "links": {
+      "about": "OxSteedについて",
+      "browseFood": "フードを探す",
+      "browseJobs": "仕事を探す",
+      "cashbackStations": "キャッシュバックとステーション",
+      "credit": "OxSteed Credit",
+      "join": "OxSteedに参加",
+      "postJob": "仕事を投稿する",
+      "privacy": "プライバシーポリシー",
+      "resetPassword": "パスワードをリセット",
+      "settings": "アカウント設定",
+      "statements": "Creditの明細書",
+      "support": "サポートに連絡"
+    },
+    "metaDesc": "OxSteedに関するよくある質問への回答：アカウント、フード注文、仕事、Credit、サポートについて。",
+    "metaTitle": "よくある質問 | OxSteed",
+    "title": "よくある質問"
+  },
+  "writingAssistant": {
+    "open": "ライティング",
+    "title": "ライティングアシスタント",
+    "close": "ライティングアシスタントを閉じる",
+    "privacy": "スペル、文法、句読点、大文字・小文字を無料でチェックできます。テキストは、あなたが依頼したときにのみチェックされ、保存されることは決してなく、何かの学習に使われることもありません。有効にして始めましょう。",
+    "privacyShort": "テキストが保存されたり、学習に使われたりすることはありません。",
+    "enable": "ライティング支援を有効にする",
+    "turnOff": "オフにする",
+    "empty": "まず何か書いてから、ここでチェックしてください。",
+    "checking": "文章をチェックしています",
+    "working": "処理中です",
+    "noIssues": "問題は見つかりませんでした。すばらしい文章です。",
+    "apply": "修正",
+    "applyAll": "すべて修正",
+    "rewrite": "書き直す",
+    "clarity": "わかりやすくする",
+    "tone": "トーン",
+    "applyTone": "トーンを変更",
+    "translateTo": "翻訳先",
+    "translate": "翻訳",
+    "useThis": "これを使う",
+    "dismiss": "閉じる",
+    "error": "ライティング支援を完了できませんでした。もう一度お試しください。",
+    "styleGuide": "スタイルガイド",
+    "styleGuideHint": "1行に1用語：避ける単語 = 使う単語。すべてのチェックに適用されます。",
+    "styleGuidePlaceholder": "安い = 手頃な価格",
+    "saveGuide": "スタイルガイドを保存",
+    "styleGuidePro": "独自の推奨用語を使ったスタイルガイドは、Proプランとビジネスアカウントの機能です。基本チェックは引き続き無料です。",
+    "issues": {
+      "spelling": "スペル：{{original}} は {{suggestion}} が正しい表記です",
+      "grammar": "文法：{{original}} は {{suggestion}} が正しい表記です",
+      "punctuation": "句読点：{{original}} を修正してください",
+      "capitalization": "大文字・小文字：{{original}} は {{suggestion}} が正しい表記です",
+      "repeatedWord": "単語の重複：{{original}}",
+      "styleGuide": "スタイルガイド：{{original}} ではなく {{suggestion}} を使ってください"
+    },
+    "tones": {
+      "friendly": "フレンドリー",
+      "professional": "プロフェッショナル",
+      "concise": "簡潔",
+      "confident": "自信のある",
+      "warm": "温かみのある"
+    },
+    "locales": {
+      "en": "英語",
+      "es": "スペイン語",
+      "fr": "フランス語",
+      "ht": "ハイチ・クレオール語",
+      "ar": "アラビア語"
+    },
+    "surfaces": {
+      "messages": "メッセージ",
+      "listings": "リスティング",
+      "menus": "メニュー",
+      "support": "サポート",
+      "learn": "学習",
+      "profiles": "プロフィール",
+      "jobs": "ジョブ",
+      "other": "その他"
+    },
+    "actions": {
+      "check": "チェック",
+      "rewrite": "書き直し",
+      "tone": "トーン",
+      "clarity": "明瞭さ",
+      "translate": "翻訳"
+    }
   }
 }

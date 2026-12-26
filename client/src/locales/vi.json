@@ -4218,7 +4218,8 @@
       "saveFailed": "Không lưu được dụng cụ",
       "removed": "Đã gỡ dụng cụ",
       "removeConfirm": "Gỡ niêm yết dụng cụ này?",
-      "removeFailed": "Không gỡ được dụng cụ"
+      "removeFailed": "Không gỡ được dụng cụ",
+      "removeActiveBookings": "Tin đăng này đang có lượt đặt đang hoạt động và chưa thể xóa."
     },
     "invoices": {
       "title": "Hóa đơn",
@@ -4350,7 +4351,65 @@
     "assignedMaintenanceEmpty": "Hiện không có yêu cầu bảo trì nào được giao cho bạn.",
     "assignedMaintenanceDetails": "Xem chi tiết",
     "assignedMaintenanceContact": "Liên hệ",
-    "assignedMaintenanceScheduled": "Đã lên lịch"
+    "assignedMaintenanceScheduled": "Đã lên lịch",
+    "addInsuranceBtn": "Thêm bảo hiểm",
+    "addLicenseBtn": "Thêm giấy phép",
+    "addSkillBtn": "Thêm kỹ năng",
+    "addSkillHeader": "Thêm kỹ năng",
+    "galleryCount": "{{count}} trên {{max}} ảnh",
+    "galleryFull": "Thư viện của bạn đã đầy. Xóa một ảnh trước khi thêm ảnh khác.",
+    "identity": "Danh tính",
+    "identityLoading": "Đang kiểm tra trạng thái danh tính…",
+    "identityPendingHint": "Hoàn tất xác minh danh tính để mở khóa chào giá và chi trả.",
+    "identityVerified": "Đã xác minh danh tính",
+    "insuranceTitle": "Bảo hiểm",
+    "insuredLabel": "Có bảo hiểm (tự khai)",
+    "jobEarnings": {
+      "available": "Khả dụng",
+      "completedJobs": "Công việc đã hoàn thành",
+      "lifetime": "Tổng thu nhập",
+      "loadFailed": "Không thể tải thu nhập. Vui lòng thử lại.",
+      "loading": "Đang tải thu nhập…",
+      "noJobs": "Chưa có công việc nào hoàn thành. Thu nhập từ công việc của bạn sẽ hiển thị ở đây khi các công việc được hoàn thành.",
+      "paidOut": "Đã chi trả",
+      "payouts": "Chi trả",
+      "pendingPayout": "Chi trả đang chờ",
+      "recentJobs": "Công việc gần đây",
+      "retry": "Thử lại",
+      "statusEarned": "Đã kiếm được",
+      "statusNotReady": "Chưa sẵn sàng",
+      "statusPaid": "Đã thanh toán",
+      "statusPending": "Đang chờ",
+      "statusProcessing": "Đang xử lý",
+      "thisMonth": "Tháng này",
+      "thisWeek": "Tuần này",
+      "title": "Thu nhập từ công việc",
+      "weeklyTrend": "Thu nhập hàng tuần"
+    },
+    "licenseExpires": "Ngày hết hạn",
+    "licenseIssuer": "Cơ quan cấp",
+    "licenseName": "Tên giấy phép",
+    "licenseNumber": "Số giấy phép",
+    "licensedLabel": "Có giấy phép (tự khai)",
+    "licensesTitle": "Giấy phép",
+    "listingRequiresIdentity": "Xác minh danh tính của bạn trước khi đăng tin.",
+    "noInsurance": "Chưa thêm bảo hiểm nào.",
+    "noLicenses": "Chưa thêm giấy phép nào.",
+    "noSkills": "Chưa có kỹ năng nào. Thêm các kỹ năng bạn cung cấp.",
+    "removePhoto": "Xóa ảnh",
+    "skillAddFailed": "Không thể thêm kỹ năng.",
+    "skillAdded": "Đã thêm kỹ năng.",
+    "skillCategory": "Danh mục",
+    "skillCategoryPlaceholder": "Chọn một danh mục",
+    "skillName": "Kỹ năng",
+    "skillNamePlaceholder": "ví dụ: Sửa tường thạch cao",
+    "skillYears": "Số năm kinh nghiệm",
+    "skillYearsUnit": "năm",
+    "statusCheckFailed": "Không thể kiểm tra trạng thái này. Không có gì bị thay đổi.",
+    "statusUnknown": "Không rõ trạng thái",
+    "verifyIdentity": "Xác minh danh tính",
+    "workPhoto": "Ảnh công việc",
+    "workspaceLabel": "Không gian làm việc của người trợ giúp · Do OxSteed cung cấp"
   },
   "postJob": {
     "title": "Đăng việc",
@@ -43058,7 +43117,8 @@
       "api-keys": "Khóa API",
       "tabs": "Tab",
       "title": "Tab Thiết yếu",
-      "hint": "Bỏ chọn các tab bạn không cần. Chúng sẽ bị ẩn khỏi thanh bên của bạn."
+      "hint": "Bỏ chọn các tab bạn không cần. Chúng sẽ bị ẩn khỏi thanh bên của bạn.",
+      "metric-alerts": "Cảnh báo chỉ số"
     },
     "profile": {
       "title": "Hồ sơ",
@@ -43084,7 +43144,8 @@
       "notify_new_admins": "Đăng ký quản trị mới",
       "notify_disputes": "Tranh chấp",
       "email_notifications": "Thông báo email",
-      "sms_notifications": "Thông báo SMS"
+      "sms_notifications": "Thông báo SMS",
+      "notify_metric_alerts": "Cảnh báo ngưỡng chỉ số"
     },
     "apiKeys": {
       "title": "Khóa API",
@@ -43096,6 +43157,73 @@
       "created": "Đã tạo",
       "lastUsed": "Dùng lần cuối",
       "confirmRevoke": "Thu hồi khóa API này?"
+    },
+    "allowlist": {
+      "title": "Danh sách cho phép phiên"
+    },
+    "metricAlerts": {
+      "title": "Cảnh báo ngưỡng chỉ số",
+      "hint": "Các quy tắc được đánh giá mỗi phút dựa trên danh mục chỉ số được quản lý. Một cảnh báo kích hoạt tối đa một lần trong mỗi khoảng chờ, và chỉ trên các kênh bạn đã bật.",
+      "empty": "Chưa có quy tắc cảnh báo nào. Hãy tạo một quy tắc để theo dõi một chỉ số.",
+      "newRule": "Quy tắc cảnh báo mới",
+      "editRule": "Sửa quy tắc cảnh báo",
+      "metric": "Chỉ số",
+      "operator": "Điều kiện",
+      "threshold": "Ngưỡng",
+      "period": "Khoảng thời gian",
+      "days": "Số ngày xem lại",
+      "cooldownMinutes": "Khoảng chờ (phút)",
+      "cooldownHint": "Sau khi kích hoạt, quy tắc sẽ không kích hoạt lại trong số phút này.",
+      "channels": "Kênh gửi",
+      "channelInApp": "Trong ứng dụng",
+      "channelEmail": "Email",
+      "channelSms": "SMS",
+      "active": "Quy tắc đang hoạt động",
+      "edit": "Sửa",
+      "cancel": "Hủy",
+      "confirmDelete": "Xóa quy tắc cảnh báo này?",
+      "saveFailed": "Không thể lưu quy tắc cảnh báo.",
+      "lastFired": "Lần kích hoạt gần nhất",
+      "never": "Chưa bao giờ",
+      "currentValue": "Giá trị hiện tại",
+      "paused": "Đã tạm dừng",
+      "noValue": "n/a",
+      "thresholdHint": {
+        "cents": "Nhập ngưỡng theo cent (ví dụ: 500000 = $5,000.00).",
+        "pct": "Nhập ngưỡng theo điểm phần trăm (ví dụ: 5 = 5%).",
+        "count": "Nhập ngưỡng dưới dạng số nguyên.",
+        "index": "Nhập ngưỡng dưới dạng giá trị chỉ số (ví dụ: 50)."
+      },
+      "operators": {
+        "gt": "lớn hơn (>)",
+        "lt": "nhỏ hơn (<)",
+        "eq": "bằng (==)"
+      },
+      "periods": {
+        "1d": "24 giờ qua",
+        "7d": "7 ngày qua",
+        "30d": "30 ngày qua",
+        "90d": "90 ngày qua",
+        "1y": "12 tháng qua"
+      },
+      "metrics": {
+        "dispute_rate_pct": "Tỷ lệ công việc bị tranh chấp",
+        "job_completion_rate_pct": "Tỷ lệ hoàn thành công việc",
+        "refund_rate_pct": "Tỷ lệ thanh toán được hoàn tiền",
+        "payout_failure_count": "Số lần chi trả thất bại trên ứng dụng chính",
+        "investor_gmv_cents": "Giá trị công việc đã ghi nhận",
+        "consulting_cancel_rate_pct": "Tỷ lệ hủy tư vấn",
+        "sla_first_response_compliance_pct": "Tuân thủ SLA phản hồi đầu tiên",
+        "open_disputes": "Tranh chấp đang mở",
+        "platform_revenue_cents": "Doanh thu nền tảng",
+        "investor_take_rate_pct": "Tỷ lệ hoa hồng của nhà đầu tư",
+        "cancel_rate_pct": "Tỷ lệ hủy",
+        "support_nps_index": "NPS hỗ trợ",
+        "consulting_avg_nps": "NPS trung bình của tư vấn",
+        "mrr_cents": "Doanh thu định kỳ hàng tháng",
+        "escrow_held_cents": "Tiền ký quỹ đang giữ",
+        "promo_discount_cents": "Giảm giá khuyến mãi"
+      }
     }
   },
   "adminFoodOrderDetail": {
@@ -53816,5 +53944,191 @@
     "history": "Lịch sử",
     "hideHistory": "Ẩn lịch sử",
     "noHistory": "Chưa ghi nhận thay đổi chủ sở hữu nào."
+  },
+  "faqs": {
+    "contactSupport": "Liên hệ hỗ trợ",
+    "groups": {
+      "credit": {
+        "items": {
+          "cashback": {
+            "a": "Bạn nhận lại 5% dưới dạng Bonus Credit cho các công việc đã hoàn thành, đơn hàng món ăn và bán lẻ thanh toán qua OxSteed, tối đa một phần ba hoa hồng OxSteed thu được. Bonus Credit chỉ dùng được trong OxSteed, được áp dụng đầu tiên khi thanh toán, và hết hạn sau 12 tháng không có hoạt động.",
+            "q": "Hoàn tiền OxSteed hoạt động như thế nào?"
+          },
+          "creditBalance": {
+            "a": "Trang Credit hiển thị số dư của bạn, và sao kê hiển thị mọi giao dịch Credit. Cả hai đều yêu cầu bạn đăng nhập.",
+            "q": "Tôi xem số dư Credit và sao kê ở đâu?"
+          },
+          "stations": {
+            "a": "Station là một đại lý địa phương nơi bạn có thể nạp tiền mặt vào OxSteed Credit theo tỷ lệ ngang giá, 100 tiền mặt đổi 100 Credit, hoặc rút tiền mặt trong khoảng đã niêm yết. Đại lý đọc cho bạn một mã, bạn xác nhận bằng mã PIN trên trang web, và bạn giữ lại biên lai. Tuyệt đối không chia sẻ mã PIN với đại lý.",
+            "q": "OxSteed Station là gì?"
+          },
+          "whatIsCredit": {
+            "a": "OxSteed Credit là số dư bạn giữ trên OxSteed để thanh toán và nhận thanh toán tại đây. Bạn có thể xem trên trang Credit của mình sau khi đăng nhập.",
+            "q": "OxSteed Credit là gì?"
+          }
+        },
+        "title": "OxSteed Credit"
+      },
+      "food": {
+        "items": {
+          "howToOrder": {
+            "a": "Duyệt danh mục món ăn, mở một nhà hàng, thêm món vào giỏ hàng và thanh toán. Trang thanh toán chỉ hiển thị các phương thức thanh toán mà nhà hàng đó hỗ trợ.",
+            "q": "Làm thế nào để đặt món ăn?"
+          },
+          "paymentMethods": {
+            "a": "Điều này tùy thuộc vào nhà hàng. Khi thanh toán, bạn sẽ chỉ thấy các phương thức mà nhà hàng đó đã thiết lập và bạn có thể dùng cho đơn hàng đó.",
+            "q": "Tôi có thể dùng những phương thức thanh toán nào?"
+          },
+          "pickupOrDelivery": {
+            "a": "Điều này tùy thuộc vào nhà hàng. Trang của mỗi nhà hàng cho biết nhà hàng có cung cấp mang về, giao hàng hay ăn tại chỗ hay không, và có đang nhận đơn hay không.",
+            "q": "Tôi có thể đến lấy hoặc giao hàng tận nơi không?"
+          },
+          "trackOrder": {
+            "a": "Xác nhận đơn hàng của bạn có kèm một liên kết theo dõi. Mở liên kết bất cứ lúc nào để xem trạng thái đơn hàng; bạn không cần đăng nhập để xem.",
+            "q": "Làm thế nào để theo dõi đơn đặt món của tôi?"
+          }
+        },
+        "title": "Món ăn & đặt hàng"
+      },
+      "jobs": {
+        "items": {
+          "findWork": {
+            "a": "Duyệt các công việc đang mở và ứng tuyển những công việc phù hợp với kỹ năng của bạn, hoặc duyệt cơ hội nghề nghiệp tại các doanh nghiệp địa phương. Công việc bạn hoàn thành sẽ tạo nên hồ sơ đã xác minh mà nhà tuyển dụng xem xét.",
+            "q": "Làm thế nào để tìm việc trên OxSteed?"
+          },
+          "hireHelper": {
+            "a": "Đăng công việc với thông tin rõ ràng, xem các chào giá từ người trợ giúp địa phương và chọn một người. Bạn có thể nhắn tin cho người trợ giúp trước khi công việc bắt đầu.",
+            "q": "Làm thế nào để thuê người trợ giúp?"
+          },
+          "postJob": {
+            "a": "Chọn Đăng công việc và mô tả công việc, địa điểm và ngân sách của bạn. Bạn cần đăng nhập trước. Sau đó người trợ giúp có thể chào giá, và bạn chọn người mình muốn.",
+            "q": "Làm thế nào để đăng công việc?"
+          }
+        },
+        "title": "Công việc & tuyển dụng"
+      },
+      "start": {
+        "items": {
+          "cantSignIn": {
+            "a": "Kiểm tra xem bạn có đang dùng đúng email đã đăng ký hay không, sau đó dùng liên kết quên mật khẩu trên trang đăng nhập để đặt lại mật khẩu. Nếu vẫn không được, hãy liên hệ bộ phận hỗ trợ.",
+            "q": "Tôi không thể đăng nhập. Tôi phải làm gì?"
+          },
+          "createAccount": {
+            "a": "Chọn Tham gia và đăng ký bằng địa chỉ email của bạn. Khi tài khoản đã sẵn sàng, bạn có thể đăng công việc, đặt món ăn và ứng tuyển việc làm từ cùng một nơi.",
+            "q": "Làm thế nào để tạo tài khoản?"
+          },
+          "whatIs": {
+            "a": "OxSteed là một thị trường dịch vụ dành cho cộng đồng: khách hàng tìm người trợ giúp và doanh nghiệp địa phương, đặt món ăn từ các nhà hàng gần đó, và thuê người cho các công việc và nghề nghiệp. Mọi thứ đều hoạt động trong một tài khoản duy nhất.",
+            "q": "OxSteed là gì?"
+          }
+        },
+        "title": "Bắt đầu"
+      },
+      "support": {
+        "items": {
+          "accountSettings": {
+            "a": "Mở Cài đặt từ tài khoản của bạn. Tại đó bạn có thể đổi mật khẩu, bật xác thực hai yếu tố và khóa truy cập (passkey), xem lại các phiên đăng nhập và quản lý thông báo.",
+            "q": "Làm thế nào để thay đổi cài đặt tài khoản?"
+          },
+          "getHelp": {
+            "a": "Dùng chức năng chuyển hỗ trợ lên cấp cao hơn để liên hệ đội ngũ kèm thông tin chi tiết, hoặc gửi email đến support@oxsteed.com. Kèm theo số đơn hàng hoặc số công việc nếu bạn có.",
+            "q": "Làm thế nào để nhận trợ giúp hoặc báo cáo sự cố?"
+          },
+          "privacy": {
+            "a": "Đọc chính sách quyền riêng tư để biết đầy đủ những gì được thu thập, lý do, và các quyền kiểm soát bạn có, bao gồm tùy chọn Không bán hoặc chia sẻ.",
+            "q": "Thông tin của tôi được xử lý như thế nào?"
+          }
+        },
+        "title": "An toàn & hỗ trợ"
+      }
+    },
+    "howItWorks": "Cách hoạt động",
+    "kicker": "Trợ giúp",
+    "lead": "Giải đáp nhanh về cách OxSteed hoạt động. Nếu câu hỏi của bạn không có ở đây, bộ phận hỗ trợ chỉ cách bạn một bước.",
+    "links": {
+      "about": "Giới thiệu về OxSteed",
+      "browseFood": "Duyệt món ăn",
+      "browseJobs": "Duyệt công việc",
+      "cashbackStations": "Hoàn tiền và station",
+      "credit": "OxSteed Credit",
+      "join": "Tham gia OxSteed",
+      "postJob": "Đăng công việc",
+      "privacy": "Chính sách quyền riêng tư",
+      "resetPassword": "Đặt lại mật khẩu",
+      "settings": "Cài đặt tài khoản",
+      "statements": "Sao kê Credit",
+      "support": "Liên hệ hỗ trợ"
+    },
+    "metaDesc": "Giải đáp các câu hỏi thường gặp về OxSteed: tài khoản, đơn đặt món ăn, công việc, Credit và hỗ trợ.",
+    "metaTitle": "Câu hỏi thường gặp | OxSteed",
+    "title": "Câu hỏi thường gặp"
+  },
+  "writingAssistant": {
+    "open": "Viết lách",
+    "title": "Trợ lý viết lách",
+    "close": "Đóng trợ lý viết lách",
+    "privacy": "Kiểm tra chính tả, ngữ pháp, dấu câu và viết hoa miễn phí. Văn bản của bạn chỉ được kiểm tra khi bạn yêu cầu, không bao giờ được lưu trữ và không bao giờ được dùng để huấn luyện bất kỳ thứ gì. Bật lên để bắt đầu.",
+    "privacyShort": "Văn bản không bao giờ được lưu trữ hoặc dùng để huấn luyện.",
+    "enable": "Bật hỗ trợ viết",
+    "turnOff": "Tắt",
+    "empty": "Hãy viết nội dung trước, rồi kiểm tra tại đây.",
+    "checking": "Đang kiểm tra bài viết của bạn",
+    "working": "Đang xử lý",
+    "noIssues": "Không tìm thấy vấn đề nào. Bài viết rất tốt.",
+    "apply": "Sửa",
+    "applyAll": "Sửa tất cả",
+    "rewrite": "Viết lại",
+    "clarity": "Làm rõ ràng hơn",
+    "tone": "Giọng điệu",
+    "applyTone": "Đổi giọng điệu",
+    "translateTo": "Dịch sang",
+    "translate": "Dịch",
+    "useThis": "Dùng bản này",
+    "dismiss": "Bỏ qua",
+    "error": "Hỗ trợ viết không thể hoàn tất. Vui lòng thử lại.",
+    "styleGuide": "Hướng dẫn phong cách",
+    "styleGuideHint": "Mỗi dòng một thuật ngữ: từ cần tránh = từ nên dùng. Áp dụng cho mọi lần kiểm tra.",
+    "styleGuidePlaceholder": "rẻ = phải chăng",
+    "saveGuide": "Lưu hướng dẫn phong cách",
+    "styleGuidePro": "Hướng dẫn phong cách với các thuật ngữ ưa thích của riêng bạn thuộc về tài khoản Pro và doanh nghiệp. Kiểm tra cơ bản vẫn miễn phí.",
+    "issues": {
+      "spelling": "Chính tả: {{original}} nên là {{suggestion}}",
+      "grammar": "Ngữ pháp: {{original}} nên là {{suggestion}}",
+      "punctuation": "Dấu câu: sửa {{original}}",
+      "capitalization": "Viết hoa: {{original}} nên là {{suggestion}}",
+      "repeatedWord": "Từ lặp lại: {{original}}",
+      "styleGuide": "Hướng dẫn phong cách: dùng {{suggestion}} thay cho {{original}}"
+    },
+    "tones": {
+      "friendly": "Thân thiện",
+      "professional": "Chuyên nghiệp",
+      "concise": "Ngắn gọn",
+      "confident": "Tự tin",
+      "warm": "Ấm áp"
+    },
+    "locales": {
+      "en": "Tiếng Anh",
+      "es": "Tiếng Tây Ban Nha",
+      "fr": "Tiếng Pháp",
+      "ht": "Tiếng Creole Haiti",
+      "ar": "Tiếng Ả Rập"
+    },
+    "surfaces": {
+      "messages": "Tin nhắn",
+      "listings": "Tin đăng",
+      "menus": "Thực đơn",
+      "support": "Hỗ trợ",
+      "learn": "Học tập",
+      "profiles": "Hồ sơ",
+      "jobs": "Công việc",
+      "other": "Khác"
+    },
+    "actions": {
+      "check": "Kiểm tra",
+      "rewrite": "Viết lại",
+      "tone": "Giọng điệu",
+      "clarity": "Độ rõ ràng",
+      "translate": "Bản dịch"
+    }
   }
 }

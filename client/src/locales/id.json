@@ -4218,7 +4218,8 @@
       "saveFailed": "Gagal menyimpan perkakas",
       "removed": "Perkakas Dihapus",
       "removeConfirm": "Hapus daftar perkakas ini?",
-      "removeFailed": "Gagal menghapus perkakas"
+      "removeFailed": "Gagal menghapus perkakas",
+      "removeActiveBookings": "Listing ini memiliki pemesanan aktif dan belum dapat dihapus."
     },
     "invoices": {
       "title": "Faktur",
@@ -4350,7 +4351,65 @@
     "assignedMaintenanceEmpty": "Tidak ada permintaan pemeliharaan yang ditugaskan kepada Anda saat ini.",
     "assignedMaintenanceDetails": "Tampilkan detail",
     "assignedMaintenanceContact": "Kontak",
-    "assignedMaintenanceScheduled": "Terjadwal"
+    "assignedMaintenanceScheduled": "Terjadwal",
+    "jobEarnings": {
+      "title": "Penghasilan pekerjaan",
+      "lifetime": "Penghasilan seumur hidup",
+      "thisWeek": "Minggu ini",
+      "thisMonth": "Bulan ini",
+      "completedJobs": "Pekerjaan selesai",
+      "available": "Tersedia",
+      "pendingPayout": "Pembayaran tertunda",
+      "paidOut": "Sudah dibayarkan",
+      "payouts": "Pembayaran",
+      "recentJobs": "Pekerjaan terbaru",
+      "weeklyTrend": "Penghasilan mingguan",
+      "loading": "Memuat penghasilan…",
+      "loadFailed": "Tidak dapat memuat penghasilan. Silakan coba lagi.",
+      "retry": "Coba lagi",
+      "noJobs": "Belum ada pekerjaan yang selesai. Penghasilan pekerjaan Anda akan muncul di sini setelah pekerjaan selesai.",
+      "statusEarned": "Diperoleh",
+      "statusNotReady": "Belum siap",
+      "statusPending": "Tertunda",
+      "statusProcessing": "Diproses",
+      "statusPaid": "Dibayar"
+    },
+    "workspaceLabel": "Ruang kerja Helper · Didukung oleh OxSteed",
+    "statusUnknown": "Status tidak diketahui",
+    "statusCheckFailed": "Tidak dapat memeriksa status ini. Tidak ada yang diubah.",
+    "removePhoto": "Hapus foto",
+    "workPhoto": "Foto pekerjaan",
+    "galleryCount": "{{count}} dari {{max}} foto",
+    "galleryFull": "Galeri Anda penuh. Hapus foto sebelum menambahkan foto lain.",
+    "identity": "Identitas",
+    "identityVerified": "Identitas terverifikasi",
+    "identityPendingHint": "Selesaikan verifikasi identitas untuk membuka tawaran dan pembayaran.",
+    "verifyIdentity": "Verifikasi identitas",
+    "identityLoading": "Memeriksa status identitas…",
+    "skillAdded": "Keahlian ditambahkan.",
+    "skillAddFailed": "Tidak dapat menambahkan keahlian.",
+    "addSkillHeader": "Tambah keahlian",
+    "skillCategory": "Kategori",
+    "skillCategoryPlaceholder": "Pilih kategori",
+    "skillName": "Keahlian",
+    "skillNamePlaceholder": "mis. Perbaikan drywall",
+    "skillYears": "Tahun pengalaman",
+    "skillYearsUnit": "thn",
+    "addSkillBtn": "Tambah keahlian",
+    "noSkills": "Belum ada keahlian. Tambahkan keahlian yang Anda tawarkan.",
+    "licensedLabel": "Berlisensi (dilaporkan sendiri)",
+    "insuredLabel": "Berasuransi (dilaporkan sendiri)",
+    "licensesTitle": "Lisensi",
+    "insuranceTitle": "Asuransi",
+    "licenseName": "Nama lisensi",
+    "licenseNumber": "Nomor lisensi",
+    "licenseIssuer": "Otoritas penerbit",
+    "licenseExpires": "Kedaluwarsa",
+    "addLicenseBtn": "Tambah lisensi",
+    "addInsuranceBtn": "Tambah asuransi",
+    "noLicenses": "Belum ada lisensi yang ditambahkan.",
+    "noInsurance": "Belum ada asuransi yang ditambahkan.",
+    "listingRequiresIdentity": "Verifikasi identitas Anda sebelum menerbitkan listing Anda."
   },
   "postJob": {
     "title": "Pasang Pekerjaan",
@@ -43078,7 +43137,8 @@
       "api-keys": "Kunci API",
       "tabs": "Tab",
       "title": "Tab Esensial",
-      "hint": "Hapus centang tab yang tidak Anda butuhkan. Tab tersebut akan disembunyikan dari bilah sisi Anda."
+      "hint": "Hapus centang tab yang tidak Anda butuhkan. Tab tersebut akan disembunyikan dari bilah sisi Anda.",
+      "metric-alerts": "Peringatan metrik"
     },
     "profile": {
       "title": "Profil",
@@ -43104,7 +43164,8 @@
       "notify_new_admins": "Pendaftaran admin baru",
       "notify_disputes": "Sengketa",
       "email_notifications": "Notifikasi email",
-      "sms_notifications": "Notifikasi SMS"
+      "sms_notifications": "Notifikasi SMS",
+      "notify_metric_alerts": "Peringatan ambang batas metrik"
     },
     "apiKeys": {
       "title": "Kunci API",
@@ -43116,6 +43177,73 @@
       "created": "Dibuat",
       "lastUsed": "Terakhir digunakan",
       "confirmRevoke": "Cabut kunci API ini?"
+    },
+    "allowlist": {
+      "title": "Daftar izin sesi"
+    },
+    "metricAlerts": {
+      "active": "Aturan aktif",
+      "cancel": "Batal",
+      "channelEmail": "Email",
+      "channelInApp": "Dalam aplikasi",
+      "channelSms": "SMS",
+      "channels": "Saluran pengiriman",
+      "confirmDelete": "Hapus aturan peringatan ini?",
+      "cooldownHint": "Setelah dipicu, aturan tidak akan dipicu lagi selama jumlah menit ini.",
+      "cooldownMinutes": "Masa jeda (menit)",
+      "currentValue": "Nilai saat ini",
+      "days": "Hari tinjauan",
+      "edit": "Ubah",
+      "editRule": "Ubah aturan peringatan",
+      "empty": "Belum ada aturan peringatan. Buat satu untuk memantau metrik.",
+      "hint": "Aturan dievaluasi setiap menit terhadap registri metrik yang diatur. Peringatan dipicu paling banyak sekali per masa jeda, dan hanya pada saluran yang Anda aktifkan.",
+      "lastFired": "Terakhir dipicu",
+      "metric": "Metrik",
+      "metrics": {
+        "cancel_rate_pct": "Tingkat pembatalan",
+        "consulting_avg_nps": "Rata-rata NPS konsultasi",
+        "consulting_cancel_rate_pct": "Tingkat pembatalan konsultasi",
+        "dispute_rate_pct": "Tingkat pekerjaan yang disengketakan",
+        "escrow_held_cents": "Escrow ditahan",
+        "investor_gmv_cents": "Nilai pekerjaan tercatat",
+        "investor_take_rate_pct": "Tingkat potongan investor",
+        "job_completion_rate_pct": "Tingkat penyelesaian pekerjaan",
+        "mrr_cents": "Pendapatan berulang bulanan",
+        "open_disputes": "Sengketa terbuka",
+        "payout_failure_count": "Kegagalan pembayaran aplikasi utama",
+        "platform_revenue_cents": "Pendapatan platform",
+        "promo_discount_cents": "Diskon promo",
+        "refund_rate_pct": "Tingkat pembayaran yang dikembalikan",
+        "sla_first_response_compliance_pct": "Kepatuhan SLA respons pertama",
+        "support_nps_index": "NPS dukungan"
+      },
+      "never": "Tidak pernah",
+      "newRule": "Aturan peringatan baru",
+      "noValue": "n/a",
+      "operator": "Kondisi",
+      "operators": {
+        "eq": "sama dengan (==)",
+        "gt": "di atas (>)",
+        "lt": "di bawah (<)"
+      },
+      "paused": "Dijeda",
+      "period": "Periode",
+      "periods": {
+        "1d": "24 jam terakhir",
+        "1y": "12 bulan terakhir",
+        "30d": "30 hari terakhir",
+        "7d": "7 hari terakhir",
+        "90d": "90 hari terakhir"
+      },
+      "saveFailed": "Tidak dapat menyimpan aturan peringatan.",
+      "threshold": "Ambang batas",
+      "thresholdHint": {
+        "cents": "Masukkan ambang batas dalam sen (mis. 500000 = $5,000.00).",
+        "count": "Masukkan ambang batas sebagai bilangan bulat.",
+        "index": "Masukkan ambang batas sebagai nilai indeks (mis. 50).",
+        "pct": "Masukkan ambang batas dalam poin persentase (mis. 5 = 5%)."
+      },
+      "title": "Peringatan Ambang Batas Metrik"
     }
   },
   "adminFoodOrderDetail": {
@@ -53845,5 +53973,191 @@
     "history": "Riwayat",
     "hideHistory": "Sembunyikan riwayat",
     "noHistory": "Belum ada perubahan pemilik yang tercatat."
+  },
+  "faqs": {
+    "kicker": "Bantuan",
+    "metaTitle": "FAQ | OxSteed",
+    "metaDesc": "Jawaban atas pertanyaan umum tentang OxSteed: akun, pesanan makanan, pekerjaan, Credit, dan dukungan.",
+    "title": "Pertanyaan yang Sering Diajukan",
+    "lead": "Jawaban cepat tentang cara kerja OxSteed. Jika pertanyaan Anda tidak ada di sini, dukungan hanya selangkah lagi.",
+    "groups": {
+      "start": {
+        "title": "Memulai",
+        "items": {
+          "whatIs": {
+            "q": "Apa itu OxSteed?",
+            "a": "OxSteed adalah marketplace layanan untuk tetangga: pelanggan menemukan helper dan bisnis lokal, memesan makanan dari restoran terdekat, serta mempekerjakan untuk pekerjaan dan karier. Semuanya berjalan dalam satu akun."
+          },
+          "createAccount": {
+            "q": "Bagaimana cara membuat akun?",
+            "a": "Pilih Gabung dan daftar dengan alamat email Anda. Setelah akun Anda siap, Anda dapat memasang pekerjaan, memesan makanan, dan melamar pekerjaan dari tempat yang sama."
+          },
+          "cantSignIn": {
+            "q": "Saya tidak bisa masuk. Apa yang harus saya lakukan?",
+            "a": "Periksa bahwa Anda menggunakan email yang Anda gunakan saat mendaftar, lalu gunakan tautan lupa kata sandi di halaman masuk untuk mengatur ulang kata sandi Anda. Jika itu tidak berhasil, hubungi dukungan."
+          }
+        }
+      },
+      "food": {
+        "title": "Makanan & pemesanan",
+        "items": {
+          "howToOrder": {
+            "q": "Bagaimana cara memesan makanan?",
+            "a": "Jelajahi direktori makanan, buka restoran, tambahkan hidangan ke keranjang Anda, dan selesaikan pembayaran. Checkout hanya menampilkan metode pembayaran yang didukung restoran tersebut."
+          },
+          "trackOrder": {
+            "q": "Bagaimana cara melacak pesanan makanan saya?",
+            "a": "Konfirmasi pesanan Anda menyertakan tautan pelacakan. Buka kapan saja untuk melihat status pesanan; Anda tidak perlu masuk untuk melihatnya."
+          },
+          "paymentMethods": {
+            "q": "Metode pembayaran apa saja yang dapat saya gunakan?",
+            "a": "Tergantung pada restorannya. Saat checkout, Anda hanya akan melihat metode yang telah disiapkan restoran tersebut dan yang dapat Anda gunakan untuk pesanan itu."
+          },
+          "pickupOrDelivery": {
+            "q": "Bisakah saya ambil sendiri atau diantar?",
+            "a": "Tergantung pada restorannya. Setiap halaman restoran menunjukkan apakah restoran menawarkan ambil sendiri, pengantaran, atau makan di tempat, dan apakah restoran sedang menerima pesanan saat ini."
+          }
+        }
+      },
+      "jobs": {
+        "title": "Pekerjaan & perekrutan",
+        "items": {
+          "postJob": {
+            "q": "Bagaimana cara memasang pekerjaan?",
+            "a": "Pilih Pasang pekerjaan dan jelaskan pekerjaan, lokasi, dan anggaran Anda. Anda harus masuk terlebih dahulu. Helper kemudian dapat mengajukan tawaran, dan Anda memilih yang Anda inginkan."
+          },
+          "findWork": {
+            "q": "Bagaimana cara menemukan pekerjaan di OxSteed?",
+            "a": "Jelajahi pekerjaan yang terbuka dan lamar yang sesuai dengan keahlian Anda, atau jelajahi karier di bisnis lokal. Pekerjaan yang Anda selesaikan membangun riwayat terverifikasi yang dilihat oleh pemberi kerja."
+          },
+          "hireHelper": {
+            "q": "Bagaimana cara mempekerjakan helper?",
+            "a": "Pasang pekerjaan dengan detail yang jelas, tinjau tawaran dari helper lokal, dan pilih salah satu. Anda dapat mengirim pesan kepada helper sebelum pekerjaan dimulai."
+          }
+        }
+      },
+      "credit": {
+        "title": "OxSteed Credit",
+        "items": {
+          "whatIsCredit": {
+            "q": "Apa itu OxSteed Credit?",
+            "a": "OxSteed Credit adalah saldo yang Anda miliki di OxSteed untuk membayar dan menerima pembayaran di sini. Anda dapat melihatnya di halaman Credit Anda setelah masuk."
+          },
+          "creditBalance": {
+            "q": "Di mana saya dapat melihat saldo dan pernyataan Credit saya?",
+            "a": "Halaman Credit Anda menampilkan saldo Anda, dan pernyataan Anda menampilkan setiap pergerakan Credit. Keduanya mengharuskan Anda masuk."
+          },
+          "cashback": {
+            "q": "Bagaimana cara kerja cashback OxSteed?",
+            "a": "Anda mendapatkan kembali 5% dalam Bonus Credit untuk pekerjaan yang selesai, pesanan makanan dan ritel yang dibayar melalui OxSteed, hingga sepertiga dari komisi yang diperoleh OxSteed. Bonus Credit hanya dapat dibelanjakan di dalam OxSteed, diterapkan pertama kali saat checkout, dan kedaluwarsa setelah 12 bulan tanpa aktivitas."
+          },
+          "stations": {
+            "q": "Apa itu OxSteed Station?",
+            "a": "Station adalah agen lokal tempat Anda dapat memasukkan uang tunai ke OxSteed Credit dengan nilai setara, 100 tunai untuk 100 Credit, atau mencairkan dalam kisaran yang tertera. Agen akan membacakan kode untuk Anda, Anda mengonfirmasi dengan PIN Anda di halaman web, dan Anda menyimpan tanda terima Anda. Jangan pernah membagikan PIN Anda kepada agen."
+          }
+        }
+      },
+      "support": {
+        "title": "Keamanan & dukungan",
+        "items": {
+          "getHelp": {
+            "q": "Bagaimana cara mendapatkan bantuan atau melaporkan masalah?",
+            "a": "Gunakan eskalasi dukungan untuk menghubungi tim dengan detailnya, atau kirim email ke support@oxsteed.com. Sertakan nomor pesanan atau pekerjaan jika Anda memilikinya."
+          },
+          "accountSettings": {
+            "q": "Bagaimana cara mengubah pengaturan akun saya?",
+            "a": "Buka Pengaturan dari akun Anda. Di sana Anda dapat mengubah kata sandi, mengaktifkan autentikasi dua faktor dan kunci sandi, meninjau sesi, dan mengelola notifikasi."
+          },
+          "privacy": {
+            "q": "Bagaimana informasi saya ditangani?",
+            "a": "Baca kebijakan privasi untuk gambaran lengkap tentang apa saja yang dikumpulkan, alasannya, dan kontrol yang Anda miliki, termasuk Jangan jual atau bagikan."
+          }
+        }
+      }
+    },
+    "links": {
+      "about": "Tentang OxSteed",
+      "join": "Bergabung dengan OxSteed",
+      "resetPassword": "Atur ulang kata sandi",
+      "browseFood": "Jelajahi makanan",
+      "postJob": "Pasang pekerjaan",
+      "browseJobs": "Jelajahi pekerjaan",
+      "credit": "OxSteed Credit",
+      "statements": "Pernyataan Credit",
+      "cashbackStations": "Cashback dan station",
+      "support": "Hubungi dukungan",
+      "settings": "Pengaturan akun",
+      "privacy": "Kebijakan Privasi"
+    },
+    "contactSupport": "Hubungi dukungan",
+    "howItWorks": "Cara kerjanya"
+  },
+  "writingAssistant": {
+    "actions": {
+      "check": "Periksa",
+      "clarity": "Kejelasan",
+      "rewrite": "Tulis ulang",
+      "tone": "Nada",
+      "translate": "Terjemahan"
+    },
+    "apply": "Perbaiki",
+    "applyAll": "Perbaiki semua",
+    "applyTone": "Ubah nada",
+    "checking": "Memeriksa tulisan Anda",
+    "clarity": "Buat lebih jelas",
+    "close": "Tutup asisten menulis",
+    "dismiss": "Abaikan",
+    "empty": "Tulis sesuatu terlebih dahulu, lalu periksa di sini.",
+    "enable": "Aktifkan bantuan menulis",
+    "error": "Bantuan menulis tidak dapat diselesaikan. Silakan coba lagi.",
+    "issues": {
+      "capitalization": "Huruf kapital: {{original}} seharusnya {{suggestion}}",
+      "grammar": "Tata bahasa: {{original}} seharusnya {{suggestion}}",
+      "punctuation": "Tanda baca: perbaiki {{original}}",
+      "repeatedWord": "Kata berulang: {{original}}",
+      "spelling": "Ejaan: {{original}} seharusnya {{suggestion}}",
+      "styleGuide": "Panduan gaya: gunakan {{suggestion}} sebagai pengganti {{original}}"
+    },
+    "locales": {
+      "ar": "Arab",
+      "en": "Inggris",
+      "es": "Spanyol",
+      "fr": "Prancis",
+      "ht": "Kreol Haiti"
+    },
+    "noIssues": "Tidak ada masalah ditemukan. Tulisan yang bagus.",
+    "open": "Menulis",
+    "privacy": "Periksa ejaan, tata bahasa, tanda baca, dan huruf kapital secara gratis. Teks Anda hanya diperiksa saat Anda memintanya, tidak pernah disimpan, dan tidak pernah digunakan untuk melatih apa pun. Aktifkan untuk memulai.",
+    "privacyShort": "Teks tidak pernah disimpan atau digunakan untuk pelatihan.",
+    "rewrite": "Tulis ulang",
+    "saveGuide": "Simpan panduan gaya",
+    "styleGuide": "Panduan gaya",
+    "styleGuideHint": "Satu istilah per baris: kata yang dihindari = kata yang digunakan. Diterapkan pada setiap pemeriksaan.",
+    "styleGuidePlaceholder": "cheap = affordable",
+    "styleGuidePro": "Panduan gaya dengan istilah pilihan Anda sendiri adalah bagian dari akun Pro dan bisnis. Pemeriksaan dasar tetap gratis.",
+    "surfaces": {
+      "jobs": "Pekerjaan",
+      "learn": "Belajar",
+      "listings": "Listing",
+      "menus": "Menu",
+      "messages": "Pesan",
+      "other": "Lainnya",
+      "profiles": "Profil",
+      "support": "Dukungan"
+    },
+    "title": "Asisten Menulis",
+    "tone": "Nada",
+    "tones": {
+      "concise": "Ringkas",
+      "confident": "Percaya diri",
+      "friendly": "Ramah",
+      "professional": "Profesional",
+      "warm": "Hangat"
+    },
+    "translate": "Terjemahkan",
+    "translateTo": "Terjemahkan ke",
+    "turnOff": "Matikan",
+    "useThis": "Gunakan ini",
+    "working": "Sedang diproses"
   }
 }

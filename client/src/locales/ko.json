@@ -4218,7 +4218,8 @@
       "saveFailed": "도구를 저장하지 못했습니다.",
       "removed": "도구가 제거되었습니다.",
       "removeConfirm": "이 도구 목록을 삭제하시겠습니까?",
-      "removeFailed": "도구를 제거하지 못했습니다."
+      "removeFailed": "도구를 제거하지 못했습니다.",
+      "removeActiveBookings": "이 목록에는 활성 예약이 있어 아직 삭제할 수 없습니다."
     },
     "invoices": {
       "title": "송장",
@@ -4350,7 +4351,65 @@
     "assignedMaintenanceEmpty": "현재 배정된 유지보수 요청이 없습니다.",
     "assignedMaintenanceDetails": "세부 정보 보기",
     "assignedMaintenanceContact": "연락",
-    "assignedMaintenanceScheduled": "예정됨"
+    "assignedMaintenanceScheduled": "예정됨",
+    "jobEarnings": {
+      "title": "작업 수익",
+      "lifetime": "누적 수익",
+      "thisWeek": "이번 주",
+      "thisMonth": "이번 달",
+      "completedJobs": "완료된 작업",
+      "available": "사용 가능",
+      "pendingPayout": "지급 대기 중",
+      "paidOut": "지급 완료",
+      "payouts": "지급",
+      "recentJobs": "최근 작업",
+      "weeklyTrend": "주간 수익",
+      "loading": "수익을 불러오는 중…",
+      "loadFailed": "수익을 불러오지 못했습니다. 다시 시도해 주세요.",
+      "retry": "다시 시도",
+      "noJobs": "아직 완료된 작업이 없습니다. 작업이 완료되면 여기에 작업 수익이 표시됩니다.",
+      "statusEarned": "적립됨",
+      "statusNotReady": "준비 안 됨",
+      "statusPending": "대기 중",
+      "statusProcessing": "처리 중",
+      "statusPaid": "지급 완료"
+    },
+    "workspaceLabel": "도우미 작업 공간 · Powered by OxSteed",
+    "statusUnknown": "상태를 알 수 없음",
+    "statusCheckFailed": "이 상태를 확인할 수 없습니다. 변경된 사항은 없습니다.",
+    "removePhoto": "사진 삭제",
+    "workPhoto": "작업 사진",
+    "galleryCount": "{{count}} / {{max}} 사진",
+    "galleryFull": "갤러리가 가득 찼습니다. 다른 사진을 추가하기 전에 사진을 삭제하세요.",
+    "identity": "신원",
+    "identityVerified": "신원 인증 완료",
+    "identityPendingHint": "신원 인증을 완료하면 입찰과 지급이 잠금 해제됩니다.",
+    "verifyIdentity": "신원 인증",
+    "identityLoading": "신원 상태를 확인하는 중…",
+    "skillAdded": "기술이 추가되었습니다.",
+    "skillAddFailed": "기술을 추가할 수 없습니다.",
+    "addSkillHeader": "기술 추가",
+    "skillCategory": "카테고리",
+    "skillCategoryPlaceholder": "카테고리 선택",
+    "skillName": "기술",
+    "skillNamePlaceholder": "예: 석고보드 수리",
+    "skillYears": "경력 연수",
+    "skillYearsUnit": "년",
+    "addSkillBtn": "기술 추가",
+    "noSkills": "아직 기술이 없습니다. 제공하는 기술을 추가하세요.",
+    "licensedLabel": "면허 보유 (본인 신고)",
+    "insuredLabel": "보험 가입 (본인 신고)",
+    "licensesTitle": "면허",
+    "insuranceTitle": "보험",
+    "licenseName": "면허 이름",
+    "licenseNumber": "면허 번호",
+    "licenseIssuer": "발급 기관",
+    "licenseExpires": "만료일",
+    "addLicenseBtn": "면허 추가",
+    "addInsuranceBtn": "보험 추가",
+    "noLicenses": "추가된 면허가 없습니다.",
+    "noInsurance": "추가된 보험이 없습니다.",
+    "listingRequiresIdentity": "목록을 게시하기 전에 신원을 인증하세요."
   },
   "postJob": {
     "title": "구인광고 등록",
@@ -43058,7 +43117,8 @@
       "api-keys": "API 키",
       "tabs": "탭",
       "title": "필수 탭",
-      "hint": "필요 없는 탭의 선택을 해제하세요. 사이드바에서 숨겨집니다."
+      "hint": "필요 없는 탭의 선택을 해제하세요. 사이드바에서 숨겨집니다.",
+      "metric-alerts": "지표 알림"
     },
     "profile": {
       "title": "프로필",
@@ -43084,7 +43144,8 @@
       "notify_new_admins": "새 관리자 가입",
       "notify_disputes": "분쟁",
       "email_notifications": "이메일 알림",
-      "sms_notifications": "SMS 알림"
+      "sms_notifications": "SMS 알림",
+      "notify_metric_alerts": "지표 임계값 알림"
     },
     "apiKeys": {
       "title": "API 키",
@@ -43096,6 +43157,73 @@
       "created": "생성됨",
       "lastUsed": "마지막 사용",
       "confirmRevoke": "이 API 키를 취소하시겠습니까?"
+    },
+    "allowlist": {
+      "title": "세션 허용 목록"
+    },
+    "metricAlerts": {
+      "title": "지표 임계값 알림",
+      "hint": "규칙은 관리되는 지표 레지스트리를 기준으로 매분 평가됩니다. 알림은 쿨다운당 최대 한 번만 발생하며, 활성화한 채널로만 전송됩니다.",
+      "empty": "아직 알림 규칙이 없습니다. 지표를 모니터링할 규칙을 만들어 보세요.",
+      "newRule": "새 알림 규칙",
+      "editRule": "알림 규칙 편집",
+      "metric": "지표",
+      "operator": "조건",
+      "threshold": "임계값",
+      "period": "기간",
+      "days": "조회 기간(일)",
+      "cooldownMinutes": "쿨다운(분)",
+      "cooldownHint": "알림이 발생한 후에는 이 시간(분) 동안 규칙이 다시 발생하지 않습니다.",
+      "channels": "전송 채널",
+      "channelInApp": "앱 내 알림",
+      "channelEmail": "이메일",
+      "channelSms": "SMS",
+      "active": "규칙 활성화",
+      "edit": "편집",
+      "cancel": "취소",
+      "confirmDelete": "이 알림 규칙을 삭제하시겠습니까?",
+      "saveFailed": "알림 규칙을 저장하지 못했습니다.",
+      "lastFired": "마지막 발생",
+      "never": "없음",
+      "currentValue": "현재 값",
+      "paused": "일시 중지됨",
+      "noValue": "N/A",
+      "thresholdHint": {
+        "cents": "임계값을 센트 단위로 입력하세요(예: 500000 = $5,000.00).",
+        "pct": "임계값을 백분율 포인트 단위로 입력하세요(예: 5 = 5%).",
+        "count": "임계값을 정수로 입력하세요.",
+        "index": "임계값을 지수 값으로 입력하세요(예: 50)."
+      },
+      "operators": {
+        "gt": "초과 (>)",
+        "lt": "미만 (<)",
+        "eq": "같음 (==)"
+      },
+      "periods": {
+        "1d": "최근 24시간",
+        "7d": "최근 7일",
+        "30d": "최근 30일",
+        "90d": "최근 90일",
+        "1y": "최근 12개월"
+      },
+      "metrics": {
+        "dispute_rate_pct": "분쟁 작업 비율",
+        "job_completion_rate_pct": "작업 완료율",
+        "refund_rate_pct": "환불 결제 비율",
+        "payout_failure_count": "메인 앱 지급 실패",
+        "investor_gmv_cents": "기록된 작업 금액",
+        "consulting_cancel_rate_pct": "컨설팅 취소율",
+        "sla_first_response_compliance_pct": "첫 응답 SLA 준수율",
+        "open_disputes": "진행 중인 분쟁",
+        "platform_revenue_cents": "플랫폼 수익",
+        "investor_take_rate_pct": "투자자 수수료율",
+        "cancel_rate_pct": "취소율",
+        "support_nps_index": "지원 NPS",
+        "consulting_avg_nps": "컨설팅 평균 NPS",
+        "mrr_cents": "월간 반복 수익",
+        "escrow_held_cents": "에스크로 보관 금액",
+        "promo_discount_cents": "프로모션 할인"
+      }
     }
   },
   "adminFoodOrderDetail": {
@@ -53816,5 +53944,191 @@
     "history": "기록",
     "hideHistory": "기록 숨기기",
     "noHistory": "아직 기록된 소유자 변경이 없습니다."
+  },
+  "faqs": {
+    "kicker": "도움말",
+    "metaTitle": "자주 묻는 질문 | OxSteed",
+    "metaDesc": "계정, 음식 주문, 일자리, Credit, 지원에 대한 OxSteed 관련 자주 묻는 질문의 답변입니다.",
+    "title": "자주 묻는 질문",
+    "lead": "OxSteed가 어떻게 작동하는지에 대한 빠른 답변입니다. 질문에 대한 답이 여기에 없으면 지원팀에 바로 문의할 수 있습니다.",
+    "groups": {
+      "start": {
+        "title": "시작하기",
+        "items": {
+          "whatIs": {
+            "q": "OxSteed란 무엇인가요?",
+            "a": "OxSteed는 이웃을 위한 서비스 마켓플레이스입니다. 고객은 지역 도우미와 업체를 찾고, 근처 레스토랑에서 음식을 주문하고, 일자리와 채용을 위해 고용할 수 있습니다. 모든 것이 하나의 계정에서 이루어집니다."
+          },
+          "createAccount": {
+            "q": "계정은 어떻게 만드나요?",
+            "a": "가입을 선택하고 이메일 주소로 가입하세요. 계정이 준비되면 같은 곳에서 일자리를 게시하고, 음식을 주문하고, 일에 지원할 수 있습니다."
+          },
+          "cantSignIn": {
+            "q": "로그인이 안 됩니다. 어떻게 해야 하나요?",
+            "a": "가입할 때 사용한 이메일로 로그인하고 있는지 확인한 다음, 로그인 페이지의 비밀번호 찾기 링크를 이용해 비밀번호를 재설정하세요. 그래도 해결되지 않으면 지원팀에 문의하세요."
+          }
+        }
+      },
+      "food": {
+        "title": "음식 및 주문",
+        "items": {
+          "howToOrder": {
+            "q": "음식은 어떻게 주문하나요?",
+            "a": "음식 디렉터리를 둘러보고 레스토랑을 열어 요리를 장바구니에 담고 결제하세요. 결제 시에는 해당 레스토랑이 지원하는 결제 수단만 표시됩니다."
+          },
+          "trackOrder": {
+            "q": "음식 주문은 어떻게 추적하나요?",
+            "a": "주문 확인에는 추적 링크가 포함되어 있습니다. 언제든지 링크를 열어 주문 상태를 확인할 수 있으며, 로그인하지 않아도 볼 수 있습니다."
+          },
+          "paymentMethods": {
+            "q": "어떤 결제 수단을 사용할 수 있나요?",
+            "a": "레스토랑마다 다릅니다. 결제 시에는 해당 레스토랑이 설정했고 해당 주문에 사용할 수 있는 결제 수단만 표시됩니다."
+          },
+          "pickupOrDelivery": {
+            "q": "픽업이나 배달이 가능한가요?",
+            "a": "레스토랑마다 다릅니다. 각 레스토랑 페이지에는 픽업, 배달, 매장 식사 중 무엇을 제공하는지와 현재 주문을 받고 있는지가 표시됩니다."
+          }
+        }
+      },
+      "jobs": {
+        "title": "일자리 및 채용",
+        "items": {
+          "postJob": {
+            "q": "일자리는 어떻게 게시하나요?",
+            "a": "일자리 게시를 선택하고 작업 내용, 위치, 예산을 설명하세요. 먼저 로그인해야 합니다. 그러면 도우미들이 입찰하고, 원하는 도우미를 선택할 수 있습니다."
+          },
+          "findWork": {
+            "q": "OxSteed에서 일은 어떻게 찾나요?",
+            "a": "열린 일자리를 둘러보고 내 기술에 맞는 일에 지원하거나, 지역 업체의 채용 정보를 살펴보세요. 완료한 작업은 고용주가 확인하는 검증된 이력으로 쌓입니다."
+          },
+          "hireHelper": {
+            "q": "도우미는 어떻게 고용하나요?",
+            "a": "명확한 세부 정보와 함께 일자리를 게시하고, 지역 도우미들의 입찰을 검토한 뒤 한 명을 선택하세요. 작업이 시작되기 전에 도우미에게 메시지를 보낼 수 있습니다."
+          }
+        }
+      },
+      "credit": {
+        "title": "OxSteed Credit",
+        "items": {
+          "whatIsCredit": {
+            "q": "OxSteed Credit이란 무엇인가요?",
+            "a": "OxSteed Credit은 OxSteed에서 결제하고 대금을 받기 위해 보유하는 잔액입니다. 로그인하면 Credit 페이지에서 확인할 수 있습니다."
+          },
+          "creditBalance": {
+            "q": "Credit 잔액과 명세서는 어디에서 보나요?",
+            "a": "Credit 페이지에서 잔액을 확인할 수 있고, 명세서에는 모든 Credit 이동 내역이 표시됩니다. 둘 다 로그인이 필요합니다."
+          },
+          "cashback": {
+            "q": "OxSteed 캐시백은 어떻게 작동하나요?",
+            "a": "OxSteed를 통해 결제한 완료된 일자리, 음식 및 소매 주문에 대해 OxSteed가 받은 수수료의 최대 3분의 1까지 5%를 보너스 크레딧으로 돌려받습니다. 보너스 크레딧은 OxSteed 안에서만 사용할 수 있고, 결제 시 먼저 적용되며, 12개월 동안 활동이 없으면 만료됩니다."
+          },
+          "stations": {
+            "q": "OxSteed 스테이션이란 무엇인가요?",
+            "a": "스테이션은 현금을 OxSteed Credit으로 동등하게, 현금 100으로 Credit 100을 넣거나, 게시된 범위 내에서 현금으로 인출할 수 있는 지역 대리점입니다. 대리인이 코드를 읽어 주면 웹페이지에서 PIN으로 확인하고 영수증을 보관하세요. PIN을 대리인과 절대 공유하지 마세요."
+          }
+        }
+      },
+      "support": {
+        "title": "안전 및 지원",
+        "items": {
+          "getHelp": {
+            "q": "도움을 받거나 문제를 신고하려면 어떻게 하나요?",
+            "a": "지원 에스컬레이션을 이용해 세부 정보와 함께 팀에 연락하거나 support@oxsteed.com으로 이메일을 보내세요. 주문 번호나 일자리 번호가 있으면 함께 적어 주세요."
+          },
+          "accountSettings": {
+            "q": "계정 설정은 어떻게 변경하나요?",
+            "a": "계정에서 설정을 여세요. 여기에서 비밀번호를 변경하고, 2단계 인증과 패스키를 켜고, 세션을 검토하고, 알림을 관리할 수 있습니다."
+          },
+          "privacy": {
+            "q": "내 정보는 어떻게 처리되나요?",
+            "a": "수집되는 정보와 그 이유, 그리고 판매 또는 공유 금지를 포함해 사용자가 가진 제어 권한에 대한 전체 내용은 개인정보 처리방침을 읽어 보세요."
+          }
+        }
+      }
+    },
+    "links": {
+      "about": "OxSteed 소개",
+      "join": "OxSteed 가입",
+      "resetPassword": "비밀번호 재설정",
+      "browseFood": "음식 둘러보기",
+      "postJob": "일자리 게시",
+      "browseJobs": "일자리 둘러보기",
+      "credit": "OxSteed Credit",
+      "statements": "Credit 명세서",
+      "cashbackStations": "캐시백 및 스테이션",
+      "support": "지원팀에 문의",
+      "settings": "계정 설정",
+      "privacy": "개인정보 처리방침"
+    },
+    "contactSupport": "지원팀에 문의",
+    "howItWorks": "이용 방법"
+  },
+  "writingAssistant": {
+    "open": "글쓰기",
+    "title": "글쓰기 도우미",
+    "close": "글쓰기 도우미 닫기",
+    "privacy": "맞춤법, 문법, 구두점, 대소문자를 무료로 검사하세요. 텍스트는 요청할 때만 검사되며, 절대 저장되지 않고 학습에 사용되지 않습니다. 시작하려면 켜세요.",
+    "privacyShort": "텍스트는 절대 저장되지 않으며 학습에 사용되지 않습니다.",
+    "enable": "글쓰기 도움 켜기",
+    "turnOff": "끄기",
+    "empty": "먼저 글을 작성한 다음 여기에서 검사하세요.",
+    "checking": "글을 검사하는 중",
+    "working": "작업 중",
+    "noIssues": "문제가 발견되지 않았습니다. 좋은 글이네요.",
+    "apply": "수정",
+    "applyAll": "모두 수정",
+    "rewrite": "다시 쓰기",
+    "clarity": "더 명확하게",
+    "tone": "어조",
+    "applyTone": "어조 변경",
+    "translateTo": "번역 대상",
+    "translate": "번역",
+    "useThis": "이것 사용",
+    "dismiss": "닫기",
+    "error": "글쓰기 도움을 완료하지 못했습니다. 다시 시도해 주세요.",
+    "styleGuide": "스타일 가이드",
+    "styleGuideHint": "한 줄에 하나의 용어: 피할 단어 = 사용할 단어. 모든 검사에 적용됩니다.",
+    "styleGuidePlaceholder": "cheap = affordable",
+    "saveGuide": "스타일 가이드 저장",
+    "styleGuidePro": "자신만의 선호 용어를 사용하는 스타일 가이드는 Pro 및 비즈니스 계정에 포함됩니다. 기본 검사는 무료로 유지됩니다.",
+    "issues": {
+      "spelling": "맞춤법: {{original}}의 올바른 표기는 {{suggestion}}입니다",
+      "grammar": "문법: {{original}}의 올바른 표현은 {{suggestion}}입니다",
+      "punctuation": "구두점: {{original}} 수정",
+      "capitalization": "대소문자: {{original}}의 올바른 표기는 {{suggestion}}입니다",
+      "repeatedWord": "반복된 단어: {{original}}",
+      "styleGuide": "스타일 가이드: {{original}} 대신 {{suggestion}} 사용"
+    },
+    "tones": {
+      "friendly": "친근함",
+      "professional": "전문적",
+      "concise": "간결함",
+      "confident": "자신감",
+      "warm": "따뜻함"
+    },
+    "locales": {
+      "en": "영어",
+      "es": "스페인어",
+      "fr": "프랑스어",
+      "ht": "아이티 크리올어",
+      "ar": "아랍어"
+    },
+    "surfaces": {
+      "messages": "메시지",
+      "listings": "리스팅",
+      "menus": "메뉴",
+      "support": "지원",
+      "learn": "학습",
+      "profiles": "프로필",
+      "jobs": "작업",
+      "other": "기타"
+    },
+    "actions": {
+      "check": "검사",
+      "rewrite": "다시 쓰기",
+      "tone": "어조",
+      "clarity": "명확성",
+      "translate": "번역"
+    }
   }
 }

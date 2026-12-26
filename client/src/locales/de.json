@@ -4218,7 +4218,8 @@
       "saveFailed": "Das Tool konnte nicht gespeichert werden",
       "removed": "Werkzeug entfernt",
       "removeConfirm": "Diese Werkzeugauflistung entfernen.",
-      "removeFailed": "Werkzeug konnte nicht entfernt werden"
+      "removeFailed": "Werkzeug konnte nicht entfernt werden",
+      "removeActiveBookings": "Dieses Angebot hat aktive Buchungen und kann noch nicht gelöscht werden."
     },
     "invoices": {
       "title": "Rechnungen",
@@ -4350,7 +4351,65 @@
     "assignedMaintenanceEmpty": "Ihnen sind derzeit keine Wartungsanfragen zugewiesen.",
     "assignedMaintenanceDetails": "Details anzeigen",
     "assignedMaintenanceContact": "Kontaktieren",
-    "assignedMaintenanceScheduled": "Geplant"
+    "assignedMaintenanceScheduled": "Geplant",
+    "jobEarnings": {
+      "title": "Auftragsverdienste",
+      "lifetime": "Gesamtverdienste",
+      "thisWeek": "Diese Woche",
+      "thisMonth": "Dieser Monat",
+      "completedJobs": "Abgeschlossene Aufträge",
+      "available": "Verfügbar",
+      "pendingPayout": "Auszahlung ausstehend",
+      "paidOut": "Ausgezahlt",
+      "payouts": "Auszahlungen",
+      "recentJobs": "Letzte Aufträge",
+      "weeklyTrend": "Wöchentliche Verdienste",
+      "loading": "Verdienste werden geladen …",
+      "loadFailed": "Verdienste konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
+      "retry": "Erneut versuchen",
+      "noJobs": "Noch keine abgeschlossenen Aufträge. Ihre Auftragsverdienste erscheinen hier, sobald Aufträge abgeschlossen sind.",
+      "statusEarned": "Verdient",
+      "statusNotReady": "Nicht bereit",
+      "statusPending": "Ausstehend",
+      "statusProcessing": "In Bearbeitung",
+      "statusPaid": "Bezahlt"
+    },
+    "workspaceLabel": "Helfer-Arbeitsbereich · Powered by OxSteed",
+    "statusUnknown": "Status unbekannt",
+    "statusCheckFailed": "Dieser Status konnte nicht geprüft werden. Es wurde nichts geändert.",
+    "removePhoto": "Foto entfernen",
+    "workPhoto": "Arbeitsfoto",
+    "galleryCount": "{{count}} von {{max}} Fotos",
+    "galleryFull": "Ihre Galerie ist voll. Entfernen Sie ein Foto, bevor Sie ein weiteres hinzufügen.",
+    "identity": "Identität",
+    "identityVerified": "Identität verifiziert",
+    "identityPendingHint": "Schließen Sie die Identitätsprüfung ab, um Gebote und Auszahlungen freizuschalten.",
+    "verifyIdentity": "Identität verifizieren",
+    "identityLoading": "Identitätsstatus wird geprüft …",
+    "skillAdded": "Fähigkeit hinzugefügt.",
+    "skillAddFailed": "Die Fähigkeit konnte nicht hinzugefügt werden.",
+    "addSkillHeader": "Fähigkeit hinzufügen",
+    "skillCategory": "Kategorie",
+    "skillCategoryPlaceholder": "Kategorie wählen",
+    "skillName": "Fähigkeit",
+    "skillNamePlaceholder": "z. B. Trockenbau-Reparatur",
+    "skillYears": "Jahre Erfahrung",
+    "skillYearsUnit": "J.",
+    "addSkillBtn": "Fähigkeit hinzufügen",
+    "noSkills": "Noch keine Fähigkeiten. Fügen Sie die Fähigkeiten hinzu, die Sie anbieten.",
+    "licensedLabel": "Lizenziert (Eigenangabe)",
+    "insuredLabel": "Versichert (Eigenangabe)",
+    "licensesTitle": "Lizenzen",
+    "insuranceTitle": "Versicherung",
+    "licenseName": "Lizenzname",
+    "licenseNumber": "Lizenznummer",
+    "licenseIssuer": "Ausstellende Behörde",
+    "licenseExpires": "Läuft ab",
+    "addLicenseBtn": "Lizenz hinzufügen",
+    "addInsuranceBtn": "Versicherung hinzufügen",
+    "noLicenses": "Keine Lizenzen hinzugefügt.",
+    "noInsurance": "Keine Versicherung hinzugefügt.",
+    "listingRequiresIdentity": "Verifizieren Sie Ihre Identität, bevor Sie Ihr Angebot veröffentlichen."
   },
   "postJob": {
     "title": "Auftrag ausschreiben",
@@ -43077,7 +43136,8 @@
       "api-keys": "API-Schlüssel",
       "tabs": "Tabs",
       "title": "Wichtige Tabs",
-      "hint": "Deaktivieren Sie Tabs, die Sie nicht benötigen. Sie werden in Ihrer Seitenleiste ausgeblendet."
+      "hint": "Deaktivieren Sie Tabs, die Sie nicht benötigen. Sie werden in Ihrer Seitenleiste ausgeblendet.",
+      "metric-alerts": "Kennzahlen-Alarme"
     },
     "profile": {
       "title": "Profil",
@@ -43103,7 +43163,8 @@
       "notify_new_admins": "Neue Admin-Registrierungen",
       "notify_disputes": "Streitfälle",
       "email_notifications": "E-Mail-Benachrichtigungen",
-      "sms_notifications": "SMS-Benachrichtigungen"
+      "sms_notifications": "SMS-Benachrichtigungen",
+      "notify_metric_alerts": "Alarme bei Kennzahl-Schwellenwerten"
     },
     "apiKeys": {
       "title": "API-Schlüssel",
@@ -43115,6 +43176,73 @@
       "created": "Erstellt",
       "lastUsed": "Zuletzt verwendet",
       "confirmRevoke": "Diesen API-Schlüssel widerrufen?"
+    },
+    "allowlist": {
+      "title": "Sitzungs-Freigabeliste"
+    },
+    "metricAlerts": {
+      "title": "Alarme zu Kennzahl-Schwellenwerten",
+      "hint": "Regeln werden jede Minute anhand des verwalteten Kennzahlenregisters ausgewertet. Ein Alarm wird höchstens einmal pro Abklingzeit ausgelöst, und nur über die von Ihnen aktivierten Kanäle.",
+      "empty": "Noch keine Alarmregeln. Erstellen Sie eine, um eine Kennzahl zu überwachen.",
+      "newRule": "Neue Alarmregel",
+      "editRule": "Alarmregel bearbeiten",
+      "metric": "Kennzahl",
+      "operator": "Bedingung",
+      "threshold": "Schwellenwert",
+      "period": "Zeitraum",
+      "days": "Rückblick in Tagen",
+      "cooldownMinutes": "Abklingzeit (Minuten)",
+      "cooldownHint": "Nach dem Auslösen wird die Regel für diese Anzahl von Minuten nicht erneut ausgelöst.",
+      "channels": "Zustellkanäle",
+      "channelInApp": "In-App",
+      "channelEmail": "E-Mail",
+      "channelSms": "SMS",
+      "active": "Regel aktiv",
+      "edit": "Bearbeiten",
+      "cancel": "Abbrechen",
+      "confirmDelete": "Diese Alarmregel löschen?",
+      "saveFailed": "Die Alarmregel konnte nicht gespeichert werden.",
+      "lastFired": "Zuletzt ausgelöst",
+      "never": "Nie",
+      "currentValue": "Aktueller Wert",
+      "paused": "Pausiert",
+      "noValue": "k. A.",
+      "thresholdHint": {
+        "cents": "Geben Sie den Schwellenwert in Cent ein (z. B. 500000 = $5,000.00).",
+        "pct": "Geben Sie den Schwellenwert in Prozentpunkten ein (z. B. 5 = 5 %).",
+        "count": "Geben Sie den Schwellenwert als ganze Zahl ein.",
+        "index": "Geben Sie den Schwellenwert als Indexwert ein (z. B. 50)."
+      },
+      "operators": {
+        "gt": "über (>)",
+        "lt": "unter (<)",
+        "eq": "gleich (==)"
+      },
+      "periods": {
+        "1d": "Letzte 24 Stunden",
+        "7d": "Letzte 7 Tage",
+        "30d": "Letzte 30 Tage",
+        "90d": "Letzte 90 Tage",
+        "1y": "Letzte 12 Monate"
+      },
+      "metrics": {
+        "dispute_rate_pct": "Quote strittiger Aufträge",
+        "job_completion_rate_pct": "Auftragsabschlussquote",
+        "refund_rate_pct": "Quote erstatteter Zahlungen",
+        "payout_failure_count": "Fehlgeschlagene Auszahlungen in der Haupt-App",
+        "investor_gmv_cents": "Erfasster Auftragswert",
+        "consulting_cancel_rate_pct": "Stornierungsquote bei Beratungen",
+        "sla_first_response_compliance_pct": "SLA-Einhaltung bei Erstreaktion",
+        "open_disputes": "Offene Streitfälle",
+        "platform_revenue_cents": "Plattformumsatz",
+        "investor_take_rate_pct": "Take-Rate der Investoren",
+        "cancel_rate_pct": "Stornierungsquote",
+        "support_nps_index": "Support-NPS",
+        "consulting_avg_nps": "Durchschnittlicher Beratungs-NPS",
+        "mrr_cents": "Monatlich wiederkehrender Umsatz",
+        "escrow_held_cents": "Einbehaltene Treuhandmittel",
+        "promo_discount_cents": "Aktionsrabatte"
+      }
     }
   },
   "adminFoodOrderDetail": {
@@ -53844,5 +53972,191 @@
     "history": "Verlauf",
     "hideHistory": "Verlauf ausblenden",
     "noHistory": "Noch keine Inhaberwechsel aufgezeichnet."
+  },
+  "faqs": {
+    "kicker": "Hilfe",
+    "metaTitle": "Häufige Fragen | OxSteed",
+    "metaDesc": "Antworten auf häufige Fragen zu OxSteed: Konten, Essensbestellungen, Aufträge, Credit und Support.",
+    "title": "Häufig gestellte Fragen",
+    "lead": "Kurze Antworten dazu, wie OxSteed funktioniert. Ist Ihre Frage nicht dabei, ist der Support nur einen Schritt entfernt.",
+    "groups": {
+      "start": {
+        "title": "Erste Schritte",
+        "items": {
+          "whatIs": {
+            "q": "Was ist OxSteed?",
+            "a": "OxSteed ist ein Dienstleistungsmarktplatz für Nachbarn: Kunden finden lokale Helfer und Unternehmen, bestellen Essen bei Restaurants in der Nähe und vergeben Aufträge und Jobs. Alles läuft über ein einziges Konto."
+          },
+          "createAccount": {
+            "q": "Wie erstelle ich ein Konto?",
+            "a": "Wählen Sie „Registrieren“ und melden Sie sich mit Ihrer E-Mail-Adresse an. Sobald Ihr Konto bereit ist, können Sie von derselben Stelle aus Aufträge einstellen, Essen bestellen und sich auf Arbeit bewerben."
+          },
+          "cantSignIn": {
+            "q": "Ich kann mich nicht anmelden. Was kann ich tun?",
+            "a": "Prüfen Sie, ob Sie die E-Mail-Adresse verwenden, mit der Sie sich registriert haben, und setzen Sie dann Ihr Passwort über den Link „Passwort vergessen“ auf der Anmeldeseite zurück. Wenn das nicht funktioniert, wenden Sie sich an den Support."
+          }
+        }
+      },
+      "food": {
+        "title": "Essen & Bestellen",
+        "items": {
+          "howToOrder": {
+            "q": "Wie bestelle ich Essen?",
+            "a": "Stöbern Sie im Essensverzeichnis, öffnen Sie ein Restaurant, legen Sie Gerichte in den Warenkorb und schließen Sie die Bestellung ab. An der Kasse werden nur die Zahlungsmethoden angezeigt, die das Restaurant unterstützt."
+          },
+          "trackOrder": {
+            "q": "Wie verfolge ich meine Essensbestellung?",
+            "a": "Ihre Bestellbestätigung enthält einen Link zur Verfolgung. Öffnen Sie ihn jederzeit, um den Status Ihrer Bestellung zu sehen; Sie müssen sich dafür nicht anmelden."
+          },
+          "paymentMethods": {
+            "q": "Welche Zahlungsmethoden kann ich verwenden?",
+            "a": "Das hängt vom Restaurant ab. An der Kasse sehen Sie nur die Methoden, die das Restaurant eingerichtet hat und die Sie für diese Bestellung nutzen können."
+          },
+          "pickupOrDelivery": {
+            "q": "Kann ich abholen oder liefern lassen?",
+            "a": "Das hängt vom Restaurant ab. Jede Restaurantseite zeigt, ob Abholung, Lieferung oder Essen vor Ort angeboten wird und ob das Restaurant gerade Bestellungen annimmt."
+          }
+        }
+      },
+      "jobs": {
+        "title": "Aufträge & Einstellung",
+        "items": {
+          "postJob": {
+            "q": "Wie stelle ich einen Auftrag ein?",
+            "a": "Wählen Sie „Auftrag einstellen“ und beschreiben Sie die Arbeit, den Ort und Ihr Budget. Sie müssen sich zuerst anmelden. Helfer können dann Gebote abgeben, und Sie wählen den gewünschten aus."
+          },
+          "findWork": {
+            "q": "Wie finde ich Arbeit auf OxSteed?",
+            "a": "Stöbern Sie in offenen Aufträgen und bewerben Sie sich auf die, die zu Ihren Fähigkeiten passen, oder stöbern Sie in Jobs bei lokalen Unternehmen. Ihre abgeschlossene Arbeit bildet den verifizierten Verlauf, den Arbeitgeber sich ansehen."
+          },
+          "hireHelper": {
+            "q": "Wie stelle ich einen Helfer ein?",
+            "a": "Stellen Sie den Auftrag mit klaren Details ein, prüfen Sie die Gebote lokaler Helfer und wählen Sie einen aus. Sie können dem Helfer vor Arbeitsbeginn eine Nachricht schreiben."
+          }
+        }
+      },
+      "credit": {
+        "title": "OxSteed Credit",
+        "items": {
+          "whatIsCredit": {
+            "q": "Was ist OxSteed Credit?",
+            "a": "OxSteed Credit ist das Guthaben, das Sie auf OxSteed halten, um hier zu zahlen und Zahlungen zu erhalten. Sie sehen es auf Ihrer Credit-Seite, sobald Sie angemeldet sind."
+          },
+          "creditBalance": {
+            "q": "Wo sehe ich meinen Credit-Saldo und meine Abrechnungen?",
+            "a": "Ihre Credit-Seite zeigt Ihren Saldo, und Ihre Abrechnungen zeigen jede Credit-Bewegung. Für beides müssen Sie angemeldet sein."
+          },
+          "cashback": {
+            "q": "Wie funktioniert das OxSteed Cashback?",
+            "a": "Sie erhalten 5 % als Bonus Credit zurück auf abgeschlossene Aufträge sowie Essens- und Einzelhandelsbestellungen, die über OxSteed bezahlt wurden, bis zu einem Drittel der Provision, die OxSteed verdient hat. Bonus Credit kann nur innerhalb von OxSteed ausgegeben werden, wird an der Kasse zuerst angewendet und verfällt nach 12 Monaten ohne Aktivität."
+          },
+          "stations": {
+            "q": "Was ist eine OxSteed Station?",
+            "a": "Eine Station ist ein lokaler Agent, bei dem Sie Bargeld zum Nennwert in OxSteed Credit einzahlen können, 100 Bargeld für 100 Credit, oder sich innerhalb der angegebenen Spanne auszahlen lassen. Der Agent liest Ihnen einen Code vor, Sie bestätigen mit Ihrer PIN auf der Webseite und behalten Ihren Beleg. Teilen Sie Ihre PIN niemals mit dem Agenten."
+          }
+        }
+      },
+      "support": {
+        "title": "Sicherheit & Support",
+        "items": {
+          "getHelp": {
+            "q": "Wie erhalte ich Hilfe oder melde ein Problem?",
+            "a": "Nutzen Sie die Support-Eskalation, um das Team mit den Details zu erreichen, oder schreiben Sie an support@oxsteed.com. Geben Sie wenn möglich die Bestell- oder Auftragsnummer an."
+          },
+          "accountSettings": {
+            "q": "Wie ändere ich meine Kontoeinstellungen?",
+            "a": "Öffnen Sie die Einstellungen in Ihrem Konto. Dort können Sie Ihr Passwort ändern, Zwei-Faktor-Authentifizierung und Passkeys aktivieren, Sitzungen prüfen und Benachrichtigungen verwalten."
+          },
+          "privacy": {
+            "q": "Wie werden meine Daten behandelt?",
+            "a": "Lesen Sie die Datenschutzerklärung für das vollständige Bild dazu, was erhoben wird, warum, und welche Kontrollen Sie haben, einschließlich der Option „Nicht verkaufen oder teilen“."
+          }
+        }
+      }
+    },
+    "links": {
+      "about": "Über OxSteed",
+      "join": "OxSteed beitreten",
+      "resetPassword": "Passwort zurücksetzen",
+      "browseFood": "Essen durchsuchen",
+      "postJob": "Auftrag einstellen",
+      "browseJobs": "Aufträge durchsuchen",
+      "credit": "OxSteed Credit",
+      "statements": "Credit-Abrechnungen",
+      "cashbackStations": "Cashback und Stationen",
+      "support": "Support kontaktieren",
+      "settings": "Kontoeinstellungen",
+      "privacy": "Datenschutzerklärung"
+    },
+    "contactSupport": "Support kontaktieren",
+    "howItWorks": "So funktioniert es"
+  },
+  "writingAssistant": {
+    "open": "Schreiben",
+    "title": "Schreibassistent",
+    "close": "Schreibassistent schließen",
+    "privacy": "Prüfen Sie Rechtschreibung, Grammatik, Zeichensetzung und Großschreibung kostenlos. Ihr Text wird nur geprüft, wenn Sie es anfordern, wird nie gespeichert und nie zum Training verwendet. Aktivieren Sie die Funktion, um zu starten.",
+    "privacyShort": "Text wird nie gespeichert oder zum Training verwendet.",
+    "enable": "Schreibhilfe aktivieren",
+    "turnOff": "Deaktivieren",
+    "empty": "Schreiben Sie zuerst etwas und prüfen Sie es dann hier.",
+    "checking": "Ihr Text wird geprüft",
+    "working": "Wird bearbeitet",
+    "noIssues": "Keine Probleme gefunden. Gut geschrieben.",
+    "apply": "Korrigieren",
+    "applyAll": "Alle korrigieren",
+    "rewrite": "Umformulieren",
+    "clarity": "Verständlicher machen",
+    "tone": "Ton",
+    "applyTone": "Ton ändern",
+    "translateTo": "Übersetzen in",
+    "translate": "Übersetzen",
+    "useThis": "Diese Version verwenden",
+    "dismiss": "Verwerfen",
+    "error": "Die Schreibhilfe konnte den Vorgang nicht abschließen. Bitte versuchen Sie es erneut.",
+    "styleGuide": "Styleguide",
+    "styleGuideHint": "Ein Begriff pro Zeile: zu vermeidendes Wort = zu verwendendes Wort. Wird bei jeder Prüfung angewendet.",
+    "styleGuidePlaceholder": "billig = erschwinglich",
+    "saveGuide": "Styleguide speichern",
+    "styleGuidePro": "Styleguides mit eigenen bevorzugten Begriffen sind Teil von Pro- und Geschäftskonten. Die Basisprüfung bleibt kostenlos.",
+    "issues": {
+      "spelling": "Rechtschreibung: {{original}} sollte {{suggestion}} sein",
+      "grammar": "Grammatik: {{original}} sollte {{suggestion}} sein",
+      "punctuation": "Zeichensetzung: {{original}} korrigieren",
+      "capitalization": "Großschreibung: {{original}} sollte {{suggestion}} sein",
+      "repeatedWord": "Wiederholtes Wort: {{original}}",
+      "styleGuide": "Styleguide: {{suggestion}} statt {{original}} verwenden"
+    },
+    "tones": {
+      "friendly": "Freundlich",
+      "professional": "Professionell",
+      "concise": "Prägnant",
+      "confident": "Selbstbewusst",
+      "warm": "Herzlich"
+    },
+    "locales": {
+      "en": "Englisch",
+      "es": "Spanisch",
+      "fr": "Französisch",
+      "ht": "Haitianisches Kreol",
+      "ar": "Arabisch"
+    },
+    "surfaces": {
+      "messages": "Nachrichten",
+      "listings": "Angebote",
+      "menus": "Speisekarten",
+      "support": "Support",
+      "learn": "Learn",
+      "profiles": "Profile",
+      "jobs": "Aufträge",
+      "other": "Sonstige"
+    },
+    "actions": {
+      "check": "Prüfen",
+      "rewrite": "Umformulieren",
+      "tone": "Ton",
+      "clarity": "Verständlichkeit",
+      "translate": "Übersetzung"
+    }
   }
 }
