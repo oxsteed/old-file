@@ -1215,7 +1215,19 @@
     "twoFactorSessionExpired": "Kipindi chako cha uthibitishaji kimeisha. Tafadhali ingia tena.",
     "twoFactorInvalid": "Msimbo wa uthibitishaji haukuweza kuthibitishwa",
     "twoFactorSubmit": "Thibitisha na uingie",
-    "twoFactorBack": "Rudi kwenye barua pepe na nenosiri"
+    "twoFactorBack": "Rudi kwenye barua pepe na nenosiri",
+    "pairKitchenDisplayInstead": "Oanisha onyesho la jikoni badala yake",
+    "idleSignout": "Ulitolewa baada ya dakika 30 bila shughuli. Ingia tena ili kuendelea.",
+    "agreementHeading": "Makubaliano na sahihi",
+    "rememberPasswordOnly": "Hutumika kwa kuingia kwa nenosiri. Funguo za kupita hutumia kipindi cha kawaida.",
+    "authenticatorCode": "Msimbo wa uthibitishaji",
+    "backupCode": "Msimbo mbadala",
+    "authenticatorPlaceholder": "Msimbo wa tarakimu 6",
+    "backupCodePlaceholder": "Msimbo mbadala wa herufi 8",
+    "passkeyCancelled": "Kuingia kwa ufunguo wa kupita kumeghairiwa. Unaweza kujaribu tena au kutumia nenosiri lako.",
+    "tryLater": "Majaribio au maombi mengi sana. Tafadhali jaribu tena baadaye.",
+    "accountLocked": "Akaunti hii imefungwa kwa muda. Jaribu tena baadaye.",
+    "accountUnavailable": "Kuingia hakupatikani kwa akaunti hii. Wasiliana na usaidizi ikiwa unahitaji msaada."
   },
   "forgotPassword": {
     "title": "Weka upya nenosiri lako",
@@ -59656,5 +59668,17 @@
     "changeCart": "Badilisha kikapu",
     "subtitle": "Tafuta zana, vifaa na mahitaji. Linganisha bei kwa sarafu moja na uunde kikapu cha rasimu cha manunuzi.",
     "defaultBrowseOrder": "Chaguo-msingi (maarufu)"
+  },
+  "adminBusinessAudit": {
+    "title": "Njia ya ukaguzi wa biashara",
+    "subtitle": "Soma kumbukumbu ya ukaguzi wa biashara: vitendo vya uendeshaji wa malipo, vitendo vya mwendeshaji wa pochi, na mabadiliko ya hali ya mgahawa.",
+    "businessIdPlaceholder": "Kitambulisho cha biashara",
+    "restaurantIdPlaceholder": "Kitambulisho cha mgahawa",
+    "actionPrefixPlaceholder": "Kiambishi awali cha kitendo, kwa mfano restaurant.",
+    "search": "Tafuta",
+    "prefixHint": "Chuja kwa kiambishi awali cha kitendo kama restaurant. au wallet ili kupunguza njia.",
+    "loadFailed": "Imeshindwa kupakia njia ya ukaguzi.",
+    "emptyPrompt": "Ingiza kitambulisho cha biashara au kitambulisho cha mgahawa ili kusoma njia yake ya ukaguzi.",
+    "empty": "Hakuna maingizo ya ukaguzi yanayolingana na vichujio hivi."
   }
 }

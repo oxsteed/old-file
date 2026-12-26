@@ -1326,7 +1326,19 @@
     "twoFactorSessionExpired": "La sessione di verifica è scaduta. Accedere di nuovo.",
     "twoFactorInvalid": "Impossibile verificare il codice di autenticazione",
     "twoFactorSubmit": "Verificare e accedere",
-    "twoFactorBack": "Tornare a email e password"
+    "twoFactorBack": "Tornare a email e password",
+    "pairKitchenDisplayInstead": "Abbina invece un display da cucina",
+    "idleSignout": "Sei stato disconnesso dopo 30 minuti di inattività. Accedi di nuovo per continuare.",
+    "agreementHeading": "Accordo e firma",
+    "rememberPasswordOnly": "Si applica all'accesso con password. Le passkey utilizzano la sessione standard.",
+    "authenticatorCode": "Codice di autenticazione",
+    "backupCode": "Codice di backup",
+    "authenticatorPlaceholder": "Codice a 6 cifre",
+    "backupCodePlaceholder": "Codice di backup a 8 caratteri",
+    "passkeyCancelled": "L'accesso con passkey è stato annullato. Puoi riprovare o usare la password.",
+    "tryLater": "Troppi tentativi o richieste. Riprova più tardi.",
+    "accountLocked": "Questo account è temporaneamente bloccato. Riprova più tardi.",
+    "accountUnavailable": "L'accesso non è disponibile per questo account. Contatta l'assistenza se hai bisogno di aiuto."
   },
   "forgotPassword": {
     "title": "Reimposti la password",
@@ -59657,5 +59669,17 @@
     "changeCart": "Cambia carrello",
     "subtitle": "Trova strumenti, materiali e forniture. Confronta i prezzi in un'unica valuta e crea un carrello in bozza.",
     "defaultBrowseOrder": "Predefinito (popolari)"
+  },
+  "adminBusinessAudit": {
+    "title": "Registro di audit dell'attività",
+    "subtitle": "Consulta il registro di audit dell'attività: azioni sui cicli di paga, azioni degli operatori del portafoglio e modifiche di stato del ristorante.",
+    "businessIdPlaceholder": "ID attività",
+    "restaurantIdPlaceholder": "ID ristorante",
+    "actionPrefixPlaceholder": "Prefisso dell'azione, ad esempio restaurant.",
+    "search": "Cerca",
+    "prefixHint": "Filtra per un prefisso di azione come restaurant. o wallet per restringere il registro.",
+    "loadFailed": "Impossibile caricare il registro di audit.",
+    "emptyPrompt": "Inserisci un ID attività o un ID ristorante per leggerne il registro di audit.",
+    "empty": "Nessuna voce di audit corrisponde a questi filtri."
   }
 }

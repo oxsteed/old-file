@@ -1326,7 +1326,19 @@
     "twoFactorSessionExpired": "確認セッションの有効期限が切れました。もう一度サインインしてください。",
     "twoFactorInvalid": "認証コードを確認できませんでした",
     "twoFactorSubmit": "確認してサインインする",
-    "twoFactorBack": "メールアドレスとパスワードに戻る"
+    "twoFactorBack": "メールアドレスとパスワードに戻る",
+    "pairKitchenDisplayInstead": "代わりにキッチンディスプレイをペアリング",
+    "idleSignout": "30分間操作がなかったため、サインアウトされました。続けるには再度サインインしてください。",
+    "agreementHeading": "同意と署名",
+    "rememberPasswordOnly": "パスワードでのサインインに適用されます。パスキーは標準セッションを使用します。",
+    "authenticatorCode": "認証アプリのコード",
+    "backupCode": "バックアップコード",
+    "authenticatorPlaceholder": "6桁のコード",
+    "backupCodePlaceholder": "8文字のバックアップコード",
+    "passkeyCancelled": "パスキーでのサインインがキャンセルされました。再度お試しいただくか、パスワードをご利用ください。",
+    "tryLater": "試行回数またはリクエストが多すぎます。しばらくしてから再度お試しください。",
+    "accountLocked": "このアカウントは一時的にロックされています。しばらくしてから再度お試しください。",
+    "accountUnavailable": "このアカウントではサインインできません。お困りの場合はサポートにお問い合わせください。"
   },
   "forgotPassword": {
     "title": "パスワードをリセット",
@@ -59656,5 +59668,17 @@
     "changeCart": "カートを変更",
     "subtitle": "道具、材料、備品を探しましょう。1つの通貨で価格を比較し、下書きのショッピングカートを作成できます。",
     "defaultBrowseOrder": "デフォルト（人気順）"
+  },
+  "adminBusinessAudit": {
+    "title": "ビジネス監査証跡",
+    "subtitle": "ビジネスの監査ログを確認します：給与計算のアクション、ウォレット操作者のアクション、レストランのステータス変更。",
+    "businessIdPlaceholder": "ビジネスID",
+    "restaurantIdPlaceholder": "レストランID",
+    "actionPrefixPlaceholder": "アクションのプレフィックス（例：restaurant.）",
+    "search": "検索",
+    "prefixHint": "restaurant. や wallet などのアクションプレフィックスで絞り込んで表示できます。",
+    "loadFailed": "監査証跡を読み込めませんでした。",
+    "emptyPrompt": "ビジネスIDまたはレストランIDを入力して監査証跡を表示してください。",
+    "empty": "これらのフィルターに一致する監査エントリはありません。"
   }
 }

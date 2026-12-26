@@ -1326,7 +1326,19 @@
     "twoFactorSessionExpired": "Phiên xác minh của quý khách đã hết hạn. Vui lòng đăng nhập lại.",
     "twoFactorInvalid": "Không xác minh được mã xác thực",
     "twoFactorSubmit": "Xác minh và đăng nhập",
-    "twoFactorBack": "Quay lại email và mật khẩu"
+    "twoFactorBack": "Quay lại email và mật khẩu",
+    "pairKitchenDisplayInstead": "Thay vào đó, ghép nối màn hình bếp",
+    "idleSignout": "Quý khách đã bị đăng xuất sau 30 phút không hoạt động. Đăng nhập lại để tiếp tục.",
+    "agreementHeading": "Thỏa thuận và chữ ký",
+    "rememberPasswordOnly": "Áp dụng cho đăng nhập bằng mật khẩu. Passkey dùng phiên tiêu chuẩn.",
+    "authenticatorCode": "Mã xác thực",
+    "backupCode": "Mã dự phòng",
+    "authenticatorPlaceholder": "Mã 6 chữ số",
+    "backupCodePlaceholder": "Mã dự phòng 8 ký tự",
+    "passkeyCancelled": "Đăng nhập bằng passkey đã bị hủy. Quý khách có thể thử lại hoặc dùng mật khẩu.",
+    "tryLater": "Quá nhiều lần thử hoặc yêu cầu. Vui lòng thử lại sau.",
+    "accountLocked": "Tài khoản này tạm thời bị khóa. Vui lòng thử lại sau.",
+    "accountUnavailable": "Không thể đăng nhập vào tài khoản này. Liên hệ bộ phận hỗ trợ nếu quý khách cần trợ giúp."
   },
   "forgotPassword": {
     "title": "Đặt lại mật khẩu",
@@ -59657,5 +59669,17 @@
     "changeCart": "Đổi giỏ hàng",
     "subtitle": "Tìm công cụ, vật liệu và vật tư. So sánh giá bằng một loại tiền tệ và tạo giỏ hàng mua sắm nháp.",
     "defaultBrowseOrder": "Mặc định (phổ biến)"
+  },
+  "adminBusinessAudit": {
+    "title": "Nhật ký kiểm toán doanh nghiệp",
+    "subtitle": "Đọc nhật ký kiểm toán doanh nghiệp: các thao tác chạy lương, thao tác của người vận hành ví và thay đổi trạng thái nhà hàng.",
+    "businessIdPlaceholder": "Mã doanh nghiệp",
+    "restaurantIdPlaceholder": "Mã nhà hàng",
+    "actionPrefixPlaceholder": "Tiền tố thao tác, ví dụ restaurant.",
+    "search": "Tìm kiếm",
+    "prefixHint": "Lọc theo tiền tố thao tác như restaurant. hoặc wallet để thu hẹp nhật ký.",
+    "loadFailed": "Không tải được nhật ký kiểm toán.",
+    "emptyPrompt": "Nhập mã doanh nghiệp hoặc mã nhà hàng để đọc nhật ký kiểm toán của nó.",
+    "empty": "Không có mục kiểm toán nào khớp với các bộ lọc này."
   }
 }

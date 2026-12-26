@@ -1326,7 +1326,19 @@
     "twoFactorSessionExpired": "Doğrulama oturumunuzun süresi doldu. Lütfen tekrar giriş yapın.",
     "twoFactorInvalid": "Doğrulama kodu doğrulanamadı",
     "twoFactorSubmit": "Doğrula ve giriş yap",
-    "twoFactorBack": "E-posta ve şifreye dön"
+    "twoFactorBack": "E-posta ve şifreye dön",
+    "pairKitchenDisplayInstead": "Bunun yerine bir mutfak ekranı eşleştirin",
+    "idleSignout": "30 dakika boyunca işlem yapmadığınız için oturumunuz kapatıldı. Devam etmek için tekrar giriş yapın.",
+    "agreementHeading": "Sözleşme ve imza",
+    "rememberPasswordOnly": "Şifreyle giriş için geçerlidir. Geçiş anahtarları standart oturumu kullanır.",
+    "authenticatorCode": "Kimlik doğrulayıcı kodu",
+    "backupCode": "Yedek kod",
+    "authenticatorPlaceholder": "6 haneli kod",
+    "backupCodePlaceholder": "8 karakterli yedek kod",
+    "passkeyCancelled": "Geçiş anahtarıyla giriş iptal edildi. Tekrar deneyebilir veya şifrenizi kullanabilirsiniz.",
+    "tryLater": "Çok fazla deneme veya istek. Lütfen daha sonra tekrar deneyin.",
+    "accountLocked": "Bu hesap geçici olarak kilitlendi. Daha sonra tekrar deneyin.",
+    "accountUnavailable": "Bu hesap için giriş kullanılamıyor. Yardıma ihtiyacınız olursa destek ile iletişime geçin."
   },
   "forgotPassword": {
     "title": "Şifrenizi sıfırlayın",
@@ -59682,5 +59694,17 @@
     "changeCart": "Sepeti değiştir",
     "subtitle": "Aletler, malzemeler ve sarf malzemeleri bulun. Fiyatları tek para biriminde karşılaştırın ve bir taslak alışveriş sepeti oluşturun.",
     "defaultBrowseOrder": "Varsayılan (popüler)"
+  },
+  "adminBusinessAudit": {
+    "title": "İşletme denetim kaydı",
+    "subtitle": "İşletme denetim günlüğünü okuyun: bordro işlemleri, cüzdan operatörü işlemleri ve restoran durumu değişiklikleri.",
+    "businessIdPlaceholder": "İşletme kimliği",
+    "restaurantIdPlaceholder": "Restoran kimliği",
+    "actionPrefixPlaceholder": "İşlem öneki, örneğin restaurant.",
+    "search": "Ara",
+    "prefixHint": "Kaydı daraltmak için restaurant. veya wallet gibi bir işlem önekiyle filtreleyin.",
+    "loadFailed": "Denetim kaydı yüklenemedi.",
+    "emptyPrompt": "Denetim kaydını okumak için bir işletme kimliği veya bir restoran kimliği girin.",
+    "empty": "Bu filtrelerle eşleşen denetim kaydı yok."
   }
 }

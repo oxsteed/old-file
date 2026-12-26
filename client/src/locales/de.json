@@ -1326,7 +1326,19 @@
     "twoFactorSessionExpired": "Ihre Verifizierungssitzung ist abgelaufen. Bitte melden Sie sich erneut an.",
     "twoFactorInvalid": "Der Authentifizierungscode konnte nicht verifiziert werden",
     "twoFactorSubmit": "Verifizieren und anmelden",
-    "twoFactorBack": "Zurück zu E-Mail und Passwort"
+    "twoFactorBack": "Zurück zu E-Mail und Passwort",
+    "pairKitchenDisplayInstead": "Stattdessen eine Küchenanzeige koppeln",
+    "idleSignout": "Sie wurden nach 30 Minuten ohne Aktivität abgemeldet. Melden Sie sich erneut an, um fortzufahren.",
+    "agreementHeading": "Vereinbarung und Unterschrift",
+    "rememberPasswordOnly": "Gilt für die Anmeldung mit Passwort. Passkeys verwenden die Standardsitzung.",
+    "authenticatorCode": "Authenticator-Code",
+    "backupCode": "Backup-Code",
+    "authenticatorPlaceholder": "6-stelliger Code",
+    "backupCodePlaceholder": "Backup-Code (8 Zeichen)",
+    "passkeyCancelled": "Die Passkey-Anmeldung wurde abgebrochen. Sie können es erneut versuchen oder Ihr Passwort verwenden.",
+    "tryLater": "Zu viele Versuche oder Anfragen. Bitte versuchen Sie es später erneut.",
+    "accountLocked": "Dieses Konto ist vorübergehend gesperrt. Versuchen Sie es später erneut.",
+    "accountUnavailable": "Die Anmeldung ist für dieses Konto nicht verfügbar. Wenden Sie sich an den Support, wenn Sie Hilfe benötigen."
   },
   "forgotPassword": {
     "title": "Passwort zurücksetzen",
@@ -59681,5 +59693,17 @@
     "changeCart": "Warenkorb wechseln",
     "subtitle": "Finden Sie Werkzeuge, Materialien und Zubehör. Vergleichen Sie Preise in einer Währung und erstellen Sie einen Entwurf-Warenkorb.",
     "defaultBrowseOrder": "Standard (beliebt)"
+  },
+  "adminBusinessAudit": {
+    "title": "Audit-Trail des Unternehmens",
+    "subtitle": "Lesen Sie das Auditprotokoll des Unternehmens: Lohnlauf-Aktionen, Aktionen von Wallet-Betreibern und Änderungen des Restaurantstatus.",
+    "businessIdPlaceholder": "Unternehmens-ID",
+    "restaurantIdPlaceholder": "Restaurant-ID",
+    "actionPrefixPlaceholder": "Aktionspräfix, zum Beispiel restaurant.",
+    "search": "Suchen",
+    "prefixHint": "Filtern Sie nach einem Aktionspräfix wie restaurant. oder wallet, um den Verlauf einzugrenzen.",
+    "loadFailed": "Der Audit-Trail konnte nicht geladen werden.",
+    "emptyPrompt": "Geben Sie eine Unternehmens-ID oder eine Restaurant-ID ein, um den zugehörigen Audit-Trail zu lesen.",
+    "empty": "Keine Audit-Einträge entsprechen diesen Filtern."
   }
 }

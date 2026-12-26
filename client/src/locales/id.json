@@ -1326,7 +1326,19 @@
     "twoFactorSessionExpired": "Sesi verifikasi Anda telah kedaluwarsa. Silakan masuk kembali.",
     "twoFactorInvalid": "Kode autentikasi tidak dapat diverifikasi",
     "twoFactorSubmit": "Verifikasi dan masuk",
-    "twoFactorBack": "Kembali ke email dan kata sandi"
+    "twoFactorBack": "Kembali ke email dan kata sandi",
+    "pairKitchenDisplayInstead": "Pasangkan layar dapur sebagai gantinya",
+    "idleSignout": "Anda telah keluar setelah 30 menit tanpa aktivitas. Masuk lagi untuk melanjutkan.",
+    "agreementHeading": "Perjanjian dan tanda tangan",
+    "rememberPasswordOnly": "Berlaku untuk masuk dengan kata sandi. Passkey menggunakan sesi standar.",
+    "authenticatorCode": "Kode autentikator",
+    "backupCode": "Kode cadangan",
+    "authenticatorPlaceholder": "Kode 6 digit",
+    "backupCodePlaceholder": "Kode cadangan 8 karakter",
+    "passkeyCancelled": "Masuk dengan passkey dibatalkan. Anda dapat mencoba lagi atau menggunakan kata sandi Anda.",
+    "tryLater": "Terlalu banyak percobaan atau permintaan. Silakan coba lagi nanti.",
+    "accountLocked": "Akun ini terkunci untuk sementara. Coba lagi nanti.",
+    "accountUnavailable": "Masuk tidak tersedia untuk akun ini. Hubungi dukungan jika Anda memerlukan bantuan."
   },
   "forgotPassword": {
     "title": "Atur ulang kata sandi Anda",
@@ -59682,5 +59694,17 @@
     "changeCart": "Ganti keranjang",
     "subtitle": "Temukan perkakas, bahan, dan perlengkapan. Bandingkan harga dalam satu mata uang dan buat keranjang belanja draf.",
     "defaultBrowseOrder": "Default (populer)"
+  },
+  "adminBusinessAudit": {
+    "title": "Jejak audit bisnis",
+    "subtitle": "Baca log audit bisnis: tindakan pay-run, tindakan operator dompet, dan perubahan status restoran.",
+    "businessIdPlaceholder": "ID bisnis",
+    "restaurantIdPlaceholder": "ID restoran",
+    "actionPrefixPlaceholder": "Awalan tindakan, misalnya restaurant.",
+    "search": "Cari",
+    "prefixHint": "Filter berdasarkan awalan tindakan seperti restaurant. atau wallet untuk mempersempit jejak ini.",
+    "loadFailed": "Gagal memuat jejak audit.",
+    "emptyPrompt": "Masukkan ID bisnis atau ID restoran untuk membaca jejak auditnya.",
+    "empty": "Tidak ada entri audit yang cocok dengan filter ini."
   }
 }

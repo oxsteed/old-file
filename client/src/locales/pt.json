@@ -1326,7 +1326,19 @@
     "twoFactorSessionExpired": "Sua sessão de verificação expirou. Entre novamente.",
     "twoFactorInvalid": "O código de autenticação não pôde ser verificado",
     "twoFactorSubmit": "Verificar e entrar",
-    "twoFactorBack": "Voltar para e-mail e senha"
+    "twoFactorBack": "Voltar para e-mail e senha",
+    "pairKitchenDisplayInstead": "Em vez disso, parear um display de cozinha",
+    "idleSignout": "Você foi desconectado após 30 minutos sem atividade. Entre novamente para continuar.",
+    "agreementHeading": "Acordo e assinatura",
+    "rememberPasswordOnly": "Aplica-se ao login com senha. As passkeys usam a sessão padrão.",
+    "authenticatorCode": "Código do autenticador",
+    "backupCode": "Código de reserva",
+    "authenticatorPlaceholder": "Código de 6 dígitos",
+    "backupCodePlaceholder": "Código de reserva de 8 caracteres",
+    "passkeyCancelled": "O login com passkey foi cancelado. Você pode tentar de novo ou usar sua senha.",
+    "tryLater": "Muitas tentativas ou solicitações. Tente novamente mais tarde.",
+    "accountLocked": "Esta conta está temporariamente bloqueada. Tente novamente mais tarde.",
+    "accountUnavailable": "O login não está disponível para esta conta. Entre em contato com o suporte se precisar de ajuda."
   },
   "forgotPassword": {
     "title": "Redefina sua senha",
@@ -59657,5 +59669,17 @@
     "changeCart": "Trocar carrinho",
     "subtitle": "Encontre ferramentas, materiais e suprimentos. Compare preços em uma única moeda e monte um carrinho de compras rascunho.",
     "defaultBrowseOrder": "Padrão (popular)"
+  },
+  "adminBusinessAudit": {
+    "title": "Trilha de auditoria da empresa",
+    "subtitle": "Leia o registro de auditoria da empresa: ações de processamento de pagamentos, ações de operadores da carteira e alterações de status de restaurantes.",
+    "businessIdPlaceholder": "ID da empresa",
+    "restaurantIdPlaceholder": "ID do restaurante",
+    "actionPrefixPlaceholder": "Prefixo da ação, por exemplo restaurant.",
+    "search": "Pesquisar",
+    "prefixHint": "Filtre por um prefixo de ação, como restaurant. ou wallet, para restringir a trilha.",
+    "loadFailed": "Falha ao carregar a trilha de auditoria.",
+    "emptyPrompt": "Digite o ID de uma empresa ou de um restaurante para ler sua trilha de auditoria.",
+    "empty": "Nenhum registro de auditoria corresponde a esses filtros."
   }
 }
