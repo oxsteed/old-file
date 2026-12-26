@@ -1,4 +1,8 @@
 'use strict';
+
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const ORGANIZER_CONTACT = [{ alias: 'u', prefix: 'organizer', fields: { email: 'organizer_email' }, deleted: 'null' }];
+
 const AppError = require('../utils/appError');
 const pool = require('../db');
 const supplierService = require('../services/supplierService');
@@ -329,7 +333,7 @@ exports.listPendingOrganizerApprovals = async (req, res, next) => {
     // (approval_state = pending_review), not raw working drafts. Each row
     // carries the organizer and the submission timestamp for triage.
     const result = await pool.query(
-      `SELECT po.*, u.first_name || ' ' || u.last_name AS organizer_name, u.email AS organizer_email,
+      `SELECT po.*, u.first_name || ' ' || u.last_name AS organizer_name, ${contactRead.projectJoined(ORGANIZER_CONTACT)},
               (SELECT d.created_at
                  FROM logistics_campaign_approval_decisions d
                 WHERE d.pooled_order_id = po.id AND d.decision = 'submitted_for_review'
@@ -339,6 +343,6 @@ exports.listPendingOrganizerApprovals = async (req, res, next) => {
        WHERE po.approval_state = 'pending_review'
        ORDER BY submitted_at DESC NULLS LAST, po.created_at DESC LIMIT 100`
     );
-    res.json({ success: true, data: result.rows });
+    res.json({ success: true, data: result.rows.map(row => contactRead.hydrateJoined(row, ORGANIZER_CONTACT)) });
   } catch (err) { next(err); }
 };
